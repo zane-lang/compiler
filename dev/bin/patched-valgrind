@@ -45,6 +45,17 @@ if [ -e "$prefix/checked" ]; then
 	exit 0
 fi
 
+# One build of a prefix at a time: a second run waits on the lock, and finds
+# the first run's build done once it holds it, instead of removing that
+# build to start its own. The lock is released when the script exits.
+mkdir -p "$cache"
+exec 9> "$prefix.lock"
+flock 9
+if [ -e "$prefix/checked" ]; then
+	echo "$valgrind"
+	exit 0
+fi
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
