@@ -449,7 +449,7 @@ static int zane_commit(zane_context *c, char *at) {
    may (main.c). The process ends at once, without running any library's
    destructor, as `_exit` ends it elsewhere: on Windows `ExitProcess` would
    run a library's destructor (main.c), whose flush waits forever for the
-   buffer the fault path has claimed, so the stop calls `TerminateProcess`
+   output buffer the stop already holds, so the stop calls `TerminateProcess`
    instead. On Windows the error goes to the stderr handle with `WriteFile`,
    so stderr receives the bytes the runtime formatted: a library's
    descriptor 2 stays in text mode, since only a program's `main` sets it to
