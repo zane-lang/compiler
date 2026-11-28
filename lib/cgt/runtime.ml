@@ -6,7 +6,8 @@
    [Handle_end] and [Handle_set], are called only by the walks codegen
    emits for each type (lib/codegen/walks.ml). [Callback_attach] and
    [Callback_detach] are called only by a lambda's adapter, on a thread
-   without a context (docs/design/ffi.md F11). A removal records
+   without a context (docs/design/ffi.md F11), and [C_held_new] to
+   [C_held_end] only by an exported lambda's adapter (F22). A removal records
    whether the list's elements are scalars only, with no handle among their
    bytes (Ty.holds_handle): codegen makes the removal in line, and its tag for
    the elements it moves depends on that flag (Emit.remove). *)

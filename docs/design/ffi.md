@@ -692,7 +692,8 @@ it ([`lowering.md`](lowering.md) L11, "Lent conversions").
 So C is given a list's block and count as values, never the address of
 the list's handle, and a call into C changes no Zane list's count or
 block unless C calls back into Zane (F11). An optimized build of a whole
-program that gives C no function value, and holds every function's body,
+program that gives C no function value, exports no lambda (an exported
+lambda lends C a list's view, F22), and holds every function's body,
 counts on this: a loop that calls into C still reads the lists it indexes
 once before it ([`../optimizations.md`](../optimizations.md), "List
 handles read once before a loop").
