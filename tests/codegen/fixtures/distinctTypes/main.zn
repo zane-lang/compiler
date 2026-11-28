@@ -1,0 +1,88 @@
+/// Distinct types (types.md §5.1) of declared types: a distinct type is laid
+/// out as the type it wraps, and its members and cases are that type's. `W`
+/// wraps a reference struct and is built by a constructor of its own, `P`
+/// a value struct, `Wrap<Pair>` is a generic distinct type of one, and
+/// `Count` wraps a variant whose payload is boxed, since `Countdown` leads
+/// back to itself. Each check prints `yes` when it holds and `no` when it
+/// does not.
+package distinctTypes;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+Unit check(holds Bool) {
+	@controlflow$branch(holds, {
+		@program$console!print(String.escaped("yes\n"));
+	});
+	@controlflow$branch(@operators$not(holds), {
+		@program$console!print(String.escaped("no\n"));
+	});
+	return Unit();
+}
+
+type Obj = #struct {
+	n Int;
+}
+
+type W = Obj;
+
+W(n Int) => init{ n; }
+
+Int got(this W) => this.n;
+
+type Pair = struct {
+	a Int;
+	b Int;
+}
+
+type P = Pair;
+
+P(a Int, b Int) => init{ a; b; }
+
+type Wrap<T Type> = T;
+
+alias Wrapped = Wrap<Pair>;
+
+Wrapped(a Int, b Int) => init{ a; b; }
+
+Int sum(this Wrapped) => @operators$add(this.a, this.b);
+
+type Countdown = variant {
+	done Unit;
+	more Countdown;
+}
+
+Int depth(c Countdown) => match (c) {
+	d done => Int(0);
+	m more => @operators$add(Int(1), depth(m));
+}
+
+type Count = Countdown;
+
+Int steps(c Count) => match (c) {
+	d done => Int(0);
+	m more => @operators$add(Int(1), depth(m));
+}
+
+Unit main() {
+	w W(Int(4));
+	check(@operators$equal(w:got(), Int(4)));
+	w.n = Int(9);
+	check(@operators$equal(w.n, Int(9)));
+	p P(Int(2), Int(5));
+	q P = p;
+	p.a = Int(7);
+	check(@operators$equal(@operators$add(p.a, q.a), Int(9)));
+	check(@operators$equal(q.b, Int(5)));
+	r Wrapped(Int(3), Int(8));
+	check(@operators$equal(r:sum(), Int(11)));
+	c Count = Count.more(Countdown.more(Countdown.more(Countdown.done(Unit()))));
+	d Count = c;
+	check(@operators$equal(steps(c), Int(3)));
+	c = Count.done(Unit());
+	check(@operators$equal(steps(c), Int(0)));
+	check(@operators$equal(steps(d), Int(3)));
+	return Unit();
+}

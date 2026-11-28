@@ -3079,6 +3079,54 @@
   (diff golden/pluginLocked.plugin.out pluginLocked.plugin.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/pluginWrapped))
+ (targets pluginWrapped.plugin.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginWrapped.plugin.library --package fixtures/pluginWrapped/wrapped)))
+
+(rule
+ (deps (source_tree fixtures/pluginWrapped))
+ (targets pluginWrapped.plugin.optimized.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginWrapped.plugin.optimized.library --optimize --package fixtures/pluginWrapped/wrapped)))
+
+(rule
+ (deps fixtures/pluginWrapped/host.c)
+ (targets pluginWrapped.host.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o pluginWrapped.host.exe fixtures/pluginWrapped/host.c)))
+
+(rule
+ (deps pluginWrapped.plugin.library pluginWrapped.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    pluginWrapped.plugin.checked.out.actual
+    (run ./pluginWrapped.host.exe pluginWrapped.plugin.library pluginWrapped.plugin.optimized.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginWrapped.plugin.out pluginWrapped.plugin.checked.out.actual)))
+
+(rule
+ (deps pluginWrapped.plugin.library pluginWrapped.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    pluginWrapped.plugin.unchecked.out.actual
+    (run ./pluginWrapped.host.exe pluginWrapped.plugin.optimized.library pluginWrapped.plugin.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginWrapped.plugin.out pluginWrapped.plugin.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/absolute))
  (action
   (with-stderr-to

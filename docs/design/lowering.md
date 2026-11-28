@@ -110,7 +110,12 @@ one of:
 `Unit` has no storage, and a verb that returns it returns nothing. A value
 struct of one member has that member's layout, so a struct around one
 `@primitives$I64` is an `i64`, and an empty one has none. A distinct
-type is its underlying type. A concept literal (`Integer_lit`, `Text_lit`) is
+type has its underlying type's layout, and lowering reads its members, its
+cases, whether it is a reference type and which of its members are boxed
+from that underlying type (`Type_layout.underlying`), so a `Count` that
+wraps a variant `Countdown` boxes the payload that leads back to
+`Countdown`. The underlying type itself is boxed inside the distinct type
+only when it leads back to the distinct type. A concept literal (`Integer_lit`, `Text_lit`) is
 already gone, because the TST put an implicit constructor around every one
 ([`semantics.md`](semantics.md) D9); lowering turns `@primitives$I64(3)` into the constant `i64 3`.
 

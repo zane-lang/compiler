@@ -28,6 +28,15 @@ let definition st (t : Tty.t) =
       | _ -> None)
   | _ -> None
 
+(* The type a distinct type stands for: [t] with each distinct type it
+   names replaced by its instantiated right-hand side, as the checker reads
+   a distinct type's members and cases through it (types.md §5.1). A
+   distinct type keeps its own layout, which is its underlying type's
+   (L5), so only the lookups of members, cases and the reference flag go
+   through [underlying]. *)
+let rec underlying st (t : Tty.t) =
+  match definition st t with Some (T.Decl.Distinct u, _) -> underlying st u | _ -> t
+
 (* `@primitives$String`, a value type, and `@primitives$List<T>` and
    `@primitives$ListRef<T>`, a value and a reference type: the storage
    primitives that are each a handle. *)
@@ -90,7 +99,7 @@ let pool_free = Runtime.workers_free
    pool, whose instances are owned (memory.md §2.1). A roaming owner has
    the reference type it owns. *)
 let reference st t =
-  let t = match t with Tty.Roaming t -> t | t -> t in
+  let t = underlying st (match t with Tty.Roaming t -> t | t -> t) in
   is_list_ref t || is_array_ref t || is_pool t || match definition st t with Some (_, true) -> true | _ -> false
 
 (* The types a type holds inline: its members and payloads, the type a
@@ -150,6 +159,7 @@ let unboxed_through st _ t =
   | _ -> inline st t
 
 let boxed st holder member =
+  let holder = underlying st holder in
   match Hashtbl.find_opt st.boxes (holder, member) with
   | Some boxed -> boxed
   | None ->
@@ -176,7 +186,7 @@ let unroamed = function Tty.Roaming t -> t | t -> t
 let pooled st t =
   pooling
   &&
-  let t = unroamed t in
+  let t = underlying st (unroamed t) in
   match definition st t with
   | Some (T.Decl.Variant cs, _) -> List.exists (fun (_, c) -> boxed st t c) cs
   | _ -> false
@@ -186,7 +196,7 @@ let pooled st t =
 let cycle_struct st t =
   pooling
   &&
-  let t = unroamed t in
+  let t = underlying st (unroamed t) in
   match definition st t with
   | Some (T.Decl.Struct ms, _) -> List.exists (fun (_, m) -> pooled st m && boxed st t m) ms
   | _ -> false
@@ -194,6 +204,7 @@ let cycle_struct st t =
 (* A value struct with one member is laid out as that member (L5), so reading
    or storing the member is reading or storing the struct. *)
 let collapsed st t =
+  let t = underlying st t in
   match definition st t with
   | Some (T.Decl.Struct [ (_, m) ], false) -> not (boxed st t m)
   | _ -> false
@@ -263,7 +274,12 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
       | Some (T.Decl.Struct ms, true) -> fields ms
       | Some (T.Decl.Variant cs, true) -> sum (List.map (fun (_, c) -> member c) cs)
       | Some (T.Decl.Enum cs, true) -> sum (List.map (fun _ -> Nodes.Ty.Void) cs)
-      | Some (T.Decl.Distinct u, _) -> member u
+      (* The type a distinct type wraps is boxed only when it leads back
+         to the distinct type: [boxed] compares members with [underlying],
+         and the wrapped type is that type itself. *)
+      | Some (T.Decl.Distinct u, _) when leads_back st t u ->
+          if pooled st u then Nodes.Ty.list_handle () else box_type ()
+      | Some (T.Decl.Distinct u, _) -> if ref_slot u then Nodes.Ty.Ref else shape st span u
       | Some (T.Decl.Handle _, _) -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
       | _ -> unhandled span t)
   | _ -> unhandled span t
@@ -604,8 +620,7 @@ let holds st outer inner =
 
 (* An owner's type, with a distinct type looked through to the type it
    wraps. *)
-let rec owner_type st t =
-  match definition st t with Some (T.Decl.Distinct u, _) -> owner_type st u | _ -> t
+let owner_type = underlying
 
 (* The location of a place reached through an owner: the type of the
    innermost owner, and the steps from it down to the place, or [None] when a
@@ -717,7 +732,7 @@ let case_of st span t index (payload : Expr.t) =
 
 (* The cases of a variant or enum, in declaration order. *)
 let cases st span t =
-  let t = Tty.strip_mode t in
+  let t = underlying st (Tty.strip_mode t) in
   match definition st t with
   | Some (T.Decl.Variant cs, _) -> List.map fst cs
   | Some (T.Decl.Enum cs, _) -> cs
@@ -733,12 +748,12 @@ let case_index st span t case =
 
 (* The type a variant case carries, and a struct field. *)
 let payload_type st span t case =
-  match definition st (Tty.strip_mode t) with
+  match definition st (underlying st (Tty.strip_mode t)) with
   | Some (T.Decl.Variant cs, _) -> (
       match List.assoc_opt case cs with Some c -> c | None -> unhandled span t)
   | _ -> unhandled span t
 
 let field_type st span t slot =
-  match definition st (Tty.strip_mode t) with
+  match definition st (underlying st (Tty.strip_mode t)) with
   | Some (T.Decl.Struct ms, _) when slot < List.length ms -> snd (List.nth ms slot)
   | _ -> unhandled span t

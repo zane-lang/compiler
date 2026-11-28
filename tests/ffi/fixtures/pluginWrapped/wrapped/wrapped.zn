@@ -1,0 +1,42 @@
+/// C-held objects of a generic distinct type (packages.md §8.5, types.md
+/// §5.1): `Counted` names `Wrap<Counter>`, a distinct type of the reference
+/// struct `Counter`, so a host holds a `Counted` as it holds a `Counter`.
+/// `counted_new` makes one, `counted_add` writes it through a
+/// `this Counted mut` subject, `counted_get` and `counted_count` borrow it
+/// read-only, and `counted_end` takes the owner back.
+package wrapped;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias List<T Type> = @primitives$List<T>;
+
+type Wrap<T Type> = T;
+
+type Counter = #struct {
+	n I64;
+	seen List<I64>;
+}
+
+alias Counted = Wrap<Counter>;
+
+Counted(n I64) => init{ n; seen = @primitives$List(I64); }
+
+make ^Counted(n I64) {
+	return Counted(n);
+} export "counted_new";
+
+add Unit(this Counted, k I64) mut {
+	this.n = @operators$add(this.n, k);
+	this.seen!push(k);
+	return Unit();
+} export "counted_add";
+
+get I64(this Counted) => this.n export "counted_get";
+
+count I64(this Counted) => this.seen:size() export "counted_count";
+
+end Unit(counted ^Counted) {
+	@program$console!print(@operators$concat(@primitives$String.escaped("ended at "), @primitives$String(counted.n)));
+	@program$console!print(@primitives$String.escaped("\n"));
+	return Unit();
+} export "counted_end";
