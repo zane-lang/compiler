@@ -511,6 +511,18 @@ let c_processor () =
              adds (Build.features), so it is inlined into the program's. *)
           check "C for AArch64 macOS loses the processor it was compiled for" (not (has text "target-cpu"))
       | None -> check "C compiles for AArch64 macOS" false);
+  (* A macOS triple without a version is compiled for the oldest macOS
+     (Compile.oldest_macos), which has thread-local variables, wherever the
+     build runs and whatever its environment names. *)
+  check "a thread-local variable compiles for unversioned x86-64 macOS"
+    (ir ~cc ~cpu:"x86-64" "x86_64-macos" "_Thread_local long seen;\n" <> None);
+  with_zig_cc (fun zig ->
+      check "a thread-local variable compiles for unversioned AArch64 macOS"
+        (ir ~cc:zig ~cpu:"" "aarch64-macos" "_Thread_local long seen;\n" <> None));
+  check "a macOS triple that names a version keeps it"
+    (Compile.os_version_flags ~triple:"x86_64-apple-macosx14.0.0" = []);
+  check "a macOS triple without a version gets the oldest macOS"
+    (Compile.os_version_flags ~triple:"aarch64-unknown-macos" = [ "-mmacosx-version-min=" ^ Compile.oldest_macos ]);
   (* RISC-V's clang has no `generic`; its baseline is `generic-rv64`. *)
   with_zig_cc (fun zig ->
       check "C compiles for 64-bit RISC-V"
@@ -961,6 +973,7 @@ let own_hashes () =
         defined = [];
         libraries = [];
         labels = None;
+        keeps_names = false;
       } )
   in
   let ps = [ package "lib"; package "olib" ] in
