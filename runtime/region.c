@@ -446,7 +446,11 @@ static int zane_commit(zane_context *c, char *at) {
    out of range: the error is the program's, not the compiler's. It may run
    in the fault handler, so the error is formatted by hand and written with
    one call, after what the program printed is flushed the way the handler
-   may (main.c). */
+   may (main.c). The process ends at once, without running any library's
+   destructor, as `_exit` ends it elsewhere: on Windows `ExitProcess` would
+   run a library's destructor (main.c), whose flush waits forever for the
+   buffer the fault path has claimed, so the stop calls `TerminateProcess`
+   instead. */
 static char *zane_append(char *at, const char *text) {
 	while (*text) *at++ = *text++;
 	return at;
@@ -456,7 +460,9 @@ _Noreturn static void zane_stop(const char *text, char *end) {
 	zane_flush_output_in_fault();
 #ifdef _WIN32
 	_write(2, text, (unsigned)(end - text));
-	ExitProcess(1);
+	TerminateProcess(GetCurrentProcess(), 1);
+	/* TerminateProcess on the calling process does not return. */
+	for (;;) Sleep(INFINITE);
 #else
 	ssize_t written = write(2, text, (size_t)(end - text));
 	(void)written;
