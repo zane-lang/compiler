@@ -95,14 +95,15 @@ test-compiler: _require-menhir _zanec && _compiler-scripts
 	dune runtest {{_objects_tests}} {{_codegen_tests}} {{_ffi_tests}} {{_rest_tests}}
 
 [group('test')]
-[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi, rest or scripts')]
+[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi, rest or scripts; jobs caps how many jobs Dune runs at once')]
 [script]
-test-compiler-part part: _require-menhir _zanec _warm-runtimes
+test-compiler-part part jobs="": _require-menhir _zanec _warm-runtimes
+	runtest=(dune runtest {{ if jobs == "" { "" } else { "-j " + jobs } }})
 	case "{{part}}" in
-		objects) dune runtest {{_objects_tests}} ;;
-		codegen) dune runtest {{_codegen_tests}} ;;
-		ffi) dune runtest {{_ffi_tests}} ;;
-		rest) dune runtest {{_rest_tests}} ;;
+		objects) "${runtest[@]}" {{_objects_tests}} ;;
+		codegen) "${runtest[@]}" {{_codegen_tests}} ;;
+		ffi) "${runtest[@]}" {{_ffi_tests}} ;;
+		rest) "${runtest[@]}" {{_rest_tests}} ;;
 		scripts) "{{just_executable()}}" --justfile "{{justfile()}}" _compiler-scripts ;;
 		*)
 			echo "unknown part '{{part}}'; one of objects, codegen, ffi, rest, scripts" >&2

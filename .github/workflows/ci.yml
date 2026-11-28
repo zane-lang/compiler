@@ -359,8 +359,11 @@ jobs:
             ${{ env.ZANE_CACHE_DIR }}
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
 
+      # Two tests at a time: the 4-core runner ran more side by side so
+      # slowly that `zanec --build --optimize` in tests/objects passed its
+      # 60-second timeout.
       - name: Compiler tests
-        run: pixi run just test-compiler-part ${{ matrix.part }}
+        run: pixi run just test-compiler-part ${{ matrix.part }} 2
 
   # Aggregate the Windows checks with the same success rule as Linux.
   windows-checks:
