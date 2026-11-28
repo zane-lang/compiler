@@ -19,6 +19,8 @@ set -uo pipefail
 # (docs/design/tiers.md), and stops when it does not load.
 #
 # Every program runs, and each mismatch is reported, before the check fails.
+# A program that exits with the wrong status has its output compared too, so
+# the report shows how far a program that crashed got.
 
 DIR="${1:?usage: check-programs DIR}"
 read -r -a runner <<<"${RUNNER:-}"
@@ -52,6 +54,7 @@ for status in "$DIR"/*.status; do
 		count=$((count + 1))
 		if [[ "$status" != "$expected" ]]; then
 			echo "FAIL $name ($mode): exited $status, expected $expected"
+			diff "$DIR/$name.out" "$actual_out" | head -20
 			failed=1
 		elif ! diff "$DIR/$name.out" "$actual_out" >/dev/null; then
 			echo "FAIL $name ($mode): output differs from $name.out"

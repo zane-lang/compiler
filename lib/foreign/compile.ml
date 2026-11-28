@@ -75,10 +75,25 @@ let processor_flags ~triple cpu =
   | "riscv64" :: _ -> [ "-mcpu=" ^ given "generic-rv64" ]
   | _ -> if cpu = "" then [] else [ "-mcpu=" ^ cpu ]
 
+(* The oldest macOS that C compiled for a macOS triple without a version
+   may assume: macOS 11.0, the first that runs on arm64, which the objects
+   LLVM writes for such a triple name too. Clang reads a triple without a
+   version as macOS 10.4, which has no thread-local variables, and refuses
+   `_Thread_local` for it. A build on a Mac whose environment sets
+   `MACOSX_DEPLOYMENT_TARGET` gets the same flag from the environment, but a
+   build for macOS on another machine gets it only from here. A triple that
+   names a version keeps it. *)
+let oldest_macos = "11.0"
+
+let os_version_flags ~triple =
+  match String.split_on_char '-' triple with
+  | [ _; _; ("macos" | "macosx") ] | [ _; _; ("macos" | "macosx"); _ ] -> [ "-mmacosx-version-min=" ^ oldest_macos ]
+  | _ -> []
+
 (* The flags every C source is compiled with, whatever its package's
    settings: C17, floating-point expressions evaluated as written, the
-   build's target and processor, the headers above, and the target's C
-   library headers. *)
+   build's target, the oldest system it runs on and its processor, the
+   headers above, and the target's C library headers. *)
 let fixed_flags ~triple ~cpu ~headers ~include_dirs =
   [
     "-std=c17";
@@ -89,6 +104,7 @@ let fixed_flags ~triple ~cpu ~headers ~include_dirs =
     "-fno-rounding-math";
     "--target=" ^ triple;
   ]
+  @ os_version_flags ~triple
   @ processor_flags ~triple cpu
   @ [
     "-O2";
