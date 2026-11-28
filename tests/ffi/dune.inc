@@ -3031,6 +3031,54 @@
   (diff golden/pluginHeld.plugin.out pluginHeld.plugin.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/pluginLocked))
+ (targets pluginLocked.plugin.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginLocked.plugin.library --package fixtures/pluginLocked/locked)))
+
+(rule
+ (deps (source_tree fixtures/pluginLocked))
+ (targets pluginLocked.plugin.optimized.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginLocked.plugin.optimized.library --optimize --package fixtures/pluginLocked/locked)))
+
+(rule
+ (deps fixtures/pluginLocked/host.c)
+ (targets pluginLocked.host.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o pluginLocked.host.exe fixtures/pluginLocked/host.c)))
+
+(rule
+ (deps pluginLocked.plugin.library pluginLocked.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    pluginLocked.plugin.checked.out.actual
+    (run ./pluginLocked.host.exe pluginLocked.plugin.library pluginLocked.plugin.optimized.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginLocked.plugin.out pluginLocked.plugin.checked.out.actual)))
+
+(rule
+ (deps pluginLocked.plugin.library pluginLocked.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    pluginLocked.plugin.unchecked.out.actual
+    (run ./pluginLocked.host.exe pluginLocked.plugin.optimized.library pluginLocked.plugin.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginLocked.plugin.out pluginLocked.plugin.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/absolute))
  (action
   (with-stderr-to

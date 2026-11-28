@@ -97,7 +97,7 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
       | Some t when not (Foreign_decls.c_held env t) ->
           error env at
             (Printf.sprintf
-               "an exported lambda's subject is a C-held object, of a reference type that is no foreign handle, and %s is not one (packages.md §8.5)"
+               "an exported lambda's subject is a C-held object, a reference struct or variant, and %s is not one (packages.md §8.5)"
                (quote (Ty.to_string t)))
       | _ -> ());
       List.iter

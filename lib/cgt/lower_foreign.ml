@@ -76,14 +76,34 @@ let c_signature st span (fv : Tty.verb) =
     | _ -> None
 
 (* Whether objects of the Zane type [t], its mode looked through, may be
-   C-held (packages.md §8.5): a reference type that is no foreign handle,
-   as Tst.Foreign_decls.c_held decides. *)
-let c_held st (t : Tty.t) =
+   C-held (packages.md §8.5): a reference struct or variant, or a distinct
+   type of one, as Tst.Foreign_decls.c_held decides. *)
+let rec c_held st (t : Tty.t) =
   let t = Tty.strip_mode t in
   match (t, definition st t) with
-  | Tty.Named _, Some (T.Decl.Handle _, _) -> false
-  | Tty.Named _, Some (_, reference) -> reference
+  | Tty.Named _, Some (T.Decl.Distinct u, _) -> c_held st u
+  | Tty.Named _, Some ((T.Decl.Struct _ | T.Decl.Variant _), _) -> reference st t
   | _ -> false
+
+(* Whether a value of the layout [l] owns a foreign handle (docs/design/
+   ffi.md F12), inline or in a block it owns, however deep. *)
+let owns_handle st l =
+  let seen = Hashtbl.create 8 in
+  let rec go l =
+    (not (Hashtbl.mem seen l))
+    && begin
+         Hashtbl.replace seen l ();
+         List.exists
+           (fun (p : Layout.position) ->
+             match p.Layout.kind with
+             | Layout.Foreign _ -> true
+             | Layout.List { elements; _ } | Layout.Array { elements; _ } -> go elements
+             | Layout.Box { payload; _ } -> go payload
+             | Layout.Text -> false)
+           (Option.value ~default:[] (Hashtbl.find_opt st.layouts l))
+       end
+  in
+  go l
 
 (* The C signature of an exported lambda of the function type [fv]
    (packages.md §8.2, §8.5): what [c_signature] accepts, and C-held objects
@@ -100,7 +120,8 @@ let export_signature st span (fv : Tty.verb) =
       let shared =
         match st.c_held_shared with None -> true | Some ts -> List.exists (Tty.equal t) ts
       in
-      Callback.Held { role; ty = ty st span t; layout = layout st span t; shared }
+      let layout = layout st span t in
+      Callback.Held { role; ty = ty st span t; layout; shared; serialized = shared && owns_handle st layout }
     in
     let param (t : Tty.t) =
       match t with

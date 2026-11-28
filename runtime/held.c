@@ -50,7 +50,10 @@ typedef struct zane_replaced {
    the epoch before, which no new reader enters, it first frees what that
    epoch replaced and then advances the epoch, so the list and the counter
    it reuses are empty. Otherwise it leaves the epoch as it is, and a later
-   write-back frees the older list. A writer never waits. */
+   write-back frees the older list. A writer never waits. An object that
+   owns a foreign handle is not copied, since a copy shares each handle's C
+   object: its readers and its writer take `lock` instead, so reads and
+   writes of the handle's state are serialized (concurrency.md §4.5). */
 typedef struct zane_c_held {
 	zane_mark mark;
 	zane_context context;
@@ -58,6 +61,7 @@ typedef struct zane_c_held {
 	uint64_t epoch;
 	int64_t readers[2];
 	zane_replaced *replaced[2];
+	pthread_rwlock_t lock;
 } zane_c_held;
 
 static zane_c_held *zane_c_held_of(const char *object) {
@@ -73,6 +77,7 @@ char *zane_c_held_new(int64_t size, int64_t align) {
 	if (!h) zane_broken("out of memory for an object a host holds");
 	h->mark.context = &h->context;
 	h->mark.depth = ZANE_ISLAND_DEPTH;
+	if (pthread_rwlock_init(&h->lock, NULL)) zane_broken("no lock for an object a host holds");
 	return zane_alloc_held(&h->mark, size < 8 ? 8 : size, align < 8 ? 8 : align);
 }
 
@@ -155,7 +160,7 @@ void zane_c_held_leave(char *object, int64_t index) {
    value it replaces is kept until no reader can follow its blocks. */
 void zane_c_held_write(char *object, char *copy, int64_t size, const zane_type *type) {
 	zane_c_held *h = zane_c_held_of(object);
-	uint64_t e = h->epoch;
+	uint64_t e = __atomic_load_n(&h->epoch, __ATOMIC_SEQ_CST);
 	int quiet = __atomic_load_n(&h->readers[(e + 1) % 2], __ATOMIC_SEQ_CST) == 0;
 	if (quiet) zane_c_held_free(&h->replaced[(e + 1) % 2]);
 	if (type) {
@@ -169,6 +174,42 @@ void zane_c_held_write(char *object, char *copy, int64_t size, const zane_type *
 	}
 	zane_publish(object, copy, size);
 	if (quiet) __atomic_store_n(&h->epoch, e + 1, __ATOMIC_SEQ_CST);
+}
+
+/* A call on objects that own foreign handles begins. `pairs` holds `n`
+   pairs of words, each an object's address and whether the call writes
+   it: the call takes each object's lock, as a reader, which may run beside
+   other readers, or as the writer, which runs alone. Every call takes its
+   locks in the order of the objects' addresses, so two calls that each
+   lock two of the objects never wait on each other. An object named twice
+   is locked once. */
+void zane_c_held_lock(int64_t *pairs, int64_t n) {
+	for (int64_t i = 1; i < n; i++)
+		for (int64_t j = i; j > 0 && (uintptr_t)pairs[2 * j] < (uintptr_t)pairs[2 * j - 2]; j--) {
+			int64_t at = pairs[2 * j], write = pairs[2 * j + 1];
+			pairs[2 * j] = pairs[2 * j - 2];
+			pairs[2 * j + 1] = pairs[2 * j - 1];
+			pairs[2 * j - 2] = at;
+			pairs[2 * j - 1] = write;
+		}
+	for (int64_t i = 0; i < n; i++) {
+		int write = pairs[2 * i + 1] != 0;
+		if (i > 0 && pairs[2 * i] == pairs[2 * i - 2]) continue;
+		/* A host passes one object twice only as two read-only borrows,
+		   since a `this T mut` subject's lambda takes no second path to a
+		   `T`. */
+		zane_c_held *h = zane_c_held_of((char *)(intptr_t)pairs[2 * i]);
+		if (write ? pthread_rwlock_wrlock(&h->lock) : pthread_rwlock_rdlock(&h->lock))
+			zane_broken("the lock of an object a host holds failed");
+	}
+}
+
+/* That call is over: each lock `pairs` names, once, is given back. */
+void zane_c_held_unlock(int64_t *pairs, int64_t n) {
+	for (int64_t i = 0; i < n; i++) {
+		if (i > 0 && pairs[2 * i] == pairs[2 * i - 2]) continue;
+		pthread_rwlock_unlock(&zane_c_held_of((char *)(intptr_t)pairs[2 * i])->lock);
+	}
 }
 
 /* The object at `object` ended, by an exported lambda that took its owner,
@@ -185,5 +226,6 @@ void zane_c_held_end(char *object) {
 	if (zane_checking && h->mark.heap.live != 0) zane_broken("an object a host held drained with blocks still out");
 	zane_unmap(&h->mark);
 	zane_give_spares(&h->context);
+	pthread_rwlock_destroy(&h->lock);
 	free(h);
 }

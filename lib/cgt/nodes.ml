@@ -794,8 +794,13 @@ module Callback = struct
        whose walks are [layout]'s: one an exported lambda makes, borrows, or
        ends ([held]). When [shared], a call may write the object while
        others read it (concurrency.md §4.7): a reader counts itself in the
-       object's epoch, and a writer works on a copy it writes back. *)
-    | Held of { role : held; ty : Ty.t; layout : Layout.t; shared : bool }
+       object's epoch, and a writer works on a copy it writes back. When
+       [serialized], the object owns a foreign handle, whose C object a
+       copy would share, so a reader and a writer exclude each other
+       through the object's lock instead, as reads and writes of an outside
+       handle's state are serialized (§4.5), and the writer writes in
+       place. *)
+    | Held of { role : held; ty : Ty.t; layout : Layout.t; shared : bool; serialized : bool }
     (* A list of scalars an exported lambda whose subject is `this T mut`
        returns, of the walks [layout]: the adapter keeps it in the
        subject's scope and gives C its `zane_span` view (packages.md §8.2),

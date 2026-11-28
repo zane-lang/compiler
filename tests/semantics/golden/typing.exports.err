@@ -41,7 +41,7 @@ Error: an exported lambda declares no abort type: a host calls it, and no Zane c
 File "fixtures/typing/exports/lib/lib.zn", line 30, characters 44-55:
 30 | plain I64(this Plain) => this.value export "lib_plain";
    |                                            ^^^^^^^^^^^
-Error: an exported lambda's subject is a C-held object, of a reference type that is no foreign handle, and `lib$Plain` is not one (packages.md §8.5)
+Error: an exported lambda's subject is a C-held object, a reference struct or variant, and `lib$Plain` is not one (packages.md §8.5)
 File "fixtures/typing/exports/lib/lib.zn", line 35, characters 10-25:
 35 | } export "lib_two_paths";
    |          ^^^^^^^^^^^^^^^

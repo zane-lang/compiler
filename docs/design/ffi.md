@@ -1360,6 +1360,19 @@ type:
   later write-back frees the older list. A writer never waits, and ending
   the object frees both lists.
 
+A shared type that owns a foreign handle, inline or in a block it owns,
+is *serialized* instead (`Lower_foreign.owns_handle`). A copy would share
+each handle's C object, so a foreign `mut` call or a replaced handle in
+the writer's copy would reach the C object that readers use. Reads and
+writes of an outside handle's state are serialized (`concurrency.md`
+§4.5), so the adapters of such a type take the object's reader/writer
+lock around the call (`zane_c_held_lock`, `zane_c_held_unlock`): the
+writer alone and in place, readers together, and neither copies, takes a
+snapshot's retry, or counts itself in an epoch. A call takes all of its
+objects' locks in one runtime call, in the order of the objects'
+addresses, so two calls that each lock two objects never wait on each
+other.
+
 A type that is written but never borrowed read-only, or read but never
 written, is not shared: its writer writes in place, and its readers count
 themselves in no epoch. The one writer the host rule allows is the only
@@ -1449,6 +1462,9 @@ running program makes.
   and not; then one thread adds to a third object while another checks,
   through a read-only export, that the list it reads is always a whole
   earlier value, which a block freed under a reader would break.
+  `fixtures/pluginLocked`'s host bumps a foreign handle's C object
+  through a `this T mut` export on one thread while another reads it, and
+  no read lands mid-bump.
   `fixtures/heldSnapshot`'s `heldSnapshot.cgt` holds the writer's copy and
   write-back, a reader's epoch count, and its element read through a
   snapshot of the list's handle. `fixtures/pluginDepth`'s host nests one call's frames past

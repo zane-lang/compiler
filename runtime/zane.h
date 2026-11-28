@@ -205,6 +205,8 @@ void zane_c_held_renew(char *object);
 int64_t zane_c_held_enter(char *object);
 void zane_c_held_leave(char *object, int64_t index);
 void zane_c_held_write(char *object, char *copy, int64_t size, const zane_type *type);
+void zane_c_held_lock(int64_t *pairs, int64_t n);
+void zane_c_held_unlock(int64_t *pairs, int64_t n);
 void zane_c_held_end(char *object);
 
 /* region.c */

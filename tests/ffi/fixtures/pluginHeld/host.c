@@ -71,14 +71,17 @@ static void *writer(void *arg) {
 
 static void *reader(void *arg) {
 	struct race *r = arg;
-	int64_t last = 0;
-	while (!__atomic_load_n(&r->done, __ATOMIC_ACQUIRE)) {
+	int64_t last = 0, last_direct = 0;
+	do {
 		int64_t n = r->check(r->tally), d = r->direct(r->tally);
 		r->checks++;
 		if (n < 0 || d < 0) r->broken++;
-		else if (n < last) r->shrank++;
-		else last = n;
-	}
+		else {
+			if (n < last || d < last_direct) r->shrank++;
+			if (n > last) last = n;
+			if (d > last_direct) last_direct = d;
+		}
+	} while (!__atomic_load_n(&r->done, __ATOMIC_ACQUIRE));
 	return NULL;
 }
 

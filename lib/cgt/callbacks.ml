@@ -44,6 +44,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
   let fresh () = let id = !next in incr next; id in
   let runtime fn args ty = { Expr.node = Expr.Runtime { fn; args }; ty } in
   let made = ref [] and before = ref [] and after = ref [] and subject = ref None and written = ref [] in
+  let locks = ref [] and renews = ref [] in
   let int n = { Expr.node = Expr.Int (Int64.of_int n); ty = Ty.I64 } in
   let layout_of l = ptr (Expr.Layout l) in
   let scope = fresh () in
@@ -77,7 +78,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
           ptr (Expr.Address place)
         end
         else handle
-    | Callback.Held { role; ty; layout; shared } -> (
+    | Callback.Held { role; ty; layout; shared; serialized } -> (
         let held = fresh () in
         let at = ptr (Expr.Local held) in
         before := !before @ [ Stat.Let { id = held; value = ptr (Expr.Deref (slot i)) } ];
@@ -85,6 +86,16 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
         | Callback.Ended ->
             after := !after @ [ Stat.Eval (runtime Runtime.C_held_end [ at ] Ty.Void) ];
             { Expr.node = Expr.Deref at; ty = t }
+        (* A shared object that owns a foreign handle is locked around the
+           call, by its readers together and by its writer alone, who writes
+           it in place. *)
+        | (Callback.Written | Callback.Borrowed) when serialized ->
+            locks := !locks @ [ (at, role = Callback.Written) ];
+            if role = Callback.Written then begin
+              subject := Some at;
+              renews := !renews @ [ Stat.Eval (runtime Runtime.C_held_renew [ at ] Ty.Void) ]
+            end;
+            at
         (* A shared object's writer works on a copy, which it writes back
            once the lambda has returned. *)
         | Callback.Written when shared && ty <> Ty.Void ->
@@ -119,6 +130,21 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
     | Callback.Scalar _ | Callback.Truth | Callback.Nothing | Callback.Record _ -> { Expr.node = Expr.Deref (slot i); ty = t }
   in
   let args = List.mapi (fun i (p, s) -> arg i p s) (List.combine f.Func.params c.Callback.takes) in
+  (* The locks of the call's serialized objects, taken in one runtime call
+     that orders them, before a writer's earlier lent lists end. *)
+  let before, after =
+    match !locks with
+    | [] -> (!before, !after)
+    | ls ->
+        let pairs = fresh () and n = List.length ls in
+        let table = Ty.Struct (List.concat_map (fun _ -> [ Ty.Ptr; Ty.I64 ]) ls) in
+        let record =
+          List.concat (List.mapi (fun i (at, w) -> [ (2 * i, at); ((2 * i) + 1, int (if w then 1 else 0)) ]) ls)
+        in
+        let lock fn = Stat.Eval (runtime fn [ ptr (Expr.Address pairs); int n ] Ty.Void) in
+        ( !before @ [ Stat.Let { id = pairs; value = { Expr.node = Expr.Record record; ty = table } }; lock Runtime.C_held_lock ] @ !renews,
+          !after @ [ lock Runtime.C_held_unlock ] )
+  in
   let call = { Expr.node = Expr.Call { fn = f.Func.symbol; args }; ty = f.Func.ret } in
   let gives = Callback.moved c.Callback.gives in
   let result = fresh () in
@@ -167,9 +193,9 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
           { id = 2; value = { Expr.node = Expr.Binary { op = Expr.Eq; left = self; right = { Expr.node = Expr.Int 0L; ty = Ty.I64 } }; ty = Ty.I1 } };
         around Runtime.Callback_attach;
       ]
-      @ !before
+      @ before
       @ [ Stat.Scope { id = scope; body = !made @ finish @ !written } ]
-      @ !after
+      @ after
       @ [ around Runtime.Callback_detach ];
     values = [];
   }

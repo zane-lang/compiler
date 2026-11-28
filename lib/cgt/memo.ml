@@ -73,7 +73,7 @@ let computes : Runtime.fn -> bool = function
   | Runtime.Main_aborted | Runtime.Workers_new | Runtime.Workers_start | Runtime.Workers_publish
   | Runtime.Workers_state | Runtime.Workers_elements | Runtime.C_held_new | Runtime.C_held_settle
   | Runtime.C_held_lend | Runtime.C_held_renew | Runtime.C_held_enter | Runtime.C_held_leave
-  | Runtime.C_held_write | Runtime.C_held_end ->
+  | Runtime.C_held_write | Runtime.C_held_lock | Runtime.C_held_unlock | Runtime.C_held_end ->
       false
   | _ -> true
 
