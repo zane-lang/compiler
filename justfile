@@ -95,22 +95,34 @@ test-compiler: _require-menhir _zanec && _compiler-scripts
 	dune runtest {{_objects_tests}} {{_codegen_tests}} {{_ffi_tests}} {{_rest_tests}}
 
 [group('test')]
-[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi or rest')]
+[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi, rest or scripts')]
 [script]
-test-compiler-part part: _require-menhir _zanec
+test-compiler-part part: _require-menhir _zanec _warm-runtimes
 	case "{{part}}" in
 		objects) dune runtest {{_objects_tests}} ;;
 		codegen) dune runtest {{_codegen_tests}} ;;
 		ffi) dune runtest {{_ffi_tests}} ;;
-		rest)
-			dune runtest {{_rest_tests}}
-			"{{just_executable()}}" --justfile "{{justfile()}}" _compiler-scripts
-			;;
+		rest) dune runtest {{_rest_tests}} ;;
+		scripts) "{{just_executable()}}" --justfile "{{justfile()}}" _compiler-scripts ;;
 		*)
-			echo "unknown part '{{part}}'; one of objects, codegen, ffi, rest" >&2
+			echo "unknown part '{{part}}'; one of objects, codegen, ffi, rest, scripts" >&2
 			exit 1
 			;;
 	esac
+
+# One build of a small program in each mode the suites link a runtime for, so
+# zanec compiles each runtime once, into its cache. A part of the suite runs
+# its tests side by side from the start, and tests compiling the same runtime
+# at once can run past their timeouts.
+[script]
+_warm-runtimes: _zanec
+	dir=$(mktemp -d)
+	trap 'rm -rf "$dir"' EXIT
+	zanec=_build/default/bin/zanec/zanec.exe
+	"$zanec" --build "$dir/plain.exe" --package tests/codegen/fixtures/hello
+	"$zanec" --build "$dir/optimized.exe" --optimize --package tests/codegen/fixtures/hello
+	"$zanec" --build "$dir/tiered.exe" --tiered --package tests/codegen/fixtures/hello
+	"$zanec" --tier-up "$dir/hello.tier1" --package tests/codegen/fixtures/hello
 
 # The compiler suites that run as scripts rather than Dune rules.
 _compiler-scripts:

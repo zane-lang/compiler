@@ -11,9 +11,9 @@ request run (`.github/scripts/tested-tree`), against real Git repositories.
 ## `just test-compiler`
 
 The compiler itself. `just test-compiler-part PART` runs one part of it:
-`objects`, `codegen` and `ffi` run those directories' golden files, and
-`rest` runs the other directories and the Python suites. CI's Windows jobs run
-one part per runner.
+`objects`, `codegen` and `ffi` run those directories' golden files, `rest`
+runs the other directories' golden files, and `scripts` runs the Python suites
+and the memory probes. CI's Windows jobs run one part per runner.
 
 - `dune runtest` holds the golden files in `parser/`, `semantics/`, `codegen/`,
   `ffi/`, `runtime/`, `objects/`, `unit/` and `nesting/`. The span files in
