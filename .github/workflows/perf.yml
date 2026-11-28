@@ -43,6 +43,9 @@ jobs:
       - name: Build
         run: pixi run dune build bin/zanec/zanec.exe
 
+      - name: Set up the patched Valgrind
+        uses: ./.github/actions/patched-valgrind
+
       # A merge group's event carries no labels; its head ref names the last
       # pull request queued in it, gh-readonly-queue/<base>/pr-<number>-<sha>.
       - name: Read the queued pull request's labels

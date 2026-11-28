@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Print the path of the Valgrind that tests/perf/run and dev/bench/memo/run
+# measure with, building
+# it first when the cache has none: the release dev/valgrind/release pins,
+# its tarball checked against the pinned sha256, with
+# dev/valgrind/branch-predictor.patch applied (dev/valgrind/README.md).
+#
+# The build goes into $ZANE_VALGRIND_CACHE, by default ~/.cache/zane-valgrind
+# (under $XDG_CACHE_HOME when that is an absolute path), in a
+# directory named by the version and a hash of what the build follows
+# from (`inputs` below and this script), so a change to any of them builds
+# anew beside the old build. Before it marks a build done, the script runs
+# dev/valgrind/check.py, which holds the new Callgrind's branch counts on
+# dev/valgrind/check.c to what the patch promises, and fails when one
+# misses. Progress goes to stderr and the path alone to stdout. Linux
+# only, like the perf programs.
+set -euo pipefail
+
+if [ "$(uname -s)" != Linux ]; then
+	echo "error: the patched Valgrind is built for Linux only, and this is $(uname -s)" >&2
+	exit 1
+fi
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../valgrind" && pwd)
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+# shellcheck source=../valgrind/release
+. "$here/release"
+: "${version:?dev/valgrind/release names no version}" "${sha256:?dev/valgrind/release names no sha256}"
+# What the build and its check follow from; the CI cache key
+# (.github/actions/patched-valgrind) lists the same files.
+inputs=(release branch-predictor.patch check.c check.py)
+hash=$(cd "$here" && cat "${inputs[@]}" "$script" | sha256sum | cut -c1-16)
+# A relative XDG_CACHE_HOME is ignored, as the compiler's cache ignores it.
+base=$HOME/.cache
+case "${XDG_CACHE_HOME:-}" in
+/*) base=$XDG_CACHE_HOME ;;
+esac
+cache=${ZANE_VALGRIND_CACHE:-$base/zane-valgrind}
+prefix="$cache/$version-$hash"
+valgrind="$prefix/bin/valgrind"
+
+# A build counts once the check has passed and written this file.
+if [ -e "$prefix/checked" ]; then
+	echo "$valgrind"
+	exit 0
+fi
+
+# One build of a prefix at a time: a second run waits on the lock, and finds
+# the first run's build done once it holds it, instead of removing that
+# build to start its own. The lock is released when the script exits.
+mkdir -p "$cache"
+exec 9> "$prefix.lock"
+flock 9
+if [ -e "$prefix/checked" ]; then
+	echo "$valgrind"
+	exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+{
+	echo "building Valgrind $version with dev/valgrind/branch-predictor.patch into $prefix"
+	curl -fsSL "https://sourceware.org/pub/valgrind/valgrind-$version.tar.bz2" -o "$work/valgrind.tar.bz2"
+	echo "$sha256  $work/valgrind.tar.bz2" | sha256sum --check --quiet
+	tar -xjf "$work/valgrind.tar.bz2" -C "$work"
+	patch -d "$work/valgrind-$version" -p1 --quiet < "$here/branch-predictor.patch"
+	rm -rf "$prefix"
+	# Valgrind's own flags only: the pixi environment's activation sets
+	# CFLAGS and LDFLAGS for programs, with a stack protector that
+	# Valgrind's core, linked without the C library, has no
+	# __stack_chk_fail for. The build's output goes to a log, shown when it
+	# fails.
+	if ! (
+		cd "$work/valgrind-$version"
+		unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+		./configure --prefix="$prefix" &&
+			make -j"$(nproc)" &&
+			make install
+	) > "$work/build.log" 2>&1; then
+		tail -n 40 "$work/build.log"
+		echo "error: Valgrind $version failed to build; the end of its log is above"
+		exit 1
+	fi
+
+	echo "checking its branch predictor with dev/valgrind/check.py"
+	python3 "$here/check.py" "$valgrind"
+} >&2
+
+touch "$prefix/checked"
+echo "$valgrind"

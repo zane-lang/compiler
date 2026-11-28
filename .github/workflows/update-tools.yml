@@ -46,6 +46,9 @@ jobs:
           title: 'chore: update development tools'
           body: |
             Refresh the development toolchain: pixi.lock and the pinned tools.
+            A new dev/valgrind/release changes every perf row's key, so its
+            merge group compares the new Valgrind's counts with the old's;
+            label the pull request perf-accepted if they moved.
             Review the version changes and run CI before merging. A pull
             request runs the Linux checks; Windows, macOS and perf run in the
             merge queue, or start CI and Perf by hand on this branch to see
@@ -58,3 +61,4 @@ jobs:
             dev/toolchains/zig-*.json
             dev/setup/bootstrap-toolchain
             formal/lean-toolchain
+            dev/valgrind/release

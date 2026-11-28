@@ -7,7 +7,9 @@ Each directory here is one package, a program that reads its size from the
 `--optimize`, `plain` without it, and `tiered` as `zane run` builds it, tier
 0 with tier 1 loaded before `main` runs (docs/design/tiers.md). Each build is
 run once under
-Valgrind's Callgrind with the cache and branch simulators on. What each
+Valgrind's Callgrind with the cache and branch simulators on, in the build
+`dev/bin/patched-valgrind` makes, whose branch predictor keeps every
+branch's state apart (dev/valgrind/README.md). What each
 printed is held to `golden/NAME.out`. What the simulators counted for the
 whole process, the C library's work included, becomes estimated cycles:
 
@@ -19,7 +21,9 @@ simulates the same ones: 32 KiB first-level instruction and data caches and
 an 8 MiB last-level cache, each with 64-byte lines. A simulated cycle is the
 same on every run of one build, which is what lets one commit's build be
 compared with the next; it is an estimate for a generic processor, not a
-time on any real one.
+time on any real one. The predictor keys its state by each branch's full
+address, so a change that moves code the program does not run leaves its
+mispredicted branches as they were.
 
     tests/perf/run                            # measure every program, every build
     tests/perf/run flips trees                # measure these
@@ -46,7 +50,8 @@ environment, measures another build of the compiler.
 
 Each row also holds its build's key: a hash of the executable built,
 its `arguments`, what it printed, this script, and Valgrind's resolved path
-and version, everything the counts follow from. With `--against`, a build
+and version, everything the counts follow from. The path names a hash of
+the patch and of the release it was built from. With `--against`, a build
 is not run again when it, taken with its golden output, has its row's key:
 the counts are the row's, since the same build run the same way counts the
 same. `--fresh` measures every build anyway.
@@ -57,7 +62,6 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -131,6 +135,16 @@ def totals(profile):
     raise ValueError(f"{profile} has no summary line")
 
 
+def patched_valgrind():
+    """The Valgrind the programs are measured with, from
+    dev/bin/patched-valgrind, which builds it first when its cache has
+    none. Linux only."""
+    built = subprocess.run([ROOT / "dev" / "bin" / "patched-valgrind"], stdout=subprocess.PIPE, text=True)
+    if built.returncode:
+        sys.exit("dev/bin/patched-valgrind could not build the Valgrind the programs are measured with")
+    return Path(built.stdout.strip())
+
+
 def build_key(name, exe, printed, valgrind, library=None):
     """What the counts of program `name` built as *exe*, with tier 1 at
     *library* for a tiered build, printing *printed*, follow from, hashed."""
@@ -144,9 +158,10 @@ def build_key(name, exe, printed, valgrind, library=None):
     return digest.hexdigest()
 
 
-def measure(zanec, name, build, work, valgrind, row):
-    """What program `name`'s *build* printed and its counts, or why it has
-    none. A *row* with the build's key gives its counts without running it."""
+def measure(zanec, name, build, work, valgrind, valgrind_key, row):
+    """What program `name`'s *build* printed and its counts under *valgrind*,
+    whose identity is *valgrind_key*, or why it has none. A *row* with the
+    build's key gives its counts without running it."""
     exe, profile = work / f"{name}.{build}", work / f"{name}.{build}.callgrind"
     link, failed = library_object(zanec, name, work, build)
     if failed:
@@ -170,7 +185,7 @@ def measure(zanec, name, build, work, valgrind, row):
     out = GOLDEN / f"{name}.out"
     if row and out.exists():
         golden = out.read_text()
-        key = build_key(name, exe, golden, valgrind, library)
+        key = build_key(name, exe, golden, valgrind_key, library)
         if row.get("key") == key:
             return name, build, {
                 "output": golden,
@@ -180,7 +195,7 @@ def measure(zanec, name, build, work, valgrind, row):
             }, None
     args = (HERE / name / "arguments").read_text().split()
     ran = subprocess.run(
-        ["valgrind", "-q", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes", *CACHES,
+        [valgrind, "-q", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes", *CACHES,
          f"--callgrind-out-file={profile}", exe, *args],
         capture_output=True, text=True, env=env)
     if ran.returncode:
@@ -196,7 +211,7 @@ def measure(zanec, name, build, work, valgrind, row):
         "l1_misses": l1,
         "ll_misses": ll,
         "mispredicts": mispredicts,
-        "key": build_key(name, exe, ran.stdout, valgrind, library),
+        "key": build_key(name, exe, ran.stdout, valgrind_key, library),
         "reused": None,
     }, None
 
@@ -274,8 +289,7 @@ def main():
     zanec = options.zanec or ROOT / "_build" / "default" / "bin" / "zanec" / "zanec.exe"
     if not Path(zanec).exists():
         sys.exit(f"no compiler at {zanec}: dune build bin/zanec/zanec.exe")
-    if shutil.which("valgrind") is None:
-        sys.exit("valgrind is not on PATH; run this in the pixi environment (Linux only)")
+    valgrind = patched_valgrind()
     names = options.names or programs()
     unknown = [n for n in names if n not in programs()]
     if unknown:
@@ -289,17 +303,17 @@ def main():
     rows = read_rows(options.against)
     # Promoting writes what the program prints, so it always runs it.
     reusable = {} if options.fresh or options.promote else rows
-    # Valgrind as installed: under Nix its resolved path names the derivation,
-    # so a rebuild that keeps the version still changes the key.
-    valgrind = str(Path(shutil.which("valgrind")).resolve()).encode() + subprocess.run(
-        ["valgrind", "--version"], capture_output=True, check=True).stdout
+    # The build's resolved path names its version and a hash of its patch,
+    # so a build with another patch changes the key.
+    valgrind_key = str(valgrind.resolve()).encode() + subprocess.run(
+        [valgrind, "--version"], capture_output=True, check=True).stdout
     # The longest run, stress's plain build, goes first, so that it does not
     # start last on a pool already busy with the others.
     jobs = sorted(((n, b) for n in names for b in builds),
                   key=lambda j: (j[0] != LOGGED, j[1] != "plain"))
     with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(os.cpu_count() or 1) as pool:
         measured = {(n, b): (r, e) for n, b, r, e in pool.map(
-            lambda j: measure(zanec, *j, Path(work), valgrind, reusable.get(j)), jobs)}
+            lambda j: measure(zanec, *j, Path(work), valgrind, valgrind_key, reusable.get(j)), jobs)}
     results = [(n, b, *measured[n, b]) for n in names for b in builds]
     broken = slower = False
     # A program is promoted only when every build of it ran and printed the
