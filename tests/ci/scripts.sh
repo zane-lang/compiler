@@ -147,12 +147,13 @@ run 200 pull_request success .github/workflows/ci.yml
 	fail "a run on another pull request's commit is not reused"
 
 artifacts ""
-[[ "$(tested_tree check ci)" == tested=false ]] || fail "no marker means no reuse"
+[[ "$(tested_tree check ci)" == tested=false ]] || fail "without a marker, tested-tree reuses no run"
 
-# A failed lookup means no reuse, not a failed job.
+# tested-tree reads a failed lookup as finding no run to reuse, and the job
+# still passes.
 rm "$scratch/api/$(tr '/?&=' '____' <<<"repos/zane-lang/compiler/actions/artifacts?name=tested-tree-ci-$tree&per_page=100")"
-[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "a failed artifact lookup means no reuse"
+[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "after a failed artifact lookup, tested-tree reuses no run"
 rm "$scratch/api/repos_zane-lang_compiler_pulls_7"
-[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "a failed pull request lookup means no reuse"
+[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "after a failed pull request lookup, tested-tree reuses no run"
 
 echo "CI script tests passed"
