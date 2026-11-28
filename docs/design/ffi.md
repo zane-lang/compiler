@@ -121,7 +121,9 @@ since it carries its own headers for every target.
 settings.** The fixed flags are `-std=c17`, `-ffp-contract=off`,
 `-fno-fast-math`, `-fno-finite-math-only`, `-fno-associative-math` and
 `-fno-rounding-math` (`ffi.md` §2.2), the target triple (the host's when the
-build names none), the processor the program's own code is emitted for
+build names none), for a macOS triple that names no version
+`-mmacosx-version-min=11.0` (`Compile.oldest_macos`: clang takes such a
+triple for macOS 10.4, which has no thread-local variables), the processor the program's own code is emitted for
 (`-march` on x86-64, `-mcpu` elsewhere: the baseline `x86-64`, `generic` on
 AArch64 or `generic-rv64` on 64-bit RISC-V, never the `penryn` or `apple-m1`
 clang defaults to on macOS; none on a target whose clang default is its
@@ -648,7 +650,10 @@ its C name, thread-local when the definition is, of default visibility
 and, on COFF, marked for the DLL to export, and hides the renamed
 definition. A DLL cannot export a thread-local variable, whose address
 differs on each thread while `GetProcAddress` gives one, so on COFF a
-thread-local definition gets no alias. A host finds a symbol it
+thread-local definition gets no alias. On Mach-O a thread-local alias
+names the variable's descriptor, as every Mach-O thread-local symbol does,
+so a host that finds it with `dlsym` calls the descriptor's thunk for the
+calling thread's variable. A host finds a symbol it
 looks up by a fixed name, such as CLAP's `clap_entry`, and the C that
 defines it calls exported lambdas by their C names (`packages.md` §8.1).
 A build holds one copy of its root, so the C names of no two copies can

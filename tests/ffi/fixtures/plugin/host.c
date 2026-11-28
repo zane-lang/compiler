@@ -11,6 +11,8 @@
 #include <string.h>
 #include <pthread.h>
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
 #else
 #include <dlfcn.h>
@@ -18,6 +20,11 @@
 
 typedef struct { double x, y; } point;
 typedef struct { const uint8_t *data; size_t size; } bytes;
+#ifdef __APPLE__
+/* What a Mach-O thread-local variable's symbol names: dyld's descriptor,
+   whose thunk returns the variable of the thread that calls it. */
+typedef struct { void *(*thunk)(void *); unsigned long key, offset; } tlv_descriptor;
+#endif
 
 static void *open_library(const char *host, const char *name) {
 	char path[4096];
@@ -109,12 +116,19 @@ static void run(void *library, const char *which) {
 	/* The root's thread-local variable, offered under its C name as a
 	   thread-local alias: the host's write through it is what the
 	   library's C reads on the same thread. A DLL cannot export a
-	   thread-local variable, so Windows offers none. */
-	int64_t *seen = (int64_t *)find(library, "plugin_seen");
+	   thread-local variable, so Windows offers none. On Mach-O the symbol
+	   names the variable's descriptor, and the descriptor's thunk gives
+	   the calling thread's variable. */
+	void *found = find(library, "plugin_seen");
 	int64_t (*seen_twice)(void) = (int64_t (*)(void))find(library, "plugin_seen_twice");
 #ifdef _WIN32
-	int right = !seen;
+	int right = !found;
 #else
+#ifdef __APPLE__
+	int64_t *seen = found ? (int64_t *)((tlv_descriptor *)found)->thunk(found) : NULL;
+#else
+	int64_t *seen = (int64_t *)found;
+#endif
 	int right = seen && (*seen = 21, seen_twice() == 42);
 #endif
 	(void)seen_twice;
@@ -122,6 +136,11 @@ static void run(void *library, const char *which) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+	/* The output is compared byte for byte, so a newline the host prints
+	   stays one byte, as the libraries' consoles write it. */
+	_setmode(_fileno(stdout), _O_BINARY);
+#endif
 	void *libraries[2];
 	for (int i = 1; i < argc && i < 3; i++) {
 		libraries[i - 1] = open_library(argv[0], argv[i]);
