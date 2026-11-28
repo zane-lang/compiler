@@ -80,10 +80,53 @@ verify-grammar: _require-menhir
 [doc('Every compiler, grammar and generator suite')]
 test: test-compiler test-grammar test-ambiguity-tools test-grammar-generation
 
+# The compiler suite's Dune test directories, in the parts
+# `test-compiler-part` runs. CI runs each part on its own Windows runner, and
+# `test-compiler` runs every directory listed here, so a directory added to a
+# part runs in both.
+_objects_tests := "tests/objects"
+_codegen_tests := "tests/codegen"
+_ffi_tests := "tests/ffi"
+_rest_tests := "tests/parser tests/semantics tests/runtime tests/unit tests/nesting"
+
 [group('test')]
 [doc('The compiler: golden files, parser acceptance, tiers and memory probes')]
-test-compiler: _require-menhir _zanec
-	dune runtest tests/parser tests/semantics tests/codegen tests/ffi tests/runtime tests/objects tests/unit tests/nesting
+test-compiler: _require-menhir _zanec && _compiler-scripts
+	dune runtest {{_objects_tests}} {{_codegen_tests}} {{_ffi_tests}} {{_rest_tests}}
+
+[group('test')]
+[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi, rest or scripts; jobs caps how many jobs Dune runs at once')]
+[script]
+test-compiler-part part jobs="": _require-menhir _zanec _warm-runtimes
+	runtest=(dune runtest {{ if jobs == "" { "" } else { "-j " + jobs } }})
+	case "{{part}}" in
+		objects) "${runtest[@]}" {{_objects_tests}} ;;
+		codegen) "${runtest[@]}" {{_codegen_tests}} ;;
+		ffi) "${runtest[@]}" {{_ffi_tests}} ;;
+		rest) "${runtest[@]}" {{_rest_tests}} ;;
+		scripts) "{{just_executable()}}" --justfile "{{justfile()}}" _compiler-scripts ;;
+		*)
+			echo "unknown part '{{part}}'; one of objects, codegen, ffi, rest, scripts" >&2
+			exit 1
+			;;
+	esac
+
+# One build of a small program in each mode the suites link a runtime for, so
+# zanec compiles each runtime once, into its cache. A part of the suite runs
+# its tests side by side from the start, and tests compiling the same runtime
+# at once can run past their timeouts.
+[script]
+_warm-runtimes: _zanec
+	dir=$(mktemp -d)
+	trap 'rm -rf "$dir"' EXIT
+	zanec=_build/default/bin/zanec/zanec.exe
+	"$zanec" --build "$dir/plain.exe" --package tests/codegen/fixtures/hello
+	"$zanec" --build "$dir/optimized.exe" --optimize --package tests/codegen/fixtures/hello
+	"$zanec" --build "$dir/tiered.exe" --tiered --package tests/codegen/fixtures/hello
+	"$zanec" --tier-up "$dir/hello.tier1" --package tests/codegen/fixtures/hello
+
+# The compiler suites that run as scripts rather than Dune rules.
+_compiler-scripts:
 	{{pixi_python}} -m unittest tests.nesting.lizard_check_test -v
 	{{python}} -m unittest tests.parser.syntax_test -v
 	{{python}} -m unittest tests.tiers.tiers_test -v

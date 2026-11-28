@@ -5,9 +5,10 @@
 # `ambiguity-verify.yml`, whose Lean proofs only answer something new when the
 # grammar or the proofs change.
 #
-# On a pull request the answer comes from the files it changes. Anywhere else
-# -- the merge queue, a push to main, a manual run -- there is no single diff to
-# read, so every suite runs.
+# On a pull request the answer comes from the files it changes, and in the
+# merge queue from the files the queued commit changes against the base it
+# was built on (BASE_SHA). A push to main and a manual run have no single diff
+# to read, so every suite runs there.
 #
 # A file matching SHARED can change how anything builds or runs, so it selects
 # every suite. The toolchain pins and this workflow are in it, and so is this
@@ -21,12 +22,34 @@ tools=true
 highlighting=true
 formal=true
 
-if [[ "${EVENT_NAME:-}" == "pull_request" ]]; then
-	: "${REPOSITORY:?must be set}"
-	: "${PR_NUMBER:?must be set}"
+# Both lists name a renamed file under its old path as well as its new one,
+# since moving a file out of a suite's paths changes what that suite reads.
+# A lookup that fails leaves `files` unset, so every suite runs.
+case "${EVENT_NAME:-}" in
+	pull_request)
+		: "${REPOSITORY:?must be set}"
+		: "${PR_NUMBER:?must be set}"
+		if listed="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" \
+			--jq '.[] | .filename, (.previous_filename // empty)')"; then
+			files=$listed
+		else
+			echo "::warning::could not list the pull request's files; running every suite"
+		fi
+		;;
+	merge_group)
+		# The checkout holds the queued commit alone; a diff needs only the
+		# base commit's tree besides.
+		: "${BASE_SHA:?must be set}"
+		if git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA" &&
+			listed="$(git diff --name-only --no-renames "$BASE_SHA" HEAD)"; then
+			files=$listed
+		else
+			echo "::warning::could not diff the queued commit against $BASE_SHA; running every suite"
+		fi
+		;;
+esac
 
-	files="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')"
-
+if [[ -v files ]]; then
 	grammar=false
 	tools=false
 	highlighting=false
@@ -37,7 +60,7 @@ if [[ "${EVENT_NAME:-}" == "pull_request" ]]; then
 			pixi.toml | pixi.lock | dune-project | justfile | \
 				dev/setup/bootstrap-toolchain | dev/toolchains/* | \
 				.github/workflows/ci.yml | .github/actions/setup-ci/* | \
-				.github/scripts/ci-suites)
+				.github/scripts/ci-suites | .github/scripts/tested-tree)
 				grammar=true
 				tools=true
 				highlighting=true
