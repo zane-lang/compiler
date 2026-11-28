@@ -4,11 +4,16 @@ One directory per tested component. Each suite has a `just` recipe, and `just te
 runs the compiler, grammar, ambiguity-tool and grammar-generator suites. CI
 runs the slower suites separately, so a change that cannot affect the grammar or
 the ambiguity tools does not wait on them (`.github/scripts/ci-suites` selects
-which suites run).
+which suites run from the files a pull request or a queued commit changes).
+`ci/scripts.sh` tests that selection, and the merge queue's reuse of a pull
+request run (`.github/scripts/tested-tree`), against real Git repositories.
 
 ## `just test-compiler`
 
-The compiler itself.
+The compiler itself. `just test-compiler-part PART` runs one part of it:
+`objects`, `codegen` and `ffi` run those directories' golden files, and
+`rest` runs the other directories and the Python suites. CI's Windows jobs run
+one part per runner.
 
 - `dune runtest` holds the golden files in `parser/`, `semantics/`, `codegen/`,
   `ffi/`, `runtime/`, `objects/`, `unit/` and `nesting/`. The span files in

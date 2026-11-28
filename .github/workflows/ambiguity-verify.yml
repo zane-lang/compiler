@@ -10,10 +10,12 @@ name: Grammar verification
 # the change needs a look before it merges. `ambiguity search` finds a concrete
 # ambiguous input when it is the former.
 #
-# The job runs on every pull request, so it can be a required check: one that
-# never started would hold a merge forever. A pull request that touches
-# neither the grammar nor the proofs passes it at once, after
-# `.github/scripts/ci-suites` reports that neither changed.
+# The job runs on every pull request and in the merge queue, so it can be a
+# required check: one that never started would hold a merge forever. A change
+# that touches neither the grammar nor the proofs passes it at once, after
+# `.github/scripts/ci-suites` reports that neither changed. In the merge queue
+# it also passes at once when a green pull request run already proved the
+# same tree (.github/scripts/tested-tree).
 on:
   pull_request:
   merge_group:
@@ -23,8 +25,11 @@ on:
 
 permissions:
   contents: read
-  # `.github/scripts/ci-suites` lists a pull request's changed files.
+  # `.github/scripts/ci-suites` lists a pull request's changed files, and
+  # `.github/scripts/tested-tree` reads the queued pull request's head commit.
   pull-requests: read
+  # `.github/scripts/tested-tree` looks up an earlier run's marker artifact.
+  actions: read
 
 concurrency:
   group: ambiguity-verify-${{ github.event.pull_request.number || github.ref }}
@@ -50,17 +55,57 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: .github/scripts/ci-suites
+
+      # The marker names the tree this run checked out, as in ci.yml.
+      - name: Name the tested tree
+        if: github.event_name == 'pull_request'
+        id: record
+        run: |
+          .github/scripts/tested-tree record ambiguity-verify
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tested-tree"
+
+      - name: Keep the tested tree's marker
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.record.outputs.artifact }}
+          path: ${{ runner.temp }}/tested-tree
+          retention-days: 7
+          overwrite: true
+
+      - name: Look for a pull request run that proved this tree
+        if: github.event_name == 'merge_group' && steps.suites.outputs.formal == 'true'
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: .github/scripts/tested-tree check ambiguity-verify
+
+      # Every step below runs only when the proofs have something new to
+      # answer.
+      - name: Decide whether to prove
+        id: prove
+        env:
+          FORMAL: ${{ steps.suites.outputs.formal }}
+          TESTED: ${{ steps.tested.outputs.tested || 'false' }}
+        run: |
+          prove=false
+          [[ "$FORMAL" == true && "$TESTED" != true ]] && prove=true
+          echo "proofs run: $prove"
+          echo "run=$prove" >> "$GITHUB_OUTPUT"
 
       # The same toolchain `ci.yml` builds with; Menhir is the only part used.
       - name: Set up toolchain
-        if: steps.suites.outputs.formal == 'true'
+        if: steps.prove.outputs.run == 'true'
         uses: ./.github/actions/setup-ci
 
       # elan's own toolchains, which run on the bare runner, outside the pixi
       # environment.
       - name: Restore the Lean build
-        if: steps.suites.outputs.formal == 'true'
+        if: steps.prove.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -73,7 +118,7 @@ jobs:
       # formal/lean-toolchain selects the proof checker, and a restored
       # toolchain makes installing it a no-op.
       - name: Install Lean
-        if: steps.suites.outputs.formal == 'true'
+        if: steps.prove.outputs.run == 'true'
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
             sh -s -- -y --no-modify-path --default-toolchain none
@@ -82,7 +127,7 @@ jobs:
 
       # The report binds the verdict to the exact source and tool versions.
       - name: Verify the grammar
-        if: steps.suites.outputs.formal == 'true'
+        if: steps.prove.outputs.run == 'true'
         run: |
           set -o pipefail
           {
@@ -94,7 +139,7 @@ jobs:
           pixi run just verify-grammar 2>&1 | tee -a verify-grammar.txt
 
       - name: Keep the report
-        if: always() && steps.suites.outputs.formal == 'true'
+        if: always() && steps.prove.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-grammar

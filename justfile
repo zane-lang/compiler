@@ -80,10 +80,40 @@ verify-grammar: _require-menhir
 [doc('Every compiler, grammar and generator suite')]
 test: test-compiler test-grammar test-ambiguity-tools test-grammar-generation
 
+# The compiler suite's Dune test directories, in the parts
+# `test-compiler-part` runs. CI runs each part on its own Windows runner, and
+# `test-compiler` runs every directory listed here, so a directory added to a
+# part runs in both.
+_objects_tests := "tests/objects"
+_codegen_tests := "tests/codegen"
+_ffi_tests := "tests/ffi"
+_rest_tests := "tests/parser tests/semantics tests/runtime tests/unit tests/nesting"
+
 [group('test')]
 [doc('The compiler: golden files, parser acceptance, tiers and memory probes')]
-test-compiler: _require-menhir _zanec
-	dune runtest tests/parser tests/semantics tests/codegen tests/ffi tests/runtime tests/objects tests/unit tests/nesting
+test-compiler: _require-menhir _zanec && _compiler-scripts
+	dune runtest {{_objects_tests}} {{_codegen_tests}} {{_ffi_tests}} {{_rest_tests}}
+
+[group('test')]
+[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi or rest')]
+[script]
+test-compiler-part part: _require-menhir _zanec
+	case "{{part}}" in
+		objects) dune runtest {{_objects_tests}} ;;
+		codegen) dune runtest {{_codegen_tests}} ;;
+		ffi) dune runtest {{_ffi_tests}} ;;
+		rest)
+			dune runtest {{_rest_tests}}
+			"{{just_executable()}}" --justfile "{{justfile()}}" _compiler-scripts
+			;;
+		*)
+			echo "unknown part '{{part}}'; one of objects, codegen, ffi, rest" >&2
+			exit 1
+			;;
+	esac
+
+# The compiler suites that run as scripts rather than Dune rules.
+_compiler-scripts:
 	{{pixi_python}} -m unittest tests.nesting.lizard_check_test -v
 	{{python}} -m unittest tests.parser.syntax_test -v
 	{{python}} -m unittest tests.tiers.tiers_test -v

@@ -1,17 +1,25 @@
 name: CI
 
-# The merge queue runs every check here, on the commit main will become. A pull
-# request runs only the Linux ones (suites, linux-native, linux-checks,
-# file-sizes), for quick feedback while it is worked on; the Windows and macOS
-# jobs skip themselves there, and a skipped job counts as passing for a
-# required check, so the pull request can still enter the queue.
-# `workflow_dispatch` runs everything against any branch without opening a pull
-# request.
+# A pull request runs the Linux and Windows checks, the Windows compiler suite
+# split across four runners, so a change fails on either system before it
+# reaches the merge queue. The macOS jobs run in the merge queue, on main and by
+# hand, and skip themselves on a pull request: macOS is the lower tier
+# (docs/design/platforms.md), and its gate is not a required check.
+#
+# The merge queue tests the commit main will become, unless a green pull
+# request run already tested the same tree (.github/scripts/tested-tree). While
+# main has not moved since that run, the queued commit has the tree of the
+# merge the run checked out, so the queue's Linux and Windows jobs skip
+# themselves, and their gates count a skipped job as passed in that case
+# alone. Otherwise the queue runs them, with the slower Linux suites chosen
+# from the queued commit's own diff (.github/scripts/ci-suites). A push to main
+# runs everything, and `workflow_dispatch` runs everything against any branch
+# without opening a pull request.
 #
 # The push to main is what makes the caches below useful. GitHub lets a pull
-# request read caches saved on its own branch or on the default branch, and on
-# no other, so while CI ran only on pull requests every one of them started
-# cold. A run on main saves a cache every pull request can restore.
+# request or a merge queue run read caches saved on its own ref or on the
+# default branch, and no other, so only a run on main saves the caches they
+# restore.
 on:
   pull_request:
   merge_group:
@@ -21,8 +29,11 @@ on:
 
 permissions:
   contents: read
-  # `.github/scripts/ci-suites` lists a pull request's changed files.
+  # `.github/scripts/ci-suites` lists a pull request's changed files, and
+  # `.github/scripts/tested-tree` reads the queued pull request's head commit.
   pull-requests: read
+  # `.github/scripts/tested-tree` looks up an earlier run's marker artifact.
+  actions: read
 
 # Superseded pull request runs are cancelled; a merge queue run is not, since
 # the queue is waiting on its result.
@@ -37,12 +48,15 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       highlighting: ${{ steps.suites.outputs.highlighting }}
+      # `true` when the merge queue reuses a pull request run's result.
+      tested: ${{ steps.tested.outputs.tested || 'false' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # PRs select the slower suites by changed files; main and the merge
-      # queue run everything. Generator tests always run in highlighting.
+      # Pull requests and the merge queue select the slower suites by changed
+      # files; main and manual runs run everything. Generator tests always
+      # run in highlighting.
       - name: Decide which suites to run
         id: suites
         env:
@@ -50,7 +64,36 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: .github/scripts/ci-suites
+
+      # The marker names the tree this run checked out; the merge queue
+      # reuses the run's result for a commit with that tree once the run has
+      # passed.
+      - name: Name the tested tree
+        if: github.event_name == 'pull_request'
+        id: record
+        run: |
+          .github/scripts/tested-tree record ci
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tested-tree"
+
+      - name: Keep the tested tree's marker
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.record.outputs.artifact }}
+          path: ${{ runner.temp }}/tested-tree
+          retention-days: 7
+          overwrite: true
+
+      - name: Look for a pull request run that tested this tree
+        if: github.event_name == 'merge_group'
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+        run: .github/scripts/tested-tree check ci
 
       - name: Select parallel checks
         id: matrix
@@ -70,6 +113,7 @@ jobs:
   # here: what they check does not depend on the host (docs/design/platforms.md).
   linux-native:
     needs: suites
+    if: needs.suites.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -138,10 +182,10 @@ jobs:
 
   # Build the Windows programs on Linux with the pixi environment's `zig cc`
   # (dev/bin/cross-programs), independently: Windows execution need not wait
-  # for Linux's grammar, highlighting or compiler tests. Like every Windows
-  # and macOS job, it skips itself on a pull request.
+  # for Linux's grammar, highlighting or compiler tests.
   windows-build:
-    if: github.event_name != 'pull_request'
+    needs: suites
+    if: needs.suites.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -165,9 +209,11 @@ jobs:
           if-no-files-found: error
 
   # Aggregate the Linux checks. always() makes a failed or skipped
-  # prerequisite fail this gate instead of silently skipping it.
+  # prerequisite fail this gate instead of silently skipping it; a job counts
+  # as passed when it skipped itself because the merge queue reuses a pull
+  # request run's result, and only then.
   linux-checks:
-    needs: [suites, linux-native]
+    needs: [suites, linux-native, ci-scripts]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -175,7 +221,10 @@ jobs:
       - name: Require every platform job to pass
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+          TESTED: ${{ needs.suites.outputs.tested }}
+        run: |
+          jq -e --arg tested "$TESTED" \
+            'all(.[]; .result == "success" or ($tested == "true" and .result == "skipped"))' <<< "$RESULTS"
 
   # Every hand-written source file stays under 2,000 lines, with a warning
   # past 1,500 (`.github/scripts/file-sizes`). It needs nothing but git, so it
@@ -193,11 +242,25 @@ jobs:
       - name: Check file sizes
         run: .github/scripts/file-sizes
 
+  # The scripts above that choose what runs, against real Git repositories
+  # and offline GitHub responses (tests/ci/scripts.sh).
+  ci-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the CI scripts
+        run: bash tests/ci/scripts.sh
+
   # The programs windows-build made run on Windows itself, each held to the
   # output and status its fixture expects (docs/design/platforms.md).
   windows-tests:
     needs: windows-build
-    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 10
 
@@ -226,19 +289,25 @@ jobs:
   # The compiler's own suite on Windows itself: zanec built natively from
   # the same pixi environment as Linux's, then `just test-compiler`, held to
   # the triple a build without `--target` is for, and its image format and C
-  # library, as on every system (docs/design/platforms.md).
+  # library, as on every system (docs/design/platforms.md). One runner takes
+  # 20 minutes or more, so each part of the suite (`just test-compiler-part`)
+  # runs on its own.
   windows-native:
-    if: github.event_name != 'pull_request'
+    needs: suites
+    if: needs.suites.outputs.tested != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [objects, codegen, ffi, rest]
+    name: windows-native (${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
     # Dune's shared cache, kept between runs, so what a commit leaves
-    # unchanged is not built again. Rules with actions of their own, the
-    # tests among them, still run every time.
+    # unchanged is not built again.
     env:
-      DUNE_CACHE: enabled-except-user-rules
       DUNE_CACHE_ROOT: ${{ github.workspace }}/.dune-cache
     steps:
       - name: Checkout code
@@ -251,36 +320,49 @@ jobs:
       - name: Set up toolchain
         uses: ./.github/actions/setup-ci
 
+      # A push to main builds from clean, so the cache it saves holds that
+      # build alone instead of growing with every commit.
       - name: Restore dune's cache
+        if: github.event_name != 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DUNE_CACHE_ROOT }}
           key: dune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
           restore-keys: dune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-
 
-      - name: Compiler tests
-        run: pixi run just test-compiler
+      # The build alone stores into the cache, every rule of it: the default,
+      # `enabled-except-user-rules`, stores nothing a project builds itself.
+      # The tests below run with the default, so each runs every time.
+      - name: Build
+        env:
+          DUNE_CACHE: enabled
+        run: pixi run dune build bin/zanec/zanec.exe
 
-      # Kept whether or not the tests passed: what was built is the same.
+      # Saved once per commit on main, where every later run can restore it.
       - name: Save dune's cache
-        if: always()
+        if: github.event_name == 'push' && matrix.part == 'objects'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DUNE_CACHE_ROOT }}
           key: dune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
 
-  # Aggregate the Windows checks with the same success rule as Linux. On a
-  # pull request it skips itself with the jobs it gathers.
+      - name: Compiler tests
+        run: pixi run just test-compiler-part ${{ matrix.part }}
+
+  # Aggregate the Windows checks with the same success rule as Linux.
   windows-checks:
-    needs: [windows-build, windows-tests, windows-native]
-    if: always() && github.event_name != 'pull_request'
+    needs: [suites, windows-build, windows-tests, windows-native]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every platform job to pass
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+          TESTED: ${{ needs.suites.outputs.tested }}
+        run: |
+          jq -e --arg tested "$TESTED" \
+            'all(.[]; .result == "success" or ($tested == "true" and .result == "skipped"))' <<< "$RESULTS"
 
   # macOS is the lower tier (docs/design/platforms.md), with its own gate,
   # but its suite runs the same way: zanec built natively from the pixi
@@ -300,7 +382,6 @@ jobs:
     timeout-minutes: 90
     # Dune's shared cache, as on Windows above.
     env:
-      DUNE_CACHE: enabled-except-user-rules
       DUNE_CACHE_ROOT: ${{ github.workspace }}/.dune-cache
     steps:
       - name: Checkout code
@@ -313,23 +394,31 @@ jobs:
       - name: Set up toolchain
         uses: ./.github/actions/setup-ci
 
+      # A push to main builds from clean, so the cache it saves holds that
+      # build alone instead of growing with every commit.
       - name: Restore dune's cache
+        if: github.event_name != 'push'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DUNE_CACHE_ROOT }}
           key: dune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
           restore-keys: dune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-
 
-      - name: Compiler tests
-        run: pixi run just test-compiler
+      # The build alone stores into the cache, as on Windows above.
+      - name: Build
+        env:
+          DUNE_CACHE: enabled
+        run: pixi run dune build bin/zanec/zanec.exe
 
-      # Kept whether or not the tests passed: what was built is the same.
       - name: Save dune's cache
-        if: always()
+        if: github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DUNE_CACHE_ROOT }}
           key: dune-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
+
+      - name: Compiler tests
+        run: pixi run just test-compiler
 
   # The programs for macOS, built on Linux as for Windows above, for each
   # architecture macos-native runs on. Each set travels as a tarball, since
@@ -399,8 +488,9 @@ jobs:
           tar -xzf macos-programs.tar.gz
           dev/bin/check-programs macos-programs
 
-  # Aggregate the macOS checks with the same success rule as Linux, skipped
-  # on a pull request as the Windows gate is.
+  # Aggregate the macOS checks, skipped on a pull request with the jobs it
+  # gathers. Every job must pass: the macOS jobs run whether or not the merge
+  # queue reuses a pull request run, since none runs on a pull request.
   macos-checks:
     needs: [macos-build, macos-tests, macos-native]
     if: always() && github.event_name != 'pull_request'

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Let the merge queue reuse a pull request run that already tested the same
+# tree, so the queue does not test it a second time.
+#
+# A pull request run checks out GitHub's merge of the pull request into main
+# (refs/pull/<number>/merge). While main does not move, the commit the merge
+# queue builds for that pull request has the same tree, and the run's verdict
+# holds for it too. Each workflow that reuses runs this script in two places:
+#
+#   tested-tree record WORKFLOW   on a pull request: writes
+#                                 `artifact=tested-tree-WORKFLOW-<tree>` to
+#                                 $GITHUB_OUTPUT, the name the workflow
+#                                 uploads a marker artifact under.
+#   tested-tree check WORKFLOW    in the merge queue: writes `tested=true` when
+#                                 such an artifact exists for the queued tree,
+#                                 and `tested=false` otherwise.
+#
+# The check accepts a marker only from a run of .github/workflows/WORKFLOW.yml,
+# started by a pull_request event on the queued pull request's current head
+# commit, that concluded `success`. The head commit fixes the workflow file
+# that run used, so no other pull request's run can stand in for this one. A
+# run still in progress has no conclusion yet, and the queue then tests the
+# commit itself.
+#
+# `check` needs REPOSITORY (owner/name) and HEAD_REF, the merge group's head
+# ref, gh-readonly-queue/<base>/pr-<number>-<sha>, which names the last pull
+# request queued in the group. A group of several pull requests never has the
+# tree of the last one's own run, so it is always tested.
+set -euo pipefail
+
+: "${GITHUB_OUTPUT:?must be set}"
+mode=${1:?usage: tested-tree record|check WORKFLOW}
+workflow=${2:?usage: tested-tree record|check WORKFLOW}
+
+tree=$(git rev-parse 'HEAD^{tree}')
+name="tested-tree-$workflow-$tree"
+
+case "$mode" in
+	record)
+		echo "marker for this run: $name"
+		echo "artifact=$name" >>"$GITHUB_OUTPUT"
+		;;
+	check)
+		: "${REPOSITORY:?must be set}"
+		: "${HEAD_REF:?must be set}"
+		number=$(sed -nE 's|.*/pr-([0-9]+)-[0-9a-f]+$|\1|p' <<<"$HEAD_REF")
+		[[ -n "$number" ]] || {
+			echo "no pull request number in $HEAD_REF" >&2
+			exit 1
+		}
+		head=$(gh api "repos/$REPOSITORY/pulls/$number" --jq .head.sha)
+		runs=$(gh api "repos/$REPOSITORY/actions/artifacts?name=$name&per_page=100" |
+			jq -r --arg head "$head" '.artifacts[] | select(.workflow_run.head_sha == $head) | .workflow_run.id')
+
+		tested=false
+		for run in $runs; do
+			verdict=$(gh api "repos/$REPOSITORY/actions/runs/$run" |
+				jq -r --arg path ".github/workflows/$workflow.yml" \
+					'.event == "pull_request" and .conclusion == "success" and .path == $path')
+			if [[ "$verdict" == true ]]; then
+				echo "run $run of pull request $number tested tree $tree; reusing its result"
+				tested=true
+				break
+			fi
+		done
+		[[ "$tested" == true ]] || echo "no green pull request run tested tree $tree; testing it here"
+		echo "tested=$tested" >>"$GITHUB_OUTPUT"
+		;;
+	*)
+		echo "unknown mode '$mode'; one of record, check" >&2
+		exit 1
+		;;
+esac
