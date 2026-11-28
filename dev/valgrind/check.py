@@ -34,6 +34,7 @@ a build misses.
 
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -89,7 +90,9 @@ def costs(profile, own):
 
 def measure(valgrind, work, pad):
     exe = work / f"check-{pad}"
-    subprocess.run([os.environ.get("CC", "cc"), "-O0", "-fno-toplevel-reorder", f"-DPAD={pad}",
+    # CC may name a wrapper or carry flags, as make reads it: split it into words.
+    compiler = shlex.split(os.environ.get("CC") or "cc")
+    subprocess.run([*compiler, "-O0", "-fno-toplevel-reorder", f"-DPAD={pad}",
                     "-o", exe, HERE / "check.c"], check=True)
     profile = work / f"check-{pad}.callgrind"
     subprocess.run([valgrind, "-q", "--tool=callgrind", "--branch-sim=yes",

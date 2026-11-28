@@ -62,9 +62,10 @@ dev/bin/patched-valgrind    # prints the path of the patched valgrind
 ```
 
 The script downloads the tarball, checks its sha256, applies the patch,
-builds it with the release's own flags, and installs it under
-`~/.cache/zane-valgrind` (`$XDG_CACHE_HOME/zane-valgrind` when that is an
-absolute path, or `$ZANE_VALGRIND_CACHE`). Each build's
+builds it with the release's own flags, and installs it under a cache
+directory: `$ZANE_VALGRIND_CACHE` when that is set, otherwise
+`$XDG_CACHE_HOME/zane-valgrind` when `XDG_CACHE_HOME` is an absolute path,
+and otherwise `~/.cache/zane-valgrind`. Each build's
 directory is named by its version and a hash of `release`,
 `branch-predictor.patch`, `check.c`, `check.py` and the script, so a change
 to any of them makes a new build beside the earlier build. A build takes about two
@@ -92,8 +93,8 @@ bounds the patched predictor must meet:
 - a branch on a pseudo-random bit is mispredicted about half the time;
 - an indirect call to one target is mispredicted once, and one that
   alternates between two targets on every call;
-- `check.c` built with 1 to 4093 bytes of padding between its functions `low`
-  and `high` counts exactly what it counts with none.
+- `check.c` built with 1, 7, 64, 100 and 4093 bytes of padding between its
+  functions `low` and `high` counts exactly what it counts with none.
 
 `just check-valgrind` runs the check again on the current build. Stock
 Callgrind fails the rivals and the padding, which `check.py` shows when it
@@ -114,9 +115,10 @@ newest release and its detached signature, checks the signature with `gpgv`
 against `signing-keys.asc`, writes the release and its sha256 into
 `release`, and proposes it in its pull request. A release it cannot fetch or
 verify leaves `release` as it was, and the workflow reports it as a warning.
-A release signed with a key `signing-keys.asc` lacks fails the check, and a
-maintainer adds the key by hand once its owner is confirmed. That pull request's merge group builds the release with the patch
-and checks it: a release whose `cg_branchpred.c` the patch no longer
+A release signed with a key that is not in `signing-keys.asc` fails the
+check, and a maintainer adds that key by hand once its owner is confirmed.
+The update's pull request then has its merge group build the release with
+the patch and check it: a release whose `cg_branchpred.c` the patch no longer
 applies to stops at `patch`, and the patch is updated by hand in that pull
 request. A new build changes every perf row's key, so the merge group
 compares its counts with the old build's, and the pull request takes the
