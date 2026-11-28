@@ -110,7 +110,7 @@ respond() {
 }
 respond repos/zane-lang/compiler/pulls/7 "{\"head\": {\"sha\": \"$head\"}}"
 artifacts() {
-	respond "repos/zane-lang/compiler/actions/artifacts?name=tested-tree-ci-$tree&per_page=100" \
+	respond "repos/zane-lang/compiler/actions/artifacts?name=tested-tree-ci-$tree-true-false-true&per_page=100" \
 		"{\"artifacts\": [$1]}"
 }
 run() {
@@ -121,39 +121,45 @@ marker_on() {
 	echo "{\"workflow_run\": {\"id\": $1, \"head_sha\": \"$2\"}}"
 }
 
-[[ "$(tested_tree record ci)" == "artifact=tested-tree-ci-$tree" ]] ||
-	fail "record names the marker after the tree"
+[[ "$(tested_tree record ci true-false-true)" == "artifact=tested-tree-ci-$tree-true-false-true" ]] ||
+	fail "record names the marker after the tree and the suites"
 
 artifacts "$(marker_on 100 "$head")"
 run 100 pull_request success .github/workflows/ci.yml
-[[ "$(tested_tree check ci)" == tested=true ]] ||
+[[ "$(tested_tree check ci true-false-true)" == tested=true ]] ||
 	fail "a green pull request run on the head commit is reused"
 
+# The queue selected other suites than the run did, so no marker matches.
+respond "repos/zane-lang/compiler/actions/artifacts?name=tested-tree-ci-$tree-true-true-true&per_page=100" \
+	'{"artifacts": []}'
+[[ "$(tested_tree check ci true-true-true)" == tested=false ]] ||
+	fail "a run that selected other suites is not reused"
+
 run 100 pull_request failure .github/workflows/ci.yml
-[[ "$(tested_tree check ci)" == tested=false ]] || fail "a failed run is not reused"
+[[ "$(tested_tree check ci true-false-true)" == tested=false ]] || fail "a failed run is not reused"
 
 run 100 pull_request null .github/workflows/ci.yml
-[[ "$(tested_tree check ci)" == tested=false ]] || fail "a run in progress is not reused"
+[[ "$(tested_tree check ci true-false-true)" == tested=false ]] || fail "a run in progress is not reused"
 
 run 100 pull_request success .github/workflows/perf.yml
-[[ "$(tested_tree check ci)" == tested=false ]] || fail "another workflow's run is not reused"
+[[ "$(tested_tree check ci true-false-true)" == tested=false ]] || fail "another workflow's run is not reused"
 
 run 100 merge_group success .github/workflows/ci.yml
-[[ "$(tested_tree check ci)" == tested=false ]] || fail "a merge queue run is not reused"
+[[ "$(tested_tree check ci true-false-true)" == tested=false ]] || fail "a merge queue run is not reused"
 
 artifacts "$(marker_on 200 "$other")"
 run 200 pull_request success .github/workflows/ci.yml
-[[ "$(tested_tree check ci)" == tested=false ]] ||
+[[ "$(tested_tree check ci true-false-true)" == tested=false ]] ||
 	fail "a run on another pull request's commit is not reused"
 
 artifacts ""
-[[ "$(tested_tree check ci)" == tested=false ]] || fail "without a marker, tested-tree reuses no run"
+[[ "$(tested_tree check ci true-false-true)" == tested=false ]] || fail "without a marker, tested-tree reuses no run"
 
 # tested-tree reads a failed lookup as finding no run to reuse, and the job
 # still passes.
-rm "$scratch/api/$(tr '/?&=' '____' <<<"repos/zane-lang/compiler/actions/artifacts?name=tested-tree-ci-$tree&per_page=100")"
-[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "after a failed artifact lookup, tested-tree reuses no run"
+rm "$scratch/api/$(tr '/?&=' '____' <<<"repos/zane-lang/compiler/actions/artifacts?name=tested-tree-ci-$tree-true-false-true&per_page=100")"
+[[ "$(tested_tree check ci true-false-true 2>/dev/null)" == tested=false ]] || fail "after a failed artifact lookup, tested-tree reuses no run"
 rm "$scratch/api/repos_zane-lang_compiler_pulls_7"
-[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "after a failed pull request lookup, tested-tree reuses no run"
+[[ "$(tested_tree check ci true-false-true 2>/dev/null)" == tested=false ]] || fail "after a failed pull request lookup, tested-tree reuses no run"
 
 echo "CI script tests passed"

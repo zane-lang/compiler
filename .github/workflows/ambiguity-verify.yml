@@ -62,8 +62,10 @@ jobs:
       - name: Name the tested tree
         if: github.event_name == 'pull_request'
         id: record
+        env:
+          SUITES: ${{ steps.suites.outputs.formal }}
         run: |
-          .github/scripts/tested-tree record ambiguity-verify
+          .github/scripts/tested-tree record ambiguity-verify "$SUITES"
           git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tested-tree"
 
       - name: Keep the tested tree's marker
@@ -82,7 +84,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           HEAD_REF: ${{ github.event.merge_group.head_ref }}
-        run: .github/scripts/tested-tree check ambiguity-verify
+          SUITES: ${{ steps.suites.outputs.formal }}
+        run: .github/scripts/tested-tree check ambiguity-verify "$SUITES"
 
       # Every step below runs only when the proofs have something new to
       # answer.

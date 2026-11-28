@@ -7,13 +7,17 @@
 # queue builds for that pull request has the same tree, and the run's verdict
 # holds for it too. Each workflow that reuses runs this script in two places:
 #
-#   tested-tree record WORKFLOW   on a pull request: writes
-#                                 `artifact=tested-tree-WORKFLOW-<tree>` to
-#                                 $GITHUB_OUTPUT, the name the workflow
-#                                 uploads a marker artifact under.
-#   tested-tree check WORKFLOW    in the merge queue: writes `tested=true` when
-#                                 such an artifact exists for the queued tree,
-#                                 and `tested=false` otherwise.
+#   tested-tree record WORKFLOW SUITES   on a pull request: writes
+#       `artifact=tested-tree-WORKFLOW-<tree>-SUITES` to $GITHUB_OUTPUT, the
+#       name the workflow uploads a marker artifact under.
+#   tested-tree check WORKFLOW SUITES    in the merge queue: writes
+#       `tested=true` when such an artifact exists for the queued tree, and
+#       `tested=false` otherwise.
+#
+# SUITES names the slower suites the run selected (.github/scripts/ci-suites),
+# for example `true-false-true`. The queue selects them from its own diff,
+# which can differ from the pull request's, so it reuses only a run that
+# selected the same suites.
 #
 # The check accepts a marker only from a run of .github/workflows/WORKFLOW.yml,
 # started by a pull_request event on the queued pull request's current head
@@ -29,11 +33,13 @@
 set -euo pipefail
 
 : "${GITHUB_OUTPUT:?must be set}"
-mode=${1:?usage: tested-tree record|check WORKFLOW}
-workflow=${2:?usage: tested-tree record|check WORKFLOW}
+usage="usage: tested-tree record|check WORKFLOW SUITES"
+mode=${1:?$usage}
+workflow=${2:?$usage}
+suites=${3:?$usage}
 
 tree=$(git rev-parse 'HEAD^{tree}')
-name="tested-tree-$workflow-$tree"
+name="tested-tree-$workflow-$tree-$suites"
 
 case "$mode" in
 	record)
@@ -64,12 +70,12 @@ case "$mode" in
 					'.event == "pull_request" and .conclusion == "success" and .path == $path') ||
 				verdict=false
 			if [[ "$verdict" == true ]]; then
-				echo "run $run of pull request $number tested tree $tree; reusing its result"
+				echo "run $run of pull request $number tested tree $tree with suites $suites; reusing its result"
 				tested=true
 				break
 			fi
 		done
-		[[ "$tested" == true ]] || echo "no green pull request run tested tree $tree; testing it here"
+		[[ "$tested" == true ]] || echo "no green pull request run tested tree $tree with suites $suites; testing it here"
 		echo "tested=$tested" >>"$GITHUB_OUTPUT"
 		;;
 	*)

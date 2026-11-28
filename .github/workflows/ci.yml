@@ -67,14 +67,16 @@ jobs:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: .github/scripts/ci-suites
 
-      # The marker names the tree this run checked out; the merge queue
-      # reuses the run's result for a commit with that tree once the run has
-      # passed.
+      # The marker names the tree this run checked out and the suites it
+      # selected; once the run has passed, the merge queue reuses its result
+      # for a commit with that tree and the same selection.
       - name: Name the tested tree
         if: github.event_name == 'pull_request'
         id: record
+        env:
+          SUITES: ${{ steps.suites.outputs.grammar }}-${{ steps.suites.outputs.ambiguity-tools }}-${{ steps.suites.outputs.highlighting }}
         run: |
-          .github/scripts/tested-tree record ci
+          .github/scripts/tested-tree record ci "$SUITES"
           git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tested-tree"
 
       - name: Keep the tested tree's marker
@@ -93,7 +95,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           HEAD_REF: ${{ github.event.merge_group.head_ref }}
-        run: .github/scripts/tested-tree check ci
+          SUITES: ${{ steps.suites.outputs.grammar }}-${{ steps.suites.outputs.ambiguity-tools }}-${{ steps.suites.outputs.highlighting }}
+        run: .github/scripts/tested-tree check ci "$SUITES"
 
       - name: Select parallel checks
         id: matrix
