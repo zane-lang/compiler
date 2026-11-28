@@ -12,6 +12,8 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
 #else
 #include <dlfcn.h>
@@ -129,6 +131,11 @@ static int run(const char *host, const char *name) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+	/* The output is compared byte for byte, so a newline the host prints
+	   stays one byte, as the libraries' consoles write it. */
+	_setmode(_fileno(stdout), _O_BINARY);
+#endif
 	for (int i = 1; i < argc; i++) {
 		int status = run(argv[0], argv[i]);
 		if (status) return status;

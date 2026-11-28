@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
 #else
 #include <dlfcn.h>
@@ -35,6 +37,11 @@ static void *find(void *library, const char *name) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+	/* The output is compared byte for byte, so a newline the host prints
+	   stays one byte, as the libraries' consoles write it. */
+	_setmode(_fileno(stdout), _O_BINARY);
+#endif
 	if (argc < 2) return 2;
 	void *library = open_library(argv[0], argv[1]);
 	if (!library) {
