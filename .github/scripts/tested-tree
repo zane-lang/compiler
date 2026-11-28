@@ -20,7 +20,7 @@
 # commit, that concluded `success`. The head commit fixes the workflow file
 # that run used, so no other pull request's run can stand in for this one. A
 # run still in progress has no conclusion yet, and the queue then tests the
-# commit itself.
+# commit itself, as it does when a lookup fails.
 #
 # `check` needs REPOSITORY (owner/name) and HEAD_REF, the merge group's head
 # ref, gh-readonly-queue/<base>/pr-<number>-<sha>, which names the last pull
@@ -48,15 +48,21 @@ case "$mode" in
 			echo "no pull request number in $HEAD_REF" >&2
 			exit 1
 		}
-		head=$(gh api "repos/$REPOSITORY/pulls/$number" --jq .head.sha)
-		runs=$(gh api "repos/$REPOSITORY/actions/artifacts?name=$name&per_page=100" |
-			jq -r --arg head "$head" '.artifacts[] | select(.workflow_run.head_sha == $head) | .workflow_run.id')
-
 		tested=false
+		# A failed lookup finds no run, so the queue tests the commit itself.
+		head=$(gh api "repos/$REPOSITORY/pulls/$number" --jq .head.sha) || head=
+		runs=
+		if [[ -n "$head" ]]; then
+			runs=$(gh api "repos/$REPOSITORY/actions/artifacts?name=$name&per_page=100" --paginate |
+				jq -r --arg head "$head" '.artifacts[] | select(.workflow_run.head_sha == $head) | .workflow_run.id') ||
+				runs=
+		fi
+
 		for run in $runs; do
 			verdict=$(gh api "repos/$REPOSITORY/actions/runs/$run" |
 				jq -r --arg path ".github/workflows/$workflow.yml" \
-					'.event == "pull_request" and .conclusion == "success" and .path == $path')
+					'.event == "pull_request" and .conclusion == "success" and .path == $path') ||
+				verdict=false
 			if [[ "$verdict" == true ]]; then
 				echo "run $run of pull request $number tested tree $tree; reusing its result"
 				tested=true

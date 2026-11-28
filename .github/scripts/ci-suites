@@ -22,18 +22,30 @@ tools=true
 highlighting=true
 formal=true
 
+# Both lists name a renamed file under its old path as well as its new one,
+# since moving a file out of a suite's paths changes what that suite reads.
+# A lookup that fails leaves `files` unset, so every suite runs.
 case "${EVENT_NAME:-}" in
 	pull_request)
 		: "${REPOSITORY:?must be set}"
 		: "${PR_NUMBER:?must be set}"
-		files="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')"
+		if listed="$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" \
+			--jq '.[] | .filename, (.previous_filename // empty)')"; then
+			files=$listed
+		else
+			echo "::warning::could not list the pull request's files; running every suite"
+		fi
 		;;
 	merge_group)
 		# The checkout holds the queued commit alone; a diff needs only the
 		# base commit's tree besides.
 		: "${BASE_SHA:?must be set}"
-		git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
-		files="$(git diff --name-only "$BASE_SHA" HEAD)"
+		if git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA" &&
+			listed="$(git diff --name-only --no-renames "$BASE_SHA" HEAD)"; then
+			files=$listed
+		else
+			echo "::warning::could not diff the queued commit against $BASE_SHA; running every suite"
+		fi
 		;;
 esac
 

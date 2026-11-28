@@ -37,12 +37,18 @@ git -C "$scratch/origin" add .
 git -C "$scratch/origin" commit --quiet -m base
 base=$(git -C "$scratch/origin" rev-parse HEAD)
 
-# Commit a change to FILE on top of the base and check it out in a shallow
-# clone, as actions/checkout leaves a queued commit.
+# Commit a change to FILE on top of the base, or move FILE to the second
+# argument, and check it out in a shallow clone, as actions/checkout leaves a
+# queued commit.
 queue_commit() {
 	git -C "$scratch/origin" checkout --quiet "$base"
-	echo changed >>"$scratch/origin/$1"
-	git -C "$scratch/origin" commit --quiet -am "change $1"
+	if [[ $# -eq 2 ]]; then
+		git -C "$scratch/origin" mv "$1" "$2"
+		git -C "$scratch/origin" commit --quiet -m "move $1"
+	else
+		echo changed >>"$scratch/origin/$1"
+		git -C "$scratch/origin" commit --quiet -am "change $1"
+	fi
 	rm -rf "$scratch/work"
 	git clone --quiet --depth=1 "file://$scratch/origin" "$scratch/work" 2>/dev/null
 	git -C "$scratch/work" checkout --quiet "$(git -C "$scratch/origin" rev-parse HEAD)"
@@ -51,8 +57,8 @@ queue_commit() {
 suites() {
 	out="$scratch/out"
 	: >"$out"
-	(cd "$scratch/work" && GITHUB_OUTPUT="$out" EVENT_NAME="$1" BASE_SHA="$base" \
-		"$root/.github/scripts/ci-suites" >/dev/null)
+	(cd "$scratch/work" && GITHUB_OUTPUT="$out" EVENT_NAME="$1" BASE_SHA="${BASE:-$base}" \
+		"$root/.github/scripts/ci-suites" >/dev/null 2>&1)
 	grep -x "$2" "$out" >/dev/null || fail "ci-suites on $1: expected $2, got $(tr '\n' ' ' <"$out")"
 }
 
@@ -72,6 +78,15 @@ suites merge_group grammar=true
 suites merge_group formal=true
 suites merge_group highlighting=true
 suites merge_group ambiguity-tools=true
+
+# Moving the grammar out of the grammar suite's paths still selects it.
+queue_commit lib/cst/parser.mly docs/parser.mly
+suites merge_group grammar=true
+suites merge_group formal=true
+
+# A base commit the queue cannot fetch leaves no diff, so every suite runs.
+queue_commit docs/notes.md
+BASE=3333333333333333333333333333333333333333 suites merge_group grammar=true
 
 # --- tested-tree --------------------------------------------------------------
 
@@ -133,5 +148,11 @@ run 200 pull_request success .github/workflows/ci.yml
 
 artifacts ""
 [[ "$(tested_tree check ci)" == tested=false ]] || fail "no marker means no reuse"
+
+# A failed lookup means no reuse, not a failed job.
+rm "$scratch/api/$(tr '/?&=' '____' <<<"repos/zane-lang/compiler/actions/artifacts?name=tested-tree-ci-$tree&per_page=100")"
+[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "a failed artifact lookup means no reuse"
+rm "$scratch/api/repos_zane-lang_compiler_pulls_7"
+[[ "$(tested_tree check ci 2>/dev/null)" == tested=false ]] || fail "a failed pull request lookup means no reuse"
 
 echo "CI script tests passed"

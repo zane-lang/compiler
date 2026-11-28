@@ -41,9 +41,10 @@ check does not depend on the host. A pull request runs the Linux and Windows
 checks, so a change is checked on both first-tier platforms before it is queued.
 Apple Silicon and Intel macOS run, with the programs built for each, on
 `main`, in the merge queue and when CI is started by hand. The merge queue
-skips its Linux and Windows jobs when a green pull request run already
-tested the tree it would test, which is the case while `main` has not moved
-since that run (`.github/scripts/tested-tree`). Two suites run on Linux alone: the
+skips its Linux and Windows jobs when a green run on the pull request's
+current head commit already tested the tree the queue would test, which is
+the case while `main` has not moved since that run
+(`.github/scripts/tested-tree`). Two suites run on Linux alone: the
 highlighting consumers, whose Neovim and Typst read the same generated
 files on every system, and `just test-perf`, whose Callgrind counts exist
 on Linux only.
