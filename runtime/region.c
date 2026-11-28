@@ -450,7 +450,10 @@ static int zane_commit(zane_context *c, char *at) {
    destructor, as `_exit` ends it elsewhere: on Windows `ExitProcess` would
    run a library's destructor (main.c), whose flush waits forever for the
    buffer the fault path has claimed, so the stop calls `TerminateProcess`
-   instead. */
+   instead. On Windows the error goes to the stderr handle with `WriteFile`,
+   so stderr receives the bytes the runtime formatted: a library's
+   descriptor 2 stays in text mode, since only a program's `main` sets it to
+   binary (main.c), and `_write` would write each `\n` as `\r\n`. */
 static char *zane_append(char *at, const char *text) {
 	while (*text) *at++ = *text++;
 	return at;
@@ -459,7 +462,8 @@ static char *zane_append(char *at, const char *text) {
 _Noreturn static void zane_stop(const char *text, char *end) {
 	zane_flush_output_in_fault();
 #ifdef _WIN32
-	_write(2, text, (unsigned)(end - text));
+	DWORD written;
+	WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, (DWORD)(end - text), &written, NULL);
 	TerminateProcess(GetCurrentProcess(), 1);
 	/* TerminateProcess on the calling process does not return. */
 	for (;;) Sleep(INFINITE);
