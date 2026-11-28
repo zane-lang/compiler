@@ -514,6 +514,9 @@ void zane_handle_jobs_begin(zane_handle_jobs *rs);
 void zane_handle_jobs_end(zane_handle_jobs *rs);
 void zane_handle_jobs_drop(zane_handle_jobs *rs);
 
+/* snapshot.c */
+void zane_publish(char *at, const char *copy, int64_t size);
+
 /* region.c */
 extern size_t zane_system_page;
 void zane_regions_start(void);

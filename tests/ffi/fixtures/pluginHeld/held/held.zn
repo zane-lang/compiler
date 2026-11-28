@@ -6,12 +6,31 @@
 /// which it reads as a view until its next mutable call on the object; and
 /// `tally_end` takes the owner back, after which the object's scope drains.
 /// The host keeps two objects alive at once and ends them in the order
-/// opposite to the one it made them in.
+/// opposite to the one it made them in. A `Tally` is both borrowed
+/// read-only and written, so `tally_add` works on a copy that it writes
+/// back, and the readers snapshot what they read (concurrency.md §4.7):
+/// the host then runs `tally_check` on one thread while another adds to the
+/// same object, and each check finds the list a whole earlier value, never
+/// a block a write-back freed under it.
 package held;
 
 alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias List<T Type> = @primitives$List<T>;
+alias Bool = @primitives$Bool;
+
+Bool if(condition Bool, body @concepts$Block) {
+	@controlflow$branch(condition, body);
+	return condition;
+}
+
+Unit to(this I64, end I64, body @concepts$Block) mut {
+	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), I64(1)), {
+		@controlflow$branch(true, body);
+		this = @operators$add(this, I64(1));
+	});
+	return Unit();
+}
 
 type Tally = #struct {
 	total I64;
@@ -38,6 +57,23 @@ seen List<I64>(this Tally) mut {
 	copy List<I64> = this.seen;
 	return copy;
 } export "tally_seen";
+
+/// The size of the list of what was added when it holds 1, 2, … up to its
+/// size, as the host's writer thread adds them, and otherwise -1.
+check I64(this Tally) {
+	items List<I64> = this.seen;
+	bad Bool = false;
+	i I64(1);
+	i!to(items:size()) {
+		if(@operators$not(@operators$equal(items[i], i))) {
+			bad = true;
+		}
+	}
+	if(bad) {
+		return @operators$negate(I64(1));
+	}
+	return items:size();
+} export "tally_check";
 
 end Unit(tally ^Tally) {
 	@program$console!print(@operators$concat(@primitives$String.escaped("ended at "), @primitives$String(tally.total)));

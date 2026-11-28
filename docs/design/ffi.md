@@ -1324,7 +1324,40 @@ scope:
   first ends every list the calls before it lent (`zane_c_held_renew`),
   so a view stays valid until then.
 
-The one writer the host rule allows (`concurrency.md` §4.7) is the only
+The host rule (`concurrency.md` §4.7) lets a host run one call that
+borrows an object mutably beside any number that borrow it read-only.
+Lowering marks a C-held type *shared* when some export of the build
+borrows it read-only and some has it as a `this T mut` subject
+(`Program.c_held_shared`); a library's object, which does not know the
+program's other exports, takes every C-held type as shared. For a shared
+type:
+
+- The writer works on a copy. The adapter deep-copies the object into the
+  call's scope, passes the copy as the subject, and once the lambda has
+  returned writes it back (`zane_c_held_write`): the copy's blocks move
+  into the object's scope, and its bytes replace the object's in one
+  publishing store under the count spawned write-backs use
+  (`zane_publish`, `lowering.md` §9). A reader therefore sees the old
+  value or the new one.
+- Readers take snapshots. Each reference type the shared type holds
+  inline, itself included, is a place written back into
+  (`Program.c_held_written`, `st.written_back`), so a read of a value
+  member through an owner of one of those types is a snapshot
+  (`Type_layout.snapshots`), retried when a write-back ran meanwhile.
+- Replaced values are reclaimed in epochs. The value a write-back replaces
+  still owns its blocks, and a reader may be following them. A reader's
+  adapter counts the call in the object's current epoch for its whole run
+  (`zane_c_held_enter`, `zane_c_held_leave`), and a write-back keeps the
+  value it replaces on the current epoch's list. When no reader is counted
+  in the epoch before, which no new reader enters, the write-back frees
+  that epoch's list and advances the epoch, whose list and counter it
+  reuses are then empty; otherwise it leaves the epoch as it is, and a
+  later write-back frees the older list. A writer never waits, and ending
+  the object frees both lists.
+
+A type that is written but never borrowed read-only, or read but never
+written, is not shared: its writer writes in place, and its readers count
+themselves in no epoch. The one writer the host rule allows is the only
 call that allocates in or frees into an object's scope, so no lock guards
 it. A fold stops at an adapter with a C-held shape (`C_cross.shape_ty`),
 since the object's scope lives across the host's calls, which only the
@@ -1408,7 +1441,9 @@ running program makes.
   objects (F22), writes and reads them through subjects and parameters,
   reads the list one of them lends as a view across a later write, and
   ends both, the second-made first, in both libraries, with drains checked
-  and not. `fixtures/pluginDepth`'s host nests one call's frames past
+  and not; then one thread adds to a third object while another checks,
+  through a read-only export, that the list it reads is always a whole
+  earlier value, which a block freed under a reader would break. `fixtures/pluginDepth`'s host nests one call's frames past
   `spawned-fixed-region` and then past `fixed-region`, which stops the
   host (F21). `fixtures/testHost` is a test package whose C
   calls the exports of a library its export line names and its own.

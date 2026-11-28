@@ -792,8 +792,10 @@ module Callback = struct
     (* A C-held object (packages.md §8.5), which C holds as a pointer to
        its bytes, of the layout [ty], in a top-level scope of its own, and
        whose walks are [layout]'s: one an exported lambda makes, borrows, or
-       ends ([held]). *)
-    | Held of { role : held; ty : Ty.t; layout : Layout.t }
+       ends ([held]). When [shared], a call may write the object while
+       others read it (concurrency.md §4.7): a reader counts itself in the
+       object's epoch, and a writer works on a copy it writes back. *)
+    | Held of { role : held; ty : Ty.t; layout : Layout.t; shared : bool }
     (* A list of scalars an exported lambda whose subject is `this T mut`
        returns, of the walks [layout]: the adapter keeps it in the
        subject's scope and gives C its `zane_span` view (packages.md §8.2),

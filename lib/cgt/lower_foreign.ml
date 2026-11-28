@@ -97,7 +97,10 @@ let export_signature st span (fv : Tty.verb) =
   else
     let held role t =
       let t = Tty.strip_mode t in
-      Callback.Held { role; ty = ty st span t; layout = layout st span t }
+      let shared =
+        match st.c_held_shared with None -> true | Some ts -> List.exists (Tty.equal t) ts
+      in
+      Callback.Held { role; ty = ty st span t; layout = layout st span t; shared }
     in
     let param (t : Tty.t) =
       match t with

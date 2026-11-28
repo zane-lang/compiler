@@ -108,6 +108,12 @@ void zane_writeback(char *at, char *copy, int64_t size, const zane_type *type) {
 			region->retired = r;
 		}
 	}
+	zane_publish(at, copy, size);
+}
+
+/* The `size` bytes at `copy` replace those at `at` under the write-back
+   count, so a snapshot taken meanwhile is retried. */
+void zane_publish(char *at, const char *copy, int64_t size) {
 	__atomic_fetch_add(&zane_begun, 1, __ATOMIC_RELAXED);
 	__atomic_thread_fence(__ATOMIC_RELEASE);
 	zane_racy_store(at, copy, size);

@@ -18,7 +18,8 @@
    context is one of its own with no range, which keeps the region's warm
    chunks: the host rule (concurrency.md §4.7) lets one host call at a time
    write the object, so only that call allocates or returns a block in the
-   region, and no lock guards it. The object's bytes are the first block of
+   region, and no lock guards it; calls that read the object meanwhile
+   only read it. The object's bytes are the first block of
    the region, so C's pointer to them finds the scope through the chunk
    map. */
 /* A value an exported lambda with the object as its `this T mut` subject
@@ -31,10 +32,32 @@ typedef struct zane_lent {
 	char value[];
 } zane_lent;
 
+/* An object's value that a write-back replaced (zane_c_held_write): the
+   blocks it owns stay where they are while a call that borrows the object
+   read-only may still follow them. */
+typedef struct zane_replaced {
+	struct zane_replaced *next;
+	const zane_type *type;
+	char value[];
+} zane_replaced;
+
+/* A host may run calls that borrow an object read-only while one call
+   writes it (concurrency.md §4.7). Such a writer works on a copy and
+   writes it back, so a reader sees the old value or the new one, and the
+   blocks the old value owned are reclaimed in epochs. A reader counts
+   itself in `readers[epoch % 2]` for its whole call. A write-back puts the
+   value it replaces on `replaced[epoch % 2]`; when no reader is counted in
+   the epoch before, which no new reader enters, it first frees what that
+   epoch replaced and then advances the epoch, so the list and the counter
+   it reuses are empty. Otherwise it leaves the epoch as it is, and a later
+   write-back frees the older list. A writer never waits. */
 typedef struct zane_c_held {
 	zane_mark mark;
 	zane_context context;
 	zane_lent *lent;
+	uint64_t epoch;
+	int64_t readers[2];
+	zane_replaced *replaced[2];
 } zane_c_held;
 
 static zane_c_held *zane_c_held_of(const char *object) {
@@ -91,6 +114,63 @@ static void zane_c_held_return(zane_c_held *h) {
    was given by the calls before it end (packages.md §8.5). */
 void zane_c_held_renew(char *object) { zane_c_held_return(zane_c_held_of(object)); }
 
+/* The values on `list` end. The foreign handles they hold are the ones
+   their replacements hold, since a copy shares a handle's C object, so
+   those are not released. */
+static void zane_c_held_free(zane_replaced **list) {
+	zane_handle_jobs replaced;
+	zane_handle_jobs_begin(&replaced);
+	while (*list) {
+		zane_replaced *r = *list;
+		*list = r->next;
+		zane_end(r->value, r->type);
+		free(r);
+	}
+	zane_handle_jobs_drop(&replaced);
+}
+
+/* A call that borrows the object at `object` read-only begins: it counts
+   itself in the current epoch, and gives the counter's index for
+   zane_c_held_leave. An epoch the writer advanced between the read and
+   the count is counted again. */
+int64_t zane_c_held_enter(char *object) {
+	zane_c_held *h = zane_c_held_of(object);
+	for (;;) {
+		uint64_t e = __atomic_load_n(&h->epoch, __ATOMIC_SEQ_CST);
+		__atomic_fetch_add(&h->readers[e % 2], 1, __ATOMIC_SEQ_CST);
+		if (__atomic_load_n(&h->epoch, __ATOMIC_SEQ_CST) == e) return (int64_t)(e % 2);
+		__atomic_fetch_sub(&h->readers[e % 2], 1, __ATOMIC_SEQ_CST);
+	}
+}
+
+/* That call is over, and follows no block of the object any more. */
+void zane_c_held_leave(char *object, int64_t index) {
+	__atomic_fetch_sub(&zane_c_held_of(object)->readers[index], 1, __ATOMIC_RELEASE);
+}
+
+/* The copy at `copy` of the object at `object`, `size` bytes of `type`,
+   which a call that borrowed the object mutably worked on, replaces it in
+   one publishing store (zane_publish), which a snapshot taken meanwhile
+   retries. The copy's blocks move into the object's scope first, and the
+   value it replaces is kept until no reader can follow its blocks. */
+void zane_c_held_write(char *object, char *copy, int64_t size, const zane_type *type) {
+	zane_c_held *h = zane_c_held_of(object);
+	uint64_t e = h->epoch;
+	int quiet = __atomic_load_n(&h->readers[(e + 1) % 2], __ATOMIC_SEQ_CST) == 0;
+	if (quiet) zane_c_held_free(&h->replaced[(e + 1) % 2]);
+	if (type) {
+		zane_move(copy, type, &h->mark, 0);
+		zane_replaced *r = malloc(sizeof *r + (size_t)size);
+		if (!r) zane_broken("out of memory for a value a host's reader may follow");
+		r->type = type;
+		memcpy(r->value, object, (size_t)size);
+		r->next = h->replaced[e % 2];
+		h->replaced[e % 2] = r;
+	}
+	zane_publish(object, copy, size);
+	if (quiet) __atomic_store_n(&h->epoch, e + 1, __ATOMIC_SEQ_CST);
+}
+
 /* The object at `object` ended, by an exported lambda that took its owner,
    whose scope ended its value: the lists it lent C end, its top-level
    scope drains, and its memory
@@ -99,6 +179,8 @@ void zane_c_held_renew(char *object) { zane_c_held_return(zane_c_held_of(object)
 void zane_c_held_end(char *object) {
 	zane_c_held *h = zane_c_held_of(object);
 	zane_c_held_return(h);
+	zane_c_held_free(&h->replaced[0]);
+	zane_c_held_free(&h->replaced[1]);
 	h->mark.heap.live--;
 	if (zane_checking && h->mark.heap.live != 0) zane_broken("an object a host held drained with blocks still out");
 	zane_unmap(&h->mark);

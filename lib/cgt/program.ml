@@ -310,6 +310,49 @@ let spawned (p : T.Program.t) =
   List.iter (fun (d : T.Defaults.t) -> List.iter (fun (_, e) -> expr e) d.T.Defaults.values) p.T.Program.defaults;
   !found
 
+(* The C-held types whose objects an export of [p] may write while another
+   reads them (concurrency.md §4.7): some export borrows the type
+   read-only, as a `T` parameter or a `this T` subject, and some has it as
+   a `this T mut` subject. *)
+let c_held_shared st (p : T.Program.t) =
+  let decls = Hashtbl.create 16 in
+  List.iter
+    (fun (pkg : T.Package.t) -> List.iter (fun (d : T.Decl.t) -> Hashtbl.replace decls d.T.Decl.id d) pkg.T.Package.decls)
+    p.T.Program.packages;
+  let verbs =
+    List.filter_map
+      (fun (e : T.Export.t) ->
+        match Hashtbl.find_opt decls e.T.Export.decl with
+        | Some { T.Decl.node = T.Decl.Constant { ty = Tty.Verb fv; _ }; _ } -> Some fv
+        | _ -> None)
+      p.T.Program.exports
+  in
+  let held t = if Lower_foreign.c_held st t then [ Tty.strip_mode t ] else [] in
+  let read =
+    List.concat_map
+      (fun (fv : Tty.verb) ->
+        (match fv.Tty.this_ with Some t when not fv.Tty.is_mut -> held t | _ -> [])
+        @ List.concat_map (fun t -> if Tty.is_roaming t then [] else held t) fv.Tty.params)
+      verbs
+  in
+  let written =
+    List.concat_map (fun (fv : Tty.verb) -> match fv.Tty.this_ with Some t when fv.Tty.is_mut -> held t | _ -> []) verbs
+  in
+  List.fold_left
+    (fun acc t -> if List.exists (Tty.equal t) read && not (List.exists (Tty.equal t) acc) then acc @ [ t ] else acc)
+    [] written
+
+(* The places a write-back of a shared C-held object replaces: the whole of
+   each reference type it holds inline, itself included, whose value
+   members a read reaches through that type's owner. *)
+let c_held_written st shared =
+  List.concat_map
+    (fun t ->
+      List.filter_map
+        (fun u -> if reference st u then Some { of_type = u; place = Some (owner_type st u, []) } else None)
+        (held_types st t))
+    shared
+
 (* The places spawned calls may write back into (concurrency.md §4.4): each
    `mut` call's subject reached through an owner, which the call works on a
    copy of and writes back when it returns (Lower_spawn). A subject whose
@@ -541,7 +584,11 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
             d.T.Defaults.values
       | None -> ())
     p.T.Program.defaults;
-  if not library then st.written_back <- Some (written_back st calls)
+  if not library then begin
+    let shared = c_held_shared st p in
+    st.c_held_shared <- Some shared;
+    st.written_back <- Some (written_back st calls @ c_held_written st shared)
+  end
   else (
     match program_write_backs with
     | Some ws ->

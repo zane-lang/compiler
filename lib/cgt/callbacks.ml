@@ -43,7 +43,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
   let next = ref 3 in
   let fresh () = let id = !next in incr next; id in
   let runtime fn args ty = { Expr.node = Expr.Runtime { fn; args }; ty } in
-  let made = ref [] and before = ref [] and after = ref [] and subject = ref None in
+  let made = ref [] and before = ref [] and after = ref [] and subject = ref None and written = ref [] in
   let int n = { Expr.node = Expr.Int (Int64.of_int n); ty = Ty.I64 } in
   let layout_of l = ptr (Expr.Layout l) in
   let scope = fresh () in
@@ -77,7 +77,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
           ptr (Expr.Address place)
         end
         else handle
-    | Callback.Held { role; _ } -> (
+    | Callback.Held { role; ty; layout; shared } -> (
         let held = fresh () in
         let at = ptr (Expr.Local held) in
         before := !before @ [ Stat.Let { id = held; value = ptr (Expr.Deref (slot i)) } ];
@@ -85,9 +85,33 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
         | Callback.Ended ->
             after := !after @ [ Stat.Eval (runtime Runtime.C_held_end [ at ] Ty.Void) ];
             { Expr.node = Expr.Deref at; ty = t }
+        (* A shared object's writer works on a copy, which it writes back
+           once the lambda has returned. *)
+        | Callback.Written when shared && ty <> Ty.Void ->
+            subject := Some at;
+            before := !before @ [ Stat.Eval (runtime Runtime.C_held_renew [ at ] Ty.Void) ];
+            let copy = fresh () in
+            made :=
+              !made @ [ Stat.Let { id = copy; value = { Expr.node = Expr.Copy { value = { Expr.node = Expr.Deref at; ty }; layout }; ty } } ];
+            written :=
+              [
+                Stat.Eval
+                  (runtime Runtime.C_held_write
+                     [ at; ptr (Expr.Address copy); int (fst (Ty.size_align ty)); layout_of layout ]
+                     Ty.Void);
+              ];
+            ptr (Expr.Address copy)
         | Callback.Written ->
             subject := Some at;
             before := !before @ [ Stat.Eval (runtime Runtime.C_held_renew [ at ] Ty.Void) ];
+            at
+        (* A shared object's reader counts itself in the object's epoch for
+           the whole call, so no block it may follow is freed under it. *)
+        | Callback.Borrowed when shared ->
+            let index = fresh () in
+            before := !before @ [ Stat.Let { id = index; value = runtime Runtime.C_held_enter [ at ] Ty.I64 } ];
+            after :=
+              !after @ [ Stat.Eval (runtime Runtime.C_held_leave [ at; { Expr.node = Expr.Local index; ty = Ty.I64 } ] Ty.Void) ];
             at
         | Callback.Borrowed | Callback.Made -> at)
     | Callback.Lent _ -> Diagnostic.bug "lowering: a function value C calls takes a lent list"
@@ -144,7 +168,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
         around Runtime.Callback_attach;
       ]
       @ !before
-      @ [ Stat.Scope { id = scope; body = !made @ finish } ]
+      @ [ Stat.Scope { id = scope; body = !made @ finish @ !written } ]
       @ !after
       @ [ around Runtime.Callback_detach ];
     values = [];
