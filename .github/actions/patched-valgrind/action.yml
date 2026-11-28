@@ -3,14 +3,19 @@ description: The Valgrind tests/perf/run measures with (dev/valgrind/README.md),
 runs:
   using: composite
   steps:
-    # dev/bin/patched-valgrind keeps its build under ~/.cache/zane-valgrind,
-    # in a directory named by a hash of the files the key covers, its
-    # `inputs` and itself.
+    # dev/bin/patched-valgrind keeps its build under ZANE_VALGRIND_CACHE, in
+    # a directory named by a hash of the files the key covers, its `inputs`
+    # and itself. Set here for every later step, so the cache below and the
+    # script, run here and by tests/perf/run, use one directory.
+    - name: Name the patched Valgrind's cache directory
+      shell: bash
+      run: echo "ZANE_VALGRIND_CACHE=$HOME/.cache/zane-valgrind" >> "$GITHUB_ENV"
+
     - name: Restore the patched Valgrind
       id: valgrind
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/zane-valgrind
+        path: ${{ env.ZANE_VALGRIND_CACHE }}
         key: valgrind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dev/valgrind/release', 'dev/valgrind/branch-predictor.patch', 'dev/valgrind/check.c', 'dev/valgrind/check.py', 'dev/bin/patched-valgrind') }}
 
     # Outside the pixi environment, with the runner's own C compiler, as the
@@ -26,5 +31,5 @@ runs:
       if: steps.valgrind.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/zane-valgrind
+        path: ${{ env.ZANE_VALGRIND_CACHE }}
         key: ${{ steps.valgrind.outputs.cache-primary-key }}

@@ -4,7 +4,7 @@
    the order written here.
 
    Each function from `always` to `rivals` runs a loop of N passes whose
-   branches behave in a known way, and check.py holds the mispredicted
+   branches each take a fixed pattern of outcomes, and check.py holds the mispredicted
    branches Callgrind counts in each function's own code to what that
    behaviour allows.
 
@@ -26,9 +26,9 @@
 
 /* The pseudo-random sequence every function below draws from: a 64-bit
    linear congruential generator, read from its high bits. */
-static unsigned long state = 12345;
+static unsigned long long state = 12345;
 static unsigned long next(void) {
-  state = state * 6364136223846793005UL + 1442695040888963407UL;
+  state = state * 6364136223846793005ULL + 1442695040888963407ULL;
   return state >> 33;
 }
 
@@ -50,7 +50,8 @@ static unsigned long alternating(void) {
   return acc;
 }
 
-/* A branch on a pseudo-random bit, which no predictor can learn. */
+/* A branch on a pseudo-random bit, whose outcome no history of earlier
+   outcomes predicts. */
 static unsigned long random_bits(void) {
   unsigned long acc = 0;
   for (int i = 0; i < N; i++)
@@ -85,8 +86,8 @@ static unsigned long two_targets(void) {
    Each first tests the 7 bits of PATTERN, which `rivals` passes both the
    same, so both reach their `if (go)` with the same 7 outcomes in the
    global history. Stock Callgrind therefore gives both `if (go)`s one
-   counter, which `rival_taken` (`go` set, its body run) pushes one way and
-   `rival_skipped` (`go` clear) the other. */
+   counter, which `rival_taken` (`go` set, its body run) moves towards
+   "not taken" and `rival_skipped` (`go` clear) towards "taken". */
 #define PATTERN_TESTS \
   if (pattern & 1) acc += 1; \
   if (pattern & 2) acc += 2; \

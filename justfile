@@ -138,7 +138,7 @@ test-perf: _zanec
 [group('test')]
 [doc("The patched Valgrind's branch predictor against dev/valgrind/check.c (Linux only)")]
 check-valgrind:
-	dev/valgrind/check.py "$(dev/bin/patched-valgrind)"
+	valgrind=$(dev/bin/patched-valgrind) && dev/valgrind/check.py "$valgrind"
 
 [group('test')]
 [doc("Write tests/perf/golden/ from this build's output")]

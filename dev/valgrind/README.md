@@ -9,6 +9,8 @@ branch predictor. This directory holds what that build follows from:
 - `branch-predictor.patch`: the patch, to `cachegrind/cg_branchpred.c`,
   which both Cachegrind and Callgrind compile.
 - `check.c` and `check.py`: the check every build passes before it is used.
+- `signing-keys.asc`: the public keys Valgrind's releases are signed with,
+  which the weekly tool update checks a new release against.
 
 ## Why the predictor is patched
 
@@ -16,8 +18,9 @@ Callgrind's branch simulator counts mispredicted branches, which
 `tests/perf/run` weighs at 20 cycles each. Stock Callgrind predicts a
 conditional branch from a table of 16,384 two-bit counters, and picks the
 counter from the last 7 outcomes and 7 bits of the branch's address, with no
-tag. Two branches whose addresses agree in those 7 bits share counters, and
-which branches agree changes whenever code before them grows or shrinks. A
+tag. Two branches whose addresses hold the same 7 low bits share counters,
+and the set of branches that share changes whenever code before them grows
+or shrinks. A
 change to code that a program never runs can therefore move its count of
 mispredicted branches. In zane-lang/compiler#429, `phrases`'s plain build
 counted 28% more mispredicted branches with the same instructions, and the
@@ -46,7 +49,7 @@ counter only once that one mispredicts, warms up faster, but it mispredicts
 twice for every pass of a loop longer than 7: its history counter then
 flips between the loop's passes and its exit. `lent`'s plain build doubled
 its mispredicted branches under that predictor, so the patch keeps the
-simpler one.
+predictor with a counter per branch and history.
 
 A real core also shares predictor state between branches, but its tables
 are tagged and far larger, so a program the size of a perf program rarely
@@ -64,7 +67,7 @@ builds it with the release's own flags, and installs it under
 absolute path, or `$ZANE_VALGRIND_CACHE`). Each build's
 directory is named by its version and a hash of `release`,
 `branch-predictor.patch`, `check.c`, `check.py` and the script, so a change
-to any of them makes a new build beside the old one. A build takes about two
+to any of them makes a new build beside the earlier build. A build takes about two
 minutes. `tests/perf/run` calls the script, which prints the path at once
 when its build is there. A build made inside the pixi environment and one
 made outside it count the same in a program's own code. Their totals for the
@@ -77,8 +80,8 @@ GitHub's Actions cache under a key that hashes the same files.
 ## The check
 
 Before the script marks a build done, `check.py` builds `check.c` and runs
-it under the build's Callgrind. It holds each function's own counts to what
-the patch promises:
+it under the build's Callgrind. It holds each function's own counts to the
+bounds the patched predictor must meet:
 
 - a branch whose outcome follows from the 7 outcomes before it is
   mispredicted only while its counters warm up: `always`, `alternating`, and
@@ -106,9 +109,13 @@ what it changes.
 
 ## A new release
 
-The weekly tool update (`.github/workflows/update-tools.yml`) writes the
-newest release and its sha256 into `release` and proposes it in its pull
-request. That pull request's merge group builds the release with the patch
+The weekly tool update (`.github/workflows/update-tools.yml`) downloads the
+newest release and its detached signature, checks the signature with `gpgv`
+against `signing-keys.asc`, writes the release and its sha256 into
+`release`, and proposes it in its pull request. A release it cannot fetch or
+verify leaves `release` as it was, and the workflow reports it as a warning.
+A release signed with a key `signing-keys.asc` lacks fails the check, and a
+maintainer adds the key by hand once its owner is confirmed. That pull request's merge group builds the release with the patch
 and checks it: a release whose `cg_branchpred.c` the patch no longer
 applies to stops at `patch`, and the patch is updated by hand in that pull
 request. A new build changes every perf row's key, so the merge group

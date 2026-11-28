@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 from urllib.request import Request, urlopen
 
 
@@ -20,8 +22,11 @@ def fetch(url):
 
 def update_valgrind(root):
     """Pin the newest Valgrind release in dev/valgrind/release, with its
-    tarball's sha256, for dev/bin/patched-valgrind. The merge queue's perf
-    run builds it, so a release the patch no longer applies to fails there."""
+    tarball's sha256, for dev/bin/patched-valgrind. gpgv checks the tarball
+    against its detached signature and the release keys in
+    dev/valgrind/signing-keys.asc before the hash is written. The merge
+    queue's perf run builds the release, so a release the patch no longer
+    applies to fails there."""
     release = root / "dev/valgrind/release"
     content = release.read_text()
     request = Request("https://sourceware.org/pub/valgrind/", headers={"User-Agent": "zane-toolchain-updater"})
@@ -31,10 +36,16 @@ def update_valgrind(root):
     if f"\nversion={version}\n" in content:
         return
     url = f"https://sourceware.org/pub/valgrind/valgrind-{version}.tar.bz2"
-    digest = hashlib.sha256()
-    with urlopen(Request(url, headers={"User-Agent": "zane-toolchain-updater"}), timeout=300) as response:
-        while chunk := response.read(1 << 20):
-            digest.update(chunk)
+    with tempfile.TemporaryDirectory() as work:
+        tarball, signature, keyring = Path(work, "valgrind.tar.bz2"), Path(work, "valgrind.tar.bz2.asc"), Path(work, "keys.gpg")
+        for source, target in ((url, tarball), (url + ".asc", signature)):
+            with urlopen(Request(source, headers={"User-Agent": "zane-toolchain-updater"}), timeout=300) as response:
+                target.write_bytes(response.read())
+        # gpgv reads a binary keyring, which gpg writes from the armored keys.
+        subprocess.run(["gpg", "--batch", "--dearmor", "--output", keyring, root / "dev/valgrind/signing-keys.asc"],
+                       check=True)
+        subprocess.run(["gpgv", "--keyring", keyring, signature, tarball], check=True)
+        digest = hashlib.sha256(tarball.read_bytes())
     content = re.sub(r"^version=.*$", f"version={version}", content, flags=re.MULTILINE)
     content = re.sub(r"^sha256=.*$", f"sha256={digest.hexdigest()}", content, flags=re.MULTILINE)
     release.write_text(content)
@@ -87,7 +98,13 @@ def main():
             raise ValueError("Unexpected Zig distribution URL")
         data = {"version": version, "url": source["tarball"], "sha256": source["shasum"]}
         (root / "dev/toolchains" / manifest).write_text(json.dumps(data, indent=2) + "\n")
-    update_valgrind(root)
+    # The other pins are written by now; a Valgrind release that cannot be
+    # fetched or verified leaves dev/valgrind/release as it is and is reported,
+    # so it does not hold back their pull request.
+    try:
+        update_valgrind(root)
+    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+        print(f"::warning::the Valgrind pin was not updated: {error}")
 
 if __name__ == "__main__":
     main()

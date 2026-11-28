@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the branch predictor of a Valgrind build: VALGRIND, the path of
 its `valgrind`, runs check.c under Callgrind, and this script holds what it
-counts to what the patch promises (dev/valgrind/README.md).
+counts to the bounds the patched predictor must meet (dev/valgrind/README.md).
 
     dev/valgrind/check.py VALGRIND
 
@@ -24,7 +24,7 @@ cost in the program's own object, with N = 100000 passes of its loop:
 - `same_target`: N indirect branches, of which exactly 1, the first, is
   mispredicted, since the predictor starts with no target.
 - `two_targets`: N indirect branches, every one mispredicted, since the
-  predictor expects the target each branch jumped to last.
+  predictor's prediction for each branch is the target it jumped to last.
 - every build counts the same in the program's own code, whatever its
   padding: moving `high` relative to `low` moves no count.
 
@@ -49,7 +49,8 @@ def costs(profile, own):
     """Each function's own cost in the object *own*, by event, from a
     Callgrind profile. Callgrind names a file, object or function once,
     as `(ID) NAME`, and by `(ID)` after that, on its own line or as a
-    call's callee. The cost line after a `calls=` line is the call's
+    call's callee; with --compress-strings=no it writes NAME alone each
+    time. The cost line after a `calls=` line is the call's
     inclusive cost, which belongs to the callee."""
     names = {}
     events, sums = [], {}
@@ -61,8 +62,11 @@ def costs(profile, own):
             continue
         key, sep, value = line.partition("=")
         if sep and key in ("ob", "cob", "fn", "cfn"):
-            ident, _, name = value.partition(" ")
             kind = key.lstrip("c")
+            if value.startswith("("):
+                ident, _, name = value.partition(" ")
+            else:
+                ident = name = value
             if name:
                 names[kind, ident] = name
             if key == "ob":
