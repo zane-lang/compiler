@@ -1,6 +1,6 @@
 # The Valgrind release dev/bin/patched-valgrind builds, and the sha256 of its
 # tarball, https://sourceware.org/pub/valgrind/valgrind-$version.tar.bz2.
-# The weekly check (.github/workflows/valgrind-release.yml) opens an issue
-# when sourceware.org has a newer one.
+# The weekly tool update (.github/workflows/update-tools.yml) writes the
+# newest release here and proposes it in its pull request.
 version=3.28.0
 sha256=9f7a18d128f05d3a80fea53e6953f34aad7200a425ceaee46099a8a798a7dd9c

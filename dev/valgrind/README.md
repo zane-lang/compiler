@@ -27,9 +27,10 @@ predictor has the same flaw, with 512 entries picked by 9 address bits.
 The patch keys the predictor's state by each branch's full address, in a
 hash table:
 
-- a conditional branch has its own 128 two-bit counters, one for each
-  pattern of the last 7 outcomes, which predict it as stock Callgrind's
-  counters do;
+- a conditional branch has a two-bit counter of its own, its base, and a
+  two-bit counter for each pattern of the last 7 outcomes that it has been
+  mispredicted after. A history's counter predicts the branch whenever that
+  history recurs, and the base predicts it otherwise;
 - an indirect branch has its own last target, which predicts its next one.
 
 No two branches share state, so the counts follow only from which branches a
@@ -38,6 +39,18 @@ predictor still misses what no history of 7 outcomes predicts, which is what
 the compiler's code can change: a data-dependent branch that becomes a
 select stops being mispredicted, and a loop whose exit follows no pattern
 keeps its misses.
+
+The base is what keeps code that runs only a few times, such as the C
+library's start-up, from costing more than it would on a real core. A
+predictor with only a counter per branch and history starts each of them
+cold, so a branch pays up to two mispredictions for every history it meets
+before the predictor knows it, up to 256 for one branch. A biased branch is
+predicted by its base after a pass or two, and only a branch the base
+mispredicts gains history counters, as a TAGE predictor allocates an entry
+in a longer-history table only when the shorter ones mispredict. Measured
+on the perf programs, the predictor with history counters alone counted up
+to 69% more mispredicted branches than stock Callgrind on the short ones,
+from warm-up alone.
 
 A real core also shares predictor state between branches, but its tables
 are tagged and far larger, so a program the size of a perf program rarely
@@ -51,7 +64,8 @@ dev/bin/patched-valgrind    # prints the path of the patched valgrind
 
 The script downloads the tarball, checks its sha256, applies the patch,
 builds it with the release's own flags, and installs it under
-`~/.cache/zane/valgrind` (`$ZANE_VALGRIND_CACHE` to change it). Each build's
+`~/.cache/zane-valgrind` (`$XDG_CACHE_HOME/zane-valgrind` when that is an
+absolute path, or `$ZANE_VALGRIND_CACHE`). Each build's
 directory is named by its version and a hash of `release`,
 `branch-predictor.patch`, `check.c`, `check.py` and the script, so a change
 to any of them makes a new build beside the old one. A build takes about two
@@ -82,11 +96,13 @@ the patch promises:
 - `check.c` built with 1 to 4093 bytes of padding between its functions `low`
   and `high` counts exactly what it counts with none.
 
-Stock Callgrind fails the rivals and the padding, which `check.py` shows
-when it is given that Valgrind:
+`just check-valgrind` runs the check again on the current build. Stock
+Callgrind fails the rivals and the padding, which `check.py` shows when it
+is given that Valgrind:
 
 ```sh
-pixi run dev/valgrind/check.py valgrind    # the pixi environment's stock Valgrind
+pixi run just check-valgrind                # the patched build
+pixi run dev/valgrind/check.py valgrind     # the pixi environment's stock Valgrind
 ```
 
 A change to the patch must keep the check passing, or extend it to cover

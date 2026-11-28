@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Print the path of the Valgrind that tests/perf/run measures with, building
+# Print the path of the Valgrind that tests/perf/run and dev/bench/memo/run
+# measure with, building
 # it first when the cache has none: the release dev/valgrind/release pins,
 # its tarball checked against the pinned sha256, with
 # dev/valgrind/branch-predictor.patch applied (dev/valgrind/README.md).
 #
-# The build goes into $ZANE_VALGRIND_CACHE, by default
-# ~/.cache/zane/valgrind (under $XDG_CACHE_HOME when that is set), in a
+# The build goes into $ZANE_VALGRIND_CACHE, by default ~/.cache/zane-valgrind
+# (under $XDG_CACHE_HOME when that is an absolute path), in a
 # directory named by the version and a hash of what the build follows
 # from (`inputs` below and this script), so a change to any of them builds
 # anew beside the old build. Before it marks a build done, the script runs
@@ -14,6 +15,11 @@
 # misses. Progress goes to stderr and the path alone to stdout. Linux
 # only, like the perf programs.
 set -euo pipefail
+
+if [ "$(uname -s)" != Linux ]; then
+	echo "error: the patched Valgrind is built for Linux only, and this is $(uname -s)" >&2
+	exit 1
+fi
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../valgrind" && pwd)
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
@@ -24,7 +30,12 @@ script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[
 # (.github/actions/patched-valgrind) lists the same files.
 inputs=(release branch-predictor.patch check.c check.py)
 hash=$(cd "$here" && cat "${inputs[@]}" "$script" | sha256sum | cut -c1-16)
-cache=${ZANE_VALGRIND_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/zane/valgrind}
+# A relative XDG_CACHE_HOME is ignored, as the compiler's cache ignores it.
+base=$HOME/.cache
+case "${XDG_CACHE_HOME:-}" in
+/*) base=$XDG_CACHE_HOME ;;
+esac
+cache=${ZANE_VALGRIND_CACHE:-$base/zane-valgrind}
 prefix="$cache/$version-$hash"
 valgrind="$prefix/bin/valgrind"
 

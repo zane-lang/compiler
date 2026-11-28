@@ -136,6 +136,11 @@ test-perf: _zanec
 	EVENT_NAME=local .github/scripts/perf
 
 [group('test')]
+[doc("The patched Valgrind's branch predictor against dev/valgrind/check.c (Linux only)")]
+check-valgrind:
+	dev/valgrind/check.py "$(dev/bin/patched-valgrind)"
+
+[group('test')]
 [doc("Write tests/perf/golden/ from this build's output")]
 promote-perf: _zanec
 	tests/perf/run --promote
