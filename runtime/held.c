@@ -13,8 +13,8 @@
 
 /* An owner an exported lambda returns to C settles in a top-level scope of
    its own, which nests in no other scope, since a host creates and ends
-   objects in any order. Its region is a subject region's kind
-   (ZANE_ISLAND_DEPTH), which outlives no scope and has no frame, and its
+   objects in any order. Its depth is ZANE_ISLAND_DEPTH, a spawned call's
+   subject region's depth, so it outlives no scope and has no frame, and its
    context is one of its own with no range, which keeps the region's warm
    chunks: the host rule (concurrency.md §4.7) lets one host call at a time
    write the object, so only that call allocates or returns a block in the
@@ -43,7 +43,7 @@ typedef struct zane_replaced {
 
 /* A host may run calls that borrow an object read-only while one call
    writes it (concurrency.md §4.7). Such a writer works on a copy and
-   writes it back, so a reader sees the old value or the new one, and the
+   writes it back, so a reader sees the old value or the new value, and the
    blocks the old value owned are reclaimed in epochs. A reader counts
    itself in `readers[epoch % 2]` for its whole call. A write-back puts the
    value it replaces on `replaced[epoch % 2]`; when no reader is counted in
@@ -114,9 +114,9 @@ static void zane_c_held_return(zane_c_held *h) {
    was given by the calls before it end (packages.md §8.5). */
 void zane_c_held_renew(char *object) { zane_c_held_return(zane_c_held_of(object)); }
 
-/* The values on `list` end. The foreign handles they hold are the ones
-   their replacements hold, since a copy shares a handle's C object, so
-   those are not released. */
+/* The values on `list` end. Each foreign handle they hold is also held by
+   their replacements, since a copy shares a handle's C object, so no
+   handle is released. */
 static void zane_c_held_free(zane_replaced **list) {
 	zane_handle_jobs replaced;
 	zane_handle_jobs_begin(&replaced);

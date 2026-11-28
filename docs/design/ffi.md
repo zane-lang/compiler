@@ -1301,8 +1301,9 @@ scope:
   scope, writes the result there, and moves the blocks the result owns
   into that scope (`zane_c_held_settle`). C gets the block's address. The
   scope nests in no other, since a host makes and ends objects in any
-  order, and is a subject region's kind (`ZANE_ISLAND_DEPTH`) with a
-  context of its own that has no range. The block is the scope's first,
+  order. Its depth is `ZANE_ISLAND_DEPTH`, a spawned call's subject
+  region's depth, which outlives no scope, and it has a context of its own
+  that has no range. The block is the scope's first,
   so the chunk map finds the scope from C's pointer.
 - For a borrowed `T` parameter or a subject, the adapter passes C's
   pointer on: a borrowed reference type passes the address of its place
@@ -1328,8 +1329,8 @@ The host rule (`concurrency.md` §4.7) lets a host run one call that
 borrows an object mutably beside any number that borrow it read-only.
 Lowering marks a C-held type *shared* when some export of the build
 borrows it read-only and some has it as a `this T mut` subject
-(`Program.c_held_shared`); a library's object, which does not know the
-program's other exports, takes every C-held type as shared. For a shared
+(`Program.c_held_shared`). A build of a library's object lowers without
+the program's other exports, so it takes every C-held type as shared. For a shared
 type:
 
 - The writer works on a copy. The adapter deep-copies the object into the
@@ -1338,7 +1339,7 @@ type:
   into the object's scope, and its bytes replace the object's in one
   publishing store under the count spawned write-backs use
   (`zane_publish`, `lowering.md` §9). A reader therefore sees the old
-  value or the new one.
+  value or the new value.
 - Readers take snapshots. Each reference type the shared type holds
   inline, itself included, is a place written back into
   (`Program.c_held_written`, `st.written_back`), so a read of a value

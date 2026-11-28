@@ -5,8 +5,8 @@
 /// as parameters; `tally_seen` lends the host the list of what was added,
 /// which it reads as a view until its next mutable call on the object; and
 /// `tally_end` takes the owner back, after which the object's scope drains.
-/// The host keeps two objects alive at once and ends them in the order
-/// opposite to the one it made them in. A `Tally` is both borrowed
+/// The host keeps two objects alive at once and ends them in the reverse of
+/// the order it made them in. A `Tally` is both borrowed
 /// read-only and written, so `tally_add` works on a copy that it writes
 /// back, and the readers snapshot what they read (concurrency.md §4.7):
 /// the host then runs `tally_check` on one thread while another adds to the
