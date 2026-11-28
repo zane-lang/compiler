@@ -4,13 +4,14 @@ runs:
   using: composite
   steps:
     # dev/bin/patched-valgrind keeps its build under ~/.cache/zane/valgrind,
-    # in a directory named by a hash of what the key covers.
+    # in a directory named by a hash of the files the key covers, its
+    # `inputs` and itself.
     - name: Restore the patched Valgrind
       id: valgrind
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/zane/valgrind
-        key: valgrind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dev/valgrind/**', 'dev/bin/patched-valgrind') }}
+        key: valgrind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dev/valgrind/release', 'dev/valgrind/branch-predictor.patch', 'dev/valgrind/check.c', 'dev/valgrind/check.py', 'dev/bin/patched-valgrind') }}
 
     # Outside the pixi environment, with the runner's own C compiler, as the
     # release tarball's configure expects. On a cache hit it only prints the

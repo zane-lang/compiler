@@ -6,13 +6,13 @@
 #
 # The build goes into $ZANE_VALGRIND_CACHE, by default
 # ~/.cache/zane/valgrind (under $XDG_CACHE_HOME when that is set), in a
-# directory named by the version and a hash of the release file, the
-# patch, the check program and this script, so a change to any of them
-# builds anew beside the old build. Before it marks a build done, the
-# script runs dev/valgrind/check.c, built with several amounts of padding
-# between its functions, under the new Callgrind, and fails unless every
-# build counts the same in the program's own code. Progress goes to stderr and the
-# path alone to stdout. Linux only, like the perf programs.
+# directory named by the version and a hash of what the build follows
+# from (`inputs` below and this script), so a change to any of them builds
+# anew beside the old build. Before it marks a build done, the script runs
+# dev/valgrind/check.py, which holds the new Callgrind's branch counts on
+# dev/valgrind/check.c to what the patch promises, and fails when one
+# misses. Progress goes to stderr and the path alone to stdout. Linux
+# only, like the perf programs.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../valgrind" && pwd)
@@ -20,8 +20,10 @@ script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[
 # shellcheck source=../valgrind/release
 . "$here/release"
 : "${version:?dev/valgrind/release names no version}" "${sha256:?dev/valgrind/release names no sha256}"
-hash=$(cat "$here/release" "$here/branch-predictor.patch" "$here/check.c" "$script" |
-	sha256sum | cut -c1-16)
+# What the build and its check follow from; the CI cache key
+# (.github/actions/patched-valgrind) lists the same files.
+inputs=(release branch-predictor.patch check.c check.py)
+hash=$(cd "$here" && cat "${inputs[@]}" "$script" | sha256sum | cut -c1-16)
 cache=${ZANE_VALGRIND_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/zane/valgrind}
 prefix="$cache/$version-$hash"
 valgrind="$prefix/bin/valgrind"
@@ -34,34 +36,6 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-
-# The counts Callgrind's profile of check.c, built with *pad* bytes of
-# padding, holds for the program's own object: instructions, conditional
-# branches and their mispredictions, indirect branches and theirs. The C
-# library's counts are left out, since its work moves with the environment
-# and with where the program's data lies. A cost line after a `calls=` line
-# is a call's inclusive cost, which belongs to the callee.
-counts() {
-	local pad=$1
-	"${CC:-cc}" -O0 -fno-toplevel-reorder -DPAD="$pad" -o "$work/check-$pad" "$here/check.c"
-	"$valgrind" -q --tool=callgrind --branch-sim=yes \
-		--callgrind-out-file="$work/check-$pad.callgrind" "$work/check-$pad" > /dev/null
-	awk -v own="$work/check-$pad" '
-		/^events:/ { n = NF - 1; for (i = 2; i <= NF; i++) event[i - 1] = $i; next }
-		/^c?ob=/ {
-			id = $1; sub(/^c?ob=/, "", id)
-			if (NF > 1) { label = $0; sub(/^c?ob=\([0-9]+\) */, "", label); object[id] = label }
-			if ($0 ~ /^ob=/) current = object[id]
-			next
-		}
-		/^calls=/ { inclusive = 1; next }
-		/^[0-9+*-]/ {
-			if (inclusive) { inclusive = 0; next }
-			if (current == own) for (i = 2; i <= NF; i++) sum[i - 1] += $i
-		}
-		END { for (i = 1; i <= n; i++) printf "%s=%d ", event[i], sum[i] }
-	' "$work/check-$pad.callgrind"
-}
 
 {
 	echo "building Valgrind $version with dev/valgrind/branch-predictor.patch into $prefix"
@@ -87,16 +61,8 @@ counts() {
 		exit 1
 	fi
 
-	echo "checking that moving the code moves no mispredict count"
-	expected=$(counts 0)
-	for pad in 1 7 64 100 4093; do
-		counted=$(counts "$pad")
-		if [ "$counted" != "$expected" ]; then
-			echo "error: check.c with $pad bytes of padding counted $counted, with none $expected"
-			exit 1
-		fi
-	done
-	echo "the same with every padding: $expected"
+	echo "checking its branch predictor with dev/valgrind/check.py"
+	python3 "$here/check.py" "$valgrind"
 } >&2
 
 touch "$prefix/checked"

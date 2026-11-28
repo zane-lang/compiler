@@ -464,7 +464,9 @@ each written and read again, with no index check left in it.
 `tests/perf/` holds how fast a build's code runs, optimized and plain: each
 of its programs, most of them ports of the spec repo's `langbench/`, is
 built both ways and runs under Valgrind's Callgrind with the cache and
-branch simulators on, and what they count becomes estimated cycles. A
+branch simulators on, its branch predictor patched to keep each branch's
+state apart ([`dev/valgrind/README.md`](../../dev/valgrind/README.md)), and
+what they count becomes estimated cycles. A
 simulated cycle is the same on every run of one build, so a change to
 codegen, to the pipeline LLVM runs, to what plain builds inline (O12) or to
 what LLVM is told shows as a moved number rather than as noise in a timing.
