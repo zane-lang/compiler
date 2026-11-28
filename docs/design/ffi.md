@@ -1343,7 +1343,11 @@ type:
   inline, itself included, is a place written back into
   (`Program.c_held_written`, `st.written_back`), so a read of a value
   member through an owner of one of those types is a snapshot
-  (`Type_layout.snapshots`), retried when a write-back ran meanwhile.
+  (`Type_layout.snapshots`), retried when a write-back ran meanwhile. An
+  element of a list there is indexed through a snapshot of the list's
+  handle, so its block and its count are of one value (`lowering.md` §9,
+  "Snapshots"); a write-back never changes a block it has published, since
+  the writer changed its copy's.
 - Replaced values are reclaimed in epochs. The value a write-back replaces
   still owns its blocks, and a reader may be following them. A reader's
   adapter counts the call in the object's current epoch for its whole run
@@ -1443,7 +1447,10 @@ running program makes.
   ends both, the second-made first, in both libraries, with drains checked
   and not; then one thread adds to a third object while another checks,
   through a read-only export, that the list it reads is always a whole
-  earlier value, which a block freed under a reader would break. `fixtures/pluginDepth`'s host nests one call's frames past
+  earlier value, which a block freed under a reader would break.
+  `fixtures/heldSnapshot`'s `heldSnapshot.cgt` holds the writer's copy and
+  write-back, a reader's epoch count, and its element read through a
+  snapshot of the list's handle. `fixtures/pluginDepth`'s host nests one call's frames past
   `spawned-fixed-region` and then past `fixed-region`, which stops the
   host (F21). `fixtures/testHost` is a test package whose C
   calls the exports of a library its export line names and its own.

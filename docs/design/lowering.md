@@ -1361,7 +1361,11 @@ test passing.
   that owns blocks is then copied whole from the snapshot with no further
   checks: none of §4.4's bounds on a walk are needed, and no attempt
   allocates anything it has to give back. A `match` or a case read on such a
-  place reads it where it is. A value of 8 bytes aligned to 8 is read in one
+  place reads it where it is. An element of a list in such a place is
+  indexed through a snapshot of the list's handle
+  (`Lower_calls.subscript`), so the block it reads and the count the index
+  is checked against are of one value: read in place, the handle could
+  pair one value's block with another's count. A value of 8 bytes aligned to 8 is read in one
   atomic load that codegen emits: a write-back changes exactly those 8 bytes
   in a single store, since its pieces are aligned blocks of at most 8 bytes
   and such a value holds no smaller place a write-back could target, so the
@@ -1381,7 +1385,9 @@ test passing.
 
   A read of a place no write-back can touch is a plain load, read where it
   is. Only a spawned `mut` call whose subject is reached through an owner
-  writes back, and it writes only its subject's place. A value holds no
+  writes back, and it writes only its subject's place, besides the writer
+  of a shared C-held object, which writes the whole object
+  ([`ffi.md`](ffi.md) F22). A value holds no
   owner, so every byte of a value inside an owner is reached from that
   owner alone, by one path of members, cases and elements: a place is the
   type of the innermost owner it is reached through and the steps from
