@@ -1406,8 +1406,10 @@ test passing.
   A read of a place no write-back can touch is a plain load, read where it
   is. Only a spawned `mut` call whose subject is reached through an owner
   writes back, and it writes only its subject's place, besides the writer
-  of a shared C-held object, which writes the whole object
-  ([`ffi.md`](ffi.md) F22). A value holds no
+  of a shared C-held object that owns no foreign handle, which writes the
+  whole object back ([`ffi.md`](ffi.md) F22). The writer of a shared
+  object that owns one holds the object's lock and writes in place. A
+  value holds no
   owner, so every byte of a value inside an owner is reached from that
   owner alone, by one path of members, cases and elements: a place is the
   type of the innermost owner it is reached through and the steps from
