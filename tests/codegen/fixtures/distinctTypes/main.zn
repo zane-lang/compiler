@@ -1,7 +1,9 @@
 /// Distinct types (types.md §5.1) of declared types: a distinct type is laid
 /// out as the type it wraps, and its members and cases are that type's. `W`
 /// wraps a reference struct and is built by a constructor of its own, `P`
-/// a value struct, `Wrap<Pair>` is a generic distinct type of one, and
+/// a value struct, `R` a struct whose layout puts its members in another
+/// order than they are declared in, `Wrap<Pair>` is a generic distinct
+/// type of a value struct, and
 /// `Count` wraps a variant whose payload is boxed, since `Countdown` leads
 /// back to itself. Each check prints `yes` when it holds and `no` when it
 /// does not.
@@ -41,6 +43,16 @@ type P = Pair;
 
 P(a Int, b Int) => init{ a; b; }
 
+type Mixed = struct {
+	flag Bool;
+	n Int;
+	low @primitives$I32;
+}
+
+type R = Mixed;
+
+R(flag Bool, n Int, low @primitives$I32) => init{ flag; n; low; }
+
 type Wrap<T Type> = T;
 
 alias Wrapped = Wrap<Pair>;
@@ -76,6 +88,11 @@ Unit main() {
 	p.a = Int(7);
 	check(@operators$equal(@operators$add(p.a, q.a), Int(9)));
 	check(@operators$equal(q.b, Int(5)));
+	m R(true, Int(40), @primitives$I32(2));
+	m.n = @operators$add(m.n, Int(1));
+	check(@operators$equal(m.n, Int(41)));
+	check(m.flag);
+	check(@operators$equal(m.low, @primitives$I32(2)));
 	r Wrapped(Int(3), Int(8));
 	check(@operators$equal(r:sum(), Int(11)));
 	c Count = Count.more(Countdown.more(Countdown.more(Countdown.done(Unit()))));

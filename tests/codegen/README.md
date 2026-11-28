@@ -166,7 +166,8 @@ then run it again, read the golden diff and promote that.
   load.
 - `distinctTypes` is distinct types of declared types (types.md §5.1):
   a distinct type of a reference struct built by its own constructor, one
-  of a value struct, which a copy keeps apart from its source, a generic
+  of a value struct, which a copy keeps apart from its source, one of a
+  struct whose layout orders its members by alignment, a generic
   distinct type `Wrap<Pair>`, and one of a variant whose payload is boxed
   because it leads back to the variant. Each reads its members and matches
   its cases as the type it wraps.

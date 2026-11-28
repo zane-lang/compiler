@@ -297,7 +297,7 @@ and member_shape st span holder m =
    type. A pooled variant's node lays out a struct it holds in the same
    order, so one index names a member in both layouts. *)
 let member_order st t =
-  let t = unroamed (Tty.strip_mode t) in
+  let t = underlying st (unroamed (Tty.strip_mode t)) in
   match Hashtbl.find_opt st.orders t with
   | Some o -> o
   | None ->
@@ -507,7 +507,7 @@ let packing t = if packed_nodes () then Nodes.Ty.Packed t else t
    [p] itself, a struct whose members of a pooled type are [p], or a type
    that owns no block, so a node owns nothing outside its pool. *)
 let node_shape st span p =
-  let p = unroamed p in
+  let p = underlying st (unroamed p) in
   let plain m =
     if positions st span m 0 [] <> [] then
       refuse span
@@ -549,7 +549,7 @@ let node_ty st span t =
    copy of a subtree: for each of the first four cases, a mask with a bit
    set for each byte of the node at which a link starts. *)
 let node_masks st span p =
-  let p = unroamed p in
+  let p = underlying st (unroamed p) in
   let node = node_shape st span p in
   let size = fst (Nodes.Ty.size_align node) in
   if size > 64 then refuse span "pooled variants: a node past 64 bytes";

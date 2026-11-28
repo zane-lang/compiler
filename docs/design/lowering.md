@@ -110,9 +110,9 @@ one of:
 `Unit` has no storage, and a verb that returns it returns nothing. A value
 struct of one member has that member's layout, so a struct around one
 `@primitives$I64` is an `i64`, and an empty one has none. A distinct
-type has its underlying type's layout, and lowering reads its members, its
-cases, whether it is a reference type and which of its members are boxed
-from that underlying type (`Type_layout.underlying`), so a `Count` that
+type has its underlying type's layout, and lowering reads its members and
+their order, its cases, whether it is a reference type and which of its
+members are boxed from that underlying type (`Type_layout.underlying`), so a `Count` that
 wraps a variant `Countdown` boxes the payload that leads back to
 `Countdown`. The underlying type itself is boxed inside the distinct type
 only when it leads back to the distinct type. A concept literal (`Integer_lit`, `Text_lit`) is
