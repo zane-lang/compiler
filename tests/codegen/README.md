@@ -168,8 +168,10 @@ then run it again, read the golden diff and promote that.
   a distinct type of a reference struct built by its own constructor, one
   of a value struct, which a copy keeps apart from its source, one of a
   struct whose layout orders its members by alignment, a generic
-  distinct type `Wrap<Pair>`, and one of a variant whose payload is boxed
-  because it leads back to the variant. Each reads its members and matches
+  distinct type `Wrap<Pair>`, one of a variant whose payload is boxed
+  because it leads back to the variant, `Chain`, which wraps `Opt<Chain>`
+  and so leads back to itself, and a variant `Ring` whose payload is a
+  distinct type of `Ring`. Each reads its members and matches
   its cases as the type it wraps.
 - `longChain` is a chain of 300 distinct structs ending in an `Int` and a
   `String`, held beside a `&` member. However long a chain of types that

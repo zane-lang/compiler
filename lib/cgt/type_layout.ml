@@ -274,11 +274,10 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
       | Some (T.Decl.Struct ms, true) -> fields ms
       | Some (T.Decl.Variant cs, true) -> sum (List.map (fun (_, c) -> member c) cs)
       | Some (T.Decl.Enum cs, true) -> sum (List.map (fun _ -> Nodes.Ty.Void) cs)
-      (* The type a distinct type wraps is boxed only when it leads back
-         to the distinct type: [boxed] compares members with [underlying],
-         and the wrapped type is that type itself. *)
-      | Some (T.Decl.Distinct u, _) when leads_back st t u ->
-          if pooled st u then Nodes.Ty.list_handle () else box_type ()
+      (* The type a distinct type wraps is never boxed in it: a cycle back
+         to the distinct type runs through a member of the wrapped type,
+         which [boxed] boxes, since it compares members with [underlying].
+         [positions] walks the wrapped type inline to match. *)
       | Some (T.Decl.Distinct u, _) -> if ref_slot u then Nodes.Ty.Ref else shape st span u
       | Some (T.Decl.Handle _, _) -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
       | _ -> unhandled span t)
@@ -515,14 +514,14 @@ let node_shape st span p =
     shape st span m
   in
   let link m =
-    if not (Tty.equal (unroamed m) p) then
+    if not (Tty.equal (underlying st (unroamed m)) p) then
       refuse span (Printf.sprintf "pooled variants: `%s` links to another pooled type" (Tty.to_string p));
     Nodes.Ty.I32
   in
   let payload c =
     if pooled st c then link c
     else if cycle_struct st c then
-      match definition st (unroamed c) with
+      match definition st (underlying st (unroamed c)) with
       | Some (T.Decl.Struct ms, _) ->
           packing (Nodes.Ty.Struct (List.map (fun (_, m) -> if pooled st m then link m else plain m) (placed_members st c ms)))
       | _ -> unhandled span c
@@ -537,7 +536,7 @@ let node_shape st span p =
 let node_ty st span t =
   if pooled st t then node_shape st span t
   else if cycle_struct st t then
-    match definition st (unroamed t) with
+    match definition st (underlying st (unroamed t)) with
     | Some (T.Decl.Struct ms, _) ->
         packing
           (Nodes.Ty.Struct
@@ -557,7 +556,7 @@ let node_masks st span p =
   let mask c =
     if pooled st c then word 0
     else if cycle_struct st c then
-      match (definition st (unroamed c), node_ty st span c) with
+      match (definition st (underlying st (unroamed c)), node_ty st span c) with
       | Some (T.Decl.Struct ms, _), inner ->
           List.fold_left2
             (fun acc (_, m) off -> if pooled st m then Int64.logor acc (word off) else acc)

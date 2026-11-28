@@ -5,7 +5,10 @@
 /// order than they are declared in, `Wrap<Pair>` is a generic distinct
 /// type of a value struct, and
 /// `Count` wraps a variant whose payload is boxed, since `Countdown` leads
-/// back to itself. Each check prints `yes` when it holds and `no` when it
+/// back to itself. `Chain` wraps `Opt<Chain>`, so it leads back to itself
+/// through `Opt`'s payload, which is boxed as any payload that leads back to
+/// the variant holding it is. `Ring`'s payload `Loop` is a distinct type of
+/// `Ring` itself, so it is boxed too. Each check prints `yes` when it holds and `no` when it
 /// does not.
 package distinctTypes;
 
@@ -78,6 +81,35 @@ Int steps(c Count) => match (c) {
 	m more => @operators$add(Int(1), depth(m));
 }
 
+type Opt<T Type> = variant {
+	none Unit;
+	some T;
+}
+
+type Chain = Opt<Chain>;
+
+Int links(c Chain) => match (c) {
+	n none => Int(0);
+	s some => @operators$add(Int(1), links(s));
+}
+
+type Ring = variant {
+	stop Unit;
+	go Loop;
+}
+
+type Loop = Ring;
+
+Int loops(l Loop) => match (l) {
+	s stop => Int(0);
+	g go => @operators$add(Int(1), loops(g));
+}
+
+Int turns(r Ring) => match (r) {
+	s stop => Int(0);
+	g go => @operators$add(Int(1), loops(g));
+}
+
 Unit main() {
 	w W(Int(4));
 	check(@operators$equal(w:got(), Int(4)));
@@ -101,5 +133,13 @@ Unit main() {
 	c = Count.done(Unit());
 	check(@operators$equal(steps(c), Int(0)));
 	check(@operators$equal(steps(d), Int(3)));
+	last Chain = Chain.none(Unit());
+	two Chain = Chain.some(Chain.some(last));
+	kept Chain = two;
+	two = Chain.none(Unit());
+	check(@operators$equal(links(kept), Int(2)));
+	check(@operators$equal(links(two), Int(0)));
+	ring Ring = Ring.go(Loop.go(Loop.stop(Unit())));
+	check(@operators$equal(turns(ring), Int(2)));
 	return Unit();
 }

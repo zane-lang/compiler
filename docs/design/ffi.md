@@ -698,7 +698,8 @@ So C is given a list's block and count as values, never the address of
 the list's handle, and a call into C changes no Zane list's count or
 block unless C calls back into Zane (F11). An optimized build of a whole
 program that gives C no function value, exports no lambda (an exported
-lambda lends C a list's view, F22), and holds every function's body,
+lambda with a `this T mut` subject may return a list, which lends C the
+list's view, F22), and holds every function's body,
 counts on this: a loop that calls into C still reads the lists it indexes
 once before it ([`../optimizations.md`](../optimizations.md), "List
 handles read once before a loop").
@@ -1331,7 +1332,12 @@ scope:
   so a view stays valid until then.
 
 The host rule (`concurrency.md` §4.7) lets a host run one call that
-borrows an object mutably beside any number that borrow it read-only.
+borrows an object mutably beside any number that borrow it read-only. A
+host never runs a call that takes the object's owner as `^T` beside any
+other call on the object: that call ends the object
+(`zane_c_held_end`), which drains its scope and frees the block a
+concurrent call would still read, so the runtime does not guard against
+it.
 Lowering marks a C-held type *shared* when some export of the build
 borrows it read-only and some has it as a `this T mut` subject
 (`Program.c_held_shared`). A build of a library's object lowers without
