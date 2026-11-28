@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Refresh non-Dependabot tool pins; changes are proposed in a pull request."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,28 @@ def fetch(url):
         headers["Authorization"] = "Bearer " + token
     with urlopen(Request(url, headers=headers), timeout=60) as response:
         return json.load(response)
+
+
+def update_valgrind(root):
+    """Pin the newest Valgrind release in dev/valgrind/release, with its
+    tarball's sha256, for dev/bin/patched-valgrind. The merge queue's perf
+    run builds it, so a release the patch no longer applies to fails there."""
+    release = root / "dev/valgrind/release"
+    content = release.read_text()
+    request = Request("https://sourceware.org/pub/valgrind/", headers={"User-Agent": "zane-toolchain-updater"})
+    with urlopen(request, timeout=60) as response:
+        listing = response.read().decode()
+    version = stable_latest(re.findall(r'href="valgrind-([0-9.]+)\.tar\.bz2"', listing))
+    if f"\nversion={version}\n" in content:
+        return
+    url = f"https://sourceware.org/pub/valgrind/valgrind-{version}.tar.bz2"
+    digest = hashlib.sha256()
+    with urlopen(Request(url, headers={"User-Agent": "zane-toolchain-updater"}), timeout=300) as response:
+        while chunk := response.read(1 << 20):
+            digest.update(chunk)
+    content = re.sub(r"^version=.*$", f"version={version}", content, flags=re.MULTILINE)
+    content = re.sub(r"^sha256=.*$", f"sha256={digest.hexdigest()}", content, flags=re.MULTILINE)
+    release.write_text(content)
 
 
 def stable_latest(versions):
@@ -64,6 +87,7 @@ def main():
             raise ValueError("Unexpected Zig distribution URL")
         data = {"version": version, "url": source["tarball"], "sha256": source["shasum"]}
         (root / "dev/toolchains" / manifest).write_text(json.dumps(data, indent=2) + "\n")
+    update_valgrind(root)
 
 if __name__ == "__main__":
     main()

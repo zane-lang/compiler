@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Print the path of the Valgrind that tests/perf/run measures with, building
+# it first when the cache has none: the release dev/valgrind/release pins,
+# its tarball checked against the pinned sha256, with
+# dev/valgrind/branch-predictor.patch applied (dev/valgrind/README.md).
+#
+# The build goes into $ZANE_VALGRIND_CACHE, by default
+# ~/.cache/zane/valgrind (under $XDG_CACHE_HOME when that is set), in a
+# directory named by the version and a hash of the release file, the
+# patch, the check program and this script, so a change to any of them
+# builds anew beside the old build. Before it marks a build done, the
+# script runs dev/valgrind/check.c, built with several amounts of padding
+# between its functions, under the new Callgrind, and fails unless every
+# build counts the same in the program's own code. Progress goes to stderr and the
+# path alone to stdout. Linux only, like the perf programs.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../valgrind" && pwd)
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+# shellcheck source=../valgrind/release
+. "$here/release"
+: "${version:?dev/valgrind/release names no version}" "${sha256:?dev/valgrind/release names no sha256}"
+hash=$(cat "$here/release" "$here/branch-predictor.patch" "$here/check.c" "$script" |
+	sha256sum | cut -c1-16)
+cache=${ZANE_VALGRIND_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/zane/valgrind}
+prefix="$cache/$version-$hash"
+valgrind="$prefix/bin/valgrind"
+
+# A build counts once the check has passed and written this file.
+if [ -e "$prefix/checked" ]; then
+	echo "$valgrind"
+	exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# The counts Callgrind's profile of check.c, built with *pad* bytes of
+# padding, holds for the program's own object: instructions, conditional
+# branches and their mispredictions, indirect branches and theirs. The C
+# library's counts are left out, since its work moves with the environment
+# and with where the program's data lies. A cost line after a `calls=` line
+# is a call's inclusive cost, which belongs to the callee.
+counts() {
+	local pad=$1
+	"${CC:-cc}" -O0 -fno-toplevel-reorder -DPAD="$pad" -o "$work/check-$pad" "$here/check.c"
+	"$valgrind" -q --tool=callgrind --branch-sim=yes \
+		--callgrind-out-file="$work/check-$pad.callgrind" "$work/check-$pad" > /dev/null
+	awk -v own="$work/check-$pad" '
+		/^events:/ { n = NF - 1; for (i = 2; i <= NF; i++) event[i - 1] = $i; next }
+		/^c?ob=/ {
+			id = $1; sub(/^c?ob=/, "", id)
+			if (NF > 1) { label = $0; sub(/^c?ob=\([0-9]+\) */, "", label); object[id] = label }
+			if ($0 ~ /^ob=/) current = object[id]
+			next
+		}
+		/^calls=/ { inclusive = 1; next }
+		/^[0-9+*-]/ {
+			if (inclusive) { inclusive = 0; next }
+			if (current == own) for (i = 2; i <= NF; i++) sum[i - 1] += $i
+		}
+		END { for (i = 1; i <= n; i++) printf "%s=%d ", event[i], sum[i] }
+	' "$work/check-$pad.callgrind"
+}
+
+{
+	echo "building Valgrind $version with dev/valgrind/branch-predictor.patch into $prefix"
+	curl -fsSL "https://sourceware.org/pub/valgrind/valgrind-$version.tar.bz2" -o "$work/valgrind.tar.bz2"
+	echo "$sha256  $work/valgrind.tar.bz2" | sha256sum --check --quiet
+	tar -xjf "$work/valgrind.tar.bz2" -C "$work"
+	patch -d "$work/valgrind-$version" -p1 --quiet < "$here/branch-predictor.patch"
+	rm -rf "$prefix"
+	# Valgrind's own flags only: the pixi environment's activation sets
+	# CFLAGS and LDFLAGS for programs, with a stack protector that
+	# Valgrind's core, linked without the C library, has no
+	# __stack_chk_fail for. The build's output goes to a log, shown when it
+	# fails.
+	if ! (
+		cd "$work/valgrind-$version"
+		unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+		./configure --prefix="$prefix" &&
+			make -j"$(nproc)" &&
+			make install
+	) > "$work/build.log" 2>&1; then
+		tail -n 40 "$work/build.log"
+		echo "error: Valgrind $version failed to build; the end of its log is above"
+		exit 1
+	fi
+
+	echo "checking that moving the code moves no mispredict count"
+	expected=$(counts 0)
+	for pad in 1 7 64 100 4093; do
+		counted=$(counts "$pad")
+		if [ "$counted" != "$expected" ]; then
+			echo "error: check.c with $pad bytes of padding counted $counted, with none $expected"
+			exit 1
+		fi
+	done
+	echo "the same with every padding: $expected"
+} >&2
+
+touch "$prefix/checked"
+echo "$valgrind"

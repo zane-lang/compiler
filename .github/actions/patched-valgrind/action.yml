@@ -1,0 +1,29 @@
+name: Patched Valgrind
+description: The Valgrind tests/perf/run measures with (dev/valgrind/README.md), restored from cache, or built and saved when the cache has none.
+runs:
+  using: composite
+  steps:
+    # dev/bin/patched-valgrind keeps its build under ~/.cache/zane/valgrind,
+    # in a directory named by a hash of what the key covers.
+    - name: Restore the patched Valgrind
+      id: valgrind
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/zane/valgrind
+        key: valgrind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('dev/valgrind/**', 'dev/bin/patched-valgrind') }}
+
+    # Outside the pixi environment, with the runner's own C compiler, as the
+    # release tarball's configure expects. On a cache hit it only prints the
+    # path.
+    - name: Build the patched Valgrind
+      shell: bash
+      run: dev/bin/patched-valgrind
+
+    # Saved as soon as the build passes its check, since the measuring step
+    # may fail.
+    - name: Save the patched Valgrind
+      if: steps.valgrind.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/zane/valgrind
+        key: ${{ steps.valgrind.outputs.cache-primary-key }}
