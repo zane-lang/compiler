@@ -1957,6 +1957,18 @@
   (diff golden/hazard.out hazard.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/heldSnapshot))
+ (action
+  (with-stdout-to
+   heldSnapshot.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/heldSnapshot))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/heldSnapshot.cgt heldSnapshot.cgt.actual)))
+
+(rule
  (deps (source_tree fixtures/keptStrings))
  (targets keptStrings.exe)
  (action

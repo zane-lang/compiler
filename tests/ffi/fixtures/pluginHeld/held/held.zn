@@ -75,6 +75,26 @@ check I64(this Tally) {
 	return items:size();
 } export "tally_check";
 
+/// The same check, indexing the object's own list rather than a copy: each
+/// element read goes through a snapshot of the list's handle, so its block
+/// and count are of one value. The list only grows, so the first `n`
+/// elements, `n` taken from a copy, are there in every later value.
+direct I64(this Tally) {
+	copy List<I64> = this.seen;
+	n I64 = copy:size();
+	bad Bool = false;
+	i I64(1);
+	i!to(n) {
+		if(@operators$not(@operators$equal(this.seen[i], i))) {
+			bad = true;
+		}
+	}
+	if(bad) {
+		return @operators$negate(I64(1));
+	}
+	return n;
+} export "tally_direct";
+
 end Unit(tally ^Tally) {
 	@program$console!print(@operators$concat(@primitives$String.escaped("ended at "), @primitives$String(tally.total)));
 	@program$console!print(@primitives$String.escaped("\n"));

@@ -1,0 +1,288 @@
+└── program:
+    ├── layouts[0] > layout:
+    │   ├── type: %primitives$I64
+    │   └── positions:
+    ├── layouts[1] > layout:
+    │   ├── type: heldSnapshot$Log
+    │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
+    ├── layouts[2] > layout:
+    │   ├── type: ^heldSnapshot$Log
+    │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
+    ├── globals[0]: zane_self : i64, imported
+    ├── callbacks[0] > callback:
+    │   ├── symbol: heldSnapshot$make
+    │   ├── entry: heldSnapshot$entry heldSnapshot$make
+    │   ├── takes:
+    │   └── gives: ^held result
+    ├── callbacks[1] > callback:
+    │   ├── symbol: heldSnapshot$push
+    │   ├── entry: heldSnapshot$entry heldSnapshot$push
+    │   ├── takes[0]: held mut
+    │   ├── takes[1]: i64
+    │   └── gives: void
+    ├── callbacks[2] > callback:
+    │   ├── symbol: heldSnapshot$at
+    │   ├── entry: heldSnapshot$entry heldSnapshot$at
+    │   ├── takes[0]: held
+    │   ├── takes[1]: i64
+    │   └── gives: i64
+    ├── exports[0]: heldSnapshot$make as held_new
+    ├── exports[1]: heldSnapshot$push as held_push
+    ├── exports[2]: heldSnapshot$at as held_at
+    ├── funcs[0] > func:
+    │   ├── symbol: heldSnapshot$make
+    │   ├── params:
+    │   ├── ret: {handle16}
+    │   └── body[0] > return > escape:
+    │       ├── exit: function
+    │       ├── value > expand:
+    │       │   ├── type: {handle16}
+    │       │   ├── label: @1
+    │       │   ├── result: #2
+    │       │   ├── body[0] > assign:
+    │       │   │   ├── place: #2
+    │       │   │   └── value > escape:
+    │       │   │       ├── exit: @1
+    │       │   │       ├── value > record:
+    │       │   │       │   ├── type: {handle16}
+    │       │   │       │   └── members[0] > member 0 > runtime:
+    │       │   │       │       ├── type: handle16
+    │       │   │       │       ├── fn: zane_list_new
+    │       │   │       │       └── args:
+    │       │   │       └── layout: heldSnapshot$Log
+    │       │   └── body[1]: leave @1
+    │       └── layout: ^heldSnapshot$Log
+    ├── funcs[1] > func:
+    │   ├── symbol: heldSnapshot$push
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i64
+    │   ├── ret: void
+    │   ├── body[0] > eval > expand:
+    │   │   ├── type: void
+    │   │   ├── label: @5
+    │   │   ├── body[0] > let:
+    │   │   │   ├── local: #3
+    │   │   │   └── value: local #2 : i64
+    │   │   ├── body[1] > let:
+    │   │   │   ├── local: #4
+    │   │   │   └── value > runtime:
+    │   │   │       ├── type: ptr
+    │   │   │       ├── fn: zane_list_push
+    │   │   │       ├── args[0] > offset:
+    │   │   │       │   ├── within: {handle16}
+    │   │   │       │   ├── path: 0
+    │   │   │       │   └── base: local #1 : ptr
+    │   │   │       └── args[1]: 8 : i64
+    │   │   └── body[2] > place:
+    │   │       ├── address: local #4 : ptr
+    │   │       ├── value: local #3 : i64
+    │   │       └── layout: %primitives$I64
+    │   └── body[1] > return: unit : void
+    ├── funcs[2] > func:
+    │   ├── symbol: heldSnapshot$at
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return > snapshot:
+    │       ├── type: i64
+    │       └── ptr > expand:
+    │           ├── type: ptr
+    │           ├── label: @4
+    │           ├── result: #5
+    │           ├── body[0] > let:
+    │           │   ├── local: #3
+    │           │   └── value > snapshot:
+    │           │       ├── type: handle16
+    │           │       └── ptr > offset:
+    │           │           ├── within: {handle16}
+    │           │           ├── path: 0
+    │           │           └── base: local #1 : ptr
+    │           └── body[1] > assign:
+    │               ├── place: #5
+    │               └── value > runtime:
+    │                   ├── type: ptr
+    │                   ├── fn: zane_list_at
+    │                   ├── args[0]: address of #3 : ptr
+    │                   ├── args[1]: local #2 : i64
+    │                   └── args[2]: 8 : i64
+    ├── funcs[3] > func:
+    │   ├── symbol: heldSnapshot$make.adapter
+    │   ├── linkage: shared
+    │   ├── params[0]: local #0 : ptr
+    │   ├── params[1]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > binary:
+    │   │       ├── type: i1
+    │   │       ├── op: ==
+    │   │       ├── left > deref:
+    │   │       │   ├── type: i64
+    │   │       │   └── ptr: global zane_self
+    │   │       └── right: 0 : i64
+    │   ├── body[1] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_callback_attach
+    │   │       └── args:
+    │   ├── body[2] > let:
+    │   │   ├── local: #4
+    │   │   └── value > call:
+    │   │       ├── type: {handle16}
+    │   │       ├── fn: heldSnapshot$make
+    │   │       └── args:
+    │   ├── body[3] > let:
+    │   │   ├── local: #5
+    │   │   └── value > runtime:
+    │   │       ├── type: ptr
+    │   │       ├── fn: zane_c_held_new
+    │   │       ├── args[0]: 16 : i64
+    │   │       └── args[1]: 8 : i64
+    │   ├── body[4] > store:
+    │   │   ├── address: local #5 : ptr
+    │   │   └── value: local #4 : {handle16}
+    │   ├── body[5] > eval > runtime:
+    │   │   ├── type: void
+    │   │   ├── fn: zane_c_held_settle
+    │   │   ├── args[0]: local #5 : ptr
+    │   │   └── args[1]: layout heldSnapshot$Log
+    │   ├── body[6] > store:
+    │   │   ├── address: local #1 : ptr
+    │   │   └── value: local #5 : ptr
+    │   └── body[7] > if:
+    │       ├── cond: local #2 : i1
+    │       └── body[0] > eval > runtime:
+    │           ├── type: void
+    │           ├── fn: zane_callback_detach
+    │           └── args:
+    ├── funcs[4] > func:
+    │   ├── symbol: heldSnapshot$push.adapter
+    │   ├── linkage: shared
+    │   ├── params[0]: local #0 : ptr
+    │   ├── params[1]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > binary:
+    │   │       ├── type: i1
+    │   │       ├── op: ==
+    │   │       ├── left > deref:
+    │   │       │   ├── type: i64
+    │   │       │   └── ptr: global zane_self
+    │   │       └── right: 0 : i64
+    │   ├── body[1] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_callback_attach
+    │   │       └── args:
+    │   ├── body[2] > let:
+    │   │   ├── local: #4
+    │   │   └── value > deref:
+    │   │       ├── type: ptr
+    │   │       └── ptr > deref:
+    │   │           ├── type: ptr
+    │   │           └── ptr > offset:
+    │   │               ├── within: {ptr, ptr}
+    │   │               ├── path: 0
+    │   │               └── base: local #0 : ptr
+    │   ├── body[3] > eval > runtime:
+    │   │   ├── type: void
+    │   │   ├── fn: zane_c_held_renew
+    │   │   └── args[0]: local #4 : ptr
+    │   ├── body[4] > let:
+    │   │   ├── local: #5
+    │   │   └── value > copy:
+    │   │       ├── type: {handle16}
+    │   │       ├── value > deref:
+    │   │       │   ├── type: {handle16}
+    │   │       │   └── ptr: local #4 : ptr
+    │   │       └── layout: heldSnapshot$Log
+    │   ├── body[5] > eval > call:
+    │   │   ├── type: void
+    │   │   ├── fn: heldSnapshot$push
+    │   │   ├── args[0]: address of #5 : ptr
+    │   │   └── args[1] > deref:
+    │   │       ├── type: i64
+    │   │       └── ptr > deref:
+    │   │           ├── type: ptr
+    │   │           └── ptr > offset:
+    │   │               ├── within: {ptr, ptr}
+    │   │               ├── path: 1
+    │   │               └── base: local #0 : ptr
+    │   ├── body[6] > eval > runtime:
+    │   │   ├── type: void
+    │   │   ├── fn: zane_c_held_write
+    │   │   ├── args[0]: local #4 : ptr
+    │   │   ├── args[1]: address of #5 : ptr
+    │   │   ├── args[2]: 16 : i64
+    │   │   └── args[3]: layout heldSnapshot$Log
+    │   └── body[7] > if:
+    │       ├── cond: local #2 : i1
+    │       └── body[0] > eval > runtime:
+    │           ├── type: void
+    │           ├── fn: zane_callback_detach
+    │           └── args:
+    └── funcs[5] > func:
+        ├── symbol: heldSnapshot$at.adapter
+        ├── linkage: shared
+        ├── params[0]: local #0 : ptr
+        ├── params[1]: local #1 : ptr
+        ├── ret: void
+        ├── body[0] > let:
+        │   ├── local: #2
+        │   └── value > binary:
+        │       ├── type: i1
+        │       ├── op: ==
+        │       ├── left > deref:
+        │       │   ├── type: i64
+        │       │   └── ptr: global zane_self
+        │       └── right: 0 : i64
+        ├── body[1] > if:
+        │   ├── cond: local #2 : i1
+        │   └── body[0] > eval > runtime:
+        │       ├── type: void
+        │       ├── fn: zane_callback_attach
+        │       └── args:
+        ├── body[2] > let:
+        │   ├── local: #4
+        │   └── value > deref:
+        │       ├── type: ptr
+        │       └── ptr > deref:
+        │           ├── type: ptr
+        │           └── ptr > offset:
+        │               ├── within: {ptr, ptr}
+        │               ├── path: 0
+        │               └── base: local #0 : ptr
+        ├── body[3] > let:
+        │   ├── local: #5
+        │   └── value > runtime:
+        │       ├── type: i64
+        │       ├── fn: zane_c_held_enter
+        │       └── args[0]: local #4 : ptr
+        ├── body[4] > store:
+        │   ├── address: local #1 : ptr
+        │   └── value > call:
+        │       ├── type: i64
+        │       ├── fn: heldSnapshot$at
+        │       ├── args[0]: local #4 : ptr
+        │       └── args[1] > deref:
+        │           ├── type: i64
+        │           └── ptr > deref:
+        │               ├── type: ptr
+        │               └── ptr > offset:
+        │                   ├── within: {ptr, ptr}
+        │                   ├── path: 1
+        │                   └── base: local #0 : ptr
+        ├── body[5] > eval > runtime:
+        │   ├── type: void
+        │   ├── fn: zane_c_held_leave
+        │   ├── args[0]: local #4 : ptr
+        │   └── args[1]: local #5 : i64
+        └── body[6] > if:
+            ├── cond: local #2 : i1
+            └── body[0] > eval > runtime:
+                ├── type: void
+                ├── fn: zane_callback_detach
+                └── args:

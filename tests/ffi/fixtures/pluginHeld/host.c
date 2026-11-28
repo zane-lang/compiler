@@ -2,8 +2,9 @@
    writes and reads them, reads the list one of them lends it as a view
    until its next mutable call, and ends both, the second-made first. Then
    one thread adds 1, 2, … to a third object while another checks it
-   (concurrency.md §4.7): every check must find a whole list, of a size
-   that never shrinks. A library named without a directory is the file of
+   (concurrency.md §4.7), through a copy of its list and by indexing the
+   list in place: every check must find a whole list, of a size that never
+   shrinks. A library named without a directory is the file of
    that name beside the host. */
 #include <pthread.h>
 #include <stddef.h>
@@ -55,6 +56,7 @@ enum { ADDS = 3000 };
 struct race {
 	void (*add)(void *, int64_t);
 	int64_t (*check)(const void *);
+	int64_t (*direct)(const void *);
 	void *tally;
 	int done;
 	int64_t checks, broken, shrank;
@@ -71,9 +73,9 @@ static void *reader(void *arg) {
 	struct race *r = arg;
 	int64_t last = 0;
 	while (!__atomic_load_n(&r->done, __ATOMIC_ACQUIRE)) {
-		int64_t n = r->check(r->tally);
+		int64_t n = r->check(r->tally), d = r->direct(r->tally);
 		r->checks++;
-		if (n < 0) r->broken++;
+		if (n < 0 || d < 0) r->broken++;
 		else if (n < last) r->shrank++;
 		else last = n;
 	}
@@ -93,6 +95,7 @@ static int run(const char *host, const char *name) {
 	view (*seen)(void *) = (view (*)(void *))find(library, "tally_seen");
 	void (*end)(void *) = (void (*)(void *))find(library, "tally_end");
 	int64_t (*check)(const void *) = (int64_t (*)(const void *))find(library, "tally_check");
+	int64_t (*direct)(const void *) = (int64_t (*)(const void *))find(library, "tally_direct");
 	void *a = make(10), *b = make(100);
 	for (int64_t i = 1; i <= 40; i++) add(a, i);
 	add(b, 5);
@@ -108,7 +111,7 @@ static int run(const char *host, const char *name) {
 	end(b);
 	end(a);
 	fflush(stdout);
-	struct race r = { add, check, make(0), 0, 0, 0, 0 };
+	struct race r = { add, check, direct, make(0), 0, 0, 0, 0 };
 	pthread_t w, q;
 	pthread_create(&q, NULL, reader, &r);
 	pthread_create(&w, NULL, writer, &r);

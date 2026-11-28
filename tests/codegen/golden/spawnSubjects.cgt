@@ -1281,51 +1281,62 @@
     │       │       │   ├── fn: zane_text_equal
     │       │       │   ├── args[0] > snapshot:
     │       │       │   │   ├── type: handle
-    │       │       │   │   └── ptr > runtime:
+    │       │       │   │   └── ptr > expand:
     │       │       │   │       ├── type: ptr
-    │       │       │   │       ├── fn: zane_list_at
-    │       │       │   │       ├── args[0] > runtime:
-    │       │       │   │       │   ├── type: ptr
-    │       │       │   │       │   ├── fn: zane_list_at
-    │       │       │   │       │   ├── args[0]: address of #133 : ptr
-    │       │       │   │       │   ├── args[1]: 1 : i64
-    │       │       │   │       │   └── args[2]: 16 : i64
-    │       │       │   │       ├── args[1]: 1 : i64
-    │       │       │   │       └── args[2]: 24 : i64
+    │       │       │   │       ├── label: @191
+    │       │       │   │       ├── result: #192
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #190
+    │       │       │   │       │   └── value > snapshot:
+    │       │       │   │       │       ├── type: handle16
+    │       │       │   │       │       └── ptr > runtime:
+    │       │       │   │       │           ├── type: ptr
+    │       │       │   │       │           ├── fn: zane_list_at
+    │       │       │   │       │           ├── args[0]: address of #133 : ptr
+    │       │       │   │       │           ├── args[1]: 1 : i64
+    │       │       │   │       │           └── args[2]: 16 : i64
+    │       │       │   │       └── body[1] > assign:
+    │       │       │   │           ├── place: #192
+    │       │       │   │           └── value > runtime:
+    │       │       │   │               ├── type: ptr
+    │       │       │   │               ├── fn: zane_list_at
+    │       │       │   │               ├── args[0]: address of #190 : ptr
+    │       │       │   │               ├── args[1]: 1 : i64
+    │       │       │   │               └── args[2]: 24 : i64
     │       │       │   └── args[1] > expand:
     │       │       │       ├── type: handle
-    │       │       │       ├── label: @191
-    │       │       │       ├── result: #192
+    │       │       │       ├── label: @194
+    │       │       │       ├── result: #195
     │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #190
+    │       │       │       │   ├── local: #193
     │       │       │       │   ├── scope: %2
     │       │       │       │   ├── value: "pushed through an owner" : handle
     │       │       │       │   └── layout: %primitives$String
     │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #192
-    │       │       │           └── value: local #190 : handle
+    │       │       │           ├── place: #195
+    │       │       │           └── value: local #193 : handle
     │       │       └── right: 1 : i64
     │       ├── body[39] > spawn:
-    │       │   ├── task: #194
+    │       │   ├── task: #197
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.14
     │       │   ├── frame: {i1}
     │       │   ├── args:
-    │       │   ├── dest: #195
+    │       │   ├── dest: #198
     │       │   └── layout: %primitives$Bool
     │       ├── body[40] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: spawnSubjects$check(%primitives$Bool)
     │       │   └── args[0] > expand:
     │       │       ├── type: i1
-    │       │       ├── label: @196
-    │       │       ├── result: #197
-    │       │       ├── body[0]: join #194
+    │       │       ├── label: @199
+    │       │       ├── result: #200
+    │       │       ├── body[0]: join #197
     │       │       └── body[1] > assign:
-    │       │           ├── place: #197
+    │       │           ├── place: #200
     │       │           └── value > deref:
     │       │               ├── type: i1
-    │       │               └── ptr: address of #195 : ptr
+    │       │               └── ptr: address of #198 : ptr
     │       └── body[41] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: spawnSubjects$deepen(this spawnSubjects$Countdown, %primitives$I64)
@@ -2429,13 +2440,13 @@
     │       └── args[3]: layout %primitives$List<%primitives$String>
     ├── funcs[28] > func:
     │   ├── symbol: zane.spawn.14
-    │   ├── params[0]: local #193 : ptr
+    │   ├── params[0]: local #196 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {i1}
     │       │   ├── path: 0
-    │       │   └── base: local #193 : ptr
+    │       │   └── base: local #196 : ptr
     │       └── value > call:
     │           ├── type: i1
     │           ├── fn: spawnSubjects$bannerRight()
