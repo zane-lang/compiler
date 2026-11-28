@@ -27,10 +27,9 @@ predictor has the same flaw, with 512 entries picked by 9 address bits.
 The patch keys the predictor's state by each branch's full address, in a
 hash table:
 
-- a conditional branch has a two-bit counter of its own, its base, and a
-  two-bit counter for each pattern of the last 7 outcomes that it has been
-  mispredicted after. A history's counter predicts the branch whenever that
-  history recurs, and the base predicts it otherwise;
+- a conditional branch has its own 128 two-bit counters, one for each
+  pattern of the last 7 outcomes, which predict it as stock Callgrind's
+  counters do;
 - an indirect branch has its own last target, which predicts its next one.
 
 No two branches share state, so the counts follow only from which branches a
@@ -40,17 +39,14 @@ the compiler's code can change: a data-dependent branch that becomes a
 select stops being mispredicted, and a loop whose exit follows no pattern
 keeps its misses.
 
-The base is what keeps code that runs only a few times, such as the C
-library's start-up, from costing more than it would on a real core. A
-predictor with only a counter per branch and history starts each of them
-cold, so a branch pays up to two mispredictions for every history it meets
-before the predictor knows it, up to 256 for one branch. A biased branch is
-predicted by its base after a pass or two, and only a branch the base
-mispredicts gains history counters, as a TAGE predictor allocates an entry
-in a longer-history table only when the shorter ones mispredict. Measured
-on the perf programs, the predictor with history counters alone counted up
-to 69% more mispredicted branches than stock Callgrind on the short ones,
-from warm-up alone.
+Apart from the shared counters, the predictor is stock Callgrind's, so a
+difference between the two counts comes from sharing alone. A predictor
+that also gives each branch a counter without history, and uses a history's
+counter only once that one mispredicts, warms up faster, but it mispredicts
+twice for every pass of a loop longer than 7: its history counter then
+flips between the loop's passes and its exit. `lent`'s plain build doubled
+its mispredicted branches under that predictor, so the patch keeps the
+simpler one.
 
 A real core also shares predictor state between branches, but its tables
 are tagged and far larger, so a program the size of a perf program rarely

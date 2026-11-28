@@ -1,6 +1,6 @@
 --- a/cachegrind/cg_branchpred.c
 +++ b/cachegrind/cg_branchpred.c
-@@ -55,97 +55,141 @@
+@@ -55,60 +55,72 @@
  #endif
  
  
@@ -40,21 +40,15 @@
 -   that making N_IADD_BITS too small (eg 4) can cause large amounts of
 -   aliasing, and hence misprediction, particularly if the history bits
 -   are mostly unchanging. */
-+   Each conditional branch has a 2-bit saturating counter of its own,
-+   its base, and up to N_HIST 2-bit counters more, one for each pattern
-+   of the global history - the taken/not-taken behaviour of the most
-+   recent N_HIST_BITS conditional branches.  A history counter exists
-+   once the branch has been mispredicted with that history, and from
-+   then on predicts the branch whenever that history recurs; the base
-+   predicts it otherwise.  A biased branch is thus predicted by its base
-+   after a pass or two, as a real predictor's untagged table predicts
-+   it, and only a branch whose outcome follows from the branches before
-+   it gains history counters, as a real predictor's tagged tables
-+   allocate an entry only when the shorter histories mispredict. */
++   Each conditional branch has its own N_COUNTERS 2-bit saturating
++   counters, one for each pattern of the global history - the
++   taken/not-taken behaviour of the most recent N_HIST_BITS conditional
++   branches.  The history lets the predictor correlate this branch's
++   behaviour with that of the branches before it. */
 +
  #define N_HIST_BITS 7
 -#define N_IADD_BITS 7
-+#define N_HIST      (1 << N_HIST_BITS)
++#define N_COUNTERS  (1 << N_HIST_BITS)
  
 -#define N_BITS     (N_HIST_BITS + N_IADD_BITS)
 -#define N_COUNTERS (1 << N_BITS)
@@ -62,9 +56,7 @@
 +   struct _CondNode {
 +      struct _CondNode* next;
 +      UWord             key;      /* the branch's address */
-+      UChar             base;
-+      UChar             has_hist[N_HIST];
-+      UChar             hist[N_HIST];
++      UChar             counters[N_COUNTERS];
 +   }
 +   CondNode;
  
@@ -91,25 +83,12 @@
 +   return node;
 +}
  
--static ULong do_cond_branch_predict ( Addr instr_addr, Word takenW )
-+/* Move a 2-bit saturating counter towards 'taken'. */
-+static void train ( UChar* counter, Bool taken )
+ static ULong do_cond_branch_predict ( Addr instr_addr, Word takenW )
  {
 -   UWord indx;
 -   Bool  predicted_taken, actually_taken, mispredict;
-+   if (taken) {
-+      if (*counter < 3)
-+         (*counter)++;
-+   } else {
-+      if (*counter > 0)
-+         (*counter)--;
-+   }
-+   tl_assert(*counter <= 3);
-+}
- 
-+static ULong do_cond_branch_predict ( Addr instr_addr, Word takenW )
-+{
-+   Bool      predicted_taken, actually_taken, mispredict;
+-
++   Bool   predicted_taken, actually_taken, mispredict;
     const UWord hist_mask = (1 << N_HIST_BITS) - 1;
 -   const UWord iadd_mask = (1 << N_IADD_BITS) - 1;
 -         UWord hist_bits = shift_register & hist_mask;
@@ -121,37 +100,34 @@
 -   indx = (hist_bits << N_IADD_BITS) | iadd_bits;
 -   tl_assert(indx < N_COUNTERS);
 -   if (0) VG_(printf)("index = %d\n", (Int)indx);
-+   CondNode* node = cond_node(instr_addr);
-+   UWord     h    = shift_register & hist_mask;
++   UChar* counter = &cond_node(instr_addr)->counters[shift_register & hist_mask];
  
     tl_assert(takenW <= 1);
 -   predicted_taken = counters[ indx ] >= 2;
++   predicted_taken = *counter >= 2;
     actually_taken  = takenW > 0;
 -
-+   predicted_taken = (node->has_hist[h] ? node->hist[h] : node->base) >= 2;
     mispredict = (actually_taken && (!predicted_taken))
                  || ((!actually_taken) && predicted_taken);
  
-    shift_register <<= 1;
+@@ -116,36 +128,46 @@
     shift_register |= (actually_taken ? 1 : 0);
  
--   if (actually_taken) {
+    if (actually_taken) {
 -      if (counters[indx] < 3)
 -         counters[indx]++;
--   } else {
++      if (*counter < 3)
++         (*counter)++;
+    } else {
 -      if (counters[indx] > 0)
 -         counters[indx]--;
-+   train(&node->base, actually_taken);
-+   if (node->has_hist[h]) {
-+      train(&node->hist[h], actually_taken);
-+   } else if (mispredict) {
-+      /* Weakly towards what the branch just did. */
-+      node->has_hist[h] = 1;
-+      node->hist[h]     = actually_taken ? 2 : 1;
++      if (*counter > 0)
++         (*counter)--;
     }
  
 -   tl_assert(counters[indx] <= 3);
 -
++   tl_assert(*counter <= 3);
     return mispredict ? 1 : 0;
  }
  
@@ -201,7 +177,7 @@
     return mispredict ? 1 : 0;
  }
  
-@@ -153,4 +197,3 @@
+@@ -153,4 +175,3 @@
  /*--------------------------------------------------------------------*/
  /*--- end                                          cg_branchpred.c ---*/
  /*--------------------------------------------------------------------*/
