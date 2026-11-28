@@ -77,9 +77,9 @@ let processor_flags ~triple cpu =
 
 (* The oldest macOS that C compiled for a macOS triple without a version
    may assume: macOS 11.0, the first that runs on arm64, which the objects
-   LLVM writes for such a triple name too. Without a version clang takes
-   macOS 10.4, which has no thread-local variables, and refuses
-   `_Thread_local`. A build on a Mac whose environment sets
+   LLVM writes for such a triple name too. Clang reads a triple without a
+   version as macOS 10.4, which has no thread-local variables, and refuses
+   `_Thread_local` for it. A build on a Mac whose environment sets
    `MACOSX_DEPLOYMENT_TARGET` gets the same flag from the environment, but a
    build for macOS on another machine gets it only from here. A triple that
    names a version keeps it. *)
