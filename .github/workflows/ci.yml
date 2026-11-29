@@ -323,6 +323,23 @@ jobs:
       DUNE_CACHE_ROOT: ${{ github.workspace }}/.dune-cache
       ZANE_CACHE_DIR: ${{ github.workspace }}/.zane-cache
     steps:
+      # Microsoft Defender scans each file a process writes and each program
+      # before it starts, and the suite writes and starts thousands. The
+      # runner is discarded after the job and runs only this repository's
+      # build and tests, so the directories they write are left out of the
+      # scan. The step prints whether real-time protection is on, so each run
+      # shows whether the exclusion applied.
+      - name: Leave the build directories out of Defender's scanning
+        shell: pwsh
+        run: |
+          $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
+          if ($null -eq $status) { "Defender is not running"; exit 0 }
+          "real-time protection: $($status.RealTimeProtectionEnabled)"
+          if ($status.RealTimeProtectionEnabled) {
+            Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:TEMP, "$env:LOCALAPPDATA\zig"
+            "excluded: $((Get-MpPreference).ExclusionPath -join ', ')"
+          }
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
