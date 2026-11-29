@@ -2,7 +2,7 @@ module Ty = Tst.Ty
 module S = Tst.Signature
 module T = Tst.Nodes
 module Overloads = Tst__Overloads
-module Borrows = Tst__Borrows
+module Spawns = Tst__Spawns
 module Fixpoint = Tst__Fixpoint
 module Abi = Codegen__Abi
 module State = Cgt__State
@@ -245,7 +245,7 @@ let growing_types () =
     | _ -> []
   in
   raises_bug "following references through a growing type stops once it keeps growing" (fun () ->
-      Borrows.reached_through_references ~members:deeper (named "Node" ~args:[ Ty.Type int ]))
+      Spawns.reached_through_references ~members:deeper (named "Node" ~args:[ Ty.Type int ]))
 
 (* A chain of 2,000 verbs, each calling the next, listed caller first, so
    that the fact the last verb starts gets back to the first verb link by link.

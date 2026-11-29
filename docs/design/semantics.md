@@ -362,9 +362,8 @@ borrows nothing past itself. While a borrow lasts, a second spawn borrowing
 an overlapping place is an error, and so is any read or write of one in that
 block or a block inside it. Two places overlap when one's path of fields and
 cases is a prefix of the other's, and any two elements of one list overlap.
-A place reached through a reference is the place the reference names, followed
-as below for a lent owner; where the checker cannot follow it, two places may
-overlap when either's type may hold the other's. A spawned subject's index,
+A place reached through a reference is every place the reference may name,
+found as below for a lent owner. A spawned subject's index,
 or its case read's handler, is read at the spawn like any other read.
 In a block that runs more than once, a spawn takes its subject from a local
 declared in that block or in a block inside it. A block runs more than once
@@ -379,13 +378,34 @@ The same spawn is lent every owner passed to it, directly or through a reference
 until the same drain, and the block may not write one meanwhile
 ([`concurrency.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/concurrency.md#43-single-writer-per-storage-location) §4.3): not by assignment, not as
 a `!` call's subject, not by moving it out. A spawned `mut` call on part of it
-is allowed, since it writes back (docs/design/lowering.md §9). Where a write goes
-through a reference, the checker follows the reference to the place it was
-minted from, through other references, as long as the reference has not been
-bound again in a block inside its own. A reference whose place it cannot
-follow may name any owner of its type, so a write through it clashes with a
-lent owner that could be, or contain, or be inside, what it writes; so does a
-write to a known place when the lent owner came through such a reference. The spec names the owner a reference points to, so this rejects more than the spec does ([`spec-divergences.md`](../spec-divergences.md) §8).
+is allowed, since it writes back (docs/design/lowering.md §9). A spawn passed
+an owner that holds `&` fields is lent, too, every owner those fields may
+name.
+
+A write through a reference is a write of every place the reference may name.
+The checker follows each `&` local along the body. A binding points the local
+where its value points. After a block that may not run, the local may point
+where it pointed before the block or where the block left it, so in
+`@controlflow$branch(flag, { other = third; })` the local `other` names its
+old owner or `third`. A block that runs more than once is walked until the
+places stop growing. A spawn's handler runs where the spawn settles, so there,
+and everywhere for a local the handler binds again, a local names every place
+it is bound to anywhere in the body. A `match` binder is its scrutinee's
+payload, so a write through the binder writes the scrutinee. An `&T` parameter
+names a root of its own outside the body. A `!` call writes its subject and
+every place the subject reaches through `&` fields.
+
+Some places the checker cannot locate: an `&` field's target, a call's
+result, a payload that is a reference. Such a place may be any place of a
+matching type among the places a reference may reach: a place reached from a parameter, or a place
+the body owns once a reference to it has escaped into storage the checker
+does not follow. A reference escapes when the body passes it to a call whose result
+or `mut` subject can hold one, stores it in a field or an element, or resolves
+a block with it; a first walk over the body gathers those places, and a later
+walk reports. Two known places overlap when their paths do. A place the body
+owns is apart from every other root. Two places reached from two different
+parameters may be one object, so the checker compares their types to decide
+whether they overlap, as in a `mut` method that lends an `&T` parameter and then writes `this`.
 
 **Pool elements** (`lib/tst/analyses/pool_elements.ml`, [`concurrency.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/concurrency.md) §6.4).
 An `&` that a worker pool's element holds, at any depth through the fields
@@ -489,7 +509,8 @@ expression that failed to type (D4), so no later walk follows it.
 
 `&` members are followed like any other. A reference is an address, so an
 expanding one would not stop a layout, but the borrow checker follows
-references to every type behind them (`Borrows.behind_references`), and
+references to every type behind them (`Spawns.behind_references`, which
+the spawn and borrow checkers share), and
 such a member usually cannot be filled: an `&` is never empty, so a
 `Node<Int>` would need a `Node<Array<Int, 2>>` to exist first, which would
 need a larger instance in turn, without end.
@@ -498,7 +519,7 @@ Boxing is unchanged. Whether a member is boxed is still decided per instance
 in lowering (`Type_layout.boxed`, [`adt.md`](https://github.com/zane-lang/spec/blob/8298a3a/spec/adt.md)
 §4); the rule only guarantees that the instances it meets are finitely many.
 The walks over a type's members, `Type_layout.boxed` and `positions` in
-lowering and `Borrows.behind_references` here, count along their path how
+lowering and `Spawns.behind_references` here, count along their path how
 often each declaration reappears at a larger argument than it had where it
 last appeared on that path (`Ty.Growth`). Under the rule a declaration grows
 only through an argument that names no parameter, which it can do a bounded

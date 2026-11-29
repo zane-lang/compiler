@@ -1,0 +1,117 @@
+package app;
+
+/// A write through a reference is a write of the owners the reference may
+/// name (concurrency.md §4.3), and only of those: each write below misses
+/// every owner lent to the spawn before it.
+type Level = struct { value Int; }
+
+Level(value Int) => init{ value; }
+
+type Knob = #struct { level Level; }
+
+Knob(level Level) => init{ level; }
+
+Int sense(knob &Knob) => knob.level.value;
+
+Unit turn(this Level) mut {
+	this.value = @operators$add(this.value, Int(1));
+	return Unit();
+}
+
+/// Runs its block on every pass of a count.
+Unit times(count Int, body @concepts$Block) {
+	@controlflow$repeat(count, body);
+	return Unit();
+}
+
+/// After a branch, `other` names `spare` or `third`, never `knob`; bound
+/// again in the block it is declared in, it names only the new owner.
+Unit branched(flag Bool) {
+	knob Knob(Level(Int(1)));
+	spare Knob(Level(Int(2)));
+	third Knob(Level(Int(3)));
+	view &Knob = knob;
+	seen Int = spawn sense(view);
+	other &Knob = spare;
+	@controlflow$branch(flag, {
+		other = third;
+	});
+	other.level!turn();
+	other = view;
+	other = spare;
+	other.level!turn();
+	return Unit();
+}
+
+/// A reference bound again in a block that runs more than once still names
+/// no lent owner on any pass.
+Unit looped() {
+	knob Knob(Level(Int(1)));
+	spare Knob(Level(Int(2)));
+	third Knob(Level(Int(3)));
+	view &Knob = knob;
+	seen Int = spawn sense(view);
+	other &Knob = spare;
+	times(Int(2), {
+		other.level!turn();
+		other = third;
+	});
+	return Unit();
+}
+
+/// An `&` field names only what was stored into it: `knob` never was, so
+/// writing through `grip.knob`, or a `!` call on `grip`, misses it.
+type Grip = #struct { knob &Knob; }
+
+Grip(knob &Knob) => init{ knob; }
+
+Unit squeeze(this Grip) mut {
+	this.knob.level!turn();
+	return Unit();
+}
+
+Unit gripped() {
+	knob Knob(Level(Int(1)));
+	spare Knob(Level(Int(2)));
+	view &Knob = knob;
+	grip Grip(spare);
+	seen Int = spawn sense(view);
+	grip.knob.level!turn();
+	grip!squeeze();
+	return Unit();
+}
+
+/// A spawn lent a holder is lent what the holder's `&` field names, and
+/// nothing else.
+Int feel(grip Grip) => grip.knob.level.value;
+
+Unit felt() {
+	knob Knob(Level(Int(1)));
+	spare Knob(Level(Int(2)));
+	grip Grip(spare);
+	seen Int = spawn feel(grip);
+	knob.level = Level(Int(4));
+	return Unit();
+}
+
+/// A `match` binder is its own scrutinee's payload, not the lent owner's.
+type Dock = #variant { full Level; empty Int; }
+
+Int docked(dock &Dock) => Int(1);
+
+Unit bound() {
+	dock Dock = Dock.full(Level(Int(1)));
+	other Dock = Dock.full(Level(Int(2)));
+	view &Dock = dock;
+	seen Int = spawn docked(view);
+	n Int = match (other) {
+		l full {
+			l!turn();
+			return Int(1);
+		}
+		u empty {
+			return u;
+		}
+	}
+	return Unit();
+}
