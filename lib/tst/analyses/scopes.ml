@@ -89,6 +89,12 @@ type walk = {
   (* Where an `abort` sends its value: the verb's caller's handler, at the
      verb's abort type. *)
   mutable abort : Ty.t;
+  (* Where a call without a handler sends the value it aborts with: such a
+     call is in an arm, and its abort is the abort of the `match` that holds
+     the arm (adt.md §5.4). The first entry is the innermost `match` with a
+     handler: [Some] its binder's type, and the names the binder takes on, or
+     [None] when the handler binds no value. *)
+  mutable aborts : (Ty.t * Names.t ref) option list;
   mutable resolve : (Ty.t * Names.t ref) list;
   (* The names that a match's arms or a handler's `resolve` hand on, keyed by
      the span of the expression they belong to. *)
@@ -325,6 +331,17 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Match m ->
       List.iter (expr env w) m.T.Match.scrutinees;
       let acc = ref Names.empty in
+      (* The calls in the arms that abort without a handler hand their value
+         to this match's handler, or, when it has none, to the match that
+         this match's own abort reaches. *)
+      let outer = w.aborts in
+      let aborted =
+        match m.T.Match.handler with
+        | Some { T.Handler.binder = Some b; _ } -> Some (b, ref Names.empty)
+        | Some { T.Handler.binder = None; _ } | None -> None
+      in
+      if Option.is_some m.T.Match.handler then
+        w.aborts <- Option.map (fun ((b : T.Local.t), into) -> (b.T.Local.ty, into)) aborted :: outer;
       List.iter
         (fun (a : T.Arm.t) ->
           (* A binder is its scrutinee's payload, so it names what the
@@ -346,7 +363,9 @@ let rec expr env w (e : T.Expr.t) =
           block env ~bind:binders w a.T.Arm.body;
           w.ret <- verb)
         m.T.Match.arms;
+      w.aborts <- outer;
       record w e !acc;
+      Option.iter (fun (b, into) -> add w b !into) aborted;
       opt_handler env w e m.T.Match.handler
   | T.Expr.Call { callee; args; handler; _ } | T.Expr.Construct { ctor = callee; args; handler; _ }
     ->
@@ -382,15 +401,17 @@ let rec expr env w (e : T.Expr.t) =
         | Ty.Verb v -> (v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
         | _ -> (Ty.Error, Ty.Error)
       in
-      let saved = (w.ret, w.abort, w.resolve) in
+      let saved = (w.ret, w.abort, w.resolve, w.aborts) in
       w.ret <- Verb ret;
       w.abort <- abort;
       w.resolve <- [];
+      w.aborts <- [];
       block env ~bind:roaming w l.T.Lambda.body;
-      let r, a, s = saved in
+      let r, a, s, f = saved in
       w.ret <- r;
       w.abort <- a;
-      w.resolve <- s
+      w.resolve <- s;
+      w.aborts <- f
 
 (* §1.11: each argument whose parameter the callee keeps is stored into the
    place named by the argument for the other parameter of the pair, and the
@@ -488,7 +509,30 @@ and arg env w (call : T.Expr.t) = function
       block env w b;
       w.resolve <- saved;
       record w call !acc
-and opt_handler env w e = Option.iter (handler_block env w e)
+and opt_handler env w e = function
+  | Some h -> handler_block env w e h
+  | None -> unhandled env w e
+
+(* A call that can abort and has no handler is in the value position of an
+   arm's `return`, and the value it aborts with may carry a reference to
+   anything its arguments name, as a handler's binder may. That value goes
+   to the innermost `match` with a handler. *)
+and unhandled env w (e : T.Expr.t) =
+  let aborts =
+    match e.T.Expr.node with
+    | T.Expr.Call { callee = r; _ }
+    | T.Expr.Construct { ctor = r; _ }
+    | T.Expr.Construct_fields { ctor = r; _ }
+    | T.Expr.Op { impl = r; _ }
+    | T.Expr.Flip { impl = r; _ } -> (
+        match Env.signature_of env r with Some sg -> Option.is_some sg.S.abort | None -> false)
+    | T.Expr.Call_value { callee; _ } -> (
+        match callee.T.Expr.ty with Ty.Verb v -> Option.is_some v.Ty.abort | _ -> false)
+    | _ -> false
+  in
+  match w.aborts with
+  | Some (ty, into) :: _ when aborts -> into := Names.union !into (names env w { e with T.Expr.ty = ty })
+  | _ -> ()
 
 and handler_block env w (e : T.Expr.t) (h : T.Handler.t) =
   (* The handler's binder holds the value the call aborted with, which may
@@ -564,6 +608,7 @@ let fresh summaries =
     fresh = 0;
     ret = Verb Ty.Error;
     abort = Ty.Error;
+    aborts = [];
     resolve = [];
     report = false;
     grew = false;
@@ -585,6 +630,7 @@ let walk summaries ~report decl (ret, abort) (params : T.Local.t list) body =
     w.block <- 0;
     w.ret <- Verb ret;
     w.abort <- Option.value ~default:Ty.Error abort;
+    w.aborts <- [];
     w.resolve <- [];
     body w
   in

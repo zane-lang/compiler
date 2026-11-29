@@ -310,6 +310,13 @@ only when every scope the value names outlives the destination's. A move
 needs no check of its own (§1.4): a symbol moves only in its declaring block,
 so the owner it moves into is declared there or above.
 
+A handler's binder names what the handled call's arguments name, since the
+value the call aborts with may carry a reference to any of them. A call in an
+arm that aborts without a handler hands its value to the innermost enclosing
+`match` with a handler ([`adt.md`](https://github.com/zane-lang/spec/blob/911d749/spec/adt.md)
+§5.4), and that handler's binder names what the call's arguments name in the
+same way.
+
 A store from one parameter into a place reached from another is where the first
 comes to rest (§1.11), whether it is a reference or a `^T` parameter carrying
 one. It goes in the verb's summary, as a pair of parameter

@@ -78,3 +78,34 @@ Unit binders() {
 	});
 	return Unit();
 }
+
+/// A call in an arm that aborts without a handler hands its value to the
+/// match's handler (adt.md §5.4), and that binder names what the call's
+/// arguments name, as a binder at the call does.
+type Side = enum [ near, far ];
+
+Unit armAborts(side Side) {
+	kept Parcel(String("kept"));
+	outer &Parcel = kept;
+	@controlflow$branch(true, {
+		inner Parcel(String("inner"));
+		n Int = match (side) {
+			near => hand(inner);
+			far => Int(1);
+		} ? e {
+			outer = e.at;
+			resolve Int(0);
+		}
+	});
+	m Int = match (side) {
+		near {
+			mine Parcel(String("mine"));
+			return hand(mine);
+		}
+		far => hand(kept);
+	} ? e {
+		outer = e.at;
+		resolve Int(0);
+	}
+	return Unit();
+}
