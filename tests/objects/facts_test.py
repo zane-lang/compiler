@@ -26,8 +26,15 @@ FIRST_ROOM = r"store i32 4, " if FRAME_REFS else r"store i64 32, "
 TWO_HANDLES = 32 if FRAME_REFS else 48
 
 
+# A first build in a fresh environment compiles its runtime, and on Windows
+# Zig's C library, before it links: 45 seconds a build on a GitHub Windows
+# runner, and longer while other tests wait on the same files. The limit
+# stops a build that hangs, not a slow one.
+BUILD_TIMEOUT = 300
+
+
 def run(*args):
-    result = subprocess.run([str(a) for a in args], capture_output=True, text=True, timeout=60)
+    result = subprocess.run([str(a) for a in args], capture_output=True, text=True, timeout=BUILD_TIMEOUT)
     if result.returncode:
         raise AssertionError(f"{args}\n{result.stdout}{result.stderr}")
     return result.stdout
