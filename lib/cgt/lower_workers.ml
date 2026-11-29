@@ -47,7 +47,7 @@ let kept st span t (value : Expr.t) use =
 (* Whether an element of type [t] is a value type, which `elements` reads
    (§6.6), so its step works on a copy it publishes whole and a read never
    waits for it. The pool alone owns a reference-typed element, which no
-   read reaches, so its step writes it where it is. *)
+   read reaches, so its step writes the element in place, with no copy. *)
 let readable st t =
   match Tty.strip_mode t with
   | Tty.Intrinsic { namespace = "primitives"; name = "ListRef"; _ } -> false

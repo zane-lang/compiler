@@ -910,8 +910,8 @@ test passing.
     `zane_publish`, so a round copies the state once however many events it
     applies. A step of a value-typed element works on a copy of the
     element in the same way, which `start` tells the runtime from the
-    element's type; a reference-typed element, which no read reaches, is
-    written where it is. A step's snapshot of the state, `state` and
+    element's type; no read reaches a reference-typed element, so its
+    step writes the element in its own region, with no copy. A step's snapshot of the state, `state` and
     `elements` each take the bytes with `zane_snapshot`, which retries only
     while a publish is mid-way, and then copy the blocks they name into the
     reader's scope. No published value's block is written again, and the

@@ -41,7 +41,7 @@
    copy of them. What a value owned before a publish replaced it is kept
    until no reader can still be following it (`zane_epochs`, snapshot.c),
    then returned to the region. An element of a reference type is never
-   read (§6.6), so its step works on it where it is.
+   read (§6.6), so its step writes the element in place, with no copy.
 
    The thread pool runs the pools' work as jobs: a step to call on an
    element, or a funnel to drain. A pool thread takes a spawned call first,
