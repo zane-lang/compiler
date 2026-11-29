@@ -63,9 +63,10 @@ let reached stats =
 
 (* The first write that a function in [funcs] reachable from [root] holds,
    with the function that holds it, searched breadth first so that the
-   function named is as few calls from [root] as any. A function with no
-   body in the program, one another package's object defines, is left to the
-   evaluator, which reports a call it cannot run. *)
+   function named is as few calls from [root] as any. The driver lowers a
+   build with every dependency's bodies (Cgt.lower's [import_bodies]), so a
+   symbol missing from [funcs] names no Zane function with a body to
+   search. *)
 let first ~funcs ~foreign root =
   let seen = Hashtbl.create 64 in
   let queue = Queue.create () in

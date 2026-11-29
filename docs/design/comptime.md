@@ -146,8 +146,10 @@ a `mut` method on a foreign capability (`Cgt.Nodes.Foreign.writes`). A
 function is reached when reachable code calls it, spawns it, or takes its
 value, since a call through a function value calls a function whose value
 reachable code took. A package constant's maker is reached by the call that
-reads the constant. A function with no body in the build is left to the run
-(K9). A write found is a compile-time error at the marked call, naming the
+reads the constant. Lowering keeps the body of every function the build
+reaches, a dependency's included (`import_bodies`), so the search sees every
+Zane function; a call into C is judged by its glue's flags, as the spec
+judges a foreign verb by its signature (§5.5). A write found is a compile-time error at the marked call, naming the
 function that holds it, and the call is not run. So a write on a branch the
 run never takes is refused, and whether a write is refused never depends on
 the build's arguments.
