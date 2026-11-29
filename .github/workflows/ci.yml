@@ -1,7 +1,7 @@
 name: CI
 
 # A pull request runs the Linux and Windows checks, the Windows compiler suite
-# split across five runners, so a change fails on either system before it
+# split across six runners, so a change fails on either system before it
 # reaches the merge queue. The macOS jobs run in the merge queue, on main and by
 # hand, and skip themselves on a pull request: macOS is the lower tier
 # (docs/design/platforms.md), and its gate is not a required check.
@@ -301,7 +301,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [objects, codegen, ffi, rest, scripts]
+        part: [objects, codegen, ffi, runtime, rest, scripts]
     name: windows-native (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 45
@@ -365,11 +365,8 @@ jobs:
             ~/AppData/Local/zig
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
 
-      # Two tests at a time: with four side by side on the 4-core runner,
-      # `zanec --build` in tests/objects ran past its timeout, then 60
-      # seconds, while Zig's cache was not kept.
       - name: Compiler tests
-        run: pixi run just test-compiler-part ${{ matrix.part }} 2
+        run: pixi run just test-compiler-part ${{ matrix.part }}
 
   # Aggregate the Windows checks with the same success rule as Linux.
   windows-checks:
