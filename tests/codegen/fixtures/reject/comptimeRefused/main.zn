@@ -1,10 +1,14 @@
-/// Calls marked `comptime` that the compiler cannot evaluate, each a
-/// compile-time error naming the call (spec effects.md §5.6): one that
-/// prints, one that reads an element past a list's end, and one whose
-/// handler, evaluated with it, prints. Each is reported, in the order lowering reached them.
+/// Calls marked `comptime` that the compiler refuses, each a compile-time
+/// error naming the call (spec effects.md §5.6): one that prints, one that
+/// reads an element past a list's end, one whose handler, evaluated with it,
+/// prints, one that prints only on a branch its evaluation never takes, one
+/// whose argument prints, and one given a function value that prints. A
+/// write is found from the code the call can reach, before the call runs.
+/// Each is reported, in the order lowering reached them.
 package comptimeRefused;
 
 alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias List<T Type> = @primitives$List<T>;
@@ -29,9 +33,26 @@ Int noisy() => failing() ? e {
 	resolve e;
 }
 
+Int setup(verbose Bool) {
+	@controlflow$branch(verbose, { @program$console!print(String("setting up\n")); });
+	return Int(42);
+}
+
+Int same(n Int) => n;
+
+Int apply(f Int[Int], x Int) => f(x);
+
+shout Int(n Int) {
+	@program$console!print(String("shout\n"));
+	return n;
+}
+
 Unit main() {
 	a Int = comptime loud(Int(1));
 	b Int = comptime last();
 	c Int = comptime noisy();
+	d Int = comptime setup(false);
+	e Int = comptime same(loud(Int(2)));
+	f Int = comptime apply(shout, Int(3));
 	return Unit();
 }
