@@ -1084,6 +1084,12 @@ and runtime run (fn : Cgt.Runtime.fn) args =
       _ )
     when Option.is_some run.explicit ->
       stop "a worker pool, which this compiler does not run at compile time"
+  | ( Intrinsics.Input,
+      ( Cgt.Runtime.C_held_new | Cgt.Runtime.C_held_settle | Cgt.Runtime.C_held_lend | Cgt.Runtime.C_held_renew
+      | Cgt.Runtime.C_held_enter | Cgt.Runtime.C_held_leave | Cgt.Runtime.C_held_write | Cgt.Runtime.C_held_lock
+      | Cgt.Runtime.C_held_unlock | Cgt.Runtime.C_held_end ),
+      _ ) ->
+      stop "a C-held object's scope, which lives across a host's calls"
   | Intrinsics.Input, _, _ -> stop "an input, which only the running program has"
   | _, Cgt.Runtime.Print, [ text ] ->
       output run (Print (text_of text));

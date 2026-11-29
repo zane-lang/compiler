@@ -100,6 +100,12 @@ let fixture_deps dir =
 
 (* codegen *)
 
+let status_of dir =
+  let file = dir // "expected-status" in
+  if Sys.file_exists file then
+    int_of_string (String.trim (In_channel.with_open_text file In_channel.input_all))
+  else 0
+
 let status name =
   let file = "fixtures" // name // "expected-status" in
   if Sys.file_exists file then
@@ -298,16 +304,24 @@ let ffi () =
             "(rule\n (deps %s/host.c)\n (targets %s.host.exe)\n (action\n  (run %%{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o %s.host.exe %s/host.c)))\n\n"
             dir name name dir;
           (* The checked run loads the unoptimized library first, and the
-             unchecked run the optimized library first, so two libraries load into one
-             host in either order. *)
+             unchecked run the optimized library first, so two libraries load
+             into one host in either order. A host that a stop ends, as one in
+             a library ends its whole process (packages.md §8.1), is held to
+             both its streams and the status of its `expected-status` file. *)
           let plain = name ^ ".plugin.library" and optimized = name ^ ".plugin.optimized.library" in
+          let run first second actual =
+            let run = Printf.sprintf "(run ./%s.host.exe %s %s)" name first second in
+            match status_of dir with
+            | 0 -> Printf.sprintf "(with-stdout-to\n    %s\n    %s)" actual run
+            | n -> Printf.sprintf "(with-outputs-to\n    %s\n    (with-accepted-exit-codes\n     %d\n     %s))" actual n run
+          in
           List.iter
             (fun (mode, check) ->
               let actual = Printf.sprintf "%s.plugin.%s.out.actual" name mode in
               let first, second = if mode = "checked" then (plain, optimized) else (optimized, plain) in
               Printf.printf
-                "(rule\n (deps %s %s)\n (action\n  (setenv\n   ZANE_CHECK\n   %s\n   (with-stdout-to\n    %s\n    (run ./%s.host.exe %s %s)))))\n\n"
-                plain optimized check actual name first second;
+                "(rule\n (deps %s %s)\n (action\n  (setenv\n   ZANE_CHECK\n   %s\n   %s)))\n\n"
+                plain optimized check (run first second actual);
               diff golden actual)
             [ ("checked", "1"); ("unchecked", "0") ]
       | [ "reject"; name; "ll"; "err" ] ->
@@ -373,7 +387,7 @@ let semantics () =
 
 (* runtime *)
 
-let parts = [ "main"; "arena"; "region"; "block"; "value"; "list"; "slot"; "handle"; "spawn"; "workers"; "snapshot"; "tier" ]
+let parts = [ "main"; "arena"; "region"; "block"; "value"; "list"; "slot"; "handle"; "spawn"; "workers"; "snapshot"; "held"; "tier" ]
 
 let runtime () =
   let sources = String.concat " " (List.map (Printf.sprintf "../../runtime/%s.c") parts) in

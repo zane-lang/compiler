@@ -1324,8 +1324,8 @@ expansion, which keeps the loop running. Nothing in such a loop pushes to, makes
 another list, spawns, or calls a function that could, which a
 whole-program analysis detects in an optimized build. A call into C could
 only through a function value C was given, so it counts as one that could
-unless the program is a whole program that gives C none and holds every
-function's body ([`design/ffi.md`](design/ffi.md) F10). A struct of scalars is stored member by
+unless the program is a whole program that gives C none, exports no
+lambda, and holds every function's body ([`design/ffi.md`](design/ffi.md) F10). A struct of scalars is stored member by
 member with the scalar alias tag, so LLVM keeps the count and the
 element's address in registers through the loop.
 
@@ -1367,9 +1367,10 @@ In an optimized build, which runs the whole-program analysis
 (`Cgt.List_pure`), the body may also call a function that changes no
 list's handle outside its own frame, or a verb whose whole body is a push,
 such as `core`'s `push`, onto a list only the loop's function reaches. It may call into C when the program is a whole
-program that gives C no function value and holds every function's body,
-so C cannot call back into Zane: C is lent a list's elements, never its
-handle ([`design/ffi.md`](design/ffi.md) F10).
+program that gives C no function value, exports no lambda, and holds
+every function's body, so C cannot call back into Zane: such a program
+lends C a list's elements, never its handle ([`design/ffi.md`](design/ffi.md)
+F10, F22).
 
 A list in an element of a list read before the loop, at an index the
 loop does not change, is read before it too: a member of such an element,

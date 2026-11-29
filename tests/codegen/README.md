@@ -172,6 +172,15 @@ then run it again, read the golden diff and promote that.
   reads of boxed payloads. `Solo`, a struct whose one member is boxed, is a
   single address, so reading one out of a list takes the snapshot's acquire
   load.
+- `distinctTypes` is distinct types of declared types (types.md §5.1):
+  a distinct type of a reference struct built by its own constructor, one
+  of a value struct, which a copy keeps apart from its source, one of a
+  struct whose layout orders its members by alignment, a generic
+  distinct type `Wrap<Pair>`, one of a variant whose payload is boxed
+  because it leads back to the variant, `Chain`, which wraps `Opt<Chain>`
+  and so leads back to itself, and a variant `Ring` whose payload is a
+  distinct type of `Ring`. Each reads its members and matches
+  its cases as the type it wraps.
 - `longChain` is a chain of 300 distinct structs ending in an `Int` and a
   `String`, held beside a `&` member. However long a chain of types that
   does not grow is, its layout, its owned blocks and what a write reaches

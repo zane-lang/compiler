@@ -21,20 +21,29 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
   let int n = { Expr.node = Expr.Int (Int64.of_int n); ty = Nodes.Ty.I64 } in
   match (impl.owner, args) with
   | S.Intrinsic "@primitives$[]", [ index ] -> (
-      let ty = Tty.strip_mode target.T.Expr.ty in
-      match (element ty, array_of ty) with
+      let target_ty = Tty.strip_mode target.T.Expr.ty in
+      match (element target_ty, array_of target_ty) with
       | Some t, _ ->
-          ptr
-            (Expr.Runtime
-               {
-                 fn = Runtime.List_at;
-                 args =
-                   [
-                     w.lend st ctx span target;
-                     w.borrow st ctx span index;
-                     int (stride st span t);
-                   ];
-               })
+          let at list =
+            ptr (Expr.Runtime { fn = Runtime.List_at; args = [ list; w.borrow st ctx span index; int (stride st span t) ] })
+          in
+          (* A list in a place a write-back may replace (concurrency.md
+             §4.4, §4.7) is indexed through a snapshot of its handle, so
+             its block and its count are of one value: a write-back never
+             changes a block it publishes, and keeps the block it replaces
+             while a reader may follow it. *)
+          if Option.is_some (owned_place st target) && snapshots st target then begin
+            let handle = fresh st and label = fresh st and result = fresh st in
+            let value = { Expr.node = Expr.Snapshot (w.lend st ctx span target); ty = Type_layout.ty st span target_ty } in
+            ptr
+              (Expr.Expand
+                 {
+                   label;
+                   body = [ Stat.Let { id = handle; value }; Stat.assign result (at (ptr (Expr.Address handle))) ];
+                   result = Some result;
+                 })
+          end
+          else at (w.lend st ctx span target)
       | None, Some (t, n) ->
           let array = w.lend st ctx span target in
           let index = w.borrow st ctx span index in

@@ -240,8 +240,10 @@ let library_roots st (root : T.Package.t) =
       match d.T.Decl.node with
       | T.Decl.Verb { signature; body = T.Decl.Checked _ | T.Decl.Foreign _ } -> declared signature
       | T.Decl.Subscript { signature; value = Some _; _ } -> declared signature
-      | T.Decl.Constant { value = { T.Expr.node = T.Expr.Lambda l; ty; span }; _ } ->
-          Hashtbl.replace st.exported ("lambda " ^ Lower_lambda.lambda st span ty l) ()
+      (* An exported lambda's adapter passes C-held objects, which a root
+         that exports it calls (docs/design/ffi.md F20). *)
+      | T.Decl.Constant { value = { T.Expr.node = T.Expr.Lambda l; ty; span }; export; _ } ->
+          Hashtbl.replace st.exported ("lambda " ^ Lower_lambda.lambda ~export:(Option.is_some export) st span ty l) ()
       | T.Decl.Type { name; params = []; definition = T.Decl.Handle (h, kind); _ } ->
           ignore (handle_thunks st (Tty.Named ({ Tty.package = root.T.Package.name; name }, [])) (h, kind))
       | _ -> ())
@@ -307,6 +309,49 @@ let spawned (p : T.Program.t) =
   List.iter (fun (i : T.Instance.t) -> block i.T.Instance.body) p.T.Program.instances;
   List.iter (fun (d : T.Defaults.t) -> List.iter (fun (_, e) -> expr e) d.T.Defaults.values) p.T.Program.defaults;
   !found
+
+(* The C-held types whose objects an export of [p] may write while another
+   reads them (concurrency.md §4.7): some export borrows the type
+   read-only, as a `T` parameter or a `this T` subject, and some has it as
+   a `this T mut` subject. *)
+let c_held_shared st (p : T.Program.t) =
+  let decls = Hashtbl.create 16 in
+  List.iter
+    (fun (pkg : T.Package.t) -> List.iter (fun (d : T.Decl.t) -> Hashtbl.replace decls d.T.Decl.id d) pkg.T.Package.decls)
+    p.T.Program.packages;
+  let verbs =
+    List.filter_map
+      (fun (e : T.Export.t) ->
+        match Hashtbl.find_opt decls e.T.Export.decl with
+        | Some { T.Decl.node = T.Decl.Constant { ty = Tty.Verb fv; _ }; _ } -> Some fv
+        | _ -> None)
+      p.T.Program.exports
+  in
+  let held t = if Lower_foreign.c_held st t then [ Tty.strip_mode t ] else [] in
+  let read =
+    List.concat_map
+      (fun (fv : Tty.verb) ->
+        (match fv.Tty.this_ with Some t when not fv.Tty.is_mut -> held t | _ -> [])
+        @ List.concat_map (fun t -> if Tty.is_roaming t then [] else held t) fv.Tty.params)
+      verbs
+  in
+  let written =
+    List.concat_map (fun (fv : Tty.verb) -> match fv.Tty.this_ with Some t when fv.Tty.is_mut -> held t | _ -> []) verbs
+  in
+  List.fold_left
+    (fun acc t -> if List.exists (Tty.equal t) read && not (List.exists (Tty.equal t) acc) then acc @ [ t ] else acc)
+    [] written
+
+(* The places a write-back of a shared C-held object replaces: the whole of
+   each reference type it holds inline, itself included, whose value
+   members a read reaches through that type's owner. *)
+let c_held_written st shared =
+  List.concat_map
+    (fun t ->
+      List.filter_map
+        (fun u -> if reference st u then Some { of_type = u; place = Some (owner_type st u, []) } else None)
+        (held_types st t))
+    shared
 
 (* The places spawned calls may write back into (concurrency.md §4.4): each
    `mut` call's subject reached through an owner, which the call works on a
@@ -539,7 +584,11 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
             d.T.Defaults.values
       | None -> ())
     p.T.Program.defaults;
-  if not library then st.written_back <- Some (written_back st calls)
+  if not library then begin
+    let shared = c_held_shared st p in
+    st.c_held_shared <- Some shared;
+    st.written_back <- Some (written_back st calls @ c_held_written st shared)
+  end
   else (
     match program_write_backs with
     | Some ws ->
@@ -595,7 +644,7 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
                   (fun (d : T.Decl.t) ->
                     match d.T.Decl.node with
                     | T.Decl.Constant { value = { T.Expr.node = T.Expr.Lambda l; ty; span }; _ } when d.T.Decl.id = e.T.Export.decl ->
-                        Some (Lower_lambda.lambda st span ty l)
+                        Some (Lower_lambda.lambda ~export:true st span ty l)
                     | _ -> None)
                   pkg.T.Package.decls)
               p.T.Program.packages

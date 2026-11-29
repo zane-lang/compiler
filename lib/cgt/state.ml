@@ -214,6 +214,12 @@ type state = {
   (* The places written back by the program a library's object is built
      for, when the build was given them (`--program-write-backs`). *)
   mutable program_written : named_written list;
+  (* The C-held types (packages.md §8.5) whose objects one export of the
+     build may write while another reads them (concurrency.md §4.7): some
+     export borrows the type read-only, and some has it as a `this T mut`
+     subject. [None] for a library, whose exports' objects any export of
+     the program may read or write. *)
+  mutable c_held_shared : Tst.Ty.t list option;
   exports : string -> bool;
   stamp : string -> string;
   stamped : string -> bool;
@@ -305,6 +311,7 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     exclusive;
     written_back = (if library then None else Some []);
     program_written = [];
+    c_held_shared = None;
     exports;
     stamp;
     stamped;

@@ -446,7 +446,14 @@ static int zane_commit(zane_context *c, char *at) {
    out of range: the error is the program's, not the compiler's. It may run
    in the fault handler, so the error is formatted by hand and written with
    one call, after what the program printed is flushed the way the handler
-   may (main.c). */
+   may (main.c). The process ends at once, without running any library's
+   destructor, as `_exit` ends it elsewhere: on Windows `ExitProcess` would
+   run a library's destructor (main.c), whose flush waits forever for the
+   output buffer the stop already holds, so the stop calls `TerminateProcess`
+   instead. On Windows the error goes to the stderr handle with `WriteFile`,
+   so stderr receives the bytes the runtime formatted: a library's
+   descriptor 2 stays in text mode, since only a program's `main` sets it to
+   binary (main.c), and `_write` would write each `\n` as `\r\n`. */
 static char *zane_append(char *at, const char *text) {
 	while (*text) *at++ = *text++;
 	return at;
@@ -455,8 +462,11 @@ static char *zane_append(char *at, const char *text) {
 _Noreturn static void zane_stop(const char *text, char *end) {
 	zane_flush_output_in_fault();
 #ifdef _WIN32
-	_write(2, text, (unsigned)(end - text));
-	ExitProcess(1);
+	DWORD written;
+	WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, (DWORD)(end - text), &written, NULL);
+	TerminateProcess(GetCurrentProcess(), 1);
+	/* TerminateProcess on the calling process does not return. */
+	for (;;) Sleep(INFINITE);
 #else
 	ssize_t written = write(2, text, (size_t)(end - text));
 	(void)written;
@@ -481,9 +491,11 @@ _Noreturn static void zane_stack_full(void) {
    the range that is full and the manifest field that sets its size. */
 _Noreturn void zane_too_deep_in(zane_context *c) {
 	char text[256], digits[24], *at = text;
-	int main_context = c->id == 0;
+	/* A host's call of an exported lambda is bounded by `fixed-region`, as
+	   the main context is (memory.md §3.7). */
+	int main_context = c->id == 0 || c->host;
 	at = zane_append(at, "scopes nested too deep: ");
-	at = zane_append(at, main_context ? "the main context's" : "a spawned call's");
+	at = zane_append(at, c->host ? "a host call's" : main_context ? "the main context's" : "a spawned call's");
 	at = zane_append(at, " fixed-size region of ");
 	int64_t mib = c->size / ZANE_CHUNK;
 	int n = 0;

@@ -2499,6 +2499,128 @@
   (diff golden/defaults.out defaults.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/distinctTypes))
+ (targets distinctTypes.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build distinctTypes.exe --package fixtures/distinctTypes)))
+
+(rule
+ (deps (source_tree fixtures/distinctTypes))
+ (targets distinctTypes.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build distinctTypes.optimized.exe --optimize --package fixtures/distinctTypes)))
+
+(rule
+ (deps (source_tree fixtures/distinctTypes))
+ (targets distinctTypes.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build distinctTypes.tiered.exe --tiered --package fixtures/distinctTypes)))
+
+(rule
+ (deps (source_tree fixtures/distinctTypes))
+ (targets distinctTypes.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up distinctTypes.tier1 --package fixtures/distinctTypes)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    distinctTypes.checked.out.actual
+    (run ./distinctTypes.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/distinctTypes.out distinctTypes.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    distinctTypes.unchecked.out.actual
+    (run ./distinctTypes.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/distinctTypes.out distinctTypes.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    distinctTypes.optimized.checked.out.actual
+    (run ./distinctTypes.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/distinctTypes.out distinctTypes.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    distinctTypes.optimized.unchecked.out.actual
+    (run ./distinctTypes.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/distinctTypes.out distinctTypes.optimized.unchecked.out.actual)))
+
+(rule
+ (deps distinctTypes.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./distinctTypes.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    distinctTypes.tiered.checked.out.actual
+    (run ./distinctTypes.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/distinctTypes.out distinctTypes.tiered.checked.out.actual)))
+
+(rule
+ (deps distinctTypes.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./distinctTypes.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    distinctTypes.tiered.unchecked.out.actual
+    (run ./distinctTypes.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/distinctTypes.out distinctTypes.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/doubling))
  (targets doubling.exe)
  (action

@@ -26,9 +26,11 @@ let handles : (string, unit) Hashtbl.t = Hashtbl.create 64
 let pushers : (string, unit) Hashtbl.t = Hashtbl.create 8
 
 (* Whether C cannot call into Zane: the program is a whole program whose C
-   is given no function value (docs/design/ffi.md F11) and that calls no
-   function of another object. C is lent only a list's elements, never its
-   handle (F10), so a call into C then changes no list's count or handle. *)
+   is given no function value (docs/design/ffi.md F11), that has no
+   exported lambda (F20), and that calls no function of another object.
+   Such a program lends C only a list's elements, never its handle (F10),
+   since only an exported lambda lends a list's view (F22), so a call into
+   C then changes no list's count or handle. *)
 let c_stays = ref false
 
 let rec scalar (t : Ty.t) =

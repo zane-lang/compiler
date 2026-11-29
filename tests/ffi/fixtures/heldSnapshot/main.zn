@@ -1,0 +1,29 @@
+/// A C-held type that one export writes and another reads (concurrency.md
+/// §4.7): `held_push`'s adapter copies the object and writes the copy back
+/// (`zane_c_held_write`), `held_at`'s counts itself in the object's epoch
+/// (`zane_c_held_enter`, `zane_c_held_leave`), and its read of an element
+/// of the object's list indexes through a snapshot of the list's handle,
+/// so the block and the count it checks the index against are of one
+/// value. `heldSnapshot.cgt` holds the three.
+package heldSnapshot;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias List<T Type> = @primitives$List<T>;
+
+type Log = #struct {
+	items List<I64>;
+}
+
+Log() => init{ items = @primitives$List(I64); }
+
+make ^Log() {
+	return Log();
+} export "held_new";
+
+push Unit(this Log, n I64) mut {
+	this.items!push(n);
+	return Unit();
+} export "held_push";
+
+at I64(this Log, i I64) => this.items[i] export "held_at";

@@ -235,6 +235,9 @@ let callbacks_file (callbacks : callback list) =
   line "#define __ZANE_EXPORT __attribute__((visibility(\"default\")))";
   line "#define __ZANE_OWN __attribute__((visibility(\"hidden\")))";
   line "#endif";
+  (* An export's call of its adapter is a host's call, whose context's range
+     is `fixed-region` (runtime/snapshot.c). *)
+  if List.exists (fun (c : callback) -> c.export) callbacks then line "extern _Thread_local int zane_host_call;";
   List.iteri
     (fun n (c : callback) ->
       let name = Printf.sprintf "__zane_entry_%d" n and adapter = Printf.sprintf "__zane_adapter_%d" n in
@@ -263,16 +266,34 @@ let callbacks_file (callbacks : callback list) =
       (match c.params with
       | [] -> line "  void *__zane_args[1] = { 0 };"
       | ps -> line "  void *__zane_args[] = { %s };" (String.concat ", " (List.mapi slot ps)));
+      let call slot =
+        if c.export then begin
+          line "  int __zane_host = zane_host_call;";
+          line "  zane_host_call = 1;";
+          line "  %s(__zane_args, %s);" adapter slot;
+          line "  zane_host_call = __zane_host;"
+        end
+        else line "  %s(__zane_args, %s);" adapter slot
+      in
       (match c.result with
-      | Nothing -> line "  %s(__zane_args, 0);" adapter
+      | Nothing -> call "0"
       | Truth ->
           line "  unsigned char __zane_r = 0;";
-          line "  %s(__zane_args, &__zane_r);" adapter;
+          call "&__zane_r";
           line "  return __zane_r != 0;"
+      (* A list an exported lambda lends C (packages.md §8.2): the adapter
+         writes the list's handle, whose bytes and count C's view takes. *)
+      | View { narrow; _ } ->
+          let w = if narrow then "int" else "long long" in
+          line "  struct { const void *__zane_d; %s __zane_n, __zane_r; } __zane_h;" w;
+          line "  __builtin_memset(&__zane_h, 0, sizeof __zane_h);";
+          call "&__zane_h";
+          line "  %s __zane_r = { __zane_h.__zane_d, (__SIZE_TYPE__)__zane_h.__zane_n };" result;
+          line "  return __zane_r;"
       | _ ->
           line "  %s __zane_r;" result;
           line "  __builtin_memset(&__zane_r, 0, sizeof __zane_r);";
-          line "  %s(__zane_args, &__zane_r);" adapter;
+          call "&__zane_r";
           line "  return __zane_r;");
       line "}")
     callbacks;

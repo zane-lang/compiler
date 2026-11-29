@@ -562,7 +562,7 @@ and pool_into st ctx span dest t case payload =
       (* In the layout's order, in which [member_index] gives each member's
          position. *)
       let members =
-        match definition st (Tty.strip_mode c) with
+        match definition st (underlying st (Tty.strip_mode c)) with
         | Some (T.Decl.Struct ms, _) -> List.map snd (placed_members st c ms)
         | _ -> []
       in

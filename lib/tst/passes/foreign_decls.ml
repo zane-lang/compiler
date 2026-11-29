@@ -35,6 +35,23 @@ let handle_of env (t : Ty.t) =
 
 let is_capability (h : Nodes.Handle.t) = h.Nodes.Handle.free = None
 
+(* Whether [t], its mode looked through, is a type whose objects C may hold
+   (packages.md §8.5): a reference struct or variant, or a distinct type of
+   one, so never a foreign handle. Lowering decides it by the same rule
+   (Cgt.Lower_foreign.c_held). An
+   exported lambda gives C an owner of one, borrows one C passes, and ends
+   one C gives back. *)
+let rec c_held ?(seen = []) env (t : Ty.t) =
+  let t = Ty.strip_mode t in
+  match t with
+  | Ty.Named (tid, args) when not (List.mem tid seen) -> (
+      match Type_decls.type_info_of_id env tid with
+      | Some { definition = Some (Distinct rhs); params; _ } ->
+          c_held ~seen:(tid :: seen) env (Ty.instantiate params args rhs)
+      | Some { definition = Some (Struct _ | Variant _); _ } -> Type_decls.is_reference env t
+      | _ -> false)
+  | _ -> false
+
 (* The struct a handle's `cType` names in [iface], by its identity: a typedef
    of a struct, or the tag of a struct, that an interface header declares,
    completely or not, or that a header included by an interface header

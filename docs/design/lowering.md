@@ -110,7 +110,13 @@ one of:
 `Unit` has no storage, and a verb that returns it returns nothing. A value
 struct of one member has that member's layout, so a struct around one
 `@primitives$I64` is an `i64`, and an empty one has none. A distinct
-type is its underlying type. A concept literal (`Integer_lit`, `Text_lit`) is
+type has its underlying type's layout, and lowering reads its members and
+their order, its cases, whether it is a reference type and which of its
+members are boxed from that underlying type (`Type_layout.underlying`), so a `Count` that
+wraps a variant `Countdown` boxes the payload that leads back to
+`Countdown`. The underlying type itself is never boxed inside the
+distinct type: a cycle back to the distinct type runs through a member of
+the underlying type, and that member is boxed. A concept literal (`Integer_lit`, `Text_lit`) is
 already gone, because the TST put an implicit constructor around every one
 ([`semantics.md`](semantics.md) D9); lowering turns `@primitives$I64(3)` into the constant `i64 3`.
 
@@ -411,6 +417,13 @@ value replaces the call ([`comptime.md`](comptime.md) K3). A lambda's body does 
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b1fcaba/spec/control-flow.md)
 §4.2), so a call through a function value finishes or aborts, and a spawned
 one carries the function's address in its frame, ahead of its arguments.
+An exported lambda is lifted the same way. Its adapter, which a host
+calls, passes a borrowed C-held object or a subject as the address of the
+object's bytes in the object's own top-level scope, which is the place L6
+passes for a borrowed `T` or a subject, and passes a `^T` parameter as the
+value read through that address, as L6 passes a take; the adapter makes,
+settles and drains those scopes around the call
+([`ffi.md`](ffi.md) F22).
 
 ---
 
@@ -1368,7 +1381,11 @@ test passing.
   that owns blocks is then copied whole from the snapshot with no further
   checks: none of §4.4's bounds on a walk are needed, and no attempt
   allocates anything it has to give back. A `match` or a case read on such a
-  place reads it where it is. A value of 8 bytes aligned to 8 is read in one
+  place reads it where it is. An element of a list in such a place is
+  indexed through a snapshot of the list's handle
+  (`Lower_calls.subscript`), so the block it reads and the count the index
+  is checked against are of one value: read in place, the handle could
+  pair one value's block with another's count. A value of 8 bytes aligned to 8 is read in one
   atomic load that codegen emits: a write-back changes exactly those 8 bytes
   in a single store, since its pieces are aligned blocks of at most 8 bytes
   and such a value holds no smaller place a write-back could target, so the
@@ -1388,7 +1405,11 @@ test passing.
 
   A read of a place no write-back can touch is a plain load, read where it
   is. Only a spawned `mut` call whose subject is reached through an owner
-  writes back, and it writes only its subject's place. A value holds no
+  writes back, and it writes only its subject's place, besides the writer
+  of a shared C-held object that owns no foreign handle, which writes the
+  whole object back ([`ffi.md`](ffi.md) F22). The writer of a shared
+  object that owns one holds the object's lock and writes in place. A
+  value holds no
   owner, so every byte of a value inside an owner is reached from that
   owner alone, by one path of members, cases and elements: a place is the
   type of the innermost owner it is reached through and the steps from

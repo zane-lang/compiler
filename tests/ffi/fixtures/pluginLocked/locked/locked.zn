@@ -1,0 +1,43 @@
+/// A C-held object that owns a foreign handle (packages.md §8.5,
+/// docs/design/ffi.md F22): `meter_step` writes the handle's C object
+/// through a `this Meter mut` subject while `meter_even` reads it through a
+/// `this Meter` subject. A copy of the object would share the handle's C
+/// object, so the two exports exclude each other through the object's lock
+/// instead, as reads and writes of an outside handle's state are
+/// serialized (concurrency.md §4.5). The host runs both from two threads
+/// at once, and a read never lands between a bump's two writes.
+package locked;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+
+type Gauge = #handle{ cType = "gauge_t"; free = "gauge_free"; }
+
+^Gauge gauge() foreign "gauge_new";
+Unit bump(this Gauge) mut foreign "gauge_bump";
+I64 even(this Gauge) foreign "gauge_even";
+
+type Meter = #struct {
+	gauge Gauge;
+	steps I64;
+}
+
+Meter(gauge ^Gauge) => init{ gauge; steps = I64(0); }
+
+make ^Meter() {
+	return Meter(gauge());
+} export "meter_new";
+
+step Unit(this Meter) mut {
+	this.gauge!bump();
+	this.steps = @operators$add(this.steps, I64(1));
+	return Unit();
+} export "meter_step";
+
+even I64(this Meter) => this.gauge:even() export "meter_even";
+
+steps I64(this Meter) => this.steps export "meter_steps";
+
+end Unit(meter ^Meter) {
+	return Unit();
+} export "meter_end";
