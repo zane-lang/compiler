@@ -30,7 +30,13 @@
    call's result -- is any place of a matching type among those a reference
    may reach: a place outside the body, reached from a parameter, or a place
    the body owns once a reference to it has escaped into storage the checker
-   does not follow. *)
+   does not follow.
+
+   Two places from two of the verb's parameters are one owner only if the
+   caller passes one for both. The body records such a pair in the verb's
+   summary ([Needs]) instead of reporting it, and each call checks the
+   arguments it passes for the pair, so the summaries are computed to a
+   fixed point over every body. *)
 
 module T = Nodes
 module S = Signature
@@ -231,8 +237,71 @@ let is_mut_call env (e : T.Expr.t) =
 (* The most steps a followed path keeps. *)
 let depth = 8
 
-let walk_body env multi ~(params : T.Local.t list) (body : T.Block.t) =
-  let report = ref true in
+(* Each pair of parameter positions whose arguments a verb's callers must
+   keep from naming one owner: the body lends what one of them reaches to a
+   spawned call and touches what the other reaches while the loan lasts, and
+   only the caller knows whether the two are one owner. Positions count the
+   parameters that take an argument, the subject first. *)
+module Needs = Set.Make (struct
+  type t = int * int
+
+  let compare = compare
+end)
+
+let summary_of summaries (r : T.Verb_ref.t) =
+  match r.T.Verb_ref.owner with
+  | S.Declared id -> Fixpoint.read summaries id
+  | S.Intrinsic _ -> Needs.empty
+
+(* Whether an argument fills a parameter of the instance called, rather than
+   a binding parameter's type or number. *)
+let takes_a_parameter ((p : S.param), a) =
+  Option.is_none p.S.binds
+  && match a with T.Arg.Value { T.Expr.node = T.Expr.Type_arg _; _ } -> false | _ -> true
+
+(* The arguments of a call to a declared verb, by the positions its summary
+   counts, with the verb's summary. *)
+let passed env summaries (e : T.Expr.t) =
+  match e.T.Expr.node with
+  | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> (
+      match Env.signature_of env callee with
+      | Some sg when List.length sg.S.params = List.length args ->
+          let values =
+            List.filter_map
+              (fun (p, a) ->
+                if takes_a_parameter (p, a) then
+                  Some (match a with T.Arg.Value v -> Some v | T.Arg.Block _ -> None)
+                else None)
+              (List.combine sg.S.params args)
+          in
+          Some (callee, values, summary_of summaries callee)
+      | _ -> None)
+  | T.Expr.Construct_fields { ctor; fields; _ } -> (
+      match Env.signature_of env ctor with
+      | Some sg ->
+          (* An entry the call omits is filled by its default, a value of its
+             own. *)
+          let declared = List.filter (fun (p : S.param) -> Option.is_none p.S.binds) sg.S.params in
+          let values =
+            List.map
+              (fun (p : S.param) ->
+                Option.map
+                  (fun (f : T.Field_value.t) -> f.T.Field_value.value)
+                  (List.find_opt (fun (f : T.Field_value.t) -> f.T.Field_value.name = p.S.name) fields))
+              declared
+          in
+          Some (ctor, values, summary_of summaries ctor)
+      | None -> None)
+  | _ -> None
+
+let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (body : T.Block.t) =
+  let report = ref reporting in
+  (* The position of each of the verb's parameters, and the pairs of them
+     the body needs its callers to keep apart. A lambda's parameter has no
+     position: no summary reaches the callers of a function value. *)
+  let position = Hashtbl.create 8 in
+  List.iteri (fun i (l : T.Local.t) -> Hashtbl.replace position l.T.Local.id i) params;
+  let needs = ref Needs.empty in
   let error span message = if !report then Env.error env span message in
   let quietly f =
     let was = !report in
@@ -338,17 +407,34 @@ let walk_body env multi ~(params : T.Local.t list) (body : T.Block.t) =
      overlap by their paths; two roots outside the body may be one object;
      a root the body owns is apart from every other root. Where the places
      are not known, [by_type] decides. *)
+  (* Places from two of the verb's parameters may be one owner only if the
+     caller passes one owner for both, so the pair becomes a need the callers
+     check, and the two places are apart here. *)
   let meet ~by_type (a : at) (b : at) =
     match (a, b) with
     | Some xs, Some ys ->
-        List.exists
-          (fun x ->
-            List.exists
-              (fun y ->
-                if x.local.T.Local.id = y.local.T.Local.id then overlap x y
-                else is_outside x && is_outside y && by_type ())
-              ys)
-          xs
+        let wanted = ref [] in
+        let clash =
+          List.exists
+            (fun x ->
+              List.exists
+                (fun y ->
+                  if x.local.T.Local.id = y.local.T.Local.id then overlap x y
+                  else if is_outside x && is_outside y && by_type () then
+                    match
+                      ( Hashtbl.find_opt position x.local.T.Local.id,
+                        Hashtbl.find_opt position y.local.T.Local.id )
+                    with
+                    | Some i, Some j ->
+                        wanted := (min i j, max i j) :: !wanted;
+                        false
+                    | _ -> true
+                  else false)
+                ys)
+            xs
+        in
+        if not clash then List.iter (fun n -> needs := Needs.add n !needs) !wanted;
+        clash
     | Some xs, None | None, Some xs -> List.exists reachable xs && by_type ()
     | None, None -> by_type ()
   in
@@ -543,12 +629,45 @@ escape_value e
               drains"
              (describe p) (describe b))
     | None -> ()
+  (* The arguments a callee needs kept apart, checked where it is called. *)
+  and apart (e : T.Expr.t) =
+    match passed env summaries e with
+    | Some (callee, values, wanted) ->
+        let argument i = Option.join (List.nth_opt values i) in
+        (* An argument that is neither a place nor a reference is a value of
+           its own, which no other argument names. *)
+        let named (v : T.Expr.t) =
+          match v.T.Expr.ty with
+          | Ty.Reference _ -> true
+          | _ -> Option.is_some (place_of v)
+        in
+        Needs.iter
+          (fun (i, j) ->
+            match (argument i, argument j) with
+            | Some a, Some b when named a && named b ->
+                let ta = Ty.strip_mode a.T.Expr.ty and tb = Ty.strip_mode b.T.Expr.ty in
+                let by_type () = contains env ta tb || contains env tb ta in
+                if meet ~by_type (origin a) (origin b) then
+                  let name (v : T.Expr.t) =
+                    match place_of v with Some p -> describe p | None -> "this argument"
+                  in
+                  error b.T.Expr.span
+                    (Printf.sprintf
+                       "%s and %s may name one owner, and `%s` needs the two kept apart: it, or a \
+                        verb it calls, lends what one of them reaches to a spawned call and \
+                        touches what the other reaches before the spawn's block drains \
+                        (concurrency.md §4.3)"
+                       (name a) (name b) callee.T.Verb_ref.name)
+            | _ -> ())
+          wanted
+    | None -> ()
   and calls frames (e : T.Expr.t) =
     (* A `!` call writes its subject, and every place the subject reaches
        through `&` fields, and an owner passed to a `^T` parameter moves; a
        bare reference-type parameter borrows the owner instead (memory.md
        §2.9). *)
     escapes e;
+    apart e;
     match e.T.Expr.node with
     | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> (
         match Env.signature_of env callee with
@@ -650,6 +769,7 @@ escape_value e
     | T.Expr.Call { callee; args = T.Arg.Value subject :: rest; handler }
       when (match Env.signature_of env callee with Some sg -> sg.S.is_mut | None -> false) ->
         escapes inner;
+        apart inner;
         let owner = match subject.T.Expr.ty with Ty.Reference t -> t | t -> t in
         let reference = Type_decls.is_reference env owner in
         if reference then
@@ -747,20 +867,33 @@ escape_value e
   in
   gather ();
   fresh ();
-  block [] false body
+  report := reporting;
+  needs := Needs.empty;
+  block [] false body;
+  !needs
 
+(* Every verb's needs first, to a fixed point, since verbs may call each
+   other in a cycle; then every body once more to report. *)
 let run env ~multi (p : T.Program.t) =
-  List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } ->
-              walk_body env multi ~params body
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) ->
-      Env.in_instance env i (fun () -> walk_body env multi ~params:i.T.Instance.params i.T.Instance.body))
-    p.T.Program.instances
+  let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
+  let plain f = f () in
+  let verbs =
+    List.concat_map
+      (fun (pkg : T.Package.t) ->
+        List.filter_map
+          (fun (d : T.Decl.t) ->
+            match d.T.Decl.node with
+            | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } ->
+                Some (d.T.Decl.id, params, body, plain)
+            | _ -> None)
+          pkg.T.Package.decls)
+      p.T.Program.packages
+    @ List.map
+        (fun (i : T.Instance.t) ->
+          (i.T.Instance.decl, i.T.Instance.params, i.T.Instance.body, fun f -> Env.in_instance env i f))
+        p.T.Program.instances
+  in
+  Fixpoint.settle summaries verbs (fun ~report (decl, params, body, within) ->
+      within (fun () ->
+          let needs = walk_body env multi summaries ~report ~params body in
+          Fixpoint.add summaries decl needs))

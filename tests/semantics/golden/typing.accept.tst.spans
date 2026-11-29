@@ -1024,6 +1024,41 @@ package app
                 expr Var u | u
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Verb share | Unit share(this Knob, othe … l!turn(); return Unit(); }
+    param this | Knob
+    param other | other &Knob
+    block | { seen Int = spawn sense(o … l!turn(); return Unit(); }
+      stat Let | seen Int = spawn sense(other);
+        local seen | seen
+        expr Spawn | sense(other)
+          expr Call sense | sense(other)
+            expr Var other | other
+      stat Expr | this.level!turn();
+        expr Call turn | this.level!turn()
+          expr Field level | this.level
+            expr Var this | this
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb shared | Unit shared() { knob Knob( … e(spare); return Unit(); }
+    block | { knob Knob(Level(Int(1))) … e(spare); return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | spare Knob(Level(Int(2)));
+        local spare | spare
+        expr Construct Knob | Knob(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Expr | knob!share(spare);
+        expr Call share | knob!share(spare)
+          expr Var knob | knob
+          expr Var spare | spare
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
 package shapes
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Unit | alias Unit = @primitives$Unit

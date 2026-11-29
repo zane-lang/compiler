@@ -115,3 +115,18 @@ Unit bound() {
 	}
 	return Unit();
 }
+
+/// `this` and `other` may be one owner only if a caller passes one for
+/// both, so the body is accepted and each call checks its arguments.
+Unit share(this Knob, other &Knob) mut {
+	seen Int = spawn sense(other);
+	this.level!turn();
+	return Unit();
+}
+
+Unit shared() {
+	knob Knob(Level(Int(1)));
+	spare Knob(Level(Int(2)));
+	knob!share(spare);
+	return Unit();
+}

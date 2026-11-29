@@ -1226,12 +1226,16 @@ File "fixtures/typing/reject/bad/spawns.zn", line 196, characters 13-14:
 196 |             g!nudge();
     |             ^
 Error: this writes `g`, which may be part of an owner lent through `view` to a spawned call that may read it until its block drains
-File "fixtures/typing/reject/bad/spawns.zn", line 210, characters 5-17:
-210 |     this.reading!nudge();
-    |     ^^^^^^^^^^^^
-Error: this writes `this.reading`, which may be part of an owner lent through `other` to a spawned call that may read it until its block drains
-File "fixtures/typing/reject/bad/spawns.zn", line 228, characters 5-18:
-228 |     other.reading!nudge();
+File "fixtures/typing/reject/bad/spawns.zn", line 223, characters 18-22:
+223 |     dial!outside(view);
+    |                  ^^^^
+Error: `dial` and `view` may name one owner, and `outside` needs the two kept apart: it, or a verb it calls, lends what one of them reaches to a spawned call and touches what the other reaches before the spawn's block drains (concurrency.md §4.3)
+File "fixtures/typing/reject/bad/spawns.zn", line 224, characters 18-22:
+224 |     dial!relayed(view);
+    |                  ^^^^
+Error: `dial` and `view` may name one owner, and `relayed` needs the two kept apart: it, or a verb it calls, lends what one of them reaches to a spawned call and touches what the other reaches before the spawn's block drains (concurrency.md §4.3)
+File "fixtures/typing/reject/bad/spawns.zn", line 242, characters 5-18:
+242 |     other.reading!nudge();
     |     ^^^^^^^^^^^^^
 Error: this writes `other.reading`, which may be part of an owner lent through `view` to a spawned call that may read it until its block drains
 File "fixtures/typing/reject/bad/temporary.zn", line 12, characters 10-34:

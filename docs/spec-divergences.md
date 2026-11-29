@@ -453,6 +453,6 @@ name.
   before the branch and from inside it; behind an `&` field or in a
   call's result, only owners reached from a parameter and owners whose
   references escaped into storage the compiler does not follow
-  ([`design/semantics.md`](design/semantics.md), Spawns). Two parameters may name one
-  owner, so for two places reached from different parameters the compiler
-  compares their types to decide whether they may be one place.
+  ([`design/semantics.md`](design/semantics.md), Spawns). Two parameters name one owner
+  only when a caller passes one for both, so the compiler checks such a
+  pair where the verb is called.

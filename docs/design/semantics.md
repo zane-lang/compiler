@@ -405,8 +405,15 @@ or `mut` subject can hold one, stores it in a field or an element, or resolves
 a block with it; a first walk over the body gathers those places, and a later
 walk reports. Two known places overlap when their paths do. A place the body
 owns is apart from every other root. Two places reached from two different
-parameters may be one object, so the checker compares their types to decide
-whether they overlap, as in a `mut` method that lends an `&T` parameter and then writes `this`.
+parameters are one object only if the caller passes one owner for both, as
+in a `mut` method that lends an `&T` parameter and then writes `this`. Where
+their types may overlap, the body records the pair of parameter positions in
+the verb's summary instead of reporting, and every call checks the arguments
+it passes for the pair against each other. A caller whose two arguments come
+from two of its own parameters records that pair in turn, so the summaries
+are computed to a fixed point over every body (`Fixpoint`), as the borrow
+checker's are. A lambda's parameters reach no summary, so for them the checker
+still compares types.
 
 **Pool elements** (`lib/tst/analyses/pool_elements.ml`, [`concurrency.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/concurrency.md) §6.4).
 An `&` that a worker pool's element holds, at any depth through the fields

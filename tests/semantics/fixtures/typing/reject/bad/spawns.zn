@@ -203,11 +203,25 @@ Unit bound() {
 	return Unit();
 }
 
-/// Two parameters from outside the body may name one owner: here the
-/// checker cannot tell `this` from `other`, so it judges by type.
+/// Two parameters may name one owner, which only the caller knows: a call
+/// that passes one owner for both is rejected, and a verb that passes its
+/// own two parameters on makes its callers keep them apart in turn.
 Unit outside(this Dial, other &Dial) mut {
 	seen Int = spawn glance(other);
 	this.reading!nudge();
+	return Unit();
+}
+
+Unit relayed(this Dial, other &Dial) mut {
+	this!outside(other);
+	return Unit();
+}
+
+Unit callers() {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	dial!outside(view);
+	dial!relayed(view);
 	return Unit();
 }
 
