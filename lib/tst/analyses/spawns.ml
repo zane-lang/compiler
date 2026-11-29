@@ -292,6 +292,11 @@ let passed env summaries (e : T.Expr.t) =
           in
           Some (ctor, values, summary_of summaries ctor)
       | None -> None)
+  (* An operator's parameters take its operands in declared order, which a
+     swapped operator writes the other way round. *)
+  | T.Expr.Op { impl = { T.Verb_ref.owner = S.Declared _; _ } as impl; left; right; swapped; _ } ->
+      let values = if swapped then [ Some right; Some left ] else [ Some left; Some right ] in
+      Some (impl, values, summary_of summaries impl)
   | _ -> None
 
 let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (body : T.Block.t) =
@@ -693,6 +698,24 @@ escape_value e
                   sg.S.params args
             | _ -> ())
         | None -> ())
+    (* A call through a function value: its type marks a `mut` subject and
+       each `^T` parameter. *)
+    | T.Expr.Call_value { callee = { T.Expr.ty = Ty.Verb v; _ }; args; _ } ->
+        (match args with
+        | T.Arg.Value subject :: _ when is_mut_call env e ->
+            write frames subject;
+            write_behind frames subject
+        | _ -> ());
+        let tys = Option.to_list v.Ty.this_ @ v.Ty.params in
+        if List.length tys = List.length args then
+          List.iter2
+            (fun t a ->
+              match a with
+              | T.Arg.Value v
+                when Ty.is_roaming t && Type_decls.is_reference env (Ty.strip_mode t) ->
+                  moved frames v
+              | _ -> ())
+            tys args
     | _ -> ()
   and expr frames (e : T.Expr.t) =
     calls frames e;

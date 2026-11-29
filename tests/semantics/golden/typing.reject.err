@@ -1238,6 +1238,10 @@ File "fixtures/typing/reject/bad/spawns.zn", line 242, characters 5-18:
 242 |     other.reading!nudge();
     |     ^^^^^^^^^^^^^
 Error: this writes `other.reading`, which may be part of an owner lent through `view` to a spawned call that may read it until its block drains
+File "fixtures/typing/reject/bad/spawns.zn", line 251, characters 12-24:
+251 |     nudger(dial.reading);
+    |            ^^^^^^^^^^^^
+Error: this writes `dial.reading`, which may be part of an owner lent through `view` to a spawned call that may read it until its block drains
 File "fixtures/typing/reject/bad/temporary.zn", line 12, characters 10-34:
 12 |     hear(Note(@primitives$I64(1)));
    |          ^^^^^^^^^^^^^^^^^^^^^^^^

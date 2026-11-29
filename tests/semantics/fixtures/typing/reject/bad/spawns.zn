@@ -242,3 +242,12 @@ Unit handled() {
 	other.reading!nudge();
 	return Unit();
 }
+
+/// A `mut` call through a function value writes its subject too.
+Unit through(nudger Unit[this Gauge] mut) {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	seen Int = spawn glance(view);
+	nudger(dial.reading);
+	return Unit();
+}
