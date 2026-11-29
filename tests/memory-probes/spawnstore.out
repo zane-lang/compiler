@@ -10,6 +10,10 @@ File "spawnstore/main.zn", line 60, characters 25-29:
 60 |         spawn plug!wire(near);          // ILLEGAL: resting place
    |                         ^^^^
 Error: this stores a reference to `near`, whose block ends before `plug`'s does (`wire` keeps `port` in `this`)
+File "spawnstore/main.zn", line 62, characters 9-14:
+62 |         plugs!push(p);                  // ILLEGAL: p carries a reference to near
+   |         ^^^^^
+Error: this `!` call may write what `plugs` reaches through a reference it holds, which may be part of an owner lent through `near` to a spawned call that may read it until its block drains
 File "spawnstore/main.zn", line 62, characters 20-21:
 62 |         plugs!push(p);                  // ILLEGAL: p carries a reference to near
    |                    ^

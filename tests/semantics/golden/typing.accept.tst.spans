@@ -734,6 +734,431 @@ package app
                 expr Var result | s!@controlflow$register(@p … (this Steps) mut => false)
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Type Level | type Level = struct { value Int; }
+  decl Verb Level | Level(value Int) => init{ value; }
+    param value | value Int
+    block | => init{ value; }
+      stat Return | => init{ value; }
+        expr Init | init{ value; }
+          field value | value
+            expr Var value | value
+  decl Type Knob | type Knob = #struct { level Level; }
+  decl Verb Knob | Knob(level Level) => init{ level; }
+    param level | level Level
+    block | => init{ level; }
+      stat Return | => init{ level; }
+        expr Init | init{ level; }
+          field level | level
+            expr Var level | level
+  decl Verb sense | Int sense(knob &Knob) => knob.level.value
+    param knob | knob &Knob
+    block | => knob.level.value
+      stat Return | => knob.level.value
+        expr Field value | knob.level.value
+          expr Field level | knob.level
+            expr Var knob | knob
+  decl Verb turn | Unit turn(this Level) mut  …  Int(1)); return Unit(); }
+    param this | Level
+    block | { this.value = @operators$ …  Int(1)); return Unit(); }
+      stat Assign | this.value = @operators$add(this.value, Int(1));
+        expr Field value | this.value
+          expr Var this | this
+        expr Call @operators$add | @operators$add(this.value, Int(1))
+          expr Field value | this.value
+            expr Var this | this
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb times | Unit times(count Int, body … t, body); return Unit(); }
+    param count | count Int
+    param body | body @concepts$Block
+    block | { @controlflow$repeat(count, body); return Unit(); }
+      stat Expr | @controlflow$repeat(count, body);
+        expr Call @controlflow$repeat | @controlflow$repeat(count, body)
+          expr Var count | count
+          expr Var body | body
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb branched | Unit branched(flag Bool) { … l!turn(); return Unit(); }
+    param flag | flag Bool
+    block | { knob Knob(Level(Int(1))) … l!turn(); return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | spare Knob(Level(Int(2)));
+        local spare | spare
+        expr Construct Knob | Knob(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | third Knob(Level(Int(3)));
+        local third | third
+        expr Construct Knob | Knob(Level(Int(3)))
+          expr Construct Level | Level(Int(3))
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+      stat Let | view &Knob = knob;
+        local view | view
+        expr Var knob | knob
+      stat Let | seen Int = spawn sense(view);
+        local seen | seen
+        expr Spawn | sense(view)
+          expr Call sense | sense(view)
+            expr Var view | view
+      stat Let | other &Knob = spare;
+        local other | other
+        expr Var spare | spare
+      stat Expr | @controlflow$branch(flag, { other = third; });
+        expr Call @controlflow$branch | @controlflow$branch(flag, { other = third; })
+          expr Var flag | flag
+          block | { other = third; }
+            stat Assign | other = third;
+              expr Var other | other
+              expr Var third | third
+      stat Expr | other.level!turn();
+        expr Call turn | other.level!turn()
+          expr Field level | other.level
+            expr Var other | other
+      stat Assign | other = view;
+        expr Var other | other
+        expr Var view | view
+      stat Assign | other = spare;
+        expr Var other | other
+        expr Var spare | spare
+      stat Expr | other.level!turn();
+        expr Call turn | other.level!turn()
+          expr Field level | other.level
+            expr Var other | other
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb looped | Unit looped() { knob Knob( … hird; }); return Unit(); }
+    block | { knob Knob(Level(Int(1))) … hird; }); return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | spare Knob(Level(Int(2)));
+        local spare | spare
+        expr Construct Knob | Knob(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | third Knob(Level(Int(3)));
+        local third | third
+        expr Construct Knob | Knob(Level(Int(3)))
+          expr Construct Level | Level(Int(3))
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+      stat Let | view &Knob = knob;
+        local view | view
+        expr Var knob | knob
+      stat Let | seen Int = spawn sense(view);
+        local seen | seen
+        expr Spawn | sense(view)
+          expr Call sense | sense(view)
+            expr Var view | view
+      stat Let | other &Knob = spare;
+        local other | other
+        expr Var spare | spare
+      stat Expr | times(Int(2), { other.level!turn(); other = third; });
+        expr Call times | times(Int(2), { other.level!turn(); other = third; })
+          expr Construct @primitives$I64 | Int(2)
+            expr Integer_lit | 2
+          block | { other.level!turn(); other = third; }
+            stat Expr | other.level!turn();
+              expr Call turn | other.level!turn()
+                expr Field level | other.level
+                  expr Var other | other
+            stat Assign | other = third;
+              expr Var other | other
+              expr Var third | third
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Type Grip | type Grip = #struct { knob &Knob; }
+  decl Verb Grip | Grip(knob &Knob) => init{ knob; }
+    param knob | knob &Knob
+    block | => init{ knob; }
+      stat Return | => init{ knob; }
+        expr Init | init{ knob; }
+          field knob | knob
+            expr Var knob | knob
+  decl Verb squeeze | Unit squeeze(this Grip) mu … l!turn(); return Unit(); }
+    param this | Grip
+    block | { this.knob.level!turn(); return Unit(); }
+      stat Expr | this.knob.level!turn();
+        expr Call turn | this.knob.level!turn()
+          expr Field level | this.knob.level
+            expr Field knob | this.knob
+              expr Var this | this
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb gripped | Unit gripped() { knob Knob … queeze(); return Unit(); }
+    block | { knob Knob(Level(Int(1))) … queeze(); return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | spare Knob(Level(Int(2)));
+        local spare | spare
+        expr Construct Knob | Knob(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | view &Knob = knob;
+        local view | view
+        expr Var knob | knob
+      stat Let | grip Grip(spare);
+        local grip | grip
+        expr Construct Grip | Grip(spare)
+          expr Var spare | spare
+      stat Let | seen Int = spawn sense(view);
+        local seen | seen
+        expr Spawn | sense(view)
+          expr Call sense | sense(view)
+            expr Var view | view
+      stat Expr | grip.knob.level!turn();
+        expr Call turn | grip.knob.level!turn()
+          expr Field level | grip.knob.level
+            expr Field knob | grip.knob
+              expr Var grip | grip
+      stat Expr | grip!squeeze();
+        expr Call squeeze | grip!squeeze()
+          expr Var grip | grip
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb feel | Int feel(grip Grip) => grip.knob.level.value
+    param grip | grip Grip
+    block | => grip.knob.level.value
+      stat Return | => grip.knob.level.value
+        expr Field value | grip.knob.level.value
+          expr Field level | grip.knob.level
+            expr Field knob | grip.knob
+              expr Var grip | grip
+  decl Verb felt | Unit felt() { knob Knob(Le … (Int(4)); return Unit(); }
+    block | { knob Knob(Level(Int(1))) … (Int(4)); return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | spare Knob(Level(Int(2)));
+        local spare | spare
+        expr Construct Knob | Knob(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | grip Grip(spare);
+        local grip | grip
+        expr Construct Grip | Grip(spare)
+          expr Var spare | spare
+      stat Let | seen Int = spawn feel(grip);
+        local seen | seen
+        expr Spawn | feel(grip)
+          expr Call feel | feel(grip)
+            expr Var grip | grip
+      stat Assign | knob.level = Level(Int(4));
+        expr Field level | knob.level
+          expr Var knob | knob
+        expr Construct Level | Level(Int(4))
+          expr Construct @primitives$I64 | Int(4)
+            expr Integer_lit | 4
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Type Dock | type Dock = #variant { full Level; empty Int; }
+  decl Verb docked | Int docked(dock &Dock) => Int(1)
+    param dock | dock &Dock
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  decl Verb bound | Unit bound() { dock Dock = … rn u; } } return Unit(); }
+    block | { dock Dock = Dock.full(Le … rn u; } } return Unit(); }
+      stat Let | dock Dock = Dock.full(Level(Int(1)));
+        local dock | dock
+        expr Case full | Dock.full(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | other Dock = Dock.full(Level(Int(2)));
+        local other | other
+        expr Case full | Dock.full(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | view &Dock = dock;
+        local view | view
+        expr Var dock | dock
+      stat Let | seen Int = spawn docked(view);
+        local seen | seen
+        expr Spawn | docked(view)
+          expr Call docked | docked(view)
+            expr Var view | view
+      stat Let | n Int = match (other) { l  …  } u empty { return u; } }
+        local n | n
+        expr Match | match (other) { l full { l …  } u empty { return u; } }
+          expr Var other | other
+          arm | l full { l!turn(); return Int(1); }
+            pattern full | l full
+              binder l | l
+            block | { l!turn(); return Int(1); }
+              stat Expr | l!turn();
+                expr Call turn | l!turn()
+                  expr Var l | l
+              stat Return | return Int(1);
+                expr Construct @primitives$I64 | Int(1)
+                  expr Integer_lit | 1
+          arm | u empty { return u; }
+            pattern empty | u empty
+              binder u | u
+            block | { return u; }
+              stat Return | return u;
+                expr Var u | u
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb share | Unit share(this Knob, othe … l!turn(); return Unit(); }
+    param this | Knob
+    param other | other &Knob
+    block | { seen Int = spawn sense(o … l!turn(); return Unit(); }
+      stat Let | seen Int = spawn sense(other);
+        local seen | seen
+        expr Spawn | sense(other)
+          expr Call sense | sense(other)
+            expr Var other | other
+      stat Expr | this.level!turn();
+        expr Call turn | this.level!turn()
+          expr Field level | this.level
+            expr Var this | this
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb shared | Unit shared() { knob Knob( … e(spare); return Unit(); }
+    block | { knob Knob(Level(Int(1))) … e(spare); return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | spare Knob(Level(Int(2)));
+        local spare | spare
+        expr Construct Knob | Knob(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Expr | knob!share(spare);
+        expr Call share | knob!share(spare)
+          expr Var knob | knob
+          expr Var spare | spare
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb arms | Unit arms() { knob Knob(Le … rn u; } } return Unit(); }
+    block | { knob Knob(Level(Int(1))) … rn u; } } return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | spare Knob(Level(Int(2)));
+        local spare | spare
+        expr Construct Knob | Knob(Level(Int(2)))
+          expr Construct Level | Level(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | view &Knob = knob;
+        local view | view
+        expr Var knob | knob
+      stat Let | seen Int = spawn sense(view);
+        local seen | seen
+        expr Spawn | sense(view)
+          expr Call sense | sense(view)
+            expr Var view | view
+      stat Let | other &Knob = spare;
+        local other | other
+        expr Var spare | spare
+      stat Let | dock Dock = Dock.empty(Int(0));
+        local dock | dock
+        expr Case empty | Dock.empty(Int(0))
+          expr Construct @primitives$I64 | Int(0)
+            expr Integer_lit | 0
+      stat Let | n Int = match (dock) { l f … evel!turn(); return u; } }
+        local n | n
+        expr Match | match (dock) { l full { ot … evel!turn(); return u; } }
+          expr Var dock | dock
+          arm | l full { other = view; return Int(1); }
+            pattern full | l full
+              binder l | l
+            block | { other = view; return Int(1); }
+              stat Assign | other = view;
+                expr Var other | other
+                expr Var view | view
+              stat Return | return Int(1);
+                expr Construct @primitives$I64 | Int(1)
+                  expr Integer_lit | 1
+          arm | u empty { other.level!turn(); return u; }
+            pattern empty | u empty
+              binder u | u
+            block | { other.level!turn(); return u; }
+              stat Expr | other.level!turn();
+                expr Call turn | other.level!turn()
+                  expr Field level | other.level
+                    expr Var other | other
+              stat Return | return u;
+                expr Var u | u
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb halving | Int?String halving(n Int) => n
+    param n | n Int
+    block | => n
+      stat Return | => n
+        expr Var n | n
+  decl Verb settledFirst | Unit settledFirst() { knob … se(view); return Unit(); }
+    block | { knob Knob(Level(Int(1))) … se(view); return Unit(); }
+      stat Let | knob Knob(Level(Int(1)));
+        local knob | knob
+        expr Construct Knob | Knob(Level(Int(1)))
+          expr Construct Level | Level(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | view &Knob = knob;
+        local view | view
+        expr Var knob | knob
+      stat Let | halved Int = spawn halving … Int(0)); resolve Int(0); }
+        local halved | halved
+        expr Spawn | halving(Int(4))
+          expr Call halving | halving(Int(4))
+            expr Construct @primitives$I64 | Int(4)
+              expr Integer_lit | 4
+            handler | ? e { knob.level = Level(Int(0)); resolve Int(0); }
+              binder e | e
+              block | { knob.level = Level(Int(0)); resolve Int(0); }
+                stat Assign | knob.level = Level(Int(0));
+                  expr Field level | knob.level
+                    expr Var knob | knob
+                  expr Construct Level | Level(Int(0))
+                    expr Construct @primitives$I64 | Int(0)
+                      expr Integer_lit | 0
+                stat Resolve | resolve Int(0);
+                  expr Construct @primitives$I64 | Int(0)
+                    expr Integer_lit | 0
+      stat Let | n Int = halved;
+        local n | n
+        expr Var halved | halved
+      stat Let | seen Int = spawn sense(view);
+        local seen | seen
+        expr Spawn | sense(view)
+          expr Call sense | sense(view)
+            expr Var view | view
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
 package shapes
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Unit | alias Unit = @primitives$Unit

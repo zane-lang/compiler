@@ -40,35 +40,6 @@ an oversight.
 
 ---
 
-## 8. A write through a reference is judged by type
-
-**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/concurrency.md#43-single-writer-per-storage-location)
-§4.3: a spawn is lent every owner passed to it, and until its block drains
-the spawning scope "**MUST NOT** write a lent owner". "A write reached through
-a reference is a write of the owner the reference names."
-
-**Compiler** — where it can follow a reference to the owner it names, it
-applies that rule as written. Where it cannot, it judges the write by type: a
-write through a reference whose type may hold a lent owner counts as a write
-of that owner, so some programs that would not race are rejected.
-
-```zane
-view &Dial = dial;
-seen Int = spawn glance(view);   // lent `dial`, through `view`
-other &Dial = spare;
-@controlflow$branch(flag, {
-	other = view;
-});
-other.reading!nudge();           // rejected, even when `flag` is false
-```
-
-`lib/tst/analyses/spawns.ml` checks it, and
-`tests/semantics/fixtures/typing/reject/bad/spawns.zn` has the cases.
-Reconciling means following a reference to its owner in more of the cases
-where the type alone settles it today.
-
----
-
 ## 9. A case is not a type
 
 **Spec** — [`adt.md`](https://github.com/zane-lang/spec/blob/7fa876f/spec/adt.md)
@@ -199,11 +170,13 @@ the compiler widened a form it had limited to constructors to every call,
 the next, most of §11, when the spec dropped parking and the runtime
 gave a waiting pool thread a stand-in, the next, most of §16, when the spec
 made every write in a `comptime` expression an error and the compiler found
-them from the code, and the last eleven when the spec
-adopted rules the compiler had settled first: spec PR
+them from the code, the next eleven when the spec
+adopted rules the compiler had settled first (spec PR
 [#298](https://github.com/zane-lang/spec/pull/298) carried nine of them,
 the spec had already settled the out-of-range entry, and the build's
-arguments turned out to belong to `zane`'s documentation.
+arguments turned out to belong to `zane`'s documentation), and the last,
+which was §8, when the compiler followed a reference to every owner it may
+name.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -442,8 +415,8 @@ arguments turned out to belong to `zane`'s documentation.
 - **A block did not write an owner it lent a running spawn.** The spec was
   silent on the spawning block's own writes. It now lends a spawn every
   owner passed to it and bars the spawning scope from writing one until the
-  block drains (§4.3, linked from §8). What remains is §8: where the compiler
-  cannot follow a reference, it judges the write by type.
+  block drains (§4.3). The compiler first judged a write through a reference
+  it could not follow by the reference's type; that part, §8, closed later.
 
 - **An index out of range stopped the program.** The spec had left the
   outcome open. It now stops the program for a position or a range outside its
@@ -469,3 +442,17 @@ arguments turned out to belong to `zane`'s documentation.
   it. `zane`'s own
   [`docs/design/cli.md`](https://github.com/zane-lang/zane/blob/main/docs/design/cli.md)
   documents `--build-argument`, which it passes on to `zanec`.
+
+- **A write through a reference was judged by type.** The spec makes a write
+  reached through a reference a write of the owner the reference names
+  ([`concurrency.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/concurrency.md#43-single-writer-per-storage-location)
+  §4.3). Where the compiler lost track of a reference, after a branch that
+  bound it again or behind an `&` field, it counted a write through the
+  reference as a write of every lent owner of its type. It now follows the
+  reference to every owner it may name: after a branch, the owners from
+  before the branch and from inside it; behind an `&` field or in a
+  call's result, only owners reached from a parameter and owners whose
+  references escaped into storage the compiler does not follow
+  ([`design/semantics.md`](design/semantics.md), Spawns). Two parameters name one owner
+  only when a caller passes one for both, so the compiler checks such a
+  pair where the verb is called.

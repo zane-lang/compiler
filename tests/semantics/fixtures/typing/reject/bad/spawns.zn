@@ -134,3 +134,180 @@ Unit aliased() {
 	});
 	return Unit();
 }
+
+/// A write through a reference is a write of every owner the reference may
+/// name. A reference bound again in a block that runs more than once may
+/// name, on a later run, what a run before left it naming.
+Unit rebound() {
+	dial Dial(Gauge(Int(1)));
+	spare Dial(Gauge(Int(2)));
+	view &Dial = dial;
+	seen Int = spawn glance(view);
+	other &Dial = spare;
+	often(Int(2), {
+		other.reading!nudge();
+		other = view;
+	});
+	return Unit();
+}
+
+/// An owner stored behind an `&` field: a write through the field, a `!`
+/// call on the holder, and a spawn lent the holder, which is lent what the
+/// field names too.
+type Clip = #struct { dial &Dial; }
+
+Clip(dial &Dial) => init{ dial; }
+
+Int peek(clip Clip) => clip.dial.reading.level;
+
+Unit poke(this Clip) mut {
+	this.dial.reading!nudge();
+	return Unit();
+}
+
+Unit clipped() {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	clip Clip(view);
+	@controlflow$branch(true, {
+		seen Int = spawn glance(view);
+		clip.dial.reading!nudge();
+		clip!poke();
+	});
+	@controlflow$branch(true, {
+		looked Int = spawn peek(clip);
+		dial.reading = Gauge(Int(2));
+	});
+	return Unit();
+}
+
+/// A `match` binder is its scrutinee's payload, so a write through the
+/// binder writes the lent owner.
+type Berth = #variant { full Gauge; empty Int; }
+
+Int moored(bay &Berth) => Int(1);
+
+Unit bound() {
+	bay Berth = Berth.full(Gauge(Int(1)));
+	view &Berth = bay;
+	seen Int = spawn moored(view);
+	n Int = match (bay) {
+		g full {
+			g!nudge();
+			return Int(1);
+		}
+		u empty {
+			return u;
+		}
+	}
+	return Unit();
+}
+
+/// Two parameters may name one owner, which only the caller knows: a call
+/// that passes one owner for both is rejected, and a verb that passes its
+/// own two parameters on makes its callers keep them apart in turn.
+Unit outside(this Dial, other &Dial) mut {
+	seen Int = spawn glance(other);
+	this.reading!nudge();
+	return Unit();
+}
+
+Unit relayed(this Dial, other &Dial) mut {
+	this!outside(other);
+	return Unit();
+}
+
+Unit callers() {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	dial!outside(view);
+	dial!relayed(view);
+	return Unit();
+}
+
+/// A spawn's handler runs where the spawn settles, which the checker does
+/// not place, so a reference the handler binds again may name any owner.
+Int?String halve(n Int) => n;
+
+Unit handled() {
+	dial Dial(Gauge(Int(1)));
+	spare Dial(Gauge(Int(2)));
+	view &Dial = dial;
+	other &Dial = spare;
+	seen Int = spawn glance(view);
+	halved Int = spawn halve(Int(4)) ? e {
+		other = view;
+		resolve Int(0);
+	}
+	other.reading!nudge();
+	return Unit();
+}
+
+/// A `mut` call through a function value writes its subject too.
+Unit through(nudger Unit[this Gauge] mut) {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	seen Int = spawn glance(view);
+	nudger(dial.reading);
+	return Unit();
+}
+
+/// A branch that may bind `other` to what `clip.dial` names, which the
+/// checker does not locate, leaves `dial` among the owners `other` may name.
+Unit unlocated(flag Bool) {
+	dial Dial(Gauge(Int(1)));
+	spare Dial(Gauge(Int(2)));
+	clip Clip(spare);
+	view &Dial = dial;
+	seen Int = spawn glance(view);
+	other &Dial = dial;
+	@controlflow$branch(flag, {
+		other = clip.dial;
+	});
+	other.reading!nudge();
+	return Unit();
+}
+
+/// A spawn's handler runs where the spawn settles: here at the read of
+/// `halved`, after a later spawn is lent `dial`.
+Unit settles() {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	halved Int = spawn halve(Int(4)) ? e {
+		dial.reading = Gauge(Int(0));
+		resolve Int(0);
+	}
+	seen Int = spawn glance(view);
+	n Int = halved;
+	return Unit();
+}
+
+/// A temporary holder lends what its `&` field names.
+Unit ferried() {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	looked Int = spawn peek(Clip(view));
+	dial.reading = Gauge(Int(2));
+	return Unit();
+}
+
+/// A call's needs compare the owners its arguments name where each is
+/// evaluated: the handler of the second argument binds `other` to `dial`
+/// before the third argument reads it.
+Unit across(this Dial, n Int, other &Dial) mut {
+	seen Int = spawn glance(other);
+	this.reading!nudge();
+	return Unit();
+}
+
+Unit evaluated() {
+	dial Dial(Gauge(Int(1)));
+	spare Dial(Gauge(Int(2)));
+	view &Dial = dial;
+	other &Dial = spare;
+	dial!across(halve(Int(2)) ? e {
+		other = view;
+		resolve Int(0);
+	}, other);
+	return Unit();
+}

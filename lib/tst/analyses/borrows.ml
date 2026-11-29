@@ -61,18 +61,7 @@ let summary_of summaries (r : T.Verb_ref.t) =
    parameter, a block parameter, or any other parameter. *)
 type role = Subject | Ref of int | Block_param of int | Other
 
-(* A path that steps through an `&` field reaches an object outside the tree
-   its root names, so the root does not determine which place the path
-   reaches. *)
-let rec through_reference (e : T.Expr.t) =
-  match e.T.Expr.node with
-  | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
-    -> (
-      match (target.T.Expr.ty, target.T.Expr.node) with
-      | Ty.Reference _, T.Expr.Var _ -> false
-      | Ty.Reference _, _ -> true
-      | _ -> through_reference target)
-  | _ -> false
+let through_reference = Spawns.through_reference
 
 let same_place (a : place) (b : place) =
   a.Spawns.local.T.Local.id = b.Spawns.local.T.Local.id && a.Spawns.path = b.Spawns.path
@@ -115,37 +104,7 @@ let bindings start =
   (match start with `Block b -> block b | `Expr e -> expr e);
   List.rev !found
 
-(* The types a value of type [t] reaches through `&` fields, at any depth,
-   where [members] gives a type's members. Type_decls rejects a type that
-   holds itself at a growing argument (generics.md §2.4), which is the only
-   kind of type whose members lead to ever new types. A walk that keeps
-   growing (Ty.Growth) therefore shows Type_decls missed such a type: an
-   internal error, not a hang. *)
-let reached_through_references ~members t =
-  let seen = Hashtbl.create 16 in
-  let rec go path acc t =
-    if Hashtbl.mem seen t then acc
-    else
-      let path =
-        match Ty.Growth.step path t with
-        | Some path -> path
-        | None ->
-            Diagnostic.bug
-              (Printf.sprintf "borrows: the members of `%s` grow without end" (Ty.to_string t))
-      in
-      Hashtbl.replace seen t ();
-      List.fold_left
-        (fun acc m ->
-          match m with
-          | Ty.Reference r ->
-              let acc = if List.exists (Ty.equal r) acc then acc else r :: acc in
-              go path acc r
-          | m -> go path acc m)
-        acc (members t)
-  in
-  go Ty.Growth.start [] (Ty.strip_mode t)
-
-let behind_references env t = reached_through_references ~members:(Spawns.members env) t
+let behind_references = Spawns.behind_references
 
 (* The relation between two claims: apart, overlapping, or apart only if the
    caller keeps the listed parameter pairs apart. *)
