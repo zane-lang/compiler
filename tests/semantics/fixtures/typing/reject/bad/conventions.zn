@@ -80,8 +80,8 @@ Unit binders() {
 }
 
 /// A call in an arm that aborts without a handler hands its value to the
-/// match's handler (adt.md §5.4), and that binder names what the call's
-/// arguments name, as a binder at the call does.
+/// match's handler (adt.md §5.4). That binder may carry a reference to
+/// anything the call's arguments name, as a binder at the call may.
 type Side = enum [ near, far ];
 
 Unit armAborts(side Side) {
