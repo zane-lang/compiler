@@ -87,15 +87,16 @@ test: test-compiler test-grammar test-ambiguity-tools test-grammar-generation
 _objects_tests := "tests/objects"
 _codegen_tests := "tests/codegen"
 _ffi_tests := "tests/ffi"
-_rest_tests := "tests/parser tests/semantics tests/runtime tests/unit tests/nesting"
+_runtime_tests := "tests/runtime"
+_rest_tests := "tests/parser tests/semantics tests/unit tests/nesting"
 
 [group('test')]
 [doc('The compiler: golden files, parser acceptance, tiers and memory probes')]
 test-compiler: _require-menhir _zanec && _compiler-scripts
-	dune runtest {{_objects_tests}} {{_codegen_tests}} {{_ffi_tests}} {{_rest_tests}}
+	dune runtest {{_objects_tests}} {{_codegen_tests}} {{_ffi_tests}} {{_runtime_tests}} {{_rest_tests}}
 
 [group('test')]
-[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi, rest or scripts; jobs caps how many jobs Dune runs at once')]
+[doc('One part of test-compiler, as CI splits it across runners: objects, codegen, ffi, runtime, rest or scripts; jobs caps how many jobs Dune runs at once')]
 [script]
 test-compiler-part part jobs="": _require-menhir _zanec _warm-runtimes
 	runtest=(dune runtest {{ if jobs == "" { "" } else { "-j " + jobs } }})
@@ -103,10 +104,11 @@ test-compiler-part part jobs="": _require-menhir _zanec _warm-runtimes
 		objects) "${runtest[@]}" {{_objects_tests}} ;;
 		codegen) "${runtest[@]}" {{_codegen_tests}} ;;
 		ffi) "${runtest[@]}" {{_ffi_tests}} ;;
+		runtime) "${runtest[@]}" {{_runtime_tests}} ;;
 		rest) "${runtest[@]}" {{_rest_tests}} ;;
 		scripts) "{{just_executable()}}" --justfile "{{justfile()}}" _compiler-scripts ;;
 		*)
-			echo "unknown part '{{part}}'; one of objects, codegen, ffi, rest, scripts" >&2
+			echo "unknown part '{{part}}'; one of objects, codegen, ffi, runtime, rest, scripts" >&2
 			exit 1
 			;;
 	esac
