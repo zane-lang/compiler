@@ -14,7 +14,8 @@ open Handlers
 open Constructor_calls
 
 let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
-  let left = expr env ctx left and right = expr env ctx right in
+  let left = expr env ctx left in
+  let right = expr env ctx right in
   let token = Intrinsics.operator_token op.N.Operator.node in
   let passed = if swapped then [ right; left ] else [ left; right ] in
   let actuals =
