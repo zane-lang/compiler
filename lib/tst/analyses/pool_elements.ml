@@ -90,7 +90,7 @@ let slots env (r : T.Verb_ref.t) =
       List.map (fun (p : S.param) -> Ty.subst s p.S.ty) sg.S.params
 
 (* The parameter types of a call through the function value [f], its
-   subject first, as Check.call_value passes the arguments. *)
+   subject first, as Function_calls.call_value passes the arguments. *)
 let value_slots (f : T.Expr.t) =
   match Ty.strip_mode f.T.Expr.ty with
   | Ty.Verb { Ty.this_; params; _ } -> Option.to_list this_ @ params

@@ -1,5 +1,5 @@
 (* The checks of a call marked `comptime` (effects.md §5.6) that the tree
-   settles, made by [Check.comptime] on the call it typed. The evaluator
+   settles, made by [Calls.comptime] on the call it typed. The evaluator
    checks the call's writes and reads when it evaluates the call
    (docs/design/comptime.md). *)
 

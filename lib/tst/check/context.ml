@@ -1,7 +1,7 @@
-(* Pass 5's context (docs/design/semantics.md §3): the state [Check] carries
-   through a body -- its scopes, locals, return and resolve targets -- and the
-   queries [Check] makes of a declaration's definition. Split from check.ml
-   because none of this is part of the recursive walk. *)
+(* Pass 5's context (docs/design/semantics.md §3): the state the walk
+   carries through a body -- its scopes, locals, return and resolve targets --
+   and the queries the walk makes of a declaration's definition. None of this
+   is part of the recursive walk itself. *)
 
 open Env
 module T = Nodes

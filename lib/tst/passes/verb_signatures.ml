@@ -522,7 +522,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       let sc = signature_scope d intro in
       let this_ = { S.name = "this"; ty = Type_decls.resolve env sc this_type; binds = None; has_default = false } in
       (* A subscript's result is "inferred from the projected place"
-         (functions.md §2.9), which pass 5 types; [Check] fills the result
+         (functions.md §2.9), which pass 5 types; [Subscripts] fills the result
          in. *)
       make ~kind:S.Subscript ~name:"[]" (this_ :: List.map (param env sc intro) params) Ty.Error
 

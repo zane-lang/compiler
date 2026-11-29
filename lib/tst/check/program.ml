@@ -1,4 +1,4 @@
-(* Pass 5's driver (docs/design/semantics.md §3): the walk in [Check] run over
+(* Pass 5's driver (docs/design/semantics.md §3): the walk [Check] assembles, run over
    every verb body, field-constructor default, constant and enum-map entry of
    the build, and every generic instance a call asked for, into the program's
    declarations. *)
