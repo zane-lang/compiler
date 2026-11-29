@@ -380,7 +380,8 @@ until the same drain, and the block may not write one meanwhile
 a `!` call's subject, not by moving it out. A spawned `mut` call on part of it
 is allowed, since it writes back (docs/design/lowering.md §9). A spawn passed
 an owner that holds `&` fields is lent, too, every owner those fields may
-name.
+name, and so is a spawn passed a temporary that holds them: `spawn
+feel(Grip(knob))` lends `knob`.
 
 A write through a reference is a write of every place the reference may name.
 The checker follows each `&` local along the body. A binding points the local
@@ -389,16 +390,25 @@ where it pointed before the block or where the block left it, so in
 `@controlflow$branch(flag, { other = third; })` the local `other` names its
 old owner or `third`. A block that runs more than once is walked until the
 places stop growing; a followed path keeps at most eight steps, so the places
-are finitely many and the walks end. A spawn's handler runs where the spawn
-settles, a point the walk cannot place. Inside the handler, an `&` local
-names every place it is bound to anywhere in the body, and so does, everywhere
-in the body, a local that the handler binds again. A `match` binder is its scrutinee's
-payload, so a write through the binder writes the scrutinee. An `&T` parameter
+are finitely many and the walks end. Each arm of a `match` starts where the
+scrutinees left the walk, and after the `match` a local names every place an
+arm may leave it naming. A lasting spawn's handler runs where the spawn
+settles: at the first read of its local, or where its block ends when
+nothing has read the local by then ([`concurrency.md`](https://github.com/zane-lang/spec/blob/1ecd0479580f6d588bcd6a70f9118a215c455586/spec/concurrency.md#33-abortable-spawned-calls-are-handled-at-the-spawn-site) §3.3). The checker
+walks the handler at each read that may be the first, and at the block's end
+when the local may still be unread, against every loan live there other than
+the spawn's own. Inside the handler, an `&` local names every place it is
+bound to anywhere in the body, and so does, everywhere in the body, a local
+that the handler binds again. A `match` binder is its scrutinee's payload, so
+a write through the binder writes the scrutinee. An `&T` parameter
 names a root of its own outside the body. A `!` call writes its subject and
 every place the subject reaches through `&` fields.
 
 Some places the checker cannot locate: an `&` field's target, a call's
-result, a payload that is a reference. Such a place may be any place of a
+result, a payload that is a reference. A local that may name a located place
+or an unlocated one keeps both, so after `@controlflow$branch(flag, { other =
+clip.dial; })` the local `other` still names the owner it named before. An
+unlocated place may be any place of a
 matching type among the places a reference may reach: a place reached from a parameter, or a place
 the body owns once a reference to it has escaped into storage the checker
 does not follow. A reference escapes when the body passes it to a call whose result
@@ -410,7 +420,9 @@ parameters are one object only if the caller passes one owner for both, as
 in a `mut` method that lends an `&T` parameter and then writes `this`. Where
 their types may overlap, the body records the pair of parameter positions in
 the verb's summary instead of reporting, and every call checks the arguments
-it passes for the pair against each other. A caller whose two arguments come
+it passes for the pair against each other, as each argument stood where the
+call evaluated it: a handler in one argument may bind a local again before a
+later argument reads it. A caller whose two arguments come
 from two of its own parameters records that pair in turn, so the summaries
 are computed to a fixed point over every body (`Fixpoint`), as the borrow
 checker's are. A lambda's parameters reach no summary, so for them the checker

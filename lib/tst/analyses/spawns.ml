@@ -23,20 +23,24 @@
    name. The checker follows an `&` local along the body: a binding points it
    where its value points, and after a block that may not run, the local may
    point where it pointed before the block or where the block left it. A block
-   that runs more than once is walked until those places stop growing. A
-   `match` binder is the payload of its scrutinee. A local that a spawn's
-   handler binds again names every place it is bound to anywhere in the
-   body. A place the checker cannot locate -- one behind an `&` field, or a
-   call's result -- is any place of a matching type among those a reference
-   may reach: a place outside the body, reached from a parameter, or a place
-   the body owns once a reference to it has escaped into storage the checker
-   does not follow.
+   that runs more than once is walked until those places stop growing. Each
+   arm of a `match` starts where the scrutinees left the walk. A `match`
+   binder is the payload of its scrutinee. A lasting spawn's handler is
+   checked where the spawn may settle, at a read of its local or where its
+   block ends, against the loans live there. A local that a spawn's handler
+   binds again names every place it is bound to anywhere in the body. A
+   place the checker cannot locate -- one behind an `&` field, or a call's
+   result -- is any place of a matching type among those a reference may
+   reach: a place outside the body, reached from a parameter, or a place the
+   body owns once a reference to it has escaped into storage the checker
+   does not follow. A reference that may name a located place or an
+   unlocated one keeps both.
 
    Two places from two of the verb's parameters are one owner only if the
    caller passes one for both. The body records such a pair in the verb's
    summary ([Needs]) instead of reporting it, and each call checks the
-   arguments it passes for the pair, so the summaries are computed to a
-   fixed point over every body. *)
+   places its arguments named where each was evaluated, so the summaries are
+   computed to a fixed point over every body. *)
 
 module T = Nodes
 module S = Signature
@@ -147,31 +151,34 @@ let reached_through_references ~members t =
 
 let behind_references env t = reached_through_references ~members:(members env) t
 
-(* The places a reference or a write may be: a list when the checker can
-   locate it, [None] when it cannot. *)
-type at = place list option
+(* The places a reference or a write may be: the places the checker can
+   locate, and whether it may also be a place the checker cannot locate. *)
+type at = { known : place list; unknown : bool }
 
+let only known = { known; unknown = false }
+let nowhere = only []
+let unknown = { known = []; unknown = true }
 let same_place a b = a.local.T.Local.id = b.local.T.Local.id && a.path = b.path
 
 let union (a : at) (b : at) : at =
-  match (a, b) with
-  | Some xs, Some ys -> Some (xs @ List.filter (fun y -> not (List.exists (same_place y) xs)) ys)
-  | _ -> None
+  {
+    known = a.known @ List.filter (fun y -> not (List.exists (same_place y) a.known)) b.known;
+    unknown = a.unknown || b.unknown;
+  }
 
 let equal_places (a : at) (b : at) =
-  match (a, b) with
-  | Some xs, Some ys ->
-      List.length xs = List.length ys && List.for_all (fun x -> List.exists (same_place x) ys) xs
-  | None, None -> true
-  | _ -> false
+  a.unknown = b.unknown
+  && List.length a.known = List.length b.known
+  && List.for_all (fun x -> List.exists (same_place x) b.known) a.known
 
-(* An owner lent to a spawn: the places it may be, its type, and the argument
-   it was lent through. *)
-type lend = { at : at; lent : Ty.t; through : T.Expr.t }
+(* An owner lent to a spawn: the places it may be, its type, the argument
+   it was lent through, and the number of the spawn it was lent to. *)
+type lend = { at : at; lent : Ty.t; through : T.Expr.t; by : int }
 
-(* A place as written, the places it may be, and the type of the value it
+(* A place as written, the places it may be, the type of the value it holds,
+   and the number of the spawn holding it, or 0 for a claim no spawn
    holds. *)
-type claim = { written : place; at : at; ty : Ty.t }
+type claim = { written : place; at : at; ty : Ty.t; held : int }
 
 (* A block being walked: the locals declared in it, whether it runs more than
    once, and the borrows that spawns in the block hold until the block
@@ -182,6 +189,10 @@ type frame = {
   mutable borrows : claim list;
   mutable lends : lend list;
 }
+
+(* A spawn's handler not yet run: the number of its spawn, and the frame of
+   the block it ends with. *)
+type pending = { handler : T.Block.t; spawn : int; home : frame }
 
 (* A part of an expression to walk, with whether a block argument runs more
    than once. *)
@@ -307,7 +318,15 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
   let position = Hashtbl.create 8 in
   List.iteri (fun i (l : T.Local.t) -> Hashtbl.replace position l.T.Local.id i) params;
   let needs = ref Needs.empty in
-  let error span message = if !report then Env.error env span message in
+  (* A handler is walked at every point where it may run, so one error may
+     be found more than once. *)
+  let reported = Hashtbl.create 8 in
+  let error span message =
+    if !report && not (Hashtbl.mem reported (span, message)) then begin
+      Hashtbl.replace reported (span, message) ();
+      Env.error env span message
+    end
+  in
   let quietly f =
     let was = !report in
     report := false;
@@ -351,6 +370,15 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
      payload each `match` binder is. *)
   let origins : (int, at) Hashtbl.t = Hashtbl.create 8 in
   let aliases : (int, at) Hashtbl.t = Hashtbl.create 8 in
+  (* The handlers of lasting spawns that have not settled yet, by the local
+     bound to the spawn's result, or by the negated number of a spawn bound
+     to none. A spawn settles at the first read of its local, or else where
+     its block ends (concurrency.md §3.3), and its handler runs there. *)
+  let waiting : (int, pending) Hashtbl.t = Hashtbl.create 8 in
+  let spawns = ref 0 in
+  (* The arguments whose places a call's needs compare, and the places each
+     named when it was evaluated. *)
+  let watched = ref [] and captured = ref [] in
   (* The places the body owns that a reference to has been stored where the
      checker does not follow it: in a field, an element, or a call's result. *)
   let escaped = ref [] in
@@ -358,13 +386,13 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
      the quiet walks before the reporting walk. *)
   let ever : (int, at) Hashtbl.t = Hashtbl.create 8 in
   let escape (a : at) =
-    Option.iter
-      (List.iter (fun p -> if not (List.exists (same_place p) !escaped) then escaped := p :: !escaped))
-      a
+    List.iter
+      (fun p -> if not (List.exists (same_place p) !escaped) then escaped := p :: !escaped)
+      a.known
   in
   let bind (l : T.Local.t) (o : at) =
     Hashtbl.replace origins l.T.Local.id o;
-    let was = Option.value ~default:(Some []) (Hashtbl.find_opt ever l.T.Local.id) in
+    let was = Option.value ~default:nowhere (Hashtbl.find_opt ever l.T.Local.id) in
     Hashtbl.replace ever l.T.Local.id (union was o)
   in
   (* A followed path is cut at [depth] steps, so a binding through the bound
@@ -372,15 +400,15 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
      without end. A cut path names a bigger place than the real path, which
      can only make the analysis stricter. *)
   let extend (a : at) path =
-    Option.map (List.map (fun o -> { o with path = Read_only.cut depth (o.path @ path) })) a
+    { a with known = List.map (fun o -> { o with path = Read_only.cut depth (o.path @ path) }) a.known }
   in
   let is_outside p = Hashtbl.mem outside p.local.T.Local.id in
   (* Every place an `&` local may name at a point the walk does not place:
      its parameter's root, and every place it is bound to. *)
   let anywhere (l : T.Local.t) : at =
     union
-        (Some (if is_outside { local = l; path = [] } then [ { local = l; path = [] } ] else []))
-        (Option.value ~default:(Some []) (Hashtbl.find_opt ever l.T.Local.id))
+        (only (if is_outside { local = l; path = [] } then [ { local = l; path = [] } ] else []))
+        (Option.value ~default:nowhere (Hashtbl.find_opt ever l.T.Local.id))
   in
   let resolve p : at =
     let l = p.local in
@@ -391,18 +419,21 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
           match Hashtbl.find_opt origins l.T.Local.id with
           | Some o -> extend o p.path
           (* An `&T` parameter is a root of its own, outside the body. *)
-          | None -> if Hashtbl.mem outside l.T.Local.id then Some [ p ] else None)
+          | None -> if Hashtbl.mem outside l.T.Local.id then only [ p ] else unknown)
     | _ -> (
-        match Hashtbl.find_opt aliases l.T.Local.id with Some a -> extend a p.path | None -> Some [ p ])
+        match Hashtbl.find_opt aliases l.T.Local.id with Some a -> extend a p.path | None -> only [ p ])
   in
   (* The storage a place expression names. *)
-  let slot (e : T.Expr.t) = if through_reference e then None else Option.bind (place_of e) resolve in
+  let slot (e : T.Expr.t) =
+    if through_reference e then unknown
+    else match place_of e with Some p -> resolve p | None -> unknown
+  in
   (* The places a reference-typed expression names, or the place a value is
      taken from. *)
   let origin (e : T.Expr.t) =
     match (e.T.Expr.ty, e.T.Expr.node) with
     | Ty.Reference _, T.Expr.Var (T.Name_ref.Local l) -> resolve { local = l; path = [] }
-    | Ty.Reference _, _ -> None
+    | Ty.Reference _, _ -> unknown
     | _ -> slot e
   in
   (* Whether a reference the checker cannot follow may reach the known place
@@ -410,14 +441,13 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
   let reachable x = is_outside x || List.exists (overlap x) !escaped in
   (* Whether two claims on storage may overlap. Two places with one root
      overlap by their paths; two roots outside the body may be one object;
-     a root the body owns is apart from every other root. Where the places
-     are not known, [by_type] decides. *)
+     a root the body owns is apart from every other root. A place the
+     checker cannot locate may be any place outside the body or any place
+     that escaped, and [by_type] decides whether it meets one. *)
   (* Places from two of the verb's parameters may be one owner only if the
      caller passes one owner for both, so the pair becomes a need the callers
      check, and the two places are apart here. *)
   let meet ~by_type (a : at) (b : at) =
-    match (a, b) with
-    | Some xs, Some ys ->
         let wanted = ref [] in
         let clash =
           List.exists
@@ -435,13 +465,16 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
                         false
                     | _ -> true
                   else false)
-                ys)
-            xs
+                b.known)
+            a.known
+          (* A place the checker cannot locate may be any place outside the
+             body or any place that escaped. *)
+          || (a.unknown && List.exists reachable b.known && by_type ())
+          || (b.unknown && List.exists reachable a.known && by_type ())
+          || (a.unknown && b.unknown && by_type ())
         in
         if not clash then List.iter (fun n -> needs := Needs.add n !needs) !wanted;
         clash
-    | Some xs, None | None, Some xs -> List.exists reachable xs && by_type ()
-    | None, None -> by_type ()
   in
   let lent_name (l : lend) =
     match place_of l.through with
@@ -478,7 +511,7 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
     List.iter
       (fun r ->
         let by_type (l : lend) () = contains env r l.lent || contains env l.lent r in
-        match lent_by frames ~at:None ~by_type with
+        match lent_by frames ~at:unknown ~by_type with
         | Some l ->
             error subject.T.Expr.span
               (Printf.sprintf
@@ -534,7 +567,9 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
           | _ -> ())
         (Traverse.parts e)
   in
-  let claim (e : T.Expr.t) p = { written = p; at = slot e; ty = Ty.strip_mode e.T.Expr.ty } in
+  let claim ?(held = 0) (e : T.Expr.t) p =
+    { written = p; at = slot e; ty = Ty.strip_mode e.T.Expr.ty; held }
+  in
   (* The spawned `mut` call holding a borrow that [c] may overlap. *)
   let borrowed frames (c : claim) =
     List.find_map
@@ -547,22 +582,30 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
           f.borrows)
       frames
   in
-  let snapshot () = Hashtbl.copy origins in
+  let snapshot () = (Hashtbl.copy origins, Hashtbl.copy waiting) in
+  let restore (o, w) =
+    Hashtbl.reset origins;
+    Hashtbl.iter (Hashtbl.replace origins) o;
+    Hashtbl.reset waiting;
+    Hashtbl.iter (Hashtbl.replace waiting) w
+  in
   (* After a block that may not run, a local may point where it pointed
-     before. *)
-  let join_with before =
+     before, and a handler that waited before may still wait. *)
+  let join_with (o, w) =
     Hashtbl.iter
       (fun id was ->
         let now = Option.value ~default:was (Hashtbl.find_opt origins id) in
         Hashtbl.replace origins id (union was now))
-      before
+      o;
+    Hashtbl.iter (fun k h -> if not (Hashtbl.mem waiting k) then Hashtbl.replace waiting k h) w
   in
-  let stable before =
-    Hashtbl.fold
-      (fun id was acc ->
-        acc
-        && match Hashtbl.find_opt origins id with Some now -> equal_places was now | None -> true)
-      before true
+  let stable (o, w) =
+    Hashtbl.length waiting = Hashtbl.length w
+    && Hashtbl.fold
+         (fun id was acc ->
+           acc
+           && match Hashtbl.find_opt origins id with Some now -> equal_places was now | None -> true)
+         o true
   in
   (* A block that runs more than once starts each run where the last left a
      local, so its walk starts from every place a run may leave one, walked
@@ -582,7 +625,10 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
     let run () =
       let f = { declared = Hashtbl.create 8; often; borrows = []; lends = [] } in
       let frames = f :: frames in
-      List.iter (stat frames) b.T.Block.stats
+      List.iter (stat frames) b.T.Block.stats;
+      (* A spawn nothing has read settles where its block ends. *)
+      let ending = Hashtbl.fold (fun k h acc -> if h.home == f then k :: acc else acc) waiting [] in
+      List.iter (fun k -> run_handler frames k) (List.sort compare ending)
     in
     if often && rebinds b then settle run;
     run ();
@@ -591,9 +637,9 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
     match s.T.Stat.node with
     | T.Stat.Spawn e -> spawn frames ~keeps:true e
     | T.Stat.Let { local; value = { T.Expr.node = T.Expr.Spawn _; _ } as e } ->
-        spawn frames ~keeps:true e;
+        spawn frames ~keeps:true ~bound:local e;
         (match local.T.Local.ty with
-        | Ty.Reference _ -> bind local None
+        | Ty.Reference _ -> bind local unknown
         | _ -> ());
         declare frames local
     | T.Stat.Let { local; value } ->
@@ -634,45 +680,56 @@ escape_value e
               drains"
              (describe p) (describe b))
     | None -> ()
-  (* The arguments a callee needs kept apart, checked where it is called. *)
+  (* The arguments a callee needs kept apart, checked where it is called.
+     The check runs once the arguments are walked, against the places each
+     named where it was evaluated. *)
   and apart (e : T.Expr.t) =
     match passed env summaries e with
-    | Some (callee, values, wanted) ->
-        let argument i = Option.join (List.nth_opt values i) in
-        (* An argument that is neither a place nor a reference is a value of
-           its own, which no other argument names. *)
-        let named (v : T.Expr.t) =
-          match v.T.Expr.ty with
-          | Ty.Reference _ -> true
-          | _ -> Option.is_some (place_of v)
-        in
-        Needs.iter
-          (fun (i, j) ->
-            match (argument i, argument j) with
-            | Some a, Some b when named a && named b ->
-                let ta = Ty.strip_mode a.T.Expr.ty and tb = Ty.strip_mode b.T.Expr.ty in
-                let by_type () = contains env ta tb || contains env tb ta in
-                if meet ~by_type (origin a) (origin b) then
-                  let name (v : T.Expr.t) =
-                    match place_of v with Some p -> describe p | None -> "this argument"
-                  in
-                  error b.T.Expr.span
-                    (Printf.sprintf
-                       "%s and %s may name one owner, and `%s` needs the two kept apart: it, or a \
-                        verb it calls, lends what one of them reaches to a spawned call and \
-                        touches what the other reaches before the spawn's block drains \
-                        (concurrency.md §4.3)"
-                       (name a) (name b) callee.T.Verb_ref.name)
-            | _ -> ())
-          wanted
-    | None -> ()
+    | Some (callee, values, wanted) when not (Needs.is_empty wanted) ->
+        let given = List.filter_map Fun.id values in
+        watched := given @ !watched;
+        let before = List.map (fun v -> (v, origin v)) given in
+        fun () ->
+          watched := List.filter (fun v -> not (List.memq v given)) !watched;
+          (* An argument the walk did not reach may name what it named
+             before the walk or after. *)
+          let named_at v =
+            match List.assq_opt v !captured with
+            | Some a -> a
+            | None -> union (List.assq v before) (origin v)
+          in
+          separate callee values wanted named_at;
+          captured := List.filter (fun (v, _) -> not (List.memq v given)) !captured
+    | _ -> ignore
+  and separate callee values wanted named_at =
+    let argument i = Option.join (List.nth_opt values i) in
+    (* An argument that is neither a place nor a reference is a value of its
+       own, which no other argument names. *)
+    let named (v : T.Expr.t) =
+      match v.T.Expr.ty with Ty.Reference _ -> true | _ -> Option.is_some (place_of v)
+    in
+    let name (v : T.Expr.t) = match place_of v with Some p -> describe p | None -> "this argument" in
+    Needs.iter
+      (fun (i, j) ->
+        match (argument i, argument j) with
+        | Some a, Some b when named a && named b ->
+            let ta = Ty.strip_mode a.T.Expr.ty and tb = Ty.strip_mode b.T.Expr.ty in
+            let by_type () = contains env ta tb || contains env tb ta in
+            if meet ~by_type (named_at a) (named_at b) then
+              error b.T.Expr.span
+                (Printf.sprintf
+                   "%s and %s may name one owner, and `%s` needs the two kept apart: it, or a \
+                    verb it calls, lends what one of them reaches to a spawned call and touches \
+                    what the other reaches before the spawn's block drains (concurrency.md §4.3)"
+                   (name a) (name b) callee.T.Verb_ref.name)
+        | _ -> ())
+      wanted
   and calls frames (e : T.Expr.t) =
     (* A `!` call writes its subject, and every place the subject reaches
        through `&` fields, and an owner passed to a `^T` parameter moves; a
        bare reference-type parameter borrows the owner instead (memory.md
        §2.9). *)
     escapes e;
-    apart e;
     match e.T.Expr.node with
     | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> (
         match Env.signature_of env callee with
@@ -718,8 +775,10 @@ escape_value e
             tys args
     | _ -> ()
   and expr frames (e : T.Expr.t) =
+    reads frames e;
+    let check = apart e in
     calls frames e;
-    match e.T.Expr.node with
+    (match e.T.Expr.node with
     | T.Expr.Spawn _ -> spawn frames ~keeps:false e
     | T.Expr.Match m -> matched frames m
     | _ -> (
@@ -727,13 +786,46 @@ escape_value e
         | Some p ->
             touch frames e p;
             List.iter (fun x -> part frames (Plain x)) (beside e)
-        | None -> List.iter (part frames) (parts e))
+        | None -> List.iter (part frames) (parts e)));
+    check ();
+    if List.memq e !watched then captured := (e, origin e) :: !captured
+  (* A read of a spawn's local settles the spawn, if nothing has yet. *)
+  and reads frames (e : T.Expr.t) =
+    match place_of e with
+    | Some p when Hashtbl.mem waiting p.local.T.Local.id -> run_handler frames p.local.T.Local.id
+    | _ -> ()
+  (* The handler runs on abort, against every loan live where it runs other
+     than its own spawn's, which has finished. *)
+  and run_handler frames k =
+    let h = Hashtbl.find waiting k in
+    Hashtbl.remove waiting k;
+    let others =
+      List.map
+        (fun f ->
+          {
+            f with
+            borrows = List.filter (fun (c : claim) -> c.held <> h.spawn) f.borrows;
+            lends = List.filter (fun (l : lend) -> l.by <> h.spawn) f.lends;
+          })
+        frames
+    in
+    settled others h.handler
   (* A binder is its scrutinee's payload for the whole arm: a write through
      it writes the scrutinee. *)
   and matched frames (m : T.Match.t) =
     List.iter (expr frames) m.T.Match.scrutinees;
+    (* One arm runs, or the handler: each starts where the scrutinees left
+       the walk, and the walk goes on from every place one may leave. *)
+    let entry = snapshot () in
+    let ends = ref [] in
+    let alternative walk =
+      restore entry;
+      walk ();
+      ends := snapshot () :: !ends
+    in
     List.iter
       (fun (arm : T.Arm.t) ->
+        alternative @@ fun () ->
         List.iteri
           (fun pos (pat : T.Pattern.t) ->
             match (pat.T.Pattern.binder, List.nth_opt m.T.Match.scrutinees pos) with
@@ -742,7 +834,7 @@ escape_value e
                 match (b.T.Local.ty, s.T.Expr.ty, place_of s) with
                 (* A payload that is itself a reference names what it was
                    minted from, which the checker does not follow. *)
-                | Ty.Reference _, _, _ -> Hashtbl.replace origins b.T.Local.id None
+                | Ty.Reference _, _, _ -> Hashtbl.replace origins b.T.Local.id unknown
                 | _, Ty.Reference _, _ -> Hashtbl.replace aliases b.T.Local.id (extend (origin s) case)
                 | _, _, Some _ -> Hashtbl.replace aliases b.T.Local.id (extend (slot s) case)
                 (* The payload of a temporary is storage of the binder's own. *)
@@ -751,7 +843,11 @@ escape_value e
           arm.T.Arm.patterns;
         block frames false arm.T.Arm.body)
       m.T.Match.arms;
-    Option.iter (fun (h : T.Handler.t) -> block frames false h.T.Handler.body) m.T.Match.handler
+    Option.iter
+      (fun (h : T.Handler.t) -> alternative (fun () -> block frames false h.T.Handler.body))
+      m.T.Match.handler;
+    restore entry;
+    List.iter join_with !ends
   and parts (e : T.Expr.t) =
     (* A block argument runs more than once when its callee runs it more
        than once. *)
@@ -784,15 +880,25 @@ escape_value e
     let before = snapshot () in
     Hashtbl.iter (fun id l -> Hashtbl.replace origins id (anywhere l)) rebound;
     block frames false h;
-    Hashtbl.reset origins;
-    Hashtbl.iter (Hashtbl.replace origins) before
-  and spawn frames ~keeps (e : T.Expr.t) =
+    restore before
+  and spawn frames ~keeps ?bound (e : T.Expr.t) =
     let inner = match e.T.Expr.node with T.Expr.Spawn inner -> inner | _ -> e in
+    incr spawns;
+    let number = !spawns in
+    (* A lasting spawn's handler waits for the spawn to settle; any other
+       spawn's result is read where it is written. *)
+    let handle (h : T.Block.t) =
+      match frames with
+      | home :: _ when keeps ->
+          let key = match bound with Some (l : T.Local.t) -> l.T.Local.id | None -> -number in
+          Hashtbl.replace waiting key { handler = h; spawn = number; home }
+      | _ -> settled frames h
+    in
     match inner.T.Expr.node with
     | T.Expr.Call { callee; args = T.Arg.Value subject :: rest; handler }
       when (match Env.signature_of env callee with Some sg -> sg.S.is_mut | None -> false) ->
         escapes inner;
-        apart inner;
+        let check = apart inner in
         let owner = match subject.T.Expr.ty with Ty.Reference t -> t | t -> t in
         let reference = Type_decls.is_reference env owner in
         if reference then
@@ -804,6 +910,7 @@ escape_value e
         let p = place_of subject in
         (match p with
         | Some p -> (
+            reads frames subject;
             (* An index or a case read's handler in the subject is read here. *)
             List.iter (fun x -> part frames (Plain x)) (beside subject);
             match borrowed frames (claim subject p) with
@@ -818,7 +925,8 @@ escape_value e
         List.iter
           (function T.Arg.Value v -> expr frames v | T.Arg.Block b -> block frames false b)
           rest;
-        Option.iter (fun (h : T.Handler.t) -> settled frames h.T.Handler.body) handler;
+        check ();
+        Option.iter (fun (h : T.Handler.t) -> handle h.T.Handler.body) handler;
         if keeps && not reference then begin
           (* In a block that runs more than once, the subject must be
              declared in that block, or in a block inside it. *)
@@ -837,33 +945,39 @@ escape_value e
                      (describe p))
           | _ -> ());
           match (p, frames) with
-          | Some p, f :: _ -> f.borrows <- claim subject p :: f.borrows
+          | Some p, f :: _ -> f.borrows <- claim ~held:number subject p :: f.borrows
           | _ -> ()
         end;
-        if keeps then lend frames (List.filter_map value rest)
+        if keeps then lend frames number (List.filter_map value rest)
     | T.Expr.Call { args; _ } ->
+        let check = apart inner in
         calls frames inner;
+        let handlers = ref [] in
         List.iter
-          (function Plain (Traverse.Handler b) -> settled frames b | p -> part frames p)
+          (function Plain (Traverse.Handler b) -> handlers := b :: !handlers | p -> part frames p)
           (parts inner);
-        if keeps then lend frames (List.filter_map value args)
+        check ();
+        List.iter handle (List.rev !handlers);
+        if keeps then lend frames number (List.filter_map value args)
     | _ -> expr frames inner
   and value = function T.Arg.Value v -> Some v | T.Arg.Block _ -> None
   (* The owners a lasting spawn is passed, directly or through a reference,
      and every owner those reach through `&` fields. *)
-  and lend frames args =
+  and lend frames by args =
     List.iter
       (fun (a : T.Expr.t) ->
         let add l = match frames with f :: _ -> f.lends <- l :: f.lends | [] -> () in
-        let passed () =
-          let lent = Ty.strip_mode a.T.Expr.ty in
-          add { at = origin a; lent; through = a };
-          List.iter (fun r -> add { at = None; lent = r; through = a }) (behind_references env lent)
-        in
-        match a.T.Expr.ty with
-        | Ty.Reference _ -> passed ()
-        | t when Type_decls.is_reference env t && Option.is_some (place_of a) -> passed ()
-        | _ -> ())
+        let lent = Ty.strip_mode a.T.Expr.ty in
+        (* An owner passed directly or through a reference is lent; a value
+           of its own, such as a temporary, is not. *)
+        (match a.T.Expr.ty with
+        | Ty.Reference _ -> add { at = origin a; lent; through = a; by }
+        | t when Type_decls.is_reference env t && Option.is_some (place_of a) ->
+            add { at = origin a; lent; through = a; by }
+        | _ -> ());
+        (* What the argument reaches through `&` fields is lent, whether or
+           not the argument is a place: `Grip(knob)` lends `knob`. *)
+        List.iter (fun r -> add { at = unknown; lent = r; through = a; by }) (behind_references env lent))
       args
   in
   (* The first walks gather every place that escapes, which a reference the
@@ -871,7 +985,8 @@ escape_value e
      each `&` local is bound to, until neither grows; the last reports. *)
   let fresh () =
     Hashtbl.reset origins;
-    Hashtbl.reset aliases
+    Hashtbl.reset aliases;
+    Hashtbl.reset waiting
   in
   let rec gather () =
     let escaped_before = List.length !escaped and ever_before = Hashtbl.copy ever in
@@ -883,7 +998,7 @@ escape_value e
       || Hashtbl.fold
            (fun id now acc ->
              acc
-             || not (equal_places now (Option.value ~default:(Some []) (Hashtbl.find_opt ever_before id))))
+             || not (equal_places now (Option.value ~default:nowhere (Hashtbl.find_opt ever_before id))))
            ever false
     in
     if grew then gather ()

@@ -190,73 +190,79 @@
     │   │   └── signature: @primitives$Unit bound() #73
     │   ├── decls[73] > verb:
     │   │   └── signature: @primitives$Unit share(this app$Knob, &app$Knob) mut #74
-    │   └── decls[74] > verb:
-    │       └── signature: @primitives$Unit shared() #75
+    │   ├── decls[74] > verb:
+    │   │   └── signature: @primitives$Unit shared() #75
+    │   ├── decls[75] > verb:
+    │   │   └── signature: @primitives$Unit arms() #76
+    │   ├── decls[76] > verb:
+    │   │   └── signature: @primitives$I64?@primitives$String halving(@primitives$I64) #77
+    │   └── decls[77] > verb:
+    │       └── signature: @primitives$Unit settledFirst() #78
     └── packages[1] > package:
         ├── name: shapes
         ├── decls[0] > alias:
-        │   ├── name: Float #76
+        │   ├── name: Float #79
         │   └── target: @primitives$F64
         ├── decls[1] > alias:
-        │   ├── name: Unit #77
+        │   ├── name: Unit #80
         │   └── target: @primitives$Unit
         ├── decls[2] > alias:
-        │   ├── name: String #78
+        │   ├── name: String #81
         │   └── target: @primitives$String
         ├── decls[3] > type:
-        │   ├── name: Vec2 #79
+        │   ├── name: Vec2 #82
         │   ├── kind: value
         │   ├── struct[0]: x : @primitives$F64
         │   └── struct[1]: y : @primitives$F64
         ├── decls[4] > verb:
-        │   └── signature: Vec2(@primitives$F64, @primitives$F64) #80
+        │   └── signature: Vec2(@primitives$F64, @primitives$F64) #83
         ├── decls[5] > verb:
-        │   └── signature: Vec2.zero() #81
+        │   └── signature: Vec2.zero() #84
         ├── decls[6] > verb:
-        │   └── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #82
+        │   └── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #85
         ├── decls[7] > verb:
-        │   └── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #83
+        │   └── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #86
         ├── decls[8] > verb:
-        │   └── signature: shapes$Vec2 ~(shapes$Vec2) #84
+        │   └── signature: shapes$Vec2 ~(shapes$Vec2) #87
         ├── decls[9] > verb:
-        │   └── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #85
+        │   └── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #88
         ├── decls[10] > verb:
-        │   └── signature: @primitives$F64 length(this shapes$Vec2) #86
+        │   └── signature: @primitives$F64 length(this shapes$Vec2) #89
         ├── decls[11] > verb:
-        │   └── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #87
+        │   └── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #90
         ├── decls[12] > verb:
-        │   └── signature: implicit Vec2(@concepts$Float) #88
+        │   └── signature: implicit Vec2(@concepts$Float) #91
         ├── decls[13] > type:
-        │   ├── name: Shape #89
+        │   ├── name: Shape #92
         │   ├── kind: reference
         │   ├── variant[0]: circle : @primitives$F64
         │   ├── variant[1]: square : @primitives$F64
         │   └── variant[2]: point : shapes$Vec2
         ├── decls[14] > type:
-        │   ├── name: Corner #90
+        │   ├── name: Corner #93
         │   ├── kind: value
         │   ├── enum[0]: topLeft
         │   ├── enum[1]: topRight
         │   ├── enum[2]: bottomLeft
         │   └── enum[3]: bottomRight
         ├── decls[15] > enum_map:
-        │   ├── map: shapes$Corner.label #91
+        │   ├── map: shapes$Corner.label #94
         │   └── type: @primitives$String
         ├── decls[16] > type:
-        │   ├── name: Meters #92
+        │   ├── name: Meters #95
         │   ├── kind: value
         │   └── struct[0]: _value : @primitives$F64
         ├── decls[17] > verb:
-        │   └── signature: Meters(@primitives$F64) #93
+        │   └── signature: Meters(@primitives$F64) #96
         ├── decls[18] > verb:
-        │   └── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #94
+        │   └── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #97
         ├── decls[19] > verb:
-        │   └── signature: @primitives$F64 inFeet(shapes$Meters) #95
+        │   └── signature: @primitives$F64 inFeet(shapes$Meters) #98
         ├── decls[20] > verb:
-        │   └── signature: @primitives$F64 _half(@primitives$F64) #96
+        │   └── signature: @primitives$F64 _half(@primitives$F64) #99
         ├── decls[21] > verb:
-        │   └── signature: @primitives$F64 area(&shapes$Shape) #97
+        │   └── signature: @primitives$F64 area(&shapes$Shape) #100
         ├── decls[22] > verb:
-        │   └── signature: @primitives$Unit drive(this S, @primitives$Bool[this S] mut) mut #98
+        │   └── signature: @primitives$Unit drive(this S, @primitives$Bool[this S] mut) mut #101
         └── decls[23] > verb:
-            └── signature: implicit @primitives$String(shapes$Vec2) #99
+            └── signature: implicit @primitives$String(shapes$Vec2) #102

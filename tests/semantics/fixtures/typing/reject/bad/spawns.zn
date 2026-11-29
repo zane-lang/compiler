@@ -251,3 +251,63 @@ Unit through(nudger Unit[this Gauge] mut) {
 	nudger(dial.reading);
 	return Unit();
 }
+
+/// A branch that may bind `other` to what `clip.dial` names, which the
+/// checker does not locate, leaves `dial` among the owners `other` may name.
+Unit unlocated(flag Bool) {
+	dial Dial(Gauge(Int(1)));
+	spare Dial(Gauge(Int(2)));
+	clip Clip(spare);
+	view &Dial = dial;
+	seen Int = spawn glance(view);
+	other &Dial = dial;
+	@controlflow$branch(flag, {
+		other = clip.dial;
+	});
+	other.reading!nudge();
+	return Unit();
+}
+
+/// A spawn's handler runs where the spawn settles: here at the read of
+/// `halved`, after a later spawn is lent `dial`.
+Unit settles() {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	halved Int = spawn halve(Int(4)) ? e {
+		dial.reading = Gauge(Int(0));
+		resolve Int(0);
+	}
+	seen Int = spawn glance(view);
+	n Int = halved;
+	return Unit();
+}
+
+/// A temporary holder lends what its `&` field names.
+Unit ferried() {
+	dial Dial(Gauge(Int(1)));
+	view &Dial = dial;
+	looked Int = spawn peek(Clip(view));
+	dial.reading = Gauge(Int(2));
+	return Unit();
+}
+
+/// A call's needs compare the owners its arguments name where each is
+/// evaluated: the handler of the second argument binds `other` to `dial`
+/// before the third argument reads it.
+Unit across(this Dial, n Int, other &Dial) mut {
+	seen Int = spawn glance(other);
+	this.reading!nudge();
+	return Unit();
+}
+
+Unit evaluated() {
+	dial Dial(Gauge(Int(1)));
+	spare Dial(Gauge(Int(2)));
+	view &Dial = dial;
+	other &Dial = spare;
+	dial!across(halve(Int(2)) ? e {
+		other = view;
+		resolve Int(0);
+	}, other);
+	return Unit();
+}

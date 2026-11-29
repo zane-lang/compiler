@@ -130,3 +130,41 @@ Unit shared() {
 	knob!share(spare);
 	return Unit();
 }
+
+/// One arm of a `match` runs: the second arm starts where the scrutinee
+/// left `other`, naming `spare`, not where the first arm left it.
+Unit arms() {
+	knob Knob(Level(Int(1)));
+	spare Knob(Level(Int(2)));
+	view &Knob = knob;
+	seen Int = spawn sense(view);
+	other &Knob = spare;
+	dock Dock = Dock.empty(Int(0));
+	n Int = match (dock) {
+		l full {
+			other = view;
+			return Int(1);
+		}
+		u empty {
+			other.level!turn();
+			return u;
+		}
+	}
+	return Unit();
+}
+
+/// A handler runs where its spawn settles: `halved` is read before the
+/// spawn lent `knob` starts, so the handler's write misses it.
+Int?String halving(n Int) => n;
+
+Unit settledFirst() {
+	knob Knob(Level(Int(1)));
+	view &Knob = knob;
+	halved Int = spawn halving(Int(4)) ? e {
+		knob.level = Level(Int(0));
+		resolve Int(0);
+	}
+	n Int = halved;
+	seen Int = spawn sense(view);
+	return Unit();
+}
