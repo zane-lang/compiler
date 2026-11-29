@@ -137,26 +137,19 @@ computed before it, in every build.
 
 ---
 
-## 16. A `comptime` call's writes are refused when they are made
+## 16. A `comptime` call runs no worker pool
 
-**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/effects.md)
-§5.6: "A marked call **MUST NOT** write capability-backed state", whether a
-call writes being derived from its body (§5.2); a write an argument's
-computation makes "still happens at run time, as in §5.3".
-[`concurrency.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/concurrency.md)
+**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/1ecd047/spec/concurrency.md#65-the-funnel-is-the-one-writer-of-the-shared-state)
 §6.5: "A pool created inside a `comptime` call runs at compile time with
 that call".
 
-**Compiler** — a write is refused when the evaluation reaches it: a marked
-call whose body could write, on a path this build does not take, is
-accepted. A write made while the arguments are computed is refused too,
-rather than replayed at run time. A marked call that reaches a worker pool
-or a worker's timer is refused, since the evaluator runs neither.
-[`design/comptime.md`](design/comptime.md) K6, K7 are the decision, and
-`tests/codegen/fixtures/reject/comptimeRefused` the cases.
+**Compiler** — the evaluator that runs a marked call runs neither a worker
+pool nor a worker's timer, so a marked call that reaches one is a
+compile-time error naming the call.
+[`design/comptime.md`](design/comptime.md) K6 is the decision.
 
-Reconciling requires an effect analysis that finds a write in the body, the
-arguments evaluated apart from the call, and pools run by the evaluator.
+Closing this divergence is **not planned**: no use for a pool at compile
+time has come up, so the spec may drop the rule instead.
 
 ---
 
@@ -175,7 +168,9 @@ terminator a statement takes, the next when the spec stated what may
 continue a value that closes on a brace, the next, which was §3, when
 the compiler widened a form it had limited to constructors to every call,
 the next, most of §11, when the spec dropped parking and the runtime
-gave a waiting pool thread a stand-in, the next eleven when the spec
+gave a waiting pool thread a stand-in, the next, most of §16, when the spec
+made every write in a `comptime` expression an error and the compiler found
+them from the code, the next eleven when the spec
 adopted rules the compiler had settled first (spec PR
 [#298](https://github.com/zane-lang/spec/pull/298) carried nine of them,
 the spec had already settled the out-of-range entry, and the build's
@@ -365,6 +360,17 @@ name.
   pool thread a stand-in while it waits in a join or a `register`, so the
   pool keeps its threads for the work that does not wait. What remains is
   §11.
+
+- **A `comptime` call's writes were refused when they were made.** The
+  spec judged a marked call's writes from its body and replayed a write its
+  arguments made at run time; the compiler refused a write only when its
+  run made one, arguments included, so it accepted a write on a branch the
+  run did not take. Spec
+  [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md#56-explicit-compile-time-evaluation)
+  §5.6 now refuses a write anywhere in a marked expression, its arguments
+  and handler included, and the compiler finds every write the expression
+  can reach before it runs it ([`design/comptime.md`](design/comptime.md)
+  K7). What remains is §16: pools are not run at compile time.
 
 - **A `match` arm whose body was a block took no `;`.** The spec terminated
   every arm, the same as every entry of a `{ }` body. It now ends a

@@ -1,0 +1,4 @@
+File "fixtures/reject/comptimeWrites/main.zn", line 23, characters 13-34:
+23 |     n I64 = comptime tally(false);
+   |             ^^^^^^^^^^^^^^^^^^^^^
+Error: a `comptime` call writes no capability-backed state, and this one can: it can call `bump`, which writes outside state through the C function `counter_bump`

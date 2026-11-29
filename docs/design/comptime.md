@@ -2,7 +2,7 @@
 
 > **Status: built.** This page describes how the compiler implements a call
 > marked `comptime`
-> ([`effects.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/effects.md)
+> ([`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md)
 > §5.6, [`syntax.md`](https://github.com/zane-lang/spec/blob/88cc67f/spec/syntax.md)
 > §4.10). Each decision is numbered (**K1**…). Where the compiler accepts less
 > than the spec, [`spec-divergences.md`](../spec-divergences.md) §15 and §16
@@ -133,15 +133,37 @@ returns it beside the program.
 A package constant the run reads is made in the run, as the program makes
 one the first time it is read (L16), whether or not stage 5 could fold it.
 A worker pool and a worker's timer (O3) are not run: a marked call that
-reaches one is a compile-time error (divergence §16).
+reaches one is a compile-time error (divergence §16), and running them is
+not planned.
 
-**K7. A write is an error when it is made.** A print, a change to the
-runtime's threads, or a call to a `mut` method on a foreign capability
-(`Cgt.Nodes.Foreign.writes`), made anywhere in the run, raises
-`Eval.Writes`, which becomes a compile-time error naming the call. That
-includes a write a package constant's maker makes when the run makes it,
-and one an argument's computation makes, which §5.6 would replay at run
-time (divergence §16).
+**K7. A write is found from the code, before the run.** A marked
+expression, its arguments and handler included, writes no
+capability-backed state, judged from the bodies of the verbs it can reach
+(§5.6). `Comptime_writes` (`lib/optimize/comptime_writes.ml`) searches the
+functions the lifted function can reach (K3), before `Comptime.run`
+evaluates it, for a print, a change to the runtime's threads, or a call of
+a `mut` method on a foreign capability (`Cgt.Nodes.Foreign.writes`). A
+function is reached when reachable code calls it, spawns it, or takes its
+value, since a call through a function value calls a function whose value
+reachable code took. A package constant's maker is reached by the call that
+reads the constant. Lowering keeps the body of every function the build
+reaches, a dependency's included (`import_bodies`), so the search sees every
+Zane function; a call into C is judged by its glue's flags, as the spec
+judges a foreign verb by its signature (§5.5). A write found is a compile-time error at the marked call, naming the
+function that holds it, and the call is not run. So a write on a branch the
+run never takes is refused, and whether a write is refused never depends on
+the build's arguments.
+
+Ending or overwriting an outside handle also writes (spec `ffi.md` §5.2),
+through its free or set thunk, which no call in the tree shows. Only a `mut`
+method on a foreign capability makes an outside handle (§5.3), so a marked
+expression that can end one already reaches such a call.
+
+`Comptime_writes` reads the lowered tree, where each generic verb's
+instances are their own functions, so it judges the instance the marked
+call reaches. The run still raises `Eval.Writes` at a write it makes, though
+`Comptime_writes` has already refused every such call: that check guards
+against a gap in the search, and adds no rule.
 
 **K8. A remembered call is remembered only when it read nothing.** A run
 reuses calls stage 5's memo table holds (O6), and records a call in it
@@ -151,8 +173,8 @@ value only then. A remembered call that output anything is a write, and an
 error, inside a marked call.
 
 **K9. A run that cannot finish names its call.** An index out of range, a
-call into C whose body is not in the build, a function value with no body,
-a write (K7): each is reported at the marked call, with what the run
+call into C whose body is not in the build, a function value with no body:
+each is reported at the marked call, with what the run
 reached, and every marked call of the build is tried, so one build reports
 them all. A value that holds an address is refused too, which a value type
 (K1) never does.
@@ -171,9 +193,12 @@ them all. A value that holds an address is refused too, which a value type
   marked call. Its `.cgt` golden is the
   unoptimized tree, which shows every value built in and no lifted function
   left, and its `.out` golden holds every build of it to one output.
-- `tests/codegen/fixtures/reject/comptimeRefused` holds three calls that
-  cannot be evaluated, each reported: a print, an index out of range, and a
-  handler that prints.
+- `tests/codegen/fixtures/reject/comptimeRefused` holds calls the compiler
+  refuses, each reported: a print, an index out of range, a handler that
+  prints, a print on a branch the run never takes, an argument that
+  prints, and a function value that prints.
+  `tests/ffi/fixtures/reject/comptimeWrites` holds a call that can call a
+  `mut` method on a foreign capability, on a branch the run never takes.
 - `tests/ffi/fixtures/comptimeC` runs a pure C function, C whose calls nest
   deeper than an implicit fold's limit, and a read through a foreign
   capability at compile time in an unoptimized build.
@@ -184,10 +209,6 @@ them all. A value that holds an address is refused too, which a value type
 
 ## 5. Open questions
 
-- **Writes found statically.** The spec derives whether a call writes
-  capability-backed state from its body (§5.2), so a write the run never
-  reaches would be an error too. Finding writes when they are made (K7)
-  needs no effect analysis the compiler does not have yet.
 - **Callees left behind.** A function only a lifted function called stays
   in the program after the lifted function is dropped. An optimized build
   leaves it to LLVM; an unoptimized build emits it.

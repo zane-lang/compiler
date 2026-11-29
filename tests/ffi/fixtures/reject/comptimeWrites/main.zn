@@ -1,0 +1,25 @@
+/// A call marked `comptime` that can call a `mut` method on a foreign
+/// capability, which writes outside state, is a compile-time error naming
+/// the call (spec effects.md §5.6), even where the evaluation would never
+/// make the call: here it sits on a branch the call does not take.
+package comptimeWrites;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+
+type Counter = #handle{ cType = "counter_t"; }
+
+I64 read(this Counter) foreign "counter_read";
+Unit bump(this Counter) mut foreign "counter_bump";
+
+I64 tally(again Bool) {
+	counter Counter foreign "zane_counter";
+	@controlflow$branch(again, { counter!bump(); });
+	return counter:read();
+}
+
+Unit main() {
+	n I64 = comptime tally(false);
+	return Unit();
+}

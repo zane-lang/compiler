@@ -2,10 +2,11 @@
    evaluated in every build, between lowering and stage 5. Lowering lifted
    each marked call into a function of no parameters (Cgt.Lower_comptime);
    each is run here, to completion, and the value it gives is written as
-   code in place of every call of it. A call that cannot be evaluated, or
-   that writes capability-backed state, is a compile-time error naming the
-   call. The runs take nothing from stage 5's budgets (optimization.md O6),
-   and no budget of their own ends them. *)
+   code in place of every call of it. A call that can write
+   capability-backed state, on any path (Comptime_writes), or that cannot be
+   evaluated, is a compile-time error naming the call. The runs take nothing
+   from stage 5's budgets (optimization.md O6), and no budget of their own
+   ends them. *)
 
 open Cgt.Nodes
 module V = Value
@@ -79,10 +80,18 @@ let run ?(c = []) ?(clock = Eval.Live) ~arguments (p : Program.t) =
        function gives its value at once, to a later one that calls it. *)
     let values = Hashtbl.create 16 in
     let read_arguments = ref false in
+    (* A marked call that can write is refused before it runs, since the
+       spec judges its writes from the code it reaches (K7). *)
+    let writes = Hashtbl.of_seq (List.to_seq (Comptime_writes.find p)) in
     let errors =
       List.filter_map
         (fun ((symbol, span) as marked) ->
-          match evaluate prog ~arguments ~clock marked with
+          let result =
+            match Hashtbl.find_opt writes symbol with
+            | Some d -> Error d
+            | None -> evaluate prog ~arguments ~clock marked
+          in
+          match result with
           | Error d -> Some d
           | Ok (c, read) ->
               if read then read_arguments := true;
