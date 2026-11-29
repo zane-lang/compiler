@@ -310,7 +310,11 @@ jobs:
         shell: bash
     # Caches kept between runs: Dune's shared cache, so what a commit leaves
     # unchanged is not built again, zanec's own, which keeps the runtimes the
-    # test programs link, and Zig's, which keeps the C library `zig cc` links. The default Dune mode,
+    # test programs link, and Zig's, which keeps the C library `zig cc` links
+    # on Windows (dev/setup/activate.bat). Zig's stays where Zig puts it, on
+    # another drive than the checkout: under the working directory, Zig names
+    # its files by relative paths, and zanec keeps those in the link commands
+    # it reuses from other directories. The default Dune mode,
     # `enabled-except-user-rules`, stores nothing a project builds itself, so
     # the job runs in `enabled`. The caches are saved before any test runs,
     # so they hold no test's result, and every test runs every time.
@@ -318,9 +322,6 @@ jobs:
       DUNE_CACHE: enabled
       DUNE_CACHE_ROOT: ${{ github.workspace }}/.dune-cache
       ZANE_CACHE_DIR: ${{ github.workspace }}/.zane-cache
-      # `zig cc` links on Windows (dev/setup/activate.bat), and compiles the
-      # C library it links into its own cache the first time.
-      ZIG_GLOBAL_CACHE_DIR: ${{ github.workspace }}/.zig-cache
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -341,7 +342,7 @@ jobs:
           path: |
             ${{ env.DUNE_CACHE_ROOT }}
             ${{ env.ZANE_CACHE_DIR }}
-            ${{ env.ZIG_GLOBAL_CACHE_DIR }}
+            ~/AppData/Local/zig
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
           restore-keys: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-
 
@@ -361,7 +362,7 @@ jobs:
           path: |
             ${{ env.DUNE_CACHE_ROOT }}
             ${{ env.ZANE_CACHE_DIR }}
-            ${{ env.ZIG_GLOBAL_CACHE_DIR }}
+            ~/AppData/Local/zig
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
 
       # Two tests at a time: with four side by side on the 4-core runner,
