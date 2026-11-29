@@ -308,9 +308,13 @@ jobs:
     defaults:
       run:
         shell: bash
-    # Two caches kept between runs: Dune's shared cache, so what a commit
-    # leaves unchanged is not built again, and zanec's own, which keeps the
-    # runtimes the test programs link. The default Dune mode,
+    # Caches kept between runs: Dune's shared cache, so what a commit leaves
+    # unchanged is not built again, zanec's own, which keeps the runtimes the
+    # test programs link, and Zig's, which keeps the C library `zig cc` links
+    # on Windows (dev/setup/activate.bat). Zig's stays where Zig puts it, on
+    # another drive than the checkout: under the working directory, Zig names
+    # its files by relative paths, and zanec keeps those in the link commands
+    # it reuses from other directories. The default Dune mode,
     # `enabled-except-user-rules`, stores nothing a project builds itself, so
     # the job runs in `enabled`. The caches are saved before any test runs,
     # so they hold no test's result, and every test runs every time.
@@ -338,6 +342,7 @@ jobs:
           path: |
             ${{ env.DUNE_CACHE_ROOT }}
             ${{ env.ZANE_CACHE_DIR }}
+            ~/AppData/Local/zig
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
           restore-keys: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-
 
@@ -357,11 +362,12 @@ jobs:
           path: |
             ${{ env.DUNE_CACHE_ROOT }}
             ${{ env.ZANE_CACHE_DIR }}
+            ~/AppData/Local/zig
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pixi.lock', 'dev/setup/bootstrap-toolchain') }}-${{ github.sha }}
 
-      # Two tests at a time: the 4-core runner ran more side by side so
-      # slowly that `zanec --build --optimize` in tests/objects passed its
-      # 60-second timeout.
+      # Two tests at a time: with four side by side on the 4-core runner,
+      # `zanec --build` in tests/objects ran past its timeout, then 60
+      # seconds, while Zig's cache was not kept.
       - name: Compiler tests
         run: pixi run just test-compiler-part ${{ matrix.part }} 2
 

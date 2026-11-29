@@ -13,8 +13,18 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 STAMP = "v1.0%0123456789abcdef%"
 
 
+# A first build in a fresh environment compiles its runtime, and on Windows
+# Zig's C library, before it links: 45 seconds a build on a GitHub Windows
+# runner, and longer while other tests wait on the same files. The limit
+# stops a build that hangs, not a slow one.
+BUILD_TIMEOUT = 300
+
+
 def run(*args):
-    result = subprocess.run([str(a) for a in args], capture_output=True, text=True, timeout=60)
+    try:
+        result = subprocess.run([str(a) for a in args], capture_output=True, text=True, timeout=BUILD_TIMEOUT)
+    except subprocess.TimeoutExpired as stopped:
+        raise AssertionError(f"{args} ran past {BUILD_TIMEOUT} seconds\n{stopped.stdout or ''}{stopped.stderr or ''}") from stopped
     if result.returncode:
         raise AssertionError(f"{args}\n{result.stdout}{result.stderr}")
     return result.stdout
