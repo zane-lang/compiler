@@ -40,6 +40,9 @@ jobs:
       - name: Build
         run: pixi run dune build bin/zanec/zanec.exe
 
+      - name: Set up the patched Valgrind
+        uses: ./.github/actions/patched-valgrind
+
       - name: Measure and record
         env:
           EVENT_NAME: push

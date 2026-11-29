@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Estimated cycles (tests/perf/run's formula and caches) for each program,
-plain, optimized and tiered (as `zane run` builds it, with tier 1 loaded
-before `main`), with --no-memoize and without it."""
+"""Estimated cycles (tests/perf/run's formula, caches and patched Valgrind)
+for each program, plain, optimized and tiered (as `zane run` builds it, with
+tier 1 loaded before `main`), with --no-memoize and without it."""
 import os, subprocess, sys, json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -10,6 +10,8 @@ ZANEC = sys.argv[1]
 OUT = Path(sys.argv[2])
 DIRS = [Path(d) for d in sys.argv[3:]]
 CACHES = ["--I1=32768,8,64", "--D1=32768,8,64", "--LL=8388608,16,64"]
+VALGRIND = subprocess.run([Path(__file__).resolve().parents[3] / "dev" / "bin" / "patched-valgrind"],
+                          stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
 OUT.mkdir(parents=True, exist_ok=True)
 BUILDS = {"plain": [], "optimized": ["--optimize"], "tiered": ["--tiered"]}
 if os.environ.get("ONLY"): BUILDS = {k: v for k, v in BUILDS.items() if k in os.environ["ONLY"].split(",")}
@@ -42,7 +44,7 @@ def one(job):
     memos = sum(1 for l in nm.splitlines() if l.endswith(".memo.state"))
     args = (d / "arguments").read_text().split()
     prof = OUT / f"{name}.{build}.{memo}.cg"
-    r = subprocess.run(["valgrind", "-q", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes", *CACHES,
+    r = subprocess.run([VALGRIND, "-q", "--tool=callgrind", "--cache-sim=yes", "--branch-sim=yes", *CACHES,
                         f"--callgrind-out-file={prof}", exe, *args], capture_output=True, text=True, env=env)
     if r.returncode:
         return job, {"error": r.stderr[-400:]}

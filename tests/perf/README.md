@@ -14,7 +14,11 @@ request that makes any build of a program slower.
 
 `run` builds each directory here three times, with `--optimize`, without it,
 and tiered with its tier 1 beside it, and runs each build once, with the size in its `arguments` file, under
-Callgrind with the cache and branch simulators on. It holds what each build
+Callgrind with the cache and branch simulators on. The Callgrind is the one
+`dev/bin/patched-valgrind` builds, whose branch predictor keeps each
+branch's state apart, so code that moves leaves the mispredicted branches as
+they were ([`dev/valgrind/README.md`](../../dev/valgrind/README.md)). `run`
+builds it on first use, which takes about two minutes. It holds what each build
 printed to `golden/NAME.out`, which the three share, so a build that breaks a
 program is caught rather than measured. The caches are
 fixed rather than read from the machine, so every machine simulates the same
@@ -82,8 +86,8 @@ where a slowdown is caught:
 
 A build's key hashes what its counts follow from: the executable
 built, and a tiered build's tier-1 library, its `arguments`, what it printed, `run` itself, and Valgrind's
-version and resolved path, which under Nix names the store path it was built
-as. The executable holds the compiler's code and the runtime as clang built
+version and resolved path, whose directory names a hash of the patch and the
+release it was built from. The executable holds the compiler's code and the runtime as clang built
 and linked them, and names the C library it loads by its Nix store path, so
 every input the build scripts use is in it without being listed.
 In the merge queue, on a manual run and in `just test-perf`, a build is
@@ -106,7 +110,7 @@ pixi run just promote-perf           # write golden/ from this build's output
 Valgrind runs on Linux only. To see where a change moved a number, compare
 the columns `run` prints, then build the program as the slower build was
 built, with or without `--optimize`, and run
-`valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --dump-instr=yes`
+`"$(dev/bin/patched-valgrind)" --tool=callgrind --cache-sim=yes --branch-sim=yes --dump-instr=yes`
 on it. A change to a program here changes its row's measurement, so state
 that change in its pull request, label it `perf-accepted` before queueing it if the
 number rises, and promote its output if that changed.
