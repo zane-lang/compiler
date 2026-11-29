@@ -381,8 +381,9 @@ static void flat_state_races(void) {
 	publisher p = { 0, 0 };
 	zane_workers_start(handle, (char *)&p, sizeof p, NULL, race_step, NULL, NULL, NULL, 0, NULL, 1);
 	int64_t reads = 0, torn = 0;
-	for (int64_t until = test_now() + 5000000000; test_now() < until; reads++) {
+	for (int64_t until = test_now() + 5000000000; test_now() < until;) {
 		tally t = *(tally *)zane_workers_state(handle);
+		reads++;
 		if (t.sum != t.applied * (t.applied + 1) / 2) torn++;
 		if (t.applied == RACE_EVENTS) break;
 	}
@@ -407,9 +408,10 @@ static void boxed_state_races(void) {
 	publisher p = { 0, 0 };
 	zane_workers_start(handle, (char *)&p, sizeof p, NULL, race_step, NULL, NULL, NULL, 0, NULL, 1);
 	int64_t reads = 0, torn = 0, count = 0;
-	for (int64_t until = test_now() + 5000000000; test_now() < until; reads++) {
+	for (int64_t until = test_now() + 5000000000; test_now() < until;) {
 		zane_mark *scope = zane_scope_enter(0);
 		zane_list *l = (zane_list *)zane_workers_state(handle);
+		reads++;
 		count = ZL_COUNT(l);
 		for (int64_t i = 0; i < count; i++)
 			if (((int64_t *)ZL_ITEMS(l))[i] != i + 1) torn++;

@@ -48,10 +48,7 @@ let kept st span t (value : Expr.t) use =
    (§6.6), so its step works on a copy it publishes whole and a read never
    waits for it. The pool alone owns a reference-typed element, which no
    read reaches, so its step writes the element in place, with no copy. *)
-let readable st t =
-  match Tty.strip_mode t with
-  | Tty.Intrinsic { namespace = "primitives"; name = "ListRef"; _ } -> false
-  | t -> ( match definition st (underlying st t) with Some (_, reference) -> not reference | None -> true)
+let readable st t = not (reference st (Tty.strip_mode t))
 
 (* A thunk the runtime calls with the address of a frame it fills: a
    function of the program's, named `zane.<kind>.N`, whose body [body] is
