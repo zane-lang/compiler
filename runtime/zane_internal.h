@@ -517,6 +517,29 @@ void zane_handle_jobs_drop(zane_handle_jobs *rs);
 /* snapshot.c */
 void zane_publish(char *at, const char *copy, int64_t size);
 
+/* A value a writer replaced while readers may still follow its blocks,
+   its bytes after the record (zane_epoch_replace). */
+typedef struct zane_replaced {
+	struct zane_replaced *next;
+	const zane_type *type;
+	char value[];
+} zane_replaced;
+
+/* The readers of one place a writer replaces whole, and the values it
+   replaced, by epoch: a reader counts itself in on the side of the epoch
+   it began in, and a replaced value's blocks go back once no reader is
+   left on its side. Only the writer touches `replaced`. */
+typedef struct zane_epochs {
+	uint64_t epoch;
+	int64_t readers[2];
+	zane_replaced *replaced[2];
+} zane_epochs;
+
+int64_t zane_epoch_enter(zane_epochs *g);
+void zane_epoch_leave(zane_epochs *g, int64_t side);
+void zane_epoch_replace(zane_epochs *g, char *at, const char *copy, int64_t size, const zane_type *type);
+void zane_epoch_end(zane_epochs *g);
+
 /* region.c */
 extern size_t zane_system_page;
 void zane_regions_start(void);

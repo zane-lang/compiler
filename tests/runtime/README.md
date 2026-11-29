@@ -151,6 +151,17 @@ worker started with no source wakes when the funnel changes the state; and
 with one thread an ending pool runs its own work. Drains are checked
 throughout.
 
+Its last checks hold reads to never waiting for a writer (§4.4, §6.6). The
+main thread reads, over and over while the writers run, a flat state whose
+sum must match its count, a state that is a list the funnel pushes onto in
+place, which must hold 1 up to its count, and eight elements' strings,
+grown a byte at a time to 1 KiB, which must be all `x`s. Then a funnel and
+a step each stop part-way through a write until the main thread has read
+a hundred times: each read must give the value from before the write, and
+a read that waited would hold the writer to its two-second timeout. With
+the funnel writing the published state in place instead of a copy, both
+state races and the read during the funnel fail.
+
 `waits.c` checks that a waiting call holds back only its caller
 (concurrency.md §3.4). A `register`'s timer (`zane_tick`) waits until its
 deadline and merges missed ticks. With a pool of one thread, a call spawned

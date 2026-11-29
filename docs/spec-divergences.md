@@ -89,29 +89,6 @@ its thread and resumed when what it waits for is ready.
 
 ---
 
-## 12. A read of a pool's state or elements waits for a writer
-
-**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/concurrency.md)
-§4.4: a read of a value another live spawn is mutating "observes a coherent
-snapshot of the value rather than blocking", so "a real-time reader never
-waits on a writer"; §6.2 and §6.6 take a pool's state and each element by
-coherent snapshot.
-
-**Compiler** — the funnel applies an event while it holds the pool's state
-lock, and a step's snapshot and `state` copy the state under the same lock,
-so a reader waits for at most the one event being applied. `elements`
-copies each element while it holds that element's lock, which its step
-holds while it runs, so the read waits for a running step of that element.
-Each copy is coherent, as §6.6 requires. `runtime/workers.c`
-(`zane_run_step`, `zane_workers_state`, `zane_workers_elements`) is the
-decision.
-
-Reconciling means reads validated and retried against the funnel's writes,
-as `zane_snapshot` does for a spawned call's write-back, including the
-bounded walk §4.4 gives a value that owns boxed members.
-
----
-
 ## 15. A `comptime` call is given no local of its verb
 
 **Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/effects.md)
@@ -174,9 +151,10 @@ them from the code, the next eleven when the spec
 adopted rules the compiler had settled first (spec PR
 [#298](https://github.com/zane-lang/spec/pull/298) carried nine of them,
 the spec had already settled the out-of-range entry, and the build's
-arguments turned out to belong to `zane`'s documentation), and the last,
-which was §8, when the compiler followed a reference to every owner it may
-name.
+arguments turned out to belong to `zane`'s documentation), the next, which
+was §8, when the compiler followed a reference to every owner it may name,
+and the last, which was §12, when a worker pool's writers began publishing
+copies, so that its readers stopped waiting for them.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -456,3 +434,18 @@ name.
   ([`design/semantics.md`](design/semantics.md), Spawns). Two parameters name one owner
   only when a caller passes one for both, so the compiler checks such a
   pair where the verb is called.
+
+- **A read of a pool's state or elements waited for a writer.** The spec
+  reads a value another live spawn is mutating as "a coherent snapshot of
+  the value rather than blocking", so "a real-time reader never waits on a
+  writer", and takes a pool's state and each element that way
+  ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/concurrency.md#44-reads-take-a-coherent-snapshot)
+  §4.4, §6.2, §6.6). The compiler's funnel applied an event while it held
+  the pool's state lock, which a step's snapshot and `state` took too, and
+  `elements` took each element's lock, which its step held while it ran.
+  The funnel and each step of a value-typed element now work on a copy and
+  publish it whole, as a spawned call's write-back does, and every read is a
+  `zane_snapshot` retried against that publish. The blocks a replaced value
+  owned go back once no reader can follow them, so §4.4's bounded walk has
+  nothing to guard against ([`design/lowering.md`](design/lowering.md),
+  Worker pools).

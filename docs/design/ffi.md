@@ -1369,7 +1369,8 @@ type:
   that epoch's list and advances the epoch, whose list and counter it
   reuses are then empty; otherwise it leaves the epoch as it is, and a
   later write-back frees the older list. A writer never waits, and ending
-  the object frees both lists.
+  the object frees both lists. A worker pool's state and elements are
+  reclaimed by the same code (`zane_epochs`, `runtime/snapshot.c`).
 
 A shared type that owns a foreign handle, inline or in a block it owns,
 is *serialized* instead (`Lower_foreign.owns_handle`). A copy would share

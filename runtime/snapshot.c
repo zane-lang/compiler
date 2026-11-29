@@ -120,6 +120,73 @@ void zane_publish(char *at, const char *copy, int64_t size) {
 	__atomic_fetch_add(&zane_done, 1, __ATOMIC_RELEASE);
 }
 
+/* ---- Replacing a value under its readers ------------------------------- */
+
+/* A place whose writer works on a copy and replaces the place whole, while
+   readers copy it: a C-held object (held.c) and a worker pool's state and
+   elements (workers.c). A reader counts itself in `readers[epoch % 2]`
+   while it follows the value's blocks. A replacement puts the value it
+   replaces on `replaced[epoch % 2]`; when no reader is counted in the
+   epoch before, which no new reader enters, it first returns what that
+   epoch replaced and then advances the epoch, so the list and the counter
+   it reuses are empty. Otherwise it leaves the epoch as it is, and a later
+   replacement returns the older list. Neither side waits for the other: a
+   reader counts itself again only when the writer advanced the epoch
+   between its read of the epoch and its count. */
+int64_t zane_epoch_enter(zane_epochs *g) {
+	for (;;) {
+		uint64_t e = __atomic_load_n(&g->epoch, __ATOMIC_SEQ_CST);
+		__atomic_fetch_add(&g->readers[e % 2], 1, __ATOMIC_SEQ_CST);
+		if (__atomic_load_n(&g->epoch, __ATOMIC_SEQ_CST) == e) return (int64_t)(e % 2);
+		__atomic_fetch_sub(&g->readers[e % 2], 1, __ATOMIC_SEQ_CST);
+	}
+}
+
+/* The reader is done, and follows no block of the value any more. */
+void zane_epoch_leave(zane_epochs *g, int64_t side) { __atomic_fetch_sub(&g->readers[side], 1, __ATOMIC_RELEASE); }
+
+/* The values on `list` end, in the writer's region. Each foreign handle
+   they hold is also held by their replacements, since a copy shares a
+   handle's C object, so no handle is released. */
+static void zane_replaced_free(zane_replaced **list) {
+	zane_handle_jobs replaced;
+	zane_handle_jobs_begin(&replaced);
+	while (*list) {
+		zane_replaced *r = *list;
+		*list = r->next;
+		zane_end(r->value, r->type);
+		free(r);
+	}
+	zane_handle_jobs_drop(&replaced);
+}
+
+/* The copy at `copy`, `size` bytes of `type`, replaces the value at `at`
+   in one publishing store, which a snapshot taken meanwhile retries. The
+   copy's blocks are already in the writer's region, and the value it
+   replaces is kept until no reader can follow its blocks. A value of a
+   type that owns no block is simply written over. */
+void zane_epoch_replace(zane_epochs *g, char *at, const char *copy, int64_t size, const zane_type *type) {
+	uint64_t e = __atomic_load_n(&g->epoch, __ATOMIC_SEQ_CST);
+	int quiet = __atomic_load_n(&g->readers[(e + 1) % 2], __ATOMIC_SEQ_CST) == 0;
+	if (quiet) zane_replaced_free(&g->replaced[(e + 1) % 2]);
+	if (type) {
+		zane_replaced *r = malloc(sizeof *r + (size_t)size);
+		if (!r) zane_broken("out of memory for a value a reader may follow");
+		r->type = type;
+		memcpy(r->value, at, (size_t)size);
+		r->next = g->replaced[e % 2];
+		g->replaced[e % 2] = r;
+	}
+	zane_publish(at, copy, size);
+	if (quiet) __atomic_store_n(&g->epoch, e + 1, __ATOMIC_SEQ_CST);
+}
+
+/* Every value kept ends, once no reader is left. */
+void zane_epoch_end(zane_epochs *g) {
+	zane_replaced_free(&g->replaced[0]);
+	zane_replaced_free(&g->replaced[1]);
+}
+
 /* A checked drain: what the region's values and retired values own is
    returned, block by block, and by then no block is out in the region,
    since every one has an owner in the scope or has moved out with it. A

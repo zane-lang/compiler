@@ -26,10 +26,22 @@
    like the region a spawned call's subject lives in: no scope, so it outlives
    none, and written only by the step running on it. The shared state lives
    in a second such region, written only by the funnel, and the events
-   waiting for the funnel in a third. Each of the three regions is touched
-   by one thread at a time, under the lock that guards it, and takes its
-   chunks from the context of the thread touching it, which the region's
-   record names while it does (`zane_claim`).
+   waiting for the funnel in a third. Each of the three regions is written
+   by one thread at a time, and takes its chunks from the context of the
+   thread writing it, which the region's record names while it does
+   (`zane_claim`).
+
+   A read of the state or of an element never waits for its writer
+   (concurrency.md §4.4, §6.2, §6.6). The writer works on a copy of its own,
+   an element's `work` or the pool's `state_work`, and publishes it whole
+   when it is done, as a spawned
+   call's write-back does (snapshot.c), so a reader takes the bytes with
+   `zane_snapshot` and retries only while a publish is mid-way. The blocks
+   a published value names are never written again: the next copy is a
+   copy of them. What a value owned before a publish replaced it is kept
+   until no reader can still be following it (`zane_epochs`, snapshot.c),
+   then returned to the region. An element of a reference type is never
+   read (§6.6), so its step works on it where it is.
 
    The thread pool runs the pools' work as jobs: a step to call on an
    element, or a funnel to drain. A pool thread takes a spawned call first,
@@ -94,21 +106,22 @@ struct zane_member {
 	   waiting worker of its pool; both under `zane_ready`. */
 	int64_t heap_at;
 	zane_member *sleeping_next, *sleeping_before;
-	/* Held while its step runs, so a read of the pool's elements takes it
-	   whole (§6.6). */
-	pthread_mutex_t lock;
+	/* The copy its step works on, in its region, when its type is a value
+	   type, which `elements` reads; and its readers. */
+	char *work;
+	zane_epochs grace;
 };
 
 struct zane_workers {
 	zane_pool_job funnel_job;
 	pthread_mutex_t lock;
 	pthread_cond_t done;
-	/* The state, in a region of its own, which the funnel writes under
-	   `state_lock`; every copy of it is taken under the same lock. Its
-	   version counts the events applied. */
-	pthread_mutex_t state_lock;
+	/* The state, in a region of its own, which only the funnel writes: it
+	   applies events to `state_work` and publishes it. Its version counts
+	   the events published. */
 	zane_mark state_mark;
-	char *state;
+	char *state, *state_work;
+	zane_epochs state_grace;
 	int64_t state_size;
 	const zane_type *state_type;
 	uint64_t version;
@@ -116,8 +129,8 @@ struct zane_workers {
 	void *funnel;
 	/* The events published and not yet applied, oldest first, with their
 	   blocks in a region of their own, and whether the funnel's job is
-	   queued or running; all under `queue_lock`. A step publishes while it
-	   holds its element's lock, so the queue has a lock of its own. */
+	   queued or running; all under `queue_lock`. A step publishes while
+	   the funnel runs, so the queue has a lock of its own. */
 	pthread_mutex_t queue_lock;
 	zane_mark queue_mark;
 	zane_event *first, *last;
@@ -220,18 +233,43 @@ static void zane_region_init(zane_mark *m) {
 /* The value at `at`, `size` bytes, is copied whole into a block of region
    `m`, which is claimed: each block the value names gets a copy of its own
    there. */
-static char *zane_copy_into(zane_mark *m, const char *from, int64_t size, const zane_type *type) {
-	zane_claim(m);
+static void zane_copy_in(zane_mark *m, char *at, const zane_type *type) {
+	if (!type) return;
+	zane_work w;
+	zane_work_start(&w);
+	type->copy(at, (char *)m, 0, &w, 0);
+	zane_work_run(&w);
+}
+
+/* A block of region `m` for a value of `size` bytes, which no drain
+   counts: the region's chunks go with it. */
+static char *zane_pool_block(zane_mark *m, int64_t size) {
 	char *at = zane_alloc_held(m, size < 8 ? 8 : size, 16);
 	m->heap.live--;
-	memcpy(at, from, (size_t)size);
-	if (type) {
-		zane_work w;
-		zane_work_start(&w);
-		type->copy(at, (char *)m, 0, &w, 0);
-		zane_work_run(&w);
-	}
 	return at;
+}
+
+static char *zane_copy_into(zane_mark *m, const char *from, int64_t size, const zane_type *type) {
+	zane_claim(m);
+	char *at = zane_pool_block(m, size);
+	memcpy(at, from, (size_t)size);
+	zane_copy_in(m, at, type);
+	return at;
+}
+
+/* ---- Reads that never wait for the writer (§4.4) ------------------------ */
+
+/* A coherent copy of the published value at `at`, `size` bytes, into
+   `out`, its blocks copied into the innermost scope, as a fresh value's
+   are made (§4.4): the bytes are retried against a publish, and the
+   blocks they name stay as they are while the reader is counted in. Its
+   one retry is the snapshot's; nothing it allocates is ever given back,
+   since the copy is made only from bytes the snapshot accepted. */
+static void zane_read_value(zane_epochs *g, char *out, const char *at, int64_t size, const zane_type *type) {
+	int64_t side = zane_epoch_enter(g);
+	zane_snapshot(out, at, size);
+	zane_copy(out, type);
+	zane_epoch_leave(g, side);
 }
 
 /* A region of a pool's is done with: what its value owns is ended, and
@@ -420,9 +458,12 @@ static void zane_consume(zane_member *m, int64_t now) {
 	}
 }
 
+/* An element that left the pool, ended with its region, and every value
+   its publishes replaced. No reader reaches it any more. */
 static void zane_member_end(zane_member *m) {
+	zane_claim(&m->mark);
+	zane_epoch_end(&m->grace);
 	zane_region_end(&m->mark, m->value, m->type);
-	pthread_mutex_destroy(&m->lock);
 	free(m->intervals);
 	free(m);
 }
@@ -431,26 +472,28 @@ static void zane_run_step(zane_member *m) {
 	zane_workers *p = m->job.pool;
 	zane_context *outer = zane_self;
 	zane_context *c = zane_job_enter(p);
-	pthread_mutex_lock(&m->lock);
 	zane_claim(&m->mark);
 	zane_consume(m, zane_monotonic_ns());
-	zane_step_frame frame = { m->step, m->test, m->publish, m->value, NULL, 0 };
+	/* A value-typed element's step works on a copy, which it publishes
+	   when it returns, so a read of the elements never waits for it
+	   (§6.6). */
+	if (m->work) {
+		memcpy(m->work, m->value, (size_t)m->size);
+		zane_copy_in(&m->mark, m->work, m->type);
+	}
+	zane_step_frame frame = { m->step, m->test, m->publish, m->work ? m->work : m->value, NULL, 0 };
 	char *snapshot = NULL;
 	if (p->state) {
 		/* A state of no bytes, a `Unit`, has nothing to read, but the
-		   version the call saw is still recorded. */
-		int reads = p->state_size || p->state_type;
-		if (reads) {
+		   version the call saw is still recorded. The version is read
+		   first, so the snapshot is at least as new as it, and a publish
+		   between the two only calls the step once more. */
+		m->seen = __atomic_load_n(&p->version, __ATOMIC_ACQUIRE);
+		if (p->state_size || p->state_type) {
 			snapshot = malloc((size_t)(p->state_size < 8 ? 8 : p->state_size));
 			if (!snapshot) zane_broken("out of memory for a state snapshot");
+			zane_read_value(&p->state_grace, snapshot, p->state, p->state_size, p->state_type);
 		}
-		pthread_mutex_lock(&p->state_lock);
-		if (reads) {
-			memcpy(snapshot, p->state, (size_t)p->state_size);
-			zane_copy(snapshot, p->state_type);
-		}
-		m->seen = __atomic_load_n(&p->version, __ATOMIC_ACQUIRE);
-		pthread_mutex_unlock(&p->state_lock);
 		frame.state = snapshot;
 	}
 	m->thunk((char *)&frame);
@@ -458,7 +501,12 @@ static void zane_run_step(zane_member *m) {
 		zane_end(snapshot, p->state_type);
 		free(snapshot);
 	}
-	pthread_mutex_unlock(&m->lock);
+	/* Published even when the element leaves, so its region ends the
+	   value its last step left. */
+	if (m->work) {
+		zane_claim(&m->mark);
+		zane_epoch_replace(&m->grace, m->value, m->work, m->size, m->type);
+	}
 	if (!frame.result) {
 		/* The element leaves the list first, so no read of the elements
 		   reaches it once it is ended; the pool counts it out last, so
@@ -509,7 +557,7 @@ static void zane_run_funnel(zane_workers *p) {
 	for (;;) {
 		pthread_mutex_lock(&p->lock);
 		pthread_mutex_lock(&p->queue_lock);
-		zane_event *e = p->first;
+		zane_event *e = p->first, *last = p->last;
 		if (!e) {
 			__atomic_store_n(&p->funnel_busy, 0, __ATOMIC_RELEASE);
 			pthread_mutex_unlock(&p->queue_lock);
@@ -519,21 +567,38 @@ static void zane_run_funnel(zane_workers *p) {
 		}
 		pthread_mutex_unlock(&p->queue_lock);
 		pthread_mutex_unlock(&p->lock);
-		pthread_mutex_lock(&p->state_lock);
+		/* The events queued now are applied in turn to a copy of the
+		   state, which is then published once, so a reader never waits
+		   for the funnel (§6.6) and the copy is made once for all of
+		   them. Events published meanwhile wait for the next round. */
 		zane_claim(&p->state_mark);
-		zane_funnel_frame frame = { p->funnel, p->state, (char *)(e + 1) };
-		p->funnel_thunk((char *)&frame);
-		__atomic_add_fetch(&p->version, 1, __ATOMIC_RELEASE);
-		pthread_mutex_unlock(&p->state_lock);
-		/* The event leaves the queue only once it is applied, so the pool
-		   is not seen finished while it is being applied. */
+		memcpy(p->state_work, p->state, (size_t)p->state_size);
+		zane_copy_in(&p->state_mark, p->state_work, p->state_type);
+		int64_t applied = 0;
+		for (zane_event *at = e;;) {
+			zane_funnel_frame frame = { p->funnel, p->state_work, (char *)(at + 1) };
+			p->funnel_thunk((char *)&frame);
+			applied++;
+			if (at == last) break;
+			pthread_mutex_lock(&p->queue_lock);
+			at = at->next;
+			pthread_mutex_unlock(&p->queue_lock);
+		}
+		zane_claim(&p->state_mark);
+		zane_epoch_replace(&p->state_grace, p->state, p->state_work, p->state_size, p->state_type);
+		__atomic_add_fetch(&p->version, (uint64_t)applied, __ATOMIC_RELEASE);
+		/* The events leave the queue only once they are applied, so the
+		   pool is not seen finished while they are being applied. */
 		pthread_mutex_lock(&p->queue_lock);
-		p->first = e->next;
-		if (!e->next) p->last = NULL;
 		zane_claim(&p->queue_mark);
-		zane_end((char *)(e + 1), p->event_type);
+		for (int64_t i = 0; i < applied; i++) {
+			zane_event *done = p->first;
+			p->first = done->next;
+			if (!done->next) p->last = NULL;
+			zane_end((char *)(done + 1), p->event_type);
+			free(done);
+		}
 		pthread_mutex_unlock(&p->queue_lock);
-		free(e);
 		pthread_mutex_lock(&zane_ready);
 		int woke = p->sleeping != NULL;
 		while (p->sleeping) zane_wake(p->sleeping);
@@ -582,13 +647,13 @@ void *zane_workers_new(int64_t stateful, char *state, int64_t state_size, const 
 	p->funnel_job.pool = p;
 	p->funnel_job.kind = ZANE_FUNNEL_JOB;
 	pthread_mutex_init(&p->lock, NULL);
-	pthread_mutex_init(&p->state_lock, NULL);
 	pthread_mutex_init(&p->queue_lock, NULL);
 	pthread_cond_init(&p->done, NULL);
 	zane_region_init(&p->state_mark);
 	zane_region_init(&p->queue_mark);
 	if (stateful) {
 		p->state = zane_copy_into(&p->state_mark, state, state_size, state_type);
+		p->state_work = zane_pool_block(&p->state_mark, state_size);
 		p->state_size = state_size;
 		p->state_type = state_type;
 	}
@@ -612,19 +677,21 @@ static zane_workers *zane_workers_at(const char *handle) {
    which the call owns and moves into a region of its own, and the step
    that runs on it through `thunk`. With `has_sources`, `sources` is the
    list of event sources, each an interval of nanoseconds; without, it is
-   not read. Its first call comes right after this one returns. */
+   not read. A `readable` element is of a value type, which `elements` may
+   read while its step runs. Its first call comes right after this one
+   returns. */
 void zane_workers_start(char *handle, char *element, int64_t size, const zane_type *type, void (*thunk)(char *),
-                        void *step, void *test, void *publish, int64_t has_sources, const zane_list *sources) {
+                        void *step, void *test, void *publish, int64_t has_sources, const zane_list *sources,
+                        int64_t readable) {
 	zane_workers *p = zane_workers_at(handle);
 	zane_member *m = calloc(1, sizeof *m);
 	if (!m) zane_broken("out of memory for a worker");
 	m->job.pool = p;
 	m->job.kind = ZANE_STEP_JOB;
 	m->heap_at = -1;
-	pthread_mutex_init(&m->lock, NULL);
 	zane_region_init(&m->mark);
-	m->value = zane_alloc_held(&m->mark, size < 8 ? 8 : size, 16);
-	m->mark.heap.live--;
+	m->value = zane_pool_block(&m->mark, size);
+	if (readable) m->work = zane_pool_block(&m->mark, size);
 	memcpy(m->value, element, (size_t)size);
 	zane_move(m->value, type, &m->mark, 0);
 	m->size = size;
@@ -708,7 +775,8 @@ void zane_workers_publish(char *event, int64_t size, int64_t id) {
 
 /* A snapshot of the state (§6.6): its bytes in a buffer of this thread's,
    which the caller reads before it calls here again, and its blocks
-   copied into the innermost scope, as a fresh value's are made. */
+   copied into the innermost scope, as a fresh value's are made. It never
+   waits for the funnel. */
 static _Thread_local char *zane_state_buffer;
 static _Thread_local int64_t zane_state_room;
 
@@ -729,27 +797,23 @@ char *zane_workers_state(char *handle) {
 		zane_state_room = size;
 	}
 	if (!p->state) return zane_state_buffer;
-	pthread_mutex_lock(&p->state_lock);
-	memcpy(zane_state_buffer, p->state, (size_t)p->state_size);
-	zane_copy(zane_state_buffer, p->state_type);
-	pthread_mutex_unlock(&p->state_lock);
+	zane_read_value(&p->state_grace, zane_state_buffer, p->state, p->state_size, p->state_type);
 	return zane_state_buffer;
 }
 
 /* A list of a snapshot of each element (§6.6), in the order they started,
-   each taken whole between two calls of its step. */
+   each as its step last published it, and taken without waiting for a
+   step. The pool's lock keeps the list of elements still; no step holds
+   it while it runs. */
 void zane_workers_elements(zane_list *out, char *handle, int64_t stride, const zane_type *type) {
 	zane_workers *p = zane_workers_at(handle);
 	zane_list_new(out);
 	pthread_mutex_lock(&p->lock);
 	for (zane_member *m = p->members; m; m = m->after) {
-		pthread_mutex_lock(&m->lock);
 		char *slot = zane_list_push(out, stride);
 		int64_t n = m->size < stride ? m->size : stride;
-		memcpy(slot, m->value, (size_t)n);
 		memset(slot + n, 0, (size_t)(stride - n));
-		zane_copy(slot, type);
-		pthread_mutex_unlock(&m->lock);
+		zane_read_value(&m->grace, slot, m->value, n, type);
 	}
 	pthread_mutex_unlock(&p->lock);
 }
@@ -776,10 +840,11 @@ void zane_workers_free(void *const *args, void *result) {
 		pthread_mutex_lock(&p->lock);
 	}
 	pthread_mutex_unlock(&p->lock);
+	zane_claim(&p->state_mark);
+	zane_epoch_end(&p->state_grace);
 	zane_region_end(&p->state_mark, p->state, p->state_type);
 	zane_region_end(&p->queue_mark, NULL, NULL);
 	pthread_mutex_destroy(&p->lock);
-	pthread_mutex_destroy(&p->state_lock);
 	pthread_mutex_destroy(&p->queue_lock);
 	pthread_cond_destroy(&p->done);
 	free(p);
