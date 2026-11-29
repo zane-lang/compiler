@@ -393,7 +393,7 @@ arguments turned out to belong to `zane`'s documentation.
   arguments made at run time; the compiler refused a write only when its
   run made one, arguments included, so it accepted a write on a branch the
   run did not take. Spec
-  [`effects.md`](https://github.com/zane-lang/spec/blob/a6eca6b/spec/effects.md#56-explicit-compile-time-evaluation)
+  [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md#56-explicit-compile-time-evaluation)
   §5.6 now refuses a write anywhere in a marked expression, its arguments
   and handler included, and the compiler finds every write the expression
   can reach before it runs it ([`design/comptime.md`](design/comptime.md)

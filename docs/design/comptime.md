@@ -2,7 +2,7 @@
 
 > **Status: built.** This page describes how the compiler implements a call
 > marked `comptime`
-> ([`effects.md`](https://github.com/zane-lang/spec/blob/a6eca6b/spec/effects.md)
+> ([`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md)
 > §5.6, [`syntax.md`](https://github.com/zane-lang/spec/blob/88cc67f/spec/syntax.md)
 > §4.10). Each decision is numbered (**K1**…). Where the compiler accepts less
 > than the spec, [`spec-divergences.md`](../spec-divergences.md) §15 and §16
