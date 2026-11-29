@@ -1225,7 +1225,7 @@ An exported lambda has root-package rights in every build (`packages.md`
 reach `@program$` and declare foreign variables
 (`Foreign_decls.global ~root`). A name that resolves to an exported
 lambda in a package that is not the root is an error where it is
-resolved (`Check.constant_ref`), so a library calls none, its own
+resolved (`Name_values.constant_ref`), so a library calls none, its own
 included, and passes none on as a function value.
 
 **F21. A plugin package builds into a dynamic library.** A root without

@@ -330,6 +330,14 @@ File "fixtures/typing/reject/bad/conventions.zn", line 75, characters 21-25:
 75 |             outer = e.at;
    |                     ^^^^
 Error: this stores a reference to `inner`, whose block ends before `outer`'s does
+File "fixtures/typing/reject/bad/conventions.zn", line 96, characters 21-25:
+96 |             outer = e.at;
+   |                     ^^^^
+Error: this stores a reference to `inner`, whose block ends before `outer`'s does
+File "fixtures/typing/reject/bad/conventions.zn", line 107, characters 17-21:
+107 |         outer = e.at;
+    |                 ^^^^
+Error: this stores a reference to `mine`, whose block ends before `outer`'s does
 File "fixtures/typing/reject/bad/exits.zn", line 6, characters 5-17:
 6 |     guard(ready);
   |     ^^^^^^^^^^^^

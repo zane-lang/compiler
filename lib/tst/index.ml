@@ -185,7 +185,7 @@ let build env (uses : Uses.t) : t =
       | Some (tid, _) -> (tid, [])
       | None -> ({ Ty.package = ""; name = "" }, [])
     in
-    (* An enum map is found where Check.map_read finds it: in the enum's
+    (* An enum map is found where Members.map_read finds it: in the enum's
        home package, then in the current package. *)
     let maps =
       Names.fold_decls
@@ -202,7 +202,7 @@ let build env (uses : Uses.t) : t =
     in
     let home = Verb_signatures.home t in
     let subject_fits s = subject_fits s t in
-    (* Check.method_call reaches a method of the subject's home package or
+    (* Method_calls.method_call reaches a method of the subject's home package or
        of the current package, and Context.accessible_sig hides another
        package's private method. *)
     let reachable (s : S.t) =
@@ -217,7 +217,7 @@ let build env (uses : Uses.t) : t =
       Verbs.fold_methods (fun name (s : S.t) acc -> if reachable s && subject_fits s then add name s acc else acc) env.verbs []
     in
     (* A method of any subject that the file imports, under the file's
-       spelling of it, as Check.any_subject finds it: among the methods of
+       spelling of it, as Method_calls.any_subject finds it: among the methods of
        the importing package, which another package sees only when public. *)
     let imported =
       match List.find_opt (fun (f : file) -> String.equal f.path path) (files ()) with

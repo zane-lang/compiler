@@ -504,7 +504,7 @@ let methods =
    overloads, with state or without and with event sources or without,
    each spelled apart so that the checker finds the whole signature again
    once it has resolved a call without the parameters it supplies itself
-   (Check.pool_start). As a worker's does, the step returns any `R`, and
+   (Supplied.pool_view). As a worker's does, the step returns any `R`, and
    the checker supplies `test`, its conversion to `@primitives$Bool`. A
    stateful step's publish function returns any `P`, and the checker
    supplies `publish`, the function value itself, which calls

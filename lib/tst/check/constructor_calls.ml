@@ -1,0 +1,333 @@
+(* Pass 5: constructor calls -- positional, with fields, and the case forms
+   of a variant (adt.md §3.2). *)
+
+open Env
+module N = Sst.Nodes
+module T = Nodes
+module S = Signature
+
+open Context
+open Instances
+open Overloads
+open Supplied
+open Walk
+open Arguments
+open Handlers
+open Method_calls
+
+(* How a constructor call names the type it builds, for a message: the
+   type, and the member when the call names one. *)
+let constructor_named built member =
+  quote
+    ((match built with Ty.Named (tid, _) -> tid.Ty.name | t -> Ty.to_string t)
+    ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member)
+
+(* The constructors of [built] named [member] that this call can reach, if
+   accessible: declared in the home of the type or in this package, or
+   implicit. An implicit constructor is declared in the home of one of its
+   two types (types.md §4.5), so an explicit call reaches an implicit
+   constructor in the source type's home the same way a coercion site
+   reaches it (§4.1). *)
+let constructor_candidates env ctx built member =
+  let homes = List.filter_map Verb_signatures.home [ built ] @ [ S.Package ctx.package ] in
+  let named_member (s : S.t) =
+    match s.kind with S.Constructor c -> c.member = member | _ -> false
+  in
+  match Verb_signatures.type_key built with
+  | None -> []
+  | Some key ->
+      Verbs.constructors env.verbs key |> List.rev
+      |> List.filter (fun (s : S.t) ->
+          named_member s && (List.mem s.home homes || S.is_implicit s) && accessible_sig ctx s)
+
+let is_positional_constructor (s : S.t) =
+  match s.kind with S.Constructor { fields; _ } -> not fields | _ -> false
+
+(* adt.md §3.2: naming a case and supplying its single payload, which is a
+   coercion site. A case form is not a constructor verb, so no verb is
+   named. *)
+let case_form env ctx span tid payload built open_ case (args : N.Constructor_args.t) =
+  match args.N.Constructor_args.node with
+  | N.Constructor_args.Positional [ a ] -> (
+      let actual = actual_of env ctx a in
+      if Ty.contains_failure actual.aty then invalid span
+      else
+        let s =
+          {
+            S.owner = S.Intrinsic "<case>";
+            name = tid.Ty.name ^ "." ^ case;
+            home = S.Package tid.Ty.package;
+            kind = S.Function;
+            generics = open_;
+            params = [ { S.name = case; ty = payload; binds = None; has_default = false } ];
+            ret = built;
+            abort = None;
+            is_mut = false;
+          }
+        in
+        match
+          report_resolution env ~veiled:(any_veiled [ actual ]) ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
+            (resolve env [ s ] (positional [ actual ])) [ s ]
+        with
+        | None -> invalid span
+        | Some o -> (
+            match o.converted with
+            | [ Some (T.Arg.Value v) ] -> mk (T.Expr.Case { case; payload = v }) (Ty.subst o.subst built) span
+            | _ -> invalid span))
+  | N.Constructor_args.Positional ps ->
+      List.iter (fun a -> ignore (actual_of env ctx a)) ps;
+      error env span
+        (Printf.sprintf "a case carries exactly one payload, so `%s.%s(...)` takes one argument"
+           tid.Ty.name case);
+      invalid span
+  | N.Constructor_args.Fields fs ->
+      List.iter (fun (f : N.Field_arg.t) -> ignore (expr env ctx f.N.Field_arg.value)) fs;
+      error env span
+        (Printf.sprintf "a case is built from one positional payload, `%s.%s(value)`" tid.Ty.name case);
+      invalid span
+
+(* operators.md §2.2: the candidates are the operand types' home packages'
+   operators, and no operator an import brings. Operands evaluate in written
+   order and are passed in the order the desugaring gives (§2.3), each as
+   written, with no implicit constructor inserted (§2.7). *)
+
+(* `Type{ a = x; b = y; }` against the field constructors: each entry fills
+   the slot of the same name and is a coercion site; an entry left out must
+   have a default (types.md §3.3). *)
+let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list) =
+  let seen = Hashtbl.create 8 in
+  let entries =
+    List.map
+      (fun (f : N.Field_arg.t) ->
+        let name = f.N.Field_arg.name.N.Name.text in
+        if Hashtbl.mem seen name then
+          error env f.N.Field_arg.name.N.Name.span (Printf.sprintf "the field %s is given twice" (quote name))
+        else Hashtbl.add seen name ();
+        let v = expr env ctx f.N.Field_arg.value in
+        (name, f, { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span; subject = false }))
+      fs
+  in
+  let field_cands =
+    List.filter (fun (s : S.t) -> match s.kind with S.Constructor { fields; _ } -> fields | _ -> false) cands
+  in
+  let slots_for (s : S.t) =
+    let names = List.map (fun (p : S.param) -> p.name) s.params in
+    if List.exists (fun (n, _, _) -> not (List.mem n names)) entries then None
+    else
+      Some
+        (List.map
+           (fun (p : S.param) ->
+             List.find_map (fun (n, _, a) -> if String.equal n p.name then Some a else None) entries)
+           s.params)
+  in
+  let veiled = List.exists (fun (_, _, a) -> Ty.contains_error a.aty) entries in
+  if List.exists (fun (_, _, a) -> Ty.contains_failure a.aty) entries then invalid span
+  else if field_cands = [] then begin
+    error env span (Printf.sprintf "%s has no field constructor" what);
+    invalid span
+  end
+  else
+    let args =
+      "{" ^ String.concat "; " (List.map (fun (n, _, a) -> n ^ " = " ^ Ty.to_string a.aty) entries) ^ "}"
+    in
+    match report_resolution env ~veiled ~span ~what ~args (resolve env field_cands slots_for) field_cands with
+    | None -> invalid span
+    | Some o ->
+        Option.iter (fun at -> record_callee env at o.sig_) at;
+        (* A label names the field of the constructor the call resolved to when
+           that constructor declares its fields, and the struct's field
+           otherwise. *)
+        let declared =
+          match o.sig_.S.owner with
+          | S.Declared id -> (
+              match (Names.decl env.names id).kind with
+              | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields _; _ }; _ }; _ } -> Some id
+              | _ -> None
+              | exception Not_found -> None)
+          | S.Intrinsic _ -> None
+        in
+        (match (declared, definition env (Ty.subst o.subst o.sig_.ret)) with
+        | Some id, _ ->
+            List.iter (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Label (id, name))) entries
+        | None, Some (tid, Struct _) ->
+            List.iter
+              (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
+              entries
+        | _ -> ());
+        request env ~args:o.converted o.sig_ o.subst span;
+        let converted = List.combine o.sig_.params o.converted in
+        let fields =
+          List.filter_map
+            (fun (name, (f : N.Field_arg.t), _) ->
+              let rec find i = function
+                | [] -> None
+                | ((p : S.param), Some (T.Arg.Value v)) :: _ when String.equal p.name name ->
+                    Some { T.Field_value.name; slot = i; value = v; span = f.N.Field_arg.span }
+                | _ :: rest -> find (i + 1) rest
+              in
+              find 0 converted)
+            entries
+        in
+        mk
+          (T.Expr.Construct_fields { ctor = verb_ref o.sig_ o.subst; fields; handler = None })
+          (Ty.subst o.subst o.sig_.ret) span
+
+(* A type name that fixes every argument of its type, such as an alias of
+   `Pick<Int>`, builds that type: a generic constructor that infers other
+   arguments from the call builds another, and the checker reports it. *)
+let names_what_it_builds env span built open_ (made : T.Expr.t) =
+  let result = Ty.strip_mode made.T.Expr.ty in
+  if open_ = [] && Ty.free_params built = [] && (not (Ty.contains_error result))
+     && not (Ty.equal result (Ty.strip_mode built))
+  then begin
+    error env span
+      (Printf.sprintf "this name builds %s, and the constructor these arguments reach builds %s"
+         (quote (Ty.to_string built)) (quote (Ty.to_string result)));
+    invalid span
+  end
+  else made
+
+(* `Type(x, y)` against the positional constructors among [cands]. *)
+let positional_constructor_call env ctx ?at span what cands ps =
+  let actuals = List.map (actual_of env ctx) ps in
+  if any_failed actuals then invalid span
+  else
+    let positional_cands = List.filter is_positional_constructor cands in
+    (* `ArrayRef.fill`'s last parameter, `index`, is the checker's, so it is
+       resolved without it (Supplied.fill_index). *)
+    let written (s : S.t) =
+      if Intrinsics.is_fill s then
+        { s with S.params = List.filteri (fun i _ -> i < List.length s.S.params - 1) s.S.params }
+      else s
+    in
+    match
+      report_resolution env ~veiled:(any_veiled actuals)
+        ~literal:(literal_drives_inference cands actuals)
+        ~span ~what ~args:(describe_args actuals)
+        (resolve env (List.map written positional_cands) (positional actuals))
+        cands
+    with
+    | None -> invalid span
+    | Some o ->
+        let o =
+          if Intrinsics.is_fill o.sig_ then
+            let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) positional_cands in
+            let make = List.nth o.sig_.S.params (List.length o.sig_.S.params - 1) in
+            let index =
+              match Ty.subst o.subst make.S.ty with Ty.Verb { Ty.params = [ i ]; _ } -> i | _ -> Ty.Error
+            in
+            { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value (fill_index env span index)) ] }
+          else o
+        in
+        Option.iter (fun at -> record_callee env at o.sig_) at;
+        request env ~args:o.converted o.sig_ o.subst span;
+        let ret = Ty.subst o.subst o.sig_.ret in
+        mk
+          (T.Expr.Construct
+             {
+               ctor = verb_ref o.sig_ o.subst;
+               args = List.filter_map Fun.id o.converted;
+               handler = None;
+             })
+          ret span
+
+let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constructor_args.t) handle =
+  let sc = type_scope ctx in
+  let member = Option.map (fun (m : N.Name.t) -> m.N.Name.text) name.N.Constructor_name.member in
+  let head = Type_decls.resolve_head env sc name.N.Constructor_name.type_ in
+  let no_handler () =
+    match handle with
+    | Some (h : N.Abort_handle.t) ->
+        error env h.N.Abort_handle.span "a constructor cannot abort, so it takes no handler";
+        skip_handler env ctx handle
+    | None -> ()
+  in
+  let type_args () =
+    match args.N.Constructor_args.node with
+    | N.Constructor_args.Positional ps -> List.iter (fun a -> ignore (actual_of env ctx a)) ps
+    | N.Constructor_args.Fields fs -> List.iter (fun (f : N.Field_arg.t) -> ignore (expr env ctx f.N.Field_arg.value)) fs
+  in
+  (* The type that the constructor name builds, before any arguments: a
+     generic type is named bare, and its arguments are inferred (generics.md
+     §5.1). *)
+  let target : [ `Type of Ty.t * Ty.param list | `Veiled of Ty.t | `None ] =
+    match head with
+    | Type_decls.Unknown -> `None
+    | Type_decls.Declared d -> (
+        match Types.type_info env.types d.id with
+        | Some info -> `Type (Ty.Named (info.tid, List.map Type_decls.param_arg info.params), info.params)
+        | None -> (
+            match Types.alias_info env.types d.id with
+            | Some a when a.alias_params = [] -> `Type (Type_decls.alias_target env a, [])
+            | Some _ ->
+                error env span "a generic alias cannot name a constructor; name the type it stands for";
+                `None
+            | None -> `None))
+    | Type_decls.Intrinsic_type info ->
+        let params = List.map (fun k -> Env.fresh_param env ~name:"_" ~kind:k) info.params in
+        `Type (Ty.Intrinsic { namespace = info.namespace; name = info.name; args = List.map Type_decls.param_arg params }, params)
+    (* A type parameter bound to a type holding the error type builds either
+       a type whose error was already reported, or, in a body that nothing
+       instantiates (which Program checks with its type parameters bound to
+       the error type), a type not yet known. Neither case is reported
+       again. *)
+    | Type_decls.Bound (Ty.Type (Ty.Veiled _ as t)) -> `Veiled t
+    | Type_decls.Bound (Ty.Type t) when Ty.contains_error t -> `None
+    | Type_decls.Bound (Ty.Type t) -> `Type (t, [])
+    | Type_decls.Bound (Ty.Number _) ->
+        error env span "a number parameter has no constructor";
+        `None
+    | Type_decls.Concept_type c ->
+        error env span (Printf.sprintf "%s is a concept type, which has no constructor" (quote ("@concepts$" ^ c)));
+        `None
+  in
+  match target with
+  | `None ->
+      type_args ();
+      skip_handler env ctx handle;
+      invalid span
+  (* `T(...)` and `T.name(...)` on a type parameter resolve per instance,
+     against the constructors of the type that fills it (generics.md §3.8,
+     §5): where the body is declared, the value they build is veiled. *)
+  | `Veiled t ->
+      type_args ();
+      no_handler ();
+      mk T.Expr.Invalid t span
+  | `Type (built, open_) -> (
+      match (definition env built, member) with
+      | Some (tid, Variant cases), Some m when List.mem_assoc m cases ->
+          Option.iter (fun (n : N.Name.t) -> Uses.add env.uses n.N.Name.span (Uses.Field (tid, m))) name.N.Constructor_name.member;
+          no_handler ();
+          case_form env ctx span tid (List.assoc m cases) built open_ m args
+      | Some (tid, Enum members), Some m when List.mem m members ->
+          type_args ();
+          no_handler ();
+          error env span
+            (Printf.sprintf "%s is a member of the enum %s and carries no payload; it is written `%s.%s`"
+               (quote m) (quote tid.Ty.name) tid.Ty.name m);
+          invalid span
+      | _ -> (
+          let what = constructor_named built member in
+          let cands = constructor_candidates env ctx built member in
+          no_handler ();
+          if cands = [] then begin
+            type_args ();
+            error env span
+              (Printf.sprintf "%s has no constructor%s%s" (quote (Ty.to_string built))
+                 (match member with Some m -> " named " ^ quote m | None -> "")
+                 (match definition env built with
+                 | Some (tid, Variant _) when member = None ->
+                     Printf.sprintf "; a variant is also built by naming a case, as `%s.case(payload)`"
+                       tid.Ty.name
+                 | _ -> ""));
+            invalid span
+          end
+          else
+            let at = Option.map (fun (n : N.Name.t) -> n.N.Name.span) name.N.Constructor_name.member in
+            let made =
+              match args.N.Constructor_args.node with
+              | N.Constructor_args.Positional ps ->
+                  positional_constructor_call env ctx ?at span what cands ps
+              | N.Constructor_args.Fields fs -> field_constructor_call env ctx ?at span what cands fs
+            in
+            names_what_it_builds env span built open_ made))

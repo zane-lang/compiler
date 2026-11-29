@@ -24,7 +24,7 @@ notes String = comptime readNotes(files, "notes.txt");
 
 ## 1. What is checked
 
-**K1. The checker decides what the tree shows.** `Check.comptime` types the
+**K1. The checker decides what the tree shows.** `Calls.comptime` types the
 marked call as an ordinary call and `Comptime_check`
 (`lib/tst/check/comptime_check.ml`) holds it to these rules:
 

@@ -3,7 +3,7 @@
 
    Entry-point rights (§8.4) are given where a body is checked
    ([Program.package_context]), and the rule that only root-package code
-   names an exported lambda where [Check] resolves an identifier
+   names an exported lambda where [Name_values] resolves an identifier
    ([check_name]). *)
 
 open Env

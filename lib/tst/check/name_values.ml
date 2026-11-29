@@ -1,0 +1,104 @@
+(* Pass 5: an identifier read as a value -- a local, a constant, an exported
+   lambda or a function named without a call. *)
+
+open Env
+module N = Sst.Nodes
+module T = Nodes
+module S = Signature
+
+open Context
+open Verb_context
+
+let constant_ref env ctx (d : decl) span =
+  Exports.check_name env ~package:ctx.package d span;
+  let ty = Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id) in
+  mk (T.Expr.Var (T.Name_ref.Global { decl = d.id; name = decl_name d })) ty span
+
+let call_only env span name =
+  error env span
+    (Printf.sprintf
+       "%s is a function, and a function has no value form: call it, or hold a \
+        function value in a lambda-variable (functions.md §7.1)"
+       (quote name));
+  invalid span
+
+(* The placeholder a completion wrote, met as a bare identifier: the
+   declarations in scope there. *)
+let probe_name env ctx (id : N.Name.t) =
+  if Uses.is_placeholder env.uses id.N.Name.text then
+    Uses.probe env.uses id.N.Name.span
+      (Uses.Name_in { locals = locals_in_scope ctx; package = ctx.package; path = ctx.file.path })
+
+let name_value env ctx (n : N.Name_expr.t) =
+  let span = n.N.Name_expr.span in
+  match n.N.Name_expr.node with
+  | N.Name_expr.Ident id -> (
+      let text = id.N.Name.text in
+      probe_name env ctx id;
+      match find_local ctx text with
+      | Some b ->
+          Uses.local env.uses ~span:id.N.Name.span b.local;
+          mk (T.Expr.Var (T.Name_ref.Local b.local)) b.local.T.Local.ty span
+      | None -> (
+          match List.assoc_opt text ctx.params with
+          | Some (Ty.Number value) ->
+              (match (List.assoc_opt text ctx.generics, value) with
+              | Some p, _ | None, Ty.Number_param p -> Uses.param env.uses id.N.Name.span p
+              | None, Ty.Known _ -> ());
+              mk (T.Expr.Var (T.Name_ref.Number_param { name = text; value })) (Ty.Concept Ty.Integer_lit) span
+          | Some (Ty.Type t) ->
+              (match (List.assoc_opt text ctx.generics, t) with
+              | Some p, _ | None, Ty.Param p -> Uses.param env.uses id.N.Name.span p
+              | None, _ -> ());
+              mk (T.Expr.Type_arg t) (Ty.Concept Ty.Type_value) span
+          | None -> (
+              match lookup_values env ctx.file text with
+              | d :: _ when not (is_function d) ->
+                  Uses.add env.uses id.N.Name.span (Uses.Decl d.id);
+                  constant_ref env ctx d span
+              | _ :: _ -> call_only env span text
+              | [] ->
+                  error env span
+                    (Printf.sprintf "no name %s is in scope%s" (quote text)
+                       (missing_import_hint env ctx.file text ~members:(package_values env)));
+                  invalid span)))
+  | N.Name_expr.Qualified { package = q; ident } -> (
+      match qualified env ctx.file q.N.Name.text ident.N.Name.text ~members:(package_values env) with
+      | Error message ->
+          error env q.N.Name.span message;
+          invalid span
+      | Ok (pkg, found, reachable) -> (
+          Uses.add env.uses q.N.Name.span (Uses.Package pkg);
+          match reachable with
+          | d :: _ when not (is_function d) ->
+              Uses.add env.uses ident.N.Name.span (Uses.Decl d.id);
+              constant_ref env ctx d span
+          | _ :: _ -> call_only env span (pkg ^ "$" ^ ident.N.Name.text)
+          | [] ->
+              error env span
+                (if found <> [] then
+                   Printf.sprintf "%s is private to the package %s" (quote ident.N.Name.text) (quote pkg)
+                 else Printf.sprintf "the package %s has no member %s" (quote pkg) (quote ident.N.Name.text));
+              invalid span))
+  | N.Name_expr.Intrinsic { package = ns; ident } -> (
+      let ns = ns.N.Name.text and text = ident.N.Name.text in
+      let spelling = "@" ^ ns ^ "$" ^ text in
+      if ns = "program" && not ctx.is_root then begin
+        error env span
+          (Printf.sprintf
+             "only the root package reaches `@program$`; %s receives the console and \
+              runtime from it as an argument"
+             (quote ctx.package));
+        invalid span
+      end
+      else
+        match Intrinsics.find_value ns text with
+        | Some ty ->
+            Uses.add env.uses span (Uses.Intrinsic spelling);
+            mk (T.Expr.Var (T.Name_ref.Intrinsic spelling)) ty span
+        | None ->
+            if Intrinsics.find_functions ns text <> [] then
+              error env span
+                (Printf.sprintf "%s is an intrinsic operation, and has no value form" (quote spelling))
+            else error env span (Printf.sprintf "no intrinsic named %s" (quote spelling));
+            invalid span)

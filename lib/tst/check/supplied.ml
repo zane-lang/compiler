@@ -1,7 +1,7 @@
 (* The arguments the checker supplies to a call, which a program never
    writes: the conversion lambdas a worker's `test`, a pool's `start` and
    `ArrayRef.fill`'s `index` take, and a stateful pool's publish function
-   (concurrency.md §6, generics.md §8.4). [Check] resolves each such call
+   (concurrency.md §6, generics.md §8.4). The walk resolves each such call
    against the signature without these parameters, then adds them here. *)
 
 open Env
