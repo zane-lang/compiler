@@ -37,7 +37,7 @@ def run(*args):
     try:
         result = subprocess.run([str(a) for a in args], capture_output=True, text=True, timeout=BUILD_TIMEOUT)
     except subprocess.TimeoutExpired as stopped:
-        raise AssertionError(f"{args} ran past {BUILD_TIMEOUT} seconds\n{stopped.stdout or ""}{stopped.stderr or ""}") from stopped
+        raise AssertionError(f"{args} ran past {BUILD_TIMEOUT} seconds\n{stopped.stdout or ''}{stopped.stderr or ''}") from stopped
     if result.returncode:
         raise AssertionError(f"{args}\n{result.stdout}{result.stderr}")
     return result.stdout
