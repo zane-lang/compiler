@@ -3435,6 +3435,20 @@
   (diff golden/reject.callbacks.err reject.callbacks.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/comptimeWrites))
+ (action
+  (with-stderr-to
+   reject.comptimeWrites.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --build reject.comptimeWrites.exe --package fixtures/reject/comptimeWrites)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.comptimeWrites.err reject.comptimeWrites.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/escapes))
  (action
   (with-stderr-to

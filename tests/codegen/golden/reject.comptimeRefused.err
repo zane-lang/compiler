@@ -1,12 +1,24 @@
-File "fixtures/reject/comptimeRefused/main.zn", line 33, characters 13-34:
-33 |     a Int = comptime loud(Int(1));
+File "fixtures/reject/comptimeRefused/main.zn", line 51, characters 13-34:
+51 |     a Int = comptime loud(Int(1));
    |             ^^^^^^^^^^^^^^^^^^^^^
-Error: a `comptime` call writes no capability-backed state, and this one does: it prints to the console
-File "fixtures/reject/comptimeRefused/main.zn", line 34, characters 13-28:
-34 |     b Int = comptime last();
+Error: a `comptime` call writes no capability-backed state, and this one can: it can call `loud`, which prints to the console
+File "fixtures/reject/comptimeRefused/main.zn", line 52, characters 13-28:
+52 |     b Int = comptime last();
    |             ^^^^^^^^^^^^^^^
 Error: this `comptime` call cannot be evaluated at compile time: it reaches an index out of range
-File "fixtures/reject/comptimeRefused/main.zn", line 35, characters 13-29:
-35 |     c Int = comptime noisy();
+File "fixtures/reject/comptimeRefused/main.zn", line 53, characters 13-29:
+53 |     c Int = comptime noisy();
    |             ^^^^^^^^^^^^^^^^
-Error: a `comptime` call writes no capability-backed state, and this one does: it prints to the console
+Error: a `comptime` call writes no capability-backed state, and this one can: it prints to the console
+File "fixtures/reject/comptimeRefused/main.zn", line 54, characters 13-34:
+54 |     d Int = comptime setup(false);
+   |             ^^^^^^^^^^^^^^^^^^^^^
+Error: a `comptime` call writes no capability-backed state, and this one can: it can call `setup`, which prints to the console
+File "fixtures/reject/comptimeRefused/main.zn", line 55, characters 13-40:
+55 |     e Int = comptime same(loud(Int(2)));
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: a `comptime` call writes no capability-backed state, and this one can: it can call `loud`, which prints to the console
+File "fixtures/reject/comptimeRefused/main.zn", line 56, characters 13-42:
+56 |     f Int = comptime apply(shout, Int(3));
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: a `comptime` call writes no capability-backed state, and this one can: it can call `shout`, which prints to the console
