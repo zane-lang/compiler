@@ -388,7 +388,8 @@ where its value points. After a block that may not run, the local may point
 where it pointed before the block or where the block left it, so in
 `@controlflow$branch(flag, { other = third; })` the local `other` names its
 old owner or `third`. A block that runs more than once is walked until the
-places stop growing. A spawn's handler runs where the spawn settles, so there,
+places stop growing; a followed path keeps at most eight steps, so the places
+are finitely many and the walks end. A spawn's handler runs where the spawn settles, so there,
 and everywhere for a local the handler binds again, a local names every place
 it is bound to anywhere in the body. A `match` binder is its scrutinee's
 payload, so a write through the binder writes the scrutinee. An `&T` parameter

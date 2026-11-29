@@ -444,8 +444,9 @@ name.
   bound it again or behind an `&` field, it counted a write through the
   reference as a write of every lent owner of its type. It now follows the
   reference to every owner it may name: after a branch, the owners from
-  before the branch and from inside it; behind an `&` field, only owners
-  whose references escaped into storage
+  before the branch and from inside it; behind an `&` field or in a
+  call's result, only owners reached from a parameter and owners whose
+  references escaped into storage the compiler does not follow
   ([`design/semantics.md`](design/semantics.md), Spawns). Two parameters may name one
   owner, so for two places reached from different parameters the compiler
   compares their types to decide whether they may be one place.

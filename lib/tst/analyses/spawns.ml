@@ -228,6 +228,9 @@ let is_mut_call env (e : T.Expr.t) =
       Option.is_some v.Ty.this_ && v.Ty.is_mut
   | _ -> false
 
+(* The most steps a followed path keeps. *)
+let depth = 8
+
 let walk_body env multi ~(params : T.Local.t list) (body : T.Block.t) =
   let report = ref true in
   let error span message = if !report then Env.error env span message in
@@ -280,9 +283,6 @@ let walk_body env multi ~(params : T.Local.t list) (body : T.Block.t) =
   (* Every place each `&` local is bound to anywhere in the body, gathered by
      the quiet walks before the reporting walk. *)
   let ever : (int, at) Hashtbl.t = Hashtbl.create 8 in
-  (* Set when those walks stop before the places stop growing: then a
-     reference the checker cannot follow may reach any place. *)
-  let lost = ref false in
   let escape (a : at) =
     Option.iter
       (List.iter (fun p -> if not (List.exists (same_place p) !escaped) then escaped := p :: !escaped))
@@ -293,14 +293,18 @@ let walk_body env multi ~(params : T.Local.t list) (body : T.Block.t) =
     let was = Option.value ~default:(Some []) (Hashtbl.find_opt ever l.T.Local.id) in
     Hashtbl.replace ever l.T.Local.id (union was o)
   in
-  let extend (a : at) path = Option.map (List.map (fun o -> { o with path = o.path @ path })) a in
+  (* A followed path is cut at [depth] steps, so a binding through the bound
+     local itself, such as `r = r.next` in a loop, cannot make the places grow
+     without end. A cut path names a bigger place than the real path, which
+     can only make the analysis stricter. *)
+  let extend (a : at) path =
+    Option.map (List.map (fun o -> { o with path = Read_only.cut depth (o.path @ path) })) a
+  in
   let is_outside p = Hashtbl.mem outside p.local.T.Local.id in
   (* Every place an `&` local may name at a point the walk does not place:
      its parameter's root, and every place it is bound to. *)
   let anywhere (l : T.Local.t) : at =
-    if !lost then None
-    else
-      union
+    union
         (Some (if is_outside { local = l; path = [] } then [ { local = l; path = [] } ] else []))
         (Option.value ~default:(Some []) (Hashtbl.find_opt ever l.T.Local.id))
   in
@@ -329,7 +333,7 @@ let walk_body env multi ~(params : T.Local.t list) (body : T.Block.t) =
   in
   (* Whether a reference the checker cannot follow may reach the known place
      [x]. *)
-  let reachable x = !lost || is_outside x || List.exists (overlap x) !escaped in
+  let reachable x = is_outside x || List.exists (overlap x) !escaped in
   (* Whether two claims on storage may overlap. Two places with one root
      overlap by their paths; two roots outside the body may be one object;
      a root the body owns is apart from every other root. Where the places
@@ -470,26 +474,17 @@ let walk_body env multi ~(params : T.Local.t list) (body : T.Block.t) =
       before true
   in
   (* A block that runs more than once starts each run where the last left a
-     local, so its walk starts from every place a run may leave one. After a
-     few rounds, a local whose places still grow may point anywhere. *)
+     local, so its walk starts from every place a run may leave one, walked
+     again until the places stop growing. Each round only adds places, and
+     with paths cut there are finitely many, so the rounds end. *)
   let settle run =
-    let rec round n =
+    let rec round () =
       let entry = snapshot () in
       quietly run;
       join_with entry;
-      if not (stable entry) then
-        if n = 0 then begin
-          lost := true;
-          Hashtbl.iter
-            (fun id was ->
-              match Hashtbl.find_opt origins id with
-              | Some now when not (equal_places was now) -> Hashtbl.replace origins id None
-              | _ -> ())
-            entry
-        end
-        else round (n - 1)
+      if not (stable entry) then round ()
     in
-    round 4
+    round ()
   in
   let rec block frames often (b : T.Block.t) =
     let before = snapshot () in
@@ -735,7 +730,7 @@ escape_value e
     Hashtbl.reset origins;
     Hashtbl.reset aliases
   in
-  let rec gather n =
+  let rec gather () =
     let escaped_before = List.length !escaped and ever_before = Hashtbl.copy ever in
     fresh ();
     quietly (fun () -> block [] false body);
@@ -748,9 +743,9 @@ escape_value e
              || not (equal_places now (Option.value ~default:(Some []) (Hashtbl.find_opt ever_before id))))
            ever false
     in
-    if grew then if n = 0 then lost := true else gather (n - 1)
+    if grew then gather ()
   in
-  gather 8;
+  gather ();
   fresh ();
   block [] false body
 
