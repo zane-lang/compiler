@@ -44,6 +44,12 @@ let kept st span t (value : Expr.t) use =
   end
   else use value
 
+(* Whether an element of type [t] is a value type, which `elements` reads
+   (§6.6), so its step works on a copy it publishes whole and a read never
+   waits for it. The pool alone owns a reference-typed element, which no
+   read reaches, so its step writes the element in place, with no copy. *)
+let readable st t = not (reference st (Tty.strip_mode t))
+
 (* A thunk the runtime calls with the address of a frame it fills: a
    function of the program's, named `zane.<kind>.N`, whose body [body] is
    given the frame's local. *)
@@ -235,6 +241,7 @@ let call w st ctx span spelling args (ret : Tty.t) : Expr.t =
                 Option.value publish ~default:none;
                 int (if with_sources then 1 else 0);
                 Option.value sources ~default:none;
+                int (if readable st el then 1 else 0);
               ];
           }
       in
@@ -244,8 +251,8 @@ let call w st ctx span spelling args (ret : Tty.t) : Expr.t =
   | "@primitives$state", [ pool ] ->
       let _, s, _ = parts span pool.T.Expr.ty in
       let read = ptr (Expr.Runtime { fn = Runtime.Workers_state; args = [ w.lend st ctx span pool ] }) in
-      (* A `Unit` state has nothing to read, but the read still waits
-         (spec-divergences.md §12). *)
+      (* A `Unit` state has nothing to read, but the call is kept, so the
+         read still looks the pool up as every other read does. *)
       if ty st span s = Nodes.Ty.Void then void (fresh st) [ Stat.Eval read ] else read_at st span s read
   (* §6.6: a new list of a snapshot of each element. *)
   | "@primitives$elements", [ pool ] ->

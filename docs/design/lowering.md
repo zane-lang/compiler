@@ -903,6 +903,26 @@ test passing.
     program that makes a pool is not single-threaded
     (`Program.spawned`). The runtime is tested in C on its own.
 
+    A read of the state or of an element never waits for its writer
+    ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/concurrency.md#44-reads-take-a-coherent-snapshot)
+    §4.4, §6.6). The funnel applies the events queued when it starts a
+    round to a copy of the state, then publishes the copy in one
+    `zane_publish`, so a round copies the state once however many events it
+    applies. A step of a value-typed element works on a copy of the
+    element in the same way, which `start` tells the runtime from the
+    element's type; no read reaches a reference-typed element, so its
+    step writes the element in its own region, with no copy. A step's snapshot of the state, `state` and
+    `elements` each take the bytes with `zane_snapshot`, which retries only
+    while a publish is mid-way, and then copy the blocks they name into the
+    reader's scope. No published value's block is written again, and the
+    value a publish replaced is kept by epoch (`zane_epochs`,
+    `runtime/snapshot.c`, which C-held objects use too) until no reader
+    counted in its epoch is left, then returned to its region. A walk
+    therefore never meets a recycled block, and needs none of the bounds
+    §4.4 gives a walk that can, as for a write-back (§9, "Snapshots"). The
+    costs move to the writer: the funnel copies the state each round, and
+    a value-typed element that owns blocks is copied before each step.
+
 ---
 
 ## 9. Open questions

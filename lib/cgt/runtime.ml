@@ -347,7 +347,7 @@ let signature = function
   | C_held_lock | C_held_unlock -> (Void, [ Ptr; I64 ])
   | Island -> (Void, [ Ptr; I64; Ptr; I64 ])
   | Workers_new -> (Ptr, [ I64; Ptr; I64; Ptr; Ptr; Ptr; I64; Ptr; I64 ])
-  | Workers_start -> (Void, [ Ptr; Ptr; I64; Ptr; Ptr; Ptr; Ptr; Ptr; I64; Ptr ])
+  | Workers_start -> (Void, [ Ptr; Ptr; I64; Ptr; Ptr; Ptr; Ptr; Ptr; I64; Ptr; I64 ])
   | Workers_publish -> (Void, [ Ptr; I64; I64 ])
   | Workers_state -> (Ptr, [ Ptr ])
   | Workers_elements -> (Void, [ Ptr; Ptr; I64; Ptr ])
