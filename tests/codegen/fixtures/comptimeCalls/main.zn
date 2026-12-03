@@ -203,6 +203,10 @@ Unit locals() {
 		check(@operators$equal(comptime double(k), Int(14)));
 	}
 
+	// A lambda-variable in the body, which the marked call is given.
+	triple Int(n Int) { return @operators$multiply(n, Int(3)); }
+	check(@operators$equal(comptime twice(triple, Int(2)), Int(18)));
+
 	// A local bound to another marked call's value, which reads the build's
 	// arguments.
 	given Int = comptime count(@program$runtime);

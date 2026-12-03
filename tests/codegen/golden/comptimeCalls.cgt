@@ -26,11 +26,16 @@
     ├── globals[8]: comptimeCalls$summed.state : i64
     ├── globals[9]: zane_self : i64, imported
     ├── callbacks[0] > callback:
+    │   ├── symbol: comptimeCalls$locals()$lambda11
+    │   ├── entry: comptimeCalls$entry comptimeCalls$locals()$lambda11
+    │   ├── takes[0]: i64
+    │   └── gives: i64
+    ├── callbacks[1] > callback:
     │   ├── symbol: comptimeCalls$doubler
     │   ├── entry: comptimeCalls$entry comptimeCalls$doubler
     │   ├── takes[0]: i64
     │   └── gives: i64
-    ├── callbacks[1] > callback:
+    ├── callbacks[2] > callback:
     │   ├── symbol: comptimeCalls$main()$lambda20
     │   ├── entry: comptimeCalls$entry comptimeCalls$main()$lambda20
     │   ├── takes[0]: i64
@@ -920,8 +925,19 @@
     │       │   └── body[3]: leave @25
     │       ├── body[21] > let:
     │       │   ├── local: #29
-    │       │   └── value: 0 : i64
+    │       │   └── value: function comptimeCalls$locals()$lambda11
     │       ├── body[22] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
+    │       │   └── args[0] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: 18 : i64
+    │       │       └── right: 18 : i64
+    │       ├── body[23] > let:
+    │       │   ├── local: #30
+    │       │   └── value: 0 : i64
+    │       ├── body[24] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -929,7 +945,7 @@
     │       │       ├── op: ==
     │       │       ├── left: 0 : i64
     │       │       └── right: 4 : i64
-    │       └── body[23] > return: unit : void
+    │       └── body[25] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: comptimeCalls$check(%primitives$Bool)
     │   ├── params[0]: local #1 : i1
@@ -962,6 +978,15 @@
     │       │       └── args[0]: local #4 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[4] > func:
+    │   ├── symbol: comptimeCalls$locals()$lambda11
+    │   ├── params[0]: local #1 : i64
+    │   ├── ret: i64
+    │   └── body[0] > return > binary:
+    │       ├── type: i64
+    │       ├── op: *
+    │       ├── left: local #1 : i64
+    │       └── right: 3 : i64
+    ├── funcs[5] > func:
     │   ├── symbol: comptimeCalls$fib(%primitives$I64)
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
@@ -1006,7 +1031,7 @@
     │               └── right > flip:
     │                   ├── type: i64
     │                   └── value: 2 : i64
-    ├── funcs[5] > func:
+    ├── funcs[6] > func:
     │   ├── symbol: comptimeCalls$biggest(%primitives$I64)
     │   ├── params[0]: local #1 : i64
     │   ├── ret: packed <{i64, i64} | f64 | void>
@@ -1052,7 +1077,7 @@
     │           │       ├── members[0] > member 0: local #1 : i64
     │           │       └── members[1] > member 1: local #6 : i64
     │           └── body[2]: leave @7
-    ├── funcs[6] > func:
+    ├── funcs[7] > func:
     │   ├── symbol: comptimeCalls$repeated(%primitives$String, %primitives$I64)
     │   ├── params[0]: local #1 : handle
     │   ├── params[1]: local #2 : i64
@@ -1111,7 +1136,7 @@
     │           │   ├── address: address of #3 : ptr
     │           │   └── layout: %primitives$String
     │           └── layout: %primitives$String
-    ├── funcs[7] > func:
+    ├── funcs[8] > func:
     │   ├── symbol: comptimeCalls$squares(%primitives$I64)
     │   ├── params[0]: local #1 : i64
     │   ├── ret: handle16
@@ -1178,7 +1203,7 @@
     │       ├── exit: function
     │       ├── value: local #2 : handle16
     │       └── layout: %primitives$List<%primitives$I64>
-    ├── funcs[8] > func:
+    ├── funcs[9] > func:
     │   ├── symbol: comptimeCalls$doubler
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
@@ -1187,7 +1212,7 @@
     │       ├── op: *
     │       ├── left: local #1 : i64
     │       └── right: 2 : i64
-    ├── funcs[9] > func:
+    ├── funcs[10] > func:
     │   ├── symbol: comptimeCalls$divide(%primitives$I64, %primitives$I64)
     │   ├── params[0]: local #1 : i64
     │   ├── params[1]: local #2 : i64
@@ -1221,7 +1246,7 @@
     │           ├── op: /
     │           ├── left: local #1 : i64
     │           └── right: local #2 : i64
-    ├── funcs[10] > func:
+    ├── funcs[11] > func:
     │   ├── symbol: comptimeCalls$joined(&%runtime$Runtime)
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: handle
@@ -1337,7 +1362,7 @@
     │           │   ├── address: address of #4 : ptr
     │           │   └── layout: %primitives$String
     │           └── layout: %primitives$String
-    ├── funcs[11] > func:
+    ├── funcs[12] > func:
     │   ├── symbol: comptimeCalls$ordered(&%runtime$Runtime)
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: i1
@@ -1360,7 +1385,7 @@
     │           ├── op: <
     │           ├── left: local #3 : i64
     │           └── right: local #2 : i64
-    ├── funcs[12] > func:
+    ├── funcs[13] > func:
     │   ├── symbol: comptimeCalls$main()$lambda20
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
@@ -1400,7 +1425,7 @@
     │               │                   ├── place: #7
     │               │                   └── value: local #5 : handle16
     │               └── body[1]: leave @3
-    ├── funcs[13] > func:
+    ├── funcs[14] > func:
     │   ├── symbol: comptimeCalls$counted(%primitives$I64)
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
@@ -1447,7 +1472,7 @@
     │   │   ├── body[2] > eval: unit : void
     │   │   └── body[3]: leave @5
     │   └── body[3] > return: local #2 : i64
-    ├── funcs[14] > func:
+    ├── funcs[15] > func:
     │   ├── symbol: comptimeCalls$base
     │   ├── params:
     │   ├── ret: ptr
@@ -1470,7 +1495,7 @@
     │   │       ├── args[1]: global comptimeCalls$base.value
     │   │       └── args[2]: layout %primitives$I64
     │   └── body[1] > return: global comptimeCalls$base.value
-    ├── funcs[15] > func:
+    ├── funcs[16] > func:
     │   ├── symbol: comptimeCalls$derived
     │   ├── params:
     │   ├── ret: ptr
@@ -1493,7 +1518,7 @@
     │   │       ├── args[1]: global comptimeCalls$derived.value
     │   │       └── args[2]: layout %primitives$I64
     │   └── body[1] > return: global comptimeCalls$derived.value
-    ├── funcs[16] > func:
+    ├── funcs[17] > func:
     │   ├── symbol: comptimeCalls$origin
     │   ├── params:
     │   ├── ret: ptr
@@ -1532,7 +1557,7 @@
     │   │       ├── args[1]: global comptimeCalls$origin.value
     │   │       └── args[2]: layout comptimeCalls$Vec
     │   └── body[1] > return: global comptimeCalls$origin.value
-    ├── funcs[17] > func:
+    ├── funcs[18] > func:
     │   ├── symbol: comptimeCalls$summed
     │   ├── params:
     │   ├── ret: ptr
@@ -1555,7 +1580,47 @@
     │   │       ├── args[1]: global comptimeCalls$summed.value
     │   │       └── args[2]: layout %primitives$I64
     │   └── body[1] > return: global comptimeCalls$summed.value
-    ├── funcs[18] > func:
+    ├── funcs[19] > func:
+    │   ├── symbol: comptimeCalls$locals()$lambda11.adapter
+    │   ├── linkage: shared
+    │   ├── params[0]: local #0 : ptr
+    │   ├── params[1]: local #1 : ptr
+    │   ├── ret: void
+    │   ├── body[0] > let:
+    │   │   ├── local: #2
+    │   │   └── value > binary:
+    │   │       ├── type: i1
+    │   │       ├── op: ==
+    │   │       ├── left > deref:
+    │   │       │   ├── type: i64
+    │   │       │   └── ptr: global zane_self
+    │   │       └── right: 0 : i64
+    │   ├── body[1] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > eval > runtime:
+    │   │       ├── type: void
+    │   │       ├── fn: zane_callback_attach
+    │   │       └── args:
+    │   ├── body[2] > store:
+    │   │   ├── address: local #1 : ptr
+    │   │   └── value > call:
+    │   │       ├── type: i64
+    │   │       ├── fn: comptimeCalls$locals()$lambda11
+    │   │       └── args[0] > deref:
+    │   │           ├── type: i64
+    │   │           └── ptr > deref:
+    │   │               ├── type: ptr
+    │   │               └── ptr > offset:
+    │   │                   ├── within: {ptr}
+    │   │                   ├── path: 0
+    │   │                   └── base: local #0 : ptr
+    │   └── body[3] > if:
+    │       ├── cond: local #2 : i1
+    │       └── body[0] > eval > runtime:
+    │           ├── type: void
+    │           ├── fn: zane_callback_detach
+    │           └── args:
+    ├── funcs[20] > func:
     │   ├── symbol: comptimeCalls$doubler.adapter
     │   ├── linkage: shared
     │   ├── params[0]: local #0 : ptr
@@ -1595,7 +1660,7 @@
     │           ├── type: void
     │           ├── fn: zane_callback_detach
     │           └── args:
-    └── funcs[19] > func:
+    └── funcs[21] > func:
         ├── symbol: comptimeCalls$main()$lambda20.adapter
         ├── linkage: shared
         ├── params[0]: local #0 : ptr

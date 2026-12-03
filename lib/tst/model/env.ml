@@ -410,7 +410,7 @@ type ('names, 'types, 'verbs, 'instances) t = {
   interfaces : (string, C_interface.t) Hashtbl.t;
   (* Each local declared as a foreign variable (ffi.md §5.1), by id: its
      value is a capability fixed where it is declared, which a call marked
-     `comptime` may be given (Comptime_check). *)
+     `comptime` may name without computing it again (Comptime_locals). *)
   foreign_locals : (int, unit) Hashtbl.t;
   (* The names this check resolved, when the caller asked for them
      (docs/design/language-server.md). *)

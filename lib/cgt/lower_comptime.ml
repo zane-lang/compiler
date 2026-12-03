@@ -2,8 +2,8 @@
    A marked call is lifted out as a lambda of no parameters whose body
    computes the locals the call names, from the verb's own statements
    (Tst.Comptime_locals), and returns the marked expression, handler
-   included; the call is lowered as a call of that lambda. Lowering makes it a function like any lambda (L14);
-   Optimize.Comptime then runs the function and writes the value it gives in
+   included; the call is lowered as a call of that lambda. Lowering makes
+   it a function like any lambda (L14); Optimize.Comptime then runs the function and writes the value it gives in
    place of the call, in every build. *)
 
 module T = Tst.Nodes

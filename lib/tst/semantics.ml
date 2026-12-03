@@ -39,7 +39,8 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   Borrows.run env program;
   (* The statements each call marked `comptime` runs before it, which
      lowering copies into the function the call is lifted into. *)
-  let program = { program with Nodes.Program.comptime = Comptime_locals.run env ~multi ~exiting program } in
+  let comptime = Comptime_locals.run env ~multi ~exiting program in
+  let program = { program with Nodes.Program.comptime } in
   let diagnostics =
     List.sort_uniq
       (fun a b ->

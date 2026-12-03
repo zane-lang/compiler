@@ -2,8 +2,8 @@
    docs/design/comptime.md K2): an analysis over the finished TST
    (docs/design/semantics.md D1).
 
-   Every build evaluates a marked call at compile time, so it also computes
-   then each local the call names. An argument may depend on a literal, a
+   Every build evaluates a marked call at compile time, so each local the
+   call names must be computed at compile time too. An argument may depend on a literal, a
    constant, a foreign variable, the result of another marked call, or a
    computation of those that reads no capability-backed state (§5.3). For
    each marked call, this analysis finds the statements before the call that
@@ -60,15 +60,21 @@ let subject env (e : T.Expr.t) =
       | Some sg when sg.S.is_mut && S.is_method sg -> Some s
       | _ -> None)
   | T.Expr.Call_value
-      { callee = { T.Expr.ty = Ty.Verb { Ty.this_ = Some _; is_mut = true; _ }; _ }; args = T.Arg.Value s :: _; _ }
-    ->
+      {
+        callee = { T.Expr.ty = Ty.Verb { Ty.this_ = Some _; is_mut = true; _ }; _ };
+        args = T.Arg.Value s :: _;
+        _;
+      } ->
       Some s
   | _ -> None
 
 (* The locals an expression's own node binds: a lambda's parameters, a
    handler's binder, and a `match` arm's binders. *)
 let binders (e : T.Expr.t) =
-  let handler = function Some (h : T.Handler.t) -> Option.to_list h.T.Handler.binder | None -> [] in
+  let handler = function
+    | Some (h : T.Handler.t) -> Option.to_list h.T.Handler.binder
+    | None -> []
+  in
   match e.T.Expr.node with
   | T.Expr.Lambda { params; _ } -> params
   | T.Expr.Call { handler = h; _ }
@@ -82,7 +88,8 @@ let binders (e : T.Expr.t) =
   | T.Expr.Match { arms; handler = h; _ } ->
       handler h
       @ List.concat_map
-          (fun (a : T.Arm.t) -> List.filter_map (fun (p : T.Pattern.t) -> p.T.Pattern.binder) a.T.Arm.patterns)
+          (fun (a : T.Arm.t) ->
+            List.filter_map (fun (p : T.Pattern.t) -> p.T.Pattern.binder) a.T.Arm.patterns)
           arms
   | _ -> []
 
@@ -197,10 +204,10 @@ let path env multi (body : T.Block.t) (m : T.Expr.t) =
 let leaves (s : T.Stat.t) =
   let rec stat ~arm ~handler (s : T.Stat.t) =
     (match s.T.Stat.node with
-    | T.Stat.Abort _ -> true
-    | T.Stat.Return _ -> not arm
-    | T.Stat.Resolve _ -> not handler
-    | _ -> false)
+      | T.Stat.Abort _ -> true
+      | T.Stat.Return _ -> not arm
+      | T.Stat.Resolve _ -> not handler
+      | _ -> false)
     || List.exists (expr ~arm ~handler) (Traverse.stat_exprs s)
   and expr ~arm ~handler (e : T.Expr.t) =
     List.exists
@@ -293,7 +300,8 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
         let report (x : T.Local.t) (via : T.Local.t) what =
           incr problems;
           let who =
-            if x.T.Local.id = via.T.Local.id then Printf.sprintf "%s %s" (Env.quote x.T.Local.name) what
+            if x.T.Local.id = via.T.Local.id then
+              Printf.sprintf "%s %s" (Env.quote x.T.Local.name) what
             else
               Printf.sprintf "%s depends on %s, which %s" (Env.quote via.T.Local.name)
                 (Env.quote x.T.Local.name) what
@@ -308,7 +316,9 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
             else if
               List.exists
                 (fun (s : T.Stat.t) ->
-                  match s.T.Stat.node with T.Stat.Let { local; _ } -> local.T.Local.id = id | _ -> false)
+                  match s.T.Stat.node with
+                  | T.Stat.Let { local; _ } -> local.T.Local.id = id
+                  | _ -> false)
                 levels.(j).before
             then Some j
             else find (j + 1)
@@ -322,36 +332,41 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
               match declared_at id with
               | None ->
                   if mem id params then
-                    report x via "is a parameter of the verb it is in, whose value is known only when the verb runs"
+                    report x via
+                      "is a parameter of the verb it is in, whose value is known only when the \
+                       verb runs"
                   else if mem id around then
                     report x via
-                      "is bound by a `match` arm or a handler around the call, whose value is known only when \
-                       the verb runs"
+                      "is bound by a `match` arm or a handler around the call, whose value is \
+                       known only when the verb runs"
               | Some j ->
                   if not (Type_decls.is_value env x.T.Local.ty) then
                     report x via
                       (Printf.sprintf
-                         "is a local of type %s, which is not a value type, so other storage can change it \
-                          through a reference"
+                         "is a local of type %s, which is not a value type, so other storage can \
+                          change it through a reference"
                          (Env.quote (Ty.to_string x.T.Local.ty)))
                   else
                     (* The first block inside [levels.(j)]'s holder, on the
                        path, that may run more than once. *)
                     let rec first_often k =
-                      if k > n then None else if levels.(k).entry = Often then Some k else first_often (k + 1)
+                      if k > n then None
+                      else if levels.(k).entry = Often then Some k
+                      else first_often (k + 1)
                     in
                     let last = match first_often (j + 1) with Some k -> k - 1 | None -> n in
                     if last < n && List.mem id (writes env levels.(last).holder) then
                       report x via
-                        "is written again inside a block around the call that can run more than once, so \
-                         each run of the call could see another value"
+                        "is written again inside a block around the call that can run more than \
+                         once, so each run of the call could see another value"
                     else
                       let around_call =
                         List.exists
                           (fun k ->
                             let lv = levels.(k) in
                             let w =
-                              if k = n then writes env ~spare:true ~skip_expr:(fun e -> e == m) lv.holder
+                              if k = n then
+                                writes env ~spare:true ~skip_expr:(fun e -> e == m) lv.holder
                               else
                                 let next = levels.(k + 1) in
                                 (* The block of the next level holds its own
@@ -366,8 +381,8 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
                       in
                       if around_call then
                         report x via
-                          "is written by the statement that holds the call, outside the blocks the call is \
-                           in, so its value at the call is known only when the verb runs")
+                          "is written by the statement that holds the call, outside the blocks the \
+                           call is in, so its value at the call is known only when the verb runs")
           depends;
         let taken = List.rev !taken in
         List.iter
@@ -376,19 +391,21 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
             | v :: _ ->
                 report x via
                   (Printf.sprintf
-                     "is computed by a call that is given %s, which reaches a capability; capability-backed \
-                      state is read only inside a marked call, so mark that call `comptime` too"
+                     "is computed by a call that is given %s, which reaches a capability; \
+                      capability-backed state is read only inside a marked call, so mark that call \
+                      `comptime` too"
                      (Env.quote (Ty.to_string v.T.Expr.ty)))
             | [] -> ());
             if leaves s then
               report x via
-                "is computed by a statement that can return from or abort the verb, which a `comptime` call \
-                 cannot do";
+                "is computed by a statement that can return from or abort the verb, which a \
+                 `comptime` call cannot do";
             Option.iter
               (fun name ->
                 report x via
                   (Printf.sprintf
-                     "is computed by a call to %s, which can exit and end a block the `comptime` call is not in"
+                     "is computed by a call to %s, which can exit and end a block the `comptime` \
+                      call is not in"
                      (Env.quote name)))
               (exiting_call exiting s))
           taken;
@@ -403,7 +420,8 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
    when it names any. *)
 let rec body env multi exiting ~params (root : T.Block.t) =
   let found = ref [] in
-  let rec stats (b : T.Block.t) = List.iter (fun s -> List.iter expr (Traverse.stat_exprs s)) b.T.Block.stats
+  let rec stats (b : T.Block.t) =
+    List.iter (fun s -> List.iter expr (Traverse.stat_exprs s)) b.T.Block.stats
   and expr (e : T.Expr.t) =
     (match e.T.Expr.node with
     | T.Expr.Comptime inner -> (
@@ -426,7 +444,10 @@ let rec body env multi exiting ~params (root : T.Block.t) =
    values of constants, enum maps and defaults, which have no parameters. *)
 let run env ~multi ~exiting (p : T.Program.t) =
   let one ~params b = body env multi exiting ~params b in
-  let value (e : T.Expr.t) = { T.Block.stats = [ { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } ]; span = e.T.Expr.span } in
+  let value (e : T.Expr.t) =
+    let span = e.T.Expr.span in
+    { T.Block.stats = [ { T.Stat.node = T.Stat.Expr e; span } ]; span }
+  in
   List.concat_map
     (fun (pkg : T.Package.t) ->
       List.concat_map
@@ -435,11 +456,15 @@ let run env ~multi ~exiting (p : T.Program.t) =
           | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } -> one ~params body
           | T.Decl.Subscript { params; value = Some e; _ } -> one ~params (value e)
           | T.Decl.Constant { value = e; _ } -> one ~params:[] (value e)
-          | T.Decl.Enum_map { entries; _ } -> List.concat_map (fun (_, e) -> one ~params:[] (value e)) entries
+          | T.Decl.Enum_map { entries; _ } ->
+              List.concat_map (fun (_, e) -> one ~params:[] (value e)) entries
           | _ -> [])
         pkg.T.Package.decls)
     p.T.Program.packages
-  @ List.concat_map (fun (i : T.Instance.t) -> one ~params:i.T.Instance.params i.T.Instance.body) p.T.Program.instances
   @ List.concat_map
-      (fun (d : T.Defaults.t) -> List.concat_map (fun (_, e) -> one ~params:[] (value e)) d.T.Defaults.values)
+      (fun (i : T.Instance.t) -> one ~params:i.T.Instance.params i.T.Instance.body)
+      p.T.Program.instances
+  @ List.concat_map
+      (fun (d : T.Defaults.t) ->
+        List.concat_map (fun (_, e) -> one ~params:[] (value e)) d.T.Defaults.values)
       p.T.Program.defaults

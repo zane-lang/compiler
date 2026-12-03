@@ -161,11 +161,11 @@ type state = {
      and the span of the call. The lambda is named as one, among the
      lambdas of the verb it is written in, and its symbol is in
      [comptime]. *)
+  mutable marked : (T.Expr.t * (T.Expr.t * Source.Span.t)) list;
   (* For each call marked `comptime` that names a local, by the marked
      expression: the statements its lifted lambda runs before it
      (Tst.Comptime_locals). *)
   mutable computes : (T.Expr.t * T.Stat.t list) list;
-  mutable marked : (T.Expr.t * (T.Expr.t * Source.Span.t)) list;
   comptime : (string, Source.Span.t) Hashtbl.t;
   (* The lambdas whose type C can call, with the C types their values are
      passed as (docs/design/ffi.md F11), and [package], the root package's
