@@ -5,8 +5,8 @@
 > ([`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md)
 > §5.6, [`syntax.md`](https://github.com/zane-lang/spec/blob/88cc67f/spec/syntax.md)
 > §4.10). Each decision is numbered (**K1**…). Where the compiler accepts less
-> than the spec, [`spec-divergences.md`](../spec-divergences.md) §16 records
-> the difference.
+> than the spec, [`spec-divergences.md`](../spec-divergences.md) §16 and §17
+> record the difference.
 
 Stage 5 ([`optimization.md`](optimization.md)) evaluates every expression
 it can at compile time, within budgets, and only in an optimized build: an implicit
@@ -83,7 +83,7 @@ call:
 | A parameter, or a local computed from one | The verb's caller passes its value |
 | A binder of a `match` arm or a handler around the call | Its value is known only when the verb runs |
 | A local whose type is not a value type | Other storage can change it through a reference |
-| A local written again in a block around the call that can run more than once (`Repeats`) | Each run of the call could see another value |
+| A local written again in a block around the call that can run more than once (`Repeats`) | Each run of the call could see another value; a write that fixes the value on every run is refused too (divergence §17) |
 | A local written by the statement that holds the call, outside the blocks on the path, other than by the statement's own assignment or `!` call | The callee decides where that write falls relative to the call |
 
 A local declared in a block on the path is declared again on each run of

@@ -103,6 +103,29 @@ time has come up, so the spec may drop the rule instead.
 
 ---
 
+## 17. The compiler refuses a local that a loop around a `comptime` call writes
+
+**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md#56-explicit-compile-time-evaluation)
+§5.6: "An argument qualifies when everything it depends on is a literal, a
+constant, the result of another marked call, or a computation §5.3 permits
+to be evaluated at compile time". A local that each run of a loop sets to a
+literal before the call qualifies, since the call sees that literal on
+every run.
+
+**Compiler** — a local declared outside a block that can run more than
+once, and written anywhere inside that block, is refused when a marked call
+inside the block names it. `x Int(0); i!to(Int(3)) { x = Int(5); y Int =
+comptime double(x); }` is refused, though `x` holds 5 at every run of the
+call. The compiler cannot yet tell such an overwrite from `x = x + 1`,
+which gives the call another value on each run.
+[`design/comptime.md`](design/comptime.md) K2 is the decision, and
+`tests/semantics/fixtures/typing/reject/bad/comptime.zn` the case.
+
+Reconciling means taking a write inside the loop as the local's value at
+the call when it fixes the value on every run before the call.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on
