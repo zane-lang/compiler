@@ -13,7 +13,8 @@
    needs no fold to know it.
 
    The statements come from the path from the body to the call: in each
-   block the path enters, the statements before the one that holds the call.
+   block the path enters, the statements before the statement holding the
+   call.
    A statement is taken when it writes a local the call depends on. It is
    taken whole, so every local it names joins the locals the call depends
    on. A local is refused when those statements do not fix its value at the

@@ -98,7 +98,7 @@ Int?Int markedHandlers() {
 }
 
 /// The locals a marked call names are computed at compile time, so each
-/// must depend only on what can be had then.
+/// must depend only on literals, constants and other marked calls.
 Int markedLocals(n Int) {
 	// A local computed from a parameter.
 	m Int = @operators$add(n, Int(1));

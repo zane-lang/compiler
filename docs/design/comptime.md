@@ -34,7 +34,7 @@ body is typed (K2):
 |---|---|
 | The marked call is a function call, a `:` method call, a constructor call, or a call through a function value; never a `!` call, and never a call to a verb that declares a `@concepts$Block` parameter | §5.6, syntax.md §4.10 |
 | Its result type is a value type (`Type_decls.is_value`), so no reference, capability or handle crosses into the program | §5.6 |
-| Each local it names has a value the statements before it fix from what can be had at compile time (K2) | §5.3, §5.6 |
+| Each local it names has a value that the statements before it fix from literals, constants, foreign variables and other marked calls (K2) | §5.3, §5.6 |
 | No call in its arguments, other than another marked call, is given a value that reaches a capability, through fields or elements at any depth, since such a call could read capability-backed state outside a marked call; a lambda in the arguments is held to the same rule unless it is given to the marked call itself, in which it runs | §5.6, conservatively |
 | Nothing in it, handlers included, leaves the verb it is in: no `abort`, and no `return` but a match arm's | §5.6: "the whole expression is one constant" |
 
@@ -49,14 +49,14 @@ written inside the parentheses is refused by the checker.
 The spec lets an argument depend on a literal, a constant, the result of
 another marked call, or a computation §5.3 permits to be evaluated at
 compile time, a local of the verb bound to one of those among them. Every
-build evaluates the marked call, and an unoptimized build has no fold
-that knows what a local holds, so the compiler computes each local the
-call names itself, from the verb's own code.
+build evaluates the marked call, and an unoptimized build runs no fold
+to track a local's value, so the compiler computes each local the call
+names itself, from the verb's own code.
 `Comptime_locals` (`lib/tst/analyses/comptime_locals.ml`) finds, for
 each marked call, the statements before it that compute those locals. It
 follows the path from the body to the call, and in each block on the path
-takes every statement before the one that holds the call that writes a
-local the call depends on: its declaration, an assignment, a `!` call on
+takes every statement that comes before the statement holding the call
+and writes a local the call depends on: its declaration, an assignment, a `!` call on
 it. A statement is taken whole, so each local it names joins those the
 call depends on, until no more statements are taken. Lowering runs the
 statements taken in the function the call is lifted into (K3), and the
@@ -76,8 +76,8 @@ call:
 
 | Local | Why it is refused |
 |---|---|
-| A parameter, or a local computed from one | The caller decides it |
-| A binder of a `match` arm or a handler around the call | The run decides it |
+| A parameter, or a local computed from one | The verb's caller passes its value |
+| A binder of a `match` arm or a handler around the call | Its value is known only when the verb runs |
 | A local whose type is not a value type | Other storage can change it through a reference |
 | A local written again in a block around the call that can run more than once (`Repeats`) | Each run of the call could see another value |
 | A local written by the statement that holds the call, outside the blocks on the path, other than by the statement's own assignment or `!` call | The callee decides where that write falls relative to the call |

@@ -908,7 +908,7 @@ only through the binder.
 **Locals of a `comptime` call** (`lib/tst/analyses/comptime_locals.ml`,
 [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md) §5.3, §5.6). A call marked `comptime` may name a
 local of its body when the statements before the call fix the local's
-value from what can be had at compile time. For each marked call, the
+value from literals, constants, foreign variables and other marked calls. For each marked call, the
 analysis walks the path from the body to the call and, in each block on it,
 takes every statement before the call that writes a local the call depends
 on, whole; each local a statement taken names joins those the call depends

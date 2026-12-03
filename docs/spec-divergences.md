@@ -453,11 +453,11 @@ the statements before the call.
   §5.6), and §5.3 permits any computation that depends on no parameter and
   no read of capability-backed state, so a local bound to a literal
   qualifies. The compiler refused every local but a foreign variable,
-  because every build evaluates a marked call and an unoptimized build has
-  no fold that knows what a local holds. It now takes the statements before
-  the call that compute the locals the call names, transitively, and runs
-  them in the function the call is lifted into, so `x Int(3); y Int =
-  comptime f(x);` is accepted in every build. It refuses a local whose value
+  because every build evaluates a marked call and an unoptimized build runs
+  no fold to track a local's value. The compiler now takes the statements
+  before the call that compute the locals the call names, transitively, and
+  runs them in the function the call is lifted into, so `x Int(3); y Int =
+  comptime f(x);` is accepted in every build. The compiler refuses a local whose value
   those statements do not fix: a parameter, a binder around the call, a
   local whose type is not a value type, and a local written again in a loop
   around the call or by the statement that holds it
