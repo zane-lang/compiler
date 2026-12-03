@@ -1,0 +1,121 @@
+/// Waits on the pool's threads (concurrency.md §3.4): each holds back only
+/// its caller, however many wait at once. `nap` waits in a `register` on a
+/// 1 ms timer for three ticks. With the pool at one thread, eight naps wait
+/// at once while a queued `fib` still runs; `relay` joins two naps, so its
+/// eight calls wait for calls running elsewhere. Making `first`, before
+/// `main`, spawns eight readers of `second`, whose maker waits for naps it
+/// spawned while the other readers wait for the constant. Each check prints
+/// `yes` when it holds and `no` when it does not.
+package waits;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, { @program$console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	return Unit();
+}
+
+type Ticks = struct {
+	count Int;
+}
+Ticks() => init{ count = Int(0); }
+
+/// Returns `n` once a timer of 1 ms has ticked three times.
+Int nap(n Int) {
+	t Ticks = Ticks();
+	t!@controlflow$register(@primitives$EventSource.every(Int(1000000)), Bool(this Ticks) mut {
+		this.count = @operators$add(this.count, Int(1));
+		return @operators$lessThan(this.count, Int(3));
+	});
+	return @operators$add(n, @operators$multiply(t.count, Int(0)));
+}
+
+Int fib(n Int) {
+	@controlflow$branch(@operators$lessThan(n, Int(2)), {
+		return n;
+	});
+	return @operators$add(fib(@operators$add(n, @operators$negate(Int(1)))), fib(@operators$add(n, @operators$negate(Int(2)))));
+}
+
+/// Waits for two naps, each of which another thread may be running.
+Int relay(n Int) {
+	a Int = spawn nap(n);
+	b Int = spawn nap(@operators$add(n, Int(1)));
+	return @operators$add(a, b);
+}
+
+Int readSecond() => second;
+
+/// Eight readers of `second` spawned at once, and a queued `fib`.
+Int gather() {
+	r1 Int = spawn readSecond();
+	r2 Int = spawn readSecond();
+	r3 Int = spawn readSecond();
+	r4 Int = spawn readSecond();
+	r5 Int = spawn readSecond();
+	r6 Int = spawn readSecond();
+	r7 Int = spawn readSecond();
+	r8 Int = spawn readSecond();
+	f Int = spawn fib(Int(15));
+	return @operators$add(@operators$add(@operators$add(@operators$add(r1, r2), @operators$add(r3, r4)), @operators$add(@operators$add(r5, r6), @operators$add(r7, r8))), f);
+}
+
+/// Made by whichever reader asks first, from naps it spawns and waits for.
+Int makeSecond() {
+	a Int = spawn nap(Int(10));
+	b Int = spawn nap(Int(20));
+	c Int = spawn nap(Int(30));
+	return @operators$add(@operators$add(a, b), c);
+}
+
+first Int = gather();
+second Int = makeSecond();
+
+Unit main() {
+	// Every reader saw `second` made once: 8 * 60, and fib(15) is 610.
+	check(@operators$equal(first, Int(1090)));
+
+	@program$runtime!setThreads(Int(1)) ? u {
+		resolve Unit();
+	}
+
+	// Eight `register` waits at once on a pool of one thread, and a queued
+	// call that still runs.
+	@controlflow$branch(true, {
+		n1 Int = spawn nap(Int(1));
+		n2 Int = spawn nap(Int(2));
+		n3 Int = spawn nap(Int(3));
+		n4 Int = spawn nap(Int(4));
+		n5 Int = spawn nap(Int(5));
+		n6 Int = spawn nap(Int(6));
+		n7 Int = spawn nap(Int(7));
+		n8 Int = spawn nap(Int(8));
+		f Int = spawn fib(Int(20));
+		check(@operators$equal(f, Int(6765)));
+		check(@operators$equal(@operators$add(@operators$add(@operators$add(n1, n2), @operators$add(n3, n4)), @operators$add(@operators$add(n5, n6), @operators$add(n7, n8))), Int(36)));
+	});
+
+	// Eight joins of calls that may run elsewhere, more than the pool has
+	// threads.
+	@controlflow$branch(true, {
+		j1 Int = spawn relay(Int(1));
+		j2 Int = spawn relay(Int(2));
+		j3 Int = spawn relay(Int(3));
+		j4 Int = spawn relay(Int(4));
+		j5 Int = spawn relay(Int(5));
+		j6 Int = spawn relay(Int(6));
+		j7 Int = spawn relay(Int(7));
+		j8 Int = spawn relay(Int(8));
+		f Int = spawn fib(Int(18));
+		check(@operators$equal(f, Int(2584)));
+		check(@operators$equal(@operators$add(@operators$add(@operators$add(j1, j2), @operators$add(j3, j4)), @operators$add(@operators$add(j5, j6), @operators$add(j7, j8))), Int(80)));
+	});
+	@program$runtime!setThreadsAuto();
+	return Unit();
+}

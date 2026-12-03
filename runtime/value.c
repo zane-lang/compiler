@@ -198,7 +198,7 @@ void zane_waited(void) {
 int64_t zane_constant_begin(int64_t *state) {
 	if (__atomic_load_n(state, __ATOMIC_ACQUIRE) == -1) return 0;
 	int64_t self = (int64_t)zane_self->id + 1, make = 0;
-	int waited = 0;
+	int waited = 0, began = 0;
 	pthread_mutex_lock(&zane_constants);
 	for (;;) {
 		int64_t s = __atomic_load_n(state, __ATOMIC_RELAXED);
@@ -215,10 +215,19 @@ int64_t zane_constant_begin(int64_t *state) {
 		if (!waited) {
 			zane_wait_for(state, NULL);
 			waited = 1;
+			/* A pool thread that waits has a stand-in meanwhile, since
+			   the thread making the constant may wait in turn for queued
+			   work (§3.4). It is started without the constants' lock
+			   held, and the state is read again after. */
+			pthread_mutex_unlock(&zane_constants);
+			began = zane_block_begin();
+			pthread_mutex_lock(&zane_constants);
+			continue;
 		}
 		pthread_cond_wait(&zane_constant_made, &zane_constants);
 	}
 	pthread_mutex_unlock(&zane_constants);
+	zane_block_end(began);
 	if (waited) zane_waited();
 	return make;
 }

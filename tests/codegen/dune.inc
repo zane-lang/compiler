@@ -11471,6 +11471,128 @@
   (diff golden/veiledValues.out veiledValues.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/waits))
+ (targets waits.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build waits.exe --package fixtures/waits)))
+
+(rule
+ (deps (source_tree fixtures/waits))
+ (targets waits.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build waits.optimized.exe --optimize --package fixtures/waits)))
+
+(rule
+ (deps (source_tree fixtures/waits))
+ (targets waits.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build waits.tiered.exe --tiered --package fixtures/waits)))
+
+(rule
+ (deps (source_tree fixtures/waits))
+ (targets waits.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up waits.tier1 --package fixtures/waits)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    waits.checked.out.actual
+    (run ./waits.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/waits.out waits.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    waits.unchecked.out.actual
+    (run ./waits.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/waits.out waits.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    waits.optimized.checked.out.actual
+    (run ./waits.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/waits.out waits.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    waits.optimized.unchecked.out.actual
+    (run ./waits.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/waits.out waits.optimized.unchecked.out.actual)))
+
+(rule
+ (deps waits.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./waits.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    waits.tiered.checked.out.actual
+    (run ./waits.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/waits.out waits.tiered.checked.out.actual)))
+
+(rule
+ (deps waits.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./waits.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    waits.tiered.unchecked.out.actual
+    (run ./waits.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/waits.out waits.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/walks))
  (targets walks.exe)
  (action

@@ -64,28 +64,26 @@ means adding the type form and its narrowing, or the spec dropping it.
 
 ---
 
-## 11. A wait holds its pool thread when the pool has none to spare
+## 11. A blocking call into C holds its pool thread
 
-**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/88cc67f/spec/concurrency.md)
-§3.4: "A waiting call holds back only its caller [...]. Every other spawned
-call, and every worker of every worker pool (§6), keeps running while the
-wait lasts."
+**Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/concurrency.md#34-a-wait-holds-back-only-its-caller)
+§3.4 names the two calls that wait, a read of a spawned call's result and
+`register`, and has a waiting call hold back only its caller. No spec
+section covers a call into C that blocks.
 
-**Compiler** — while a pool thread waits for a call running elsewhere, or
-waits in a `register` for its timer, the pool runs a stand-in thread in its
-place. Once the wait is over, the stand-in thread exits the next time it
-finds no work. The pool keeps at most
-4095 threads, one fewer than it has deques, so a wait past that holds its
-thread, and queued work waits for one. A pool thread that waits for a
-package constant another thread is making has no stand-in, and neither has
-one that blocks in a call into C, where the spec is silent.
-`runtime/spawn.c` (`zane_block_begin`) is the decision.
+**Compiler** — every wait the runtime sees on a pool thread has a stand-in
+thread, up to the pool's ceiling of 2^24 deques, past which the program
+stops. A call into C that blocks is not one of
+them: the runtime cannot tell it from a C call that computes, so the pool
+thread that makes it stays with it until it returns, and queued work waits
+for another of the pool's threads. `runtime/spawn.c` (`zane_block_begin`)
+is the decision.
 
-Only a program with that many waits at once, or with waits on constants or
-in C that depend on queued work, observes the difference.
+Only a program whose C calls block while queued work they depend on waits
+for a thread observes the difference.
 
-Reconciling means waits that hold no thread: a waiting call suspended off
-its thread and resumed when what it waits for is ready.
+Reconciling means either the spec stating that a blocking call into C
+holds its thread, or the runtime giving each call into C a stand-in.
 
 ---
 
@@ -153,8 +151,10 @@ adopted rules the compiler had settled first (spec PR
 the spec had already settled the out-of-range entry, and the build's
 arguments turned out to belong to `zane`'s documentation), the next, which
 was §8, when the compiler followed a reference to every owner it may name,
-and the last, which was §12, when a worker pool's writers began publishing
-copies, so that its readers stopped waiting for them.
+the next, which was §12, when a worker pool's writers began publishing
+copies, so that its readers stopped waiting for them, and the last, the
+rest of §11 but a blocking call into C, when the pool gave every wait it
+sees a stand-in, up to 2^24 waits at once.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -336,8 +336,8 @@ copies, so that its readers stopped waiting for them.
   ([`concurrency.md`](https://github.com/zane-lang/spec/blob/88cc67f/spec/concurrency.md)
   §3.4) and replaced `workEvery` with `register`. The runtime now gives a
   pool thread a stand-in while it waits in a join or a `register`, so the
-  pool keeps its threads for the work that does not wait. What remains is
-  §11.
+  pool keeps its threads for the work that does not wait. The rest of §11
+  closed later, but for a blocking call into C (the last entry here).
 
 - **A `comptime` call's writes were refused when they were made.** The
   spec judged a marked call's writes from its body and replayed a write its
@@ -449,3 +449,21 @@ copies, so that its readers stopped waiting for them.
   owned go back once no reader can follow them, so §4.4's bounded walk has
   nothing to guard against ([`design/lowering.md`](design/lowering.md),
   Worker pools).
+
+- **A wait held its pool thread when the pool had none to spare.** The
+  spec has a waiting call hold back only its caller: "Every other spawned
+  call, and every worker of every worker pool (§6), keeps running while the
+  wait lasts"
+  ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/concurrency.md#34-a-wait-holds-back-only-its-caller)
+  §3.4). The runtime gave a pool thread a stand-in while it waited in a
+  join or a `register`, but kept at most 4095 threads, so a wait past that
+  held its thread, and gave none to a wait for a package constant another
+  thread was making. The pool now makes its deques in blocks as it grows,
+  up to 2^24 of them, so every wait gets a stand-in however many wait at
+  once, until the system refuses a thread, and a wait for a
+  constant and a worker pool's end get one too. A waiting call still keeps
+  its pool thread while a stand-in runs queued work in its place; the runtime
+  does not suspend it off its thread, since code LLVM compiled may hold the
+  first thread's thread-local addresses after it resumes on another
+  ([`design/lowering.md`](design/lowering.md) §9, "A wait on a pool thread
+  has a stand-in"). A blocking call into C is still §11.
