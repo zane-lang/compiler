@@ -68,8 +68,8 @@ means adding the type form and its narrowing, or the spec dropping it.
 
 **Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/concurrency.md#34-a-wait-holds-back-only-its-caller)
 §3.4 names the two calls that wait, a read of a spawned call's result and
-`register`, and has a waiting call hold back only its caller. It says
-nothing of a call into C that blocks.
+`register`, and has a waiting call hold back only its caller. No spec
+section covers a call into C that blocks.
 
 **Compiler** — every wait the runtime sees on a pool thread has a stand-in
 thread, however many wait at once. A call into C that blocks is not one of
