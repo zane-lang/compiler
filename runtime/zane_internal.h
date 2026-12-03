@@ -382,7 +382,9 @@ void zane_context_release(zane_context *c);
 /* workers.c: the pools' jobs, which the thread pool runs after spawned
    calls; and spawn.c's wake of a thread for them. */
 extern int64_t zane_jobs, zane_sleepers;
-/* spawn.c: a stand-in thread for a pool thread while it waits (§3.4). */
+/* spawn.c: a stand-in thread for a pool thread while it waits for work
+   other pool work must produce (§3.4): in a join, a `register`, for a
+   constant another thread is making, or for a worker pool to finish. */
 int zane_block_begin(void);
 void zane_pool_stop(void);
 void zane_block_end(int began);
@@ -402,7 +404,10 @@ void zane_islands_drained(zane_context *c, zane_mark *m);
    runs -- the program's own thread -- go to a deque of their own, the
    first, which every pool thread steals from. A deque outlives a thread
    that leaves it, and the next thread to start takes it over, calls and
-   all. */
+   all. The deques are kept in blocks of ZANE_DEQUE_BLOCK, each made when
+   the pool first needs one of its deques and never moved or freed, so a
+   thread reads a deque without a lock once it has read how many there
+   are. */
 typedef struct {
 	pthread_mutex_t lock;
 	zane_task *first, *last;
@@ -414,7 +419,7 @@ typedef struct {
 	int departed;
 } zane_deque;
 
-enum { ZANE_DEQUES = 1 << 12 };
+enum { ZANE_DEQUE_BLOCK = 1 << 12, ZANE_DEQUE_BLOCKS = 1 << 12 };
 
 /* main.c */
 void zane_broken(const char *what);
@@ -569,7 +574,10 @@ void zane_waited(void);
 /* spawn.c */
 int zane_state(zane_task *t);
 void zane_set_state(zane_task *t, int s);
-extern zane_deque zane_deques[ZANE_DEQUES];
+extern zane_deque *zane_deque_blocks[ZANE_DEQUE_BLOCKS];
+static inline zane_deque *zane_deque_at(int64_t i) {
+	return &zane_deque_blocks[i / ZANE_DEQUE_BLOCK][i % ZANE_DEQUE_BLOCK];
+}
 extern pthread_mutex_t zane_pool;
 extern pthread_cond_t zane_finished;
 extern int64_t zane_threads, zane_wanted, zane_queued;

@@ -821,12 +821,21 @@ void zane_workers_elements(zane_list *out, char *handle, int64_t stride, const z
 /* A pool's end, the free thunk of its handle (§6.7): it waits until every
    element's step has returned false and the funnel has applied every
    event, running the pool's queued jobs itself meanwhile, so it never
-   waits for work only its own thread could run. Then its state and its
-   regions go. */
+   waits for work only its own thread could run. A pool thread that finds
+   the pool unfinished has a stand-in until it is, since a step that never
+   returns false keeps it busy, and a step may wait for queued work in
+   turn, either of which would otherwise hold that work back (§3.4). Then
+   its state and its regions go. */
 void zane_workers_free(void *const *args, void *result) {
 	(void)result;
 	zane_workers *p = *(zane_workers *const *)args[0];
 	pthread_mutex_lock(&p->lock);
+	int began = 0;
+	if (!zane_pool_finished(p)) {
+		pthread_mutex_unlock(&p->lock);
+		began = zane_block_begin();
+		pthread_mutex_lock(&p->lock);
+	}
 	while (!zane_pool_finished(p)) {
 		pthread_mutex_unlock(&p->lock);
 		if (!zane_workers_run_one(p)) {
@@ -840,6 +849,7 @@ void zane_workers_free(void *const *args, void *result) {
 		pthread_mutex_lock(&p->lock);
 	}
 	pthread_mutex_unlock(&p->lock);
+	zane_block_end(began);
 	zane_claim(&p->state_mark);
 	zane_epoch_end(&p->state_grace);
 	zane_region_end(&p->state_mark, p->state, p->state_type);

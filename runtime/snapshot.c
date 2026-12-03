@@ -282,7 +282,7 @@ __attribute__((cold, noinline)) void zane_callback_detach(void) {
 static void zane_join_task(zane_task *t) {
 	if (t->owner != zane_self) zane_broken("a spawned call joined outside its context");
 	if (zane_state(t) == ZANE_JOINED) return;
-	zane_deque *d = &zane_deques[t->deque];
+	zane_deque *d = zane_deque_at(t->deque);
 	pthread_mutex_lock(&d->lock);
 	int mine = zane_state(t) == ZANE_QUEUED;
 	if (mine) zane_unlink(d, t);

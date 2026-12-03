@@ -22,7 +22,10 @@ void zane_set_state(zane_task *t, int s) {
 	__atomic_store_n(&t->state, s, __ATOMIC_RELEASE);
 }
 
-zane_deque zane_deques[ZANE_DEQUES];
+/* The first block of deques, which holds the program thread's: the pool
+   makes the others as it grows past it. */
+static zane_deque zane_first_deques[ZANE_DEQUE_BLOCK];
+zane_deque *zane_deque_blocks[ZANE_DEQUE_BLOCKS] = { zane_first_deques };
 static int64_t zane_slots = 1;              /* deques made, the first included */
 static _Thread_local int64_t zane_mine;     /* this thread's deque, or the first */
 
@@ -39,22 +42,18 @@ pthread_cond_t zane_finished = PTHREAD_COND_INITIALIZER;
 static int zane_started;
 int64_t zane_threads, zane_wanted, zane_queued;
 /* The pool's threads that wait: in a join of a call running elsewhere, in
-   a `register`'s wait for its event source, or for a constant another
-   thread is making. The pool keeps a thread more for each, so a wait holds
-   back only the caller of the waiting call (concurrency.md §3.4). */
+   a `register`'s wait for its event source, for a constant another thread
+   is making, or for a worker pool to finish. The pool keeps a thread more
+   for each, however many there are, so a wait holds back only the caller
+   of the waiting call (concurrency.md §3.4). */
 static int64_t zane_blocked;
 
-/* How many threads the pool keeps now: one fewer than it has deques at
-   most. */
 /* Whether the pool is stopping, as a process that loaded a dynamic
    library ends: it then keeps no thread (zane_pool_stop). */
 static int zane_stopping;
 
-static int64_t zane_target(void) {
-	if (zane_stopping) return 0;
-	int64_t n = zane_wanted + zane_blocked;
-	return n < ZANE_DEQUES - 1 ? n : ZANE_DEQUES - 1;
-}
+/* How many threads the pool keeps now. */
+static int64_t zane_target(void) { return zane_stopping ? 0 : zane_wanted + zane_blocked; }
 
 /* A queued call taken out of its deque to run; the deque's lock is held.
    It leaves the count as it leaves the deque, so a thread that reads a
@@ -80,11 +79,11 @@ static zane_task *zane_pop(zane_deque *d, int newest) {
 
 /* Work for this thread: its own newest call, or another deque's oldest. */
 static zane_task *zane_find(void) {
-	zane_task *t = zane_mine ? zane_pop(&zane_deques[zane_mine], 1) : NULL;
+	zane_task *t = zane_mine ? zane_pop(zane_deque_at(zane_mine), 1) : NULL;
 	int64_t slots = __atomic_load_n(&zane_slots, __ATOMIC_ACQUIRE);
 	for (int64_t k = 1; !t && k <= slots; k++) {
 		int64_t i = (zane_mine + k) % slots;
-		if (i != zane_mine || !zane_mine) t = zane_pop(&zane_deques[i], 0);
+		if (i != zane_mine || !zane_mine) t = zane_pop(zane_deque_at(i), 0);
 	}
 	return t;
 }
@@ -109,21 +108,28 @@ void zane_run(zane_task *t) {
 	pthread_mutex_unlock(&zane_pool);
 }
 
-/* A pool thread takes over a deque no thread keeps, or a new one; the
-   pool's lock is held. */
+/* A pool thread takes over a deque no thread keeps, or a new one, in a
+   new block when the last is full; the pool's lock is held. A new block
+   is in place before the count that reaches it is published. */
 static int64_t zane_keep(void) {
-	for (int64_t i = 1; i < zane_slots; i++)
-		if (!zane_deques[i].kept) {
+	for (int64_t i = 1; i < zane_slots; i++) {
+		zane_deque *d = zane_deque_at(i);
+		if (!d->kept) {
 			/* The thread that kept it last has left, and no longer takes the
 			   pool's lock, so the join ends without waiting on this one. */
-			if (zane_deques[i].departed) pthread_join(zane_deques[i].thread, NULL);
-			zane_deques[i].departed = 0;
-			zane_deques[i].kept = 1;
+			if (d->departed) pthread_join(d->thread, NULL);
+			d->departed = 0;
+			d->kept = 1;
 			return i;
 		}
-	if (zane_slots == ZANE_DEQUES) zane_broken("more threads than the pool keeps");
-	pthread_mutex_init(&zane_deques[zane_slots].lock, NULL);
-	zane_deques[zane_slots].kept = 1;
+	}
+	int64_t block = zane_slots / ZANE_DEQUE_BLOCK;
+	if (block == ZANE_DEQUE_BLOCKS) zane_broken("more threads than the pool keeps");
+	if (!zane_deque_blocks[block] && !(zane_deque_blocks[block] = calloc(ZANE_DEQUE_BLOCK, sizeof(zane_deque))))
+		zane_broken("out of memory for the pool's deques");
+	zane_deque *d = zane_deque_at(zane_slots);
+	pthread_mutex_init(&d->lock, NULL);
+	d->kept = 1;
 	__atomic_store_n(&zane_slots, zane_slots + 1, __ATOMIC_RELEASE);
 	return zane_slots - 1;
 }
@@ -154,12 +160,12 @@ static void *zane_worker(void *deque) {
 		}
 		if (zane_threads > zane_target()) {
 			zane_threads--;
-			zane_deques[zane_mine].kept = 0;
+			zane_deque_at(zane_mine)->kept = 0;
 			/* No thread is detached: the next thread that takes over this
 			   deque joins this one, or zane_pool_stop does, so a stopped
 			   pool has waited for every thread it ran. A stopping pool
 			   joins the threads it sends away itself. */
-			if (!zane_stopping) zane_deques[zane_mine].departed = 1;
+			if (!zane_stopping) zane_deque_at(zane_mine)->departed = 1;
 			pthread_mutex_unlock(&zane_pool);
 			zane_workers_thread_stop();
 			zane_thread_stop();
@@ -189,7 +195,7 @@ static void zane_fill(void) {
 	pthread_attr_setstacksize(&attributes, (size_t)8 << 20);
 	for (; zane_threads < zane_target(); zane_threads++) {
 		int64_t deque = zane_keep();
-		if (pthread_create(&zane_deques[deque].thread, &attributes, zane_worker, (void *)(intptr_t)deque) != 0)
+		if (pthread_create(&zane_deque_at(deque)->thread, &attributes, zane_worker, (void *)(intptr_t)deque) != 0)
 			zane_broken("no thread for the pool");
 	}
 	pthread_attr_destroy(&attributes);
@@ -197,7 +203,7 @@ static void zane_fill(void) {
 }
 
 static void zane_start(void) {
-	pthread_mutex_init(&zane_deques[0].lock, NULL);
+	pthread_mutex_init(&zane_deque_at(0)->lock, NULL);
 	if (!zane_wanted) zane_wanted = zane_processors();
 	zane_started = 1;
 	zane_fill();
@@ -212,17 +218,21 @@ void zane_pool_stop(void) {
 		pthread_mutex_unlock(&zane_pool);
 		return;
 	}
-	pthread_t leaving[ZANE_DEQUES];
+	pthread_t *leaving = malloc((size_t)zane_slots * sizeof *leaving);
+	if (!leaving) zane_broken("out of memory to stop the pool");
 	int64_t n = 0;
-	for (int64_t i = 1; i < zane_slots; i++)
-		if (zane_deques[i].kept || zane_deques[i].departed) {
-			leaving[n++] = zane_deques[i].thread;
-			zane_deques[i].departed = 0;
+	for (int64_t i = 1; i < zane_slots; i++) {
+		zane_deque *d = zane_deque_at(i);
+		if (d->kept || d->departed) {
+			leaving[n++] = d->thread;
+			d->departed = 0;
 		}
+	}
 	zane_stopping = 1;
 	pthread_cond_broadcast(&zane_waiting);
 	pthread_mutex_unlock(&zane_pool);
 	for (int64_t i = 0; i < n; i++) pthread_join(leaving[i], NULL);
+	free(leaving);
 }
 
 /* A worker pool's job queued, or a worker set waiting on a timer that may
@@ -237,12 +247,14 @@ void zane_pool_wake(void) {
 
 /* `@runtime$Runtime`'s `setThreads` and `setThreadsAuto` (§2.4): the pool
    resized, now or when it starts. A count below one resizes nothing, and
-   the call aborts, as it does for 0. The pool keeps at most one thread fewer than
-   it has deques. */
+   the call aborts, as it does for 0. A count past the deques the pool can
+   make, 2^24 less the program thread's, becomes that many; a system stops
+   the program for want of threads well before. */
 int64_t zane_set_threads(int64_t count) {
 	if (count < 1) return 0;
+	enum { most = ZANE_DEQUE_BLOCK * ZANE_DEQUE_BLOCKS - 1 };
 	pthread_mutex_lock(&zane_pool);
-	zane_wanted = count < ZANE_DEQUES - 1 ? count : ZANE_DEQUES - 1;
+	zane_wanted = count < most ? count : most;
 	if (zane_started) zane_fill();
 	pthread_mutex_unlock(&zane_pool);
 	return 1;
@@ -250,9 +262,14 @@ int64_t zane_set_threads(int64_t count) {
 
 void zane_set_threads_auto(void) { zane_set_threads(zane_processors()); }
 
-/* A pool thread about to wait gets a thread to stand in for it, and the
-   stand-in leaves once the pool next finds it idle after the wait. A thread
-   outside the pool needs none, since no queued work waits for it. Returns 1
+/* A pool thread about to wait for work other pool work must produce gets
+   a thread to stand in for it, and the stand-in leaves once the pool next
+   finds it idle after the wait. Every such wait gets one, however many
+   there are at once: a join of a call running elsewhere (snapshot.c), a
+   `register`'s wait (zane_tick), a wait for a constant another thread is
+   making (value.c), and a worker pool's end (workers.c). A thread outside
+   the pool needs none, since no queued work waits for it, and neither
+   does a blocking call into C, which the runtime does not see. Returns 1
    when this thread is one of the pool's, and zane_block_end takes that
    result. */
 int zane_block_begin(void) {
@@ -483,7 +500,7 @@ void zane_spawn(char *frame, void (*run)(char *), char *dest, const zane_type *t
 	pthread_mutex_lock(&zane_pool);
 	if (!zane_started) zane_start();
 	pthread_mutex_unlock(&zane_pool);
-	zane_deque *d = &zane_deques[zane_mine];
+	zane_deque *d = zane_deque_at(zane_mine);
 	pthread_mutex_lock(&d->lock);
 	t->deque = zane_mine;
 	zane_set_state(t, ZANE_QUEUED);

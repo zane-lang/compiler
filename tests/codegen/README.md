@@ -403,6 +403,15 @@ makes of them.
   preferred to the `work` for every type, and a spawned worker, which its
   scope waits for before the subject is read, spawned through a method and
   as the intrinsic itself. A worker used as a value is its `Unit`.
+- `waits` holds the pool's waits to concurrency.md §3.4: a wait holds back
+  only its caller, however many wait at once. With the pool at one thread,
+  eight calls wait at once in a `register` while a queued `fib` still
+  runs, and eight calls each join two calls that other threads may be
+  running. Before `main`, making one package constant spawns eight readers
+  of another, whose maker waits for calls it spawned while the other
+  readers wait for the constant. Each wait on a pool thread has a stand-in
+  thread (`runtime/spawn.c`, `zane_block_begin`), so the program finishes
+  however the pool schedules the calls.
 - `workerPools` runs worker pools (concurrency.md §6). Ten counters
   publish 55 events to a funnel, which sums them into a state that owns a
   list and checks each counter's events arrive in order, with four threads
