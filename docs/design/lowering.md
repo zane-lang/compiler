@@ -1379,8 +1379,11 @@ test passing.
   `setThreads` resizes the pool while it runs: more threads start at once,
   and a thread over the count leaves when it next finds no work, its deque
   kept for the next thread to start. The deques are kept in blocks of
-  4096, each made when the pool first needs one, so a thread reads a deque
-  without a lock and the pool keeps as many threads as its waits need.
+  4096. The first block is static, and the pool allocates each later block
+  when it first needs one, so a thread finds a deque's address without a
+  lock (the deque's contents stay behind the deque's own lock). The pool
+  keeps as many threads as its waits need, up to 2^24 deques, and stops the
+  program past that ceiling.
 - **A wait on a pool thread has a stand-in.** A pool thread about to wait
   for work that other pool work must produce starts a thread to stand in
   for it (`zane_block_begin`, `runtime/spawn.c`), so the wait holds back
@@ -1390,9 +1393,10 @@ test passing.
   between steps, a wait for a package constant another thread is making,
   and a worker pool's end. The pool counts the waits and keeps that many
   threads beyond the count `setThreads` asked for, and a thread over the
-  count leaves once the pool next finds it idle. So a waiting call holds
-  an OS thread of its own until its wait ends, but never one of the
-  threads the pool runs work on. A blocking call into C is no such wait:
+  count leaves once the pool next finds it idle. So the waiting call keeps
+  its pool thread until its wait ends, and the stand-in runs queued work in
+  its place: the number of pool threads running work stays at the count
+  `setThreads` asked for. A blocking call into C is no such wait:
   the runtime cannot tell one from a C call that computes, so the thread
   stays with it until it returns ([`spec-divergences.md`](../spec-divergences.md)
   §11).

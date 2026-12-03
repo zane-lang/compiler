@@ -72,7 +72,8 @@ means adding the type form and its narrowing, or the spec dropping it.
 section covers a call into C that blocks.
 
 **Compiler** — every wait the runtime sees on a pool thread has a stand-in
-thread, however many wait at once. A call into C that blocks is not one of
+thread, up to the pool's ceiling of 2^24 deques, past which the program
+stops. A call into C that blocks is not one of
 them: the runtime cannot tell it from a C call that computes, so the pool
 thread that makes it stays with it until it returns, and queued work waits
 for another of the pool's threads. `runtime/spawn.c` (`zane_block_begin`)
@@ -153,7 +154,7 @@ was §8, when the compiler followed a reference to every owner it may name,
 the next, which was §12, when a worker pool's writers began publishing
 copies, so that its readers stopped waiting for them, and the last, the
 rest of §11 but a blocking call into C, when the pool gave every wait it
-sees a stand-in, however many wait at once.
+sees a stand-in, up to 2^24 waits at once.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -460,8 +461,8 @@ sees a stand-in, however many wait at once.
   thread was making. The pool now makes its deques in blocks as it grows,
   up to 2^24 of them, so every wait gets a stand-in however many wait at
   once, until the system refuses a thread, and a wait for a
-  constant and a worker pool's end get one too. A waiting call still holds
-  an OS thread of its own, never one the pool runs work on; the runtime
+  constant and a worker pool's end get one too. A waiting call still keeps
+  its pool thread while a stand-in runs queued work in its place; the runtime
   does not suspend it off its thread, since code LLVM compiled may hold the
   first thread's thread-local addresses after it resumes on another
   ([`design/lowering.md`](design/lowering.md) §9, "A wait on a pool thread
