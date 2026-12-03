@@ -460,5 +460,6 @@ the statements before the call.
   comptime f(x);` is accepted in every build. The compiler refuses a local whose value
   those statements do not fix: a parameter, a binder around the call, a
   local whose type is not a value type, and a local written again in a loop
-  around the call or by the statement that holds it
+  around the call or by a write the statement holding the call makes besides
+  its own assignment or `!` call
   ([`design/comptime.md`](design/comptime.md) K2).

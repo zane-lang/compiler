@@ -916,8 +916,10 @@ on, to a fixed point. It reports a local that is a parameter or a binder
 around the call, one whose type is not a value type, one written again in a
 block around the call that can run more than once (`Repeats`), and one
 written by the statement that holds the call outside the blocks the call is
-in. A statement taken may not read capability-backed state, return from or
-abort the verb, or call an exiting verb outside a block of its own. The
+in. A statement taken may not give a value that reaches a capability to a
+call that is not marked, though a marked call in it may read; nor may it
+return from or abort the verb, or call an exiting verb outside a block of
+its own. The
 statements taken for each call go in the program's `comptime` table, keyed by the marked expression, which lowering reads
 ([`comptime.md`](comptime.md) K2, K3). A lambda's body is a body of its own,
 since a lambda names no local of the code around it.

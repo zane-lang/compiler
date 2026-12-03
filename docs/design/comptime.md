@@ -60,7 +60,11 @@ and writes a local the call depends on: its declaration, an assignment, a `!` ca
 it. A statement is taken whole, so each local it names joins those the
 call depends on, until no more statements are taken. Lowering runs the
 statements taken in the function the call is lifted into (K3), and the
-run computes each local's value as the program would.
+run computes each local's value as the program would. C that keeps state
+of its own behind a foreign verb that declares no capability is the
+exception: the run starts that state from its first value, the hazard
+spec `ffi.md` §5.5 names and the `hazard` fixture holds for a fold
+([`optimization.md`](optimization.md)).
 
 ```zane
 total Int(0);

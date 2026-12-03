@@ -241,180 +241,197 @@ let exiting_call exiting (s : T.Stat.t) =
   and stat s = List.find_map expr (Traverse.stat_exprs s) in
   stat s
 
+(* The id of a local the call depends on that [s] writes, when [s] is to be
+   taken. A foreign variable is fixed where it is declared: a `!` call on it
+   writes state outside the program, which a marked call reads as the build
+   machine's, so only its declaration is taken. *)
+let taken_for env depends (s : T.Stat.t) =
+  let declares id =
+    match s.T.Stat.node with T.Stat.Let { local; _ } -> local.T.Local.id = id | _ -> false
+  in
+  let takes id =
+    Hashtbl.mem depends id && ((not (Hashtbl.mem env.Env.foreign_locals id)) || declares id)
+  in
+  List.find_opt takes (writes env s)
+
+(* Takes [s] when it writes a local the call depends on, and adds each local
+   it names to [depends], through the same local of the call; whether [s]
+   was taken now. *)
+let take env depends taken (s : T.Stat.t) =
+  if List.mem_assq s !taken then false
+  else
+    match taken_for env depends s with
+    | None -> false
+    | Some id ->
+        let x, via = Hashtbl.find depends id in
+        taken := (s, (x, via)) :: !taken;
+        let add ((l : T.Local.t), _) =
+          if not (Hashtbl.mem depends l.T.Local.id) then
+            Hashtbl.replace depends l.T.Local.id (l, via)
+        in
+        List.iter add (free [ s ] []);
+        true
+
+(* Takes statements from the blocks on the path until no more are taken. *)
+let rec grow env depends taken levels =
+  let level changed lv =
+    List.fold_left (fun c s -> take env depends taken s || c) changed lv.before
+  in
+  if List.fold_left level false levels then grow env depends taken levels
+
+(* The index of the block on the path whose statements before the call
+   declare the local [id]. *)
+let declared_at levels id =
+  let declares (s : T.Stat.t) =
+    match s.T.Stat.node with T.Stat.Let { local; _ } -> local.T.Local.id = id | _ -> false
+  in
+  let rec find j =
+    if j >= Array.length levels then None
+    else if List.exists declares levels.(j).before then Some j
+    else find (j + 1)
+  in
+  find 0
+
+(* The first block on the path, from index [k] in, that may run more than
+   once. *)
+let rec first_often levels k =
+  if k >= Array.length levels then None
+  else if levels.(k).entry = Often then Some k
+  else first_often levels (k + 1)
+
+(* The locals the holder at index [k] writes outside the path: the block of
+   the next index walks its own statements, and the holder of the call
+   itself spares the write it makes once its value is computed. *)
+let written_around env levels (m : T.Expr.t) k =
+  let n = Array.length levels - 1 in
+  if k = n then writes env ~spare:true ~skip_expr:(fun e -> e == m) levels.(k).holder
+  else
+    let inside (b : T.Block.t) = List.memq levels.(k + 1).holder b.T.Block.stats in
+    writes env ~skip_block:inside levels.(k).holder
+
+(* Why the local [x], declared in the block at index [j], has no value
+   fixed at the call [m], if it has none. *)
+let declared_problem env levels m id (x : T.Local.t) j =
+  let n = Array.length levels - 1 in
+  let last = match first_often levels (j + 1) with Some k -> k - 1 | None -> n in
+  if not (Type_decls.is_value env x.T.Local.ty) then
+    Some
+      (Printf.sprintf
+         "is a local of type %s, which is not a value type, so other storage can change it through \
+          a reference"
+         (Env.quote (Ty.to_string x.T.Local.ty)))
+  else if last < n && List.mem id (writes env levels.(last).holder) then
+    Some
+      "is written again inside a block around the call that can run more than once, so each run of \
+       the call could see another value"
+  else if
+    List.exists
+      (fun k -> List.mem id (written_around env levels m k))
+      (List.init (n - j + 1) (fun i -> j + i))
+  then
+    Some
+      "is written by the statement that holds the call, outside the blocks the call is in, so its \
+       value at the call is known only when the verb runs"
+  else None
+
+(* Why the local [x] that the call [m] depends on has no value fixed at the
+   call, if it has none. *)
+let local_problem env ~params ~around levels m id (x : T.Local.t) =
+  let mem = List.exists (fun (l : T.Local.t) -> l.T.Local.id = id) in
+  if Hashtbl.mem env.Env.foreign_locals id then None
+  else
+    match declared_at levels id with
+    | Some j -> declared_problem env levels m id x j
+    | None when mem params ->
+        Some "is a parameter of the verb it is in, whose value is known only when the verb runs"
+    | None when mem around ->
+        Some
+          "is bound by a `match` arm or a handler around the call, whose value is known only when \
+           the verb runs"
+    (* A local the call can name is declared on the path or around the
+       call, so this is a guard rather than a rule. *)
+    | None -> Some "is declared where no statement before the call declares it"
+
+(* Why the statement [s], taken for a call, cannot run in the function the
+   call is lifted into. *)
+let statement_problems env exiting (s : T.Stat.t) =
+  let reads =
+    match List.concat_map (Comptime_check.reading env) (Traverse.stat_exprs s) with
+    | v :: _ ->
+        [
+          Printf.sprintf
+            "is computed by a call that is given %s, which reaches a capability; capability-backed \
+             state is read only inside a marked call, so mark that call `comptime` too"
+            (Env.quote (Ty.to_string v.T.Expr.ty));
+        ]
+    | [] -> []
+  in
+  let leaving =
+    if leaves s then
+      [
+        "is computed by a statement that can return from or abort the verb, which a `comptime` \
+         call cannot do";
+      ]
+    else []
+  in
+  let exits =
+    match exiting_call exiting s with
+    | Some name ->
+        [
+          Printf.sprintf
+            "is computed by a call to %s, which can exit and end a block the `comptime` call is \
+             not in"
+            (Env.quote name);
+        ]
+    | None -> []
+  in
+  reads @ leaving @ exits
+
+(* Reports that [x], which the call [inner] depends on through its own local
+   [via], [what], at the place [inner] names [via]. *)
+let report env seeds (inner : T.Expr.t) ((x : T.Local.t), (via : T.Local.t), what) =
+  let at =
+    match List.find_opt (fun ((l : T.Local.t), _) -> l.T.Local.id = via.T.Local.id) seeds with
+    | Some (_, span) -> span
+    | None -> inner.T.Expr.span
+  in
+  let who =
+    if x.T.Local.id = via.T.Local.id then Printf.sprintf "%s %s" (Env.quote x.T.Local.name) what
+    else
+      Printf.sprintf "%s depends on %s, which %s" (Env.quote via.T.Local.name)
+        (Env.quote x.T.Local.name) what
+  in
+  Env.error env at ("a `comptime` call is evaluated at compile time, and " ^ who)
+
 (* The statements that compute the locals the marked call [m], whose call is
    [inner], depends on, in the body [body] with parameters [params]; each
    local that cannot be had at compile time is reported. *)
 let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner : T.Expr.t) =
   let seeds = free [] [ inner ] in
-  if seeds = [] then []
-  else
-    match path env multi body m with
-    | None -> []
-    | Some (levels, around) ->
-        (* Each local the call depends on, by id: the local, and the local of
-           the call through which it depends on it. *)
-        let depends = Hashtbl.create 8 in
-        List.iter (fun (l, _) -> Hashtbl.replace depends l.T.Local.id (l, l)) seeds;
-        (* Each statement taken, with the local it writes that took it. *)
-        let taken = ref [] in
-        let rec grow () =
-          let changed = ref false in
-          List.iter
-            (fun lv ->
-              List.iter
-                (fun s ->
-                  if not (List.mem_assq s !taken) then
-                    (* A foreign variable is fixed where it is declared: a `!`
-                       call on it writes state outside the program, which a
-                       marked call reads as the build machine's. *)
-                    let declares id =
-                      match s.T.Stat.node with
-                      | T.Stat.Let { local; _ } -> local.T.Local.id = id
-                      | _ -> false
-                    in
-                    let takes id =
-                      Hashtbl.mem depends id
-                      && ((not (Hashtbl.mem env.Env.foreign_locals id)) || declares id)
-                    in
-                    match List.find_opt takes (writes env s) with
-                    | Some id ->
-                        let x, via = Hashtbl.find depends id in
-                        taken := (s, (x, via)) :: !taken;
-                        changed := true;
-                        List.iter
-                          (fun ((l : T.Local.t), _) ->
-                            if not (Hashtbl.mem depends l.T.Local.id) then
-                              Hashtbl.replace depends l.T.Local.id (l, via))
-                          (free [ s ] [])
-                    | None -> ())
-                lv.before)
-            levels;
-          if !changed then grow ()
-        in
-        grow ();
-        let at (via : T.Local.t) =
-          match List.find_opt (fun ((l : T.Local.t), _) -> l.T.Local.id = via.T.Local.id) seeds with
-          | Some (_, span) -> span
-          | None -> inner.T.Expr.span
-        in
-        let problems = ref 0 in
-        let report (x : T.Local.t) (via : T.Local.t) what =
-          incr problems;
-          let who =
-            if x.T.Local.id = via.T.Local.id then
-              Printf.sprintf "%s %s" (Env.quote x.T.Local.name) what
-            else
-              Printf.sprintf "%s depends on %s, which %s" (Env.quote via.T.Local.name)
-                (Env.quote x.T.Local.name) what
-          in
-          Env.error env (at via) ("a `comptime` call is evaluated at compile time, and " ^ who)
-        in
-        let levels = Array.of_list levels in
-        let n = Array.length levels - 1 in
-        let declared_at id =
-          let rec find j =
-            if j > n then None
-            else if
-              List.exists
-                (fun (s : T.Stat.t) ->
-                  match s.T.Stat.node with
-                  | T.Stat.Let { local; _ } -> local.T.Local.id = id
-                  | _ -> false)
-                levels.(j).before
-            then Some j
-            else find (j + 1)
-          in
-          find 0
-        in
-        let mem id = List.exists (fun (l : T.Local.t) -> l.T.Local.id = id) in
-        Hashtbl.iter
-          (fun id ((x : T.Local.t), via) ->
-            if not (Hashtbl.mem env.Env.foreign_locals id) then
-              match declared_at id with
-              | None ->
-                  if mem id params then
-                    report x via
-                      "is a parameter of the verb it is in, whose value is known only when the \
-                       verb runs"
-                  else if mem id around then
-                    report x via
-                      "is bound by a `match` arm or a handler around the call, whose value is \
-                       known only when the verb runs"
-              | Some j ->
-                  if not (Type_decls.is_value env x.T.Local.ty) then
-                    report x via
-                      (Printf.sprintf
-                         "is a local of type %s, which is not a value type, so other storage can \
-                          change it through a reference"
-                         (Env.quote (Ty.to_string x.T.Local.ty)))
-                  else
-                    (* The first block inside [levels.(j)]'s holder, on the
-                       path, that may run more than once. *)
-                    let rec first_often k =
-                      if k > n then None
-                      else if levels.(k).entry = Often then Some k
-                      else first_often (k + 1)
-                    in
-                    let last = match first_often (j + 1) with Some k -> k - 1 | None -> n in
-                    if last < n && List.mem id (writes env levels.(last).holder) then
-                      report x via
-                        "is written again inside a block around the call that can run more than \
-                         once, so each run of the call could see another value"
-                    else
-                      let around_call =
-                        List.exists
-                          (fun k ->
-                            let lv = levels.(k) in
-                            let w =
-                              if k = n then
-                                writes env ~spare:true ~skip_expr:(fun e -> e == m) lv.holder
-                              else
-                                let next = levels.(k + 1) in
-                                (* The block of the next level holds its own
-                                   statements, walked at that level. *)
-                                let inside (b : T.Block.t) =
-                                  List.memq next.holder b.T.Block.stats
-                                in
-                                writes env ~skip_block:inside lv.holder
-                            in
-                            List.mem id w)
-                          (List.init (n - j + 1) (fun i -> j + i))
-                      in
-                      if around_call then
-                        report x via
-                          "is written by the statement that holds the call, outside the blocks the \
-                           call is in, so its value at the call is known only when the verb runs")
-          depends;
-        let taken = List.rev !taken in
-        List.iter
-          (fun ((s : T.Stat.t), ((x : T.Local.t), via)) ->
-            (match List.concat_map (Comptime_check.reading env) (Traverse.stat_exprs s) with
-            | v :: _ ->
-                report x via
-                  (Printf.sprintf
-                     "is computed by a call that is given %s, which reaches a capability; \
-                      capability-backed state is read only inside a marked call, so mark that call \
-                      `comptime` too"
-                     (Env.quote (Ty.to_string v.T.Expr.ty)))
-            | [] -> ());
-            if leaves s then
-              report x via
-                "is computed by a statement that can return from or abort the verb, which a \
-                 `comptime` call cannot do";
-            Option.iter
-              (fun name ->
-                report x via
-                  (Printf.sprintf
-                     "is computed by a call to %s, which can exit and end a block the `comptime` \
-                      call is not in"
-                     (Env.quote name)))
-              (exiting_call exiting s))
-          taken;
-        if !problems > 0 then []
-        else
-          List.concat_map
-            (fun lv -> List.filter (fun s -> List.mem_assq s taken) lv.before)
-            (Array.to_list levels)
+  match (seeds, path env multi body m) with
+  | [], _ | _, None -> []
+  | _, Some (levels, around) ->
+      (* Each local the call depends on, by id: the local, and the local of
+         the call through which it depends on it. *)
+      let depends = Hashtbl.create 8 in
+      List.iter (fun ((l : T.Local.t), _) -> Hashtbl.replace depends l.T.Local.id (l, l)) seeds;
+      (* Each statement taken, with the local it writes that took it. *)
+      let taken = ref [] in
+      grow env depends taken levels;
+      let taken = List.rev !taken in
+      let path = Array.of_list levels in
+      let local id (x, via) found =
+        match local_problem env ~params ~around path m id x with
+        | Some what -> (x, via, what) :: found
+        | None -> found
+      in
+      let statement (s, (x, via)) =
+        List.map (fun what -> (x, via, what)) (statement_problems env exiting s)
+      in
+      let problems = Hashtbl.fold local depends [] @ List.concat_map statement taken in
+      List.iter (report env seeds inner) problems;
+      if problems <> [] then []
+      else List.concat_map (fun lv -> List.filter (fun s -> List.mem_assq s taken) lv.before) levels
 
 (* Each marked call in [body], a body with parameters [params], and in the
    lambdas it holds, with the statements that compute the locals it names,
