@@ -170,8 +170,8 @@ the pool starts for the waiting thread. A spawned call that waits for a
 constant the program's thread is making has a stand-in until the constant
 is made, and so has a spawned call that ends a worker pool whose step runs
 again at once: its stand-in runs the call that lets the step return false,
-which the ending thread, busy with the step, would never run. It runs in a
-process of its own, so the pool has one thread from its start.
+which the ending thread, busy with the step, would never run. `waits.c`
+runs in a process of its own, so the pool has one thread from its start.
 
 `work.c` covers the copies, moves, overwrites and ends whose walks hand
 on more jobs than a work keeps in itself (`ZANE_LOCAL_JOBS` in

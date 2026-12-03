@@ -458,7 +458,8 @@ sees a stand-in, however many wait at once.
   join or a `register`, but kept at most 4095 threads, so a wait past that
   held its thread, and gave none to a wait for a package constant another
   thread was making. The pool now makes its deques in blocks as it grows,
-  so every wait gets a stand-in however many wait at once, and a wait for a
+  up to 2^24 of them, so every wait gets a stand-in however many wait at
+  once, until the system refuses a thread, and a wait for a
   constant and a worker pool's end get one too. A waiting call still holds
   an OS thread of its own, never one the pool runs work on; the runtime
   does not suspend it off its thread, since code LLVM compiled may hold the

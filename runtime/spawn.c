@@ -246,8 +246,8 @@ void zane_pool_wake(void) {
 }
 
 /* `@runtime$Runtime`'s `setThreads` and `setThreadsAuto` (§2.4): the pool
-   resized, now or when it starts. A count below one resizes nothing, and
-   the call aborts, as it does for 0. A count past the deques the pool can
+   resized, now or when it starts. A count below one resizes nothing and
+   returns 0, and the lowered call then aborts. A count past the deques the pool can
    make, 2^24 less the program thread's, becomes that many; a system stops
    the program for want of threads well before. */
 int64_t zane_set_threads(int64_t count) {
@@ -265,7 +265,8 @@ void zane_set_threads_auto(void) { zane_set_threads(zane_processors()); }
 /* A pool thread about to wait for work other pool work must produce gets
    a thread to stand in for it, and the stand-in leaves once the pool next
    finds it idle after the wait. Every such wait gets one, however many
-   there are at once: a join of a call running elsewhere (snapshot.c), a
+   there are at once, up to the 2^24 deques the pool can make, which a
+   system's limit on threads stops well before: a join of a call running elsewhere (snapshot.c), a
    `register`'s wait (zane_tick), a wait for a constant another thread is
    making (value.c), and a worker pool's end (workers.c). A thread outside
    the pool needs none, since no queued work waits for it, and neither
