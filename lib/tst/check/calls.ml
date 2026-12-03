@@ -43,11 +43,12 @@ let spawn env ctx (call : N.Verb_call.t) =
   | _ -> error env span "`spawn` starts a function or method call, and this is neither");
   mk (T.Expr.Spawn e) e.T.Expr.ty span
 
-(* effects.md §5.6, syntax.md §4.10. The evaluator checks what the call may
-   write, read and compute when it evaluates the call
-   (docs/design/comptime.md); what is known from the tree is checked here:
-   the call's form, its result's type, and that everything it is given can
-   be had at compile time. *)
+(* effects.md §5.6, syntax.md §4.10. What is known from the call is checked
+   here: the call's form, its result's type, that no call in its arguments
+   reads, and that nothing in it leaves the verb. The locals it names are
+   checked once the whole body is typed (Comptime_locals), and the evaluator
+   checks what the call may write when it evaluates the call
+   (docs/design/comptime.md). *)
 let comptime env ctx span (call : N.Verb_call.t) =
   let e, s = verb_call env ~flow:false ctx call in
   let checked =
@@ -69,7 +70,6 @@ let comptime env ctx span (call : N.Verb_call.t) =
   in
   if checked then begin
     Comptime_check.result env span e.T.Expr.ty;
-    Comptime_check.closed env e;
     Comptime_check.no_reads env e;
     Comptime_check.stays env e
   end;

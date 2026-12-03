@@ -162,6 +162,10 @@ type state = {
      lambdas of the verb it is written in, and its symbol is in
      [comptime]. *)
   mutable marked : (T.Expr.t * (T.Expr.t * Source.Span.t)) list;
+  (* For each call marked `comptime` that names a local, by the marked
+     expression: the statements its lifted lambda runs before it
+     (Tst.Comptime_locals). *)
+  mutable computes : (T.Expr.t * T.Stat.t list) list;
   comptime : (string, Source.Span.t) Hashtbl.t;
   (* The lambdas whose type C can call, with the C types their values are
      passed as (docs/design/ffi.md F11), and [package], the root package's
@@ -290,6 +294,7 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     defaults = Hashtbl.create 8;
     lambdas = [];
     marked = [];
+    computes = [];
     comptime = Hashtbl.create 8;
     callbacks = [];
     package = "";

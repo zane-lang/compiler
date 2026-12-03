@@ -189,22 +189,13 @@ let made st decl : Func.t =
    an enum map's. *)
 let name_lambdas st owner (b : T.Block.t) =
   let n = ref 0 in
-  (* The foreign variables declared so far, which a `comptime` call may
-     name (Lower_comptime). *)
-  let foreign = ref [] in
   let rec block (b : T.Block.t) =
-    List.iter
-      (fun (s : T.Stat.t) ->
-        (match s.T.Stat.node with
-        | T.Stat.Let { local; value = { T.Expr.node = T.Expr.Foreign_global _; _ } } ->
-            foreign := (local.T.Local.id, s) :: !foreign
-        | _ -> ());
-        List.iter expr (Tst.Traverse.stat_exprs s))
-      b.T.Block.stats
+    List.iter (fun (s : T.Stat.t) -> List.iter expr (Tst.Traverse.stat_exprs s)) b.T.Block.stats
   and expr e =
     (match e.T.Expr.node with
     | T.Expr.Comptime inner when not (List.mem_assq inner st.marked) ->
-        let lambda, body = Lower_comptime.lambda ~foreign:!foreign inner in
+        let computes = Option.value ~default:[] (List.assq_opt inner st.computes) in
+        let lambda, body = Lower_comptime.lambda ~computes inner in
         incr n;
         let symbol = Printf.sprintf "%s$lambda%d" owner !n in
         st.lambdas <- (body, symbol) :: st.lambdas;
@@ -499,6 +490,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
   let exclusive = (not library) && (not plugin) && calls = [] && p.T.Program.exports = [] in
   let st = create ~region:fixed_region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped in
   st.places <- Some (Tst.States.of_program p);
+  st.computes <- p.T.Program.comptime;
   (match p.T.Program.packages with r :: _ -> st.package <- st.stamp r.T.Package.name ^ r.T.Package.name | [] -> ());
   let add decl instance signature params body =
     let key = key decl instance in

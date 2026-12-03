@@ -43,6 +43,8 @@ let callee (e : T.Expr.t) =
   | _ -> None
 
 
+(* Reports each call to an exiting verb written in no block, and gives the
+   exiting verbs, by declaration. *)
 let run env (p : T.Program.t) =
   let exiting = Hashtbl.create 8 in
   let bodies =
@@ -100,7 +102,7 @@ let run env (p : T.Program.t) =
   in
   List.iter (fun (_, b) -> walk_block false b) bodies;
   (* The runtime calls the root's `main`, from no block (packages.md §6.2). *)
-  match p.T.Program.packages with
+  (match p.T.Program.packages with
   | root :: _ ->
       List.iter
         (fun (d : T.Decl.t) ->
@@ -111,4 +113,5 @@ let run env (p : T.Program.t) =
                 "`main` cannot exit: the runtime calls it from no block for the exit to end"
           | _ -> ())
         root.T.Package.decls
-  | [] -> ()
+  | [] -> ());
+  exiting

@@ -87,31 +87,6 @@ holds its thread, or the runtime giving each call into C a stand-in.
 
 ---
 
-## 15. A `comptime` call is given no local of its verb
-
-**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/effects.md)
-§5.6: "An argument qualifies when everything it depends on is a literal, a
-constant, the result of another marked call, or a computation §5.3 permits
-to be evaluated at compile time", and §5.3 permits any computation that
-depends on no parameter and no read of capability-backed state, so a local
-bound to a literal qualifies.
-
-**Compiler** — the marked call, handler included, names no local of the
-verb it is in, except a foreign variable, which is fixed where it is
-declared. `x Int(3); y Int = comptime f(x);` is refused; `comptime f(Int(3))`
-and `comptime f(limit)`, for a package constant `limit`, are accepted. A
-call in an argument that is given a value reaching a capability is refused
-too, other than another marked call, since it may read. Both are checked
-from the tree, because a marked call is evaluated in every build and an
-unoptimized build has no fold to say what a local holds.
-[`design/comptime.md`](design/comptime.md) K1, K2 are the decision, and
-`tests/semantics/fixtures/typing/reject/bad/comptime.zn` the cases.
-
-Reconciling means evaluating a marked call against what the verb has
-computed before it, in every build.
-
----
-
 ## 16. A `comptime` call runs no worker pool
 
 **Spec** — [`concurrency.md`](https://github.com/zane-lang/spec/blob/1ecd047/spec/concurrency.md#65-the-funnel-is-the-one-writer-of-the-shared-state)
@@ -125,6 +100,29 @@ compile-time error naming the call.
 
 Closing this divergence is **not planned**: no use for a pool at compile
 time has come up, so the spec may drop the rule instead.
+
+---
+
+## 17. The compiler refuses a local that a loop around a `comptime` call writes
+
+**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md#56-explicit-compile-time-evaluation)
+§5.6: "An argument qualifies when everything it depends on is a literal, a
+constant, the result of another marked call, or a computation §5.3 permits
+to be evaluated at compile time". A local that each run of a loop sets to a
+literal before the call qualifies, since the call sees that literal on
+every run.
+
+**Compiler** — a local declared outside a block that can run more than
+once, and written anywhere inside that block, is refused when a marked call
+inside the block names it. `x Int(0); i!to(Int(3)) { x = Int(5); y Int =
+comptime double(x); }` is refused, though `x` holds 5 at every run of the
+call. The compiler cannot yet tell such an overwrite from `x = x + 1`,
+which gives the call another value on each run.
+[`design/comptime.md`](design/comptime.md) K2 is the decision, and
+`tests/semantics/fixtures/typing/reject/bad/comptime.zn` the case.
+
+Reconciling means taking a write inside the loop as the local's value at
+the call when it fixes the value on every run before the call.
 
 ---
 
@@ -152,9 +150,11 @@ the spec had already settled the out-of-range entry, and the build's
 arguments turned out to belong to `zane`'s documentation), the next, which
 was §8, when the compiler followed a reference to every owner it may name,
 the next, which was §12, when a worker pool's writers began publishing
-copies, so that its readers stopped waiting for them, and the last, the
+copies, so that its readers stopped waiting for them, the next, the
 rest of §11 but a blocking call into C, when the pool gave every wait it
-sees a stand-in, up to 2^24 waits at once.
+sees a stand-in, up to 2^24 waits at once, and the last, which was §15,
+when the compiler began computing the locals a `comptime` call names from
+the statements before the call.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -337,7 +337,7 @@ sees a stand-in, up to 2^24 waits at once.
   §3.4) and replaced `workEvery` with `register`. The runtime now gives a
   pool thread a stand-in while it waits in a join or a `register`, so the
   pool keeps its threads for the work that does not wait. The rest of §11
-  closed later, but for a blocking call into C (the last entry here).
+  closed later, but for a blocking call into C (the entry on waits that hold a pool thread, below).
 
 - **A `comptime` call's writes were refused when they were made.** The
   spec judged a marked call's writes from its body and replayed a write its
@@ -467,3 +467,22 @@ sees a stand-in, up to 2^24 waits at once.
   first thread's thread-local addresses after it resumes on another
   ([`design/lowering.md`](design/lowering.md) §9, "A wait on a pool thread
   has a stand-in"). A blocking call into C is still §11.
+
+- **A `comptime` call was given no local of its verb.** The spec lets an
+  argument of a marked call depend on "a literal, a constant, the result of
+  another marked call, or a computation §5.3 permits to be evaluated at
+  compile time"
+  ([`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md#56-explicit-compile-time-evaluation)
+  §5.6), and §5.3 permits any computation that depends on no parameter and
+  no read of capability-backed state, so a local bound to a literal
+  qualifies. The compiler refused every local but a foreign variable,
+  because every build evaluates a marked call and an unoptimized build runs
+  no fold to track a local's value. The compiler now takes the statements
+  before the call that compute the locals the call names, transitively, and
+  runs them in the function the call is lifted into, so `x Int(3); y Int =
+  comptime f(x);` is accepted in every build. The compiler refuses a local whose value
+  those statements do not fix: a parameter, a binder around the call, a
+  local whose type is not a value type, and a local written again in a loop
+  around the call or by a write the statement holding the call makes besides
+  its own assignment or `!` call
+  ([`design/comptime.md`](design/comptime.md) K2).

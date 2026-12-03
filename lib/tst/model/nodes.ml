@@ -104,9 +104,9 @@ module rec Expr : sig
     | Init of Field_value.t list
     | Spawn of t
     (* A call marked `comptime` (effects.md §5.6): a [Call], [Call_value],
-       [Construct] or [Construct_fields], its handler included, that names
-       no local of the verb it is in. It is evaluated at compile time, and
-       its value is built into the program. *)
+       [Construct] or [Construct_fields], its handler included. It is
+       evaluated at compile time, and its value is built into the program;
+       the locals it names are computed with it ([Program.comptime]). *)
     | Comptime of t
     | Match of Match.t
     | Call of { callee : Verb_ref.t; args : Arg.t list; handler : Handler.t option }
@@ -297,5 +297,11 @@ module Program = struct
     exports : Export.t list;
     (* The packages the root's export lines name, in order. *)
     export_lines : string list;
+    (* For each call marked `comptime` that names a local of the body it is
+       in, by the marked expression (the [Comptime] node's call): the
+       statements of that body, in order, that compute the locals the call
+       depends on (Comptime_locals). Lowering runs them before the call,
+       in the function the call is lifted into. *)
+    comptime : (Expr.t * Stat.t list) list;
   }
 end

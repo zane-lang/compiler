@@ -1,7 +1,8 @@
 (* The checks of a call marked `comptime` (effects.md §5.6) that the tree
-   settles, made by [Calls.comptime] on the call it typed. The evaluator
-   checks the call's writes and reads when it evaluates the call
-   (docs/design/comptime.md). *)
+   settles, made by [Calls.comptime] on the call it typed. The locals the
+   call names are checked once the verb's whole body is typed
+   (Comptime_locals), and the evaluator checks the call's writes when it
+   evaluates the call (docs/design/comptime.md). *)
 
 open Env
 module T = Nodes
@@ -17,77 +18,6 @@ let result env span (t : Ty.t) =
          "a `comptime` call's result is built into the program, so it must be a value type, and \
           %s is not"
          (quote (Ty.to_string t)))
-
-(* Each local bound inside [e]: a lambda's parameters, a handler's binder,
-   and the locals the blocks in it declare. *)
-let bound_inside (e : T.Expr.t) =
-  let bound = Hashtbl.create 8 in
-  let add (l : T.Local.t) = Hashtbl.replace bound l.T.Local.id () in
-  let rec expr (e : T.Expr.t) =
-    (match e.T.Expr.node with
-    | T.Expr.Lambda { params; _ } -> List.iter add params
-    | T.Expr.Call { handler = Some h; _ }
-    | T.Expr.Call_value { handler = Some h; _ }
-    | T.Expr.Construct { handler = Some h; _ }
-    | T.Expr.Construct_fields { handler = Some h; _ }
-    | T.Expr.Op { handler = Some h; _ }
-    | T.Expr.Flip { handler = Some h; _ }
-    | T.Expr.Case_read { handler = h; _ } ->
-        Option.iter add h.T.Handler.binder
-    | T.Expr.Match { arms; handler; _ } ->
-        Option.iter (fun (h : T.Handler.t) -> Option.iter add h.T.Handler.binder) handler;
-        let pattern (p : T.Pattern.t) = Option.iter add p.T.Pattern.binder in
-        List.iter (fun (a : T.Arm.t) -> List.iter pattern a.T.Arm.patterns) arms
-    | _ -> ());
-    List.iter part (Traverse.parts e)
-  and part = function
-    | Traverse.Same e -> expr e
-    | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b -> block b
-  and block (b : T.Block.t) = List.iter stat b.T.Block.stats
-  and stat (s : T.Stat.t) =
-    (match s.T.Stat.node with T.Stat.Let { local; _ } -> add local | _ -> ());
-    List.iter expr (Traverse.stat_exprs s)
-  in
-  expr e;
-  bound
-
-(* Every expression in [e], [e] included, in written order. *)
-let rec iter f (e : T.Expr.t) =
-  f e;
-  List.iter
-    (function
-      | Traverse.Same e -> iter f e
-      | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b ->
-          List.iter (fun s -> List.iter (iter f) (Traverse.stat_exprs s)) b.T.Block.stats)
-    (Traverse.parts e)
-
-(* Every argument, and the callee of a call through a function value, can be
-   had at compile time. This compiler reads that rule as requiring that the marked
-   expression names no local of the verb it is in: what it is given is
-   built from literals, package constants, foreign variables, the
-   program's console and runtime, and other calls, marked or not, on
-   those (docs/spec-divergences.md). A foreign variable declared in the
-   verb is a local fixed where it is declared, which lowering declares
-   again inside the call (Cgt.Lower_comptime). A local of its own, a
-   lambda's parameter or a handler's binder, is its own. *)
-let closed env (e : T.Expr.t) =
-  let bound = bound_inside e in
-  let reported = Hashtbl.create 4 in
-  iter
-    (fun x ->
-      match x.T.Expr.node with
-      | T.Expr.Var (T.Name_ref.Local l)
-        when (not (Hashtbl.mem bound l.T.Local.id))
-             && (not (Hashtbl.mem env.foreign_locals l.T.Local.id))
-             && not (Hashtbl.mem reported l.T.Local.id) ->
-          Hashtbl.replace reported l.T.Local.id ();
-          error env x.T.Expr.span
-            (Printf.sprintf
-               "a `comptime` call is evaluated at compile time, and %s is a local of the verb it is in; \
-                give the call only literals, package constants, capabilities and calls on those"
-               (quote l.T.Local.name))
-      | _ -> ())
-    e
 
 (* Whether a value of [t] reaches a capability: is one, or holds an `&` to
    one through the fields or elements it owns at any depth. *)
@@ -111,6 +41,43 @@ let reaches_capability env (t : Ty.t) =
   in
   walk t
 
+(* The values a call in an expression is given: its arguments, an
+   operator's operands, a subscript's target and indices, and the value an
+   implicit constructor converts. *)
+let given (x : T.Expr.t) =
+  match x.T.Expr.node with
+  | T.Expr.Call { args; _ } | T.Expr.Call_value { args; _ } | T.Expr.Construct { args; _ } ->
+      List.filter_map (function T.Arg.Value v -> Some v | T.Arg.Block _ -> None) args
+  | T.Expr.Construct_fields { fields; _ } ->
+      List.map (fun (f : T.Field_value.t) -> f.T.Field_value.value) fields
+  | T.Expr.Op { left; right; _ } -> [ left; right ]
+  | T.Expr.Flip { value; _ } -> [ value ]
+  | T.Expr.Subscript { target; args; _ } -> target :: args
+  | T.Expr.Coerce { value; _ } -> [ value ]
+  | _ -> []
+
+(* Each value that reaches a capability and that a call in [x], other than a
+   marked call, is given, in written order. Such a call may read
+   capability-backed state, and a lambda anywhere in [x] may run while [x]
+   is computed, so its body counts. *)
+let reading env (x : T.Expr.t) =
+  let found = ref [] in
+  let rec argument (x : T.Expr.t) =
+    match x.T.Expr.node with
+    | T.Expr.Comptime _ -> ()
+    | _ ->
+        let reaching (v : T.Expr.t) = reaches_capability env v.T.Expr.ty in
+        Option.iter (fun v -> found := v :: !found) (List.find_opt reaching (given x));
+        List.iter
+          (function
+            | Traverse.Same e -> argument e
+            | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b ->
+                List.iter (fun s -> List.iter argument (Traverse.stat_exprs s)) b.T.Block.stats)
+          (Traverse.parts x)
+  in
+  argument x;
+  List.rev !found
+
 (* A read of capability-backed state is made only inside the marked call:
    one made while its arguments are computed is a compile-time error
    (effects.md §5.6). A read takes a capability, so no call in an argument
@@ -120,40 +87,20 @@ let reaches_capability env (t : Ty.t) =
    the arguments may run while they are computed, so its body is held to
    the same rule. *)
 let no_reads env (e : T.Expr.t) =
-  let given (x : T.Expr.t) =
-    match x.T.Expr.node with
-    | T.Expr.Call { args; _ } | T.Expr.Call_value { args; _ } | T.Expr.Construct { args; _ } ->
-        List.filter_map (function T.Arg.Value v -> Some v | T.Arg.Block _ -> None) args
-    | T.Expr.Construct_fields { fields; _ } ->
-        List.map (fun (f : T.Field_value.t) -> f.T.Field_value.value) fields
-    | T.Expr.Op { left; right; _ } -> [ left; right ]
-    | T.Expr.Flip { value; _ } -> [ value ]
-    | T.Expr.Subscript { target; args; _ } -> target :: args
-    | _ -> []
-  in
-  let rec argument (x : T.Expr.t) =
-    match x.T.Expr.node with
-    | T.Expr.Comptime _ -> ()
-    | _ ->
-        let reaching (v : T.Expr.t) = reaches_capability env v.T.Expr.ty in
-        (match List.find_opt reaching (given x) with
-        | Some v ->
-            error env v.T.Expr.span
-              (Printf.sprintf
-                 "a `comptime` call's arguments pass %s, which reaches a capability, to a call that is \
-                  not marked; capability-backed state is read only inside a marked call, so mark this \
-                  call `comptime` too or pass the capability to the marked call itself"
-                 (quote (Ty.to_string v.T.Expr.ty)))
-        | None -> ());
-        List.iter
-          (function
-            | Traverse.Same e -> argument e
-            | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b ->
-                List.iter (fun s -> List.iter argument (Traverse.stat_exprs s)) b.T.Block.stats)
-          (Traverse.parts x)
-  in
   List.iter
-    (fun (v : T.Expr.t) -> match v.T.Expr.node with T.Expr.Lambda _ -> () | _ -> argument v)
+    (fun (v : T.Expr.t) ->
+      match v.T.Expr.node with
+      | T.Expr.Lambda _ -> ()
+      | _ ->
+          List.iter
+            (fun (v : T.Expr.t) ->
+              error env v.T.Expr.span
+                (Printf.sprintf
+                   "a `comptime` call's arguments pass %s, which reaches a capability, to a call that is \
+                    not marked; capability-backed state is read only inside a marked call, so mark this \
+                    call `comptime` too or pass the capability to the marked call itself"
+                   (quote (Ty.to_string v.T.Expr.ty))))
+            (reading env v))
     (given e)
 
 (* The marked expression, handlers included, is one constant (effects.md
