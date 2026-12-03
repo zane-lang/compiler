@@ -26,8 +26,8 @@
     ├── globals[8]: comptimeCalls$summed.state : i64
     ├── globals[9]: zane_self : i64, imported
     ├── callbacks[0] > callback:
-    │   ├── symbol: comptimeCalls$locals()$lambda11
-    │   ├── entry: comptimeCalls$entry comptimeCalls$locals()$lambda11
+    │   ├── symbol: comptimeCalls$locals()$lambda13
+    │   ├── entry: comptimeCalls$entry comptimeCalls$locals()$lambda13
     │   ├── takes[0]: i64
     │   └── gives: i64
     ├── callbacks[1] > callback:
@@ -704,17 +704,25 @@
     │       │       ├── op: ==
     │       │       ├── left: 13 : i64
     │       │       └── right: 13 : i64
-    │       ├── body[4] > let:
+    │       ├── body[4] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
+    │       │   └── args[0] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: 16 : i64
+    │       │       └── right: 16 : i64
+    │       ├── body[5] > let:
     │       │   ├── local: #3
     │       │   └── value: 1 : i64
-    │       ├── body[5] > assign:
+    │       ├── body[6] > assign:
     │       │   ├── place: #3
     │       │   └── value > binary:
     │       │       ├── type: i64
     │       │       ├── op: +
     │       │       ├── left: local #3 : i64
     │       │       └── right: 4 : i64
-    │       ├── body[6] > eval > call:
+    │       ├── body[7] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -722,10 +730,10 @@
     │       │       ├── op: ==
     │       │       ├── left: 10 : i64
     │       │       └── right: 10 : i64
-    │       ├── body[7] > assign:
+    │       ├── body[8] > assign:
     │       │   ├── place: #3
     │       │   └── value: 10 : i64
-    │       ├── body[8] > eval > call:
+    │       ├── body[9] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -733,13 +741,13 @@
     │       │       ├── op: ==
     │       │       ├── left: local #3 : i64
     │       │       └── right: 10 : i64
-    │       ├── body[9] > let:
+    │       ├── body[10] > let:
     │       │   ├── local: #4
     │       │   └── value: 0 : i64
-    │       ├── body[10] > let:
+    │       ├── body[11] > let:
     │       │   ├── local: #5
     │       │   └── value: 1 : i64
-    │       ├── body[11] > eval > expand:
+    │       ├── body[12] > eval > expand:
     │       │   ├── type: void
     │       │   ├── label: @7
     │       │   ├── body[0] > let:
@@ -775,7 +783,7 @@
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
     │       │   └── body[3]: leave @7
-    │       ├── body[12] > eval > call:
+    │       ├── body[13] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -783,7 +791,7 @@
     │       │       ├── op: ==
     │       │       ├── left: 20 : i64
     │       │       └── right: 20 : i64
-    │       ├── body[13] > eval > call:
+    │       ├── body[14] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -791,7 +799,7 @@
     │       │       ├── op: ==
     │       │       ├── left: 10 : i64
     │       │       └── right: 10 : i64
-    │       ├── body[14] > hold:
+    │       ├── body[15] > hold:
     │       │   ├── local: #10
     │       │   ├── scope: %11
     │       │   ├── value > runtime:
@@ -799,7 +807,7 @@
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$List<%primitives$I64>
-    │       ├── body[15] > eval > expand:
+    │       ├── body[16] > eval > expand:
     │       │   ├── type: void
     │       │   ├── label: @14
     │       │   ├── body[0] > let:
@@ -816,7 +824,7 @@
     │       │       ├── address: local #13 : ptr
     │       │       ├── value: local #12 : i64
     │       │       └── layout: %primitives$I64
-    │       ├── body[16] > eval > expand:
+    │       ├── body[17] > eval > expand:
     │       │   ├── type: void
     │       │   ├── label: @17
     │       │   ├── body[0] > let:
@@ -833,7 +841,7 @@
     │       │       ├── address: local #16 : ptr
     │       │       ├── value: local #15 : i64
     │       │       └── layout: %primitives$I64
-    │       ├── body[17] > eval > call:
+    │       ├── body[18] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -841,7 +849,7 @@
     │       │       ├── op: ==
     │       │       ├── left: 2 : i64
     │       │       └── right: 2 : i64
-    │       ├── body[18] > eval > expand:
+    │       ├── body[19] > eval > expand:
     │       │   ├── type: i1
     │       │   ├── label: @19
     │       │   ├── result: #20
@@ -880,10 +888,10 @@
     │       │   │   ├── place: #20
     │       │   │   └── value: local #18 : i1
     │       │   └── body[3]: leave @19
-    │       ├── body[19] > let:
+    │       ├── body[20] > let:
     │       │   ├── local: #23
     │       │   └── value: 1 : i64
-    │       ├── body[20] > eval > expand:
+    │       ├── body[21] > eval > expand:
     │       │   ├── type: void
     │       │   ├── label: @25
     │       │   ├── body[0] > let:
@@ -923,10 +931,10 @@
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
     │       │   └── body[3]: leave @25
-    │       ├── body[21] > let:
+    │       ├── body[22] > let:
     │       │   ├── local: #29
-    │       │   └── value: function comptimeCalls$locals()$lambda11
-    │       ├── body[22] > eval > call:
+    │       │   └── value: function comptimeCalls$locals()$lambda13
+    │       ├── body[23] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -934,10 +942,10 @@
     │       │       ├── op: ==
     │       │       ├── left: 18 : i64
     │       │       └── right: 18 : i64
-    │       ├── body[23] > let:
+    │       ├── body[24] > let:
     │       │   ├── local: #30
     │       │   └── value: 0 : i64
-    │       ├── body[24] > eval > call:
+    │       ├── body[25] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -945,7 +953,7 @@
     │       │       ├── op: ==
     │       │       ├── left: 0 : i64
     │       │       └── right: 4 : i64
-    │       └── body[25] > return: unit : void
+    │       └── body[26] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: comptimeCalls$check(%primitives$Bool)
     │   ├── params[0]: local #1 : i1
@@ -978,7 +986,7 @@
     │       │       └── args[0]: local #4 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[4] > func:
-    │   ├── symbol: comptimeCalls$locals()$lambda11
+    │   ├── symbol: comptimeCalls$locals()$lambda13
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
     │   └── body[0] > return > binary:
@@ -1581,7 +1589,7 @@
     │   │       └── args[2]: layout %primitives$I64
     │   └── body[1] > return: global comptimeCalls$summed.value
     ├── funcs[19] > func:
-    │   ├── symbol: comptimeCalls$locals()$lambda11.adapter
+    │   ├── symbol: comptimeCalls$locals()$lambda13.adapter
     │   ├── linkage: shared
     │   ├── params[0]: local #0 : ptr
     │   ├── params[1]: local #1 : ptr
@@ -1605,7 +1613,7 @@
     │   │   ├── address: local #1 : ptr
     │   │   └── value > call:
     │   │       ├── type: i64
-    │   │       ├── fn: comptimeCalls$locals()$lambda11
+    │   │       ├── fn: comptimeCalls$locals()$lambda13
     │   │       └── args[0] > deref:
     │   │           ├── type: i64
     │   │           └── ptr > deref:

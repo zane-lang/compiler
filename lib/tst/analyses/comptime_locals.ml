@@ -97,7 +97,8 @@ let binders (e : T.Expr.t) =
 (* Each local the statements [stats] and expressions [exprs] name and do not
    bind, with the span it is first named at, in written order. A lambda
    names no local of the code around it (functions.md §7), so its body is
-   skipped. *)
+   skipped. A marked call inside is skipped too: it computes the locals it
+   names in its own lifted function, and gives only its value. *)
 let free stats exprs =
   let bound = Hashtbl.create 8 and named = ref [] in
   let bind (l : T.Local.t) = Hashtbl.replace bound l.T.Local.id () in
@@ -113,7 +114,7 @@ let free stats exprs =
         | Traverse.Same x -> expr x
         | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> List.iter stat b.T.Block.stats
         | Traverse.Lambda _ -> ())
-      (Traverse.parts e)
+      (match e.T.Expr.node with T.Expr.Comptime _ -> [] | _ -> Traverse.parts e)
   in
   List.iter stat stats;
   List.iter expr exprs;

@@ -166,6 +166,9 @@ Unit locals() {
 	check(@operators$equal(comptime fib(seed), Int(8)));
 	next Int = @operators$add(seed, Int(1));
 	check(@operators$equal(comptime fib(next), Int(13)));
+	// A marked call in another's arguments computes the local it names
+	// itself.
+	check(@operators$equal(comptime double(comptime fib(seed)), Int(16)));
 
 	// A local assigned again before the call, and again after it.
 	x Int(1);

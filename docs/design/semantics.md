@@ -911,15 +911,20 @@ local of its body when the statements before the call fix the local's
 value from literals, constants, foreign variables and other marked calls. For each marked call, the
 analysis walks the path from the body to the call and, in each block on it,
 takes every statement before the call that writes a local the call depends
-on, whole; each local a statement taken names joins those the call depends
-on, to a fixed point. It reports a local that is a parameter or a binder
+on, whole, except a `!` call on a foreign variable, which writes state
+outside the program; each local a statement taken names joins those the
+call depends on, to a fixed point, except a local only a marked call in it
+names, which that call computes itself. It reports a local that is a parameter or a binder
 around the call, one whose type is not a value type, one written again in a
 block around the call that can run more than once (`Repeats`), and one
 written by the statement that holds the call outside the blocks the call is
 in. A statement taken may not give a value that reaches a capability to a
 call that is not marked, though a marked call in it may read; nor may it
 return from or abort the verb, or call an exiting verb outside a block of
-its own. The
+its own. The statements taken run in the function the call is lifted into,
+so `Comptime_writes` refuses a write of capability-backed state that they
+can make, on any path, as `Comptime_writes` refuses a write the call can make
+([`comptime.md`](comptime.md) K7). The
 statements taken for each call go in the program's `comptime` table, keyed by the marked expression, which lowering reads
 ([`comptime.md`](comptime.md) K2, K3). A lambda's body is a body of its own,
 since a lambda names no local of the code around it.
