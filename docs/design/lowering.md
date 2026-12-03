@@ -256,9 +256,10 @@ source once too, a timer's interval, and takes its first deadline just
 before the first step (`zane_tick_start`). Its loop's body waits for the
 next deadline through `zane_tick`, so a step that returns false leaves at
 once without a last wait. A pool thread that waits there has a stand-in
-thread for the wait (`zane_block_begin`, `runtime/spawn.c`), as one that
-joins a call running elsewhere does, so the wait holds back only the
-caller of the waiting call (spec concurrency.md §3.4). The step's value is
+thread for the wait (`zane_block_begin`, `runtime/spawn.c`), as every wait
+on a pool thread does (§9, "A wait on a pool thread has a stand-in"), so
+the wait holds back only the caller of the waiting call (spec
+concurrency.md §3.4). The step's value is
 a lifted lambda's address, a constant LLVM sees, so a step written where
 the worker runs is inlined, and an optimized build makes one loop of it
 with no call through the function value (`tests/objects`, the `workers`
@@ -886,7 +887,9 @@ test passing.
     thunk is the runtime's `zane_workers_free` (`Type_layout.is_pool`). So
     the scope that holds a pool lists it as it lists a foreign handle, and
     its drain ends the pool, which waits until every element's step has
-    returned false and the funnel has applied every event (§6.7). Each
+    returned false and the funnel has applied every event (§6.7), running
+    the pool's queued jobs meanwhile, with a stand-in thread when it runs
+    on a pool thread (§9). Each
     operation is a runtime call (`Lower_workers`): the constructor copies
     the state into the pool, `start` moves or copies the element into a
     region of its own, `state` reads a snapshot from a buffer of the
@@ -1375,7 +1378,35 @@ test passing.
   lock of its own rather than being lock-free, which is left to measurement.
   `setThreads` resizes the pool while it runs: more threads start at once,
   and a thread over the count leaves when it next finds no work, its deque
-  kept for the next thread to start. The pool keeps at most 4095 threads.
+  kept for the next thread to start. The deques are kept in blocks of
+  4096, each made when the pool first needs one, so a thread reads a deque
+  without a lock and the pool keeps as many threads as its waits need.
+- **A wait on a pool thread has a stand-in.** A pool thread about to wait
+  for work that other pool work must produce starts a thread to stand in
+  for it (`zane_block_begin`, `runtime/spawn.c`), so the wait holds back
+  only the caller of the waiting call
+  ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/concurrency.md#34-a-wait-holds-back-only-its-caller)
+  §3.4). Four waits do: a join of a call running elsewhere, a `register`
+  between steps, a wait for a package constant another thread is making,
+  and a worker pool's end. The pool counts the waits and keeps that many
+  threads beyond the count `setThreads` asked for, and a thread over the
+  count leaves once the pool next finds it idle. So a waiting call holds
+  an OS thread of its own until its wait ends, but never one of the
+  threads the pool runs work on. A blocking call into C is no such wait:
+  the runtime cannot tell one from a C call that computes, so the thread
+  stays with it until it returns ([`spec-divergences.md`](../spec-divergences.md)
+  §11).
+
+  The runtime does not suspend a waiting call off its thread to resume it
+  later on another. LLVM computes a thread-local variable's address once
+  and keeps it in a register across a call: always for Windows and macOS
+  targets, and for Linux whenever the address is held rather than folded
+  into a load. A call resumed on another thread would then read and write
+  the first thread's `zane_open`, `zane_self` and memo state, from emitted
+  code and from the runtime's own C alike. Making that safe would mean
+  reaching every thread-local through an accessor that is computed again
+  after each call, on the hot paths of allocation, for what a stand-in
+  already gives: every other call and worker keeps running.
 - **A write through an owner from spawned work.** A spawned `mut` call whose
   subject is reached through an owner -- a member of a reference-type
   instance, of what a reference names, or an element of a list -- is the one
