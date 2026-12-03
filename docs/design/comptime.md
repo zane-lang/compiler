@@ -5,8 +5,8 @@
 > ([`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md)
 > §5.6, [`syntax.md`](https://github.com/zane-lang/spec/blob/88cc67f/spec/syntax.md)
 > §4.10). Each decision is numbered (**K1**…). Where the compiler accepts less
-> than the spec, [`spec-divergences.md`](../spec-divergences.md) §15 and §16
-> record the difference.
+> than the spec, [`spec-divergences.md`](../spec-divergences.md) §16 records
+> the difference.
 
 Stage 5 ([`optimization.md`](optimization.md)) evaluates every expression
 it can at compile time, within budgets, and only in an optimized build: an implicit
@@ -26,13 +26,15 @@ notes String = comptime readNotes(files, "notes.txt");
 
 **K1. The checker decides what the tree shows.** `Calls.comptime` types the
 marked call as an ordinary call and `Comptime_check`
-(`lib/tst/check/comptime_check.ml`) holds it to these rules:
+(`lib/tst/check/comptime_check.ml`) holds it to these rules, except the
+rule on locals, which the analysis `Comptime_locals` checks once the whole
+body is typed (K2):
 
 | Rule | Spec |
 |---|---|
 | The marked call is a function call, a `:` method call, a constructor call, or a call through a function value; never a `!` call, and never a call to a verb that declares a `@concepts$Block` parameter | §5.6, syntax.md §4.10 |
 | Its result type is a value type (`Type_decls.is_value`), so no reference, capability or handle crosses into the program | §5.6 |
-| It names no local of the verb it is in, a foreign variable aside (K2) | §5.6, narrowed: divergence §15 |
+| Each local it names has a value the statements before it fix from what can be had at compile time (K2) | §5.3, §5.6 |
 | No call in its arguments, other than another marked call, is given a value that reaches a capability, through fields or elements at any depth, since such a call could read capability-backed state outside a marked call; a lambda in the arguments is held to the same rule unless it is given to the marked call itself, in which it runs | §5.6, conservatively |
 | Nothing in it, handlers included, leaves the verb it is in: no `abort`, and no `return` but a match arm's | §5.6: "the whole expression is one constant" |
 
@@ -43,18 +45,62 @@ evaluated, so a call that cannot be is still an error. The grammar takes
 argument, and with it a verb that takes a block, cannot follow it; a block
 written inside the parentheses is refused by the checker.
 
-**K2. "Computable at compile time" is "names no local".** The spec lets an
-argument depend on any computation §5.3 permits to be evaluated at compile
-time, a local of the verb bound to a literal among them. The compiler
-evaluates a marked call in every build, and an unoptimized build has no
-fold that tracks the value a local holds at a given point, so it accepts only what
-can be evaluated without one: literals, package constants, foreign
-variables, the program's console and runtime, and calls, marked or not, on
-those. A local bound inside the marked expression is its own: a lambda's
-parameter, a handler's binder, a match arm's binder, and a local a block in
-it declares. A foreign variable declared in the body is the one local accepted:
-its value is its C global, fixed where it is declared, since a foreign
-capability has no setter.
+**K2. A local is computed again from the statements before the call.**
+The spec lets an argument depend on a literal, a constant, the result of
+another marked call, or a computation §5.3 permits to be evaluated at
+compile time, a local of the verb bound to one of those among them. Every
+build evaluates the marked call, and an unoptimized build has no fold
+that knows what a local holds, so the compiler computes each local the
+call names itself, from the verb's own code.
+`Comptime_locals` (`lib/tst/analyses/comptime_locals.ml`) finds, for
+each marked call, the statements before it that compute those locals. It
+follows the path from the body to the call, and in each block on the path
+takes every statement before the one that holds the call that writes a
+local the call depends on: its declaration, an assignment, a `!` call on
+it. A statement is taken whole, so each local it names joins those the
+call depends on, until no more statements are taken. Lowering runs the
+statements taken in the function the call is lifted into (K3), and the
+run computes each local's value as the program would.
+
+```zane
+total Int(0);
+i Int(1);
+i!to(Int(4)) {
+    total = total + i;
+}
+twice Int = comptime double(total);   // the loop runs at compile time too: 20
+```
+
+A local is refused when the statements taken do not fix its value at the
+call:
+
+| Local | Why it is refused |
+|---|---|
+| A parameter, or a local computed from one | The caller decides it |
+| A binder of a `match` arm or a handler around the call | The run decides it |
+| A local whose type is not a value type | Other storage can change it through a reference |
+| A local written again in a block around the call that can run more than once (`Repeats`) | Each run of the call could see another value |
+| A local written by the statement that holds the call, outside the blocks on the path, other than by the statement's own assignment or `!` call | The callee decides where that write falls relative to the call |
+
+A local declared in a block on the path is declared again on each run of
+that block, so a loop's body may hold a marked call that names a local the
+body declares. A block that runs at most once, such as `if`'s, may write
+a local declared outside it before the call; the write is taken with the
+other statements. A write after the call changes nothing the call sees.
+
+A statement taken is held to the rules the marked call's arguments are: no
+call in it, other than a marked call, is given a value that reaches a
+capability, and nothing in it returns from or aborts the verb. Nor may it
+call an exiting verb outside a block of its own, since the exit would end
+no block in the lifted function. Whether a statement taken writes
+capability-backed state is judged with the marked call's own writes (K7).
+
+A foreign variable is fixed where it is declared, since a foreign
+capability has no setter: its declaration is taken, and a `!` call on it,
+which writes state outside the program, is not. A local bound inside the
+marked expression is its own: a lambda's parameter, a handler's binder, a
+match arm's binder, and a local a block in it declares. A lambda's body is
+a body of its own, since a lambda names no local of the code around it.
 
 ---
 
@@ -68,10 +114,12 @@ lambda as it lifts any (L14): a function of its own, named among the
 lambdas of the verb it is written in (`Program.name_lambdas`), so each
 instance of a generic verb lifts its own. A marked call in a field's
 default is named after its constructor's instance and the field's slot
-(`…$defaultN$lambdaM`), and lowered where a call leaves the field out. Because the marked expression
-names no local (K2), the lifted body needs nothing from the verb. A foreign
-variable it names is declared again at the top of the lambda's body, with
-the same C global. The lambda is never given a C entry, since C never calls
+(`…$defaultN$lambdaM`), and lowered where a call leaves the field out. The
+lifted body first runs the statements `Comptime_locals` took for the call
+(K2), the program's `comptime` table (`Tst.Nodes.Program`) holding them by
+marked expression, so it needs nothing from the verb: a local it names is
+declared again there, a foreign variable with the same C global. The verb
+still runs those statements itself, for its own use of the locals. The lambda is never given a C entry, since C never calls
 it, and a verb holding a marked call is not written out where it is called
 (L11), so each marked expression is lifted once.
 
@@ -190,20 +238,24 @@ them all. A value that holds an address is refused too, which a value type
   both handler forms, the build's arguments, and a loop of several times
   the steps one implicit fold may take, a handled `match` in the
   arguments, a field's default, and a lambda that reads given to the
-  marked call. Its `.cgt` golden is the
+  marked call, and locals the marked calls name: bound to a literal,
+  assigned again before and after the call, computed by a loop, filled by
+  `!` calls, bound or assigned inside a branch, bound inside a loop's body,
+  and bound to another marked call's value. Its `.cgt` golden is the
   unoptimized tree, which shows every value built in and no lifted function
   left, and its `.out` golden holds every build of it to one output.
 - `tests/codegen/fixtures/reject/comptimeRefused` holds calls the compiler
   refuses, each reported: a print, an index out of range, a handler that
   prints, a print on a branch the run never takes, an argument that
-  prints, and a function value that prints.
+  prints, a function value that prints, and a local that a call that
+  prints computes.
   `tests/ffi/fixtures/reject/comptimeWrites` holds a call that can call a
   `mut` method on a foreign capability, on a branch the run never takes.
 - `tests/ffi/fixtures/comptimeC` runs a pure C function, C whose calls nest
   deeper than an implicit fold's limit, and a read through a foreign
   capability at compile time in an unoptimized build.
 - `tests/semantics/fixtures/typing/reject/bad/comptime.zn` holds each rule of
-  K1.
+  K1, and each local K2 refuses.
 
 ---
 

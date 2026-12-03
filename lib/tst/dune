@@ -15,7 +15,8 @@
 ;              walk, and [Program], which runs the walk over the build;
 ; - analyses/  [Repeats], [Read_only], [States], [References], [Moves],
 ;              [Scopes], [Exits], [Expansions], [Literal_ranges], [Spawns],
-;              [Pool_elements] and [Borrows], over the tree pass 5 builds;
+;              [Pool_elements], [Borrows] and [Comptime_locals], over the
+;              tree pass 5 builds;
 ; - render/    [To_tree_graph] and [To_span_text].
 ;
 ; [Semantics] runs them in order, and [Tst] is the entry module. [Index]

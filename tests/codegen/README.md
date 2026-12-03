@@ -310,7 +310,8 @@ then run it again, read the golden diff and promote that.
   evaluated in every build: a result of each kind of value, package
   constants made by marked calls, a marked call in another's arguments,
   calls on a constant and through function values, both handler forms, the
-  build's arguments, which its `flags` file gives, and a loop several times
+  build's arguments, which its `flags` file gives, locals of the verb a
+  marked call is in, and a loop several times
   past one fold's step budget. `comptimeCalls.cgt` is the unoptimized tree,
   each value built in. Every check prints `yes` when it holds.
 - `runs` is a run of statements folded whole: a sieve makes a list, marks it

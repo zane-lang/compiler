@@ -5,7 +5,7 @@
 /// inside another's arguments, a method call, a call through a function
 /// value, handlers, a handled `match` in the arguments, a field's default,
 /// the build's arguments (the `flags` file gives them), the build
-/// machine's clock, and a loop that runs far past the budget an implicit
+/// machine's clock, locals of the verb a marked call is in, and a loop that runs far past the budget an implicit
 /// fold has, which a marked call does not take from. Each check prints `yes`
 /// when it holds and `no` when it does not.
 package comptimeCalls;
@@ -157,7 +157,62 @@ type Weapon = struct {
 
 Weapon{ rate Int(1); damage Int = comptime fib(Int(10)); } => init{ rate; damage; }
 
+/// Locals a marked call names (effects.md §5.6): each is computed at compile
+/// time from the statements before the call, in every build, unoptimized
+/// included.
+Unit locals() {
+	// A local bound to a literal, and one computed from it.
+	seed Int(6);
+	check(@operators$equal(comptime fib(seed), Int(8)));
+	next Int = @operators$add(seed, Int(1));
+	check(@operators$equal(comptime fib(next), Int(13)));
+
+	// A local assigned again before the call, and again after it.
+	x Int(1);
+	x = @operators$add(x, Int(4));
+	check(@operators$equal(comptime double(x), Int(10)));
+	x = comptime double(x);
+	check(@operators$equal(x, Int(10)));
+
+	// A local a loop computes, and a list a `!` call fills.
+	total Int(0);
+	i Int(1);
+	i!to(Int(4)) {
+		total = @operators$add(total, i);
+	}
+	check(@operators$equal(comptime double(total), Int(20)));
+	check(@operators$equal(comptime double(i), Int(10)));
+	values List<Int> = @primitives$List(Int);
+	values!push(Int(3));
+	values!push(Int(4));
+	check(@operators$equal(comptime values:size(), Int(2)));
+
+	// A local bound inside a branch, and one the branch assigns before the
+	// call: the branch runs at most once.
+	if(true) {
+		inner Int = @operators$add(x, Int(1));
+		check(@operators$equal(comptime double(inner), Int(22)));
+		x = Int(7);
+		check(@operators$equal(comptime double(x), Int(14)));
+	}
+
+	// A local bound inside a loop's body is bound again on each run.
+	j Int(1);
+	j!to(Int(3)) {
+		k Int(7);
+		check(@operators$equal(comptime double(k), Int(14)));
+	}
+
+	// A local bound to another marked call's value, which reads the build's
+	// arguments.
+	given Int = comptime count(@program$runtime);
+	check(@operators$equal(comptime double(given), Int(4)));
+	return Unit();
+}
+
 Unit main() {
+	locals();
+
 	// A scalar of each kind.
 	check(@operators$equal(base, Int(610)));
 	check(@operators$equal(derived, Int(55)));

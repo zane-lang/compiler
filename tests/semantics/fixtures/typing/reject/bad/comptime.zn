@@ -37,6 +37,16 @@ Int markedClock(runtime &@runtime$Runtime) => runtime:monotonicNanoseconds();
 
 Int markedApply(f Int[Int]) => f(Int(0));
 
+Int markedNext(this MarkedTally) mut {
+	this.count = @operators$add(this.count, Int(1));
+	return this.count;
+}
+
+Unit markedStop(this MarkedTally) mut {
+	@controlflow$exitFromCall();
+	return Unit();
+}
+
 Int?Int markedRefused(n Int) {
 	abort n;
 }
@@ -52,7 +62,7 @@ Unit markedForms() {
 	counter MarkedTally(Int(1));
 	// A `!` call writes its subject, which is run-time storage.
 	comptime counter!markedBump();
-	// A local cannot be had at compile time, even one bound to a literal.
+	// A local bound to a literal is computed at compile time: accepted.
 	single Int(1);
 	a Int = comptime markedSame(single);
 	// A verb that takes a block is never marked.
@@ -84,5 +94,47 @@ Int?Int markedHandlers() {
 	b Int = comptime markedRefused(Int(1)) ? e {
 		abort e;
 	}
+	return a;
+}
+
+/// The locals a marked call names are computed at compile time, so each
+/// must depend only on what can be had then.
+Int markedLocals(n Int) {
+	// A local computed from a parameter.
+	m Int = @operators$add(n, Int(1));
+	a Int = comptime markedSame(m);
+	// A local that reads capability-backed state outside a marked call.
+	r Int = markedCount(@program$runtime);
+	b Int = comptime markedSame(r);
+	// A local written again in a block that runs more than once around the
+	// call.
+	count Int(0);
+	markedEach(Int(3), {
+		count = @operators$add(count, Int(1));
+		c Int = comptime markedSame(count);
+	});
+	// A local written by the statement that holds the call.
+	marker MarkedTally(Int(0));
+	d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
+	// A local whose type is not a value type.
+	slot ^MarkedSlot = markedSlot();
+	e Int = comptime markedSame(slot.held);
+	// A handler's binder around the call.
+	f Int = markedRefused(Int(1)) ? x {
+		resolve comptime markedSame(x);
+	}
+	// A local computed by a statement that can return from the verb.
+	g Int(0);
+	markedEach(Int(1), {
+		g = Int(2);
+		return g;
+	});
+	h Int = comptime markedSame(g);
+	// A local written by a call that can exit, outside a block of its own.
+	markedEach(Int(1), {
+		stopper MarkedTally(Int(0));
+		stopper!markedStop();
+		i Int = comptime stopper:markedPeek();
+	});
 	return a;
 }

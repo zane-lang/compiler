@@ -367,4 +367,5 @@ let run env (instances : instances) : T.Program.t =
     defaults = List.rev !(env.instances.defaults);
     exports = Exports.of_build env;
     export_lines = Exports.lines env;
+    comptime = [];
   }

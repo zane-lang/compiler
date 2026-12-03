@@ -31,12 +31,15 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   References.run env program;
   Moves.run env program;
   Scopes.run env program;
-  Exits.run env program;
+  let exiting = Exits.run env program in
   Expansions.run env program;
   Literal_ranges.run env program;
   Spawns.run env ~multi program;
   Pool_elements.run env program;
   Borrows.run env program;
+  (* The statements each call marked `comptime` runs before it, which
+     lowering copies into the function the call is lifted into. *)
+  let program = { program with Nodes.Program.comptime = Comptime_locals.run env ~multi ~exiting program } in
   let diagnostics =
     List.sort_uniq
       (fun a b ->
