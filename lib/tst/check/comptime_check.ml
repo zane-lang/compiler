@@ -42,7 +42,8 @@ let reaches_capability env (t : Ty.t) =
   walk t
 
 (* The values a call in an expression is given: its arguments, an
-   operator's operands, a subscript's target and indices. *)
+   operator's operands, a subscript's target and indices, and the value an
+   implicit constructor converts. *)
 let given (x : T.Expr.t) =
   match x.T.Expr.node with
   | T.Expr.Call { args; _ } | T.Expr.Call_value { args; _ } | T.Expr.Construct { args; _ } ->
@@ -52,6 +53,7 @@ let given (x : T.Expr.t) =
   | T.Expr.Op { left; right; _ } -> [ left; right ]
   | T.Expr.Flip { value; _ } -> [ value ]
   | T.Expr.Subscript { target; args; _ } -> target :: args
+  | T.Expr.Coerce { value; _ } -> [ value ]
   | _ -> []
 
 (* Each value that reaches a capability and that a call in [x], other than a
