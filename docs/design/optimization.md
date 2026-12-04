@@ -125,7 +125,6 @@ classified:
 | `remove`, `swapRemove` | `List_at` and a `Take`, then `List_remove` or `List_swap_remove` | computed |
 | `appendRange`, `appendOwn`, `copyRange`, `sort`, `sortBy`, `sameRange`, `hashRange` | `List_append`, `List_copy`, `List_sort`, `List_sort_by`, `List_same`, `List_hash` | input |
 | `hashBytes`, `byteSet`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |
-| `HashIndex()`, `find`, `insertLast`, `removeAt` | `List_new`, `Index_find`, `Index_insert`, `Index_remove` | computed for `HashIndex()`; input otherwise |
 | `Array`, `ArrayRef`, `fill`, `[]` | `Record`, a counted loop, `Array_at` | computed |
 | `@controlflow$branch`, `repeat` | `If`, `Repeat` | computed |
 | `@controlflow$work`, `register` | `While`, and `Tick_start` and `Tick` around `register`'s steps | computed; `Tick_start` and `Tick` input |

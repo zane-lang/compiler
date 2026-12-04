@@ -72,9 +72,6 @@ let types =
     ( "@primitives$ByteSet",
       "A set of bytes, made by `byteSet` from 256 flags and searched for with `findAny` and `findPair`. It is a \
        value type, and a copy owns a set of its own (types.md §2.12)." );
-    ( "@primitives$HashIndex",
-      "A hash index: a table of the positions of keys in a list of keys, which finds a key's position without \
-       reading every key. It is a value type, and a copy owns a table of its own (generics.md §8.7)." );
     ( "@primitives$WorkerPool",
       "A worker pool over elements of `T`, with shared state `S` and the events `E` its steps publish to the \
        funnel. A reference type, which only a scope's local or an owner's field holds (concurrency.md §6.1)." );
@@ -271,15 +268,6 @@ let methods =
     ( "@primitives$findAny",
       "The first of the `count` positions from `from`, counted from 1, whose byte is in `set`, or 0 when no \
        position matches (types.md §2.12)." );
-    ( "@primitives$find",
-      "The position of `key` in the list `keys`, counted from 1, or 0 when the key is not there. The index is the \
-       one kept for `keys` (generics.md §8.7)." );
-    ( "@primitives$insertLast",
-      "Records the last key of `keys` at its position, after a push onto `keys`. Keys are integers, bytes, truth \
-       values or strings, or wrappers of one (generics.md §8.7)." );
-    ( "@primitives$removeAt",
-      "Forgets the key at `position` of `keys` and records the last key at `position`, before `swapRemove` \
-       moves it there (generics.md §8.7)." );
     ( "@primitives$appendRange",
       "Copies `count` elements of the list `from`, starting at its element `start`, onto the end of this list, \
        as one copy. Only for elements that own no blocks (generics.md §8.6)." );
@@ -350,12 +338,12 @@ let constructors =
       "An `ArrayRef` built from an array literal of roaming owners, each of which moves in (generics.md §8.4)." );
     ( "@primitives$List.keys",
       "The keys of a map literal, in written order, one per entry written; the entries are evaluated once, where \
-       the literal is written (generics.md §8.8)." );
+       the literal is written (generics.md §8.7)." );
     ( "@primitives$List.values",
-      "The values of a map literal, in written order, one per entry written (generics.md §8.8)." );
+      "The values of a map literal, in written order, one per entry written (generics.md §8.7)." );
     ( "@primitives$ListRef.values",
       "The values of a map literal whose values may be owners, which move in, in written order (generics.md \
-       §8.8)." );
+       §8.7)." );
     ( "@primitives$ArrayRef.fill",
       "An `ArrayRef` of `n` elements, each built by calling `make` once per position, in order, with the position \
        counted from 1 (generics.md §8.4)." );

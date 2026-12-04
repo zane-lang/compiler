@@ -1577,7 +1577,7 @@ test passing.
     its folding budget.
 - **Map literals.** A verb reads a map literal's entries through
   `@primitives$List.keys`, `List.values` and `ListRef.values`
-  ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.8).
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.7).
   - **Each entry runs once, where the literal is written.** Where a map
     literal becomes a concept argument (`Lower_calls.captured`), each key
     and value is evaluated in written order, key before value, and held in

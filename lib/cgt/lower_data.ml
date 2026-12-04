@@ -21,7 +21,7 @@ let member w st ctx span holder t (e : T.Expr.t) =
   else stored_ref ~slot:(ref_slot t) value
 
 (* `List.keys`, `List.values` or `ListRef.values` of a map literal
-   (generics.md §8.8): a new list, and one `push` per entry written, in
+   (generics.md §8.7): a new list, and one `push` per entry written, in
    written order, of the entry's key or value; then the list moves out into
    wherever the call's value goes. The literal's entries were held in slots
    where it is written (Lower_calls.captured), so reading the keys and the
@@ -167,8 +167,8 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
           join (List.hd parts) (List.tl parts))
   | _ -> Diagnostic.bug ~span "lowering expected a string literal here"
 
-(* A storage primitive's constructor: `Unit` has no storage, a list and a
-   hash index start empty, and the other primitives embed their literal. An array's literal
+(* A storage primitive's constructor: `Unit` has no storage, a list starts
+   empty, and the other primitives embed their literal. An array's literal
    is its elements, each a value moved into its place, in the order
    written. *)
 let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
@@ -186,7 +186,7 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
   | "Unit", [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
   (* A new list is empty, and owns no block until its first `push`. *)
-  | ("List" | "ListRef"), [ _ ] | "HashIndex", [] ->
+  | ("List" | "ListRef"), [ _ ] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
   | "ArrayRef.fill", [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
   | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~keys:true t

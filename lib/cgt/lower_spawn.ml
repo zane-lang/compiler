@@ -42,7 +42,7 @@ let specialized st ctx span (v : verb) args =
   in
   (* A map literal's keys and values each become a parameter of the
      function, run where the call is spawned, and the literal it is given
-     reads those parameters (generics.md §8.8). *)
+     reads those parameters (generics.md §8.7). *)
   let entries (p : T.Local.t) (lit : T.Expr.t) pairs =
     let k, v = match p.T.Local.ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error) in
     let param t (e : T.Expr.t) =

@@ -1,4 +1,0 @@
-File "fixtures/reject/indexFloats/main.zn", line 13, characters 5-27:
-13 |     index!insertLast(keys);
-   |     ^^^^^^^^^^^^^^^^^^^^^^
-Error: `@primitives$insertLast` takes only keys that are integers, bytes, truth values or strings

@@ -1,4 +1,4 @@
-/// A map literal's keys and values read as lists (generics.md §8.8): one
+/// A map literal's keys and values read as lists (generics.md §8.7): one
 /// element per entry written, a key written twice included twice, in
 /// written order; each entry run once, keys and values alike, though the
 /// body reads the literal twice; strings; owners that move into a

@@ -407,17 +407,10 @@ makes of them.
   its directory and a missing file, read from the directory the build runs
   in.
 - `mapEntries` reads a map literal's keys and values as lists
-  (generics.md §8.8): one element per entry written, a repeated key
+  (generics.md §8.7): one element per entry written, a repeated key
   included, in written order; each entry run once, key before value, though
   the body reads the literal twice; string keys; owners moving into a
   `ListRef`; and a spawned call, whose entries become its arguments.
-- `hashIndex` keeps hash indexes (generics.md §8.7) for lists of `I64`
-  keys, of strings and of a struct wrapping an `I64`: a thousand keys
-  added one push at a time, which makes the index anew several times, each
-  found at its position, keys that are not there giving 0, keys removed
-  before a `swapRemove` from the middle, from the end and half of them from
-  the front, the last key found at the place it moved to, and a copy of an
-  index held to its own keys after the original grows.
 - `workers` runs workers (control-flow.md §3.7) through methods on a
   subject of any type: a step run until it returns false, with a limit
   read from the arguments so that no build folds it, one that returns false
@@ -485,11 +478,6 @@ of integers.
 `rangeFloats` is one too: `@primitives$hashRange` on a `List<F64>`. The
 runtime reads the range's bytes, and equal floats need not be equal bytes,
 so lowering takes only lists of integers.
-
-`indexFloats` is one too: `@primitives$insertLast` over a `List<F64>`. A
-hash index hashes and compares a key's bytes, and equal floats need not be
-equal bytes, so lowering takes only integer, byte, truth-value and string
-keys.
 
 `comptimeRefused` is a refusal of the program itself too: calls marked
 `comptime` that the compiler refuses (docs/design/comptime.md K7, K9), one

@@ -413,7 +413,7 @@ and captured w st ctx span ~into (lit : T.Expr.t) =
   (* A map literal's keys and values, each run once where the literal is
      written, in written order, and held in a slot of this scope, so that a
      body reading the keys and then the values runs no entry twice
-     (generics.md §8.8). *)
+     (generics.md §8.7). *)
   | T.Expr.Map_lit entries ->
       let k, v =
         match lit.T.Expr.ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error)

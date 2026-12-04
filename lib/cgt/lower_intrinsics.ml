@@ -154,9 +154,6 @@ let runs spelling =
       "@primitives$findPair";
       "@primitives$findAny";
       "@primitives$hashBytes";
-      "@primitives$find";
-      "@primitives$insertLast";
-      "@primitives$removeAt";
     ]
 
 (* A call to an operation the runtime performs for the program, or to a
@@ -507,78 +504,6 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
   | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$hashBytes"; _ }; args = [ T.Arg.Value text ]; handler = None } ->
       { Expr.node = Expr.Runtime { fn = Runtime.Text_hash; args = [ w.borrow st ctx span text ] }; ty = Nodes.Ty.I64 }
-  | T.Expr.Call
-      {
-        callee = { owner = S.Intrinsic ("@primitives$find" | "@primitives$insertLast" | "@primitives$removeAt" as name); _ };
-        args = T.Arg.Value index :: T.Arg.Value keys :: rest;
-        handler = None;
-      } -> (
-      (* The runtime hashes and compares a key's bytes (kind 0), or a
-         string's bytes (kind 1), so a key is an integer, a byte or a truth
-         value, or a string, or a struct of one such field, as `core`'s own
-         types are (generics.md §8.7). A float is no key: its zeros differ in
-         their bytes, and a NaN equals nothing. *)
-      let rec kind path (t : Tty.t) =
-        let t = underlying st (Tty.strip_mode t) in
-        match t with
-        | _ when is_text t -> Some 1L
-        | Tty.Intrinsic { namespace = "primitives"; name = "I32" | "I64" | "U8" | "Bool"; args = [] } -> Some 0L
-        | _ -> (
-            match definition st t with
-            | Some (T.Decl.Struct [ (_, m) ], false) when not (Tty.is_ref m) -> kind (down ~span path t) m
-            | _ -> None)
-      in
-      let key_type =
-        match element (Tty.strip_mode keys.T.Expr.ty) with
-        | Some t -> t
-        | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` over something not a list" name)
-      in
-      let k =
-        match kind Tty.Growth.start key_type with
-        | Some k -> k
-        | None ->
-            refuse span
-              (Printf.sprintf "`%s` takes only keys that are integers, bytes, truth values or strings" name)
-      in
-      let int n = { Expr.node = Expr.Int n; ty = Nodes.Ty.I64 } in
-      let stride = int (Int64.of_int (stride st span key_type)) and kind = int k in
-      (* The index runs first, as a subject does, then the keys and the
-         rest in written order, each list located after the operands that
-         follow it have run, as `copyRange` places its lists. *)
-      let i, i_pins, i_now, i_last = placed w st ctx span index in
-      let l, l_pins, l_now, l_last = placed w st ctx span keys in
-      let operands = i_pins @ i_now @ l_pins @ l_now in
-      let label = fresh st in
-      match (name, rest) with
-      | "@primitives$find", [ T.Arg.Value key ] ->
-          let v = fresh st and r = fresh st in
-          let found = Expr.Runtime { fn = Runtime.Index_find; args = [ local_ptr i; local_ptr l; ptr (Expr.Address v); stride; kind ] } in
-          let key = w.borrow st ctx span key in
-          let body =
-            operands
-            @ [ Stat.Let { id = v; value = key } ]
-            @ l_last @ i_last
-            @ [ Stat.Let { id = r; value = { Expr.node = found; ty = Nodes.Ty.I64 } } ]
-          in
-          { Expr.node = Expr.Expand { label; body; result = Some r }; ty = Nodes.Ty.I64 }
-      | "@primitives$insertLast", [] ->
-          let call = Expr.Runtime { fn = Runtime.Index_insert; args = [ local_ptr i; local_ptr l; stride; kind ] } in
-          let body = operands @ l_last @ i_last @ [ Stat.Eval { Expr.node = call; ty = Nodes.Ty.Void } ] in
-          { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void }
-      | "@primitives$removeAt", [ T.Arg.Value position ] ->
-          let p = fresh st in
-          let call =
-            Expr.Runtime
-              { fn = Runtime.Index_remove; args = [ local_ptr i; local_ptr l; { Expr.node = Expr.Local p; ty = Nodes.Ty.I64 }; stride; kind ] }
-          in
-          let body =
-            operands
-            @ [ Stat.Let { id = p; value = w.borrow st ctx span position } ]
-            @ l_last @ i_last
-            @ [ Stat.Eval { Expr.node = call; ty = Nodes.Ty.Void } ]
-          in
-          { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void }
-      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
   | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$sortBy"; _ }; args = [ T.Arg.Value list; T.Arg.Value keys ]; handler = None } ->
       (* The runtime sorts a list of
          `I32` indices stably by the `I64` keys they name. *)
