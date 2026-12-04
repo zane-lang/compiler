@@ -40,6 +40,26 @@ let specialized st ctx span (v : verb) args =
     Either.Left (p.T.Local.id, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
     :: List.concat_map fst held
   in
+  (* A map literal's keys and values each become a parameter of the
+     function, run where the call is spawned, and the literal it is given
+     reads those parameters (generics.md §8.8). *)
+  let entries (p : T.Local.t) (lit : T.Expr.t) pairs =
+    let k, v = match p.T.Local.ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error) in
+    let param t (e : T.Expr.t) =
+      let l = { T.Local.id = -fresh st; name = entry_name; ty = t; span = e.T.Expr.span } in
+      ([ Either.Right (l, T.Arg.Value e) ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
+    in
+    let held =
+      List.map
+        (fun (key, value) ->
+          let a, key = param k key in
+          let b, value = param v value in
+          (a @ b, (key, value)))
+        pairs
+    in
+    Either.Left (p.T.Local.id, { lit with T.Expr.node = T.Expr.Map_lit (List.map snd held) })
+    :: List.concat_map fst held
+  in
   let literals, kept =
     List.partition_map Fun.id
     @@ List.concat_map
@@ -50,6 +70,11 @@ let specialized st ctx span (v : verb) args =
             match lit.T.Expr.node with
             | T.Expr.Text_lit pieces -> interpolated p lit pieces
             | _ -> Diagnostic.bug ~span "lowering expected a string literal here")
+        | Some (Tty.Map_lit _), T.Arg.Value a -> (
+            let lit = literal_of ctx a in
+            match lit.T.Expr.node with
+            | T.Expr.Map_lit pairs -> entries p lit pairs
+            | _ -> Diagnostic.bug ~span "lowering expected a map literal here")
         | _ -> [ (match (concept p, arg) with
         | Some (Tty.Array_lit (t, n)), T.Arg.Value a ->
             let arr = array_type t n in
@@ -78,6 +103,9 @@ let specialized st ctx span (v : verb) args =
            never share a key. *)
         String.concat " "
           (List.map (function T.Expr.Fragment s -> Printf.sprintf "%S" s | T.Expr.Interpolation _ -> "\\%") pieces)
+    (* Only the number of entries shapes the function: each key and value
+       is a parameter. *)
+    | T.Expr.Map_lit pairs -> Printf.sprintf "{%d}" (List.length pairs)
     | _ -> Diagnostic.bug ~span "lowering expected a literal here"
   in
   let key = Printf.sprintf "expanded %s(%s)" v.key (String.concat ", " (List.map text literals)) in

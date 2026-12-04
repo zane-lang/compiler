@@ -406,6 +406,11 @@ makes of them.
   `comptime` call, the build machine's files: the fixture's own source,
   its directory and a missing file, read from the directory the build runs
   in.
+- `mapEntries` reads a map literal's keys and values as lists
+  (generics.md §8.8): one element per entry written, a repeated key
+  included, in written order; each entry run once, key before value, though
+  the body reads the literal twice; string keys; owners moving into a
+  `ListRef`; and a spawned call, whose entries become its arguments.
 - `hashIndex` keeps hash indexes (generics.md §8.7) for lists of `I64`
   keys, of strings and of a struct wrapping an `I64`: a thousand keys
   added one push at a time, which makes the index anew several times, each

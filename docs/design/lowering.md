@@ -1575,6 +1575,21 @@ test passing.
     drain returns the bytes; a literal of fragments alone is one constant,
     an optimized build can fold one whose values are all known, within
     its folding budget.
+- **Map literals.** A verb reads a map literal's entries through
+  `@primitives$List.keys`, `List.values` and `ListRef.values`
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.8).
+  - **Each entry runs once, where the literal is written.** Where a map
+    literal becomes a concept argument (`Lower_calls.captured`), each key
+    and value is evaluated in written order, key before value, and held in
+    a slot of the caller's scope, so a body that reads the keys and then
+    the values runs no entry twice. A spawned call's function takes a
+    parameter for each key and each value instead
+    (`Lower_spawn.specialized`), and is specialized for the number of
+    entries.
+  - **The constructor pushes.** `Lower_data.entries` makes an empty list
+    and lowers one `push` per entry written, so a key written twice is in
+    the list twice; deciding which value a repeated key keeps is the
+    library's.
 - **How a value crosses a call.** L6 lends a value parameter by the address
   of the caller's slot and L7 has a result written into a destination the
   caller names. Lowering passes and returns value types, a reference-type

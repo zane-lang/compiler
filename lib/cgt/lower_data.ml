@@ -20,6 +20,39 @@ let member w st ctx span holder t (e : T.Expr.t) =
   if boxed st holder t && not (pooled st t) then boxed_value (ptr (Expr.Box { value; layout = layout st span t }))
   else stored_ref ~slot:(ref_slot t) value
 
+(* `List.keys`, `List.values` or `ListRef.values` of a map literal
+   (generics.md §8.8): a new list, and one `push` per entry written, in
+   written order, of the entry's key or value; then the list moves out into
+   wherever the call's value goes. The literal's entries were held in slots
+   where it is written (Lower_calls.captured), so reading the keys and the
+   values of one literal evaluates no entry twice. *)
+let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
+  match (literal_of ctx v).T.Expr.node with
+  | T.Expr.Map_lit pairs ->
+      let made = fresh st and label = fresh st and result = fresh st in
+      let l = { T.Local.id = -made; name = "entries"; ty = t; span } in
+      Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st t made);
+      let list = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t; span } in
+      let push (key, value) =
+        let item = if keys then key else value in
+        let callee = { T.Verb_ref.owner = S.Intrinsic "@primitives$push"; name = "push"; instance = [] } in
+        Stat.Eval
+          (w.expr st ctx
+             {
+               T.Expr.node = T.Expr.Call { callee; args = [ T.Arg.Value list; T.Arg.Value item ]; handler = None };
+               ty = Tst.Intrinsics.prim "Unit";
+               span;
+             })
+      in
+      let lowered = ty st span t in
+      let body =
+        (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
+        :: List.map push pairs)
+        @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
+      in
+      { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+  | _ -> Diagnostic.bug ~span "lowering expected a map literal here"
+
 (* `ArrayRef.fill(n, make, index)` (generics.md §8.4): a slot this scope
    holds, each element made by `make(index(position))`, the position counted
    from 1, in order, and moved into place; then the whole array moves out of
@@ -156,6 +189,8 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
   | ("List" | "ListRef"), [ _ ] | "HashIndex", [] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
   | "ArrayRef.fill", [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
+  | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~keys:true t
+  | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~keys:false t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
       match ((literal_of ctx v).T.Expr.node, array_of (Tty.strip_mode t)) with
       | T.Expr.Array_lit values, Some (e, n) when List.length values = n ->

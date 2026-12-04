@@ -348,6 +348,14 @@ let constructors =
        value is copied (generics.md §8.4)." );
     ( "@primitives$ArrayRef.roaming",
       "An `ArrayRef` built from an array literal of roaming owners, each of which moves in (generics.md §8.4)." );
+    ( "@primitives$List.keys",
+      "The keys of a map literal, in written order, one per entry written; the entries are evaluated once, where \
+       the literal is written (generics.md §8.8)." );
+    ( "@primitives$List.values",
+      "The values of a map literal, in written order, one per entry written (generics.md §8.8)." );
+    ( "@primitives$ListRef.values",
+      "The values of a map literal whose values may be owners, which move in, in written order (generics.md \
+       §8.8)." );
     ( "@primitives$ArrayRef.fill",
       "An `ArrayRef` of `n` elements, each built by calling `make` once per position, in order, with the position \
        counted from 1 (generics.md §8.4)." );

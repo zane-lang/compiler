@@ -7035,6 +7035,128 @@
   (diff golden/mainAbortsEmpty.out mainAbortsEmpty.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/mapEntries))
+ (targets mapEntries.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapEntries.exe --package fixtures/mapEntries)))
+
+(rule
+ (deps (source_tree fixtures/mapEntries))
+ (targets mapEntries.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapEntries.optimized.exe --optimize --package fixtures/mapEntries)))
+
+(rule
+ (deps (source_tree fixtures/mapEntries))
+ (targets mapEntries.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapEntries.tiered.exe --tiered --package fixtures/mapEntries)))
+
+(rule
+ (deps (source_tree fixtures/mapEntries))
+ (targets mapEntries.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up mapEntries.tier1 --package fixtures/mapEntries)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapEntries.checked.out.actual
+    (run ./mapEntries.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapEntries.out mapEntries.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapEntries.unchecked.out.actual
+    (run ./mapEntries.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapEntries.out mapEntries.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapEntries.optimized.checked.out.actual
+    (run ./mapEntries.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapEntries.out mapEntries.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapEntries.optimized.unchecked.out.actual
+    (run ./mapEntries.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapEntries.out mapEntries.optimized.unchecked.out.actual)))
+
+(rule
+ (deps mapEntries.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapEntries.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapEntries.tiered.checked.out.actual
+    (run ./mapEntries.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapEntries.out mapEntries.tiered.checked.out.actual)))
+
+(rule
+ (deps mapEntries.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapEntries.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapEntries.tiered.unchecked.out.actual
+    (run ./mapEntries.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapEntries.out mapEntries.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/math))
  (action
   (with-stdout-to

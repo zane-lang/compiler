@@ -237,6 +237,13 @@ let constructors =
   let roaming_length = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind in
   let moded mode e n = Ty.Concept (Ty.Array_lit (mode (Ty.Param e), Ty.Number_param n)) in
   let fill_element = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let keys_key = Ty.fresh_param ~name:"K" ~kind:Ty.Type_kind in
+  let keys_value = Ty.fresh_param ~name:"V" ~kind:Ty.Type_kind in
+  let values_key = Ty.fresh_param ~name:"K" ~kind:Ty.Type_kind in
+  let values_value = Ty.fresh_param ~name:"V" ~kind:Ty.Type_kind in
+  let owners_key = Ty.fresh_param ~name:"K" ~kind:Ty.Type_kind in
+  let owners_value = Ty.fresh_param ~name:"V" ~kind:Ty.Type_kind in
+  let entries k v = Ty.Concept (Ty.Map_lit (Ty.Param k, Ty.Param v)) in
   let fill_length = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind in
   let fill_index = Ty.fresh_param ~name:"I" ~kind:Ty.Type_kind in
   List.map (fun s -> ctor s [ param "value" (Ty.Concept (concept s)) ] (prim s)) ("U8" :: scalars)
@@ -273,6 +280,21 @@ let constructors =
         [ param "values" (moded (fun t -> Ty.Reference t) refs_element refs_length) ]
         (prim "ArrayRef"
            ~args:[ Ty.Type (Ty.Reference (Ty.Param refs_element)); Ty.Number (Ty.Number_param refs_length) ]);
+      (* A map literal's keys and its values, each in written order, one
+         element per entry written, so a key written twice is in the list
+         twice (generics.md §8.8). The entries are evaluated once, where the
+         literal is written. *)
+      ctor ~generics:[ keys_key; keys_value ] ~member:"keys" "List"
+        [ param "values" (entries keys_key keys_value) ]
+        (prim "List" ~args:[ Ty.Type (Ty.Param keys_key) ]);
+      ctor ~generics:[ values_key; values_value ] ~member:"values" "List"
+        [ param "values" (entries values_key values_value) ]
+        (prim "List" ~args:[ Ty.Type (Ty.Param values_value) ]);
+      (* The values as a `ListRef`, for a literal whose values are owners,
+         which move in. *)
+      ctor ~generics:[ owners_key; owners_value ] ~member:"values" "ListRef"
+        [ param "values" (entries owners_key owners_value) ]
+        (prim "ListRef" ~args:[ Ty.Type (Ty.Param owners_value) ]);
       ctor ~generics:[ roaming_element; roaming_length ] ~member:"roaming" "ArrayRef"
         [ param "values" (moded (fun t -> Ty.Roaming t) roaming_element roaming_length) ]
         (fixed "ArrayRef" roaming_element roaming_length);
