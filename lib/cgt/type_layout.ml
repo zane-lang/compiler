@@ -98,13 +98,14 @@ let pool_args = function
 
 let pool_free = Runtime.workers_free
 
-(* `@runtime$Console`, `@runtime$Runtime` and `@runtime$Files`, the types
-   of the program's console, runtime and files (effects.md §6.6, §6.7).
-   Their only instances are `@program$console`, `@program$runtime` and
-   `@program$files`, which hold nothing a program
+(* `@runtime$Console`, `@runtime$Runtime` and `@filesystem$Filesystem`,
+   the types of the program's console, runtime and filesystem (effects.md
+   §6.6, §6.7). Their only instances are `@program$console`,
+   `@program$runtime` and `@program$filesystem`, which hold nothing a program
    reads (lower.ml), so [shape] gives each one word. *)
 let is_runtime = function
-  | Tty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime" | "Files"; _ } -> true
+  | Tty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
+  | Tty.Intrinsic { namespace = "filesystem"; name = "Filesystem"; _ } -> true
   | _ -> false
 
 (* A reference type, whose instances are owned (memory.md §2.1): a `#` type,

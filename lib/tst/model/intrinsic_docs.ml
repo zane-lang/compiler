@@ -26,9 +26,10 @@ let namespaces =
       "The control-flow intrinsics: branching, repetition, leaving an invocation, and running a worker \
        (control-flow.md §4)." );
     ("@runtime$", "The types of the program's console and runtime, and their methods (effects.md §6.6).");
+    ("@filesystem$", "The type of the program's filesystem, and its methods (effects.md §6.7).");
     ( "@program$",
-      "The console and the runtime of the running program. Only the root package and exported lambdas reach \
-       this namespace; they pass them to other packages as arguments (effects.md §6.6, packages.md §8.4)." );
+      "The console, the runtime and the filesystem of the running program. Only the root package and exported lambdas reach \
+       this namespace; they pass them to other packages as arguments (effects.md §6.6, §6.7, packages.md §8.4)." );
   ]
 
 let types =
@@ -85,8 +86,8 @@ let types =
     ( "@runtime$Runtime",
       "The program's runtime, reached as `@program$runtime`: the size of its thread pool, the program's \
        arguments and the monotonic clock (effects.md §6.6, concurrency.md §2.2)." );
-    ( "@runtime$Files",
-      "The program's files, reached as `@program$files`: files read, written and removed, and directories made, \
+    ( "@filesystem$Filesystem",
+      "The program's filesystem, reached as `@program$filesystem`: files read, written and removed, and directories made, \
        listed and removed (effects.md §6.7)." );
     ( "@concepts$Int",
       "The type of an integer literal, a single value known at compile time. As a parameter's type it also \
@@ -109,7 +110,7 @@ let values =
   [
     ("@program$console", "The running program's console, a `@runtime$Console` (effects.md §6.6).");
     ("@program$runtime", "The running program's runtime, a `@runtime$Runtime` (effects.md §6.6).");
-    ("@program$files", "The running program's files, a `@runtime$Files` (effects.md §6.7).");
+    ("@program$filesystem", "The running program's filesystem, a `@filesystem$Filesystem` (effects.md §6.7).");
   ]
 
 let control_flow =
@@ -199,46 +200,46 @@ let methods =
       "Sizes the runtime's thread pool to `count` threads. A `count` below 1 aborts the call and leaves the pool \
        as it was (concurrency.md §2.2)." );
     ("@runtime$setThreadsAuto", "Sizes the runtime's thread pool to the hardware's concurrency again (concurrency.md §2.2).");
-    ( "@runtime$readFile",
+    ( "@filesystem$readFile",
       "The bytes of the file at `path`. Reading a file reads capability-backed state, so no fold evaluates \
        it and no memoized call makes it. It aborts with 1 when nothing is at the path, 2 when permission is \
        denied, 3 when something is already there, 4 when a file is where a directory was named or a \
        directory where a file was, 5 when a directory is not empty, and 6 on any other failure (effects.md \
        §6.7)." );
-    ( "@runtime$writeFile",
+    ( "@filesystem$writeFile",
       "Makes the file at `path` hold `bytes`, made when it does not exist. It aborts with 1 when nothing is \
        at the path, 2 when permission is denied, 3 when something is already there, 4 when a file is where \
        a directory was named or a directory where a file was, 5 when a directory is not empty, and 6 on any \
        other failure (effects.md §6.7)." );
-    ( "@runtime$appendFile",
+    ( "@filesystem$appendFile",
       "Adds `bytes` to the end of the file at `path`, made when it does not exist. It aborts with 1 when \
        nothing is at the path, 2 when permission is denied, 3 when something is already there, 4 when a \
        file is where a directory was named or a directory where a file was, 5 when a directory is not \
        empty, and 6 on any other failure (effects.md §6.7)." );
-    ( "@runtime$fileKind",
+    ( "@filesystem$fileKind",
       "What is at `path`: 0 for nothing, 1 for a file, 2 for a directory and 3 for anything else \
        (effects.md §6.7)." );
-    ( "@runtime$removeFile",
+    ( "@filesystem$removeFile",
       "Removes the file at `path`. It aborts with 1 when nothing is at the path, 2 when permission is \
        denied, 3 when something is already there, 4 when a file is where a directory was named or a \
        directory where a file was, 5 when a directory is not empty, and 6 on any other failure (effects.md \
        §6.7)." );
-    ( "@runtime$makeDirectory",
+    ( "@filesystem$makeDirectory",
       "Makes a new, empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
        permission is denied, 3 when something is already there, 4 when a file is where a directory was \
        named or a directory where a file was, 5 when a directory is not empty, and 6 on any other failure \
        (effects.md §6.7)." );
-    ( "@runtime$removeDirectory",
+    ( "@filesystem$removeDirectory",
       "Removes the empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
        permission is denied, 3 when something is already there, 4 when a file is where a directory was \
        named or a directory where a file was, 5 when a directory is not empty, and 6 on any other failure \
        (effects.md §6.7)." );
-    ( "@runtime$listDirectory",
+    ( "@filesystem$listDirectory",
       "The names in the directory at `path`, without `.` and `..`, in bytewise order. It aborts with 1 when \
        nothing is at the path, 2 when permission is denied, 3 when something is already there, 4 when a \
        file is where a directory was named or a directory where a file was, 5 when a directory is not \
        empty, and 6 on any other failure (effects.md §6.7)." );
-    ( "@runtime$rename",
+    ( "@filesystem$rename",
       "Moves the file or directory at `from` to `to`, replacing a file there. It aborts with 1 when nothing \
        is at the path, 2 when permission is denied, 3 when something is already there, 4 when a file is \
        where a directory was named or a directory where a file was, 5 when a directory is not empty, and 6 \

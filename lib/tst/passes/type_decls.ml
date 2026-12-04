@@ -285,7 +285,8 @@ let is_capability env (t : Ty.t) =
       match type_info_of_id env tid with
       | Some { definition = Some (Handle h); _ } -> h.Nodes.Handle.free = None
       | _ -> false)
-  | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime" | "Files"; _ } -> true
+  | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
+  | Ty.Intrinsic { namespace = "filesystem"; name = "Filesystem"; _ } -> true
   | _ -> false
 
 (* The first `&` a value of [t] reaches, through the fields and elements it

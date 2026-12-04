@@ -49,8 +49,8 @@ let math w st ctx span spelling args (t : Tty.t) : Expr.t =
       { Expr.node = Expr.Math { fn; args = List.map value args }; ty = ty st span t }
   | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: no math function `%s`" spelling)
 
-(* The program's files (effects.md §6.7). The program has one set of
-   files, so the runtime needs nothing from the subject. The paths and the
+(* The program's filesystem (effects.md §6.7). The program has one
+   filesystem, so the runtime needs nothing from the subject. The paths and the
    bytes are borrowed values, which the runtime reads in place (L6). An
    operation that fails gives the failure's code, which is not 0, and the
    call aborts with it: an operation with no result returns the code, and
@@ -104,15 +104,15 @@ let files w st ctx span spelling args handler : Expr.t =
     { Expr.node = Expr.Expand { label; body; result = Some result }; ty = t }
   in
   match (spelling, operands) with
-  | "@runtime$readFile", [ path ] -> made Runtime.File_read Nodes.Ty.Handle [ path ]
-  | "@runtime$listDirectory", [ path ] -> made Runtime.Dir_list (Nodes.Ty.list_handle ()) [ path ]
-  | "@runtime$writeFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 0L ]
-  | "@runtime$appendFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 1L ]
-  | "@runtime$removeFile", [ path ] -> checked Runtime.File_remove [ path; int 0L ]
-  | "@runtime$removeDirectory", [ path ] -> checked Runtime.File_remove [ path; int 1L ]
-  | "@runtime$makeDirectory", [ path ] -> checked Runtime.Dir_make [ path ]
-  | "@runtime$rename", [ from; to_ ] -> checked Runtime.File_rename [ from; to_ ]
-  | "@runtime$fileKind", [ path ] -> { Expr.node = Expr.Runtime { fn = Runtime.File_kind; args = [ path ] }; ty = Nodes.Ty.I64 }
+  | "@filesystem$readFile", [ path ] -> made Runtime.File_read Nodes.Ty.Handle [ path ]
+  | "@filesystem$listDirectory", [ path ] -> made Runtime.Dir_list (Nodes.Ty.list_handle ()) [ path ]
+  | "@filesystem$writeFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 0L ]
+  | "@filesystem$appendFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 1L ]
+  | "@filesystem$removeFile", [ path ] -> checked Runtime.File_remove [ path; int 0L ]
+  | "@filesystem$removeDirectory", [ path ] -> checked Runtime.File_remove [ path; int 1L ]
+  | "@filesystem$makeDirectory", [ path ] -> checked Runtime.Dir_make [ path ]
+  | "@filesystem$rename", [ from; to_ ] -> checked Runtime.File_rename [ from; to_ ]
+  | "@filesystem$fileKind", [ path ] -> { Expr.node = Expr.Runtime { fn = Runtime.File_kind; args = [ path ] }; ty = Nodes.Ty.I64 }
   | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
 
 (* The intrinsics [call] lowers. *)
@@ -124,15 +124,15 @@ let runs spelling =
       "@runtime$setThreadsAuto";
       "@runtime$arguments";
       "@runtime$monotonicNanoseconds";
-      "@runtime$readFile";
-      "@runtime$writeFile";
-      "@runtime$appendFile";
-      "@runtime$fileKind";
-      "@runtime$removeFile";
-      "@runtime$makeDirectory";
-      "@runtime$removeDirectory";
-      "@runtime$listDirectory";
-      "@runtime$rename";
+      "@filesystem$readFile";
+      "@filesystem$writeFile";
+      "@filesystem$appendFile";
+      "@filesystem$fileKind";
+      "@filesystem$removeFile";
+      "@filesystem$makeDirectory";
+      "@filesystem$removeDirectory";
+      "@filesystem$listDirectory";
+      "@filesystem$rename";
       "@primitives$parseI64";
       "@primitives$parseF64";
       "@primitives$parseF64At";
@@ -185,12 +185,12 @@ let placed w st ctx span e =
 let call w st ctx span (e : T.Expr.t) : Expr.t =
   match e.T.Expr.node with
   | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler }
-    when String.starts_with ~prefix:"@runtime$" spelling
+    when String.starts_with ~prefix:"@filesystem$" spelling
          && List.mem spelling
               [
-                "@runtime$readFile"; "@runtime$writeFile"; "@runtime$appendFile"; "@runtime$fileKind";
-                "@runtime$removeFile"; "@runtime$makeDirectory"; "@runtime$removeDirectory";
-                "@runtime$listDirectory"; "@runtime$rename";
+                "@filesystem$readFile"; "@filesystem$writeFile"; "@filesystem$appendFile"; "@filesystem$fileKind";
+                "@filesystem$removeFile"; "@filesystem$makeDirectory"; "@filesystem$removeDirectory";
+                "@filesystem$listDirectory"; "@filesystem$rename";
               ] ->
       files w st ctx span spelling args handler
   | T.Expr.Call { callee = { owner = S.Intrinsic "@runtime$print"; _ }; args; handler = None }

@@ -167,7 +167,7 @@ its counterpart where the build runs:
 | The runtime's `monotonicNanoseconds` | The build machine's monotonic clock, which `lib/optimize/clock_stubs.c` reads as `zane_monotonic_ns` reads the program's; tier 1 of a tiered build replays tier 0's readings instead ([`tiers.md`](tiers.md) T12) |
 | A method without `mut` on a foreign capability | Its C, run by the C evaluator against the build's own C memory, where the capability's C global holds its first value, as each run's C memory starts (F16) |
 | An approximate `@math$` function | The build machine's C math library, through OCaml's, in double precision and rounded once for an `F32` |
-| The program's files: `readFile`, `fileKind`, `listDirectory` | The build machine's files, from the directory `zanec` was started in, through OCaml's standard library (`Eval.file_read`, `file_kind`, `dir_list`), with `runtime/files.c`'s codes. That library tells no device, pipe or socket from a file, so `fileKind` gives 1 for each, where the program gives 3; `listDirectory` sorts bytewise, as the program does |
+| The program's filesystem: `readFile`, `fileKind`, `listDirectory` | The build machine's files, from the directory `zanec` was started in, through OCaml's standard library (`Eval.file_read`, `file_kind`, `dir_list`), with `runtime/files.c`'s codes. That library tells no device, pipe or socket from a file, so `fileKind` gives 1 for each, where the program gives 3; `listDirectory` sorts bytewise, as the program does |
 
 Like a clock reading, what a run read from a file is what the build read:
 no marker records the read, so `zane` reuses a cached object even after a

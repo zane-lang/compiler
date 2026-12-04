@@ -49,7 +49,7 @@ shout Int(n Int) {
 }
 
 Int saved(n Int) {
-	@program$files!writeFile(String("comptime.txt"), String("saved\n")) ?? Unit();
+	@program$filesystem!writeFile(String("comptime.txt"), String("saved\n")) ?? Unit();
 	return n;
 }
 
