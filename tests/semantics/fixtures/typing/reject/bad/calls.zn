@@ -56,6 +56,11 @@ Unit canoe(boats @concepts$Array<Dinghy, 2>) => Unit();
 /// A verb that takes the element type as well: the hint names passing it.
 Unit barge(boats @concepts$Array<T, n @concepts$Int>, T Type) => Unit();
 Unit barge(boats @concepts$Array<T Type, n @concepts$Int>) => Unit();
+/// A witness fixes `T` to a type no literal converts to, so the elements
+/// fail to convert, and no hint blames inference.
+type Raft = struct { logs Int; }
+Raft(logs Int) => init{ logs; }
+Unit ferry(boats @concepts$Array<T Type, 2>, witness T) => Unit();
 /// An array literal at a generic parameter that is no array gets no hint:
 /// wrapping its elements still gives no `Crock`.
 Crock<T Type> /(left Crock<T Type>, right Crock<T Type>) => left;
@@ -92,6 +97,7 @@ Unit calls() {
 	barge([1, 2]);
 	canoe([1, 2]);
 	barge([1, 2], Skiff);
+	ferry([1, 2], Raft(Int(1)));
 	crockLid Crock<Int> = Crock(Int(1));
 	split Crock<Int> = crockLid / [1, 2];
 	i Int = count.raw ?? count.raw;

@@ -162,132 +162,136 @@ File "fixtures/typing/reject/bad/calls.zn", line 54, characters 1-71:
 54 | implicit Dinghy(paddles @concepts$Int) => init{ oars = Int(paddles); }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this constructor takes the same parameter types as the one at fixtures/typing/reject/bad/calls.zn:53, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
-File "fixtures/typing/reject/bad/calls.zn", line 64, characters 13-33:
-64 |     a Int = pair(Int(1), Int(2));
+File "fixtures/typing/reject/bad/calls.zn", line 69, characters 13-33:
+69 |     a Int = pair(Int(1), Int(2));
    |             ^^^^^^^^^^^^^^^^^^^^
 Error: no `pair` accepts (@primitives$I64, @primitives$I64); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 65, characters 13-23:
-65 |     b Int = pair(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 70, characters 13-23:
+70 |     b Int = pair(1, 2);
    |             ^^^^^^^^^^
 Error: no `pair` accepts (@concepts$Int, @concepts$Int); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 66, characters 13-24:
-66 |     k Int = tally(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 71, characters 13-24:
+71 |     k Int = tally(1, 2);
    |             ^^^^^^^^^^^
 Error: the call to `tally` is ambiguous: `@primitives$I64 tally(bad$Score, bad$Count)`; `@primitives$I64 tally(bad$Count, bad$Score)` both accept (@concepts$Int, @concepts$Int)
-File "fixtures/typing/reject/bad/calls.zn", line 67, characters 13-20:
-67 |     c Int = echo(4);
+File "fixtures/typing/reject/bad/calls.zn", line 72, characters 13-20:
+72 |     c Int = echo(4);
    |             ^^^^^^^
 Error: no `echo` accepts (@concepts$Int); the candidate is `T echo(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 68, characters 13-23:
-68 |     l Int = echo(4, 5);
+File "fixtures/typing/reject/bad/calls.zn", line 73, characters 13-23:
+73 |     l Int = echo(4, 5);
    |             ^^^^^^^^^^
 Error: no `echo` accepts (@concepts$Int, @concepts$Int); the candidate is `T echo(T)`
-File "fixtures/typing/reject/bad/calls.zn", line 69, characters 21-33:
-69 |     arrayEcho Int = echo([1, 2]);
+File "fixtures/typing/reject/bad/calls.zn", line 74, characters 21-33:
+74 |     arrayEcho Int = echo([1, 2]);
    |                     ^^^^^^^^^^^^
 Error: no `echo` accepts (@concepts$Array<@concepts$Int, 2>); the candidate is `T echo(T)`; an array literal of bare literals fixes no element type, so it cannot drive inference: wrap each element in the type it is meant to be, as `[Int(1), Int(2)]`
-File "fixtures/typing/reject/bad/calls.zn", line 70, characters 13-31:
-70 |     d Int = parse(String("1"));
+File "fixtures/typing/reject/bad/calls.zn", line 75, characters 13-31:
+75 |     d Int = parse(String("1"));
    |             ^^^^^^^^^^^^^^^^^^
 Error: `parse` can abort with `@primitives$String`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 71, characters 25-34:
-71 |     e Int = one(Int(1)) ?? Int(0);
+File "fixtures/typing/reject/bad/calls.zn", line 76, characters 25-34:
+76 |     e Int = one(Int(1)) ?? Int(0);
    |                         ^^^^^^^^^
 Error: `one` cannot abort, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 73, characters 5-13:
-73 |     n:bump();
+File "fixtures/typing/reject/bad/calls.zn", line 78, characters 5-13:
+78 |     n:bump();
    |     ^^^^^^^^
 Error: `bump` is a `mut` method, so it is called with `!`
-File "fixtures/typing/reject/bad/calls.zn", line 74, characters 13-21:
-74 |     f Int = n!peek();
+File "fixtures/typing/reject/bad/calls.zn", line 79, characters 13-21:
+79 |     f Int = n!peek();
    |             ^^^^^^^^
 Error: `peek` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 75, characters 13-24:
-75 |     g Int = n:missing();
+File "fixtures/typing/reject/bad/calls.zn", line 80, characters 13-24:
+80 |     g Int = n:missing();
    |             ^^^^^^^^^^^
 Error: no method named `missing` is declared in `@primitives`, the home of `@primitives$I64`, or in this package
-File "fixtures/typing/reject/bad/calls.zn", line 76, characters 11-32:
-76 |     spawn repeat({ n!bump(); });
+File "fixtures/typing/reject/bad/calls.zn", line 81, characters 11-32:
+81 |     spawn repeat({ n!bump(); });
    |           ^^^^^^^^^^^^^^^^^^^^^
 Error: `repeat` takes a block, and a verb that takes a block cannot be spawned
-File "fixtures/typing/reject/bad/calls.zn", line 78, characters 13-23:
-78 |     h Int = choice.yes;
+File "fixtures/typing/reject/bad/calls.zn", line 83, characters 13-23:
+83 |     h Int = choice.yes;
    |             ^^^^^^^^^^
 Error: reading the case `yes` of `Pick` fails when another case is live, so it takes a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 80, characters 34-42:
-80 |     crockByPosition Crock<Int> = Crock(4);
+File "fixtures/typing/reject/bad/calls.zn", line 85, characters 34-42:
+85 |     crockByPosition Crock<Int> = Crock(4);
    |                                  ^^^^^^^^
 Error: no `Crock` accepts (@concepts$Int); the candidate is `Crock(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 81, characters 31-48:
-81 |     crockByField Crock<Int> = Crock{ lid = 4; }
+File "fixtures/typing/reject/bad/calls.zn", line 86, characters 31-48:
+86 |     crockByField Crock<Int> = Crock{ lid = 4; }
    |                               ^^^^^^^^^^^^^^^^^
 Error: no `Crock` accepts {lid = @concepts$Int}; the candidate is `Crock{lid T}`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 82, characters 21-35:
-82 |     larder Larder = Larder(Int(1));
+File "fixtures/typing/reject/bad/calls.zn", line 87, characters 21-35:
+87 |     larder Larder = Larder(Int(1));
    |                     ^^^^^^^^^^^^^^
 Error: `Larder` has no positional constructor
-File "fixtures/typing/reject/bad/calls.zn", line 83, characters 26-48:
-83 |     countByField Count = Count{ raw = Int(3); }
+File "fixtures/typing/reject/bad/calls.zn", line 88, characters 26-48:
+88 |     countByField Count = Count{ raw = Int(3); }
    |                          ^^^^^^^^^^^^^^^^^^^^^^
 Error: `Count` has no field constructor
-File "fixtures/typing/reject/bad/calls.zn", line 84, characters 26-40:
-84 |     valise Valise<Int> = Valise.full(4);
+File "fixtures/typing/reject/bad/calls.zn", line 89, characters 26-40:
+89 |     valise Valise<Int> = Valise.full(4);
    |                          ^^^^^^^^^^^^^^
 Error: no `Valise.full` accepts (@concepts$Int); the candidate is `bad$Valise<T> Valise.full(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 85, characters 19-28:
-85 |     shelved Int = larder[4];
+File "fixtures/typing/reject/bad/calls.zn", line 90, characters 19-28:
+90 |     shelved Int = larder[4];
    |                   ^^^^^^^^^
 Error: no subscript accepts (bad$Larder, @concepts$Int); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Belfry)[@primitives$I64]`; `(this bad$Cupboard)[@primitives$I64]`; ...; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 86, characters 19-29:
-86 |     stocked Int = larder * 4;
+File "fixtures/typing/reject/bad/calls.zn", line 91, characters 19-29:
+91 |     stocked Int = larder * 4;
    |                   ^^^^^^^^^^
 Error: no operator `*` accepts (bad$Larder, @concepts$Int); the candidate is `T *(bad$Larder, T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 87, characters 47-52:
-87 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
+File "fixtures/typing/reject/bad/calls.zn", line 92, characters 47-52:
+92 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
    |                                               ^^^^^
 Error: the field `shelf` is given twice
-File "fixtures/typing/reject/bad/calls.zn", line 88, characters 5-22:
-88 |     convoy([1, 2], 3);
+File "fixtures/typing/reject/bad/calls.zn", line 93, characters 5-22:
+93 |     convoy([1, 2], 3);
    |     ^^^^^^^^^^^^^^^^^
 Error: no `convoy` accepts (@concepts$Array<@concepts$Int, 2>, @concepts$Int); the candidate is `@primitives$Unit convoy(@concepts$Array<T, n>, @primitives$Bool)`; an array literal of bare literals fixes no element type, so it cannot drive inference: wrap each element in the type it is meant to be, as `[Int(1), Int(2)]`
-File "fixtures/typing/reject/bad/calls.zn", line 90, characters 5-21:
-90 |     flotilla([1, 2]);
+File "fixtures/typing/reject/bad/calls.zn", line 95, characters 5-21:
+95 |     flotilla([1, 2]);
    |     ^^^^^^^^^^^^^^^^
 Error: no `flotilla` accepts (@concepts$Array<@concepts$Int, 2>); the candidate is `@primitives$Unit flotilla(@concepts$Array<bad$Skiff, 3>)`
-File "fixtures/typing/reject/bad/calls.zn", line 91, characters 5-30:
-91 |     flotilla([1.5, 2.5, 3.5]);
+File "fixtures/typing/reject/bad/calls.zn", line 96, characters 5-30:
+96 |     flotilla([1.5, 2.5, 3.5]);
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `flotilla` accepts (@concepts$Array<@concepts$Float, 3>); the candidate is `@primitives$Unit flotilla(@concepts$Array<bad$Skiff, 3>)`
-File "fixtures/typing/reject/bad/calls.zn", line 92, characters 5-18:
-92 |     barge([1, 2]);
+File "fixtures/typing/reject/bad/calls.zn", line 97, characters 5-18:
+97 |     barge([1, 2]);
    |     ^^^^^^^^^^^^^
 Error: no `barge` accepts (@concepts$Array<@concepts$Int, 2>); the candidates are `@primitives$Unit barge(@concepts$Array<T, n>, T Type)`; `@primitives$Unit barge(@concepts$Array<T, n>)`; an array literal of bare literals fixes no element type, so it cannot drive inference: wrap each element in the type it is meant to be, as `[Int(1), Int(2)]`, or pass the element type, as `Array([1, 2], Int)`
-File "fixtures/typing/reject/bad/calls.zn", line 93, characters 11-17:
-93 |     canoe([1, 2]);
+File "fixtures/typing/reject/bad/calls.zn", line 98, characters 11-17:
+98 |     canoe([1, 2]);
    |           ^^^^^^
 Error: more than one implicit constructor converts each element `@concepts$Int` to `bad$Dinghy`: `implicit Dinghy(@concepts$Int)`, `implicit Dinghy(@concepts$Int)`
-File "fixtures/typing/reject/bad/calls.zn", line 96, characters 24-41:
-96 |     split Crock<Int> = crockLid / [1, 2];
-   |                        ^^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/calls.zn", line 100, characters 5-32:
+100 |     ferry([1, 2], Raft(Int(1)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `ferry` accepts (@concepts$Array<@concepts$Int, 2>, bad$Raft); the candidate is `@primitives$Unit ferry(@concepts$Array<T, 2>, T)`
+File "fixtures/typing/reject/bad/calls.zn", line 102, characters 24-41:
+102 |     split Crock<Int> = crockLid / [1, 2];
+    |                        ^^^^^^^^^^^^^^^^^
 Error: no operator `/` accepts (bad$Crock<@primitives$I64>, @concepts$Array<@concepts$Int, 2>); the candidate is `bad$Crock<T> /(bad$Crock<T>, bad$Crock<T>)`
-File "fixtures/typing/reject/bad/calls.zn", line 97, characters 23-35:
-97 |     i Int = count.raw ?? count.raw;
-   |                       ^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/calls.zn", line 103, characters 23-35:
+103 |     i Int = count.raw ?? count.raw;
+    |                       ^^^^^^^^^^^^
 Error: reading `raw` cannot fail, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 99, characters 25-42:
-99 |     m @primitives$I64 = digits:parseI64();
-   |                         ^^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/calls.zn", line 105, characters 25-42:
+105 |     m @primitives$I64 = digits:parseI64();
+    |                         ^^^^^^^^^^^^^^^^^
 Error: `parseI64` can abort with `@primitives$Unit`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 100, characters 49-77:
-100 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
+File "fixtures/typing/reject/bad/calls.zn", line 106, characters 49-77:
+106 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
     |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `arguments` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 101, characters 32-39:
-101 |     j Int = parse(String("2")) ? err {
+File "fixtures/typing/reject/bad/calls.zn", line 107, characters 32-39:
+107 |     j Int = parse(String("2")) ? err {
     |                                ^^^^^^^
 Error: every path through a handler ends in `resolve`, `return` or `abort`; this one can fall through (error-handling.md §3.2)
-File "fixtures/typing/reject/bad/calls.zn", line 104, characters 5-20:
-104 |     resolve Int(1);
+File "fixtures/typing/reject/bad/calls.zn", line 110, characters 5-20:
+110 |     resolve Int(1);
     |     ^^^^^^^^^^^^^^^
 Error: `resolve` finishes a handler, and this is in none: a block yields nothing, so it is not one
 File "fixtures/typing/reject/bad/comptime.zn", line 58, characters 32-33:
