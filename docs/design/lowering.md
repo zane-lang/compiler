@@ -2098,10 +2098,11 @@ test passing.
   gets one per set of literals it is spawned with, `zane.expanded.N`, with
   each literal bound where the body reads it. An array literal's elements
   are values, made where the spawn is written, so that parameter becomes
-  one the function takes, of the array's type; a literal whose elements are
-  literals has no storage, and is bound where the body reads it, with each
-  value interpolated into a string element a parameter the function takes,
-  as in a lone string literal. A block argument would
+  one the function takes, of the array's type. A literal whose elements are
+  literals has no storage and is bound where the body reads it. Each value
+  interpolated into a string element, and each key and value of a map
+  element, becomes a parameter the function takes, as for a lone string or
+  map literal. A block argument would
   capture the spawning frame, and the spec forbids spawning one
   ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7fa876f/spec/concurrency.md)
   §3.1). A call to an intrinsic runs through `zane.intrinsic.N`, which

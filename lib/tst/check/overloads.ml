@@ -322,15 +322,6 @@ let inferred_from_literal (p : S.param) a =
   | Ty.Concept (Ty.Array_lit (e, _)) when is_param e -> elements
   | _ -> None
 
-(* Whether a bare literal sits where some generic candidate would have to
-   infer a parameter from it -- the only mistake generics.md §5.4's hint is
-   for -- and whether that literal stands alone or as an array literal's
-   elements. [slots_for] places a call's arguments in a candidate's
-   parameters, as [resolve] does, so a positional argument and a
-   field-constructor entry are tested alike, and a candidate the call's form
-   cannot reach is not tested. A literal that fills an explicit
-   `n @concepts$Int` is not such a literal, and for a call with the wrong
-   number of arguments the message names that problem instead. *)
 (* Whether an argument other than [p]'s fixes the element parameter [e]: a
    `T Type` argument for it, or an argument that fixes a type for a
    parameter whose type mentions [e]. The elements then failed to convert,
@@ -361,6 +352,15 @@ let slot_hint pairs ((p : S.param), slot) =
       | r, _ -> r)
   | _ -> None
 
+(* Whether a bare literal sits where some generic candidate would have to
+   infer a parameter from it -- the only mistake generics.md §5.4's hint is
+   for -- and whether that literal stands alone or as an array literal's
+   elements. [slots_for] places a call's arguments in a candidate's
+   parameters, as [resolve] does, so a positional argument and a
+   field-constructor entry are tested alike, and a candidate the call's form
+   cannot reach is not tested. A literal that fills an explicit
+   `n @concepts$Int` is not such a literal, and for a call with the wrong
+   number of arguments the message names that problem instead. *)
 let literal_hint (cands : S.t list) (slots_for : S.t -> actual option list option) =
   let hint (s : S.t) =
     if s.generics = [] then None
