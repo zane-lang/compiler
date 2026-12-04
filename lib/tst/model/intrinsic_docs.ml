@@ -28,8 +28,9 @@ let namespaces =
     ("@runtime$", "The types of the program's console and runtime, and their methods (effects.md §6.6).");
     ("@filesystem$", "The type of the program's filesystem, and its methods (effects.md §6.7).");
     ( "@program$",
-      "The console, the runtime and the filesystem of the running program. Only the root package and exported lambdas reach \
-       this namespace; they pass them to other packages as arguments (effects.md §6.6, §6.7, packages.md §8.4)." );
+      "The console, the runtime and the filesystem of the running program. Only the root package and \
+       exported lambdas reach this namespace; they pass them to other packages as arguments (effects.md \
+       §6.6, §6.7, packages.md §8.4)." );
   ]
 
 let types =

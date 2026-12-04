@@ -119,6 +119,13 @@ typedef char zane_path_char;
 #define ZANE_FOPEN(p, m) fopen((p), m)
 #endif
 
+/* The code for a failed open of `path` as a file: Windows reports a
+   directory as denied, so a denial at a directory is the wrong kind. */
+static int64_t zane_open_code(const zane_text *path, int error) {
+	if (error == EACCES && zane_file_kind(path) == 2) return ZANE_FILE_WRONG_KIND;
+	return zane_file_code(error);
+}
+
 /* `readFile`: the file's bytes, or an empty string and the failure's code
    in `status`. The file is read to its end however it reports its size, so
    a file the system makes as it is read is read whole. */
@@ -133,7 +140,7 @@ void zane_file_read(zane_text *out, const zane_text *path, int64_t *status) {
 	FILE *f = ZANE_FOPEN(p, "rb");
 	free(p);
 	if (!f) {
-		*status = zane_file_code(errno);
+		*status = zane_open_code(path, errno);
 		return;
 	}
 	size_t room = 4096, n = 0;
@@ -172,7 +179,7 @@ int64_t zane_file_write(const zane_text *path, const zane_text *bytes, int64_t a
 	errno = 0;
 	FILE *f = append ? ZANE_FOPEN(p, "ab") : ZANE_FOPEN(p, "wb");
 	free(p);
-	if (!f) return zane_file_code(errno);
+	if (!f) return zane_open_code(path, errno);
 	size_t n = (size_t)bytes->length;
 	int failed = n && fwrite(bytes->bytes, 1, n, f) != n;
 	int error = errno;
