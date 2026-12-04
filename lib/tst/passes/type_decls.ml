@@ -276,7 +276,7 @@ let holds_reference env (ft : Ty.t) =
   | Ty.Param _ | Ty.Error | Ty.Roaming _ -> false
   | ft -> is_reference env ft
 
-(* Whether [t] is a capability (effects.md §6): a foreign handle type of
+(* Whether [t] is a capability (effects.md §2.2): a foreign handle type of
    [handle_kind] [Capability], or the program's console or runtime. *)
 let is_capability env (t : Ty.t) =
   match Ty.strip_mode t with
