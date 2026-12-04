@@ -20,6 +20,47 @@ let member w st ctx span holder t (e : T.Expr.t) =
   if boxed st holder t && not (pooled st t) then boxed_value (ptr (Expr.Box { value; layout = layout st span t }))
   else stored_ref ~slot:(ref_slot t) value
 
+(* A new list held in a slot of its own, as a local of type [t], for a
+   constructor to push its elements onto; and the statement that pushes
+   [item] onto it, moving the item in as `push` does. *)
+let new_list w st ctx span name (t : Tty.t) =
+  let made = fresh st in
+  let l = { T.Local.id = -made; name; ty = t; span } in
+  Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st t made);
+  let list = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t; span } in
+  let push item =
+    let callee = { T.Verb_ref.owner = S.Intrinsic "@primitives$push"; name = "push"; instance = [] } in
+    Stat.Eval
+      (w.expr st ctx
+         {
+           T.Expr.node = T.Expr.Call { callee; args = [ T.Arg.Value list; T.Arg.Value item ]; handler = None };
+           ty = Tst.Intrinsics.prim "Unit";
+           span;
+         })
+  in
+  (made, push)
+
+(* `List`, `ListRef`, `ListRef.refs` or `ListRef.roaming` of an array
+   literal (generics.md §8.5, §8.6): a new list, and one `push` per element,
+   in written order, each passed in the mode its constructor's parameter
+   writes; then the list moves out into wherever the call's value goes. *)
+let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
+  match (literal_of ctx v).T.Expr.node with
+  | T.Expr.Array_lit values ->
+      let label = fresh st and result = fresh st in
+      let made, push = new_list w st ctx span "elements" t in
+      let lowered = ty st span t in
+      let body =
+        (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
+        :: List.map push values)
+        @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
+      in
+      { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+  | _ ->
+      refuse span
+        (Printf.sprintf "`%s` of an array literal passed into a spawned call is not lowered yet; build the list \
+                         before the spawn" spelling)
+
 (* `List.keys`, `List.values` or `ListRef.values` of a map literal
    (generics.md §8.7): a new list, and one `push` per entry written, in
    written order, of the entry's key or value; then the list moves out into
@@ -32,24 +73,12 @@ let member w st ctx span holder t (e : T.Expr.t) =
 let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
   match (literal_of ctx v).T.Expr.node with
   | T.Expr.Map_lit pairs ->
-      let made = fresh st and label = fresh st and result = fresh st in
-      let l = { T.Local.id = -made; name = "entries"; ty = t; span } in
-      Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st t made);
-      let list = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t; span } in
+      let label = fresh st and result = fresh st in
+      let made, push = new_list w st ctx span "entries" t in
       let key_ty, value_ty =
         match (literal_of ctx v).T.Expr.ty with
         | Tty.Concept (Tty.Map_lit (k, v)) -> (k, v)
         | _ -> Diagnostic.bug ~span "lowering expected a map literal's type here"
-      in
-      let push item =
-        let callee = { T.Verb_ref.owner = S.Intrinsic "@primitives$push"; name = "push"; instance = [] } in
-        Stat.Eval
-          (w.expr st ctx
-             {
-               T.Expr.node = T.Expr.Call { callee; args = [ T.Arg.Value list; T.Arg.Value item ]; handler = None };
-               ty = Tst.Intrinsics.prim "Unit";
-               span;
-             })
       in
       (* An entry held in a slot already has run; any other runs here. *)
       let run t (e : T.Expr.t) =
@@ -201,10 +230,14 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       | Some e -> e
       | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
   | "Unit", [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
+  | ("List" | "ListRef"), [ T.Arg.Value v ]
+    when match v.T.Expr.ty with Tty.Concept (Tty.Array_lit _ | Tty.Mixed_lit _) -> true | _ -> false ->
+      listed w st ctx span spelling v t
+  | ("ListRef.refs" | "ListRef.roaming"), [ T.Arg.Value v ] -> listed w st ctx span spelling v t
   (* A new list is empty, and owns no block until its first `push`. *)
   | ("List" | "ListRef"), [ _ ] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
-  | "ArrayRef.fill", [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
+  | ("Array.fill" | "ArrayRef.fill"), [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
   | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~keys:true t
   | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~keys:false t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (

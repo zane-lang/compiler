@@ -105,9 +105,11 @@ let held_literal dst (arg : T.Arg.t) =
       T.Arg.Value { e with T.Expr.ty = Ty.Concept (Ty.Array_lit (element, n)) }
   | _ -> arg
 
-(* An `ArrayRef`'s literal elements are stored, so each must arrive in a
-   mode a store takes (generics.md §8.4, memory.md §2.9). `ArrayRef`
-   borrows them, and a borrowed owner cannot be stored. Whether a `^T` or
+(* The literal elements of an `ArrayRef` or a `ListRef` are stored, so
+   each must arrive in a mode a store takes (generics.md §8.4, §8.5,
+   memory.md §2.9). `ArrayRef` and `ListRef` of a literal borrow them, and
+   a borrowed owner cannot be stored. `ListRef(T)` takes a type, not a
+   literal. Whether a `^T` or
    `&T` element is filled with a reference type or a value type, as each
    requires, is checked as for every `^` and `&` (§3.6). *)
 let stored_elements env (s : S.t) subst (slots : actual option list) =
@@ -117,15 +119,17 @@ let stored_elements env (s : S.t) subst (slots : actual option list) =
     match (s.kind, element) with
     | S.Constructor { member = None; _ }, Some (Ty.Type t)
       when s.home = S.Namespace "primitives"
-           && s.name = "@primitives$ArrayRef"
+           && (s.name = "@primitives$ArrayRef" || s.name = "@primitives$ListRef")
+           && List.exists (fun (p : S.param) -> p.S.name = "values") s.params
            && (not (Ty.contains_error t))
            && Type_decls.is_reference env t
            && not (Ty.is_ref t) ->
+        let c = if s.name = "@primitives$ArrayRef" then "ArrayRef" else "ListRef" in
         Some
           (Printf.sprintf
-             "`ArrayRef` borrows each element, and a borrowed %s cannot be stored: \
-              `ArrayRef.roaming` takes owners, and `ArrayRef.refs` references them"
-             (quote (Ty.to_string t)))
+             "`%s` borrows each element, and a borrowed %s cannot be stored: `%s.roaming` takes \
+              owners, and `%s.refs` references them"
+             c (quote (Ty.to_string t)) c c)
     | _ -> None
   in
   match (problem, at) with Some m, Some at -> [ (at, m) ] | _ -> []

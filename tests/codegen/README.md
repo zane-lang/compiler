@@ -199,7 +199,9 @@ then run it again, read the golden diff and promote that.
   settled owners and from a reference, read and repointed by index, written
   to through an element, and removed from by `remove` and `swapRemove`,
   which hand the reference back; a generic owner over a `ListRef<T>` filled
-  with an `&` type, and an `ArrayRef.roaming` literal of references.
+  with an `&` type, and an `ArrayRef.roaming` literal of references. Then
+  `List`, `ListRef`, `ListRef.refs` and `ListRef.roaming` built from
+  literals, and an `Array` made by `Array.fill`.
 - `headers` writes list elements, and what they own, between reads that need
   the list's current count or block: a field written and read again through
   the list, a push that grows the list between two reads of one element, a

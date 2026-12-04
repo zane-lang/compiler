@@ -5,8 +5,10 @@
 /// stored reference back. Each element names its owner, so a write to the
 /// owner shows through the list, and an element is repointed by assignment.
 /// A generic type over a `ListRef<T>` holds references the same way, and
-/// an `ArrayRef.roaming` literal of references takes each one as `&T`. Each
-/// check prints `yes` when it holds and `no` when it does not.
+/// an `ArrayRef.roaming` literal of references takes each one as `&T`. The
+/// list primitives are built from literals as an `ArrayRef` is, and an
+/// `Array` by `fill`. Each check prints `yes` when it holds and `no` when it
+/// does not.
 package reflists;
 
 alias Int = @primitives$I64;
@@ -99,5 +101,23 @@ Unit main() {
 	// An `ArrayRef.roaming` literal of references.
 	row @primitives$ArrayRef<&Player, 2> = @primitives$ArrayRef.roaming([viaB, taken]);
 	check(@operators$equal(row[Int(1)].score, Int(2)));
+
+	// Every list primitive is built from a literal as an `ArrayRef` is:
+	// `List` and `ListRef` copy values, `ListRef.refs` mints or copies
+	// references, and `ListRef.roaming` moves owners in, in written order.
+	counts @primitives$List<Int> = @primitives$List([Int(4), Int(5), Int(6)]);
+	check(@operators$equal(counts[Int(3)], Int(6)));
+	cells @primitives$ListRef<Int> = @primitives$ListRef([Int(7), Int(8)]);
+	check(@operators$equal(cells[Int(2)], Int(8)));
+	pointed @primitives$ListRef<&Player> = @primitives$ListRef.refs([c, viaB]);
+	check(@operators$equal(pointed[Int(1)].score, Int(30)));
+	pointed!push(a);
+	check(@operators$equal(pointed:size(), Int(3)));
+	owned @primitives$ListRef<Player> = @primitives$ListRef.roaming([Player(Int(40)), Player(Int(41))]);
+	check(@operators$equal(owned[Int(2)].score, Int(41)));
+
+	// `Array.fill` makes a value array as `ArrayRef.fill` makes its elements.
+	squares @primitives$Array<Int, 3> = @primitives$Array.fill(3, Int(i Int) => @operators$multiply(i, i));
+	check(@operators$equal(squares[Int(3)], Int(9)));
 	return Unit();
 }
