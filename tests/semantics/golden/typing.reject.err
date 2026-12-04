@@ -158,108 +158,112 @@ File "fixtures/typing/reject/bad/calls.zn", line 41, characters 58-61:
 41 | Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
    |                                                          ^^^
 Error: the field `bin` is given twice
-File "fixtures/typing/reject/bad/calls.zn", line 46, characters 13-33:
-46 |     a Int = pair(Int(1), Int(2));
+File "fixtures/typing/reject/bad/calls.zn", line 49, characters 13-33:
+49 |     a Int = pair(Int(1), Int(2));
    |             ^^^^^^^^^^^^^^^^^^^^
 Error: no `pair` accepts (@primitives$I64, @primitives$I64); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 47, characters 13-23:
-47 |     b Int = pair(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 50, characters 13-23:
+50 |     b Int = pair(1, 2);
    |             ^^^^^^^^^^
 Error: no `pair` accepts (@concepts$Int, @concepts$Int); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 48, characters 13-24:
-48 |     k Int = tally(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 51, characters 13-24:
+51 |     k Int = tally(1, 2);
    |             ^^^^^^^^^^^
 Error: the call to `tally` is ambiguous: `@primitives$I64 tally(bad$Score, bad$Count)`; `@primitives$I64 tally(bad$Count, bad$Score)` both accept (@concepts$Int, @concepts$Int)
-File "fixtures/typing/reject/bad/calls.zn", line 49, characters 13-20:
-49 |     c Int = echo(4);
+File "fixtures/typing/reject/bad/calls.zn", line 52, characters 13-20:
+52 |     c Int = echo(4);
    |             ^^^^^^^
 Error: no `echo` accepts (@concepts$Int); the candidate is `T echo(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 50, characters 13-23:
-50 |     l Int = echo(4, 5);
+File "fixtures/typing/reject/bad/calls.zn", line 53, characters 13-23:
+53 |     l Int = echo(4, 5);
    |             ^^^^^^^^^^
 Error: no `echo` accepts (@concepts$Int, @concepts$Int); the candidate is `T echo(T)`
-File "fixtures/typing/reject/bad/calls.zn", line 51, characters 13-31:
-51 |     d Int = parse(String("1"));
+File "fixtures/typing/reject/bad/calls.zn", line 54, characters 13-31:
+54 |     d Int = parse(String("1"));
    |             ^^^^^^^^^^^^^^^^^^
 Error: `parse` can abort with `@primitives$String`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 52, characters 25-34:
-52 |     e Int = one(Int(1)) ?? Int(0);
+File "fixtures/typing/reject/bad/calls.zn", line 55, characters 25-34:
+55 |     e Int = one(Int(1)) ?? Int(0);
    |                         ^^^^^^^^^
 Error: `one` cannot abort, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 54, characters 5-13:
-54 |     n:bump();
+File "fixtures/typing/reject/bad/calls.zn", line 57, characters 5-13:
+57 |     n:bump();
    |     ^^^^^^^^
 Error: `bump` is a `mut` method, so it is called with `!`
-File "fixtures/typing/reject/bad/calls.zn", line 55, characters 13-21:
-55 |     f Int = n!peek();
+File "fixtures/typing/reject/bad/calls.zn", line 58, characters 13-21:
+58 |     f Int = n!peek();
    |             ^^^^^^^^
 Error: `peek` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 56, characters 13-24:
-56 |     g Int = n:missing();
+File "fixtures/typing/reject/bad/calls.zn", line 59, characters 13-24:
+59 |     g Int = n:missing();
    |             ^^^^^^^^^^^
 Error: no method named `missing` is declared in `@primitives`, the home of `@primitives$I64`, or in this package
-File "fixtures/typing/reject/bad/calls.zn", line 57, characters 11-32:
-57 |     spawn repeat({ n!bump(); });
+File "fixtures/typing/reject/bad/calls.zn", line 60, characters 11-32:
+60 |     spawn repeat({ n!bump(); });
    |           ^^^^^^^^^^^^^^^^^^^^^
 Error: `repeat` takes a block, and a verb that takes a block cannot be spawned
-File "fixtures/typing/reject/bad/calls.zn", line 59, characters 13-23:
-59 |     h Int = choice.yes;
+File "fixtures/typing/reject/bad/calls.zn", line 62, characters 13-23:
+62 |     h Int = choice.yes;
    |             ^^^^^^^^^^
 Error: reading the case `yes` of `Pick` fails when another case is live, so it takes a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 61, characters 34-42:
-61 |     crockByPosition Crock<Int> = Crock(4);
+File "fixtures/typing/reject/bad/calls.zn", line 64, characters 34-42:
+64 |     crockByPosition Crock<Int> = Crock(4);
    |                                  ^^^^^^^^
 Error: no `Crock` accepts (@concepts$Int); the candidate is `Crock(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 62, characters 31-48:
-62 |     crockByField Crock<Int> = Crock{ lid = 4; }
+File "fixtures/typing/reject/bad/calls.zn", line 65, characters 31-48:
+65 |     crockByField Crock<Int> = Crock{ lid = 4; }
    |                               ^^^^^^^^^^^^^^^^^
 Error: no `Crock` accepts {lid = @concepts$Int}; the candidate is `Crock{lid T}`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 63, characters 21-35:
-63 |     larder Larder = Larder(Int(1));
+File "fixtures/typing/reject/bad/calls.zn", line 66, characters 21-35:
+66 |     larder Larder = Larder(Int(1));
    |                     ^^^^^^^^^^^^^^
 Error: `Larder` has no positional constructor
-File "fixtures/typing/reject/bad/calls.zn", line 64, characters 26-48:
-64 |     countByField Count = Count{ raw = Int(3); }
+File "fixtures/typing/reject/bad/calls.zn", line 67, characters 26-48:
+67 |     countByField Count = Count{ raw = Int(3); }
    |                          ^^^^^^^^^^^^^^^^^^^^^^
 Error: `Count` has no field constructor
-File "fixtures/typing/reject/bad/calls.zn", line 65, characters 26-40:
-65 |     valise Valise<Int> = Valise.full(4);
+File "fixtures/typing/reject/bad/calls.zn", line 68, characters 26-40:
+68 |     valise Valise<Int> = Valise.full(4);
    |                          ^^^^^^^^^^^^^^
 Error: no `Valise.full` accepts (@concepts$Int); the candidate is `bad$Valise<T> Valise.full(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 66, characters 19-28:
-66 |     shelved Int = larder[4];
+File "fixtures/typing/reject/bad/calls.zn", line 69, characters 19-28:
+69 |     shelved Int = larder[4];
    |                   ^^^^^^^^^
 Error: no subscript accepts (bad$Larder, @concepts$Int); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Belfry)[@primitives$I64]`; `(this bad$Cupboard)[@primitives$I64]`; ...; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 67, characters 19-29:
-67 |     stocked Int = larder * 4;
+File "fixtures/typing/reject/bad/calls.zn", line 70, characters 19-29:
+70 |     stocked Int = larder * 4;
    |                   ^^^^^^^^^^
 Error: no operator `*` accepts (bad$Larder, @concepts$Int); the candidate is `T *(bad$Larder, T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 68, characters 47-52:
-68 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
+File "fixtures/typing/reject/bad/calls.zn", line 71, characters 47-52:
+71 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
    |                                               ^^^^^
 Error: the field `shelf` is given twice
-File "fixtures/typing/reject/bad/calls.zn", line 69, characters 5-22:
-69 |     convoy([1, 2], 3);
+File "fixtures/typing/reject/bad/calls.zn", line 72, characters 5-22:
+72 |     convoy([1, 2], 3);
    |     ^^^^^^^^^^^^^^^^^
 Error: no `convoy` accepts (@concepts$Array<@concepts$Int, 2>, @concepts$Int); the candidate is `@primitives$Unit convoy(@concepts$Array<T, n>, @primitives$Bool)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 70, characters 23-35:
-70 |     i Int = count.raw ?? count.raw;
+File "fixtures/typing/reject/bad/calls.zn", line 74, characters 24-41:
+74 |     split Crock<Int> = crockLid / [1, 2];
+   |                        ^^^^^^^^^^^^^^^^^
+Error: no operator `/` accepts (bad$Crock<@primitives$I64>, @concepts$Array<@concepts$Int, 2>); the candidate is `bad$Crock<T> /(bad$Crock<T>, bad$Crock<T>)`
+File "fixtures/typing/reject/bad/calls.zn", line 75, characters 23-35:
+75 |     i Int = count.raw ?? count.raw;
    |                       ^^^^^^^^^^^^
 Error: reading `raw` cannot fail, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 72, characters 25-42:
-72 |     m @primitives$I64 = digits:parseI64();
+File "fixtures/typing/reject/bad/calls.zn", line 77, characters 25-42:
+77 |     m @primitives$I64 = digits:parseI64();
    |                         ^^^^^^^^^^^^^^^^^
 Error: `parseI64` can abort with `@primitives$Unit`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 73, characters 49-77:
-73 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
+File "fixtures/typing/reject/bad/calls.zn", line 78, characters 49-77:
+78 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
    |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `arguments` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 74, characters 32-39:
-74 |     j Int = parse(String("2")) ? err {
+File "fixtures/typing/reject/bad/calls.zn", line 79, characters 32-39:
+79 |     j Int = parse(String("2")) ? err {
    |                                ^^^^^^^
 Error: every path through a handler ends in `resolve`, `return` or `abort`; this one can fall through (error-handling.md §3.2)
-File "fixtures/typing/reject/bad/calls.zn", line 77, characters 5-20:
-77 |     resolve Int(1);
+File "fixtures/typing/reject/bad/calls.zn", line 82, characters 5-20:
+82 |     resolve Int(1);
    |     ^^^^^^^^^^^^^^^
 Error: `resolve` finishes a handler, and this is in none: a block yields nothing, so it is not one
 File "fixtures/typing/reject/bad/comptime.zn", line 58, characters 32-33:
