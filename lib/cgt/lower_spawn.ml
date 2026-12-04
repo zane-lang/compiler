@@ -22,23 +22,36 @@ open Build
    §3.1), and an array literal's elements are values the spawn makes, so the
    array literal's parameter becomes a parameter the function takes, of the
    array's type. So does each value interpolated into a string literal
-   (types.md §2.8): the function takes a string for the value, and the
-   literal it is given reads that parameter. *)
+   (types.md §2.8), also one that is an element of an array literal of
+   literals: the function takes a string for the value, and the literal it
+   is given reads that parameter. *)
 let specialized st ctx span (v : verb) args =
   let concept (p : T.Local.t) = match p.T.Local.ty with Tty.Concept c -> Some c | _ -> None in
   let pairs = List.combine v.params args in
-  let interpolated (p : T.Local.t) (lit : T.Expr.t) pieces =
-    let prim = Tst.Intrinsics.prim "String" in
-    let piece = function
-      | T.Expr.Interpolation (v : T.Expr.t) ->
-          let l = { T.Local.id = -fresh st; name = interpolated_name; ty = prim; span = v.T.Expr.span } in
-          ( [ Either.Right (l, T.Arg.Value v) ],
-            T.Expr.Interpolation { v with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = prim } )
-      | f -> ([], f)
-    in
-    let held = List.map piece pieces in
-    Either.Left (p.T.Local.id, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
-    :: List.concat_map fst held
+  (* Each value interpolated into a string literal, also one that is an
+     element of an array literal of literals, becomes a parameter of the
+     function: the parameters, then the literal rewritten to read them. *)
+  let rec lifted (lit : T.Expr.t) =
+    match lit.T.Expr.node with
+    | T.Expr.Text_lit pieces ->
+        let prim = Tst.Intrinsics.prim "String" in
+        let piece = function
+          | T.Expr.Interpolation (v : T.Expr.t) ->
+              let l = { T.Local.id = -fresh st; name = interpolated_name; ty = prim; span = v.T.Expr.span } in
+              ( [ Either.Right (l, T.Arg.Value v) ],
+                T.Expr.Interpolation { v with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = prim } )
+          | f -> ([], f)
+        in
+        let held = List.map piece pieces in
+        (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
+    | T.Expr.Array_lit items ->
+        let held = List.map (fun i -> lifted (literal_of ctx i)) items in
+        (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
+    | _ -> ([], lit)
+  in
+  let interpolated (p : T.Local.t) (lit : T.Expr.t) =
+    let params, lit = lifted lit in
+    Either.Left (p.T.Local.id, lit) :: params
   in
   (* A map literal's keys and values each become a parameter of the
      function, run where the call is spawned, and the literal it is given
@@ -68,16 +81,16 @@ let specialized st ctx span (v : verb) args =
         | Some Tty.Text_lit, T.Arg.Value a when interpolates (literal_of ctx a) -> (
             let lit = literal_of ctx a in
             match lit.T.Expr.node with
-            | T.Expr.Text_lit pieces -> interpolated p lit pieces
+            | T.Expr.Text_lit _ -> interpolated p lit
             | _ -> Diagnostic.bug ~span "lowering expected a string literal here")
+        | Some (Tty.Array_lit (t, _)), T.Arg.Value a when not (stored_elements t) ->
+            interpolated p (literal_of ctx a)
         | Some (Tty.Map_lit _), T.Arg.Value a -> (
             let lit = literal_of ctx a in
             match lit.T.Expr.node with
             | T.Expr.Map_lit pairs -> entries p lit pairs
             | _ -> Diagnostic.bug ~span "lowering expected a map literal here")
         | _ -> [ (match (concept p, arg) with
-        | Some (Tty.Array_lit (t, _)), T.Arg.Value a when not (stored_elements t) ->
-            Left (p.T.Local.id, literal_of ctx a)
         | Some (Tty.Array_lit (t, n)), T.Arg.Value a ->
             let arr = array_type t n in
             let ctor =

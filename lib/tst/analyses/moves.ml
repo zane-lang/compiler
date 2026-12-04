@@ -273,7 +273,8 @@ let rec expr env ?(into = Ty.Error) w (e : T.Expr.t) =
   | T.Expr.Flip { impl; value; handler } ->
       pass env w (read_by env impl) [ T.Arg.Value value ];
       opt_handler env w into handler
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value } -> pass env w (read_by env ctor) [ T.Arg.Value value ]
+  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value } ->
+      pass env w (read_by env ctor) [ T.Arg.Value value ]
   | T.Expr.Lambda l -> lambda env w e l
   | T.Expr.Foreign_global _ -> ()
 

@@ -442,6 +442,12 @@ and captured w st ctx span ~into (lit : T.Expr.t) =
           entries
       in
       (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Map_lit (List.map snd held) })
+  (* An array literal of literals, each element captured as its own literal
+     is, so a string element's interpolated values run where the array
+     literal is written. *)
+  | T.Expr.Array_lit items when literal_elements lit.T.Expr.ty ->
+      let held = List.map (fun i -> captured w st ctx span ~into (literal_of ctx i)) items in
+      (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
   | _ -> ([], lit)
 
 (* [lets], then [value], as one expression. *)

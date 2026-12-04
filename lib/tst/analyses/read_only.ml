@@ -349,10 +349,15 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
       let v = expr env w value in
       let res = one w impl v in
       Taint.union (store env e.T.Expr.ty res) (opt_handler env w handler)
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value } ->
+  | T.Expr.Coerce { ctor; value } ->
       let v = expr env w value in
       let res = one w ctor v in
       store env e.T.Expr.ty res
+  (* The constructor converts each element, as an array literal holds it. *)
+  | T.Expr.Coerce_elements { ctor; value } ->
+      let v = expr env w value in
+      let res = one w ctor (navigate v [ Elem ]) in
+      store env e.T.Expr.ty (under [ Elem ] res)
   | T.Expr.Lambda l -> lambda env w e l
 
 (* A call with one argument. *)

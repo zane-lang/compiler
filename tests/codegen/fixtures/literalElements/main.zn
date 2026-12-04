@@ -3,9 +3,10 @@
 /// from its literal, in place, through a verb that passes the literal on, and
 /// where a `T Type` argument of the same call fixes the element type, before
 /// or after the literal. A parameter whose elements are literals has no
-/// storage, so the literal is passed on as written, to a spawned call too.
-/// Each check prints `yes`
-/// when it holds and `no` when it does not.
+/// storage, so the literal is passed on as written, to a spawned call too,
+/// with a value interpolated into a string element read where the literal
+/// is written. Each check prints `yes` when it holds and `no` when it does
+/// not; the string elements print their own line.
 package literalElements;
 
 alias Int = @primitives$I64;
@@ -62,6 +63,20 @@ Int counted(values @concepts$Array<T, n @concepts$Int>, T Type) => Int(n);
 Int countedFirst(T Type, values @concepts$Array<T, n @concepts$Int>) => Int(n);
 Int length(values @concepts$Array<@concepts$Int, n @concepts$Int>) => counted(values, Num);
 
+/// A word its string literals convert to, escapes read.
+type Word = struct { value String; }
+
+implicit Word(text @concepts$String) => init{ value = String.escaped(text); }
+
+String firstWord(values @concepts$Array<Word, 2>) {
+	words Array<Word, 2> = @primitives$Array(values);
+	return words[Int(1)].value;
+}
+
+/// String literals passed on: a value interpolated into one is read where
+/// the array literal is written, also for a spawned call.
+String relay(values @concepts$Array<@concepts$String, 2>) => firstWord(values);
+
 Unit main() {
 	check(@operators$equal(weigh([7, 8, 9]), Int(709)));
 	check(@operators$equal(pass([1, 0, 5]), Int(105)));
@@ -74,5 +89,9 @@ Unit main() {
 	check(@operators$equal(firstOf([7, 0]), Int(9)));
 	spawned Int = spawn pass([3, 1, 4]);
 	check(@operators$equal(spawned, Int(304)));
+	who String("element");
+	@program$console!print(relay(["interpolated \%who\n", "unused"]));
+	spawnedWord String = spawn relay(["spawned \%who\n", "unused"]);
+	@program$console!print(spawnedWord);
 	return Unit();
 }

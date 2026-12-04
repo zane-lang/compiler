@@ -118,9 +118,11 @@ wraps a variant `Countdown` boxes the payload that leads back to
 distinct type: a cycle back to the distinct type runs through a member of
 the underlying type, and that member is boxed. A concept literal (`Integer_lit`, `Text_lit`) is
 already gone, because the TST put an implicit constructor around every one
-([`semantics.md`](semantics.md) D9), or, for the elements of a literal a
-concept parameter passed on, a `Coerce_elements` that `Literals.literal_of`
-turns into one around each element; lowering turns `@primitives$I64(3)` into the constant `i64 3`.
+([`semantics.md`](semantics.md) D9). Where a concept parameter passes an
+array literal on to a parameter whose element type is fixed, the TST puts a
+`Coerce_elements` around the whole literal, and `Literals.literal_of` turns
+it into an implicit constructor around each element. Lowering turns
+`@primitives$I64(3)` into the constant `i64 3`.
 
 Which members are boxed is lowering's decision too, and only members on a
 cycle of owning edges are
@@ -2097,7 +2099,9 @@ test passing.
   each literal bound where the body reads it. An array literal's elements
   are values, made where the spawn is written, so that parameter becomes
   one the function takes, of the array's type; a literal whose elements are
-  literals has no storage, and is bound where the body reads it. A block argument would
+  literals has no storage, and is bound where the body reads it, with each
+  value interpolated into a string element a parameter the function takes,
+  as in a lone string literal. A block argument would
   capture the spawning frame, and the spec forbids spawning one
   ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7fa876f/spec/concurrency.md)
   §3.1). A call to an intrinsic runs through `zane.intrinsic.N`, which

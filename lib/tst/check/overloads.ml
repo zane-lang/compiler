@@ -370,12 +370,6 @@ let request_coercions env (o : outcome) =
   in
   List.iter (function Some (T.Arg.Value e) -> requested e | _ -> ()) o.converted
 
-(* [slots_for] places the call's arguments in a candidate's parameters, as
-   [resolve] does, so every form of call tests a bare literal the same way.
-   With [veiled], an argument is veiled where a generic body is declared
-   (generics.md §3.8): the call keeps the outcome it resolves to, so its
-   result type stays veiled, and reports nothing, since what fails depends
-   on the parameter and its instances report it. *)
 (* Whether some candidate takes a type as an explicit `T Type` argument, so
    a call can pass an array literal's element type instead of wrapping
    each element (types.md §4.2). *)
@@ -385,6 +379,12 @@ let takes_type (cands : S.t list) =
       List.exists (fun (p : S.param) -> match p.binds with Some { Ty.kind = Ty.Type_kind; _ } -> true | _ -> false) s.params)
     cands
 
+(* [slots_for] places the call's arguments in a candidate's parameters, as
+   [resolve] does, so every form of call tests a bare literal the same way.
+   With [veiled], an argument is veiled where a generic body is declared
+   (generics.md §3.8): the call keeps the outcome it resolves to, so its
+   result type stays veiled, and reports nothing, since what fails depends
+   on the parameter and its instances report it. *)
 let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result cands =
   match result with
   | Resolved o when veiled -> Some o
