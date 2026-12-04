@@ -1589,7 +1589,9 @@ test passing.
   - **The constructor pushes.** `Lower_data.entries` makes an empty list
     and lowers one `push` per entry written, so a key written twice is in
     the list twice; deciding which value a repeated key keeps is the
-    library's.
+    library's. A literal written straight into the constructor was held
+    by no caller, so the constructor evaluates each entry's other half in
+    its place, in written order, and holds it in a slot that drops it.
 - **How a value crosses a call.** L6 lends a value parameter by the address
   of the caller's slot and L7 has a result written into a destination the
   caller names. Lowering passes and returns value types, a reference-type

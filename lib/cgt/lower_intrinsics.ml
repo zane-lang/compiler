@@ -115,46 +115,52 @@ let files w st ctx span spelling args handler : Expr.t =
   | "@filesystem$fileKind", [ path ] -> { Expr.node = Expr.Runtime { fn = Runtime.File_kind; args = [ path ] }; ty = Nodes.Ty.I64 }
   | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
 
+(* The filesystem's operations, which [files] lowers. *)
+let file_operations =
+  [
+    "@filesystem$readFile";
+    "@filesystem$writeFile";
+    "@filesystem$appendFile";
+    "@filesystem$fileKind";
+    "@filesystem$removeFile";
+    "@filesystem$makeDirectory";
+    "@filesystem$removeDirectory";
+    "@filesystem$listDirectory";
+    "@filesystem$rename";
+  ]
+
 (* The intrinsics [call] lowers. *)
 let runs spelling =
-  List.mem spelling
-    [
-      "@runtime$print";
-      "@runtime$setThreads";
-      "@runtime$setThreadsAuto";
-      "@runtime$arguments";
-      "@runtime$monotonicNanoseconds";
-      "@filesystem$readFile";
-      "@filesystem$writeFile";
-      "@filesystem$appendFile";
-      "@filesystem$fileKind";
-      "@filesystem$removeFile";
-      "@filesystem$makeDirectory";
-      "@filesystem$removeDirectory";
-      "@filesystem$listDirectory";
-      "@filesystem$rename";
-      "@primitives$parseI64";
-      "@primitives$parseF64";
-      "@primitives$parseF64At";
-      "@primitives$sameRange";
-      "@primitives$hashRange";
-      "@primitives$push";
-      "@primitives$size";
-      "@primitives$remove";
-      "@primitives$swapRemove";
-      "@primitives$byteCount";
-      "@primitives$byteAt";
-      "@primitives$text";
-      "@primitives$appendRange";
-      "@primitives$appendOwn";
-      "@primitives$copyRange";
-      "@primitives$sort";
-      "@primitives$sortBy";
-      "@primitives$byteSet";
-      "@primitives$findPair";
-      "@primitives$findAny";
-      "@primitives$hashBytes";
-    ]
+  List.mem spelling file_operations
+  || List.mem spelling
+         [
+           "@runtime$print";
+           "@runtime$setThreads";
+           "@runtime$setThreadsAuto";
+           "@runtime$arguments";
+           "@runtime$monotonicNanoseconds";
+           "@primitives$parseI64";
+           "@primitives$parseF64";
+           "@primitives$parseF64At";
+           "@primitives$sameRange";
+           "@primitives$hashRange";
+           "@primitives$push";
+           "@primitives$size";
+           "@primitives$remove";
+           "@primitives$swapRemove";
+           "@primitives$byteCount";
+           "@primitives$byteAt";
+           "@primitives$text";
+           "@primitives$appendRange";
+           "@primitives$appendOwn";
+           "@primitives$copyRange";
+           "@primitives$sort";
+           "@primitives$sortBy";
+           "@primitives$byteSet";
+           "@primitives$findPair";
+           "@primitives$findAny";
+           "@primitives$hashBytes";
+         ]
 
 (* A call to an operation the runtime performs for the program, or to a
    list's own operation. *)
@@ -182,13 +188,7 @@ let placed w st ctx span e =
 let call w st ctx span (e : T.Expr.t) : Expr.t =
   match e.T.Expr.node with
   | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler }
-    when String.starts_with ~prefix:"@filesystem$" spelling
-         && List.mem spelling
-              [
-                "@filesystem$readFile"; "@filesystem$writeFile"; "@filesystem$appendFile"; "@filesystem$fileKind";
-                "@filesystem$removeFile"; "@filesystem$makeDirectory"; "@filesystem$removeDirectory";
-                "@filesystem$listDirectory"; "@filesystem$rename";
-              ] ->
+    when List.mem spelling file_operations ->
       files w st ctx span spelling args handler
   | T.Expr.Call { callee = { owner = S.Intrinsic "@runtime$print"; _ }; args; handler = None }
     -> (

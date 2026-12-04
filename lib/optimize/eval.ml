@@ -406,44 +406,78 @@ let build_arguments run =
 
 (* The build machine's files, which a `comptime` run reads as the program
    reads its own (spec effects.md §6.7), relative to the directory the build
-   was started in. A fold that is not marked stops at them. The codes are
-   runtime/files.c's; OCaml's standard library tells no device or socket
-   from a file, so [file_kind] calls each of them a file. *)
-let file_read run path =
+   was started in. A fold that is not marked stops at them. Each failure
+   gives runtime/files.c's code for the same error, from the same system
+   call where OCaml has one, so a handler sees the code the program would. *)
+let file_code : Unix.error -> int64 = function
+  | Unix.ENOENT -> 1L
+  | Unix.EACCES | Unix.EPERM | Unix.EROFS -> 2L
+  | Unix.EEXIST -> 3L
+  | Unix.EISDIR | Unix.ENOTDIR -> 4L
+  | Unix.ENOTEMPTY -> 5L
+  | _ -> 6L
+
+(* The runtime refuses a path holding a zero byte before any system call;
+   OCaml would report it as a missing path. *)
+let zero_byte path = String.contains path '\000'
+
+let explicit_read run =
   match run.explicit with
   | None -> stop "an input, which only the running program has"
-  | Some x -> (
-      x.reads <- x.reads + 1;
-      if not (Sys.file_exists path) then Error 1L
-      else if Sys.is_directory path then Error 4L
-      else
-        try Ok (In_channel.with_open_bin path In_channel.input_all)
-        with Sys_error m ->
-          let denied = "Permission denied" in
-          let n = String.length denied and l = String.length m in
-          let rec has i = i + n <= l && (String.sub m i n = denied || has (i + 1)) in
-          Error (if has 0 then 2L else 6L))
+  | Some x -> x.reads <- x.reads + 1
+
+let file_read run path =
+  explicit_read run;
+  if zero_byte path then Error 6L
+  else
+    match Unix.openfile path [ Unix.O_RDONLY; Unix.O_CLOEXEC ] 0 with
+    | exception Unix.Unix_error (e, _, _) -> Error (file_code e)
+    | fd -> (
+        let ic = Unix.in_channel_of_descr fd in
+        set_binary_mode_in ic true;
+        match In_channel.input_all ic with
+        | text ->
+            close_in_noerr ic;
+            Ok text
+        | exception Sys_error _ ->
+            (* Reading a directory fails here on a system that opens one. *)
+            let code =
+              match Unix.fstat fd with
+              | { Unix.st_kind = Unix.S_DIR; _ } -> 4L
+              | _ -> 6L
+              | exception Unix.Unix_error (e, _, _) -> file_code e
+            in
+            close_in_noerr ic;
+            Error code)
 
 let file_kind run path =
-  match run.explicit with
-  | None -> stop "an input, which only the running program has"
-  | Some x ->
-      x.reads <- x.reads + 1;
-      if not (Sys.file_exists path) then 0L else if Sys.is_directory path then 2L else 1L
+  explicit_read run;
+  if zero_byte path then 3L
+  else
+    match Unix.stat path with
+    | { Unix.st_kind = Unix.S_REG; _ } -> 1L
+    | { Unix.st_kind = Unix.S_DIR; _ } -> 2L
+    | _ -> 3L
+    | exception Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> 0L
+    | exception Unix.Unix_error _ -> 3L
 
 let dir_list run path =
-  match run.explicit with
-  | None -> stop "an input, which only the running program has"
-  | Some x -> (
-      x.reads <- x.reads + 1;
-      if not (Sys.file_exists path) then Error 1L
-      else if not (Sys.is_directory path) then Error 4L
-      else
-        try
-          let names = Sys.readdir path in
-          Array.sort String.compare names;
-          Ok (texts run (Array.to_list names))
-        with Sys_error _ -> Error 6L)
+  explicit_read run;
+  if zero_byte path then Error 6L
+  else
+    match Unix.opendir path with
+    | exception Unix.Unix_error (e, _, _) -> Error (file_code e)
+    | d ->
+        let rec gather acc =
+          match Unix.readdir d with
+          | "." | ".." -> gather acc
+          | name -> gather (name :: acc)
+          | exception End_of_file -> Ok acc
+          | exception Unix.Unix_error (e, _, _) -> Error (file_code e)
+        in
+        let names = gather [] in
+        Unix.closedir d;
+        Result.map (fun names -> texts run (List.sort String.compare names)) names
 
 (* ---------------------------------------------------------------------- *)
 (* Places                                                                 *)

@@ -2,8 +2,11 @@
 /// element per entry written, a key written twice included twice, in
 /// written order; each entry run once, keys and values alike, though the
 /// body reads the literal twice; strings; owners that move into a
-/// `ListRef`; and a spawned call, whose entries become its arguments. Each check prints `yes` when it holds and `no` when it does
-/// not, after the labels the entries print as they run.
+/// `ListRef`; a spawned call, whose entries become its arguments; and a
+/// literal written straight into `List.keys` or `List.values`, which still
+/// runs the half of each entry it does not read. Each check prints `yes`
+/// when it holds and `no` when it does not, after the labels the entries
+/// print as they run.
 package mapEntries;
 
 alias I64 = @primitives$I64;
@@ -86,5 +89,10 @@ Unit main() {
 	check(same(later, I64(3042)));
 	spare ^Jar = Jar(I64(7));
 	check(same(beans({ I64(1), Jar(I64(4)); I64(2), spare; }), I64(47)));
+	// Read straight from the literal, the unread half still runs.
+	direct List<I64> = @primitives$List.keys({ tick(String("k3"), I64(5)), tick(String("v3"), I64(6)); });
+	values List<I64> = @primitives$List.values({ tick(String("k4"), I64(7)), tick(String("v4"), I64(8)); });
+	@program$console!print(String.escaped("\n"));
+	check(same(@operators$add(direct[I64(1)], values[I64(1)]), I64(13)));
 	return Unit();
 }

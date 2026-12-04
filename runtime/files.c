@@ -8,6 +8,7 @@
 #include "zane_internal.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #ifdef _WIN32
@@ -82,8 +83,10 @@ static int64_t zane_file_win_code(DWORD error) {
 }
 
 /* A path in UTF-16, terminated, for the system's wide functions; NULL when
-   it holds a zero byte or is not UTF-8. The caller frees it. */
+   it holds a zero byte, is not UTF-8, or is too long for the conversion's
+   `int` length. The caller frees it. */
 static wchar_t *zane_file_path(const zane_text *path) {
+	if (path->length < 0 || path->length > INT_MAX) return NULL;
 	if (memchr(path->bytes, 0, (size_t)path->length)) return NULL;
 	if (path->length == 0) {
 		wchar_t *empty = malloc(sizeof(wchar_t));
@@ -104,6 +107,7 @@ typedef wchar_t zane_path_char;
 /* A path terminated with a zero byte, for the system's functions; NULL
    when it holds one already. The caller frees it. */
 static char *zane_file_path(const zane_text *path) {
+	if (path->length < 0) return NULL;
 	if (memchr(path->bytes, 0, (size_t)path->length)) return NULL;
 	char *c = malloc((size_t)path->length + 1);
 	if (!c) zane_broken("naming a file");
@@ -137,6 +141,7 @@ void zane_file_read(zane_text *out, const zane_text *path, int64_t *status) {
 	if (!buffer) zane_broken("reading a file");
 	for (;;) {
 		if (n == room) {
+			if (room > SIZE_MAX / 2) zane_broken("reading a file too large to hold");
 			room *= 2;
 			char *grown = realloc(buffer, room);
 			if (!grown) zane_broken("reading a file");
@@ -182,7 +187,7 @@ int64_t zane_file_write(const zane_text *path, const zane_text *bytes, int64_t a
    and 3 for anything else, or for a path the system cannot look at. */
 int64_t zane_file_kind(const zane_text *path) {
 	zane_path_char *p = zane_file_path(path);
-	if (!p) return 0;
+	if (!p) return 3;
 #ifdef _WIN32
 	struct _stat64 s;
 	int failed = _wstat64(p, &s);
@@ -212,9 +217,11 @@ int64_t zane_file_remove(const zane_text *path, int64_t directory) {
 	int error = errno;
 	free(p);
 	if (!failed) return ZANE_FILE_OK;
-	/* Systems differ on what removing a directory as a file reports, and
-	   one reports a full directory as existing. */
-	if (!directory && (error == EPERM || error == EISDIR) && zane_file_kind(path) == 2) return ZANE_FILE_WRONG_KIND;
+	/* Systems differ on what removing a directory as a file reports
+	   (Windows' `_wunlink` reports EACCES), and one reports a full
+	   directory as existing. */
+	if (!directory && (error == EACCES || error == EPERM || error == EISDIR) && zane_file_kind(path) == 2)
+		return ZANE_FILE_WRONG_KIND;
 	if (directory && error == EEXIST) return ZANE_FILE_NOT_EMPTY;
 	return zane_file_code(error);
 }
@@ -274,6 +281,11 @@ static void zane_names_add(zane_names *n, const char *name, int64_t length) {
 	n->names[n->count++] = (zane_name){ copy, length };
 }
 
+static void zane_names_free(zane_names *n) {
+	for (int64_t i = 0; i < n->count; i++) free(n->names[i].bytes);
+	free(n->names);
+}
+
 /* Bytewise order, a shorter name first where one starts the other. */
 static int zane_names_order(const void *a, const void *b) {
 	const zane_name *x = a, *y = b;
@@ -290,6 +302,12 @@ void zane_dir_list(zane_list *out, const zane_text *path, int64_t *status) {
 #ifdef _WIN32
 	zane_text pattern_text;
 	int64_t length = path->length;
+	/* An empty path names no directory, as on other systems, rather than
+	   the pattern `*`, which lists the current directory. */
+	if (length <= 0) {
+		*status = ZANE_FILE_NOT_FOUND;
+		return;
+	}
 	char *pattern = malloc((size_t)length + 3);
 	if (!pattern) zane_broken("listing a directory");
 	memcpy(pattern, path->bytes, (size_t)length);
@@ -324,7 +342,13 @@ void zane_dir_list(zane_list *out, const zane_text *path, int64_t *status) {
 			zane_names_add(&n, name, (int64_t)size - 1);
 			free(name);
 		} while (FindNextFileW(h, &found));
+		DWORD error = GetLastError();
 		FindClose(h);
+		if (error != ERROR_NO_MORE_FILES) {
+			zane_names_free(&n);
+			*status = zane_file_win_code(error);
+			return;
+		}
 	}
 #else
 	char *p = zane_file_path(path);
@@ -339,13 +363,24 @@ void zane_dir_list(zane_list *out, const zane_text *path, int64_t *status) {
 		*status = zane_file_code(errno);
 		return;
 	}
+	/* `readdir` gives NULL both at the end and on a failure, which sets
+	   errno. */
 	struct dirent *e;
-	while ((e = readdir(d))) {
+	for (;;) {
+		errno = 0;
+		e = readdir(d);
+		if (!e) break;
 		const char *name = e->d_name;
 		if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
 		zane_names_add(&n, name, (int64_t)strlen(name));
 	}
+	int error = errno;
 	closedir(d);
+	if (error) {
+		zane_names_free(&n);
+		*status = zane_file_code(error);
+		return;
+	}
 #endif
 	/* A directory's names come in no order the program can rely on. */
 	if (n.count) {

@@ -136,6 +136,8 @@ classified:
 | `@runtime$setThreads`, `setThreadsAuto` | `Set_threads`, `Set_threads_auto` | output (O4) |
 | `@runtime$arguments` | `Arguments` | input |
 | `@runtime$monotonicNanoseconds` | `Monotonic_ns` | input |
+| `@filesystem$readFile`, `fileKind`, `listDirectory` | `File_read`, `File_kind`, `Dir_list` | input |
+| `@filesystem$writeFile`, `appendFile`, `removeFile`, `makeDirectory`, `removeDirectory`, `rename` | `File_write`, `File_remove`, `Dir_make`, `File_rename` | input |
 | a foreign call touching no capability, its C body in the build | `Foreign_call` | computed, by the C evaluator ([`ffi.md`](ffi.md) F16–F19) |
 | a foreign call touching no capability, its C in an archive or a system library | `Foreign_call` | input |
 | a foreign call reading or writing a capability | `Foreign_call` | input, and left in place |
@@ -143,11 +145,13 @@ classified:
 | a null handle a call into C gives | `No_object` | input |
 | an abort of `main`, which ends the program | `Main_aborted`, called only by the start function | input |
 
-`arguments` and `monotonicNanoseconds` are the intrinsics that read input,
-the program's arguments (effects.md §6.6) and the clock, a read of the
-runtime that effects.md §5.3 keeps out of compile-time evaluation. A fold
-therefore stops where it reaches either, and everything
-computed before it still folds. `setThreadsAuto` reads the processor count,
+`arguments`, `monotonicNanoseconds` and the filesystem's operations are
+the intrinsics that read input: the program's arguments (effects.md §6.6),
+the clock, and the program's files (effects.md §6.7), reads of capability-backed
+state that effects.md §5.3 keeps out of compile-time evaluation. A write
+to a file is input too, not output: it changes what a later read finds,
+so it must run where the program reaches it. A fold therefore stops where
+it reaches any of them, and everything computed before it still folds. `setThreadsAuto` reads the processor count,
 but gives nothing back, so no value of the program depends on it. An
 intrinsic added later that reads input, such as a console read, joins them
 in the input class.

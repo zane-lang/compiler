@@ -25,7 +25,10 @@ let member w st ctx span holder t (e : T.Expr.t) =
    written order, of the entry's key or value; then the list moves out into
    wherever the call's value goes. The literal's entries were held in slots
    where it is written (Lower_calls.captured), so reading the keys and the
-   values of one literal evaluates no entry twice. *)
+   values of one literal evaluates no entry twice. A literal written
+   straight into the call still runs the side it does not read: each entry's
+   other half is evaluated in its place and held in a slot of this scope,
+   which drops it. *)
 let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
   match (literal_of ctx v).T.Expr.node with
   | T.Expr.Map_lit pairs ->
@@ -33,8 +36,12 @@ let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
       let l = { T.Local.id = -made; name = "entries"; ty = t; span } in
       Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st t made);
       let list = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t; span } in
-      let push (key, value) =
-        let item = if keys then key else value in
+      let key_ty, value_ty =
+        match (literal_of ctx v).T.Expr.ty with
+        | Tty.Concept (Tty.Map_lit (k, v)) -> (k, v)
+        | _ -> Diagnostic.bug ~span "lowering expected a map literal's type here"
+      in
+      let push item =
         let callee = { T.Verb_ref.owner = S.Intrinsic "@primitives$push"; name = "push"; instance = [] } in
         Stat.Eval
           (w.expr st ctx
@@ -44,10 +51,19 @@ let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
                span;
              })
       in
+      (* An entry held in a slot already has run; any other runs here. *)
+      let run t (e : T.Expr.t) =
+        match e.T.Expr.node with
+        | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> []
+        | _ ->
+            let id = fresh st in
+            [ bind st ctx.scope span t id (w.moved st ctx span t e) ]
+      in
+      let entry (key, value) = if keys then push key :: run value_ty value else run key_ty key @ [ push value ] in
       let lowered = ty st span t in
       let body =
         (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
-        :: List.map push pairs)
+        :: List.concat_map entry pairs)
         @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
       in
       { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }

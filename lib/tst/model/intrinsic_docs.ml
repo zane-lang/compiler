@@ -199,48 +199,42 @@ let methods =
     ("@runtime$setThreadsAuto", "Sizes the runtime's thread pool to the hardware's concurrency again (concurrency.md §2.2).");
     ( "@filesystem$readFile",
       "The bytes of the file at `path`. Reading a file reads capability-backed state, so no fold evaluates \
-       it and no memoized call makes it. It aborts with 1 when nothing is at the path, 2 when permission is \
-       denied, 3 when something is already there, 4 when a file is where a directory was named or a \
-       directory where a file was, 5 when a directory is not empty, and 6 on any other failure (effects.md \
-       §6.7)." );
+       it and no memoized call makes it; a call marked `comptime` reads the build machine's file instead. \
+       It aborts with 1 when nothing is at the path, 2 when permission is denied, 4 when a directory is \
+       there, and 6 on any other failure (effects.md §6.7)." );
     ( "@filesystem$writeFile",
-      "Makes the file at `path` hold `bytes`, made when it does not exist. It aborts with 1 when nothing is \
-       at the path, 2 when permission is denied, 3 when something is already there, 4 when a file is where \
-       a directory was named or a directory where a file was, 5 when a directory is not empty, and 6 on any \
-       other failure (effects.md §6.7)." );
+      "Makes the file at `path` hold `bytes`, made when it does not exist. It aborts with 1 when the \
+       directory it would be in is missing, 2 when permission is denied, 4 when a directory is there or \
+       the path goes through a file, and 6 on any other failure (effects.md §6.7)." );
     ( "@filesystem$appendFile",
       "Adds `bytes` to the end of the file at `path`, made when it does not exist. It aborts with 1 when \
-       nothing is at the path, 2 when permission is denied, 3 when something is already there, 4 when a \
-       file is where a directory was named or a directory where a file was, 5 when a directory is not \
-       empty, and 6 on any other failure (effects.md §6.7)." );
+       the directory it would be in is missing, 2 when permission is denied, 4 when a directory is there \
+       or the path goes through a file, and 6 on any other failure (effects.md §6.7)." );
     ( "@filesystem$fileKind",
-      "What is at `path`: 0 for nothing, 1 for a file, 2 for a directory and 3 for anything else \
-       (effects.md §6.7)." );
+      "What is at `path`: 0 for nothing, 1 for a file, 2 for a directory, and 3 for anything else or for a \
+       path the system cannot look at; a call marked `comptime` looks on the build machine (effects.md \
+       §6.7)." );
     ( "@filesystem$removeFile",
       "Removes the file at `path`. It aborts with 1 when nothing is at the path, 2 when permission is \
-       denied, 3 when something is already there, 4 when a file is where a directory was named or a \
-       directory where a file was, 5 when a directory is not empty, and 6 on any other failure (effects.md \
-       §6.7)." );
+       denied, 4 when a directory is there, and 6 on any other failure (effects.md §6.7)." );
     ( "@filesystem$makeDirectory",
-      "Makes a new, empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
-       permission is denied, 3 when something is already there, 4 when a file is where a directory was \
-       named or a directory where a file was, 5 when a directory is not empty, and 6 on any other failure \
-       (effects.md §6.7)." );
+      "Makes a new, empty directory at `path`. It aborts with 1 when the directory it would be in is \
+       missing, 2 when permission is denied, 3 when a file or a directory is already there, 4 when the \
+       path goes through a file, and 6 on any other failure (effects.md §6.7)." );
     ( "@filesystem$removeDirectory",
       "Removes the empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
-       permission is denied, 3 when something is already there, 4 when a file is where a directory was \
-       named or a directory where a file was, 5 when a directory is not empty, and 6 on any other failure \
-       (effects.md §6.7)." );
+       permission is denied, 4 when a file is there, 5 when the directory still holds entries, and 6 on \
+       any other failure (effects.md §6.7)." );
     ( "@filesystem$listDirectory",
-      "The names in the directory at `path`, without `.` and `..`, in bytewise order. It aborts with 1 when \
-       nothing is at the path, 2 when permission is denied, 3 when something is already there, 4 when a \
-       file is where a directory was named or a directory where a file was, 5 when a directory is not \
-       empty, and 6 on any other failure (effects.md §6.7)." );
+      "The names in the directory at `path`, without `.` and `..`, in bytewise order; a call marked \
+       `comptime` lists the build machine's directory. It aborts with 1 when nothing is at the path, 2 \
+       when permission is denied, 4 when a file is there, and 6 on any other failure, a failure partway \
+       through the listing included (effects.md §6.7)." );
     ( "@filesystem$rename",
       "Moves the file or directory at `from` to `to`, replacing a file there. It aborts with 1 when nothing \
-       is at the path, 2 when permission is denied, 3 when something is already there, 4 when a file is \
-       where a directory was named or a directory where a file was, 5 when a directory is not empty, and 6 \
-       on any other failure (effects.md §6.7)." );
+       is at `from`, 2 when permission is denied, 3 or 5 when a directory at `to` is not empty (systems \
+       differ), 4 when a file and a directory would replace each other, and 6 on any other failure \
+       (effects.md §6.7)." );
     ("@runtime$arguments", "The arguments the program was started with (effects.md §6.6).");
     ( "@runtime$monotonicNanoseconds",
       "The monotonic clock in nanoseconds. A later reading is never smaller than an earlier one, and only \

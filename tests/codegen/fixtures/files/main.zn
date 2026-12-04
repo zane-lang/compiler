@@ -4,7 +4,8 @@
 /// replaced, the file kind of a path, a directory made, listed in bytewise order and
 /// removed, a rename, and each failure aborting with its code; and, in a
 /// `comptime` call, the build machine's files, read from the directory the
-/// build runs in, which holds this fixture's source. Each check prints `yes`
+/// build runs in, which holds this fixture's source, with the codes the
+/// running program would get. Each check prints `yes`
 /// when it holds and `no` when it does not.
 package files;
 
@@ -77,9 +78,19 @@ I64 atBuild() {
 	return @operators$add(@operators$add(@operators$multiply(kind, I64(100)), @operators$multiply(names:size(), I64(10))), @operators$add(found, missing));
 }
 
+/// The codes reading and listing a path through a file give, read at
+/// compile time: a file where a directory was named is 4 for each, as the
+/// running program finds, so 44.
+I64 throughFile() {
+	opened I64 = read(String("fixtures/files/main.zn/child"));
+	return @operators$add(@operators$multiply(opened, I64(10)), listed(String("fixtures/files/main.zn")));
+}
+
 Unit?String main() {
 	known I64 = comptime atBuild();
 	check(same(known, I64(111)));
+	crossed I64 = comptime throughFile();
+	check(same(crossed, I64(44)));
 	dir String = @operators$concat(String("zane-files-"), String(@program$runtime:monotonicNanoseconds()));
 	slash String = @operators$concat(dir, String("/"));
 	a String = @operators$concat(slash, String("a.txt"));
