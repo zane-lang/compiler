@@ -155,6 +155,8 @@ let () =
     |> List.filter (fun f -> Filename.check_suffix f ".zn")
     |> List.sort compare
   in
-  let work = "parity-work" in
+  (* The placements are written to a directory of their own, so a run
+     outside Dune leaves nothing in the source tree. *)
+  let work = Filename.temp_dir "zane-parity" "" in
   let agree = List.for_all Fun.id (List.map (fun f -> run_fixture ~work (Filename.concat dir f)) fixtures) in
   if not agree then exit 1
