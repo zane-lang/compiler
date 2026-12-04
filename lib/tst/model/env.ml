@@ -235,7 +235,8 @@ type deferred = {
 }
 
 (* Pass 4 ([Verb_signatures]): every verb's signature, each enum map's type
-   (pass 5 files each constant's type here too, [Constants]), every verb where a call site finds it -- constructors under the type they
+   (pass 5 records each constant's type in the same table, [Constants]),
+   every verb where a call site finds it -- constructors under the type they
    build, methods under their name, operators under their token, subscripts
    under nothing, since a subscript is found by its subject -- the enum maps,
    and each verb's number parameters: those it declares, and those promoted
@@ -356,7 +357,7 @@ module Verbs : sig
   val signature : t -> int -> Signature.t option
   val constant_type : t -> int -> Ty.t option
 
-  (* Pass 5 files each constant's type, once it has settled it ([Constants]). *)
+  (* Pass 5 records each constant's type, once it has settled it ([Constants]). *)
   val set_constant_type : t -> int -> Ty.t -> unit
   val constructors : t -> type_key -> Signature.t list
   val methods : t -> string -> Signature.t list
