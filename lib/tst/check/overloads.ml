@@ -339,16 +339,24 @@ let fixed_elsewhere pairs (p : S.param) (e : Ty.param) =
   in
   List.exists fixes pairs
 
+(* The type parameter that parameter [p] would infer from a literal: [p]'s
+   own type when it is a bare type parameter, or the element type of an
+   `@concepts$Array<T, n>`. *)
+let inferred_param (p : S.param) =
+  let param t = match Ty.strip_mode t with Ty.Param e -> Some e | _ -> None in
+  match Ty.strip_mode p.ty with
+  | Ty.Param e -> Some e
+  | Ty.Concept (Ty.Array_lit (e, _)) -> param e
+  | _ -> None
+
 (* The hint for one parameter and its argument, given every parameter of the
-   candidate and its argument in [pairs]. *)
+   candidate and its argument in [pairs]. No hint blames inference for a
+   type parameter that another argument already fixes. *)
 let slot_hint pairs ((p : S.param), slot) =
   match slot with
   | Some a when p.binds = None -> (
-      match (inferred_from_literal p a, Ty.strip_mode p.ty) with
-      | Some `Elements, Ty.Concept (Ty.Array_lit (e, _)) -> (
-          match Ty.strip_mode e with
-          | Ty.Param e when fixed_elsewhere pairs p e -> None
-          | _ -> Some `Elements)
+      match (inferred_from_literal p a, inferred_param p) with
+      | Some _, Some e when fixed_elsewhere pairs p e -> None
       | r, _ -> r)
   | _ -> None
 
@@ -398,14 +406,23 @@ let request_coercions env (o : outcome) =
   in
   List.iter (function Some (T.Arg.Value e) -> requested e | _ -> ()) o.converted
 
-(* Whether some candidate takes a type as an explicit `T Type` argument, so
-   a call can pass an array literal's element type instead of wrapping
-   each element (types.md §4.2). *)
+(* Whether some candidate takes the element type of an
+   `@concepts$Array<T, n>` parameter as an explicit `T Type` argument, so a
+   call can pass an array literal's element type instead of wrapping each
+   element (types.md §4.2). *)
 let takes_type (cands : S.t list) =
-  List.exists
-    (fun (s : S.t) ->
-      List.exists (fun (p : S.param) -> match p.binds with Some { Ty.kind = Ty.Type_kind; _ } -> true | _ -> false) s.params)
-    cands
+  let takes (s : S.t) =
+    let elements = List.filter_map (fun (p : S.param) -> match Ty.strip_mode p.ty with
+      | Ty.Concept (Ty.Array_lit _) -> inferred_param p
+      | _ -> None) s.params in
+    let binds_element (q : S.param) =
+      match q.binds with
+      | Some ({ Ty.kind = Ty.Type_kind; _ } as b) -> List.exists (fun (e : Ty.param) -> e.Ty.id = b.Ty.id) elements
+      | _ -> false
+    in
+    List.exists binds_element s.params
+  in
+  List.exists takes cands
 
 (* [slots_for] places the call's arguments in a candidate's parameters, as
    [resolve] does, so every form of call tests a bare literal the same way.

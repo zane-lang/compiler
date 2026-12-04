@@ -61,6 +61,12 @@ Unit barge(boats @concepts$Array<T Type, n @concepts$Int>) => Unit();
 type Raft = struct { logs Int; }
 Raft(logs Int) => init{ logs; }
 Unit ferry(boats @concepts$Array<T Type, 2>, witness T) => Unit();
+/// A witness fixes a bare `T` too, so neither a literal nor an array
+/// literal gets the hint.
+Unit tether(value T Type, witness T) => Unit();
+/// A `Type` argument that fixes a type other than the element type: the
+/// hint does not offer to pass the element type.
+Unit hull(boats @concepts$Array<T Type, 2>, U Type) => Unit();
 /// An array literal at a generic parameter that is no array gets no hint:
 /// wrapping its elements still gives no `Crock`.
 Crock<T Type> /(left Crock<T Type>, right Crock<T Type>) => left;
@@ -98,6 +104,9 @@ Unit calls() {
 	canoe([1, 2]);
 	barge([1, 2], Skiff);
 	ferry([1, 2], Raft(Int(1)));
+	tether([1, 2], Raft(Int(1)));
+	tether(4, Raft(Int(1)));
+	hull([1, 2], Int);
 	crockLid Crock<Int> = Crock(Int(1));
 	split Crock<Int> = crockLid / [1, 2];
 	i Int = count.raw ?? count.raw;
