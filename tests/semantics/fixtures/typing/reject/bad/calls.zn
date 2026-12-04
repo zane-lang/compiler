@@ -47,6 +47,12 @@ Unit convoy(boats @concepts$Array<T Type, n @concepts$Int>, flag Bool) => Unit()
 type Skiff = struct { oars Int; }
 implicit Skiff(oars @concepts$Int) => init{ oars = Int(oars); }
 Unit flotilla(boats @concepts$Array<Skiff, 3>) => Unit();
+/// Two implicit constructors from one literal leave each element with no
+/// single conversion, beside the error for declaring them both.
+type Dinghy = struct { oars Int; }
+implicit Dinghy(oars @concepts$Int) => init{ oars = Int(oars); }
+implicit Dinghy(paddles @concepts$Int) => init{ oars = Int(paddles); }
+Unit canoe(boats @concepts$Array<Dinghy, 2>) => Unit();
 /// A verb that takes the element type as well: the hint names passing it.
 Unit barge(boats @concepts$Array<T, n @concepts$Int>, T Type) => Unit();
 Unit barge(boats @concepts$Array<T Type, n @concepts$Int>) => Unit();
@@ -84,6 +90,7 @@ Unit calls() {
 	flotilla([1, 2]);
 	flotilla([1.5, 2.5, 3.5]);
 	barge([1, 2]);
+	canoe([1, 2]);
 	barge([1, 2], Skiff);
 	crockLid Crock<Int> = Crock(Int(1));
 	split Crock<Int> = crockLid / [1, 2];
