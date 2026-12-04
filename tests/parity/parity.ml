@@ -81,7 +81,7 @@ let unplace message =
     let b = Buffer.create (String.length s) in
     let i = ref 0 in
     while !i < String.length s do
-      if !i + n <= String.length s && String.sub s !i n = from then begin
+      if !i + n <= String.length s && String.equal (String.sub s !i n) from then begin
         Buffer.add_string b into;
         i := !i + n
       end
@@ -131,32 +131,50 @@ let diagnostics ~work ~prelude ~decls placement =
    placements report the same diagnostics. *)
 let run_fixture ~work path =
   let prelude, decls = split path in
-  let decls = List.filter (fun l -> String.trim l <> "") decls in
+  let decls = List.filter (fun l -> not (String.equal (String.trim l) "")) decls in
   let work = Filename.concat work (Filename.remove_extension (Filename.basename path)) in
   let body = diagnostics ~work ~prelude ~decls `Body in
   let package = diagnostics ~work ~prelude ~decls `Package in
   Printf.printf "%s\n" (Filename.basename path);
-  if body = package then begin
+  if List.equal String.equal body package then begin
     List.iter (Printf.printf "  %s\n") body;
     true
   end
   else begin
-    let only these those = List.filter (fun d -> not (List.mem d those)) these in
+    let only these those = List.filter (fun d -> not (List.exists (String.equal d) those)) these in
     Printf.eprintf "%s: the two placements report different diagnostics\n" path;
     List.iter (Printf.eprintf "  only in a body:       %s\n") (only body package);
     List.iter (Printf.eprintf "  only at package scope: %s\n") (only package body);
     false
   end
 
+let rec remove path =
+  if Sys.is_directory path then begin
+    Array.iter (fun entry -> remove (Filename.concat path entry)) (Sys.readdir path);
+    Sys.rmdir path
+  end
+  else Sys.remove path
+
 let () =
-  let dir = Sys.argv.(1) in
+  let dir =
+    match Sys.argv with
+    | [| _; dir |] -> dir
+    | _ ->
+        prerr_endline "usage: parity.exe FIXTURE_DIRECTORY";
+        exit 2
+  in
   let fixtures =
     Sys.readdir dir |> Array.to_list
     |> List.filter (fun f -> Filename.check_suffix f ".zn")
-    |> List.sort compare
+    |> List.sort String.compare
   in
-  (* The placements are written to a directory of their own, so a run
-     outside Dune leaves nothing in the source tree. *)
+  (* The placements are written to a temporary directory, so a run outside
+     Dune leaves nothing in the source tree, and the runner removes it
+     however the run ends. *)
   let work = Filename.temp_dir "zane-parity" "" in
-  let agree = List.for_all Fun.id (List.map (fun f -> run_fixture ~work (Filename.concat dir f)) fixtures) in
+  let agree =
+    Fun.protect
+      ~finally:(fun () -> remove work)
+      (fun () -> List.for_all Fun.id (List.map (fun f -> run_fixture ~work (Filename.concat dir f)) fixtures))
+  in
   if not agree then exit 1
