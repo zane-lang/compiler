@@ -582,7 +582,15 @@ flows down.** The spec supports this directly:
   sites. `x Int = 20` is therefore a
   type error, not a coercion (§4.2).
 - Generic parameters are inferred from argument types. A bare literal
-  "**MUST NOT** drive inference" (`generics.md` §5.4).
+  "**MUST NOT** drive inference" (`generics.md` §5.4). When no candidate
+  accepts a call, and a generic candidate would have had to infer a type
+  parameter from a bare literal, or an element type parameter from an array
+  literal of bare literals, the error adds a hint to wrap the literal, as
+  `Int(4)`. Every call that resolves among overloads gives the hint the same
+  way, since `Overloads.report_resolution` tests the arguments as the call
+  placed them: a call to a function, a method, a function value, a worker or
+  an intrinsic, a constructor in either form, a variant case, a subscript and
+  an operator.
 
 So the only place a destination type matters is a coercion site, and there the
 destination comes from the candidate being tried, not from context; an
@@ -668,7 +676,7 @@ The SST's `TypeMember`, `TypeValue` and `DotAccess` resolve the same way:
 |---|---|
 | `DotAccess` | field read (a slot index); variant member read (abortable, D13); enum-map read |
 | `TypeMember` | enum member; variant case; named constructor |
-| `TypeValue` | a `Type` argument passed to an explicit `Type` parameter (`generics.md` §5.3): any type, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected, as inside `< >` |
+| `TypeValue` | a `Type` argument passed to an explicit `Type` parameter (`generics.md` §5.3): any type, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected by the rule a `< >` argument follows (`Type_decls.type_argument`), with the same message |
 
 An expression that failed to type is an `Invalid` node of type `Ty.Error`
 (D4). A declaration carries what passes 3 and 4 resolved about it, and a verb
@@ -972,7 +980,12 @@ and a variant alike.
 
 **A field constructor and a positional one are separate overload sets.** They
 are called with different brackets, so no call could confuse the two, and
-`types.md` §3.3 gives a type both.
+`types.md` §3.3 gives a type both. Pass 5 resolves both forms with one
+routine, which lists only the form's own constructors in an error, and
+reports a type that declares no constructor of the form, as in
+"`Larder` has no positional constructor". A field-constructor call and an
+`init{ }` check their field entries with one rule, so a repeated field is
+reported as "the field `shelf` is given twice" in both.
 
 **A generic type named bare in a local declaration** takes its arguments from
 the value: `p Pair(Int(1), Int(2))` declares `p` as `Pair`, since the shorthand

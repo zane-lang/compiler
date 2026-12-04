@@ -247,28 +247,42 @@ let positional actuals (s : S.t) =
   | S.Constructor { fields = true; _ } -> None
   | _ -> Some (List.map Option.some actuals)
 
-let has_literal actuals =
-  List.exists
-    (fun a ->
-      Ty.is_bare_literal a.aty
-      || match a.aty with Ty.Concept (Ty.Array_lit (t, _)) -> Ty.is_bare_literal t | _ -> false)
-    actuals
+(* Whether parameter [p] could take its type only by inferring a type
+   parameter from the bare literal [a]: [p] is a bare type parameter, or [p]
+   is `@concepts$Array<T, n>` and [a] is an array literal of bare literals. A
+   literal at any other generic parameter, such as `Keeper<T>`, gets no hint:
+   wrapping the literal, or each element of an array literal, as the hint
+   advises, still gives no `Keeper`. *)
+let infers_from_literal (p : S.param) a =
+  let is_param t = match Ty.strip_mode t with Ty.Param _ -> true | _ -> false in
+  let literal_array =
+    match a.aty with Ty.Concept (Ty.Array_lit (e, _)) -> Ty.is_bare_literal e | _ -> false
+  in
+  match Ty.strip_mode p.ty with
+  | Ty.Param _ -> Ty.is_bare_literal a.aty || literal_array
+  | Ty.Concept (Ty.Array_lit (e, _)) -> is_param e && literal_array
+  | _ -> false
 
 (* Tests whether a bare literal sits where some generic candidate would have to
    infer a parameter from it -- the only mistake generics.md §5.4's hint is
-   for. A literal that fills an explicit `n @concepts$Int` is not such a
-   literal, and for a call with the wrong number of arguments the message
-   names that problem instead. *)
-let literal_drives_inference (cands : S.t list) actuals =
+   for. [slots_for] places a call's arguments in a candidate's parameters, as
+   [resolve] does, so a positional argument and a field-constructor entry are
+   tested alike, and a candidate the call's form cannot reach is not tested. A
+   literal that fills an explicit `n @concepts$Int` is not such a literal, and
+   for a call with the wrong number of arguments the message names that
+   problem instead. *)
+let literal_drives_inference (cands : S.t list) (slots_for : S.t -> actual option list option) =
   List.exists
     (fun (s : S.t) ->
       s.generics <> []
       &&
-      if List.length s.params = List.length actuals then
-        List.exists2
-          (fun (p : S.param) a -> p.binds = None && Ty.free_params p.ty <> [] && has_literal [ a ])
-          s.params actuals
-      else false)
+      match slots_for s with
+      | Some slots when List.length s.params = List.length slots ->
+          List.exists2
+            (fun (p : S.param) slot ->
+              match slot with Some a -> p.binds = None && infers_from_literal p a | None -> false)
+            s.params slots
+      | _ -> false)
     cands
 
 let describe_args actuals =
@@ -294,11 +308,13 @@ let request_coercions env (o : outcome) =
       | _ -> ())
     o.converted
 
-(* With [veiled], an argument is veiled where a generic body is declared
+(* [slots_for] places the call's arguments in a candidate's parameters, as
+   [resolve] does, so every form of call tests a bare literal the same way.
+   With [veiled], an argument is veiled where a generic body is declared
    (generics.md §3.8): the call keeps the outcome it resolves to, so its
    result type stays veiled, and reports nothing, since what fails depends
    on the parameter and its instances report it. *)
-let report_resolution env ?(veiled = false) ?(literal = false) ~span ~what ~args result cands =
+let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result cands =
   match result with
   | Resolved o when veiled -> Some o
   | _ when veiled -> None
@@ -318,7 +334,7 @@ let report_resolution env ?(veiled = false) ?(literal = false) ~span ~what ~args
          offered where only inference could have placed it (generics.md
          §5.4). *)
       let hint =
-        if literal then
+        if literal_drives_inference cands slots_for then
           "; a bare literal fixes no type, so it cannot drive inference: wrap it in \
            the type it is meant to be, as `Int(4)`"
         else ""

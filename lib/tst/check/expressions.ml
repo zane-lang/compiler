@@ -36,18 +36,11 @@ let expr env ?(flow = false) ctx (e : N.Expr.t) : T.Expr.t =
          reported as a reference filling a `ListRef`. *)
       let before = !(env.diagnostics) in
       let failed () = !(env.diagnostics) != before in
-      match Type_decls.resolve env (type_scope ctx) te with
+      (* A passed type fills a type parameter, as a `< >` argument does, and
+         [Type_decls.type_argument] holds both to one rule. *)
+      match Type_decls.type_argument env span (Type_decls.resolve env (type_scope ctx) te) with
       | Ty.Error -> invalid span
       | _ when failed () -> invalid span
-      (* A passed type fills a type parameter, as a `< >` argument does, and
-         is held to the same rule (syntax.md §2.3). *)
-      | t when Ty.is_roaming t ->
-          error env span
-            (Printf.sprintf
-               "%s is a roaming owner, and `^` is written only on a local, a parameter or a \
-                return type, never on a type passed as an argument"
-               (quote (Ty.to_string t)));
-          invalid span
       | t ->
           Type_decls.check_function_types env span t;
           if failed () then invalid span

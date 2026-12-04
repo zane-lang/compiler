@@ -100,6 +100,15 @@ let locals_in_scope ctx =
       Hashtbl.fold (fun name b acc -> if Hashtbl.mem seen name then acc else (Hashtbl.add seen name (); b.local :: acc)) tbl [])
     ctx.scopes
 
+(* A list of field entries, in a field-constructor call `Type{ f = x; }` or in
+   an `init{ f = x; }`, gives each field once. [seen] holds the fields the
+   list gave before [name]; this records [name] in it. *)
+let note_field env seen (name : Sst.Nodes.Name.t) =
+  let text = name.Sst.Nodes.Name.text in
+  if Hashtbl.mem seen text then
+    error env name.Sst.Nodes.Name.span (Printf.sprintf "the field %s is given twice" (quote text))
+  else Hashtbl.add seen text ()
+
 (* The target of a call that resolved to [s]. The checker's own stand-ins,
    spelled `<value>` and `<case>`, are no name a program wrote. *)
 let record_callee env at (s : S.t) =

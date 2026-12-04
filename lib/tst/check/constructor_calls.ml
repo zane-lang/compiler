@@ -50,7 +50,7 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
   match args.N.Constructor_args.node with
   | N.Constructor_args.Positional [ a ] -> (
       let actual = actual_of env ctx a in
-      if Ty.contains_failure actual.aty then invalid span
+      if any_failed [ actual ] then invalid span
       else
         let s =
           {
@@ -66,7 +66,8 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
           }
         in
         match
-          report_resolution env ~veiled:(any_veiled [ actual ]) ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
+          report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ])
+            ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
             (resolve env [ s ] (positional [ actual ])) [ s ]
         with
         | None -> invalid span
@@ -91,6 +92,29 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
    order and are passed in the order the desugaring gives (§2.3), each as
    written, with no implicit constructor inserted (§2.7). *)
 
+(* The one way both forms of constructor call resolve: `Type{ f = x }` among
+   the field constructors in [cands], and `Type(x)` among the positional
+   constructors.
+   The two forms are separate overload sets (types.md §3.3), so each lists,
+   resolves and tests a bare literal against its own candidates only. [form]
+   names the set in an error, and [slots_for] places the call's arguments in a
+   candidate's parameters. *)
+let resolve_form env ?at span what ~form ~args cands actuals slots_for =
+  if any_failed actuals then None
+  else if cands = [] then begin
+    error env span (Printf.sprintf "%s has no %s constructor" what form);
+    None
+  end
+  else
+    match
+      report_resolution env ~veiled:(any_veiled actuals) ~slots_for
+        ~span ~what ~args (resolve env cands slots_for) cands
+    with
+    | None -> None
+    | Some o ->
+        Option.iter (fun at -> record_callee env at o.sig_) at;
+        Some o
+
 (* `Type{ a = x; b = y; }` against the field constructors: each entry fills
    the slot of the same name and is a coercion site; an entry left out must
    have a default (types.md §3.3). *)
@@ -100,9 +124,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
     List.map
       (fun (f : N.Field_arg.t) ->
         let name = f.N.Field_arg.name.N.Name.text in
-        if Hashtbl.mem seen name then
-          error env f.N.Field_arg.name.N.Name.span (Printf.sprintf "the field %s is given twice" (quote name))
-        else Hashtbl.add seen name ();
+        note_field env seen f.N.Field_arg.name;
         let v = expr env ctx f.N.Field_arg.value in
         (name, f, { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span; subject = false }))
       fs
@@ -120,57 +142,53 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
              List.find_map (fun (n, _, a) -> if String.equal n p.name then Some a else None) entries)
            s.params)
   in
-  let veiled = List.exists (fun (_, _, a) -> Ty.contains_error a.aty) entries in
-  if List.exists (fun (_, _, a) -> Ty.contains_failure a.aty) entries then invalid span
-  else if field_cands = [] then begin
-    error env span (Printf.sprintf "%s has no field constructor" what);
-    invalid span
-  end
-  else
-    let args =
-      "{" ^ String.concat "; " (List.map (fun (n, _, a) -> n ^ " = " ^ Ty.to_string a.aty) entries) ^ "}"
-    in
-    match report_resolution env ~veiled ~span ~what ~args (resolve env field_cands slots_for) field_cands with
-    | None -> invalid span
-    | Some o ->
-        Option.iter (fun at -> record_callee env at o.sig_) at;
-        (* A label names the field of the constructor the call resolved to when
-           that constructor declares its fields, and the struct's field
-           otherwise. *)
-        let declared =
-          match o.sig_.S.owner with
-          | S.Declared id -> (
-              match (Names.decl env.names id).kind with
-              | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields _; _ }; _ }; _ } -> Some id
-              | _ -> None
-              | exception Not_found -> None)
-          | S.Intrinsic _ -> None
-        in
-        (match (declared, definition env (Ty.subst o.subst o.sig_.ret)) with
-        | Some id, _ ->
-            List.iter (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Label (id, name))) entries
-        | None, Some (tid, Struct _) ->
-            List.iter
-              (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
-              entries
-        | _ -> ());
-        request env ~args:o.converted o.sig_ o.subst span;
-        let converted = List.combine o.sig_.params o.converted in
-        let fields =
-          List.filter_map
-            (fun (name, (f : N.Field_arg.t), _) ->
-              let rec find i = function
-                | [] -> None
-                | ((p : S.param), Some (T.Arg.Value v)) :: _ when String.equal p.name name ->
-                    Some { T.Field_value.name; slot = i; value = v; span = f.N.Field_arg.span }
-                | _ :: rest -> find (i + 1) rest
-              in
-              find 0 converted)
+  let args =
+    "{" ^ String.concat "; " (List.map (fun (n, _, a) -> n ^ " = " ^ Ty.to_string a.aty) entries) ^ "}"
+  in
+  match
+    resolve_form env ?at span what ~form:"field" ~args field_cands
+      (List.map (fun (_, _, a) -> a) entries)
+      slots_for
+  with
+  | None -> invalid span
+  | Some o ->
+      (* A label names the field of the constructor the call resolved to when
+         that constructor declares its fields, and the struct's field
+         otherwise. *)
+      let declared =
+        match o.sig_.S.owner with
+        | S.Declared id -> (
+            match (Names.decl env.names id).kind with
+            | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields _; _ }; _ }; _ } -> Some id
+            | _ -> None
+            | exception Not_found -> None)
+        | S.Intrinsic _ -> None
+      in
+      (match (declared, definition env (Ty.subst o.subst o.sig_.ret)) with
+      | Some id, _ ->
+          List.iter (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Label (id, name))) entries
+      | None, Some (tid, Struct _) ->
+          List.iter
+            (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
             entries
-        in
-        mk
-          (T.Expr.Construct_fields { ctor = verb_ref o.sig_ o.subst; fields; handler = None })
-          (Ty.subst o.subst o.sig_.ret) span
+      | _ -> ());
+      request env ~args:o.converted o.sig_ o.subst span;
+      let converted = List.combine o.sig_.params o.converted in
+      let fields =
+        List.filter_map
+          (fun (name, (f : N.Field_arg.t), _) ->
+            let rec find i = function
+              | [] -> None
+              | ((p : S.param), Some (T.Arg.Value v)) :: _ when String.equal p.name name ->
+                  Some { T.Field_value.name; slot = i; value = v; span = f.N.Field_arg.span }
+              | _ :: rest -> find (i + 1) rest
+            in
+            find 0 converted)
+          entries
+      in
+      mk
+        (T.Expr.Construct_fields { ctor = verb_ref o.sig_ o.subst; fields; handler = None })
+        (Ty.subst o.subst o.sig_.ret) span
 
 (* A type name that fixes every argument of its type, such as an alias of
    `Pick<Int>`, builds that type: a generic constructor that infers other
@@ -190,46 +208,40 @@ let names_what_it_builds env span built open_ (made : T.Expr.t) =
 (* `Type(x, y)` against the positional constructors among [cands]. *)
 let positional_constructor_call env ctx ?at span what cands ps =
   let actuals = List.map (actual_of env ctx) ps in
-  if any_failed actuals then invalid span
-  else
-    let positional_cands = List.filter is_positional_constructor cands in
-    (* `ArrayRef.fill`'s last parameter, `index`, is the checker's, so it is
-       resolved without it (Supplied.fill_index). *)
-    let written (s : S.t) =
-      if Intrinsics.is_fill s then
-        { s with S.params = List.filteri (fun i _ -> i < List.length s.S.params - 1) s.S.params }
-      else s
-    in
-    match
-      report_resolution env ~veiled:(any_veiled actuals)
-        ~literal:(literal_drives_inference cands actuals)
-        ~span ~what ~args:(describe_args actuals)
-        (resolve env (List.map written positional_cands) (positional actuals))
-        cands
-    with
-    | None -> invalid span
-    | Some o ->
-        let o =
-          if Intrinsics.is_fill o.sig_ then
-            let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) positional_cands in
-            let make = List.nth o.sig_.S.params (List.length o.sig_.S.params - 1) in
-            let index =
-              match Ty.subst o.subst make.S.ty with Ty.Verb { Ty.params = [ i ]; _ } -> i | _ -> Ty.Error
-            in
-            { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value (fill_index env span index)) ] }
-          else o
-        in
-        Option.iter (fun at -> record_callee env at o.sig_) at;
-        request env ~args:o.converted o.sig_ o.subst span;
-        let ret = Ty.subst o.subst o.sig_.ret in
-        mk
-          (T.Expr.Construct
-             {
-               ctor = verb_ref o.sig_ o.subst;
-               args = List.filter_map Fun.id o.converted;
-               handler = None;
-             })
-          ret span
+  (* `ArrayRef.fill`'s last parameter, `index`, is the checker's, so it is
+     resolved without it (Supplied.fill_index). *)
+  let written (s : S.t) =
+    if Intrinsics.is_fill s then
+      { s with S.params = List.filteri (fun i _ -> i < List.length s.S.params - 1) s.S.params }
+    else s
+  in
+  let positional_cands = List.filter is_positional_constructor cands in
+  match
+    resolve_form env ?at span what ~form:"positional" ~args:(describe_args actuals)
+      (List.map written positional_cands) actuals (positional actuals)
+  with
+  | None -> invalid span
+  | Some o ->
+      let o =
+        if Intrinsics.is_fill o.sig_ then
+          let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) positional_cands in
+          let make = List.nth o.sig_.S.params (List.length o.sig_.S.params - 1) in
+          let index =
+            match Ty.subst o.subst make.S.ty with Ty.Verb { Ty.params = [ i ]; _ } -> i | _ -> Ty.Error
+          in
+          { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value (fill_index env span index)) ] }
+        else o
+      in
+      request env ~args:o.converted o.sig_ o.subst span;
+      let ret = Ty.subst o.subst o.sig_.ret in
+      mk
+        (T.Expr.Construct
+           {
+             ctor = verb_ref o.sig_ o.subst;
+             args = List.filter_map Fun.id o.converted;
+             handler = None;
+           })
+        ret span
 
 let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constructor_args.t) handle =
   let sc = type_scope ctx in
