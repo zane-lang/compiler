@@ -134,6 +134,47 @@ let stored_elements env (s : S.t) subst (slots : actual option list) =
   in
   match (problem, at) with Some m, Some at -> [ (at, m) ] | _ -> []
 
+(* An array literal whose elements the implicit phase may convert still
+   fixes its length exactly, so a parameter `n` that only the literal's
+   length binds is bound here: `Array([1, 2, 3, 10], Int)` binds `n = 4`
+   before the elements convert to `Int`. *)
+let literal_length ~open_ subst pattern actual =
+  match (pattern, actual) with
+  | Ty.Concept (Ty.Array_lit (_, n)), Ty.Concept (Ty.Array_lit (_, m)) -> (
+      match Ty.unify_number ~open_ subst n m with Some subst -> subst | None -> subst)
+  | _ -> subst
+
+(* An array literal converted element by element (types.md §4.2): each
+   element of [e] is a coercion site whose destination is [dst]'s element
+   type. A literal written in place has each element wrapped in the
+   conversion; a concept parameter that passes a literal on is wrapped
+   whole, and lowering wraps the elements of the literal it names. [None]
+   when no single implicit constructor converts the elements, or the lengths
+   differ. *)
+let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
+  match (a.aty, dst) with
+  | Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m))
+    when Ty.number_equal n m && Ty.strip_mode t = t && Ty.free_params t = [] -> (
+      match implicit_constructors env ~src:u ~dst:t with
+      | [ ((s, subst) as found) ] ->
+          let node =
+            match e.T.Expr.node with
+            | T.Expr.Array_lit items -> T.Expr.Array_lit (List.map (fun i -> coerce_value i found) items)
+            | _ -> T.Expr.Coerce_elements { ctor = verb_ref s subst; value = e }
+          in
+          Some (Some (T.Arg.Value (mk node dst e.T.Expr.span)))
+      | [] -> None
+      | several ->
+          site_errors :=
+            ( a.aspan,
+              Printf.sprintf "more than one implicit constructor converts each element %s to %s: %s"
+                (quote (Ty.to_string u))
+                (quote (Ty.to_string t))
+                (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
+            :: !site_errors;
+          Some (Some a.arg))
+  | _ -> None
+
 let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome option =
   if List.length slots <> List.length s.params then None
   else if phase = Direct && s.generics <> [] then None
@@ -166,7 +207,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
               in
               match Ty.unify ~open_ subst pattern (Ty.held_as ~dst:p.ty ~src:a.aty) with
               | Some subst -> (Some subst, Some `Exact)
-              | None -> (Some subst, Some `Convert)))
+              | None -> (Some (literal_length ~open_ subst pattern a.aty), Some `Convert)))
     in
     (* An argument the implicit phase converts, through the single implicit
        constructor that takes the argument to its parameter's type. *)
@@ -176,7 +217,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
       | Some e when (not a.subject) && Ty.free_params dst = [] -> (
           match implicit_constructors env ~src:a.aty ~dst with
           | [ found ] -> Some (Some (T.Arg.Value (coerce_value e found)))
-          | [] -> None
+          | [] -> convert_elements env site_errors a e dst
           | several ->
               site_errors :=
                 ( a.aspan,
@@ -187,6 +228,10 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
                        (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
                 :: !site_errors;
               Some (Some a.arg))
+      (* A literal's length may still be a parameter of the verb being
+         checked, when its body is checked once for every instance; its
+         element type is what the conversion needs fixed. *)
+      | Some e when not a.subject -> convert_elements env site_errors a e dst
       | _ -> None
     in
     let subst, marks =
@@ -259,43 +304,82 @@ let positional actuals (s : S.t) =
   | S.Constructor { fields = true; _ } -> None
   | _ -> Some (List.map Option.some actuals)
 
-(* Whether parameter [p] could take its type only by inferring a type
-   parameter from the bare literal [a]: [p] is a bare type parameter, or [p]
-   is `@concepts$Array<T, n>` and [a] is an array literal of bare literals. A
-   literal at any other generic parameter, such as `Keeper<T>`, gets no hint:
-   wrapping the literal, or each element of an array literal, as the hint
-   advises, still gives no `Keeper`. *)
-let infers_from_literal (p : S.param) a =
+(* What a generic candidate's parameter [p] would have to infer a type
+   parameter from, when argument [a] fixes no type (generics.md §5.4):
+   [`Literal] when [p] is a bare type parameter and [a] a bare literal, and
+   [`Elements] when [a] is an array literal whose elements fix no type and [p]
+   is a bare type parameter or `@concepts$Array<T, n>`. A literal at any other
+   generic parameter, such as `Keeper<T>`, gets no hint: wrapping the
+   literal, or each element of an array literal, as the hint advises, still
+   gives no `Keeper`. *)
+let inferred_from_literal (p : S.param) a =
   let is_param t = match Ty.strip_mode t with Ty.Param _ -> true | _ -> false in
-  let literal_array =
-    match a.aty with Ty.Concept (Ty.Array_lit (e, _)) -> Ty.is_bare_literal e | _ -> false
+  let elements =
+    match a.aty with Ty.Concept (Ty.Array_lit _) when Ty.fixes_no_type a.aty -> Some `Elements | _ -> None
   in
   match Ty.strip_mode p.ty with
-  | Ty.Param _ -> Ty.is_bare_literal a.aty || literal_array
-  | Ty.Concept (Ty.Array_lit (e, _)) -> is_param e && literal_array
-  | _ -> false
+  | Ty.Param _ -> if Ty.is_bare_literal a.aty then Some `Literal else elements
+  | Ty.Concept (Ty.Array_lit (e, _)) when is_param e -> elements
+  | _ -> None
 
-(* Tests whether a bare literal sits where some generic candidate would have to
+(* Whether an argument other than [p]'s fixes the element parameter [e]: a
+   `T Type` argument for it, or an argument that fixes a type for a
+   parameter whose type mentions [e]. The elements then failed to convert,
+   not to infer. *)
+let fixed_elsewhere pairs (p : S.param) (e : Ty.param) =
+  let fixes ((q : S.param), slot) =
+    q != p
+    &&
+    match (q.binds, slot) with
+    | Some b, Some _ -> b.Ty.id = e.Ty.id
+    | None, Some a ->
+        (not (Ty.fixes_no_type a.aty))
+        && List.exists (fun (f : Ty.param) -> f.Ty.id = e.Ty.id) (Ty.free_params q.ty)
+    | _, None -> false
+  in
+  List.exists fixes pairs
+
+(* The type parameter that parameter [p] would infer from a literal: [p]'s
+   own type when it is a bare type parameter, or the element type of an
+   `@concepts$Array<T, n>`. *)
+let inferred_param (p : S.param) =
+  let param t = match Ty.strip_mode t with Ty.Param e -> Some e | _ -> None in
+  match Ty.strip_mode p.ty with
+  | Ty.Param e -> Some e
+  | Ty.Concept (Ty.Array_lit (e, _)) -> param e
+  | _ -> None
+
+(* The hint for one parameter and its argument, given every parameter of the
+   candidate and its argument in [pairs]. No hint blames inference for a
+   type parameter that another argument already fixes. *)
+let slot_hint pairs ((p : S.param), slot) =
+  match slot with
+  | Some a when p.binds = None -> (
+      match (inferred_from_literal p a, inferred_param p) with
+      | Some _, Some e when fixed_elsewhere pairs p e -> None
+      | r, _ -> r)
+  | _ -> None
+
+(* Whether a bare literal sits where some generic candidate would have to
    infer a parameter from it -- the only mistake generics.md §5.4's hint is
-   for. [slots_for] places a call's arguments in a candidate's parameters, as
-   [resolve] does, so a positional argument and a field-constructor entry are
-   tested alike, and a candidate the call's form cannot reach is not tested. A
-   literal that fills an explicit `n @concepts$Int` is not such a literal, and
-   for a call with the wrong number of arguments the message names that
-   problem instead. *)
-let literal_drives_inference (cands : S.t list) (slots_for : S.t -> actual option list option) =
-  List.exists
-    (fun (s : S.t) ->
-      s.generics <> []
-      &&
+   for -- and whether that literal stands alone or as an array literal's
+   elements. [slots_for] places a call's arguments in a candidate's
+   parameters, as [resolve] does, so a positional argument and a
+   field-constructor entry are tested alike, and a candidate the call's form
+   cannot reach is not tested. A literal that fills an explicit
+   `n @concepts$Int` is not such a literal, and for a call with the wrong
+   number of arguments the message names that problem instead. *)
+let literal_hint (cands : S.t list) (slots_for : S.t -> actual option list option) =
+  let hint (s : S.t) =
+    if s.generics = [] then None
+    else
       match slots_for s with
       | Some slots when List.length s.params = List.length slots ->
-          List.exists2
-            (fun (p : S.param) slot ->
-              match slot with Some a -> p.binds = None && infers_from_literal p a | None -> false)
-            s.params slots
-      | _ -> false)
-    cands
+          let pairs = List.combine s.params slots in
+          List.find_map (slot_hint pairs) pairs
+      | _ -> None
+  in
+  List.find_map hint cands
 
 let describe_args actuals =
   "(" ^ String.concat ", " (List.map (fun a -> Ty.to_string a.aty) actuals) ^ ")"
@@ -308,17 +392,37 @@ let list_candidates cands =
 (* The implicit constructors that the chosen candidate inserted,
    instantiated now that the candidate is chosen. *)
 let request_coercions env (o : outcome) =
-  List.iter
-    (function
-      | Some
-          (T.Arg.Value
-             { T.Expr.node = T.Expr.Coerce { ctor = { T.Verb_ref.owner = S.Declared id; instance; _ }; _ }; span; _ })
-        when instance <> [] -> (
-          match Verbs.signature env.verbs id with
-          | Some s -> request env s (List.map (fun ((p : Ty.param), a) -> (p.id, a)) instance) span
-          | None -> ())
-      | _ -> ())
-    o.converted
+  let rec requested (e : T.Expr.t) =
+    match e.T.Expr.node with
+    | T.Expr.Coerce { ctor = { T.Verb_ref.owner = S.Declared id; instance; _ }; _ }
+    | T.Expr.Coerce_elements { ctor = { T.Verb_ref.owner = S.Declared id; instance; _ }; _ }
+      when instance <> [] -> (
+        match Verbs.signature env.verbs id with
+        | Some s -> request env s (List.map (fun ((p : Ty.param), a) -> (p.id, a)) instance) e.T.Expr.span
+        | None -> ())
+    (* A literal whose elements were each converted. *)
+    | T.Expr.Array_lit items -> List.iter requested items
+    | _ -> ()
+  in
+  List.iter (function Some (T.Arg.Value e) -> requested e | _ -> ()) o.converted
+
+(* Whether some candidate takes the element type of an
+   `@concepts$Array<T, n>` parameter as an explicit `T Type` argument, so a
+   call can pass an array literal's element type instead of wrapping each
+   element (types.md §4.2). *)
+let takes_type (cands : S.t list) =
+  let takes (s : S.t) =
+    let elements = List.filter_map (fun (p : S.param) -> match Ty.strip_mode p.ty with
+      | Ty.Concept (Ty.Array_lit _) -> inferred_param p
+      | _ -> None) s.params in
+    let binds_element (q : S.param) =
+      match q.binds with
+      | Some ({ Ty.kind = Ty.Type_kind; _ } as b) -> List.exists (fun (e : Ty.param) -> e.Ty.id = b.Ty.id) elements
+      | _ -> false
+    in
+    List.exists binds_element s.params
+  in
+  List.exists takes cands
 
 (* [slots_for] places the call's arguments in a candidate's parameters, as
    [resolve] does, so every form of call tests a bare literal the same way.
@@ -346,10 +450,16 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
          offered where only inference could have placed it (generics.md
          §5.4). *)
       let hint =
-        if literal_drives_inference cands slots_for then
-          "; a bare literal fixes no type, so it cannot drive inference: wrap it in \
-           the type it is meant to be, as `Int(4)`"
-        else ""
+        match literal_hint cands slots_for with
+        | Some `Literal ->
+            "; a bare literal fixes no type, so it cannot drive inference: wrap it in \
+             the type it is meant to be, as `Int(4)`"
+        | Some `Elements ->
+            "; an array literal of bare literals fixes no element type, so it cannot \
+             drive inference: wrap each element in the type it is meant to be, as \
+             `[Int(1), Int(2)]`"
+            ^ if takes_type cands then ", or pass the element type, as `Array([1, 2], Int)`" else ""
+        | None -> ""
       in
       error env span
         (Printf.sprintf "no %s accepts %s; the %s %s%s" what args

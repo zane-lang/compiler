@@ -1,0 +1,122 @@
+/// An array literal of bare literals passed where the element type is fixed
+/// (types.md §4.2): each element converts through the implicit constructor
+/// from its literal, in place, through a verb that passes the literal on, and
+/// where a `T Type` argument of the same call fixes the element type, before
+/// or after the literal. A parameter whose elements are literals has no
+/// storage, so the literal is passed on as written, to a spawned call too,
+/// with a value interpolated into a string element read where the literal
+/// is written. Each check prints `yes` when it holds and `no` when it does
+/// not; the string elements print their own line.
+package literalElements;
+
+alias Int = @primitives$I64;
+alias Float = @primitives$F64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>;
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, { @program$console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	return Unit();
+}
+
+/// A number its integer literals convert to, keeping their value.
+type Num = struct { value Int; }
+
+implicit Num(value @concepts$Int) => init{ value = Int(value); }
+
+/// A fraction its float literals convert to.
+type Frac = struct { value Float; }
+
+implicit Frac(value @concepts$Float) => init{ value = Float(value); }
+
+Int weigh(values @concepts$Array<Num, 3>) {
+	nums Array<Num, 3> = @primitives$Array(values);
+	return @operators$add(@operators$multiply(nums[Int(1)].value, Int(100)), nums[Int(3)].value);
+}
+
+Float last(values @concepts$Array<Frac, 2>) {
+	fracs Array<Frac, 2> = @primitives$Array(values);
+	return fracs[Int(2)].value;
+}
+
+/// A body that builds an array of its literal's length and reads it at a
+/// position: the subscript's instance is the call's, at its own `n`, and
+/// the body's check for every `n` makes no instance of it.
+Int first(values @concepts$Array<Num, n @concepts$Int>) {
+	nums Array<Num, n> = @primitives$Array(values);
+	return @operators$add(nums[Int(1)].value, Int(n));
+}
+Int firstOf(values @concepts$Array<@concepts$Int, n @concepts$Int>) => first(values);
+
+/// The literal passed on, once and twice.
+Int pass(values @concepts$Array<@concepts$Int, 3>) => weigh(values);
+Int twice(values @concepts$Array<@concepts$Int, 3>) => pass(values);
+
+/// How many elements, with the element type passed after the literal or
+/// before it.
+Int counted(values @concepts$Array<T, n @concepts$Int>, T Type) => Int(n);
+Int countedFirst(T Type, values @concepts$Array<T, n @concepts$Int>) => Int(n);
+Int length(values @concepts$Array<@concepts$Int, n @concepts$Int>) => counted(values, Num);
+
+/// A word its string literals convert to, escapes read.
+type Word = struct { value String; }
+
+implicit Word(text @concepts$String) => init{ value = String.escaped(text); }
+
+String firstWord(values @concepts$Array<Word, 2>) {
+	words Array<Word, 2> = @primitives$Array(values);
+	return words[Int(1)].value;
+}
+
+/// String literals passed on: a value interpolated into one is read where
+/// the array literal is written, also for a spawned call.
+String relay(values @concepts$Array<@concepts$String, 2>) => firstWord(values);
+
+/// A table its map literals convert to, keeping the first value. Map
+/// literals passed on as elements: each key and value is read where the
+/// array literal is written, also for a spawned call.
+type Table = struct { first Int; }
+
+Int firstValue(values @concepts$Map<Int, Int>) {
+	items @primitives$List<Int> = @primitives$List.values(values);
+	return items[Int(1)];
+}
+
+implicit Table(values @concepts$Map<Int, Int>) => init{ first = firstValue(values); }
+
+Int firstTable(tables @concepts$Array<Table, 1>) {
+	read Array<Table, 1> = @primitives$Array(tables);
+	return read[Int(1)].first;
+}
+Int relayTables(tables @concepts$Array<@concepts$Map<Int, Int>, 1>) => firstTable(tables);
+
+Unit main() {
+	check(@operators$equal(weigh([7, 8, 9]), Int(709)));
+	check(@operators$equal(pass([1, 0, 5]), Int(105)));
+	check(@operators$equal(twice([2, 4, 6]), Int(206)));
+	check(@operators$equal(last([1.5, 2.5]), Float(2.5)));
+	check(@operators$equal(counted([1, 2, 3, 10], Num), Int(4)));
+	check(@operators$equal(countedFirst(Num, [1, 2]), Int(2)));
+	check(@operators$equal(length([5, 6, 7, 8, 9]), Int(5)));
+	check(@operators$equal(first([40, 1, 1]), Int(43)));
+	check(@operators$equal(firstOf([7, 0]), Int(9)));
+	spawned Int = spawn pass([3, 1, 4]);
+	check(@operators$equal(spawned, Int(304)));
+	who String("element");
+	@program$console!print(relay(["interpolated \%who\n", "unused"]));
+	spawnedWord String = spawn relay(["spawned \%who\n", "unused"]);
+	@program$console!print(spawnedWord);
+	five Int(5);
+	seven Int(7);
+	check(@operators$equal(relayTables([{ Int(1), five; }]), Int(5)));
+	spawnedFive Int = spawn relayTables([{ Int(1), five; }]);
+	spawnedSeven Int = spawn relayTables([{ Int(2), seven; }]);
+	check(@operators$equal(spawnedFive, Int(5)));
+	check(@operators$equal(spawnedSeven, Int(7)));
+	return Unit();
+}

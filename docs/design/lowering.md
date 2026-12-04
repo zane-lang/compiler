@@ -118,7 +118,11 @@ wraps a variant `Countdown` boxes the payload that leads back to
 distinct type: a cycle back to the distinct type runs through a member of
 the underlying type, and that member is boxed. A concept literal (`Integer_lit`, `Text_lit`) is
 already gone, because the TST put an implicit constructor around every one
-([`semantics.md`](semantics.md) D9); lowering turns `@primitives$I64(3)` into the constant `i64 3`.
+([`semantics.md`](semantics.md) D9). Where a concept parameter passes an
+array literal on to a parameter whose element type is fixed, the TST puts a
+`Coerce_elements` around the whole literal, and `Literals.literal_of` turns
+it into an implicit constructor around each element. Lowering turns
+`@primitives$I64(3)` into the constant `i64 3`.
 
 Which members are boxed is lowering's decision too, and only members on a
 cycle of owning edges are
@@ -267,7 +271,11 @@ perf program).
 
 The same holds for a verb with any other concept parameter, such as an
 `implicit Int(value @concepts$Int)`: a literal has no storage, so the verb is
-expanded and the literal is embedded where the body uses the parameter. In an
+expanded and the literal is embedded where the body uses the parameter. An
+array literal whose elements are themselves literals, given to a parameter
+such as `values @concepts$Array<@concepts$Int, n>`, is passed on the same
+way (`Build.stored_elements`): its elements have no storage until a call
+converts them to a fixed element type. In an
 expanded body the subject names the caller's own place, so a `mut` method
 such as `to` advances the caller's counter; every other argument is stored in
 a new slot first, in the order it was written. A `return` in the body itself
@@ -2090,7 +2098,11 @@ test passing.
   gets one per set of literals it is spawned with, `zane.expanded.N`, with
   each literal bound where the body reads it. An array literal's elements
   are values, made where the spawn is written, so that parameter becomes
-  one the function takes, of the array's type. A block argument would
+  one the function takes, of the array's type. A literal whose elements are
+  literals has no storage and is bound where the body reads it. Each value
+  interpolated into a string element, and each key and value of a map
+  element, becomes a parameter the function takes, as for a lone string or
+  map literal. A block argument would
   capture the spawning frame, and the spec forbids spawning one
   ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7fa876f/spec/concurrency.md)
   §3.1). A call to an intrinsic runs through `zane.intrinsic.N`, which

@@ -275,7 +275,7 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Flip { impl; value; handler } ->
       pass env w (param_types env impl) [ T.Arg.Value value ];
       opt_handler env w e.T.Expr.ty handler
-  | T.Expr.Coerce { ctor; value } -> pass env w (param_types env ctor) [ T.Arg.Value value ]
+  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value } -> pass env w (param_types env ctor) [ T.Arg.Value value ]
   | T.Expr.Lambda l -> lambda env w e l
 
 (* Arguments, each checked against the parameter it binds. *)

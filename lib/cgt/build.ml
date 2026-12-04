@@ -102,6 +102,17 @@ let array_type t n =
 
 let is_array_lit (e : T.Expr.t) = match e.T.Expr.node with T.Expr.Array_lit _ -> true | _ -> false
 
+(* Whether an array literal's elements have storage. Elements that are
+   themselves literals, as in a `@concepts$Array<@concepts$Int, n>`
+   parameter, have none: the literal is passed on as written, as a lone
+   `@concepts$Int` is, and becomes storage only once its elements are
+   converted to a fixed element type. *)
+let stored_elements t = match t with Tty.Concept _ -> false | _ -> true
+
+(* Whether [t] is an array literal whose elements are literals, and so have
+   no storage. *)
+let literal_elements t = match t with Tty.Concept (Tty.Array_lit (e, _)) -> not (stored_elements e) | _ -> false
+
 (* A value of type [t] leaving the arenas an exit drains: an owner, or a
    value that owns a block, first takes its blocks out of those arenas. *)
 let escape st span t exit (value : Expr.t) =

@@ -400,6 +400,16 @@ let is_bare_literal = function
   | Concept (Integer_lit | Decimal_lit | Text_lit) -> true
   | _ -> false
 
+(* Whether a value of type [t] fixes no type for a parameter to take
+   (generics.md §5.4): a bare literal; an array literal whose elements fix
+   none, such as `[1, 2]`; and a literal whose element type only a named `&T`
+   determines. *)
+let rec fixes_no_type = function
+  | t when is_bare_literal t -> true
+  | Concept (Mixed_lit _) -> true
+  | Concept (Array_lit (e, _)) -> fixes_no_type e
+  | _ -> false
+
 (* Match [pattern], which mentions the parameters in [open_], against
    [actual], extending [s]. [None] when they cannot be made equal. *)
 let rec unify ~open_ (s : subst) pattern actual : subst option =
@@ -415,11 +425,7 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
       | Some (Type bound) -> if equal bound actual then Some s else None
       | Some (Number _) -> None
       | None -> (
-          match actual with
-          (* Neither of these fixes a type: a literal's concept type, and a
-             literal whose element type only a named `&T` determines. *)
-          | Concept (Mixed_lit _) -> None
-          | _ -> if is_bare_literal actual then None else Some ((p.id, Type actual) :: s)))
+          if fixes_no_type actual then None else Some ((p.id, Type actual) :: s)))
   | _, (Error | Veiled _) -> Some s
   (* `^T` over a type parameter takes an owner when it is filled with a
      reference type and borrows a value otherwise (memory.md §2.9), so a

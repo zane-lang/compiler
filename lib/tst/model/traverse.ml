@@ -38,7 +38,8 @@ let parts (e : T.Expr.t) =
   | T.Expr.Map_read { target = v; _ }
   | T.Expr.Spawn v
   | T.Expr.Comptime v
-  | T.Expr.Coerce { value = v; _ } ->
+  | T.Expr.Coerce { value = v; _ }
+  | T.Expr.Coerce_elements { value = v; _ } ->
       [ Same v ]
   | T.Expr.Case_read { target; handler = h; _ } -> Same target :: handler (Some h)
   | T.Expr.Subscript { target; args = a; _ } -> same (target :: a)

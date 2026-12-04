@@ -134,6 +134,9 @@ let rec expr d (e : Expr.t) =
   | Expr.Coerce { ctor; value } ->
       at ("Coerce " ^ ctor.Verb_ref.name);
       expr d value
+  | Expr.Coerce_elements { ctor; value } ->
+      at ("Coerce_elements " ^ ctor.Verb_ref.name);
+      expr d value
   | Expr.Lambda l ->
       at "Lambda";
       each d (local "param") l.Lambda.params;
