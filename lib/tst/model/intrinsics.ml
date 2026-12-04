@@ -65,6 +65,11 @@ let types =
        `findAny` and `findPair`. A value type whose handle owns the block
        the runtime lays the set out in, as a `List`'s owns its elements. *)
     t "primitives" "ByteSet";
+    (* A hash index (generics.md §8.7): a table of positions into a list of
+       keys, which finds a key's position without reading every key. A
+       value type whose handle owns the block of its slots, as a `List`'s
+       owns its elements. *)
+    t "primitives" "HashIndex";
     t ~reference:true "runtime" "Console";
     t ~reference:true "runtime" "Runtime";
   ]
@@ -239,6 +244,8 @@ let constructors =
          it. *)
       ctor ~member:"escaped" "String" [ param "text" (Ty.Concept Ty.Text_lit) ] (prim "String");
       ctor "Unit" [] (prim "Unit");
+      (* An empty hash index, which owns no block until a key is added. *)
+      ctor "HashIndex" [] (prim "HashIndex");
       ctor ~generics:[ element; length ] "Array"
         [ param "values" (elements element length) ]
         (fixed "Array" element length);
@@ -475,6 +482,29 @@ let methods =
        meth ~generics:[ hashed ] "primitives" "hashRange"
          [ param "this" hashes; param "start" (prim "I64"); param "count" (prim "I64") ]
          (prim "I64");
+     ])
+  (* A hash index's methods (generics.md §8.7), each over the list of keys
+     the index holds the positions of. The key type is checked in lowering:
+     an integer, a byte, a truth value or a string, or a wrapper of one. *)
+  @ (let keyed () =
+       let k = Ty.fresh_param ~name:"K" ~kind:Ty.Type_kind in
+       (k, prim "List" ~args:[ Ty.Type (Ty.Param k) ])
+     in
+     let found, found_keys = keyed () and added, added_keys = keyed () and removed, removed_keys = keyed () in
+     [
+       (* The position of `key` in `keys`, counted from 1, or 0. *)
+       meth ~generics:[ found ] "primitives" "find"
+         [ param "this" (prim "HashIndex"); param "keys" found_keys; param "key" (Ty.Param found) ]
+         (prim "I64");
+       (* `keys`'s last element recorded at its position. *)
+       meth ~generics:[ added ] ~is_mut:true "primitives" "insertLast"
+         [ param "this" (prim "HashIndex"); param "keys" added_keys ]
+         (prim "Unit");
+       (* The key at `position` forgotten, and the last key recorded at
+          `position` in its place, as `swapRemove` is about to move it. *)
+       meth ~generics:[ removed ] ~is_mut:true "primitives" "removeAt"
+         [ param "this" (prim "HashIndex"); param "keys" removed_keys; param "position" (prim "I64") ]
+         (prim "Unit");
      ])
   (* A list's own methods, the same on `List` and `ListRef`, one overload
      per subject. *)

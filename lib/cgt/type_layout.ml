@@ -55,6 +55,9 @@ let element = function
   (* A byte set is laid out as a list of bytes, which the runtime fills
      (types.md §2.12). *)
   | Tty.Intrinsic { namespace = "primitives"; name = "ByteSet"; args = [] } -> Some (Tst.Intrinsics.prim "U8")
+  (* A hash index is laid out as a list of `I64` slots, which the runtime
+     fills (generics.md §8.7). *)
+  | Tty.Intrinsic { namespace = "primitives"; name = "HashIndex"; args = [] } -> Some (Tst.Intrinsics.prim "I64")
   | _ -> None
 
 let is_list t = Option.is_some (element t)

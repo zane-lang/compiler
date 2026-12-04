@@ -4499,6 +4499,128 @@
   (diff golden/frames.out frames.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/hashIndex))
+ (targets hashIndex.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build hashIndex.exe --package fixtures/hashIndex)))
+
+(rule
+ (deps (source_tree fixtures/hashIndex))
+ (targets hashIndex.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build hashIndex.optimized.exe --optimize --package fixtures/hashIndex)))
+
+(rule
+ (deps (source_tree fixtures/hashIndex))
+ (targets hashIndex.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build hashIndex.tiered.exe --tiered --package fixtures/hashIndex)))
+
+(rule
+ (deps (source_tree fixtures/hashIndex))
+ (targets hashIndex.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up hashIndex.tier1 --package fixtures/hashIndex)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    hashIndex.checked.out.actual
+    (run ./hashIndex.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/hashIndex.out hashIndex.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    hashIndex.unchecked.out.actual
+    (run ./hashIndex.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/hashIndex.out hashIndex.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    hashIndex.optimized.checked.out.actual
+    (run ./hashIndex.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/hashIndex.out hashIndex.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    hashIndex.optimized.unchecked.out.actual
+    (run ./hashIndex.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/hashIndex.out hashIndex.optimized.unchecked.out.actual)))
+
+(rule
+ (deps hashIndex.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./hashIndex.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    hashIndex.tiered.checked.out.actual
+    (run ./hashIndex.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/hashIndex.out hashIndex.tiered.checked.out.actual)))
+
+(rule
+ (deps hashIndex.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./hashIndex.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    hashIndex.tiered.unchecked.out.actual
+    (run ./hashIndex.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/hashIndex.out hashIndex.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/headers))
  (targets headers.exe)
  (action
@@ -12297,6 +12419,20 @@
  (alias runtest)
  (action
   (diff golden/reject.hugeArray.err reject.hugeArray.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/indexFloats))
+ (action
+  (with-stderr-to
+   reject.indexFloats.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/reject/indexFloats)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.indexFloats.err reject.indexFloats.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/literalRange))

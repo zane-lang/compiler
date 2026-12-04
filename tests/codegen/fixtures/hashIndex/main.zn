@@ -1,0 +1,144 @@
+/// A hash index finds the position of a key in the list of keys it is kept
+/// for: integer keys, string keys and keys of a struct wrapping an integer,
+/// each added after a push and removed before a `swapRemove`. Enough keys
+/// are added to make the index anew several times, and a copy of an index
+/// is held to its own keys. Each check prints `yes` when it holds and `no`
+/// when it does not.
+package hashIndex;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+
+type Id = struct {
+	value I64;
+}
+Id(value I64) => init{ value; }
+
+Unit to(this I64, end I64, body @concepts$Block) mut {
+	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), I64(1)), {
+		@controlflow$branch(true, body);
+		this = @operators$add(this, I64(1));
+	});
+	return Unit();
+}
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Bool same(a I64, b I64) => @operators$equal(a, b);
+
+/// Keys and the index kept for them, as one value.
+type Table = struct {
+	keys @primitives$List<I64>;
+	index @primitives$HashIndex;
+}
+Table() => init{
+	keys = @primitives$List(I64);
+	index = @primitives$HashIndex();
+}
+
+/// `key` pushed and added to the index.
+Unit add(this Table, key I64) mut {
+	this.keys!push(key);
+	this.index!insertLast(this.keys);
+	return Unit();
+}
+
+/// The key at `position` removed, the last key moving into its place.
+I64 take(this Table, position I64) mut {
+	this.index!removeAt(this.keys, position);
+	return this.keys!swapRemove(position);
+}
+
+/// The square of each of 1 to `count` added.
+Unit squares(this Table, count I64) mut {
+	i I64(1);
+	i!to(count) {
+		this!add(@operators$multiply(i, i));
+	}
+	return Unit();
+}
+
+/// Whether every key from position `from` to `to` is found at its position.
+Bool allFound(index @primitives$HashIndex, keys @primitives$List<I64>, from I64, to I64) {
+	ok Bool = true;
+	i I64 = from;
+	i!to(to) {
+		ok = @operators$conjoin(ok, same(index:find(keys, keys[i]), i));
+	}
+	return ok;
+}
+
+Unit main() {
+	t Table = Table();
+	check(same(t.index:find(t.keys, I64(4)), I64(0)));
+	t!squares(I64(1000));
+	check(allFound(t.index, t.keys, I64(1), I64(1000)));
+	check(same(t.index:find(t.keys, I64(49)), I64(7)));
+	check(same(t.index:find(t.keys, I64(50)), I64(0)));
+
+	// The key at 7 removed: the last key, 1000000, moves to 7.
+	check(same(t!take(I64(7)), I64(49)));
+	check(same(t.index:find(t.keys, I64(49)), I64(0)));
+	check(same(t.index:find(t.keys, I64(1000000)), I64(7)));
+	check(allFound(t.index, t.keys, I64(1), I64(999)));
+
+	// The last key removed moves nothing.
+	last I64 = t!take(I64(999));
+	check(same(t.index:find(t.keys, last), I64(0)));
+	check(allFound(t.index, t.keys, I64(1), I64(998)));
+
+	// Half the keys removed, from the front, each time the last moving in.
+	n I64(1);
+	n!to(I64(499)) {
+		removed I64 = t!take(I64(1));
+	}
+	check(same(t.keys:size(), I64(499)));
+	check(allFound(t.index, t.keys, I64(1), I64(499)));
+
+	// A copy is an index of its own.
+	copied Table = t;
+	t!add(@operators$negate(I64(5)));
+	check(same(t.index:find(t.keys, @operators$negate(I64(5))), I64(500)));
+	check(same(copied.index:find(copied.keys, @operators$negate(I64(5))), I64(0)));
+	check(allFound(copied.index, copied.keys, I64(1), I64(499)));
+
+	// String keys, compared by their bytes.
+	words @primitives$List<String> = @primitives$List(String);
+	wordIndex @primitives$HashIndex = @primitives$HashIndex();
+	w I64(1);
+	w!to(I64(300)) {
+		words!push(String(@operators$multiply(w, I64(7))));
+		wordIndex!insertLast(words);
+	}
+	check(same(wordIndex:find(words, String("21")), I64(3)));
+	check(same(wordIndex:find(words, String("2100")), I64(300)));
+	check(same(wordIndex:find(words, String("22")), I64(0)));
+	check(same(wordIndex:find(words, String("")), I64(0)));
+	wordIndex!removeAt(words, I64(3));
+	dropped String = words!swapRemove(I64(3));
+	check(same(wordIndex:find(words, String("21")), I64(0)));
+	check(same(wordIndex:find(words, String("2100")), I64(3)));
+
+	// Keys of a struct wrapping an integer.
+	ids @primitives$List<Id> = @primitives$List(Id);
+	idIndex @primitives$HashIndex = @primitives$HashIndex();
+	ids!push(Id(I64(10)));
+	idIndex!insertLast(ids);
+	ids!push(Id(I64(20)));
+	idIndex!insertLast(ids);
+	check(same(idIndex:find(ids, Id(I64(20))), I64(2)));
+	check(same(idIndex:find(ids, Id(I64(30))), I64(0)));
+	return Unit();
+}

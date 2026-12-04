@@ -1,0 +1,15 @@
+/// A hash index compares its keys by their bytes, and a float's zeros
+/// differ in theirs, so lowering takes no float keys.
+package indexFloats;
+
+alias F64 = @primitives$F64;
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+
+Unit main() {
+	keys @primitives$List<F64> = @primitives$List(F64);
+	keys!push(F64(2.5));
+	index @primitives$HashIndex = @primitives$HashIndex();
+	index!insertLast(keys);
+	return Unit();
+}

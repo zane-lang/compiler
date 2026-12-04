@@ -134,8 +134,8 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
           join (List.hd parts) (List.tl parts))
   | _ -> Diagnostic.bug ~span "lowering expected a string literal here"
 
-(* A storage primitive's constructor: `Unit` has no storage, a list starts
-   empty, and the other primitives embed their literal. An array's literal
+(* A storage primitive's constructor: `Unit` has no storage, a list and a
+   hash index start empty, and the other primitives embed their literal. An array's literal
    is its elements, each a value moved into its place, in the order
    written. *)
 let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
@@ -153,7 +153,7 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
   | "Unit", [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
   (* A new list is empty, and owns no block until its first `push`. *)
-  | ("List" | "ListRef"), [ _ ] ->
+  | ("List" | "ListRef"), [ _ ] | "HashIndex", [] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
   | "ArrayRef.fill", [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
