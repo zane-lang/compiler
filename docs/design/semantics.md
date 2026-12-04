@@ -599,8 +599,8 @@ flows down.** The spec supports this directly:
   accepts a call, and a generic candidate would have had to infer a type
   parameter from a bare literal, the error adds a hint to wrap the literal,
   as `Int(4)`; for an array literal of bare literals, the hint is to wrap
-  each element, as `[Int(1), Int(2)]`, or to pass the element type to a verb
-  that takes one, as `Array([1, 2], Int)`. Every call that resolves among overloads gives the hint the same
+  each element, as `[Int(1), Int(2)]`, and, where some candidate takes a
+  `T Type`, to pass the element type instead, as `Array([1, 2], Int)`. Every call that resolves among overloads gives the hint the same
   way, since `Overloads.report_resolution` tests the arguments as the call
   placed them: a call to a function, a method, a function value, a worker or
   an intrinsic, a constructor in either form, a variant case, a subscript and

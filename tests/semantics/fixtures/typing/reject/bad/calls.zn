@@ -47,6 +47,9 @@ Unit convoy(boats @concepts$Array<T Type, n @concepts$Int>, flag Bool) => Unit()
 type Skiff = struct { oars Int; }
 implicit Skiff(oars @concepts$Int) => init{ oars = Int(oars); }
 Unit flotilla(boats @concepts$Array<Skiff, 3>) => Unit();
+/// A verb that takes the element type as well: the hint names passing it.
+Unit barge(boats @concepts$Array<T, n @concepts$Int>, T Type) => Unit();
+Unit barge(boats @concepts$Array<T Type, n @concepts$Int>) => Unit();
 /// An array literal at a generic parameter that is no array gets no hint:
 /// wrapping its elements still gives no `Crock`.
 Crock<T Type> /(left Crock<T Type>, right Crock<T Type>) => left;
@@ -80,6 +83,8 @@ Unit calls() {
 	flotilla([1, 2, 3]);
 	flotilla([1, 2]);
 	flotilla([1.5, 2.5, 3.5]);
+	barge([1, 2]);
+	barge([1, 2], Skiff);
 	crockLid Crock<Int> = Crock(Int(1));
 	split Crock<Int> = crockLid / [1, 2];
 	i Int = count.raw ?? count.raw;

@@ -118,7 +118,9 @@ wraps a variant `Countdown` boxes the payload that leads back to
 distinct type: a cycle back to the distinct type runs through a member of
 the underlying type, and that member is boxed. A concept literal (`Integer_lit`, `Text_lit`) is
 already gone, because the TST put an implicit constructor around every one
-([`semantics.md`](semantics.md) D9); lowering turns `@primitives$I64(3)` into the constant `i64 3`.
+([`semantics.md`](semantics.md) D9), or, for the elements of a literal a
+concept parameter passed on, a `Coerce_elements` that `Literals.literal_of`
+turns into one around each element; lowering turns `@primitives$I64(3)` into the constant `i64 3`.
 
 Which members are boxed is lowering's decision too, and only members on a
 cycle of owning edges are

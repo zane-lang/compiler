@@ -376,6 +376,15 @@ let request_coercions env (o : outcome) =
    (generics.md §3.8): the call keeps the outcome it resolves to, so its
    result type stays veiled, and reports nothing, since what fails depends
    on the parameter and its instances report it. *)
+(* Whether some candidate takes a type as an explicit `T Type` argument, so
+   a call can pass an array literal's element type instead of wrapping
+   each element (types.md §4.2). *)
+let takes_type (cands : S.t list) =
+  List.exists
+    (fun (s : S.t) ->
+      List.exists (fun (p : S.param) -> match p.binds with Some { Ty.kind = Ty.Type_kind; _ } -> true | _ -> false) s.params)
+    cands
+
 let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result cands =
   match result with
   | Resolved o when veiled -> Some o
@@ -403,8 +412,8 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
         | Some `Elements ->
             "; an array literal of bare literals fixes no element type, so it cannot \
              drive inference: wrap each element in the type it is meant to be, as \
-             `[Int(1), Int(2)]`, or pass the element type where the verb takes one, as \
-             `Array([1, 2], Int)`"
+             `[Int(1), Int(2)]`"
+            ^ if takes_type cands then ", or pass the element type, as `Array([1, 2], Int)`" else ""
         | None -> ""
       in
       error env span
