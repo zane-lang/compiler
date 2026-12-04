@@ -58,8 +58,13 @@ let subscript_result env (d : decl) (s : S.t) subst at =
       | Some (locals, v) ->
           Hashtbl.replace env.instances.subscript_results key (Some v.T.Expr.ty);
           (* An instance at a veiled argument is the declaration check's, and
-             no program holds it. *)
-          if not (List.exists (fun (_, a) -> Ty.arg_contains_error a) subst) then
+             no program holds it. Nor does an instance the declaration check
+             of a generic body reaches, which runs without requests: its
+             number parameters are still parameters, as `n` is in
+             `arr[Int(1)]` with `arr Array<Int, n>`. *)
+          if env.instances.requests <> None
+             && not (List.exists (fun (_, a) -> Ty.arg_contains_error a) subst)
+          then
             Hashtbl.replace env.instances.subscript_instances key (s, subst, locals, v);
           v.T.Expr.ty
       | None -> Ty.Error)

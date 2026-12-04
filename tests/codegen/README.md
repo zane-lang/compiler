@@ -383,7 +383,8 @@ makes of them.
   element type is fixed: each element converts through its implicit
   constructor, in place, through verbs that pass the literal on once and
   twice, and where a `T Type` argument before or after the literal fixes the
-  element type.
+  element type; then a body that builds an array of its literal's length
+  `n` and reads it at a position, and a spawned call given a literal.
 - `listAppend` copies a range of a list onto the end of another
   (`appendRange`) and of itself (`appendOwn`), doubling a list past its
   first block's room so a list's own range is read after the block grows;

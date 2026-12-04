@@ -43,6 +43,15 @@ Float last(values @concepts$Array<Frac, 2>) {
 	return fracs[Int(2)].value;
 }
 
+/// A body that builds an array of its literal's length and reads it at a
+/// position: the subscript's instance is the call's, at its own `n`, and
+/// the body's check for every `n` makes no instance of it.
+Int first(values @concepts$Array<Num, n @concepts$Int>) {
+	nums Array<Num, n> = @primitives$Array(values);
+	return @operators$add(nums[Int(1)].value, Int(n));
+}
+Int firstOf(values @concepts$Array<@concepts$Int, n @concepts$Int>) => first(values);
+
 /// The literal passed on, once and twice.
 Int pass(values @concepts$Array<@concepts$Int, 3>) => weigh(values);
 Int twice(values @concepts$Array<@concepts$Int, 3>) => pass(values);
@@ -61,6 +70,8 @@ Unit main() {
 	check(@operators$equal(counted([1, 2, 3, 10], Num), Int(4)));
 	check(@operators$equal(countedFirst(Num, [1, 2]), Int(2)));
 	check(@operators$equal(length([5, 6, 7, 8, 9]), Int(5)));
+	check(@operators$equal(first([40, 1, 1]), Int(43)));
+	check(@operators$equal(firstOf([7, 0]), Int(9)));
 	spawned Int = spawn pass([3, 1, 4]);
 	check(@operators$equal(spawned, Int(304)));
 	return Unit();
