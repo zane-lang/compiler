@@ -66,7 +66,8 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
           }
         in
         match
-          report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ]) ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
+          report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ])
+            ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
             (resolve env [ s ] (positional [ actual ])) [ s ]
         with
         | None -> invalid span
@@ -145,7 +146,9 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
     "{" ^ String.concat "; " (List.map (fun (n, _, a) -> n ^ " = " ^ Ty.to_string a.aty) entries) ^ "}"
   in
   match
-    resolve_form env ?at span what ~form:"field" ~args field_cands (List.map (fun (_, _, a) -> a) entries) slots_for
+    resolve_form env ?at span what ~form:"field" ~args field_cands
+      (List.map (fun (_, _, a) -> a) entries)
+      slots_for
   with
   | None -> invalid span
   | Some o ->

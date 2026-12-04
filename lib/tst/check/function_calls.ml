@@ -56,7 +56,8 @@ let call_value env ~flow ctx span (fn : T.Expr.t) actuals handle =
       if any_failed actuals then (skip_handler env ctx handle; (invalid span, None))
       else
         match
-          report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span ~what
+          report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
+            ~what
             ~args:(describe_args actuals) (resolve env [ s ] (positional actuals)) [ s ]
         with
         | None ->
@@ -78,7 +79,8 @@ let intrinsic_call env ~flow ctx ?at span name cands actuals handle =
     (invalid span, None))
   else
     match
-      report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span ~what:(quote name)
+      report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
+        ~what:(quote name)
         ~args:(describe_args actuals) (resolve env cands (positional actuals)) cands
     with
     | None ->
@@ -97,7 +99,8 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
     end
     else
       match
-        report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span ~what:(quote name)
+        report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
+          ~what:(quote name)
           ~args:(describe_args actuals) (resolve env cands (positional actuals)) cands
       with
       | None ->
@@ -179,7 +182,8 @@ let worker_call env ~flow ctx span name cands actuals handle =
   let written (s : S.t) = { s with S.params = List.filteri (fun i _ -> i < List.length s.S.params - 1) s.S.params } in
   let views = List.map written cands in
   match
-    report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span ~what:(quote name)
+    report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
+      ~what:(quote name)
       ~args:(describe_args actuals) (resolve env views (positional actuals)) views
   with
   | None ->

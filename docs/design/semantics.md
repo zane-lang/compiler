@@ -190,8 +190,7 @@ checks the generic verbs nothing instantiates, which need none.
    (`types.md` §5.3); value-downstream (`memory.md` §2.10); `&` and `^` only
    on a reference type, and `^` only on a local, a parameter or a return type
    ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.1, §2.4, [`syntax.md`](https://github.com/zane-lang/spec/blob/911d749/spec/syntax.md)
-   §2.3); a misplaced type argument, reported where it is written, in `< >`
-   or passed to a call
+   §2.3); a misplaced type argument, reported where it is written
    ([`generics.md`](https://github.com/zane-lang/spec/blob/911d749/spec/generics.md) §3.6),
    including a `^` or a `ListRef` element filled with an `&` type, a worker
    pool's state or events filled with a reference type

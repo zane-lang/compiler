@@ -38,6 +38,7 @@ T *(left Larder, right T Type) => right;
 /// A list of field entries gives each field once, in a field-constructor call
 /// and in an `init{ }` alike.
 Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
+Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
 /// An array literal of bare literals fixes no element type either.
 Unit convoy(boats @concepts$Array<T Type, n @concepts$Int>, flag Bool) => Unit();
 

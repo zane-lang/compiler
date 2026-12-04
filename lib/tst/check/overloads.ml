@@ -255,7 +255,9 @@ let positional actuals (s : S.t) =
    advises, still gives no `Keeper`. *)
 let infers_from_literal (p : S.param) a =
   let is_param t = match Ty.strip_mode t with Ty.Param _ -> true | _ -> false in
-  let literal_array = match a.aty with Ty.Concept (Ty.Array_lit (e, _)) -> Ty.is_bare_literal e | _ -> false in
+  let literal_array =
+    match a.aty with Ty.Concept (Ty.Array_lit (e, _)) -> Ty.is_bare_literal e | _ -> false
+  in
   match Ty.strip_mode p.ty with
   | Ty.Param _ -> Ty.is_bare_literal a.aty || literal_array
   | Ty.Concept (Ty.Array_lit (e, _)) -> is_param e && literal_array

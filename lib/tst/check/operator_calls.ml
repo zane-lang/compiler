@@ -72,7 +72,8 @@ let flip_call env ~flow ctx span value handle =
     end
     else
       match
-        report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ]) ~span ~what:"operator `~`" ~args:(describe_args [ actual ])
+        report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ])
+          ~span ~what:"operator `~`" ~args:(describe_args [ actual ])
           (resolve ~coerce:false env cands (positional [ actual ])) cands
       with
       | None ->
