@@ -352,7 +352,7 @@ state, that a settled handle without a setter is never overwritten
 (`ffi.md` §4.3), is in `references.ml` beside the other store rules.
 
 A foreign variable desugars to a symbol declaration whose value is an SST
-`Foreign_global` (desugaring.md §2.11), so a local or a package constant
+`Foreign_global` (desugaring.md §2.7), so a local or a package constant
 carries it unchanged; pass 5 types that value as the declared type, a TST
 `Foreign_global { symbol; package }` naming the package that declares the
 capability's type, whose table gives the variable's linkage, thread-local
