@@ -120,7 +120,7 @@ typedef char zane_path_char;
 #endif
 
 /* The code for a failed open of `path` as a file: Windows reports a
-   directory as denied, so a denial at a directory is the wrong kind. */
+   directory as denied, so a denial at a directory gives WRONG_KIND. */
 static int64_t zane_open_code(const zane_text *path, int error) {
 	if (error == EACCES && zane_file_kind(path) == 2) return ZANE_FILE_WRONG_KIND;
 	return zane_file_code(error);
