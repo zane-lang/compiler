@@ -270,7 +270,8 @@ then run it again, read the golden diff and promote that.
 - `inferredConstants` is package constants declared with a bare generic type
   name, `numbers Array([...])`: each takes the type's arguments from its
   value, as a local does, including a constant read in a verb declared
-  before it and one whose value names a later constant of the same kind.
+  before it and one whose value names a later constant with a bare generic
+  type name.
 - `entryArray`, `entryString`, `entryStruct` and `entryUnit` are a `main`
   that returns an `Array<I64, 10>`, a `String` that owns its block, a
   `#struct` that owns a list, and `Unit`, which the start function discards

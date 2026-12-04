@@ -1,8 +1,8 @@
 /// Package constants declared with a bare generic type name (issue #444):
 /// `numbers Array([...])` takes `Array`'s arguments from its value, as a
 /// local does. A constant read in a verb declared before it, one whose value
-/// names a later constant of the same kind, and an intrinsic generic type each
-/// get the arguments of their value. Each check prints `yes` when it holds and
+/// names a later constant with a bare generic type name, and one of an
+/// intrinsic generic type each get the arguments of their value. Each check prints `yes` when it holds and
 /// `no` when it does not.
 package inferredConstants;
 
