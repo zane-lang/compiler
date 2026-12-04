@@ -331,44 +331,47 @@ let inferred_from_literal (p : S.param) a =
    cannot reach is not tested. A literal that fills an explicit
    `n @concepts$Int` is not such a literal, and for a call with the wrong
    number of arguments the message names that problem instead. *)
+(* Whether an argument other than [p]'s fixes the element parameter [e]: a
+   `T Type` argument for it, or an argument that fixes a type for a
+   parameter whose type mentions [e]. The elements then failed to convert,
+   not to infer. *)
+let fixed_elsewhere pairs (p : S.param) (e : Ty.param) =
+  let fixes ((q : S.param), slot) =
+    q != p
+    &&
+    match (q.binds, slot) with
+    | Some b, Some _ -> b.Ty.id = e.Ty.id
+    | None, Some a ->
+        (not (Ty.fixes_no_type a.aty))
+        && List.exists (fun (f : Ty.param) -> f.Ty.id = e.Ty.id) (Ty.free_params q.ty)
+    | _, None -> false
+  in
+  List.exists fixes pairs
+
+(* The hint for one parameter and its argument, given every parameter of the
+   candidate and its argument in [pairs]. *)
+let slot_hint pairs ((p : S.param), slot) =
+  match slot with
+  | Some a when p.binds = None -> (
+      match (inferred_from_literal p a, Ty.strip_mode p.ty) with
+      | Some `Elements, Ty.Concept (Ty.Array_lit (e, _)) -> (
+          match Ty.strip_mode e with
+          | Ty.Param e when fixed_elsewhere pairs p e -> None
+          | _ -> Some `Elements)
+      | r, _ -> r)
+  | _ -> None
+
 let literal_hint (cands : S.t list) (slots_for : S.t -> actual option list option) =
-  List.find_map
-    (fun (s : S.t) ->
-      if s.generics = [] then None
-      else
-        match slots_for s with
-        | Some slots when List.length s.params = List.length slots ->
-            let pairs = List.combine s.params slots in
-            (* Another argument fixes the element parameter [e]: a `T Type`
-               argument, or one of a type that mentions [e] and fixes a
-               type. The elements then failed to convert, not to infer. *)
-            let fixed_elsewhere (p : S.param) (e : Ty.param) =
-              List.exists
-                (fun ((q : S.param), slot) ->
-                  q != p
-                  &&
-                  match (q.binds, slot) with
-                  | Some b, Some _ -> b.Ty.id = e.Ty.id
-                  | None, Some a ->
-                      (not (Ty.fixes_no_type a.aty))
-                      && List.exists (fun (f : Ty.param) -> f.Ty.id = e.Ty.id) (Ty.free_params q.ty)
-                  | _, None -> false)
-                pairs
-            in
-            List.find_map
-              (fun ((p : S.param), slot) ->
-                match slot with
-                | Some a when p.binds = None -> (
-                    match (inferred_from_literal p a, Ty.strip_mode p.ty) with
-                    | Some `Elements, Ty.Concept (Ty.Array_lit (e, _)) -> (
-                        match Ty.strip_mode e with
-                        | Ty.Param e when fixed_elsewhere p e -> None
-                        | _ -> Some `Elements)
-                    | r, _ -> r)
-                | _ -> None)
-              pairs
-        | _ -> None)
-    cands
+  let hint (s : S.t) =
+    if s.generics = [] then None
+    else
+      match slots_for s with
+      | Some slots when List.length s.params = List.length slots ->
+          let pairs = List.combine s.params slots in
+          List.find_map (slot_hint pairs) pairs
+      | _ -> None
+  in
+  List.find_map hint cands
 
 let describe_args actuals =
   "(" ^ String.concat ", " (List.map (fun a -> Ty.to_string a.aty) actuals) ^ ")"
