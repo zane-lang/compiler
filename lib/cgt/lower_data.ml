@@ -56,10 +56,45 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
         @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
       in
       { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
-  | _ ->
-      refuse span
-        (Printf.sprintf "`%s` of an array literal passed into a spawned call is not lowered yet; build the list \
-                         before the spawn" spelling)
+  (* A literal that an expanded verb or a spawned call made into its array
+     where it was written (Lower_calls.held_argument): each element is read
+     out of that array in turn, as a local, and pushed. *)
+  | T.Expr.Var (T.Name_ref.Local held) -> (
+      let lit = literal_of ctx v in
+      match lit.T.Expr.ty with
+      | Tty.Concept (Tty.Array_lit (e, Tty.Known n) | Tty.Mixed_lit (e, Tty.Known n)) ->
+          let label = fresh st and result = fresh st in
+          let made, push = new_list w st ctx span "elements" t in
+          let lowered = ty st span t in
+          let base =
+            match lookup ctx span held with
+            | Slot id -> ptr (Expr.Address id)
+            | Pointer id -> { Expr.node = Expr.Local id; ty = Nodes.Ty.Ptr }
+            | _ -> Diagnostic.bug ~span "lowering expected an array literal here"
+          in
+          let int k = { Expr.node = Expr.Int (Int64.of_int k); ty = Nodes.Ty.I64 } in
+          let slot = ref_slot e in
+          let element k =
+            let at = ptr (Expr.Runtime { fn = Runtime.Array_at; args = [ base; int k; int n; int (stride st span e) ] }) in
+            let read = { Expr.node = Expr.Deref at; ty = (if slot then Nodes.Ty.Ref else ty st span e) } in
+            let value =
+              if slot then loaded_ref ~slot read
+              else if owns st span e then { read with Expr.node = Expr.Copy { value = read; layout = layout st span e } }
+              else read
+            in
+            let id = fresh st in
+            let l = { T.Local.id = -id; name = "element"; ty = e; span } in
+            Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st e id);
+            [ Stat.Let { id; value }; push { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = e; span } ]
+          in
+          let body =
+            (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
+            :: List.concat_map element (List.init n (fun k -> k + 1)))
+            @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
+          in
+          { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling))
+  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling)
 
 (* `List.keys`, `List.values` or `ListRef.values` of a map literal
    (generics.md §8.7): a new list, and one `push` per entry written, in
