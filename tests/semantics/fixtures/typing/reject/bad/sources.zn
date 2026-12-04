@@ -94,9 +94,9 @@ Unit retains(value T Type) {
 /// writes (generics.md §8.4). `ArrayRef` borrows them, so it stores no owner;
 /// `ArrayRef.refs` mints a reference from each settled owner, as an `&Bell`
 /// parameter would, and copies one already a reference, and `&` marks only a
-/// reference type; `ArrayRef.roaming` takes an owner, which a reference does
-/// not have. A literal of owners and references both is taken only as `&`
-/// elements, and no type parameter is inferred from it.
+/// reference type; `ArrayRef.roaming` takes an owner, and a settled owner
+/// never moves. A literal of owners and references both is taken only as
+/// `&` elements, and no type parameter is inferred from it.
 Unit typed() {
 	bell Bell(Int(6));
 	spare ^Bell = Bell(Int(7));
@@ -109,7 +109,6 @@ Unit typed() {
 	held @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.refs([bell]);
 	made @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.refs([Bell(Int(8))]);
 	moving @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.refs([spare]);
-	taken @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.roaming([rung]);
 	settledIn @primitives$ArrayRef<Bell, 1> = @primitives$ArrayRef.roaming([bell]);
 	count Int(1);
 	counts @primitives$ArrayRef.refs([count]);
@@ -139,7 +138,6 @@ Unit moded() {
 	bell Bell(Int(6));
 	rung &Bell = bell;
 	settled Peal([bell]);
-	pointing Peal([rung]);
 	fresh Chime([Bell(Int(9))]);
 	return Unit();
 }

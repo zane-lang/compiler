@@ -1,0 +1,103 @@
+/// A `@primitives$ListRef<&T>`, a list of references (generics.md §8.5).
+/// `push`, `remove` and `swapRemove` take and give the element through `^T`,
+/// and with `T` an `&` type that is an `&T` (memory.md §2.9): `push` mints a
+/// reference from a settled owner or copies one, and the other two hand the
+/// stored reference back. Each element names its owner, so a write to the
+/// owner shows through the list, and an element is repointed by assignment.
+/// A generic type over a `ListRef<T>` holds references the same way, and
+/// an `ArrayRef.roaming` literal of references takes each one as `&T`. Each
+/// check prints `yes` when it holds and `no` when it does not.
+package reflists;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias PlayerRef = &Player;
+
+type Player = #struct {
+	score Int;
+}
+
+Player(score Int) => init{ score; }
+
+Unit set(this Player, score Int) mut {
+	this.score = score;
+	return Unit();
+}
+
+/// A generic owner of a list, filled with an `&` type below.
+type Bench<T Type> = #struct {
+	_seats @primitives$ListRef<T>;
+}
+
+Bench<T>(T Type) => init{ _seats = @primitives$ListRef(T); }
+
+Unit seat(this Bench<T Type>, value ^T) mut {
+	this._seats!push(value);
+	return Unit();
+}
+
+(this Bench<T Type>)[index Int] => this._seats[index];
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Unit main() {
+	a Player(Int(1));
+	b Player(Int(2));
+	c Player(Int(3));
+	viaB &Player = b;
+
+	// Pushed from settled owners and from a reference; read by index.
+	picks @primitives$ListRef<&Player> = @primitives$ListRef(PlayerRef);
+	picks!push(a);
+	picks!push(viaB);
+	picks!push(c);
+	check(@operators$equal(picks:size(), Int(3)));
+	check(@operators$equal(picks[Int(2)].score, Int(2)));
+
+	// An element names its owner: a write to the owner shows through it,
+	// and a write through it reaches the owner.
+	a.score = Int(10);
+	check(@operators$equal(picks[Int(1)].score, Int(10)));
+	picks[Int(3)]!set(Int(30));
+	check(@operators$equal(c.score, Int(30)));
+
+	// Repointed by assignment; the owner it named is untouched.
+	picks[Int(1)] = b;
+	check(@operators$equal(picks[Int(1)].score, Int(2)));
+	check(@operators$equal(a.score, Int(10)));
+
+	// `remove` hands back the reference and keeps the order of the rest;
+	// `swapRemove` moves the last element into the freed place.
+	picks!push(a);
+	taken &Player = picks!remove(Int(2));
+	check(@operators$equal(taken.score, Int(2)));
+	check(@operators$equal(picks[Int(2)].score, Int(30)));
+	swapped &Player = picks!swapRemove(Int(1));
+	check(@operators$equal(swapped.score, Int(2)));
+	check(@operators$equal(picks[Int(1)].score, Int(10)));
+	check(@operators$equal(picks:size(), Int(2)));
+
+	// A generic owner filled with an `&` type.
+	bench Bench(PlayerRef);
+	bench!seat(c);
+	bench!seat(viaB);
+	check(@operators$equal(bench[Int(1)].score, Int(30)));
+	check(@operators$equal(bench[Int(2)].score, Int(2)));
+
+	// An `ArrayRef.roaming` literal of references.
+	row @primitives$ArrayRef<&Player, 2> = @primitives$ArrayRef.roaming([viaB, taken]);
+	check(@operators$equal(row[Int(1)].score, Int(2)));
+	return Unit();
+}

@@ -68,8 +68,8 @@ let types =
       "A dynamically sized list of `T` as a value type, copied whole. It is a handle to one block of elements \
        (generics.md §8.3)." );
     ( "@primitives$ListRef",
-      "A dynamically sized list of `T` as a reference type, whose elements are owners. It is a handle to one \
-       block of elements (generics.md §8.5)." );
+      "A dynamically sized list of `T` as a reference type, whose elements are owners, values or references. \
+       It is a handle to one block of elements (generics.md §8.5)." );
     ( "@primitives$ByteSet",
       "A set of bytes, made by `byteSet` from 256 flags and searched for with `findAny` and `findPair`. It is a \
        value type, and a copy owns a set of its own (types.md §2.12)." );
@@ -283,8 +283,8 @@ let methods =
       "A hash of `count` elements from `start`, the same for equal ranges within one run of the program \
        (generics.md §8.6)." );
     ( "@primitives$push",
-      "Adds `value` at the end of the list, taken through a `^T` parameter: an owner moves in, and a value \
-       is copied in (generics.md §8.6)." );
+      "Adds `value` at the end of the list, taken through a `^T` parameter: an owner moves in, a value is \
+       copied in, and a reference is minted or copied in, as for an `&T` parameter (generics.md §8.6)." );
     ("@primitives$size", "The number of elements in the list (generics.md §8.6).");
     ( "@primitives$remove",
       "Moves the element at `index` out of the list. The later elements shift down and keep their order \

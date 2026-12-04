@@ -152,7 +152,15 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
               | Some subst -> (Some subst, Some `Exact)
               | None -> (None, None))
           | None -> (
-              match Ty.unify ~open_ subst (Ty.strip_mode p.ty) (Ty.held_as ~dst:p.ty ~src:a.aty) with
+              (* A `^T` whose `T` an earlier argument filled with an `&` type
+                 is that `&` type ([Ty.subst]), so it takes the owner a
+                 reference is minted from, or the reference itself. *)
+              let pattern =
+                match (p.ty, Ty.subst subst p.ty) with
+                | Ty.Roaming _, (Ty.Reference _ as r) -> Ty.strip_mode r
+                | _ -> Ty.strip_mode p.ty
+              in
+              match Ty.unify ~open_ subst pattern (Ty.held_as ~dst:p.ty ~src:a.aty) with
               | Some subst -> (Some subst, Some `Exact)
               | None -> (Some subst, Some `Convert)))
     in

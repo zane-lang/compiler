@@ -9351,6 +9351,128 @@
   (diff golden/references.out references.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/reflists))
+ (targets reflists.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build reflists.exe --package fixtures/reflists)))
+
+(rule
+ (deps (source_tree fixtures/reflists))
+ (targets reflists.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build reflists.optimized.exe --optimize --package fixtures/reflists)))
+
+(rule
+ (deps (source_tree fixtures/reflists))
+ (targets reflists.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build reflists.tiered.exe --tiered --package fixtures/reflists)))
+
+(rule
+ (deps (source_tree fixtures/reflists))
+ (targets reflists.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up reflists.tier1 --package fixtures/reflists)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    reflists.checked.out.actual
+    (run ./reflists.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reflists.out reflists.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    reflists.unchecked.out.actual
+    (run ./reflists.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reflists.out reflists.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    reflists.optimized.checked.out.actual
+    (run ./reflists.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reflists.out reflists.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    reflists.optimized.unchecked.out.actual
+    (run ./reflists.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reflists.out reflists.optimized.unchecked.out.actual)))
+
+(rule
+ (deps reflists.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./reflists.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    reflists.tiered.checked.out.actual
+    (run ./reflists.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reflists.out reflists.tiered.checked.out.actual)))
+
+(rule
+ (deps reflists.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./reflists.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    reflists.tiered.unchecked.out.actual
+    (run ./reflists.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reflists.out reflists.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/regions))
  (targets regions.exe)
  (action

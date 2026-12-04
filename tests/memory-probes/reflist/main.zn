@@ -1,6 +1,8 @@
-/// A list of references. A list's elements are owners, so its element type
-/// is never an `&` (generics.md §8.3); a fixed `ArrayRef` of references is
-/// the shape that holds them.
+/// A list of references. `push` takes its element through a `^T`
+/// parameter, and with `T` an `&Port` that parameter is an `&Port`
+/// (memory.md §2.9), so it mints a reference from a settled owner or copies
+/// one, and the store rule holds each against the list. A roaming owner and
+/// an owner of an inner block are refused; `remove` hands the reference back.
 package reflist;
 
 alias Int = @primitives$I64;
@@ -13,8 +15,16 @@ Port(n Int) => init{ n; }
 Unit main() {
 	p Port(Int(1));
 	r &Port = p;
-	refs @primitives$ListRef<&Port> = @primitives$ListRef(PortRef);  // ILLEGAL: a list holds owners
-	row @primitives$ArrayRef<&Port, 2> = @primitives$ArrayRef([r, r]);  // legal, and accepted
-	y &Port = row[Int(2)];                                    // legal
+	refs @primitives$ListRef<&Port> = @primitives$ListRef(PortRef);  // legal
+	refs!push(p);                                             // legal: mints from a settled owner
+	refs!push(r);                                             // legal: copies a reference
+	y &Port = refs[Int(2)];                                   // legal: copies the stored reference
+	z &Port = refs!remove(Int(1));                            // legal
+	spare ^Port = Port(Int(2));
+	refs!push(spare);                                         // ILLEGAL: spare is roaming
+	@controlflow$repeat(Int(1), {
+		inner Port(Int(3));
+		refs!push(inner);                                     // ILLEGAL: inner's block ends first
+	});
 	return Unit();
 }

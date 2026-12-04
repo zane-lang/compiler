@@ -195,6 +195,11 @@ then run it again, read the golden diff and promote that.
   `Unit` only changes its count.
   `removalFolded` is removals the optimizer runs while folding. `removeRange`
   removes past a list's end, which stops the program as reading there does.
+- `reflists` is a list of references, `@primitives$ListRef<&T>`: pushed from
+  settled owners and from a reference, read and repointed by index, written
+  to through an element, and removed from by `remove` and `swapRemove`,
+  which hand the reference back; a generic owner over a `ListRef<T>` filled
+  with an `&` type, and an `ArrayRef.roaming` literal of references.
 - `headers` writes list elements, and what they own, between reads that need
   the list's current count or block: a field written and read again through
   the list, a push that grows the list between two reads of one element, a

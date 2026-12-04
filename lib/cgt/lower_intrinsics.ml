@@ -607,8 +607,12 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
           let moved, result =
             if lt = Nodes.Ty.Void then ([ Stat.Eval at ], None)
             else
+              (* An `&` element is stored in a reference's own slot, and
+                 converted on the way out, as a read of one is. *)
+              let slot = ref_slot t in
               let taken = Expr.Take { address = at; layout = layout st span t } in
-              ([ Stat.Let { id = v; value = { Expr.node = taken; ty = lt } } ], Some v)
+              let taken = { Expr.node = taken; ty = (if slot then Nodes.Ty.Ref else lt) } in
+              ([ Stat.Let { id = v; value = loaded_ref ~slot taken } ], Some v)
           in
           let body = operands @ moved @ [ Stat.Eval { Expr.node = closed; ty = Nodes.Ty.Void } ] in
           { Expr.node = Expr.Expand { label; body; result }; ty = lt }
