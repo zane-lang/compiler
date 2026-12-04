@@ -121,7 +121,7 @@ classified:
 | `@math$` approximate functions, and `fma` on an `F32` | `Math` | input |
 | `String` `+ ==`, `String(…)` | `Text_join`, `Text_equal`, `Text` | computed |
 | `parseI64`, `parseF64`, `parseF64At` | `Parse_i64`, `Parse_f64`, `Parse_f64_at` | computed |
-| `List(T)`, `ListRef(T)`, `push`, `size`, `[]` | `List_new`, `List_push`, `Member`, `List_at` | computed |
+| `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `push`, `size`, `[]` | `List_new`, `List_push`, `Member`, `List_at` | computed |
 | `remove`, `swapRemove` | `List_at` and a `Take`, then `List_remove` or `List_swap_remove` | computed |
 | `appendRange`, `appendOwn`, `copyRange`, `sort`, `sortBy`, `sameRange`, `hashRange` | `List_append`, `List_copy`, `List_sort`, `List_sort_by`, `List_same`, `List_hash` | input |
 | `hashBytes`, `byteSet`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |
@@ -136,6 +136,8 @@ classified:
 | `@runtime$setThreads`, `setThreadsAuto` | `Set_threads`, `Set_threads_auto` | output (O4) |
 | `@runtime$arguments` | `Arguments` | input |
 | `@runtime$monotonicNanoseconds` | `Monotonic_ns` | input |
+| `@filesystem$readFile`, `fileKind`, `listDirectory` | `File_read`, `File_kind`, `Dir_list` | input |
+| `@filesystem$writeFile`, `appendFile`, `removeFile`, `makeDirectory`, `removeDirectory`, `rename` | `File_write`, `File_remove`, `Dir_make`, `File_rename` | input |
 | a foreign call touching no capability, its C body in the build | `Foreign_call` | computed, by the C evaluator ([`ffi.md`](ffi.md) F16–F19) |
 | a foreign call touching no capability, its C in an archive or a system library | `Foreign_call` | input |
 | a foreign call reading or writing a capability | `Foreign_call` | input, and left in place |
@@ -143,11 +145,13 @@ classified:
 | a null handle a call into C gives | `No_object` | input |
 | an abort of `main`, which ends the program | `Main_aborted`, called only by the start function | input |
 
-`arguments` and `monotonicNanoseconds` are the intrinsics that read input,
-the program's arguments (effects.md §6.6) and the clock, a read of the
-runtime that effects.md §5.3 keeps out of compile-time evaluation. A fold
-therefore stops where it reaches either, and everything
-computed before it still folds. `setThreadsAuto` reads the processor count,
+`arguments`, `monotonicNanoseconds` and the filesystem's operations are
+the intrinsics that read input: the program's arguments (effects.md §6.6),
+the clock, and the program's files (effects.md §6.7), reads of capability-backed
+state that effects.md §5.3 keeps out of compile-time evaluation. A write
+to a file is input too, not output: it changes what a later read finds,
+so it must run where the program reaches it. A fold therefore stops where
+it reaches any of them, and everything computed before it still folds. `setThreadsAuto` reads the processor count,
 but gives nothing back, so no value of the program depends on it. An
 intrinsic added later that reads input, such as a console read, joins them
 in the input class.

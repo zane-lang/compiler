@@ -410,6 +410,37 @@ and captured w st ctx span ~into (lit : T.Expr.t) =
       in
       let held = List.map piece pieces in
       (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
+  (* A map literal's keys and values, each run once where the literal is
+     written, in written order, and held in a slot of this scope, so that a
+     body reading the keys and then the values runs no entry twice
+     (generics.md §8.7). *)
+  | T.Expr.Map_lit entries ->
+      let k, v =
+        match lit.T.Expr.ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error)
+      in
+      let hold t (e : T.Expr.t) =
+        match e.T.Expr.node with
+        | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name ->
+            Hashtbl.replace into l.T.Local.id (lookup ctx span l);
+            ([], e)
+        | _ ->
+            let id = fresh st in
+            let l = { T.Local.id = -id; name = entry_name; ty = t; span = e.T.Expr.span } in
+            let b = slot st t id in
+            Hashtbl.replace ctx.env l.T.Local.id b;
+            Hashtbl.replace into l.T.Local.id b;
+            let held = Build.bind st ctx.scope span t id (w.moved st ctx span t e) in
+            ([ held ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
+      in
+      let held =
+        List.map
+          (fun (key, value) ->
+            let a, key = hold k key in
+            let b, value = hold v value in
+            (a @ b, (key, value)))
+          entries
+      in
+      (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Map_lit (List.map snd held) })
   | _ -> ([], lit)
 
 (* [lets], then [value], as one expression. *)

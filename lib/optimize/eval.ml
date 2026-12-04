@@ -377,28 +377,107 @@ let monotonic_ns run =
           | Some now -> VInt now
           | None -> stop "a clock reading that tier 0 of this build did not make"))
 
+(* A new list of strings, each laid out as the program lays out a string,
+   which is read through the layout of the one type whose only position is a
+   string's. *)
+let texts run strings =
+  let layout =
+    if Hashtbl.mem run.prog.layouts "%primitives$String" then Some "%primitives$String"
+    else
+      Hashtbl.fold
+        (fun l ps found ->
+          match (found, ps) with
+          | None, [ { Layout.kind = Layout.Text; offset = 0; tags = []; _ } ] -> Some l
+          | _ -> found)
+        run.prog.layouts None
+  in
+  let items = Array.of_list (List.map (fun a -> cell ?layout Ty.Handle (VText a)) strings) in
+  VList { items; count = Array.length items; stride = fst (Ty.size_align Ty.Handle) }
+
 (* The build's arguments as the runtime's `arguments` gives the program
-   its own (spec effects.md §6.6): a new list of strings, each laid out as
-   the program lays out a string, which is read through the layout of the
-   one type whose only position is a string's. *)
+   its own (spec effects.md §6.6). *)
 let build_arguments run =
   match run.explicit with
   | None -> stop "an input, which only the running program has"
   | Some x ->
       x.reads <- x.reads + 1;
       x.read_arguments <- true;
-      let layout =
-        if Hashtbl.mem run.prog.layouts "%primitives$String" then Some "%primitives$String"
-        else
-          Hashtbl.fold
-            (fun l ps found ->
-              match (found, ps) with
-              | None, [ { Layout.kind = Layout.Text; offset = 0; tags = []; _ } ] -> Some l
-              | _ -> found)
-            run.prog.layouts None
-      in
-      let items = Array.of_list (List.map (fun a -> cell ?layout Ty.Handle (VText a)) x.arguments) in
-      VList { items; count = Array.length items; stride = fst (Ty.size_align Ty.Handle) }
+      texts run x.arguments
+
+(* The build machine's files, which a `comptime` run reads as the program
+   reads its own (spec effects.md §6.7), relative to the directory the build
+   was started in. A fold that is not marked stops at them. Each failure
+   gives runtime/files.c's code for the same error, from the same system
+   call where OCaml has one, so a handler sees the code the program would. *)
+let file_code : Unix.error -> int64 = function
+  | Unix.ENOENT -> 1L
+  | Unix.EACCES | Unix.EPERM | Unix.EROFS -> 2L
+  | Unix.EEXIST -> 3L
+  | Unix.EISDIR | Unix.ENOTDIR -> 4L
+  | Unix.ENOTEMPTY -> 5L
+  | _ -> 6L
+
+(* The runtime refuses a path holding a zero byte before any system call;
+   OCaml would report it as a missing path. *)
+let zero_byte path = String.contains path '\000'
+
+let explicit_read run =
+  match run.explicit with
+  | None -> stop "an input, which only the running program has"
+  | Some x -> x.reads <- x.reads + 1
+
+let file_read run path =
+  explicit_read run;
+  if zero_byte path then Error 6L
+  else
+    match Unix.openfile path [ Unix.O_RDONLY; Unix.O_CLOEXEC ] 0 with
+    | exception Unix.Unix_error (e, _, _) -> Error (file_code e)
+    | fd -> (
+        let ic = Unix.in_channel_of_descr fd in
+        set_binary_mode_in ic true;
+        match In_channel.input_all ic with
+        | text ->
+            close_in_noerr ic;
+            Ok text
+        | exception Sys_error _ ->
+            (* Reading a directory fails here on a system that opens one. *)
+            let code =
+              match Unix.fstat fd with
+              | { Unix.st_kind = Unix.S_DIR; _ } -> 4L
+              | _ -> 6L
+              | exception Unix.Unix_error (e, _, _) -> file_code e
+            in
+            close_in_noerr ic;
+            Error code)
+
+let file_kind run path =
+  explicit_read run;
+  if zero_byte path then 3L
+  else
+    match Unix.stat path with
+    | { Unix.st_kind = Unix.S_REG; _ } -> 1L
+    | { Unix.st_kind = Unix.S_DIR; _ } -> 2L
+    | _ -> 3L
+    | exception Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> 0L
+    | exception Unix.Unix_error _ -> 3L
+
+let dir_list run path =
+  explicit_read run;
+  if zero_byte path then Error 6L
+  else
+    match Unix.opendir path with
+    | exception Unix.Unix_error (e, _, _) -> Error (file_code e)
+    | d ->
+        let rec gather acc =
+          match Unix.readdir d with
+          | "." | ".." -> gather acc
+          | name -> gather (name :: acc)
+          | exception End_of_file -> Ok acc
+          | exception Unix.Unix_error (e, _, _) -> Error (file_code e)
+        in
+        let names = gather [] in
+        Unix.closedir d;
+        Result.map (fun names -> texts run (List.sort String.compare names)) names
 
 (* ---------------------------------------------------------------------- *)
 (* Places                                                                 *)
@@ -1076,6 +1155,21 @@ and runtime run (fn : Cgt.Runtime.fn) args =
   match (Intrinsics.classify fn, fn, args) with
   | _, Cgt.Runtime.Arguments, [] when Option.is_some run.explicit -> build_arguments run
   | _, Cgt.Runtime.Monotonic_ns, [] when Option.is_some run.explicit -> monotonic_ns run
+  | _, Cgt.Runtime.File_read, [ path; status ] when Option.is_some run.explicit -> (
+      match file_read run (text_of path) with
+      | Ok text ->
+          bytes run (String.length text);
+          VText text
+      | Error code ->
+          store (ptr_of status) Ty.I64 (VInt code);
+          VText "")
+  | _, Cgt.Runtime.File_kind, [ path ] when Option.is_some run.explicit -> VInt (file_kind run (text_of path))
+  | _, Cgt.Runtime.Dir_list, [ path; status ] when Option.is_some run.explicit -> (
+      match dir_list run (text_of path) with
+      | Ok list -> list
+      | Error code ->
+          store (ptr_of status) Ty.I64 (VInt code);
+          empty ())
   | Intrinsics.Input, (Cgt.Runtime.Tick_start | Cgt.Runtime.Tick), _ when Option.is_some run.explicit ->
       stop "a worker's timer, which only the running program keeps"
   | ( Intrinsics.Input,
