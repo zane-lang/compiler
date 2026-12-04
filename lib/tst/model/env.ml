@@ -234,8 +234,9 @@ type deferred = {
   kinds : (Ty.t * (Ty.arg * Span.t) list * Span.t) Queue.t;
 }
 
-(* Pass 4 ([Verb_signatures]): every verb's signature, each constant's type,
-   every verb where a call site finds it -- constructors under the type they
+(* Pass 4 ([Verb_signatures]): every verb's signature, each constant's type
+   (pass 5 takes the type of a constant declared with a bare generic type name
+   from its value), every verb where a call site finds it -- constructors under the type they
    build, methods under their name, operators under their token, subscripts
    under nothing, since a subscript is found by its subject -- the enum maps,
    and each verb's number parameters: those it declares, and those promoted
@@ -355,6 +356,10 @@ module Verbs : sig
   val view : verbs -> t
   val signature : t -> int -> Signature.t option
   val constant_type : t -> int -> Ty.t option
+
+  (* Pass 5 files the type of a constant declared with a bare generic type
+     name, which comes from the constant's value ([Constants]). *)
+  val set_constant_type : t -> int -> Ty.t -> unit
   val constructors : t -> type_key -> Signature.t list
   val methods : t -> string -> Signature.t list
   val fold_methods : (string -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
@@ -370,6 +375,7 @@ end = struct
   let view verbs = verbs
   let signature t id = Hashtbl.find_opt t.signatures id
   let constant_type t id = Hashtbl.find_opt t.constant_types id
+  let set_constant_type t id ty = Hashtbl.replace t.constant_types id ty
   let constructors t key = Hashtbl.find_all t.constructors key
   let methods t name = Hashtbl.find_all t.methods name
   let fold_methods f t acc = Hashtbl.fold f t.methods acc
@@ -412,6 +418,11 @@ type ('names, 'types, 'verbs, 'instances) t = {
      value is a capability fixed where it is declared, which a call marked
      `comptime` may name without computing it again (Comptime_locals). *)
   foreign_locals : (int, unit) Hashtbl.t;
+  (* Each constant declared with a bare generic type name, by declaration id:
+     its typed value once pass 5 has typed it, and [None] while pass 5 is
+     typing it, so a value that names its own constant is reported instead of
+     typed forever ([Constants]). *)
+  inferred_constants : (int, Nodes.Expr.t option) Hashtbl.t;
   (* The names this check resolved, when the caller asked for them
      (docs/design/language-server.md). *)
   uses : Uses.t;
@@ -436,6 +447,7 @@ let start ?(uses = Uses.create false) () =
     counters = { next_decl = ref 0; next_param = ref intrinsic_params; next_local = ref 0 };
     interfaces = Hashtbl.create 4;
     foreign_locals = Hashtbl.create 4;
+    inferred_constants = Hashtbl.create 4;
     names = ();
     types = ();
     verbs = ();

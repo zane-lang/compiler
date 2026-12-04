@@ -76,19 +76,7 @@ let check_defaults env (d : decl) (s : S.t) =
 
 (* An exported lambda has the rights of root-package code wherever it is
    declared (packages.md §8.4). *)
-let package_context env (d : decl) =
-  {
-    file = d.file;
-    package = d.package;
-    is_root = (package env d.package).is_root || (match d.kind with Constant { export = Some _; _ } -> true | _ -> false);
-    params = [];
-    generics = [];
-    scopes = [ Hashtbl.create 1 ];
-    ret_target = No_return;
-    resolve_target = No_resolve;
-    is_mut = false;
-    building = None;
-  }
+let package_context = Constants.package_context
 
 (* An enum-map entry is a coercion site (adt.md §6): its value matches
    exactly, or is converted by the single implicit constructor that
@@ -182,13 +170,14 @@ let declaration env (d : decl) : T.Decl.t option =
                 Some (T.Decl.Alias { name = name.N.Name.text; params = a.alias_params; target = Type_decls.alias_target env a })
             | None -> None))
     | Constant { name; value; export; _ } ->
-        let ty = Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id) in
+        let ty = Constants.constant_type env d in
         let ctx = package_context env d in
         let v =
-          match value.N.Expr.node with
-          | N.Expr.Foreign_global symbol ->
+          match (Constants.inferred env d, value.N.Expr.node) with
+          | Some v, _ -> v
+          | None, N.Expr.Foreign_global symbol ->
               Foreign_decls.global env ~root:ctx.is_root ~span:value.N.Expr.span ~declared:ty symbol
-          | _ -> expr env ctx value
+          | None, _ -> expr env ctx value
         in
         Option.iter (Exports.check_lambda env ty) export;
         if not (Ty.assignable ~dst:ty ~src:v.T.Expr.ty) then
@@ -265,6 +254,11 @@ let merge_veiled env =
 let run env (instances : instances) : T.Program.t =
   let requests = Env.requests () in
   let env = { env with instances = { instances with requests = Some requests } } in
+  (* A constant that takes its type from its value is typed before any body
+     that might name it ([Constants]). *)
+  List.iter
+    (fun name -> List.iter (fun d -> ignore (Constants.inferred env d)) (package env name).decls)
+    (Names.package_order env.names);
   let packages =
     List.map
       (fun name ->

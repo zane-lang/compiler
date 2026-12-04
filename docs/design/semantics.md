@@ -26,7 +26,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
 | `passes/verb_signatures.ml` | Pass 4 |
-| `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it its scopes (`context.ml`), instantiation (`instances.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
+| `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it its scopes (`context.ml`), instantiation (`instances.ml`), the types of constants declared with a bare generic type name (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
 | `model/intrinsics.ml` | The intrinsic namespaces (D3), and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
@@ -228,6 +228,12 @@ checks the generic verbs nothing instantiates, which need none.
 5. **Bodies.** Type every verb body, constant, and enum-map entry against the
    signatures. Every signature is known before this pass starts, so bodies
    check in any order, which is what "order-independent" asks for (§2.3).
+   A constant declared with a bare generic type name, `numbers Array([...])`,
+   takes the type's arguments from its value, as a local does
+   ([`desugaring.md`](desugaring.md) §2.7), so pass 4 leaves its type to this
+   pass. `check/constants.ml` types each such value before any body, and a
+   value that names another such constant types that constant first; a value
+   that names its own constant, directly or through others, is an error.
 
 Then the analyses of D1's right-hand column run over the finished tree.
 Several summarise each verb for its callers, and verbs may call each other in a

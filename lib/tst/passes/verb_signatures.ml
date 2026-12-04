@@ -757,8 +757,24 @@ let enum_map env (tables : verbs) (d : decl) =
                (quote (Ty.to_string other))))
   | _ -> ()
 
+(* A constant declared with a bare generic type name, `numbers Array([...])`,
+   takes the type's arguments from its value, as a local does; pass 5 types
+   the value, so it files that constant's type ([Constants]). Pass 5 resolves
+   the name again, recording its uses and any error, so this lookup records
+   neither. *)
+let bare_generic env scope (te : N.Type_expr.t) =
+  match te.N.Type_expr.node with
+  | N.Type_expr.Path { name; generics = [] } -> (
+      match Type_decls.resolve_head { env with uses = Uses.create false; diagnostics = ref [] } scope name with
+      | Type_decls.Declared d -> (
+          match Types.type_info env.types d.id with Some info -> info.params <> [] | None -> false)
+      | Type_decls.Intrinsic_type info -> info.params <> []
+      | _ -> false)
+  | _ -> false
+
 let constant env (tables : verbs) (d : decl) =
   match d.kind with
+  | Constant { type_; _ } when bare_generic env (Type_decls.scope d.file) type_ -> ()
   | Constant { type_; _ } ->
       let ty = Type_decls.resolve env (Type_decls.scope d.file) type_ in
       Type_decls.check_storage env type_.N.Type_expr.span "a constant" ty;

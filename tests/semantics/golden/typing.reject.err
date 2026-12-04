@@ -466,6 +466,14 @@ File "fixtures/typing/reject/bad/imports.zn", line 11, characters 1-16:
 11 | import lib$hook;
    | ^^^^^^^^^^^^^^^
 Error: this import brings `hook` from `lib`, which takes the same parameter types as the `hook` declared at fixtures/typing/reject/bad/twin.zn:8; the two cannot be told apart at a call
+File "fixtures/typing/reject/bad/inferredConstants.zn", line 10, characters 1-10:
+10 | narcissus Tureen(narcissus.held);
+   | ^^^^^^^^^
+Error: `narcissus` takes its type's arguments from its value, and its value depends on `narcissus` itself; write the arguments out
+File "fixtures/typing/reject/bad/inferredConstants.zn", line 11, characters 1-7:
+11 | castor Tureen(pollux.held);
+   | ^^^^^^
+Error: `castor` takes its type's arguments from its value, and its value depends on `castor` itself; write the arguments out
 File "fixtures/typing/reject/bad/instances.zn", line 9, characters 19-36:
 9 |     text String = half(String("x"));
   |                   ^^^^^^^^^^^^^^^^^

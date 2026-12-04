@@ -34,33 +34,7 @@ let escapes env (v : T.Expr.t) =
       error env v.T.Expr.span "a block cannot be returned: it never escapes the call it is written at"
   | _ -> ()
 
-(* `p Pair(Int(1), Int(2))` declares `p` as the bare `Pair`, since the
-   shorthand writes the constructor's name and a call carries no `< >`
-   (docs/design/desugaring.md §2.7). A generic type named with no arguments
-   takes its arguments from the value it is declared with. *)
-let rec declared_type env ctx (te : N.Type_expr.t) (value_ty : Ty.t) =
-  match te.N.Type_expr.node with
-  | N.Type_expr.Path { name; generics = [] } -> (
-      match Type_decls.resolve_head env (type_scope ctx) name with
-      | Type_decls.Declared d as head -> (
-          match (Types.type_info env.types d.id, Ty.strip_mode value_ty) with
-          | Some info, Ty.Named (tid, _) when info.params <> [] && tid = info.tid -> Ty.strip_mode value_ty
-          | Some info, ((Ty.Error | Ty.Veiled _) as t) when info.params <> [] -> t
-          | _ -> Type_decls.apply env (type_scope ctx) te.N.Type_expr.span head name [])
-      | Type_decls.Intrinsic_type info as head when info.params <> [] -> (
-          match Ty.strip_mode value_ty with
-          | Ty.Intrinsic { namespace; name = n; _ } when namespace = info.namespace && n = info.name ->
-              Ty.strip_mode value_ty
-          | (Ty.Error | Ty.Veiled _) as t -> t
-          | _ -> Type_decls.apply env (type_scope ctx) te.N.Type_expr.span head name [])
-      | Type_decls.Unknown -> Ty.Error
-      | head -> Type_decls.apply env (type_scope ctx) te.N.Type_expr.span head name [])
-  (* `b ^Box(Int(1))` and `b ^Box = Box(Int(1))` infer the same way, and keep
-     the `^`. *)
-  | N.Type_expr.Roaming ({ N.Type_expr.node = N.Type_expr.Path { generics = []; _ }; _ } as inner) ->
-      Type_decls.roaming env (type_scope ctx) te.N.Type_expr.span inner
-        (declared_type env ctx inner value_ty)
-  | _ -> Type_decls.resolve env (type_scope ctx) te
+let declared_type = Constants.declared_type
 
 (* A declaration is not a coercion site (types.md §4.2): the value has the
    declared type already. *)
