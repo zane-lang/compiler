@@ -88,7 +88,7 @@ _objects_tests := "tests/objects"
 _codegen_tests := "tests/codegen"
 _ffi_tests := "tests/ffi"
 _runtime_tests := "tests/runtime"
-_rest_tests := "tests/parser tests/semantics tests/unit tests/nesting"
+_rest_tests := "tests/parser tests/semantics tests/parity tests/unit tests/nesting"
 
 [group('test')]
 [doc('The compiler: golden files, parser acceptance, tiers and memory probes')]
