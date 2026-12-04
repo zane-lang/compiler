@@ -247,42 +247,45 @@ let positional actuals (s : S.t) =
   | S.Constructor { fields = true; _ } -> None
   | _ -> Some (List.map Option.some actuals)
 
-(* Whether parameter [p] could take its type only by inferring a type
-   parameter from the bare literal [a]: [p] is a bare type parameter, or [p]
-   is `@concepts$Array<T, n>` and [a] is an array literal of bare literals. A
-   literal at any other generic parameter, such as `Keeper<T>`, gets no hint:
-   wrapping the literal, or each element of an array literal, as the hint
-   advises, still gives no `Keeper`. *)
-let infers_from_literal (p : S.param) a =
+(* What a generic candidate's parameter [p] would have to infer a type
+   parameter from, when argument [a] fixes no type (generics.md §5.4):
+   [`Literal] when [p] is a bare type parameter and [a] a bare literal, and
+   [`Elements] when [a] is an array literal whose elements fix no type and [p]
+   is a bare type parameter or `@concepts$Array<T, n>`. A literal at any other
+   generic parameter, such as `Keeper<T>`, gets no hint: wrapping the
+   literal, or each element of an array literal, as the hint advises, still
+   gives no `Keeper`. *)
+let inferred_from_literal (p : S.param) a =
   let is_param t = match Ty.strip_mode t with Ty.Param _ -> true | _ -> false in
-  let literal_array =
-    match a.aty with Ty.Concept (Ty.Array_lit (e, _)) -> Ty.is_bare_literal e | _ -> false
+  let elements =
+    match a.aty with Ty.Concept (Ty.Array_lit _) when Ty.fixes_no_type a.aty -> Some `Elements | _ -> None
   in
   match Ty.strip_mode p.ty with
-  | Ty.Param _ -> Ty.is_bare_literal a.aty || literal_array
-  | Ty.Concept (Ty.Array_lit (e, _)) -> is_param e && literal_array
-  | _ -> false
+  | Ty.Param _ -> if Ty.is_bare_literal a.aty then Some `Literal else elements
+  | Ty.Concept (Ty.Array_lit (e, _)) when is_param e -> elements
+  | _ -> None
 
-(* Tests whether a bare literal sits where some generic candidate would have to
+(* Whether a bare literal sits where some generic candidate would have to
    infer a parameter from it -- the only mistake generics.md §5.4's hint is
-   for. [slots_for] places a call's arguments in a candidate's parameters, as
-   [resolve] does, so a positional argument and a field-constructor entry are
-   tested alike, and a candidate the call's form cannot reach is not tested. A
-   literal that fills an explicit `n @concepts$Int` is not such a literal, and
-   for a call with the wrong number of arguments the message names that
-   problem instead. *)
-let literal_drives_inference (cands : S.t list) (slots_for : S.t -> actual option list option) =
-  List.exists
+   for -- and whether that literal stands alone or as an array literal's
+   elements. [slots_for] places a call's arguments in a candidate's
+   parameters, as [resolve] does, so a positional argument and a
+   field-constructor entry are tested alike, and a candidate the call's form
+   cannot reach is not tested. A literal that fills an explicit
+   `n @concepts$Int` is not such a literal, and for a call with the wrong
+   number of arguments the message names that problem instead. *)
+let literal_hint (cands : S.t list) (slots_for : S.t -> actual option list option) =
+  List.find_map
     (fun (s : S.t) ->
-      s.generics <> []
-      &&
-      match slots_for s with
-      | Some slots when List.length s.params = List.length slots ->
-          List.exists2
-            (fun (p : S.param) slot ->
-              match slot with Some a -> p.binds = None && infers_from_literal p a | None -> false)
-            s.params slots
-      | _ -> false)
+      if s.generics = [] then None
+      else
+        match slots_for s with
+        | Some slots when List.length s.params = List.length slots ->
+            List.find_map
+              (fun ((p : S.param), slot) ->
+                match slot with Some a when p.binds = None -> inferred_from_literal p a | _ -> None)
+              (List.combine s.params slots)
+        | _ -> None)
     cands
 
 let describe_args actuals =
@@ -334,10 +337,15 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
          offered where only inference could have placed it (generics.md
          §5.4). *)
       let hint =
-        if literal_drives_inference cands slots_for then
-          "; a bare literal fixes no type, so it cannot drive inference: wrap it in \
-           the type it is meant to be, as `Int(4)`"
-        else ""
+        match literal_hint cands slots_for with
+        | Some `Literal ->
+            "; a bare literal fixes no type, so it cannot drive inference: wrap it in \
+             the type it is meant to be, as `Int(4)`"
+        | Some `Elements ->
+            "; an array literal of bare literals fixes no element type, so it cannot \
+             drive inference: wrap each element in the type it is meant to be, as \
+             `[Int(1), Int(2)]`"
+        | None -> ""
       in
       error env span
         (Printf.sprintf "no %s accepts %s; the %s %s%s" what args

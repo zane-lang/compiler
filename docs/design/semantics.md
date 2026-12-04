@@ -582,11 +582,14 @@ flows down.** The spec supports this directly:
   sites. `x Int = 20` is therefore a
   type error, not a coercion (§4.2).
 - Generic parameters are inferred from argument types. A bare literal
-  "**MUST NOT** drive inference" (`generics.md` §5.4). When no candidate
+  "**MUST NOT** drive inference" (`generics.md` §5.4), and neither does an
+  array literal of bare literals: `T echo(value T Type)` called as
+  `echo([1, 2])` fixes no `T`, since the `1` would choose it one level down.
+  `Ty.fixes_no_type` holds both cases for `Ty.unify`. When no candidate
   accepts a call, and a generic candidate would have had to infer a type
-  parameter from a bare literal, or an element type parameter from an array
-  literal of bare literals, the error adds a hint to wrap the literal, as
-  `Int(4)`. Every call that resolves among overloads gives the hint the same
+  parameter from a bare literal, the error adds a hint to wrap the literal,
+  as `Int(4)`; for an array literal of bare literals, the hint is to wrap
+  each element, as `[Int(1), Int(2)]`. Every call that resolves among overloads gives the hint the same
   way, since `Overloads.report_resolution` tests the arguments as the call
   placed them: a call to a function, a method, a function value, a worker or
   an intrinsic, a constructor in either form, a variant case, a subscript and

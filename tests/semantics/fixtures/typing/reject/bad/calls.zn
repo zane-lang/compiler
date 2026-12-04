@@ -51,6 +51,7 @@ Unit calls() {
 	k Int = tally(1, 2);
 	c Int = echo(4);
 	l Int = echo(4, 5);
+	arrayEcho Int = echo([1, 2]);
 	d Int = parse(String("1"));
 	e Int = one(Int(1)) ?? Int(0);
 	n Int = Int(1);
