@@ -66,10 +66,6 @@ File "downstream/main.zn", line 29, characters 39-43:
 29 | type ListAmpInt = #struct { e ListRef<&Int>; }               // ILLEGAL: & over a value type (§2.4)
    |                                       ^^^^
 Error: `@primitives$I64` is a value type, and `&` marks only a reference type (a `#` mould or a reference primitive)
-File "downstream/main.zn", line 35, characters 39-46:
-35 | type RefList = #struct { refs ListRef<&Engine>; }           // ILLEGAL: a ListRef holds owners (generics.md §8.5)
-   |                                       ^^^^^^^
-Error: `&downstream$Engine` is a reference, and it fills the elements of `@primitives$ListRef<&downstream$Engine>`; a `ListRef`'s elements are owners, never references
 File "downstream/main.zn", line 40, characters 31-37:
 40 | type UseGen = #struct { g Gen<Engine>; }                     // ILLEGAL
    |                               ^^^^^^

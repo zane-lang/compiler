@@ -195,7 +195,9 @@ let rec subst (s : subst) t =
     | Named (id, args) -> Named (id, List.map (subst_arg s) args)
     | Intrinsic i -> Intrinsic { i with args = List.map (subst_arg s) i.args }
     | Reference t -> Reference (subst s t)
-    | Roaming t -> Roaming (subst s t)
+    (* No reference is roaming: a reference has no owner to hand over, so
+       `^T` filled with an `&` type is that `&` type (memory.md §2.9). *)
+    | Roaming t -> ( match subst s t with Reference _ as r -> r | t -> Roaming t)
     | Concept c -> Concept (subst_concept s c)
     | Verb v ->
         Verb

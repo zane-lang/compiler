@@ -589,7 +589,7 @@ Error: `T` introduces a parameter, and only a named verb may: a generic function
 File "fixtures/typing/reject/bad/lambdas.zn", line 12, characters 43-106:
 12 |     narrow @primitives$ArrayRef<Int, 2> = @primitives$ArrayRef.fill(2, Int(at @primitives$I32) => Int(1));
    |                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `ArrayRef.fill`'s `make` takes its position as `@primitives$I32`, and a position is `@primitives$I64`, with no implicit constructor between them (generics.md §8.4)
+Error: `fill`'s `make` takes its position as `@primitives$I32`, and a position is `@primitives$I64`, with no implicit constructor between them (generics.md §8.4)
 File "fixtures/typing/reject/bad/literals.zn", line 5, characters 28-43:
 5 | type Scaled<T Type, factor @concepts$Float> = struct { item T; }
   |                            ^^^^^^^^^^^^^^^
@@ -706,16 +706,12 @@ File "fixtures/typing/reject/bad/marks.zn", line 58, characters 9-14:
 58 |     tap(count);
    |         ^^^^^
 Error: `@primitives$I64` is a value type, and it fills an `&` at the parameter `at`; `&` marks only a reference type, since a value is never referenced, only copied
-File "fixtures/typing/reject/bad/marks.zn", line 67, characters 26-31:
-67 | alias KiteRefs = ListRef<&Kite>;
-   |                          ^^^^^
-Error: `&bad$Kite` is a reference, and it fills the elements of `@primitives$ListRef<&bad$Kite>`; a `ListRef`'s elements are owners, never references
-File "fixtures/typing/reject/bad/marks.zn", line 74, characters 11-15:
-74 |     count ^Int(9);
+File "fixtures/typing/reject/bad/marks.zn", line 70, characters 11-15:
+70 |     count ^Int(9);
    |           ^^^^
 Error: `@primitives$I64` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
-File "fixtures/typing/reject/bad/marks.zn", line 75, characters 12-19:
-75 |     hamper ^Hamper(Int(10));
+File "fixtures/typing/reject/bad/marks.zn", line 71, characters 12-19:
+71 |     hamper ^Hamper(Int(10));
    |            ^^^^^^^
 Error: `bad$Hamper<@primitives$I64>` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
 File "fixtures/typing/reject/bad/matches.zn", line 6, characters 29-44:
@@ -1214,36 +1210,28 @@ File "fixtures/typing/reject/bad/sources.zn", line 111, characters 72-77:
 111 |     moving @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.refs([spare]);
     |                                                                        ^^^^^
 Error: a new reference must come from a settled place, and this is a roaming owner, which may still move; settle it first by moving it into an owner declared without `^`
-File "fixtures/typing/reject/bad/sources.zn", line 112, characters 73-79:
-112 |     taken @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.roaming([rung]);
-    |                                                                         ^^^^^^
-Error: `&bad$Bell` is a reference, and it fills a `^` at the parameter `values`; `^` takes an owner, and a reference has none to hand over
-File "fixtures/typing/reject/bad/sources.zn", line 113, characters 77-81:
-113 |     settledIn @primitives$ArrayRef<Bell, 1> = @primitives$ArrayRef.roaming([bell]);
+File "fixtures/typing/reject/bad/sources.zn", line 112, characters 77-81:
+112 |     settledIn @primitives$ArrayRef<Bell, 1> = @primitives$ArrayRef.roaming([bell]);
     |                                                                             ^^^^
 Error: `bell` is a settled owner, which may be referenced and so never moves; an owner that is to move is declared `^T`
-File "fixtures/typing/reject/bad/sources.zn", line 115, characters 38-45:
-115 |     counts @primitives$ArrayRef.refs([count]);
+File "fixtures/typing/reject/bad/sources.zn", line 114, characters 38-45:
+114 |     counts @primitives$ArrayRef.refs([count]);
     |                                      ^^^^^^^
 Error: `@primitives$I64` is a value type, and it fills an `&` at the result of `@primitives$ArrayRef.refs`; `&` marks only a reference type, since a value is never referenced, only copied
-File "fixtures/typing/reject/bad/sources.zn", line 130, characters 39-46:
-130 | Unit carried(row @primitives$ArrayRef<^T Type, 1>) {
+File "fixtures/typing/reject/bad/sources.zn", line 129, characters 39-46:
+129 | Unit carried(row @primitives$ArrayRef<^T Type, 1>) {
     |                                       ^^^^^^^
 Error: a marked introduction is written only on a parameter's own type, or as the element of a parameter's `@concepts$Array`, where it is the mode each element is passed in
-File "fixtures/typing/reject/bad/sources.zn", line 134, characters 55-62:
-134 | Unit wrapped(row @primitives$ArrayRef<@concepts$Array<&T Type, n @concepts$Int>, 1>) {
+File "fixtures/typing/reject/bad/sources.zn", line 133, characters 55-62:
+133 | Unit wrapped(row @primitives$ArrayRef<@concepts$Array<&T Type, n @concepts$Int>, 1>) {
     |                                                       ^^^^^^^
 Error: a marked introduction is written only on a parameter's own type, or as the element of a parameter's `@concepts$Array`, where it is the mode each element is passed in
-File "fixtures/typing/reject/bad/sources.zn", line 141, characters 19-23:
-141 |     settled Peal([bell]);
+File "fixtures/typing/reject/bad/sources.zn", line 140, characters 19-23:
+140 |     settled Peal([bell]);
     |                   ^^^^
 Error: `bell` is a settled owner, which may be referenced and so never moves; an owner that is to move is declared `^T`
-File "fixtures/typing/reject/bad/sources.zn", line 142, characters 19-25:
-142 |     pointing Peal([rung]);
-    |                   ^^^^^^
-Error: `&bad$Bell` is a reference, and it fills a `^` at the parameter `xs`; `^` takes an owner, and a reference has none to hand over
-File "fixtures/typing/reject/bad/sources.zn", line 143, characters 18-30:
-143 |     fresh Chime([Bell(Int(9))]);
+File "fixtures/typing/reject/bad/sources.zn", line 141, characters 18-30:
+141 |     fresh Chime([Bell(Int(9))]);
     |                  ^^^^^^^^^^^^
 Error: a new reference names a place, and this is a temporary value
 File "fixtures/typing/reject/bad/spawns.zn", line 44, characters 11-15:
@@ -1394,60 +1382,56 @@ File "fixtures/typing/reject/bad/typeValues.zn", line 33, characters 30-36:
 33 |     bare @primitives$ListRef(Couple);
    |                              ^^^^^^
 Error: `Couple` takes 1 type argument, and 0 were written
-File "fixtures/typing/reject/bad/typeValues.zn", line 34, characters 32-37:
-34 |     shared @primitives$ListRef(&Gong);
-   |                                ^^^^^
-Error: `&bad$Gong` is a reference, and it fills the elements of `@primitives$ListRef<&bad$Gong>`; a `ListRef`'s elements are owners, never references
-File "fixtures/typing/reject/bad/typeValues.zn", line 35, characters 30-36:
-35 |     introduced Hopper(Couple<U Type>);
+File "fixtures/typing/reject/bad/typeValues.zn", line 34, characters 30-36:
+34 |     introduced Hopper(Couple<U Type>);
    |                              ^^^^^^
 Error: `U` introduces a parameter, which only a verb signature may do; a type lists its parameters in its `< >` header
-File "fixtures/typing/reject/bad/typeValues.zn", line 36, characters 20-25:
-36 |     roaming Hopper(^Gong);
+File "fixtures/typing/reject/bad/typeValues.zn", line 35, characters 20-25:
+35 |     roaming Hopper(^Gong);
    |                    ^^^^^
 Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
-File "fixtures/typing/reject/bad/typeValues.zn", line 37, characters 25-31:
-37 |     roamingValue Hopper(^Knell);
+File "fixtures/typing/reject/bad/typeValues.zn", line 36, characters 25-31:
+36 |     roamingValue Hopper(^Knell);
    |                         ^^^^^^
 Error: `^bad$Knell` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
-File "fixtures/typing/reject/bad/typeValues.zn", line 37, characters 25-31:
-37 |     roamingValue Hopper(^Knell);
+File "fixtures/typing/reject/bad/typeValues.zn", line 36, characters 25-31:
+36 |     roamingValue Hopper(^Knell);
    |                         ^^^^^^
 Error: `bad$Knell` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
-File "fixtures/typing/reject/bad/typeValues.zn", line 38, characters 28-34:
-38 |     roamingMissing Hopper(^Absent);
+File "fixtures/typing/reject/bad/typeValues.zn", line 37, characters 28-34:
+37 |     roamingMissing Hopper(^Absent);
    |                            ^^^^^^
 Error: no type named `Absent` is in scope
-File "fixtures/typing/reject/bad/typeValues.zn", line 39, characters 23-32:
-39 |     bareResult Hopper(Gong[Int]);
+File "fixtures/typing/reject/bad/typeValues.zn", line 38, characters 23-32:
+38 |     bareResult Hopper(Gong[Int]);
    |                       ^^^^^^^^^
 Error: this function type returns `bad$Gong`, a reference type, bare; a borrow is never returned, so write `^bad$Gong` to hand back an owner or `&bad$Gong` to hand back a reference
-File "fixtures/typing/reject/bad/typeValues.zn", line 40, characters 59-75:
-40 |     fnTooMany ^@primitives$ListRef<Couple<Int>> = emptyOf(Couple<Int, Int>);
+File "fixtures/typing/reject/bad/typeValues.zn", line 39, characters 59-75:
+39 |     fnTooMany ^@primitives$ListRef<Couple<Int>> = emptyOf(Couple<Int, Int>);
    |                                                           ^^^^^^^^^^^^^^^^
 Error: `Couple` takes 1 type argument, and 2 were written
-File "fixtures/typing/reject/bad/typeValues.zn", line 41, characters 34-39:
-41 |     fnRoaming Int = Int(1):sized(^Gong);
+File "fixtures/typing/reject/bad/typeValues.zn", line 40, characters 34-39:
+40 |     fnRoaming Int = Int(1):sized(^Gong);
    |                                  ^^^^^
 Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
-File "fixtures/typing/reject/bad/typeValues.zn", line 42, characters 24-36:
-42 |     typeForValue Int = counted(Int);
+File "fixtures/typing/reject/bad/typeValues.zn", line 41, characters 24-36:
+41 |     typeForValue Int = counted(Int);
    |                        ^^^^^^^^^^^^
 Error: no `counted` accepts (Type); the candidates are `@primitives$Unit counted(n @concepts$Int, @concepts$Block)`; `@primitives$I64 counted(@primitives$I64)`
-File "fixtures/typing/reject/bad/typeValues.zn", line 43, characters 46-61:
-43 |     valueForType ^@primitives$ListRef<Int> = emptyOf(Int(1));
+File "fixtures/typing/reject/bad/typeValues.zn", line 42, characters 46-61:
+42 |     valueForType ^@primitives$ListRef<Int> = emptyOf(Int(1));
    |                                              ^^^^^^^^^^^^^^^
 Error: no `emptyOf` accepts (@primitives$I64); the candidate is `^@primitives$ListRef<T> emptyOf(T Type)`
-File "fixtures/typing/reject/bad/typeValues.zn", line 44, characters 25-38:
-44 |     unbuildable Knell = zeroOf(Knell);
+File "fixtures/typing/reject/bad/typeValues.zn", line 43, characters 25-38:
+43 |     unbuildable Knell = zeroOf(Knell);
    |                         ^^^^^^^^^^^^^
 Error: `bad$Knell` has no constructor (in `zeroOf` with T = bad$Knell, at fixtures/typing/reject/bad/typeValues.zn:21)
-File "fixtures/typing/reject/bad/typeValues.zn", line 45, characters 20-26:
-45 |     takesType Unit(T Type) => Unit();
+File "fixtures/typing/reject/bad/typeValues.zn", line 44, characters 20-26:
+44 |     takesType Unit(T Type) => Unit();
    |                    ^^^^^^
 Error: `Type` is a concept type, and only a named verb's parameter may have one: a lambda is one value with one exact type, and a generic function value is not specified (generics.md §9)
-File "fixtures/typing/reject/bad/typeValues.zn", line 47, characters 17-32:
-47 |     literal Int(n @concepts$Int) => Int(n);
+File "fixtures/typing/reject/bad/typeValues.zn", line 46, characters 17-32:
+46 |     literal Int(n @concepts$Int) => Int(n);
    |                 ^^^^^^^^^^^^^^^
 Error: `@concepts$Int` is a concept type, and only a named verb's parameter may have one: a lambda is one value with one exact type, and a generic function value is not specified (generics.md §9)
 File "fixtures/typing/reject/bad/types.zn", line 5, characters 1-23:

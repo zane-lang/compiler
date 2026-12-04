@@ -59,17 +59,19 @@ let types =
       "The storage behind `core`'s `String`: a value type whose handle owns its bytes, so a copy owns bytes of its \
        own. It is built from a string literal, from a scalar's text, or with `escaped` (types.md §2.7, §2.11)." );
     ( "@primitives$Array",
-      "A fixed-length value array of `n` elements of `T`, built from an array literal (generics.md §8.1)." );
+      "A fixed-length value array of `n` elements of `T`, built from an array literal or with `fill` (generics.md \
+       §8.2)." );
     ( "@primitives$ArrayRef",
       "A fixed-length array as a reference type, whose elements are fixed storage. It is built from an array \
        literal, with `refs` or `roaming` for the mode its elements are passed in, or with `fill` (generics.md \
        §8.4)." );
     ( "@primitives$List",
-      "A dynamically sized list of `T` as a value type, copied whole. It is a handle to one block of elements \
-       (generics.md §8.3)." );
+      "A dynamically sized list of `T` as a value type, copied whole. It is built empty or from an array literal, \
+       and is a handle to one block of elements (generics.md §8.3)." );
     ( "@primitives$ListRef",
-      "A dynamically sized list of `T` as a reference type, whose elements are owners. It is a handle to one \
-       block of elements (generics.md §8.5)." );
+      "A dynamically sized list of `T` as a reference type, whose elements are owners, values or references. \
+       It is built empty, or from an array literal with `refs` or `roaming` for the mode its elements are passed \
+       in, and is a handle to one block of elements (generics.md §8.5)." );
     ( "@primitives$ByteSet",
       "A set of bytes, made by `byteSet` from 256 flags and searched for with `findAny` and `findPair`. It is a \
        value type, and a copy owns a set of its own (types.md §2.12)." );
@@ -283,8 +285,8 @@ let methods =
       "A hash of `count` elements from `start`, the same for equal ranges within one run of the program \
        (generics.md §8.6)." );
     ( "@primitives$push",
-      "Adds `value` at the end of the list, taken through a `^T` parameter: an owner moves in, and a value \
-       is copied in (generics.md §8.6)." );
+      "Adds `value` at the end of the list, taken through a `^T` parameter: an owner moves in, a value is \
+       copied in, and a reference is minted or copied in, as for an `&T` parameter (generics.md §8.6)." );
     ("@primitives$size", "The number of elements in the list (generics.md §8.6).");
     ( "@primitives$remove",
       "Moves the element at `index` out of the list. The later elements shift down and keep their order \
@@ -342,6 +344,15 @@ let constructors =
     ( "@primitives$ArrayRef.fill",
       "An `ArrayRef` of `n` elements, each built by calling `make` once per position, in order, with the position \
        counted from 1 (generics.md §8.4)." );
+    ( "@primitives$Array.fill",
+      "An `Array` of `n` values, each made by calling `make` once per position, in order, with the position \
+       counted from 1 (generics.md §8.2)." );
+    ( "@primitives$ListRef.refs",
+      "A `ListRef` of references built from an array literal: a settled owner mints a reference, and a reference \
+       is copied in, in written order (generics.md §8.5)." );
+    ( "@primitives$ListRef.roaming",
+      "A `ListRef` built from an array literal of roaming owners, each of which moves in, in written order \
+       (generics.md §8.5)." );
     ( "@primitives$EventSource.every",
       "A timer, ready each time `interval` nanoseconds have passed since it was last ready, and always when the \
        interval is below 1 (concurrency.md §6.3)." );

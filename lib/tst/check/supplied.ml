@@ -133,6 +133,6 @@ let fill_index env span index =
   let src = Intrinsics.prim "I64" in
   conversion_lambda env span ~name:"position" ~src ~dst:index ~missing:(fun () ->
       Printf.sprintf
-        "`ArrayRef.fill`'s `make` takes its position as %s, and a position is %s, with no \
+        "`fill`'s `make` takes its position as %s, and a position is %s, with no \
          implicit constructor between them (generics.md §8.4)"
         (quote (Ty.to_string index)) (quote (Ty.to_string src)))

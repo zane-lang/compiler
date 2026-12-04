@@ -32,7 +32,7 @@ type OkRec = variant { done Unit; more OkRec; }              // legal: a boxed m
 type OkVal = struct { a Int; b OkRec; }                      // legal
 type OkValList = struct { items List<Int>; rows List<List<Int>>; }  // legal: a value list is a value
 type OkRef = #struct { e &Engine; owned Engine; items ListRef<Engine>; }  // legal
-type RefList = #struct { refs ListRef<&Engine>; }           // ILLEGAL: a ListRef holds owners (generics.md §8.5)
+type RefList = #struct { refs ListRef<&Engine>; }           // legal: a list of references (generics.md §8.5)
 
 /// A generic value type filled with a reference type reaches the same ban.
 type Gen<T Type> = struct { item T; }

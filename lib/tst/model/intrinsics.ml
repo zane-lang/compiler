@@ -232,6 +232,14 @@ let constructors =
   let roaming_length = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind in
   let moded mode e n = Ty.Concept (Ty.Array_lit (mode (Ty.Param e), Ty.Number_param n)) in
   let fill_element = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let literal_list_element = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let literal_list_length = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind in
+  let literal_ref_element = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let literal_ref_length = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind in
+  let literal_refs_element = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let literal_refs_length = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind in
+  let literal_roaming_element = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let literal_roaming_length = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind in
   let keys_key = Ty.fresh_param ~name:"K" ~kind:Ty.Type_kind in
   let keys_value = Ty.fresh_param ~name:"V" ~kind:Ty.Type_kind in
   let values_key = Ty.fresh_param ~name:"K" ~kind:Ty.Type_kind in
@@ -291,31 +299,59 @@ let constructors =
       ctor ~generics:[ roaming_element; roaming_length ] ~member:"roaming" "ArrayRef"
         [ param "values" (moded (fun t -> Ty.Roaming t) roaming_element roaming_length) ]
         (fixed "ArrayRef" roaming_element roaming_length);
-      (* `make` takes the position as an `I`: `@primitives$I64`, or a type
-         with an implicit constructor from it, as a worker's step result
-         reaches `@primitives$Bool` (generics.md §8.4). The last parameter,
-         `index`, is the checker's: a lambda converting each position to an
-         `I` (Supplied.fill_index). *)
-      ctor ~generics:[ fill_element; fill_length; fill_index ] ~member:"fill" "ArrayRef"
-        [
-          param ~binds:fill_length "n" (Ty.Concept Ty.Integer_lit);
-          param "make"
-            (Ty.Verb
-               {
-                 Ty.this_ = None;
-                 params = [ Ty.Param fill_index ];
-                 ret = Ty.Roaming (Ty.Param fill_element);
-                 abort = None;
-                 is_mut = false;
-               });
-          param "index"
-            (Ty.Verb
-               { Ty.this_ = None; params = [ prim "I64" ]; ret = Ty.Param fill_index; abort = None; is_mut = false });
-        ]
-        (fixed "ArrayRef" fill_element fill_length);
+    ]
+  (* `ArrayRef.fill` and `Array.fill`. `make` takes the position as an `I`:
+     `@primitives$I64`, or a type with an implicit constructor from it, as
+     a worker's step result reaches `@primitives$Bool` (generics.md §8.4).
+     The last parameter, `index`, is the checker's: a lambda converting each
+     position to an `I` (Supplied.fill_index). *)
+  @ List.map
+      (fun (container, fill_element, fill_length, fill_index) ->
+        ctor ~generics:[ fill_element; fill_length; fill_index ] ~member:"fill" container
+          [
+            param ~binds:fill_length "n" (Ty.Concept Ty.Integer_lit);
+            param "make"
+              (Ty.Verb
+                 {
+                   Ty.this_ = None;
+                   params = [ Ty.Param fill_index ];
+                   ret = Ty.Roaming (Ty.Param fill_element);
+                   abort = None;
+                   is_mut = false;
+                 });
+            param "index"
+              (Ty.Verb
+                 { Ty.this_ = None; params = [ prim "I64" ]; ret = Ty.Param fill_index; abort = None; is_mut = false });
+          ]
+          (fixed container fill_element fill_length))
+      [
+        ("ArrayRef", fill_element, fill_length, fill_index);
+        ( "Array",
+          Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind,
+          Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind,
+          Ty.fresh_param ~name:"I" ~kind:Ty.Type_kind );
+      ]
+  @ [
       ctor ~generics:[ list_element ] "List"
         [ param ~binds:list_element "T" (Ty.Concept Ty.Type_value) ]
         (prim "List" ~args:[ Ty.Type (Ty.Param list_element) ]);
+      (* A list of an array literal's elements, in written order, each
+         passed in the mode the constructor writes on it, as `ArrayRef`'s
+         literal constructors pass theirs (generics.md §8.4): `List` and
+         `ListRef` borrow and so copy, `ListRef.refs` takes references, and
+         `ListRef.roaming` takes owners. *)
+      ctor ~generics:[ literal_list_element; literal_list_length ] "List"
+        [ param "values" (elements literal_list_element literal_list_length) ]
+        (prim "List" ~args:[ Ty.Type (Ty.Param literal_list_element) ]);
+      ctor ~generics:[ literal_ref_element; literal_ref_length ] "ListRef"
+        [ param "values" (elements literal_ref_element literal_ref_length) ]
+        (prim "ListRef" ~args:[ Ty.Type (Ty.Param literal_ref_element) ]);
+      ctor ~generics:[ literal_refs_element; literal_refs_length ] ~member:"refs" "ListRef"
+        [ param "values" (moded (fun t -> Ty.Reference t) literal_refs_element literal_refs_length) ]
+        (prim "ListRef" ~args:[ Ty.Type (Ty.Reference (Ty.Param literal_refs_element)) ]);
+      ctor ~generics:[ literal_roaming_element; literal_roaming_length ] ~member:"roaming" "ListRef"
+        [ param "values" (moded (fun t -> Ty.Roaming t) literal_roaming_element literal_roaming_length) ]
+        (prim "ListRef" ~args:[ Ty.Type (Ty.Param literal_roaming_element) ]);
       (* A worker pool (concurrency.md §6.1), with shared state and the
          funnel that writes it, or with none. `E` is read off the funnel's
          parameter. The funnel's result is any `F`, so that `core` can pass
@@ -705,10 +741,11 @@ let control_functions =
   ]
   @ List.map worker [ ("work", []); ("register", [ param "source" (prim "EventSource") ]) ]
 
-(* Whether [s] is `@primitives$ArrayRef.fill`, whose call takes the
-   checker's [index]. *)
+(* Whether [s] is `@primitives$Array.fill` or `@primitives$ArrayRef.fill`,
+   whose call takes the checker's [index]. *)
 let is_fill (s : S.t) =
-  s.S.home = S.Namespace "primitives" && s.S.name = "@primitives$ArrayRef.fill"
+  s.S.home = S.Namespace "primitives"
+  && (s.S.name = "@primitives$Array.fill" || s.S.name = "@primitives$ArrayRef.fill")
 
 (* Whether [spelling] runs a worker, so its call takes the checker's [test]. *)
 let is_worker spelling = spelling = "@controlflow$work" || spelling = "@controlflow$register"
