@@ -11,7 +11,7 @@ open Verb_context
 
 let constant_ref env ctx (d : decl) span =
   Exports.check_name env ~package:ctx.package d span;
-  let ty = Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id) in
+  let ty = Constants.constant_type env d in
   mk (T.Expr.Var (T.Name_ref.Global { decl = d.id; name = decl_name d })) ty span
 
 let call_only env span name =

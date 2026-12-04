@@ -1,0 +1,16 @@
+package bad;
+
+/// Package constants. A constant declared with a bare generic type name takes the type's
+/// arguments from its value, so a value that names its own constant, directly
+/// or through another such constant, has no type to take.
+type Tureen<T Type> = struct { held T; }
+
+Tureen<T>(held T Type) => init{ held; }
+
+narcissus Tureen(narcissus.held);
+castor Tureen(pollux.held);
+pollux Tureen(castor.held);
+
+/// A constant follows the rule a local follows, so a function type that
+/// returns a bare reference is refused here as in a body.
+chime Kite[Int] = Kite(i Int) => Kite(i);

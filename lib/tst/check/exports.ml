@@ -2,7 +2,7 @@
    lambda may have, and which exported lambdas a build gives C symbols.
 
    Entry-point rights (§8.4) are given where a body is checked
-   ([Program.package_context]), and the rule that only root-package code
+   ([Constants.package_context]), and the rule that only root-package code
    names an exported lambda where [Name_values] resolves an identifier
    ([check_name]). *)
 

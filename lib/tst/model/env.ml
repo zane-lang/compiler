@@ -234,7 +234,8 @@ type deferred = {
   kinds : (Ty.t * (Ty.arg * Span.t) list * Span.t) Queue.t;
 }
 
-(* Pass 4 ([Verb_signatures]): every verb's signature, each constant's type,
+(* Pass 4 ([Verb_signatures]): every verb's signature, each enum map's type
+   (pass 5 records each constant's type in the same table, [Constants]),
    every verb where a call site finds it -- constructors under the type they
    build, methods under their name, operators under their token, subscripts
    under nothing, since a subscript is found by its subject -- the enum maps,
@@ -355,6 +356,9 @@ module Verbs : sig
   val view : verbs -> t
   val signature : t -> int -> Signature.t option
   val constant_type : t -> int -> Ty.t option
+
+  (* Pass 5 records each constant's type, once it has settled it ([Constants]). *)
+  val set_constant_type : t -> int -> Ty.t -> unit
   val constructors : t -> type_key -> Signature.t list
   val methods : t -> string -> Signature.t list
   val fold_methods : (string -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
@@ -370,6 +374,7 @@ end = struct
   let view verbs = verbs
   let signature t id = Hashtbl.find_opt t.signatures id
   let constant_type t id = Hashtbl.find_opt t.constant_types id
+  let set_constant_type t id ty = Hashtbl.replace t.constant_types id ty
   let constructors t key = Hashtbl.find_all t.constructors key
   let methods t name = Hashtbl.find_all t.methods name
   let fold_methods f t acc = Hashtbl.fold f t.methods acc
@@ -412,6 +417,11 @@ type ('names, 'types, 'verbs, 'instances) t = {
      value is a capability fixed where it is declared, which a call marked
      `comptime` may name without computing it again (Comptime_locals). *)
   foreign_locals : (int, unit) Hashtbl.t;
+  (* Each package constant's typed value, by declaration id, once pass 5 has
+     typed it, and [None] while pass 5 is typing it, so a constant whose type
+     comes from its value is not typed forever when its value names it
+     ([Constants]). *)
+  constant_values : (int, Nodes.Expr.t option) Hashtbl.t;
   (* The names this check resolved, when the caller asked for them
      (docs/design/language-server.md). *)
   uses : Uses.t;
@@ -436,6 +446,7 @@ let start ?(uses = Uses.create false) () =
     counters = { next_decl = ref 0; next_param = ref intrinsic_params; next_local = ref 0 };
     interfaces = Hashtbl.create 4;
     foreign_locals = Hashtbl.create 4;
+    constant_values = Hashtbl.create 16;
     names = ();
     types = ();
     verbs = ();
