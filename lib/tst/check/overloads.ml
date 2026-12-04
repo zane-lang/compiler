@@ -249,14 +249,18 @@ let positional actuals (s : S.t) =
 
 (* Whether parameter [p] could take its type only by inferring a type
    parameter from the bare literal [a]: [p] is a bare type parameter, or [p]
-   holds a type parameter as its element and [a] is an array literal of bare
-   literals. A literal at a parameter such as `Keeper<T>` is not inferred
-   from, since no wrapping of the literal could fill that parameter. *)
+   holds a type parameter as its element, as `@concepts$Array<T, n>` does, and
+   [a] is an array literal of bare literals. A literal at a parameter such as
+   `Keeper<T>` gets no hint: wrapping the literal in its own type, as the hint
+   advises, still gives no `Keeper`. *)
 let infers_from_literal (p : S.param) a =
-  match (Ty.strip_mode p.ty, a.aty) with
-  | Ty.Param _, t -> Ty.is_bare_literal t
-  | (Ty.Intrinsic { args; _ } | Ty.Named (_, args)), Ty.Concept (Ty.Array_lit (e, _)) ->
-      Ty.is_bare_literal e && List.exists (function Ty.Type (Ty.Param _) -> true | _ -> false) args
+  let is_param t = match Ty.strip_mode t with Ty.Param _ -> true | _ -> false in
+  let literal_array = match a.aty with Ty.Concept (Ty.Array_lit (e, _)) -> Ty.is_bare_literal e | _ -> false in
+  match Ty.strip_mode p.ty with
+  | Ty.Param _ -> Ty.is_bare_literal a.aty || literal_array
+  | Ty.Concept (Ty.Array_lit (e, _)) -> is_param e && literal_array
+  | Ty.Intrinsic { args; _ } | Ty.Named (_, args) ->
+      literal_array && List.exists (function Ty.Type t -> is_param t | Ty.Number _ -> false) args
   | _ -> false
 
 (* Tests whether a bare literal sits where some generic candidate would have to

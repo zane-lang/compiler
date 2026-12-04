@@ -38,6 +38,8 @@ T *(left Larder, right T Type) => right;
 /// A list of field entries gives each field once, in a field-constructor call
 /// and in an `init{ }` alike.
 Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
+/// An array literal of bare literals fixes no element type either.
+Unit convoy(boats @concepts$Array<T Type, n @concepts$Int>, flag Bool) => Unit();
 
 Unit calls() {
 	a Int = pair(Int(1), Int(2));
@@ -63,6 +65,7 @@ Unit calls() {
 	shelved Int = larder[4];
 	stocked Int = larder * 4;
 	repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
+	convoy([1, 2], 3);
 	i Int = count.raw ?? count.raw;
 	digits @primitives$String("7");
 	m @primitives$I64 = digits:parseI64();

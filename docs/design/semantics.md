@@ -584,12 +584,14 @@ flows down.** The spec supports this directly:
   type error, not a coercion (§4.2).
 - Generic parameters are inferred from argument types. A bare literal
   "**MUST NOT** drive inference" (`generics.md` §5.4). When no candidate
-  accepts a call, and a generic candidate would have had to infer a bare type
-  parameter from a bare literal, the error adds a hint to wrap the literal,
-  as `Int(4)`. Every form of call gives the hint the same way:
-  `Overloads.report_resolution` tests the arguments as the call placed them,
-  for a function, a method, a constructor in either form, a variant case, a
-  subscript and an operator.
+  accepts a call, and a generic candidate would have had to infer a type
+  parameter from a bare literal, or an element type parameter from an array
+  literal of bare literals, the error adds a hint to wrap the literal, as
+  `Int(4)`. Every call that resolves among overloads gives the hint the same
+  way, since `Overloads.report_resolution` tests the arguments as the call
+  placed them: a call to a function, a method, a function value, a worker or
+  an intrinsic, a constructor in either form, a variant case, a subscript and
+  an operator.
 
 So the only place a destination type matters is a coercion site, and there the
 destination comes from the candidate being tried, not from context; an
