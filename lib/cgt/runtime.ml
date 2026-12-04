@@ -87,6 +87,16 @@ type fn =
   | Arguments
   (* The monotonic clock, in nanoseconds (`@runtime$monotonicNanoseconds`). *)
   | Monotonic_ns
+  (* The program's files (effects.md §6.7, runtime/files.c): a file read,
+     written or appended to, its kind, a file or directory removed, a
+     directory made or listed, and a rename. *)
+  | File_read
+  | File_write
+  | File_kind
+  | File_remove
+  | Dir_make
+  | Dir_list
+  | File_rename
   | Parse_i64
   | Parse_f64
   | Parse_f64_at
@@ -153,7 +163,7 @@ type fn =
   | Workers_state
   | Workers_elements
 
-let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Index_find; Index_insert; Index_remove; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Main_aborted; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements ]
+let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Index_find; Index_insert; Index_remove; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Main_aborted; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; File_read; File_write; File_kind; File_remove; Dir_make; Dir_list; File_rename; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements ]
 
 let name = function
   | Print -> "zane_print"
@@ -211,6 +221,13 @@ let name = function
   | Writeback -> "zane_writeback"
   | Arguments -> "zane_arguments"
   | Monotonic_ns -> "zane_monotonic_ns"
+  | File_read -> "zane_file_read"
+  | File_write -> "zane_file_write"
+  | File_kind -> "zane_file_kind"
+  | File_remove -> "zane_file_remove"
+  | Dir_make -> "zane_dir_make"
+  | Dir_list -> "zane_dir_list"
+  | File_rename -> "zane_file_rename"
   | Parse_i64 -> "zane_parse_i64"
   | Parse_f64 -> "zane_parse_f64"
   | Parse_f64_at -> "zane_parse_f64_at"
@@ -322,6 +339,11 @@ let signature = function
   | Writeback -> (Void, [ Ptr; Ptr; I64; Ptr ])
   | Arguments -> (Void, [ Ptr ])
   | Monotonic_ns -> (I64, [])
+  | File_read | Dir_list -> (Void, [ Ptr; Ptr; Ptr ])
+  | File_write -> (I64, [ Ptr; Ptr; I64 ])
+  | File_kind | Dir_make -> (I64, [ Ptr ])
+  | File_remove -> (I64, [ Ptr; I64 ])
+  | File_rename -> (I64, [ Ptr; Ptr ])
   | Parse_i64 -> (I64, [ Ptr; Ptr ])
   | Parse_f64 -> (I64, [ Ptr; Ptr ])
   | Parse_f64_at -> (I64, [ Ptr; Ptr; I64; I64 ])

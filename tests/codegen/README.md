@@ -395,6 +395,14 @@ makes of them.
   texts shorter than a block and longer than several, finding the first
   position counted from 1 or 0; and hashes equal strings made apart alike
   with `hashBytes`.
+- `files` is the program's files (effects.md §6.7), in a directory named
+  from the monotonic clock so that the builds the suite runs at once each
+  work in their own: a file written, read back, appended to, emptied and
+  made by an append, kinds of what is at a path, a directory listed in
+  bytewise order with a directory among its files and listed empty, a
+  rename over an existing file, each failure aborting with its code
+  (nothing there, a file listed as a directory, a full directory removed,
+  a path with a zero byte), and everything removed again.
 - `hashIndex` keeps hash indexes (generics.md §8.7) for lists of `I64`
   keys, of strings and of a struct wrapping an `I64`: a thousand keys
   added one push at a time, which makes the index anew several times, each
@@ -479,8 +487,8 @@ keys.
 `comptime` that the compiler refuses (docs/design/comptime.md K7, K9), one
 that prints, one that reads past a list's end, one whose handler prints,
 one that prints only on a branch its evaluation never takes, one whose
-argument prints, and one given a function value that prints, each reported
-at its call.
+argument prints, one given a function value that prints, one that writes a
+file and one that reads a file, each reported at its call.
 
 `hugeArray`, `nestedArray`, `beyondLimit` and `beyondLimitField` are refusals of a type too
 large to hold (docs/design/lowering.md §9): an `Array<I64, 4294967296>` and

@@ -147,6 +147,13 @@ void zane_byte_set(zane_list *out, const uint8_t *flags);
 int64_t zane_text_find_any(const zane_text *text, int64_t at, int64_t count, const zane_list *set);
 int64_t zane_text_find_pair(const zane_text *text, int64_t at, int64_t count, const zane_list *first, int64_t gap, const zane_list *second);
 void zane_arguments(zane_list *out);
+void zane_file_read(zane_text *out, const zane_text *path, int64_t *status);
+int64_t zane_file_write(const zane_text *path, const zane_text *bytes, int64_t append);
+int64_t zane_file_kind(const zane_text *path);
+int64_t zane_file_remove(const zane_text *path, int64_t directory);
+int64_t zane_dir_make(const zane_text *path);
+int64_t zane_file_rename(const zane_text *from, const zane_text *to);
+void zane_dir_list(zane_list *out, const zane_text *path, int64_t *status);
 
 /* value.c */
 int64_t zane_constant_begin(int64_t *state);

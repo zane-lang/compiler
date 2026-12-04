@@ -72,6 +72,8 @@ let types =
     t "primitives" "HashIndex";
     t ~reference:true "runtime" "Console";
     t ~reference:true "runtime" "Runtime";
+    (* The program's files (effects.md §6.7). *)
+    t ~reference:true "runtime" "Files";
   ]
 
 let find_type namespace name =
@@ -81,8 +83,14 @@ let prim ?(args = []) name = Ty.Intrinsic { namespace = "primitives"; name; args
 let runtime name = Ty.Intrinsic { namespace = "runtime"; name; args = [] }
 let pool t s e = prim "WorkerPool" ~args:[ Ty.Type t; Ty.Type s; Ty.Type e ]
 
-(* `@program$console` and `@program$runtime` (effects.md §6.6). *)
-let values = [ ("program", "console", runtime "Console"); ("program", "runtime", runtime "Runtime") ]
+(* `@program$console`, `@program$runtime` (effects.md §6.6) and
+   `@program$files` (§6.7). *)
+let values =
+  [
+    ("program", "console", runtime "Console");
+    ("program", "runtime", runtime "Runtime");
+    ("program", "files", runtime "Files");
+  ]
 
 let find_value namespace name =
   List.find_map
@@ -374,6 +382,33 @@ let methods =
     (* The monotonic clock in nanoseconds, a read of the runtime: it never
        goes back, and a program uses only the difference of two readings. *)
     meth "runtime" "monotonicNanoseconds" [ param "this" (runtime "Runtime") ] (prim "I64");
+  ]
+  (* The program's files (effects.md §6.7). A path is a string's bytes. An
+     operation that fails aborts with a code that means the same on every
+     system: 1 nothing at the path, 2 permission denied, 3 something already
+     there, 4 a file where a directory was named or a directory where a
+     file was, 5 a directory that is not empty, and 6 any other failure.
+     Reading a file, its kind or a directory is a read of capability-backed
+     state, as `arguments` is; the rest are writes, so `mut`. *)
+  @ (let files = param "this" (runtime "Files") and path = param "path" (prim "String") in
+     let fails = Some (prim "I64") in
+     [
+       meth ~abort:fails "runtime" "readFile" [ files; path ] (prim "String");
+       meth ~abort:fails ~is_mut:true "runtime" "writeFile" [ files; path; param "bytes" (prim "String") ] (prim "Unit");
+       meth ~abort:fails ~is_mut:true "runtime" "appendFile" [ files; path; param "bytes" (prim "String") ] (prim "Unit");
+       (* 0 when nothing is at the path, 1 a file, 2 a directory, 3 anything
+          else. *)
+       meth "runtime" "fileKind" [ files; path ] (prim "I64");
+       meth ~abort:fails ~is_mut:true "runtime" "removeFile" [ files; path ] (prim "Unit");
+       meth ~abort:fails ~is_mut:true "runtime" "makeDirectory" [ files; path ] (prim "Unit");
+       meth ~abort:fails ~is_mut:true "runtime" "removeDirectory" [ files; path ] (prim "Unit");
+       (* The names in a directory, in bytewise order. *)
+       meth ~abort:fails "runtime" "listDirectory" [ files; path ] (prim "List" ~args:[ Ty.Type (prim "String") ]);
+       meth ~abort:fails ~is_mut:true "runtime" "rename"
+         [ files; param "from" (prim "String"); param "to" (prim "String") ]
+         (prim "Unit");
+     ])
+  @ [
     (* A number read from a string's text (types.md §2.10). *)
     meth ~abort:(Some (prim "Unit")) "primitives" "parseI64"
       [ param "this" (prim "String") ]

@@ -85,6 +85,9 @@ let types =
     ( "@runtime$Runtime",
       "The program's runtime, reached as `@program$runtime`: the size of its thread pool, the program's \
        arguments and the monotonic clock (effects.md §6.6, concurrency.md §2.2)." );
+    ( "@runtime$Files",
+      "The program's files, reached as `@program$files`: files read, written and removed, and directories made, \
+       listed and removed (effects.md §6.7)." );
     ( "@concepts$Int",
       "The type of an integer literal, a single value known at compile time. As a parameter's type it also \
        marks a number parameter, as in `n @concepts$Int` (syntax.md §2.8, generics.md §3)." );
@@ -106,6 +109,7 @@ let values =
   [
     ("@program$console", "The running program's console, a `@runtime$Console` (effects.md §6.6).");
     ("@program$runtime", "The running program's runtime, a `@runtime$Runtime` (effects.md §6.6).");
+    ("@program$files", "The running program's files, a `@runtime$Files` (effects.md §6.7).");
   ]
 
 let control_flow =
@@ -195,6 +199,50 @@ let methods =
       "Sizes the runtime's thread pool to `count` threads. A `count` below 1 aborts the call and leaves the pool \
        as it was (concurrency.md §2.2)." );
     ("@runtime$setThreadsAuto", "Sizes the runtime's thread pool to the hardware's concurrency again (concurrency.md §2.2).");
+    ( "@runtime$readFile",
+      "The bytes of the file at `path`. Reading a file reads capability-backed state, so no fold evaluates \
+       it and no memoized call makes it. It aborts with 1 when nothing is at the path, 2 when permission is \
+       denied, 3 when something is already there, 4 when a file is where a directory was named or a \
+       directory where a file was, 5 when a directory is not empty, and 6 on any other failure (effects.md \
+       §6.7)." );
+    ( "@runtime$writeFile",
+      "Makes the file at `path` hold `bytes`, made when it does not exist. It aborts with 1 when nothing is \
+       at the path, 2 when permission is denied, 3 when something is already there, 4 when a file is where \
+       a directory was named or a directory where a file was, 5 when a directory is not empty, and 6 on any \
+       other failure (effects.md §6.7)." );
+    ( "@runtime$appendFile",
+      "Adds `bytes` to the end of the file at `path`, made when it does not exist. It aborts with 1 when \
+       nothing is at the path, 2 when permission is denied, 3 when something is already there, 4 when a \
+       file is where a directory was named or a directory where a file was, 5 when a directory is not \
+       empty, and 6 on any other failure (effects.md §6.7)." );
+    ( "@runtime$fileKind",
+      "What is at `path`: 0 for nothing, 1 for a file, 2 for a directory and 3 for anything else \
+       (effects.md §6.7)." );
+    ( "@runtime$removeFile",
+      "Removes the file at `path`. It aborts with 1 when nothing is at the path, 2 when permission is \
+       denied, 3 when something is already there, 4 when a file is where a directory was named or a \
+       directory where a file was, 5 when a directory is not empty, and 6 on any other failure (effects.md \
+       §6.7)." );
+    ( "@runtime$makeDirectory",
+      "Makes a new, empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
+       permission is denied, 3 when something is already there, 4 when a file is where a directory was \
+       named or a directory where a file was, 5 when a directory is not empty, and 6 on any other failure \
+       (effects.md §6.7)." );
+    ( "@runtime$removeDirectory",
+      "Removes the empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
+       permission is denied, 3 when something is already there, 4 when a file is where a directory was \
+       named or a directory where a file was, 5 when a directory is not empty, and 6 on any other failure \
+       (effects.md §6.7)." );
+    ( "@runtime$listDirectory",
+      "The names in the directory at `path`, without `.` and `..`, in bytewise order. It aborts with 1 when \
+       nothing is at the path, 2 when permission is denied, 3 when something is already there, 4 when a \
+       file is where a directory was named or a directory where a file was, 5 when a directory is not \
+       empty, and 6 on any other failure (effects.md §6.7)." );
+    ( "@runtime$rename",
+      "Moves the file or directory at `from` to `to`, replacing a file there. It aborts with 1 when nothing \
+       is at the path, 2 when permission is denied, 3 when something is already there, 4 when a file is \
+       where a directory was named or a directory where a file was, 5 when a directory is not empty, and 6 \
+       on any other failure (effects.md §6.7)." );
     ("@runtime$arguments", "The arguments the program was started with (effects.md §6.6).");
     ( "@runtime$monotonicNanoseconds",
       "The monotonic clock in nanoseconds. A later reading is never smaller than an earlier one, and only \

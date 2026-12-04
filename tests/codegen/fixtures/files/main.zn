@@ -1,0 +1,136 @@
+/// The program's files (effects.md §6.7), in a directory of the fixture's
+/// own, named from the monotonic clock so that the builds the tests run at
+/// once each work in their own: a file written, read back, appended to and
+/// replaced, its kind, a directory made, listed in bytewise order and
+/// removed, a rename, and each failure aborting with its code. Each check
+/// prints `yes` when it holds and `no` when it does not.
+package files;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Bool same(a I64, b I64) => @operators$equal(a, b);
+Bool sameText(a String, b String) => @operators$equal(a, b);
+
+/// The code an operation aborts with, or 0 when it does not abort.
+I64 removed(path String) {
+	@program$files!removeFile(path) ? code {
+		return code;
+	}
+	return I64(0);
+}
+
+I64 read(path String) {
+	text String = @program$files:readFile(path) ? code {
+		return code;
+	}
+	return I64(0);
+}
+
+I64 made(path String) {
+	@program$files!makeDirectory(path) ? code {
+		return code;
+	}
+	return I64(0);
+}
+
+I64 unmade(path String) {
+	@program$files!removeDirectory(path) ? code {
+		return code;
+	}
+	return I64(0);
+}
+
+I64 listed(path String) {
+	names @primitives$List<String> = @program$files:listDirectory(path) ? code {
+		return code;
+	}
+	return I64(0);
+}
+
+Unit?String main() {
+	dir String = @operators$concat(String("zane-files-"), String(@program$runtime:monotonicNanoseconds()));
+	slash String = @operators$concat(dir, String("/"));
+	a String = @operators$concat(slash, String("a.txt"));
+	b String = @operators$concat(slash, String("b.txt"));
+	sub String = @operators$concat(slash, String("sub"));
+
+	check(same(@program$files:fileKind(dir), I64(0)));
+	@program$files!makeDirectory(dir) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	check(same(@program$files:fileKind(dir), I64(2)));
+	check(same(made(dir), I64(3)));
+
+	// Written, read back, appended to and replaced.
+	@program$files!writeFile(a, String("hello")) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	check(same(@program$files:fileKind(a), I64(1)));
+	check(sameText((@program$files:readFile(a) ?? String("missing")), String("hello")));
+	@program$files!appendFile(a, String(", world")) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	check(sameText((@program$files:readFile(a) ?? String("missing")), String("hello, world")));
+	@program$files!writeFile(a, String("")) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	check(same((@program$files:readFile(a) ?? String("missing")):byteCount(), I64(0)));
+	@program$files!appendFile(b, String("made by appending")) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	check(sameText((@program$files:readFile(b) ?? String("missing")), String("made by appending")));
+
+	// Listed in bytewise order, a directory among the files.
+	@program$files!makeDirectory(sub) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	names @primitives$List<String> = @program$files:listDirectory(dir) ?? @primitives$List(String);
+	check(same(names:size(), I64(3)));
+	check(sameText(names[I64(1)], String("a.txt")));
+	check(sameText(names[I64(2)], String("b.txt")));
+	check(sameText(names[I64(3)], String("sub")));
+	empty @primitives$List<String> = @program$files:listDirectory(sub) ?? @primitives$List(String);
+	check(same(empty:size(), I64(0)));
+
+	// A rename replaces the file at its target.
+	@program$files!rename(b, a) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	check(sameText((@program$files:readFile(a) ?? String("missing")), String("made by appending")));
+	check(same(@program$files:fileKind(b), I64(0)));
+
+	// Each failure aborts with its code.
+	check(same(read(b), I64(1)));
+	check(same(removed(b), I64(1)));
+	check(same(listed(a), I64(4)));
+	check(same(unmade(dir), I64(5)));
+	check(same(read(String.escaped("a\0b")), I64(6)));
+
+	// Removed again, so the directory is gone.
+	@program$files!removeDirectory(sub) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	@program$files!removeFile(a) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	@program$files!removeDirectory(dir) ? code {
+		abort @operators$concat(String("failed with "), String(code));
+	}
+	check(same(@program$files:fileKind(dir), I64(0)));
+	return Unit();
+}

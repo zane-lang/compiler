@@ -4109,6 +4109,128 @@
   (diff golden/expressions.out expressions.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/files))
+ (targets files.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build files.exe --package fixtures/files)))
+
+(rule
+ (deps (source_tree fixtures/files))
+ (targets files.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build files.optimized.exe --optimize --package fixtures/files)))
+
+(rule
+ (deps (source_tree fixtures/files))
+ (targets files.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build files.tiered.exe --tiered --package fixtures/files)))
+
+(rule
+ (deps (source_tree fixtures/files))
+ (targets files.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up files.tier1 --package fixtures/files)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    files.checked.out.actual
+    (run ./files.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/files.out files.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    files.unchecked.out.actual
+    (run ./files.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/files.out files.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    files.optimized.checked.out.actual
+    (run ./files.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/files.out files.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    files.optimized.unchecked.out.actual
+    (run ./files.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/files.out files.optimized.unchecked.out.actual)))
+
+(rule
+ (deps files.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./files.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    files.tiered.checked.out.actual
+    (run ./files.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/files.out files.tiered.checked.out.actual)))
+
+(rule
+ (deps files.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./files.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    files.tiered.unchecked.out.actual
+    (run ./files.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/files.out files.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/fillIndex))
  (targets fillIndex.exe)
  (action

@@ -277,7 +277,7 @@ let holds_reference env (ft : Ty.t) =
   | ft -> is_reference env ft
 
 (* Whether [t] is a capability (effects.md §6): a foreign handle type of
-   [handle_kind] [Capability], or the program's console or runtime. *)
+   [handle_kind] [Capability], or the program's console, runtime or files. *)
 let is_capability env (t : Ty.t) =
   match Ty.strip_mode t with
   | Ty.Named (tid, _) -> (
@@ -285,7 +285,7 @@ let is_capability env (t : Ty.t) =
       match type_info_of_id env tid with
       | Some { definition = Some (Handle h); _ } -> h.Nodes.Handle.free = None
       | _ -> false)
-  | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
+  | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime" | "Files"; _ } -> true
   | _ -> false
 
 (* The first `&` a value of [t] reaches, through the fields and elements it

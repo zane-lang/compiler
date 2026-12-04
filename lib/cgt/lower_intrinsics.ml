@@ -49,6 +49,72 @@ let math w st ctx span spelling args (t : Tty.t) : Expr.t =
       { Expr.node = Expr.Math { fn; args = List.map value args }; ty = ty st span t }
   | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: no math function `%s`" spelling)
 
+(* The program's files (effects.md §6.7). The program has one set of
+   files, so the runtime needs nothing from the subject. The paths and the
+   bytes are borrowed values, which the runtime reads in place (L6). An
+   operation that fails gives the failure's code, which is not 0, and the
+   call aborts with it: an operation with no result returns the code, and
+   one with a string or a list writes the code to [status] and gives an
+   empty string or list. *)
+let files w st ctx span spelling args handler : Expr.t =
+  let operands =
+    match args with
+    | T.Arg.Value _files :: rest ->
+        List.map
+          (function
+            | T.Arg.Value v -> w.borrow st ctx span v
+            | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block passed to a file operation")
+          rest
+    | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+  in
+  let int n = { Expr.node = Expr.Int n; ty = Nodes.Ty.I64 } in
+  let label = fresh st in
+  let on_abort result =
+    match handler with Some h -> Lower_match.handle w st ctx h label result | None -> ctx.abort
+  in
+  let failed code =
+    let same = { Expr.node = Expr.Binary { op = Expr.Eq; left = code; right = int 0L }; ty = Nodes.Ty.I1 } in
+    { Expr.node = Expr.Flip same; ty = Nodes.Ty.I1 }
+  in
+  (* An operation with no result: its code, checked. *)
+  let checked fn args =
+    let code = fresh st in
+    let local = { Expr.node = Expr.Local code; ty = Nodes.Ty.I64 } in
+    let body =
+      [
+        Stat.Let { id = code; value = { Expr.node = Expr.Runtime { fn; args }; ty = Nodes.Ty.I64 } };
+        Stat.If { cond = failed local; body = on_abort None span local };
+      ]
+    in
+    { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void }
+  in
+  (* An operation that gives a string or a list, and writes its code. *)
+  let made fn t args =
+    let status = fresh st and made = fresh st and result = fresh st in
+    let code = { Expr.node = Expr.Local status; ty = Nodes.Ty.I64 } in
+    let call = Expr.Runtime { fn; args = args @ [ ptr (Expr.Address status) ] } in
+    let body =
+      [
+        Stat.Let { id = status; value = int 0L };
+        Stat.Let { id = made; value = { Expr.node = call; ty = t } };
+        Stat.If { cond = failed code; body = on_abort (Some result) span code };
+        Stat.assign result { Expr.node = Expr.Local made; ty = t };
+      ]
+    in
+    { Expr.node = Expr.Expand { label; body; result = Some result }; ty = t }
+  in
+  match (spelling, operands) with
+  | "@runtime$readFile", [ path ] -> made Runtime.File_read Nodes.Ty.Handle [ path ]
+  | "@runtime$listDirectory", [ path ] -> made Runtime.Dir_list (Nodes.Ty.list_handle ()) [ path ]
+  | "@runtime$writeFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 0L ]
+  | "@runtime$appendFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 1L ]
+  | "@runtime$removeFile", [ path ] -> checked Runtime.File_remove [ path; int 0L ]
+  | "@runtime$removeDirectory", [ path ] -> checked Runtime.File_remove [ path; int 1L ]
+  | "@runtime$makeDirectory", [ path ] -> checked Runtime.Dir_make [ path ]
+  | "@runtime$rename", [ from; to_ ] -> checked Runtime.File_rename [ from; to_ ]
+  | "@runtime$fileKind", [ path ] -> { Expr.node = Expr.Runtime { fn = Runtime.File_kind; args = [ path ] }; ty = Nodes.Ty.I64 }
+  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+
 (* The intrinsics [call] lowers. *)
 let runs spelling =
   List.mem spelling
@@ -58,6 +124,15 @@ let runs spelling =
       "@runtime$setThreadsAuto";
       "@runtime$arguments";
       "@runtime$monotonicNanoseconds";
+      "@runtime$readFile";
+      "@runtime$writeFile";
+      "@runtime$appendFile";
+      "@runtime$fileKind";
+      "@runtime$removeFile";
+      "@runtime$makeDirectory";
+      "@runtime$removeDirectory";
+      "@runtime$listDirectory";
+      "@runtime$rename";
       "@primitives$parseI64";
       "@primitives$parseF64";
       "@primitives$parseF64At";
@@ -109,6 +184,15 @@ let placed w st ctx span e =
 
 let call w st ctx span (e : T.Expr.t) : Expr.t =
   match e.T.Expr.node with
+  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler }
+    when String.starts_with ~prefix:"@runtime$" spelling
+         && List.mem spelling
+              [
+                "@runtime$readFile"; "@runtime$writeFile"; "@runtime$appendFile"; "@runtime$fileKind";
+                "@runtime$removeFile"; "@runtime$makeDirectory"; "@runtime$removeDirectory";
+                "@runtime$listDirectory"; "@runtime$rename";
+              ] ->
+      files w st ctx span spelling args handler
   | T.Expr.Call { callee = { owner = S.Intrinsic "@runtime$print"; _ }; args; handler = None }
     -> (
       (* The program has one console (effects.md §6.6), so the runtime needs

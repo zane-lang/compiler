@@ -1,28 +1,36 @@
-File "fixtures/reject/comptimeRefused/main.zn", line 52, characters 13-34:
-52 |     a Int = comptime loud(Int(1));
+File "fixtures/reject/comptimeRefused/main.zn", line 63, characters 13-34:
+63 |     a Int = comptime loud(Int(1));
    |             ^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no capability-backed state, and this one can: it can call `loud`, which prints to the console
-File "fixtures/reject/comptimeRefused/main.zn", line 53, characters 13-28:
-53 |     b Int = comptime last();
+File "fixtures/reject/comptimeRefused/main.zn", line 64, characters 13-28:
+64 |     b Int = comptime last();
    |             ^^^^^^^^^^^^^^^
 Error: this `comptime` call cannot be evaluated at compile time: it reaches an index out of range
-File "fixtures/reject/comptimeRefused/main.zn", line 54, characters 13-29:
-54 |     c Int = comptime noisy();
+File "fixtures/reject/comptimeRefused/main.zn", line 65, characters 13-29:
+65 |     c Int = comptime noisy();
    |             ^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no capability-backed state, and this one can: it prints to the console
-File "fixtures/reject/comptimeRefused/main.zn", line 55, characters 13-34:
-55 |     d Int = comptime setup(false);
+File "fixtures/reject/comptimeRefused/main.zn", line 66, characters 13-34:
+66 |     d Int = comptime setup(false);
    |             ^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no capability-backed state, and this one can: it can call `setup`, which prints to the console
-File "fixtures/reject/comptimeRefused/main.zn", line 56, characters 13-40:
-56 |     e Int = comptime same(loud(Int(2)));
+File "fixtures/reject/comptimeRefused/main.zn", line 67, characters 13-40:
+67 |     e Int = comptime same(loud(Int(2)));
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no capability-backed state, and this one can: it can call `loud`, which prints to the console
-File "fixtures/reject/comptimeRefused/main.zn", line 57, characters 13-42:
-57 |     f Int = comptime apply(shout, Int(3));
+File "fixtures/reject/comptimeRefused/main.zn", line 68, characters 13-42:
+68 |     f Int = comptime apply(shout, Int(3));
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no capability-backed state, and this one can: it can call `shout`, which prints to the console
-File "fixtures/reject/comptimeRefused/main.zn", line 59, characters 13-33:
-59 |     g Int = comptime same(first);
+File "fixtures/reject/comptimeRefused/main.zn", line 70, characters 13-33:
+70 |     g Int = comptime same(first);
    |             ^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no capability-backed state, and this one can: it can call `loud`, which prints to the console
+File "fixtures/reject/comptimeRefused/main.zn", line 71, characters 13-35:
+71 |     h Int = comptime saved(Int(4));
+   |             ^^^^^^^^^^^^^^^^^^^^^^
+Error: a `comptime` call writes no capability-backed state, and this one can: it can call `saved`, which writes the program's files
+File "fixtures/reject/comptimeRefused/main.zn", line 72, characters 13-32:
+72 |     i Int = comptime readBack();
+   |             ^^^^^^^^^^^^^^^^^^^
+Error: this `comptime` call cannot be evaluated at compile time: it reaches an input, which only the running program has
