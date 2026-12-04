@@ -153,10 +153,7 @@ let init_field env ctx built tid declared seen (f : N.Field_arg.t) =
   | Some (i, t) ->
       private_field env ctx f.N.Field_arg.name.N.Name.span tid name;
       Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name));
-      if Hashtbl.mem seen name then
-        error env f.N.Field_arg.name.N.Name.span
-          (Printf.sprintf "the field %s is already assigned" (quote name))
-      else Hashtbl.add seen name ();
+      note_field env seen f.N.Field_arg.name;
       if not (Ty.assignable ~dst:t ~src:value.T.Expr.ty) then
         error env value.T.Expr.span
           (Printf.sprintf

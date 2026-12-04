@@ -50,7 +50,7 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
   match args.N.Constructor_args.node with
   | N.Constructor_args.Positional [ a ] -> (
       let actual = actual_of env ctx a in
-      if Ty.contains_failure actual.aty then invalid span
+      if any_failed [ actual ] then invalid span
       else
         let s =
           {
@@ -66,7 +66,7 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
           }
         in
         match
-          report_resolution env ~veiled:(any_veiled [ actual ]) ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
+          report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ]) ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
             (resolve env [ s ] (positional [ actual ])) [ s ]
         with
         | None -> invalid span
@@ -106,8 +106,7 @@ let resolve_form env ?at span what ~form ~args cands actuals slots_for =
   end
   else
     match
-      report_resolution env ~veiled:(any_veiled actuals)
-        ~literal:(literal_drives_inference cands slots_for)
+      report_resolution env ~veiled:(any_veiled actuals) ~slots_for
         ~span ~what ~args (resolve env cands slots_for) cands
     with
     | None -> None
@@ -124,9 +123,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
     List.map
       (fun (f : N.Field_arg.t) ->
         let name = f.N.Field_arg.name.N.Name.text in
-        if Hashtbl.mem seen name then
-          error env f.N.Field_arg.name.N.Name.span (Printf.sprintf "the field %s is given twice" (quote name))
-        else Hashtbl.add seen name ();
+        note_field env seen f.N.Field_arg.name;
         let v = expr env ctx f.N.Field_arg.value in
         (name, f, { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span; subject = false }))
       fs

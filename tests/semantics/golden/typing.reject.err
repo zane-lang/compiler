@@ -142,88 +142,108 @@ File "fixtures/typing/reject/bad/borrows.zn", line 234, characters 43-48:
 234 |     m Int = weighBale(other[Int(1)], Bale(other));
     |                                           ^^^^^
 Error: this writes `other`, which overlaps `other[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
-File "fixtures/typing/reject/bad/calls.zn", line 35, characters 13-33:
-35 |     a Int = pair(Int(1), Int(2));
+File "fixtures/typing/reject/bad/calls.zn", line 40, characters 43-48:
+40 | Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
+   |                                           ^^^^^
+Error: the field `shelf` is given twice
+File "fixtures/typing/reject/bad/calls.zn", line 43, characters 13-33:
+43 |     a Int = pair(Int(1), Int(2));
    |             ^^^^^^^^^^^^^^^^^^^^
 Error: no `pair` accepts (@primitives$I64, @primitives$I64); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 36, characters 13-23:
-36 |     b Int = pair(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 44, characters 13-23:
+44 |     b Int = pair(1, 2);
    |             ^^^^^^^^^^
 Error: no `pair` accepts (@concepts$Int, @concepts$Int); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 37, characters 13-24:
-37 |     k Int = tally(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 45, characters 13-24:
+45 |     k Int = tally(1, 2);
    |             ^^^^^^^^^^^
 Error: the call to `tally` is ambiguous: `@primitives$I64 tally(bad$Score, bad$Count)`; `@primitives$I64 tally(bad$Count, bad$Score)` both accept (@concepts$Int, @concepts$Int)
-File "fixtures/typing/reject/bad/calls.zn", line 38, characters 13-20:
-38 |     c Int = echo(4);
+File "fixtures/typing/reject/bad/calls.zn", line 46, characters 13-20:
+46 |     c Int = echo(4);
    |             ^^^^^^^
 Error: no `echo` accepts (@concepts$Int); the candidate is `T echo(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 39, characters 13-23:
-39 |     l Int = echo(4, 5);
+File "fixtures/typing/reject/bad/calls.zn", line 47, characters 13-23:
+47 |     l Int = echo(4, 5);
    |             ^^^^^^^^^^
 Error: no `echo` accepts (@concepts$Int, @concepts$Int); the candidate is `T echo(T)`
-File "fixtures/typing/reject/bad/calls.zn", line 40, characters 13-31:
-40 |     d Int = parse(String("1"));
+File "fixtures/typing/reject/bad/calls.zn", line 48, characters 13-31:
+48 |     d Int = parse(String("1"));
    |             ^^^^^^^^^^^^^^^^^^
 Error: `parse` can abort with `@primitives$String`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 41, characters 25-34:
-41 |     e Int = one(Int(1)) ?? Int(0);
+File "fixtures/typing/reject/bad/calls.zn", line 49, characters 25-34:
+49 |     e Int = one(Int(1)) ?? Int(0);
    |                         ^^^^^^^^^
 Error: `one` cannot abort, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 43, characters 5-13:
-43 |     n:bump();
+File "fixtures/typing/reject/bad/calls.zn", line 51, characters 5-13:
+51 |     n:bump();
    |     ^^^^^^^^
 Error: `bump` is a `mut` method, so it is called with `!`
-File "fixtures/typing/reject/bad/calls.zn", line 44, characters 13-21:
-44 |     f Int = n!peek();
+File "fixtures/typing/reject/bad/calls.zn", line 52, characters 13-21:
+52 |     f Int = n!peek();
    |             ^^^^^^^^
 Error: `peek` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 45, characters 13-24:
-45 |     g Int = n:missing();
+File "fixtures/typing/reject/bad/calls.zn", line 53, characters 13-24:
+53 |     g Int = n:missing();
    |             ^^^^^^^^^^^
 Error: no method named `missing` is declared in `@primitives`, the home of `@primitives$I64`, or in this package
-File "fixtures/typing/reject/bad/calls.zn", line 46, characters 11-32:
-46 |     spawn repeat({ n!bump(); });
+File "fixtures/typing/reject/bad/calls.zn", line 54, characters 11-32:
+54 |     spawn repeat({ n!bump(); });
    |           ^^^^^^^^^^^^^^^^^^^^^
 Error: `repeat` takes a block, and a verb that takes a block cannot be spawned
-File "fixtures/typing/reject/bad/calls.zn", line 48, characters 13-23:
-48 |     h Int = choice.yes;
+File "fixtures/typing/reject/bad/calls.zn", line 56, characters 13-23:
+56 |     h Int = choice.yes;
    |             ^^^^^^^^^^
 Error: reading the case `yes` of `Pick` fails when another case is live, so it takes a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 50, characters 34-42:
-50 |     crockByPosition Crock<Int> = Crock(4);
+File "fixtures/typing/reject/bad/calls.zn", line 58, characters 34-42:
+58 |     crockByPosition Crock<Int> = Crock(4);
    |                                  ^^^^^^^^
 Error: no `Crock` accepts (@concepts$Int); the candidate is `Crock(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 51, characters 31-48:
-51 |     crockByField Crock<Int> = Crock{ lid = 4; }
+File "fixtures/typing/reject/bad/calls.zn", line 59, characters 31-48:
+59 |     crockByField Crock<Int> = Crock{ lid = 4; }
    |                               ^^^^^^^^^^^^^^^^^
 Error: no `Crock` accepts {lid = @concepts$Int}; the candidate is `Crock{lid T}`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 52, characters 21-35:
-52 |     larder Larder = Larder(Int(1));
+File "fixtures/typing/reject/bad/calls.zn", line 60, characters 21-35:
+60 |     larder Larder = Larder(Int(1));
    |                     ^^^^^^^^^^^^^^
 Error: `Larder` has no positional constructor
-File "fixtures/typing/reject/bad/calls.zn", line 53, characters 26-48:
-53 |     countByField Count = Count{ raw = Int(3); }
+File "fixtures/typing/reject/bad/calls.zn", line 61, characters 26-48:
+61 |     countByField Count = Count{ raw = Int(3); }
    |                          ^^^^^^^^^^^^^^^^^^^^^^
 Error: `Count` has no field constructor
-File "fixtures/typing/reject/bad/calls.zn", line 54, characters 23-35:
-54 |     i Int = count.raw ?? count.raw;
+File "fixtures/typing/reject/bad/calls.zn", line 62, characters 26-40:
+62 |     valise Valise<Int> = Valise.full(4);
+   |                          ^^^^^^^^^^^^^^
+Error: no `Valise.full` accepts (@concepts$Int); the candidate is `bad$Valise<T> Valise.full(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
+File "fixtures/typing/reject/bad/calls.zn", line 63, characters 19-28:
+63 |     shelved Int = larder[4];
+   |                   ^^^^^^^^^
+Error: no subscript accepts (bad$Larder, @concepts$Int); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Belfry)[@primitives$I64]`; `(this bad$Cupboard)[@primitives$I64]`; ...; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
+File "fixtures/typing/reject/bad/calls.zn", line 64, characters 19-29:
+64 |     stocked Int = larder * 4;
+   |                   ^^^^^^^^^^
+Error: no operator `*` accepts (bad$Larder, @concepts$Int); the candidate is `T *(bad$Larder, T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
+File "fixtures/typing/reject/bad/calls.zn", line 65, characters 47-52:
+65 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
+   |                                               ^^^^^
+Error: the field `shelf` is given twice
+File "fixtures/typing/reject/bad/calls.zn", line 66, characters 23-35:
+66 |     i Int = count.raw ?? count.raw;
    |                       ^^^^^^^^^^^^
 Error: reading `raw` cannot fail, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 56, characters 25-42:
-56 |     m @primitives$I64 = digits:parseI64();
+File "fixtures/typing/reject/bad/calls.zn", line 68, characters 25-42:
+68 |     m @primitives$I64 = digits:parseI64();
    |                         ^^^^^^^^^^^^^^^^^
 Error: `parseI64` can abort with `@primitives$Unit`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 57, characters 49-77:
-57 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
+File "fixtures/typing/reject/bad/calls.zn", line 69, characters 49-77:
+69 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
    |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `arguments` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 58, characters 32-39:
-58 |     j Int = parse(String("2")) ? err {
+File "fixtures/typing/reject/bad/calls.zn", line 70, characters 32-39:
+70 |     j Int = parse(String("2")) ? err {
    |                                ^^^^^^^
 Error: every path through a handler ends in `resolve`, `return` or `abort`; this one can fall through (error-handling.md §3.2)
-File "fixtures/typing/reject/bad/calls.zn", line 61, characters 5-20:
-61 |     resolve Int(1);
+File "fixtures/typing/reject/bad/calls.zn", line 73, characters 5-20:
+73 |     resolve Int(1);
    |     ^^^^^^^^^^^^^^^
 Error: `resolve` finishes a handler, and this is in none: a block yields nothing, so it is not one
 File "fixtures/typing/reject/bad/comptime.zn", line 58, characters 32-33:
@@ -613,7 +633,7 @@ Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a par
 File "fixtures/typing/reject/bad/marks.zn", line 10, characters 23-28:
 10 | alias Kites = ListRef<^Kite>;
    |                       ^^^^^
-Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, never on a type argument
+Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
 File "fixtures/typing/reject/bad/marks.zn", line 12, characters 15-19:
 12 | Unit fly(span ^Int) => Unit();
    |               ^^^^
@@ -1325,7 +1345,7 @@ Error: a new reference names a place, and this is a temporary value
 File "fixtures/typing/reject/bad/typeValues.zn", line 25, characters 38-44:
 25 | Unit shelve(list @primitives$ListRef<^Knell>) => Unit();
    |                                      ^^^^^^
-Error: `^bad$Knell` is a roaming owner, and `^` is written only on a local, a parameter or a return type, never on a type argument
+Error: `^bad$Knell` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
 File "fixtures/typing/reject/bad/typeValues.zn", line 25, characters 38-44:
 25 | Unit shelve(list @primitives$ListRef<^Knell>) => Unit();
    |                                      ^^^^^^
@@ -1365,11 +1385,11 @@ Error: `U` introduces a parameter, which only a verb signature may do; a type li
 File "fixtures/typing/reject/bad/typeValues.zn", line 36, characters 20-25:
 36 |     roaming Hopper(^Gong);
    |                    ^^^^^
-Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, never on a type argument
+Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
 File "fixtures/typing/reject/bad/typeValues.zn", line 37, characters 25-31:
 37 |     roamingValue Hopper(^Knell);
    |                         ^^^^^^
-Error: `^bad$Knell` is a roaming owner, and `^` is written only on a local, a parameter or a return type, never on a type argument
+Error: `^bad$Knell` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
 File "fixtures/typing/reject/bad/typeValues.zn", line 37, characters 25-31:
 37 |     roamingValue Hopper(^Knell);
    |                         ^^^^^^
@@ -1389,7 +1409,7 @@ Error: `Couple` takes 1 type argument, and 2 were written
 File "fixtures/typing/reject/bad/typeValues.zn", line 41, characters 34-39:
 41 |     fnRoaming Int = Int(1):sized(^Gong);
    |                                  ^^^^^
-Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, never on a type argument
+Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
 File "fixtures/typing/reject/bad/typeValues.zn", line 42, characters 24-36:
 42 |     typeForValue Int = counted(Int);
    |                        ^^^^^^^^^^^^

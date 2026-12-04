@@ -247,12 +247,17 @@ let positional actuals (s : S.t) =
   | S.Constructor { fields = true; _ } -> None
   | _ -> Some (List.map Option.some actuals)
 
-let has_literal actuals =
-  List.exists
-    (fun a ->
-      Ty.is_bare_literal a.aty
-      || match a.aty with Ty.Concept (Ty.Array_lit (t, _)) -> Ty.is_bare_literal t | _ -> false)
-    actuals
+(* Whether parameter [p] could take its type only by inferring a type
+   parameter from the bare literal [a]: [p] is a bare type parameter, or [p]
+   holds a type parameter as its element and [a] is an array literal of bare
+   literals. A literal at a parameter such as `Keeper<T>` is not inferred
+   from, since no wrapping of the literal could fill that parameter. *)
+let infers_from_literal (p : S.param) a =
+  match (Ty.strip_mode p.ty, a.aty) with
+  | Ty.Param _, t -> Ty.is_bare_literal t
+  | (Ty.Intrinsic { args; _ } | Ty.Named (_, args)), Ty.Concept (Ty.Array_lit (e, _)) ->
+      Ty.is_bare_literal e && List.exists (function Ty.Type (Ty.Param _) -> true | _ -> false) args
+  | _ -> false
 
 (* Tests whether a bare literal sits where some generic candidate would have to
    infer a parameter from it -- the only mistake generics.md §5.4's hint is
@@ -271,9 +276,7 @@ let literal_drives_inference (cands : S.t list) (slots_for : S.t -> actual optio
       | Some slots when List.length s.params = List.length slots ->
           List.exists2
             (fun (p : S.param) slot ->
-              match slot with
-              | Some a -> p.binds = None && Ty.free_params p.ty <> [] && has_literal [ a ]
-              | None -> false)
+              match slot with Some a -> p.binds = None && infers_from_literal p a | None -> false)
             s.params slots
       | _ -> false)
     cands
@@ -301,11 +304,13 @@ let request_coercions env (o : outcome) =
       | _ -> ())
     o.converted
 
-(* With [veiled], an argument is veiled where a generic body is declared
+(* [slots_for] places the call's arguments in a candidate's parameters, as
+   [resolve] does, so every form of call tests a bare literal the same way.
+   With [veiled], an argument is veiled where a generic body is declared
    (generics.md §3.8): the call keeps the outcome it resolves to, so its
    result type stays veiled, and reports nothing, since what fails depends
    on the parameter and its instances report it. *)
-let report_resolution env ?(veiled = false) ?(literal = false) ~span ~what ~args result cands =
+let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result cands =
   match result with
   | Resolved o when veiled -> Some o
   | _ when veiled -> None
@@ -325,7 +330,7 @@ let report_resolution env ?(veiled = false) ?(literal = false) ~span ~what ~args
          offered where only inference could have placed it (generics.md
          §5.4). *)
       let hint =
-        if literal then
+        if literal_drives_inference cands slots_for then
           "; a bare literal fixes no type, so it cannot drive inference: wrap it in \
            the type it is meant to be, as `Int(4)`"
         else ""

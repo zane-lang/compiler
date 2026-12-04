@@ -48,7 +48,8 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
     end
     else
       match
-        report_resolution env ~veiled:(any_veiled actuals) ~span ~what:(Printf.sprintf "operator %s" (quote token))
+        report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
+          ~what:(Printf.sprintf "operator %s" (quote token))
           ~args:(describe_args actuals) (resolve ~coerce:false env cands (positional actuals)) cands
       with
       | None ->
@@ -71,7 +72,7 @@ let flip_call env ~flow ctx span value handle =
     end
     else
       match
-        report_resolution env ~veiled:(any_veiled [ actual ]) ~span ~what:"operator `~`" ~args:(describe_args [ actual ])
+        report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ]) ~span ~what:"operator `~`" ~args:(describe_args [ actual ])
           (resolve ~coerce:false env cands (positional [ actual ])) cands
       with
       | None ->

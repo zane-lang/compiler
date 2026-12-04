@@ -86,7 +86,7 @@ let subscript env ctx span target args =
     end
     else
       match
-        report_resolution env ~veiled:(any_veiled actuals) ~span ~what:"subscript" ~args:(describe_args actuals)
+        report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span ~what:"subscript" ~args:(describe_args actuals)
           (resolve env cands (positional actuals)) cands
       with
       | None -> invalid span

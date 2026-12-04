@@ -93,6 +93,16 @@ let describe_concept (t : Ty.t) =
       Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string t)) (quote (Ty.to_string c))
   | None -> quote (Ty.to_string t)
 
+(* A roaming owner `^T` stands only on a local, a parameter or a return type
+   (syntax.md §2.3): [what] names the place [t] was written, such as a field
+   or a type argument. *)
+let misplaced_roaming env span what (t : Ty.t) =
+  error env span
+    (Printf.sprintf
+       "%s is a roaming owner, and `^` is written only on a local, a parameter or a return \
+        type, so it cannot be %s"
+       (quote (Ty.to_string t)) what)
+
 (* [roaming] is true when the storage may be a roaming owner: a local may,
    and a field, a constant or a type's definition may not (syntax.md §2.3). *)
 let check_storage env ?(roaming = false) span what (t : Ty.t) =
@@ -100,12 +110,7 @@ let check_storage env ?(roaming = false) span what (t : Ty.t) =
     error env span
       (Printf.sprintf "%s, which may type a parameter but is never storage, so it cannot be %s"
          (describe_concept t) what)
-  else if Ty.is_roaming t && not roaming then
-    error env span
-      (Printf.sprintf
-         "%s is a roaming owner, and `^` is written only on a local, a parameter or a return \
-          type, so it cannot be %s"
-         (quote (Ty.to_string t)) what)
+  else if Ty.is_roaming t && not roaming then misplaced_roaming env span what t
 
 (* `&` and `^` mark only a reference type (memory.md §2.1, §2.4). A type
    parameter may be a reference type or a value type, and is checked where
@@ -549,11 +554,7 @@ let roaming env scope span (inner : N.Type_expr.t) (t : Ty.t) : Ty.t =
 let type_argument env span (t : Ty.t) =
   match t with
   | Ty.Roaming inner when not (Ty.contains_failure inner) ->
-      error env span
-        (Printf.sprintf
-           "%s is a roaming owner, and `^` is written only on a local, a parameter or a \
-            return type, never on a type argument"
-           (quote (Ty.to_string t)));
+      misplaced_roaming env span "a type argument" t;
       Ty.Error
   | t -> t
 

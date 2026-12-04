@@ -583,7 +583,13 @@ flows down.** The spec supports this directly:
   sites. `x Int = 20` is therefore a
   type error, not a coercion (§4.2).
 - Generic parameters are inferred from argument types. A bare literal
-  "**MUST NOT** drive inference" (`generics.md` §5.4).
+  "**MUST NOT** drive inference" (`generics.md` §5.4). When no candidate
+  accepts a call, and a generic candidate would have had to infer a bare type
+  parameter from a bare literal, the error adds a hint to wrap the literal,
+  as `Int(4)`. Every form of call gives the hint the same way:
+  `Overloads.report_resolution` tests the arguments as the call placed them,
+  for a function, a method, a constructor in either form, a variant case, a
+  subscript and an operator.
 
 So the only place a destination type matters is a coercion site, and there the
 destination comes from the candidate being tried, not from context; an
@@ -974,10 +980,11 @@ and a variant alike.
 **A field constructor and a positional one are separate overload sets.** They
 are called with different brackets, so no call could confuse the two, and
 `types.md` §3.3 gives a type both. Pass 5 resolves both forms with one
-routine, which lists only the form's own constructors in an error, gives the
-same bare-literal hint for a field entry as for a positional argument, and
+routine, which lists only the form's own constructors in an error, and
 reports a type that declares no constructor of the form, as in
-"`Larder` has no positional constructor".
+"`Larder` has no positional constructor". A field-constructor call and an
+`init{ }` check their field entries with one rule, so a repeated field is
+reported as "the field `shelf` is given twice" in both.
 
 **A generic type named bare in a local declaration** takes its arguments from
 the value: `p Pair(Int(1), Int(2))` declares `p` as `Pair`, since the shorthand
