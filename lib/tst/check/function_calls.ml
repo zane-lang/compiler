@@ -98,7 +98,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
     end
     else
       match
-        report_resolution env ~veiled:(any_veiled actuals) ~literal:(literal_drives_inference cands actuals) ~span ~what:(quote name)
+        report_resolution env ~veiled:(any_veiled actuals) ~literal:(literal_drives_inference cands (positional actuals)) ~span ~what:(quote name)
           ~args:(describe_args actuals) (resolve env cands (positional actuals)) cands
       with
       | None ->

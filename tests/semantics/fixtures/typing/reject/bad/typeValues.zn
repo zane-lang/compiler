@@ -19,6 +19,11 @@ Int counted(value Int) => value;
 Int sized(this Int, T Type) => this;
 type Knell = struct { tone Int; }
 T zeroOf(T Type) => T(0);
+/// A type argument in `< >` and a passed type are held to one rule: `^` on a
+/// value type reports both the marker and the roaming owner, in either form,
+/// and `^` on a type that does not resolve reports only the missing type.
+Unit shelve(list @primitives$ListRef<^Knell>) => Unit();
+Unit pile(list @primitives$ListRef<^Absent>) => Unit();
 
 Unit typeValues() {
 	tooMany Hopper(Couple<Int, Int>);
@@ -29,6 +34,8 @@ Unit typeValues() {
 	shared @primitives$ListRef(&Gong);
 	introduced Hopper(Couple<U Type>);
 	roaming Hopper(^Gong);
+	roamingValue Hopper(^Knell);
+	roamingMissing Hopper(^Absent);
 	bareResult Hopper(Gong[Int]);
 	fnTooMany ^@primitives$ListRef<Couple<Int>> = emptyOf(Couple<Int, Int>);
 	fnRoaming Int = Int(1):sized(^Gong);

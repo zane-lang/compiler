@@ -190,7 +190,8 @@ checks the generic verbs nothing instantiates, which need none.
    (`types.md` §5.3); value-downstream (`memory.md` §2.10); `&` and `^` only
    on a reference type, and `^` only on a local, a parameter or a return type
    ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.1, §2.4, [`syntax.md`](https://github.com/zane-lang/spec/blob/911d749/spec/syntax.md)
-   §2.3); a misplaced type argument, reported where it is written
+   §2.3); a misplaced type argument, reported where it is written, in `< >`
+   or passed to a call
    ([`generics.md`](https://github.com/zane-lang/spec/blob/911d749/spec/generics.md) §3.6),
    including a `^` or a `ListRef` element filled with an `&` type, a worker
    pool's state or events filled with a reference type
@@ -668,7 +669,7 @@ The SST's `TypeMember`, `TypeValue` and `DotAccess` resolve the same way:
 |---|---|
 | `DotAccess` | field read (a slot index); variant member read (abortable, D13); enum-map read |
 | `TypeMember` | enum member; variant case; named constructor |
-| `TypeValue` | a `Type` argument passed to an explicit `Type` parameter (`generics.md` §5.3): any type, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected, as inside `< >` |
+| `TypeValue` | a `Type` argument passed to an explicit `Type` parameter (`generics.md` §5.3): any type, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected by the rule a `< >` argument follows (`Type_decls.type_argument`), with the same message |
 
 An expression that failed to type is an `Invalid` node of type `Ty.Error`
 (D4). A declaration carries what passes 3 and 4 resolved about it, and a verb
@@ -972,7 +973,11 @@ and a variant alike.
 
 **A field constructor and a positional one are separate overload sets.** They
 are called with different brackets, so no call could confuse the two, and
-`types.md` §3.3 gives a type both.
+`types.md` §3.3 gives a type both. Pass 5 resolves both forms with one
+routine, which lists only the form's own constructors in an error, gives the
+same bare-literal hint for a field entry as for a positional argument, and
+reports a type that declares no constructor of the form, as in
+"`Larder` has no positional constructor".
 
 **A generic type named bare in a local declaration** takes its arguments from
 the value: `p Pair(Int(1), Int(2))` declares `p` as `Pair`, since the shorthand

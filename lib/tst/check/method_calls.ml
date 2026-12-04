@@ -97,7 +97,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
       end
       else
         match
-          report_resolution env ~veiled:(any_veiled actuals) ~literal:(literal_drives_inference all actuals) ~span
+          report_resolution env ~veiled:(any_veiled actuals) ~literal:(literal_drives_inference all (positional actuals)) ~span
             ~what:(Printf.sprintf "method %s" (quote name))
             ~args:(describe_args actuals) (try_stages stages) all
         with

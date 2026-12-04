@@ -540,6 +540,23 @@ let roaming env scope span (inner : N.Type_expr.t) (t : Ty.t) : Ty.t =
     marked
   end
 
+(* A type that fills a type parameter, written in `< >` or passed to a call
+   as an argument: a type parameter is never filled with a roaming owner, so
+   `ListRef<^Box>` and `pick(^Box)` are both reported (syntax.md §2.3). A
+   roaming type is reported once, as [Ty.Error], so nothing that holds it
+   reports it again. A roaming type over a type that failed to resolve was
+   reported already. *)
+let type_argument env span (t : Ty.t) =
+  match t with
+  | Ty.Roaming inner when not (Ty.contains_failure inner) ->
+      error env span
+        (Printf.sprintf
+           "%s is a roaming owner, and `^` is written only on a local, a parameter or a \
+            return type, never on a type argument"
+           (quote (Ty.to_string t)));
+      Ty.Error
+  | t -> t
+
 (* [param] is set on a value parameter's own type, the only place a marked
    introduction may stand inside type arguments: as its `@concepts$Array`'s
    element (generics.md §8.4). *)
@@ -558,16 +575,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
   let span = a.N.Generic_arg.span in
   match a.N.Generic_arg.node with
   | N.Generic_arg.Type t ->
-      let t = resolve env scope t in
-      (* A type argument is a type that the type holds, and a type's members
-         are never roaming owners (syntax.md §2.3). *)
-      if Ty.is_roaming t then
-        error env span
-          (Printf.sprintf
-             "%s is a roaming owner, and `^` is written only on a local, a parameter or a \
-              return type, never inside another type's arguments"
-             (quote (Ty.to_string t)));
-      Ty.Type t
+      Ty.Type (type_argument env span (resolve env scope t))
   | N.Generic_arg.Number text -> Ty.Number (parse_number env span text)
   | N.Generic_arg.NumberRef n -> (
       match List.assoc_opt n.N.Name.text scope.params with

@@ -21,6 +21,16 @@ implicit Score(value @concepts$Int) => init{ raw = Int(value); }
 Int tally(a Score, b Count) => b.raw;
 Int tally(a Count, b Score) => a.raw;
 
+/// A field constructor and a positional one resolve alike, each among its
+/// own constructors (types.md §3.3): a bare literal gets the same hint in
+/// both forms, and a call in a form the type declares no constructor for is
+/// reported as such: `Count` declares only a positional constructor.
+type Crock<T Type> = struct { lid T; }
+Crock<T>(lid T Type) => init{ lid; }
+Crock<T>{ lid T Type; } => init{ lid; }
+type Larder = struct { shelf Int; }
+Larder{ shelf Int; } => init{ shelf; }
+
 Unit calls() {
 	a Int = pair(Int(1), Int(2));
 	b Int = pair(1, 2);
@@ -37,6 +47,10 @@ Unit calls() {
 	choice Pick = Pick.yes(Int(1));
 	h Int = choice.yes;
 	count Count = Count(3);
+	crockByPosition Crock<Int> = Crock(4);
+	crockByField Crock<Int> = Crock{ lid = 4; }
+	larder Larder = Larder(Int(1));
+	countByField Count = Count{ raw = Int(3); }
 	i Int = count.raw ?? count.raw;
 	digits @primitives$String("7");
 	m @primitives$I64 = digits:parseI64();

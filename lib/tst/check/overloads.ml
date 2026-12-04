@@ -256,19 +256,26 @@ let has_literal actuals =
 
 (* Tests whether a bare literal sits where some generic candidate would have to
    infer a parameter from it -- the only mistake generics.md §5.4's hint is
-   for. A literal that fills an explicit `n @concepts$Int` is not such a
-   literal, and for a call with the wrong number of arguments the message
-   names that problem instead. *)
-let literal_drives_inference (cands : S.t list) actuals =
+   for. [slots_for] places a call's arguments in a candidate's parameters, as
+   [resolve] does, so a positional argument and a field-constructor entry are
+   tested alike, and a candidate the call's form cannot reach is not tested. A
+   literal that fills an explicit `n @concepts$Int` is not such a literal, and
+   for a call with the wrong number of arguments the message names that
+   problem instead. *)
+let literal_drives_inference (cands : S.t list) (slots_for : S.t -> actual option list option) =
   List.exists
     (fun (s : S.t) ->
       s.generics <> []
       &&
-      if List.length s.params = List.length actuals then
-        List.exists2
-          (fun (p : S.param) a -> p.binds = None && Ty.free_params p.ty <> [] && has_literal [ a ])
-          s.params actuals
-      else false)
+      match slots_for s with
+      | Some slots when List.length s.params = List.length slots ->
+          List.exists2
+            (fun (p : S.param) slot ->
+              match slot with
+              | Some a -> p.binds = None && Ty.free_params p.ty <> [] && has_literal [ a ]
+              | None -> false)
+            s.params slots
+      | _ -> false)
     cands
 
 let describe_args actuals =
