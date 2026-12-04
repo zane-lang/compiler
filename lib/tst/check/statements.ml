@@ -34,60 +34,15 @@ let escapes env (v : T.Expr.t) =
       error env v.T.Expr.span "a block cannot be returned: it never escapes the call it is written at"
   | _ -> ()
 
-(* `p Pair(Int(1), Int(2))` declares `p` as the bare `Pair`, since the
-   shorthand writes the constructor's name and a call carries no `< >`
-   (docs/design/desugaring.md §2.7). A generic type named with no arguments
-   takes its arguments from the value it is declared with. *)
-let rec declared_type env ctx (te : N.Type_expr.t) (value_ty : Ty.t) =
-  match te.N.Type_expr.node with
-  | N.Type_expr.Path { name; generics = [] } -> (
-      match Type_decls.resolve_head env (type_scope ctx) name with
-      | Type_decls.Declared d as head -> (
-          match (Types.type_info env.types d.id, Ty.strip_mode value_ty) with
-          | Some info, Ty.Named (tid, _) when info.params <> [] && tid = info.tid -> Ty.strip_mode value_ty
-          | Some info, ((Ty.Error | Ty.Veiled _) as t) when info.params <> [] -> t
-          | _ -> Type_decls.apply env (type_scope ctx) te.N.Type_expr.span head name [])
-      | Type_decls.Intrinsic_type info as head when info.params <> [] -> (
-          match Ty.strip_mode value_ty with
-          | Ty.Intrinsic { namespace; name = n; _ } when namespace = info.namespace && n = info.name ->
-              Ty.strip_mode value_ty
-          | (Ty.Error | Ty.Veiled _) as t -> t
-          | _ -> Type_decls.apply env (type_scope ctx) te.N.Type_expr.span head name [])
-      | Type_decls.Unknown -> Ty.Error
-      | head -> Type_decls.apply env (type_scope ctx) te.N.Type_expr.span head name [])
-  (* `b ^Box(Int(1))` and `b ^Box = Box(Int(1))` infer the same way, and keep
-     the `^`. *)
-  | N.Type_expr.Roaming ({ N.Type_expr.node = N.Type_expr.Path { generics = []; _ }; _ } as inner) ->
-      Type_decls.roaming env (type_scope ctx) te.N.Type_expr.span inner
-        (declared_type env ctx inner value_ty)
-  | _ -> Type_decls.resolve env (type_scope ctx) te
-
-(* A declaration is not a coercion site (types.md §4.2): the value has the
-   declared type already. *)
+(* A local follows the rule a package constant follows ([Declarations]),
+   and may hold a roaming owner. *)
 let local_declaration env ctx (d : N.Decl.t) =
   match d.N.Decl.node with
-  (* A foreign variable: its value is the C global, and its type is the type
-     it declares (ffi.md §5.1). *)
-  | N.Decl.Var { name; type_; value = { N.Expr.node = N.Expr.Foreign_global symbol; span } } ->
-      let declared = Type_decls.resolve env (type_scope ctx) type_ in
-      let v = Foreign_decls.global env ~root:ctx.is_root ~span ~declared symbol in
-      let local = declare env ctx Symbol name declared in
-      Hashtbl.replace env.foreign_locals local.T.Local.id ();
-      T.Stat.Let { local; value = v }
   | N.Decl.Var { name; type_; value } ->
-      let v = expr env ctx value in
-      let declared = declared_type env ctx type_ v.T.Expr.ty in
-      Type_decls.check_storage env ~roaming:true type_.N.Type_expr.span "a local" declared;
-      Type_decls.check_function_types env type_.N.Type_expr.span declared;
-      if not (Ty.assignable ~dst:declared ~src:v.T.Expr.ty) then
-        error env v.T.Expr.span
-          (Printf.sprintf
-             "%s is declared %s, and its value is %s; a declaration is not a coercion \
-              site, so a conversion is written out"
-             (quote name.N.Name.text) (quote (Ty.to_string declared))
-             (quote (Ty.to_string v.T.Expr.ty)));
-      let local = declare env ctx Symbol name declared in
-      T.Stat.Let { local; value = v }
+      let s = Declarations.symbol env ctx ~what:"a local" ~roaming:true name type_ value in
+      let local = declare env ctx Symbol name s.declared in
+      if s.foreign then Hashtbl.replace env.foreign_locals local.T.Local.id ();
+      T.Stat.Let { local; value = s.value }
   | (N.Decl.ExportedVar _ | N.Decl.ExportLine _) as kind ->
       Exports.in_body env d.N.Decl.span kind;
       T.Stat.Expr (invalid d.N.Decl.span)

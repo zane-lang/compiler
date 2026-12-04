@@ -757,14 +757,6 @@ let enum_map env (tables : verbs) (d : decl) =
                (quote (Ty.to_string other))))
   | _ -> ()
 
-let constant env (tables : verbs) (d : decl) =
-  match d.kind with
-  | Constant { type_; _ } ->
-      let ty = Type_decls.resolve env (Type_decls.scope d.file) type_ in
-      Type_decls.check_storage env type_.N.Type_expr.span "a constant" ty;
-      Hashtbl.replace tables.constant_types d.id ty
-  | _ -> ()
-
 (* Files a built signature in the table for its kind of verb, where a call
    looks for it. *)
 let register (tables : verbs) v (s : S.t) =
@@ -798,9 +790,8 @@ let run env (tables : verbs) =
                   Hashtbl.replace tables.signatures d.id s;
                   built := (d, s) :: !built;
                   register tables v s)
-          | Constant _ -> constant env tables d
           | Enum_map _ -> enum_map env tables d
-          | Type_decl _ -> ())
+          | Constant _ | Type_decl _ -> ())
         pkg.decls)
     (Names.package_order env.names);
   let built = List.rev !built in

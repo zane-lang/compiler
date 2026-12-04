@@ -278,6 +278,14 @@ files Fs foreign "zane_fs"   ->   files Fs = <the global zane_fs>
 `Foreign_global`, which nothing else makes. Semantics types it as the
 declared type, since only the declaration states what type of handle the global is, and the symbol is then a local or a package constant like any other.
 
+Every form in this section lowers to the same `Var` whether it is written in
+a body or at package scope, and the checker declares a local and a package
+constant by one rule (`lib/tst/check/declarations.ml`). The placements still
+differ where the spec makes them differ: a local may hold a `^` roaming
+owner and a constant may not (syntax.md §2.3), and a local names only the
+declarations above it. `tests/parity` holds the two placements to the same
+diagnostics for every other declaration its fixtures write.
+
 ### 2.8 Parentheses
 
 `Expr.Parenthized` goes. Grouping is in the tree's shape once the tree exists;

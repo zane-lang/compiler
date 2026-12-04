@@ -1,0 +1,46 @@
+/// Declarations of every kind a local and a package constant share: the
+/// long form and the instantiation shorthand, of a declared type and an
+/// intrinsic one, with a generic type named bare or with its arguments, and
+/// the mistakes a declaration's type or value can make.
+package parity;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+
+type Pair<T Type> = struct {
+	a T;
+	b T;
+}
+
+Pair<T>(a T Type, b T) => init{ a; b; }
+
+type Point = struct {
+	x Int;
+	y Int;
+}
+
+Point(x Int, y Int) => init{ x; y; }
+
+type Kite = #struct { n Int; }
+
+Kite{ n Int; } => init{ n; }
+
+^Kite fly(n Int) => Kite{ n = n; }
+
+// --- declarations ---
+count Int(1);
+total Int = @operators$add(count, Int(2));
+origin Point(Int(0), Int(0));
+spot Point = Point(Int(1), Int(2));
+pair Pair(Int(3), Int(4));
+named Pair<Int> = Pair(Int(5), Int(6));
+numbers @primitives$Array([Int(1), Int(2)]);
+sized @primitives$Array<Int, 2> = @primitives$Array([Int(3), Int(4)]);
+wrongPair Pair<Bool> = Pair(Int(7), Int(8));
+wrongBare Pair(Point(Int(1), Int(1)), Int(9));
+mismatch String = Int(10);
+unknown Missing(Int(11));
+tooMany Pair<Int, Int> = Pair(Int(12), Int(13));
+concept @concepts$Int = Int(14);
+lent Kite[Int] = Kite(i Int) => Kite{ n = i; }

@@ -1,0 +1,20 @@
+; Placement parity: each fixture's declarations, written once in a function
+; body and once at package scope, must get the same diagnostics. parity.ml
+; describes the fixture format and how the two placements are compared; the
+; golden file holds the diagnostics both placements share.
+
+(executable
+ (name parity)
+ (libraries diagnostic source tst))
+
+(rule
+ (deps (glob_files fixtures/*.zn))
+ (action
+  (with-stdout-to
+   parity.out.actual
+   (run ./parity.exe fixtures))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/parity.out parity.out.actual)))

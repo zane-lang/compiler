@@ -5011,6 +5011,128 @@
   (diff golden/hello.out hello.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/inferredConstants))
+ (targets inferredConstants.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build inferredConstants.exe --package fixtures/inferredConstants)))
+
+(rule
+ (deps (source_tree fixtures/inferredConstants))
+ (targets inferredConstants.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build inferredConstants.optimized.exe --optimize --package fixtures/inferredConstants)))
+
+(rule
+ (deps (source_tree fixtures/inferredConstants))
+ (targets inferredConstants.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build inferredConstants.tiered.exe --tiered --package fixtures/inferredConstants)))
+
+(rule
+ (deps (source_tree fixtures/inferredConstants))
+ (targets inferredConstants.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up inferredConstants.tier1 --package fixtures/inferredConstants)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    inferredConstants.checked.out.actual
+    (run ./inferredConstants.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/inferredConstants.out inferredConstants.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    inferredConstants.unchecked.out.actual
+    (run ./inferredConstants.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/inferredConstants.out inferredConstants.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    inferredConstants.optimized.checked.out.actual
+    (run ./inferredConstants.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/inferredConstants.out inferredConstants.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    inferredConstants.optimized.unchecked.out.actual
+    (run ./inferredConstants.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/inferredConstants.out inferredConstants.optimized.unchecked.out.actual)))
+
+(rule
+ (deps inferredConstants.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./inferredConstants.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    inferredConstants.tiered.checked.out.actual
+    (run ./inferredConstants.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/inferredConstants.out inferredConstants.tiered.checked.out.actual)))
+
+(rule
+ (deps inferredConstants.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./inferredConstants.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    inferredConstants.tiered.unchecked.out.actual
+    (run ./inferredConstants.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/inferredConstants.out inferredConstants.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/intWrapping))
  (targets intWrapping.exe)
  (action
