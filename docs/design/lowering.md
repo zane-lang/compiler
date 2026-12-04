@@ -267,7 +267,11 @@ perf program).
 
 The same holds for a verb with any other concept parameter, such as an
 `implicit Int(value @concepts$Int)`: a literal has no storage, so the verb is
-expanded and the literal is embedded where the body uses the parameter. In an
+expanded and the literal is embedded where the body uses the parameter. An
+array literal whose elements are themselves literals, given to a parameter
+such as `values @concepts$Array<@concepts$Int, n>`, is passed on the same
+way (`Build.stored_elements`): its elements have no storage until a call
+converts them to a fixed element type. In an
 expanded body the subject names the caller's own place, so a `mut` method
 such as `to` advances the caller's counter; every other argument is stored in
 a new slot first, in the order it was written. A `return` in the body itself
@@ -2090,7 +2094,8 @@ test passing.
   gets one per set of literals it is spawned with, `zane.expanded.N`, with
   each literal bound where the body reads it. An array literal's elements
   are values, made where the spawn is written, so that parameter becomes
-  one the function takes, of the array's type. A block argument would
+  one the function takes, of the array's type; a literal whose elements are
+  literals has no storage, and is bound where the body reads it. A block argument would
   capture the spawning frame, and the spec forbids spawning one
   ([`concurrency.md`](https://github.com/zane-lang/spec/blob/7fa876f/spec/concurrency.md)
   §3.1). A call to an intrinsic runs through `zane.intrinsic.N`, which

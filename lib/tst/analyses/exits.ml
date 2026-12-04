@@ -38,6 +38,7 @@ let callee (e : T.Expr.t) =
   | T.Expr.Op { impl = r; _ }
   | T.Expr.Flip { impl = r; _ }
   | T.Expr.Coerce { ctor = r; _ }
+  | T.Expr.Coerce_elements { ctor = r; _ }
   | T.Expr.Subscript { impl = r; _ } -> (
       match r.T.Verb_ref.owner with S.Declared id -> Some (id, r.T.Verb_ref.name) | _ -> None)
   | _ -> None

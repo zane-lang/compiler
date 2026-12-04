@@ -358,7 +358,8 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
   match (a, p.T.Local.ty) with
   (* An array literal's elements are values, so the array is made now, as
      [expand] would make it where it binds the parameter. *)
-  | T.Arg.Value e, Tty.Concept (Tty.Array_lit (t, n)) when expands v && is_array_lit (literal_of ctx e) ->
+  | T.Arg.Value e, Tty.Concept (Tty.Array_lit (t, n))
+    when expands v && stored_elements t && is_array_lit (literal_of ctx e) ->
       let arr = array_type t n in
       let value = w.primitive st ctx span "@primitives$Array" [ a ] arr in
       let id = fresh st in
@@ -618,8 +619,8 @@ and expand w st ctx span v args handler ret =
            (* An array literal's elements are values the caller's code
               names, so the array is made here, where the call is written,
               and the parameter names its slot. *)
-           | T.Arg.Value a, Tty.Concept (Tty.Array_lit (t, n)) when is_array_lit (literal_of ctx a)
-             ->
+           | T.Arg.Value a, Tty.Concept (Tty.Array_lit (t, n))
+             when stored_elements t && is_array_lit (literal_of ctx a) ->
                let arr = array_type t n in
                let value = w.primitive st ctx span "@primitives$Array" [ arg ] arr in
                let id = fresh st in

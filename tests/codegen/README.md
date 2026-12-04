@@ -379,6 +379,11 @@ makes of them.
   which gets a table (docs/design/memoization.md M1) whose key and result
   are one-byte scalars widened to a word and narrowed back. Without the
   table, `fib(90)` would not finish.
+- `literalElements` passes array literals of bare literals where the
+  element type is fixed: each element converts through its implicit
+  constructor, in place, through verbs that pass the literal on once and
+  twice, and where a `T Type` argument before or after the literal fixes the
+  element type.
 - `listAppend` copies a range of a list onto the end of another
   (`appendRange`) and of itself (`appendOwn`), doubling a list past its
   first block's room so a list's own range is read after the block grows;

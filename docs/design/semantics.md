@@ -581,6 +581,16 @@ flows down.** The spec supports this directly:
   assignments, `return` and the operands of an operator are not coercion
   sites. `x Int = 20` is therefore a
   type error, not a coercion (§4.2).
+- An array literal's elements become coercion sites when the literal is an
+  argument whose parameter is `@concepts$Array<T, n>` with `T` fixed, written
+  in the signature or bound by another argument of the same call, such as a
+  `T Type` (`types.md` §4.2). `Overloads.convert_elements` converts each
+  element through the one implicit constructor from the literal's element
+  type to `T`, in the implicit phase only, so an operator's operand is
+  still passed as written. The length still matches exactly, and
+  `Overloads.literal_length` binds a parameter `n` from it before the
+  elements convert: `Array([1, 2, 3, 10], Int)` binds `n = 4` and converts
+  each element to `Int`.
 - Generic parameters are inferred from argument types. A bare literal
   "**MUST NOT** drive inference" (`generics.md` §5.4), and neither does an
   array literal of bare literals: `T echo(value T Type)` called as
@@ -589,7 +599,8 @@ flows down.** The spec supports this directly:
   accepts a call, and a generic candidate would have had to infer a type
   parameter from a bare literal, the error adds a hint to wrap the literal,
   as `Int(4)`; for an array literal of bare literals, the hint is to wrap
-  each element, as `[Int(1), Int(2)]`. Every call that resolves among overloads gives the hint the same
+  each element, as `[Int(1), Int(2)]`, or to pass the element type to a verb
+  that takes one, as `Array([1, 2], Int)`. Every call that resolves among overloads gives the hint the same
   way, since `Overloads.report_resolution` tests the arguments as the call
   placed them: a call to a function, a method, a function value, a worker or
   an intrinsic, a constructor in either form, a variant case, a subscript and
@@ -616,7 +627,7 @@ Where the typing rules need care:
 | `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
 | Block argument | Typed `@concepts$Block`: a block yields nothing (control-flow.md §2.4). |
-| Collection literal | `@concepts$Array<T, n>` when every element has the same concrete type `T`; with a bare literal element it fixes no `T` and cannot drive inference (`generics.md` §5.4). Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
+| Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements it fixes no `T` and cannot drive inference (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type (`types.md` §4.2). Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
 
 ---
 
@@ -660,7 +671,12 @@ where it is otherwise always false.
 and takes that argument's span. A literal passed to an `Int` parameter is
 therefore a `Coerce` of that type's implicit constructor from `@concepts$Int`
 around an `Integer_lit`. No later stage re-derives a coercion, and a diagnostic about one
-can point at the argument that caused it.
+can point at the argument that caused it. An array literal whose elements
+convert has each element wrapped in a `Coerce`. A concept parameter that
+passes a literal on has no elements to wrap, so the argument becomes
+`Coerce_elements { ctor; value }`, whose type is the destination's
+`@concepts$Array`; lowering wraps each element of the literal the parameter
+names (`Literals.literal_of`).
 
 **D10. Constructor calls resolve to their real construct.** The SST's `Constructor`
 covers three different constructs, which the checker separates by types alone:

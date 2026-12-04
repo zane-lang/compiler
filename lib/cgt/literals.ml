@@ -83,6 +83,17 @@ let rec literal_of ctx (e : T.Expr.t) =
       | T.Expr.Integer_lit s -> { e with T.Expr.node = T.Expr.Integer_lit (Tst.Intrinsics.negated_digits s) }
       | T.Expr.Decimal_lit s -> { e with T.Expr.node = T.Expr.Decimal_lit (Tst.Intrinsics.negated_digits s) }
       | _ -> e)
+  (* The caller's literal, each element wrapped in the conversion. *)
+  | T.Expr.Coerce_elements { ctor; value } -> (
+      let lit = literal_of ctx value in
+      match lit.T.Expr.node with
+      | T.Expr.Array_lit items ->
+          let coerce (i : T.Expr.t) =
+            let ty = match e.T.Expr.ty with Tst.Ty.Concept (Tst.Ty.Array_lit (t, _)) -> t | t -> t in
+            { i with T.Expr.node = T.Expr.Coerce { ctor; value = i }; ty }
+          in
+          { e with T.Expr.node = T.Expr.Array_lit (List.map coerce items) }
+      | _ -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array literal here")
   | _ -> e
 
 (* A numeric literal's digits, without the `'` that only separates groups of

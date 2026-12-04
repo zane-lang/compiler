@@ -53,7 +53,7 @@ let given (x : T.Expr.t) =
   | T.Expr.Op { left; right; _ } -> [ left; right ]
   | T.Expr.Flip { value; _ } -> [ value ]
   | T.Expr.Subscript { target; args; _ } -> target :: args
-  | T.Expr.Coerce { value; _ } -> [ value ]
+  | T.Expr.Coerce { value; _ } | T.Expr.Coerce_elements { value; _ } -> [ value ]
   | _ -> []
 
 (* Each value that reaches a capability and that a call in [x], other than a

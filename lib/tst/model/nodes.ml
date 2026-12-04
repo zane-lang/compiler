@@ -124,6 +124,12 @@ module rec Expr : sig
     (* D9: an implicit constructor the compiler inserted at a coercion site,
        around the argument it converted and with that argument's span. *)
     | Coerce of { ctor : Verb_ref.t; value : t }
+    (* An array literal passed on by a concept parameter, with each of its
+       elements converted by [ctor], the implicit constructor a coercion
+       site inserted because the destination fixes the element type. Its
+       [ty] is the destination's `@concepts$Array`. A literal written in
+       place has each element wrapped in a [Coerce] instead. *)
+    | Coerce_elements of { ctor : Verb_ref.t; value : t }
     | Lambda of Lambda.t
     (* A foreign variable's value (ffi.md §5.1): a handle to the C global
        [symbol] of [package], the package that declares the capability's

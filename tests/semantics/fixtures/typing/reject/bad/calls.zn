@@ -41,6 +41,12 @@ Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
 Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
 /// An array literal of bare literals fixes no element type either.
 Unit convoy(boats @concepts$Array<T Type, n @concepts$Int>, flag Bool) => Unit();
+/// The elements of a literal convert to a fixed element type one by one, but
+/// the length is still exact, and an element must have an implicit
+/// constructor to the element type.
+type Skiff = struct { oars Int; }
+implicit Skiff(oars @concepts$Int) => init{ oars = Int(oars); }
+Unit flotilla(boats @concepts$Array<Skiff, 3>) => Unit();
 /// An array literal at a generic parameter that is no array gets no hint:
 /// wrapping its elements still gives no `Crock`.
 Crock<T Type> /(left Crock<T Type>, right Crock<T Type>) => left;
@@ -71,6 +77,9 @@ Unit calls() {
 	stocked Int = larder * 4;
 	repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
 	convoy([1, 2], 3);
+	flotilla([1, 2, 3]);
+	flotilla([1, 2]);
+	flotilla([1.5, 2.5, 3.5]);
 	crockLid Crock<Int> = Crock(Int(1));
 	split Crock<Int> = crockLid / [1, 2];
 	i Int = count.raw ?? count.raw;

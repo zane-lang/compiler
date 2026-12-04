@@ -76,6 +76,8 @@ let specialized st ctx span (v : verb) args =
             | T.Expr.Map_lit pairs -> entries p lit pairs
             | _ -> Diagnostic.bug ~span "lowering expected a map literal here")
         | _ -> [ (match (concept p, arg) with
+        | Some (Tty.Array_lit (t, _)), T.Arg.Value a when not (stored_elements t) ->
+            Left (p.T.Local.id, literal_of ctx a)
         | Some (Tty.Array_lit (t, n)), T.Arg.Value a ->
             let arr = array_type t n in
             let ctor =
@@ -94,8 +96,11 @@ let specialized st ctx span (v : verb) args =
         | None, _ -> Right (p, arg)) ])
       pairs
   in
-  let text (_, (e : T.Expr.t)) =
+  let rec text (_, (e : T.Expr.t)) =
     match e.T.Expr.node with
+    (* An array literal of literals, each element as its own literal is. *)
+    | T.Expr.Array_lit items ->
+        "[" ^ String.concat ", " (List.map (fun i -> text (0, literal_of ctx i)) items) ^ "]"
     | T.Expr.Integer_lit s | T.Expr.Decimal_lit s -> s
     | T.Expr.Text_lit pieces ->
         (* Each fragment quoted, so a `\%` the text holds never reads as a

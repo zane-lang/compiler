@@ -83,7 +83,8 @@ let called (e : T.Expr.t) =
   | T.Expr.Construct_fields { ctor = r; _ }
   | T.Expr.Op { impl = r; _ }
   | T.Expr.Flip { impl = r; _ }
-  | T.Expr.Coerce { ctor = r; _ } ->
+  | T.Expr.Coerce { ctor = r; _ }
+  | T.Expr.Coerce_elements { ctor = r; _ } ->
       declared false r
   | T.Expr.Subscript { impl = r; _ } -> declared true r
   | _ -> None
