@@ -78,10 +78,11 @@ I64 atBuild() {
 	return @operators$add(@operators$add(@operators$multiply(kind, I64(100)), @operators$multiply(names:size(), I64(10))), @operators$add(found, missing));
 }
 
-/// The codes reading and listing a path holding a zero byte give, and
-/// its file kind, as one number: each operation refuses such a path before
-/// it asks the system, so 6, 6 and 3 make 663 at compile time and when the
-/// program runs, on every system.
+/// Three results for a path holding a zero byte, as one number: the code
+/// reading it gives, the code listing it gives, and the file kind
+/// number `fileKind` gives for it. The runtime and the compiler
+/// reject such a path before any system call, so 6, 6 and 3 make 663 at
+/// compile time and when the program runs, on every system.
 I64 zeroByte() {
 	path String = String.escaped("fixtures\0files");
 	return @operators$add(@operators$add(@operators$multiply(read(path), I64(100)), @operators$multiply(listed(path), I64(10))), @program$filesystem:fileKind(path));
