@@ -34,34 +34,15 @@ let escapes env (v : T.Expr.t) =
       error env v.T.Expr.span "a block cannot be returned: it never escapes the call it is written at"
   | _ -> ()
 
-let declared_type = Constants.declared_type
-
-(* A declaration is not a coercion site (types.md §4.2): the value has the
-   declared type already. *)
+(* A local follows the rule a package constant follows ([Declarations]),
+   and may hold a roaming owner. *)
 let local_declaration env ctx (d : N.Decl.t) =
   match d.N.Decl.node with
-  (* A foreign variable: its value is the C global, and its type is the type
-     it declares (ffi.md §5.1). *)
-  | N.Decl.Var { name; type_; value = { N.Expr.node = N.Expr.Foreign_global symbol; span } } ->
-      let declared = Type_decls.resolve env (type_scope ctx) type_ in
-      let v = Foreign_decls.global env ~root:ctx.is_root ~span ~declared symbol in
-      let local = declare env ctx Symbol name declared in
-      Hashtbl.replace env.foreign_locals local.T.Local.id ();
-      T.Stat.Let { local; value = v }
   | N.Decl.Var { name; type_; value } ->
-      let v = expr env ctx value in
-      let declared = declared_type env ctx type_ v.T.Expr.ty in
-      Type_decls.check_storage env ~roaming:true type_.N.Type_expr.span "a local" declared;
-      Type_decls.check_function_types env type_.N.Type_expr.span declared;
-      if not (Ty.assignable ~dst:declared ~src:v.T.Expr.ty) then
-        error env v.T.Expr.span
-          (Printf.sprintf
-             "%s is declared %s, and its value is %s; a declaration is not a coercion \
-              site, so a conversion is written out"
-             (quote name.N.Name.text) (quote (Ty.to_string declared))
-             (quote (Ty.to_string v.T.Expr.ty)));
-      let local = declare env ctx Symbol name declared in
-      T.Stat.Let { local; value = v }
+      let s = Declarations.symbol env ctx ~what:"a local" ~roaming:true name type_ value in
+      let local = declare env ctx Symbol name s.declared in
+      if s.foreign then Hashtbl.replace env.foreign_locals local.T.Local.id ();
+      T.Stat.Let { local; value = s.value }
   | (N.Decl.ExportedVar _ | N.Decl.ExportLine _) as kind ->
       Exports.in_body env d.N.Decl.span kind;
       T.Stat.Expr (invalid d.N.Decl.span)

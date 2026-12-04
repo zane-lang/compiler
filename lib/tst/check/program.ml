@@ -171,21 +171,8 @@ let declaration env (d : decl) : T.Decl.t option =
             | None -> None))
     | Constant { name; value; export; _ } ->
         let ty = Constants.constant_type env d in
-        let ctx = package_context env d in
-        let v =
-          match (Constants.inferred env d, value.N.Expr.node) with
-          | Some v, _ -> v
-          | None, N.Expr.Foreign_global symbol ->
-              Foreign_decls.global env ~root:ctx.is_root ~span:value.N.Expr.span ~declared:ty symbol
-          | None, _ -> expr env ctx value
-        in
+        let v = match Constants.value env d with Some v -> v | None -> invalid value.N.Expr.span in
         Option.iter (Exports.check_lambda env ty) export;
-        if not (Ty.assignable ~dst:ty ~src:v.T.Expr.ty) then
-          error env v.T.Expr.span
-            (Printf.sprintf
-               "%s is declared %s, and its value is %s; a declaration is not a coercion \
-                site, so a conversion is written out"
-               (quote name.N.Name.text) (quote (Ty.to_string ty)) (quote (Ty.to_string v.T.Expr.ty)));
         Some (T.Decl.Constant { name = name.N.Name.text; ty; value = v; export = Option.map (fun (s : N.Name.t) -> s.N.Name.text) export })
     | Enum_map { enum; property; entries; _ } ->
         let ty = Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id) in
@@ -254,10 +241,9 @@ let merge_veiled env =
 let run env (instances : instances) : T.Program.t =
   let requests = Env.requests () in
   let env = { env with instances = { instances with requests = Some requests } } in
-  (* A constant that takes its type from its value is typed before any body
-     that might name it ([Constants]). *)
+  (* Every constant is settled before any body names it ([Constants]). *)
   List.iter
-    (fun name -> List.iter (fun d -> ignore (Constants.inferred env d)) (package env name).decls)
+    (fun name -> List.iter (fun d -> ignore (Constants.value env d)) (package env name).decls)
     (Names.package_order env.names);
   let packages =
     List.map

@@ -278,6 +278,22 @@ File "fixtures/typing/reject/bad/comptime.zn", line 137, characters 26-33:
 137 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
+File "fixtures/typing/reject/bad/constants.zn", line 10, characters 1-10:
+10 | narcissus Tureen(narcissus.held);
+   | ^^^^^^^^^
+Error: `narcissus` takes its type's arguments from its value, and its value depends on `narcissus` itself; write the arguments out
+File "fixtures/typing/reject/bad/constants.zn", line 11, characters 1-7:
+11 | castor Tureen(pollux.held);
+   | ^^^^^^
+Error: `castor` takes its type's arguments from its value, and its value depends on `castor` itself; write the arguments out
+File "fixtures/typing/reject/bad/constants.zn", line 16, characters 7-16:
+16 | chime Kite[Int] = Kite(i Int) => Kite(i);
+   |       ^^^^^^^^^
+Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
+File "fixtures/typing/reject/bad/constants.zn", line 16, characters 19-41:
+16 | chime Kite[Int] = Kite(i Int) => Kite(i);
+   |                   ^^^^^^^^^^^^^^^^^^^^^^
+Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
 File "fixtures/typing/reject/bad/constructors.zn", line 8, characters 1-24:
 8 | Hue.amber() => Hue.teal;
   | ^^^^^^^^^^^^^^^^^^^^^^^
@@ -466,14 +482,6 @@ File "fixtures/typing/reject/bad/imports.zn", line 11, characters 1-16:
 11 | import lib$hook;
    | ^^^^^^^^^^^^^^^
 Error: this import brings `hook` from `lib`, which takes the same parameter types as the `hook` declared at fixtures/typing/reject/bad/twin.zn:8; the two cannot be told apart at a call
-File "fixtures/typing/reject/bad/inferredConstants.zn", line 10, characters 1-10:
-10 | narcissus Tureen(narcissus.held);
-   | ^^^^^^^^^
-Error: `narcissus` takes its type's arguments from its value, and its value depends on `narcissus` itself; write the arguments out
-File "fixtures/typing/reject/bad/inferredConstants.zn", line 11, characters 1-7:
-11 | castor Tureen(pollux.held);
-   | ^^^^^^
-Error: `castor` takes its type's arguments from its value, and its value depends on `castor` itself; write the arguments out
 File "fixtures/typing/reject/bad/instances.zn", line 9, characters 19-36:
 9 |     text String = half(String("x"));
   |                   ^^^^^^^^^^^^^^^^^
