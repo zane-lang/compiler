@@ -1,9 +1,11 @@
 /// The program's files (effects.md §6.7), in a directory of the fixture's
 /// own, named from the monotonic clock so that the builds the tests run at
 /// once each work in their own: a file written, read back, appended to and
-/// replaced, its kind, a directory made, listed in bytewise order and
-/// removed, a rename, and each failure aborting with its code. Each check
-/// prints `yes` when it holds and `no` when it does not.
+/// replaced, the file kind of a path, a directory made, listed in bytewise order and
+/// removed, a rename, and each failure aborting with its code; and, in a
+/// `comptime` call, the build machine's files, read from the directory the
+/// build runs in, which holds this fixture's source. Each check prints `yes`
+/// when it holds and `no` when it does not.
 package files;
 
 alias I64 = @primitives$I64;
@@ -62,7 +64,22 @@ I64 listed(path String) {
 	return I64(0);
 }
 
+/// The kind of this fixture's source, the number of names beside it, and
+/// the code reading a missing file gives, as one number, read at compile
+/// time: 1, 1 and 1 make 111.
+I64 atBuild() {
+	names @primitives$List<String> = @program$files:listDirectory(String("fixtures/files")) ? code {
+		return code;
+	}
+	kind I64 = @program$files:fileKind(String("fixtures/files/main.zn"));
+	found I64 = read(String("fixtures/files/main.zn"));
+	missing I64 = read(String("fixtures/files/missing.txt"));
+	return @operators$add(@operators$add(@operators$multiply(kind, I64(100)), @operators$multiply(names:size(), I64(10))), @operators$add(found, missing));
+}
+
 Unit?String main() {
+	known I64 = comptime atBuild();
+	check(same(known, I64(111)));
 	dir String = @operators$concat(String("zane-files-"), String(@program$runtime:monotonicNanoseconds()));
 	slash String = @operators$concat(dir, String("/"));
 	a String = @operators$concat(slash, String("a.txt"));

@@ -384,11 +384,11 @@ let methods =
     meth "runtime" "monotonicNanoseconds" [ param "this" (runtime "Runtime") ] (prim "I64");
   ]
   (* The program's files (effects.md §6.7). A path is a string's bytes. An
-     operation that fails aborts with a code that means the same on every
-     system: 1 nothing at the path, 2 permission denied, 3 something already
+     operation that fails aborts with a code, the same on every system: 1
+     nothing at the path, 2 permission denied, 3 a file or directory already
      there, 4 a file where a directory was named or a directory where a
      file was, 5 a directory that is not empty, and 6 any other failure.
-     Reading a file, its kind or a directory is a read of capability-backed
+     `readFile`, `fileKind` and `listDirectory` are reads of capability-backed
      state, as `arguments` is; the rest are writes, so `mut`. *)
   @ (let files = param "this" (runtime "Files") and path = param "path" (prim "String") in
      let fails = Some (prim "I64") in

@@ -88,7 +88,7 @@ type fn =
   (* The monotonic clock, in nanoseconds (`@runtime$monotonicNanoseconds`). *)
   | Monotonic_ns
   (* The program's files (effects.md §6.7, runtime/files.c): a file read,
-     written or appended to, its kind, a file or directory removed, a
+     written or appended to, the file kind of a path, a file or directory removed, a
      directory made or listed, and a rename. *)
   | File_read
   | File_write

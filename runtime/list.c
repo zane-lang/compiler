@@ -448,8 +448,8 @@ void zane_index_insert(zane_list *index, const zane_list *keys, int64_t stride, 
 
 /* `removeAt`: the key at `position` forgotten, then the last key recorded
    at `position`, so that the index matches `keys` once `swapRemove` has
-   moved the last key into the freed place. The keys are still as they
-   were. The emptied slot is filled by moving later keys of its run back
+   moved the last key into the freed place. `keys` is unchanged until
+   then. The emptied slot is filled by moving later keys of its run back
    (backward-shift deletion), so no search stops early at it. */
 void zane_index_remove(zane_list *index, const zane_list *keys, int64_t position, int64_t stride, int64_t kind) {
 	int64_t n = ZL_COUNT(keys);

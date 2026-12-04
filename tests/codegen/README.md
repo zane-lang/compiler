@@ -398,11 +398,14 @@ makes of them.
 - `files` is the program's files (effects.md §6.7), in a directory named
   from the monotonic clock so that the builds the suite runs at once each
   work in their own: a file written, read back, appended to, emptied and
-  made by an append, kinds of what is at a path, a directory listed in
+  made by an append, the file kind of each path, a directory listed in
   bytewise order with a directory among its files and listed empty, a
   rename over an existing file, each failure aborting with its code
   (nothing there, a file listed as a directory, a full directory removed,
-  a path with a zero byte), and everything removed again.
+  a path with a zero byte), and everything removed again; and, in a
+  `comptime` call, the build machine's files: the fixture's own source,
+  its directory and a missing file, read from the directory the build runs
+  in.
 - `hashIndex` keeps hash indexes (generics.md §8.7) for lists of `I64`
   keys, of strings and of a struct wrapping an `I64`: a thousand keys
   added one push at a time, which makes the index anew several times, each

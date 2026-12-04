@@ -23,9 +23,9 @@
 /* ---------------------------------------------------------------------- */
 
 /* A path is a string's bytes, UTF-8 where the system names files in
-   UTF-16, and every operation reports how it failed by one of a few codes
-   that mean the same on every system, which `@runtime$Files`'s methods
-   abort with: */
+   UTF-16, and every operation reports how it failed by one of these codes,
+   the same on every system, which `@runtime$Files`'s methods abort
+   with: */
 enum {
 	ZANE_FILE_OK = 0,
 	ZANE_FILE_NOT_FOUND = 1,

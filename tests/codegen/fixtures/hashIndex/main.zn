@@ -70,7 +70,7 @@ Unit squares(this Table, count I64) mut {
 	return Unit();
 }
 
-/// Whether every key from position `from` to `to` is found at its position.
+/// Whether `find` gives each key from position `from` to `to` its own position.
 Bool allFound(index @primitives$HashIndex, keys @primitives$List<I64>, from I64, to I64) {
 	ok Bool = true;
 	i I64 = from;
