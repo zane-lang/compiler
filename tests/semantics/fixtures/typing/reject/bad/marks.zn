@@ -62,10 +62,6 @@ Unit pegs(kite Kite) {
 	return Unit();
 }
 
-/// A list's elements are owners, so its element type is never an `&`
-/// (generics.md §8.3); a fixed `ArrayRef` of references is fine.
-alias KiteRefs = ListRef<&Kite>;
-
 Unit spool(row @primitives$ArrayRef<&Kite, 2>) => Unit();
 
 /// An instantiation shorthand takes `^` as its long form does, so on a value

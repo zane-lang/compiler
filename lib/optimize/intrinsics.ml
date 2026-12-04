@@ -16,6 +16,11 @@ let classify : Cgt.Runtime.fn -> t = function
   | Arguments -> Input
   (* The clock gives the time the running program reads it. *)
   | Monotonic_ns -> Input
+  (* A file's bytes, `fileKind`'s result and a directory's names are what
+     the running program finds, and a write changes what a later read
+     finds, so a fold stops at each, and each runs where the program
+     reaches it. *)
+  | File_read | File_write | File_kind | File_remove | Dir_make | Dir_list | File_rename -> Input
   (* A timer's deadline reads the clock, and what follows a wait runs when
      the running program reaches the wait, a timing no replay could keep,
      so a fold stops at either. *)

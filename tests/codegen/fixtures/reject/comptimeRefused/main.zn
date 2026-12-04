@@ -3,8 +3,8 @@
 /// reads an element past a list's end, one whose handler, evaluated with it,
 /// prints, one that prints only on a branch its evaluation never takes, one
 /// whose argument prints, one given a function value that prints, and one
-/// given a local whose value a call that prints computes. A
-/// write is found from the code the call can reach, before the call runs.
+/// given a local whose value a call that prints computes, and one that
+/// writes a file. A write is found from the code the call can reach, before the call runs.
 /// Each is reported, in the order lowering reached them.
 package comptimeRefused;
 
@@ -48,6 +48,11 @@ shout Int(n Int) {
 	return n;
 }
 
+Int saved(n Int) {
+	@program$filesystem!writeFile(String("comptime.txt"), String("saved\n")) ?? Unit();
+	return n;
+}
+
 Unit main() {
 	a Int = comptime loud(Int(1));
 	b Int = comptime last();
@@ -57,5 +62,6 @@ Unit main() {
 	f Int = comptime apply(shout, Int(3));
 	first Int = loud(Int(21));
 	g Int = comptime same(first);
+	h Int = comptime saved(Int(4));
 	return Unit();
 }

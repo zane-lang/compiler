@@ -142,8 +142,8 @@ has no operators (`operators.md` §2.2), so a fixture computes on one with the
 written over them.
 
 The intrinsic namespaces (`@primitives$`, `@concepts$`, `@operators$`,
-`@controlflow$`, `@runtime$`, `@program$`) are not packages. They are an OCaml
-table in `lib/tst/model/intrinsics.ml`. Most intrinsic operations have one
+`@controlflow$`, `@runtime$`, `@filesystem$`, `@program$`) are not
+packages. They are an OCaml table in `lib/tst/model/intrinsics.ml`. Most intrinsic operations have one
 signature, and the overloads `syntax.md` §2.7 states are sets in the table,
 resolved like any other overload set (`functions.md` §5): an `@operators$`
 function has one per operand type, a scalar's constructors take its concept

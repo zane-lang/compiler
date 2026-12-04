@@ -176,7 +176,7 @@ let rec check_function_types env span (t : Ty.t) =
    themselves, which were checked where they were written. The walk returns
    the slot that rejects the type, as the path that reaches the slot, and
    the rejected type. *)
-type slot = Value_slot | Under_reference | Under_take | List_element | Bare_result | Pool_value
+type slot = Value_slot | Under_reference | Bare_result | Pool_value
 
 type wrong_kind = { path : string list; bad : Ty.t; slot : slot }
 
@@ -187,13 +187,12 @@ let is_value env (t : Ty.t) =
   | t -> not (is_reference env t)
 
 (* The value types [inst] puts where [raw] writes `&` over a type parameter,
-   and the `&` types it puts where [raw] writes `^` over a type parameter,
-   each with the slot that rejects it. An `&` or `^` written over a concrete
-   type was checked where it was written. *)
+   each with the slot that rejects it. An `&` type that fills `^` is that
+   `&` type ([Ty.subst]), so it takes nothing here. An `&` or `^` written
+   over a concrete type was checked where it was written. *)
 let rec filled_references env (raw : Ty.t) (inst : Ty.t) =
   match (raw, inst) with
   | Ty.Reference (Ty.Param _), Ty.Reference x -> if is_value env x then [ (x, Under_reference) ] else []
-  | Ty.Roaming (Ty.Param _), Ty.Roaming (Ty.Reference _ as x) -> [ (x, Under_take) ]
   | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i) -> filled_references env r i
   (* A literal's elements are passed in the mode its element writes. *)
   | Ty.Concept (Ty.Array_lit (r, _)), Ty.Concept (Ty.Array_lit (i, _)) -> filled_references env r i
@@ -282,7 +281,8 @@ let holds_reference env (ft : Ty.t) =
   | ft -> is_reference env ft
 
 (* Whether [t] is a capability (effects.md §2.2): a foreign handle type of
-   [handle_kind] [Capability], or the program's console or runtime. *)
+   [handle_kind] [Capability], or the program's console, runtime or
+   filesystem. *)
 let is_capability env (t : Ty.t) =
   match Ty.strip_mode t with
   | Ty.Named (tid, _) -> (
@@ -291,6 +291,7 @@ let is_capability env (t : Ty.t) =
       | Some { definition = Some (Handle h); _ } -> h.Nodes.Handle.free = None
       | _ -> false)
   | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
+  | Ty.Intrinsic { namespace = "filesystem"; name = "Filesystem"; _ } -> true
   | _ -> false
 
 (* The first `&` a value of [t] reaches, through the fields and elements it
@@ -349,10 +350,6 @@ let rec wrong_kind env ?(seen = []) (t : Ty.t) : wrong_kind option =
           List.find_map
             (fun (p, x) -> through p (wrong_kind env ~seen (Ty.strip_mode x)))
             [ (elements (), el); part "state" st; part "events" ev ])
-  | Ty.Intrinsic
-      { namespace = "primitives"; name = "ListRef"; args = Ty.Type (Ty.Reference x as e) :: _ }
-    when not (is_value env x) ->
-      Some { path = [ elements () ]; bad = e; slot = List_element }
   | Ty.Intrinsic { namespace = "primitives"; name = "Array" | "List"; args = Ty.Type e :: _ }
     when holds_reference env e ->
       Some { path = [ elements () ]; bad = e; slot = Value_slot }
@@ -385,16 +382,6 @@ let describe_wrong_kind { path; bad; slot } =
          is never referenced, only copied"
         (quote (Ty.to_string bad))
         (if path = [] then "" else " at " ^ String.concat ", then " path)
-  | Under_take ->
-      Printf.sprintf
-        "%s is a reference, and it fills a `^`%s; `^` takes an owner, and a reference has none \
-         to hand over"
-        (quote (Ty.to_string bad))
-        (if path = [] then "" else " at " ^ String.concat ", then " path)
-  | List_element ->
-      Printf.sprintf
-        "%s is a reference, and it fills %s; a `ListRef`'s elements are owners, never references"
-        (quote (Ty.to_string bad)) (String.concat ", then " path)
   | Bare_result ->
       Printf.sprintf
         "%s is %s, and it fills %s, written bare; a borrow is never returned or aborted, so \

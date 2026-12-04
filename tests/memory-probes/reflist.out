@@ -1,9 +1,9 @@
-File "reflist/main.zn", line 16, characters 30-35:
-16 |     refs @primitives$ListRef<&Port> = @primitives$ListRef(PortRef);  // ILLEGAL: a list holds owners
-   |                              ^^^^^
-Error: `&reflist$Port` is a reference, and it fills the elements of `@primitives$ListRef<&reflist$Port>`; a `ListRef`'s elements are owners, never references
-File "reflist/main.zn", line 16, characters 59-66:
-16 |     refs @primitives$ListRef<&Port> = @primitives$ListRef(PortRef);  // ILLEGAL: a list holds owners
-   |                                                           ^^^^^^^
-Error: `&reflist$Port` is a reference, and it fills the elements of `@primitives$ListRef<&reflist$Port>`; a `ListRef`'s elements are owners, never references
+File "reflist/main.zn", line 24, characters 15-20:
+24 |     refs!push(spare);                                         // ILLEGAL: spare is roaming
+   |               ^^^^^
+Error: a new reference must come from a settled place, and this is a roaming owner, which may still move; settle it first by moving it into an owner declared without `^`
+File "reflist/main.zn", line 27, characters 19-24:
+27 |         refs!push(inner);                                     // ILLEGAL: inner's block ends first
+   |                   ^^^^^
+Error: this stores a reference to `inner`, whose block ends before `refs`'s does (`push` keeps `value` in `this`)
 == rejected

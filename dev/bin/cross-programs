@@ -72,10 +72,16 @@ for golden in tests/codegen/golden/*.out; do
 	if [[ -f "$fixture/flags" ]]; then
 		while IFS= read -r flag || [[ -n "$flag" ]]; do flags+=("$flag"); done <"$fixture/flags"
 	fi
-	"$ZANEC" --target "$TARGET" --build "$OUT/$name$EXE" ${flags[@]+"${flags[@]}"} --package "$fixture"
-	"$ZANEC" --target "$TARGET" --optimize --build "$OUT/$name.optimized$EXE" ${flags[@]+"${flags[@]}"} --package "$fixture"
-	"$ZANEC" --target "$TARGET" --build "$OUT/$name.tiered$EXE" --tiered ${flags[@]+"${flags[@]}"} --package "$fixture"
-	"$ZANEC" --target "$TARGET" --tier-up "$OUT/$name.tiered.tier1$LIB" ${flags[@]+"${flags[@]}"} --package "$fixture"
+	# From tests/codegen/, as its dune rules build: a `comptime` call reads
+	# files relative to the directory the build runs in.
+	(
+		cd tests/codegen
+		local_fixture="fixtures/$name"
+		"$ZANEC" --target "$TARGET" --build "$OUT/$name$EXE" ${flags[@]+"${flags[@]}"} --package "$local_fixture"
+		"$ZANEC" --target "$TARGET" --optimize --build "$OUT/$name.optimized$EXE" ${flags[@]+"${flags[@]}"} --package "$local_fixture"
+		"$ZANEC" --target "$TARGET" --build "$OUT/$name.tiered$EXE" --tiered ${flags[@]+"${flags[@]}"} --package "$local_fixture"
+		"$ZANEC" --target "$TARGET" --tier-up "$OUT/$name.tiered.tier1$LIB" ${flags[@]+"${flags[@]}"} --package "$local_fixture"
+	)
 	for build in "$name" "$name.optimized" "$name.tiered"; do
 		expect "$build" "$golden" "$status"
 		if [[ -f "$fixture/arguments" ]]; then cp "$fixture/arguments" "$OUT/$build.args"; fi

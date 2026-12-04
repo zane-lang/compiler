@@ -195,6 +195,13 @@ then run it again, read the golden diff and promote that.
   `Unit` only changes its count.
   `removalFolded` is removals the optimizer runs while folding. `removeRange`
   removes past a list's end, which stops the program as reading there does.
+- `reflists` is a list of references, `@primitives$ListRef<&T>`: pushed from
+  settled owners and from a reference, read and repointed by index, written
+  to through an element, and removed from by `remove` and `swapRemove`,
+  which hand the reference back; a generic owner over a `ListRef<T>` filled
+  with an `&` type, and an `ArrayRef.roaming` literal of references. Then
+  `List`, `ListRef`, `ListRef.refs` and `ListRef.roaming` built from
+  literals, and an `Array` made by `Array.fill`.
 - `headers` writes list elements, and what they own, between reads that need
   the list's current count or block: a field written and read again through
   the list, a push that grows the list between two reads of one element, a
@@ -400,6 +407,22 @@ makes of them.
   texts shorter than a block and longer than several, finding the first
   position counted from 1 or 0; and hashes equal strings made apart alike
   with `hashBytes`.
+- `files` is the program's files (effects.md §6.7), in a directory named
+  from the monotonic clock so that the builds the suite runs at once each
+  work in their own: a file written, read back, appended to, emptied and
+  made by an append, the file kind of each path, a directory listed in
+  bytewise order with a directory among its files and listed empty, a
+  rename over an existing file, each failure aborting with its code
+  (nothing there, a file listed as a directory, a full directory removed,
+  a path with a zero byte), and everything removed again; and, in a
+  `comptime` call, the build machine's files: the fixture's own source,
+  its directory and a missing file, read from the directory the build runs
+  in.
+- `mapEntries` reads a map literal's keys and values as lists
+  (generics.md §8.7): one element per entry written, a repeated key
+  included, in written order; each entry run once, key before value, though
+  the body reads the literal twice; string keys; owners moving into a
+  `ListRef`; and a spawned call, whose entries become its arguments.
 - `workers` runs workers (control-flow.md §3.7) through methods on a
   subject of any type: a step run until it returns false, with a limit
   read from the arguments so that no build folds it, one that returns false
@@ -472,8 +495,8 @@ so lowering takes only lists of integers.
 `comptime` that the compiler refuses (docs/design/comptime.md K7, K9), one
 that prints, one that reads past a list's end, one whose handler prints,
 one that prints only on a branch its evaluation never takes, one whose
-argument prints, and one given a function value that prints, each reported
-at its call.
+argument prints, one given a function value that prints, one that writes a
+file and one that reads a file, each reported at its call.
 
 `hugeArray`, `nestedArray`, `beyondLimit` and `beyondLimitField` are refusals of a type too
 large to hold (docs/design/lowering.md §9): an `Array<I64, 4294967296>` and

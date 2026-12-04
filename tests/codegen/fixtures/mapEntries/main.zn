@@ -1,0 +1,98 @@
+/// A map literal's keys and values read as lists (generics.md §8.7): one
+/// element per entry written, a key written twice included twice, in
+/// written order; each entry run once, keys and values alike, though the
+/// body reads the literal twice; strings; owners that move into a
+/// `ListRef`; a spawned call, whose entries become its arguments; and a
+/// literal written straight into `List.keys` or `List.values`, which still
+/// runs the half of each entry it does not read. Each check prints `yes`
+/// when it holds and `no` when it does not, after the labels the entries
+/// print as they run.
+package mapEntries;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+alias List<T Type> = @primitives$List<T>;
+alias ListRef<T Type> = @primitives$ListRef<T>;
+
+type Jar = #struct {
+	beans I64;
+}
+Jar(beans I64) => init{ beans; }
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Bool same(a I64, b I64) => @operators$equal(a, b);
+
+/// `n`, after printing `label`.
+I64 tick(label String, n I64) {
+	@program$console!print(label);
+	return n;
+}
+
+/// The sum of the keys times 100, plus the sum of the values, and the
+/// number of each, as one number.
+I64 summed(values @concepts$Map<I64, I64>) {
+	keys List<I64> = @primitives$List.keys(values);
+	items List<I64> = @primitives$List.values(values);
+	total I64 = I64(0);
+	i I64 = I64(1);
+	@controlflow$repeat(keys:size(), {
+		total = @operators$add(total, @operators$multiply(keys[i], I64(100)));
+		total = @operators$add(total, items[i]);
+		i = @operators$add(i, I64(1));
+	});
+	return @operators$add(@operators$multiply(total, I64(10)), @operators$add(keys:size(), items:size()));
+}
+
+/// The keys of a literal of strings, joined.
+String joined(values @concepts$Map<String, I64>) {
+	keys List<String> = @primitives$List.keys(values);
+	out String = String("");
+	i I64 = I64(1);
+	@controlflow$repeat(keys:size(), {
+		out = @operators$concat(out, keys[i]);
+		i = @operators$add(i, I64(1));
+	});
+	return out;
+}
+
+/// The beans in each owner, the first times 10 plus the last.
+I64 beans(values @concepts$Map<I64, Jar>) {
+	owners ListRef<Jar> = @primitives$ListRef.values(values);
+	return @operators$add(@operators$multiply(owners[I64(1)].beans, I64(10)), owners[owners:size()].beans);
+}
+
+Unit main() {
+	// 1, 2 and 1 again: three entries; 100 + 200 + 100 and 10 + 20 + 30.
+	check(same(summed({ I64(1), I64(10); I64(2), I64(20); I64(1), I64(30); }), @operators$add(I64(4600), I64(6))));
+	// Each entry runs once, in written order, key before value.
+	n I64 = summed({
+		tick(String("k1"), I64(1)), tick(String("v1"), I64(2));
+		tick(String("k2"), I64(3)), tick(String("v2"), I64(4));
+	});
+	@program$console!print(String.escaped("\n"));
+	check(same(n, I64(4064)));
+	check(@operators$equal(joined({ String("a"), I64(1); String("b"), I64(2); String("a"), I64(3); }), String("aba")));
+	later I64 = spawn summed({ I64(3), I64(4); });
+	check(same(later, I64(3042)));
+	spare ^Jar = Jar(I64(7));
+	check(same(beans({ I64(1), Jar(I64(4)); I64(2), spare; }), I64(47)));
+	// Read straight from the literal, the unread half still runs.
+	direct List<I64> = @primitives$List.keys({ tick(String("k3"), I64(5)), tick(String("v3"), I64(6)); });
+	values List<I64> = @primitives$List.values({ tick(String("k4"), I64(7)), tick(String("v4"), I64(8)); });
+	@program$console!print(String.escaped("\n"));
+	check(same(@operators$add(direct[I64(1)], values[I64(1)]), I64(13)));
+	return Unit();
+}

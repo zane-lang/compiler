@@ -167,6 +167,16 @@ its counterpart where the build runs:
 | The runtime's `monotonicNanoseconds` | The build machine's monotonic clock, which `lib/optimize/clock_stubs.c` reads as `zane_monotonic_ns` reads the program's; tier 1 of a tiered build replays tier 0's readings instead ([`tiers.md`](tiers.md) T12) |
 | A method without `mut` on a foreign capability | Its C, run by the C evaluator against the build's own C memory, where the capability's C global holds its first value, as each run's C memory starts (F16) |
 | An approximate `@math$` function | The build machine's C math library, through OCaml's, in double precision and rounded once for an `F32` |
+| The program's filesystem: `readFile`, `fileKind`, `listDirectory` | The build machine's files, from the directory `zanec` was started in, through OCaml's `Unix` library (`Eval.file_read`, `file_kind`, `dir_list`), which makes the system calls `runtime/files.c` makes and maps each failure to the same code; `listDirectory` sorts bytewise, as the program does |
+
+Like a clock reading, what a run read from a file is what the build read:
+no marker records the read, so `zane` reuses a cached object even after a
+file its build read has changed. Unlike a clock reading, a file read is not
+replayed by tier 1 of a tiered build ([`tiers.md`](tiers.md) T12): tier 1
+reads the file again, so a file that changes between the two tiers' builds
+makes them fold different values, and the runtime refuses the tier-1
+library, which leaves the program on tier 0. Writing a file stays refused
+(K7).
 
 An object built from code whose marked calls read the arguments depends on
 them, while any other object is the same whatever arguments the build was
@@ -193,8 +203,8 @@ expression, its arguments and handler included, writes no
 capability-backed state, judged from the bodies of the verbs it can reach
 (§5.6). `Comptime_writes` (`lib/optimize/comptime_writes.ml`) searches the
 functions the lifted function can reach (K3), before `Comptime.run`
-evaluates it, for a print, a change to the runtime's threads, or a call of
-a `mut` method on a foreign capability (`Cgt.Nodes.Foreign.writes`). A
+evaluates it, for a print, a change to the runtime's threads, a write of
+the program's files, or a call of a `mut` method on a foreign capability (`Cgt.Nodes.Foreign.writes`). A
 function is reached when reachable code calls it, spawns it, or takes its
 value, since a call through a function value calls a function whose value
 reachable code took. A package constant's maker is reached by the call that

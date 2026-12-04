@@ -26,9 +26,11 @@ let namespaces =
       "The control-flow intrinsics: branching, repetition, leaving an invocation, and running a worker \
        (control-flow.md §4)." );
     ("@runtime$", "The types of the program's console and runtime, and their methods (effects.md §6.6).");
+    ("@filesystem$", "The type of the program's filesystem, and its methods (effects.md §6.7).");
     ( "@program$",
-      "The console and the runtime of the running program. Only the root package and exported lambdas reach \
-       this namespace; they pass them to other packages as arguments (effects.md §6.6, packages.md §8.4)." );
+      "The console, the runtime and the filesystem of the running program. Only the root package and \
+       exported lambdas reach this namespace; they pass them to other packages as arguments (effects.md \
+       §6.6, §6.7, packages.md §8.4)." );
   ]
 
 let types =
@@ -57,17 +59,19 @@ let types =
       "The storage behind `core`'s `String`: a value type whose handle owns its bytes, so a copy owns bytes of its \
        own. It is built from a string literal, from a scalar's text, or with `escaped` (types.md §2.7, §2.11)." );
     ( "@primitives$Array",
-      "A fixed-length value array of `n` elements of `T`, built from an array literal (generics.md §8.1)." );
+      "A fixed-length value array of `n` elements of `T`, built from an array literal or with `fill` (generics.md \
+       §8.2)." );
     ( "@primitives$ArrayRef",
       "A fixed-length array as a reference type, whose elements are fixed storage. It is built from an array \
        literal, with `refs` or `roaming` for the mode its elements are passed in, or with `fill` (generics.md \
        §8.4)." );
     ( "@primitives$List",
-      "A dynamically sized list of `T` as a value type, copied whole. It is a handle to one block of elements \
-       (generics.md §8.3)." );
+      "A dynamically sized list of `T` as a value type, copied whole. It is built empty or from an array literal, \
+       and is a handle to one block of elements (generics.md §8.3)." );
     ( "@primitives$ListRef",
-      "A dynamically sized list of `T` as a reference type, whose elements are owners. It is a handle to one \
-       block of elements (generics.md §8.5)." );
+      "A dynamically sized list of `T` as a reference type, whose elements are owners, values or references. \
+       It is built empty, or from an array literal with `refs` or `roaming` for the mode its elements are passed \
+       in, and is a handle to one block of elements (generics.md §8.5)." );
     ( "@primitives$ByteSet",
       "A set of bytes, made by `byteSet` from 256 flags and searched for with `findAny` and `findPair`. It is a \
        value type, and a copy owns a set of its own (types.md §2.12)." );
@@ -82,6 +86,9 @@ let types =
     ( "@runtime$Runtime",
       "The program's runtime, reached as `@program$runtime`: the size of its thread pool, the program's \
        arguments and the monotonic clock (effects.md §6.6, concurrency.md §2.2)." );
+    ( "@filesystem$Filesystem",
+      "The program's filesystem, reached as `@program$filesystem`: files read, written and removed, and directories made, \
+       listed and removed (effects.md §6.7)." );
     ( "@concepts$Int",
       "The type of an integer literal, a single value known at compile time. As a parameter's type it also \
        marks a number parameter, as in `n @concepts$Int` (syntax.md §2.8, generics.md §3)." );
@@ -103,6 +110,7 @@ let values =
   [
     ("@program$console", "The running program's console, a `@runtime$Console` (effects.md §6.6).");
     ("@program$runtime", "The running program's runtime, a `@runtime$Runtime` (effects.md §6.6).");
+    ("@program$filesystem", "The running program's filesystem, a `@filesystem$Filesystem` (effects.md §6.7).");
   ]
 
 let control_flow =
@@ -192,6 +200,44 @@ let methods =
       "Sizes the runtime's thread pool to `count` threads. A `count` below 1 aborts the call and leaves the pool \
        as it was (concurrency.md §2.2)." );
     ("@runtime$setThreadsAuto", "Sizes the runtime's thread pool to the hardware's concurrency again (concurrency.md §2.2).");
+    ( "@filesystem$readFile",
+      "The bytes of the file at `path`. Reading a file reads capability-backed state, so no fold evaluates \
+       it and no memoized call makes it; a call marked `comptime` reads the build machine's file instead. \
+       It aborts with 1 when nothing is at the path, 2 when permission is denied, 4 when a directory is \
+       there, and 6 on any other failure (effects.md §6.7)." );
+    ( "@filesystem$writeFile",
+      "Makes the file at `path` hold `bytes`, made when it does not exist. It aborts with 1 when the \
+       directory it would be in is missing, 2 when permission is denied, 4 when a directory is there or \
+       the path goes through a file, and 6 on any other failure (effects.md §6.7)." );
+    ( "@filesystem$appendFile",
+      "Adds `bytes` to the end of the file at `path`, made when it does not exist. It aborts with 1 when \
+       the directory it would be in is missing, 2 when permission is denied, 4 when a directory is there \
+       or the path goes through a file, and 6 on any other failure (effects.md §6.7)." );
+    ( "@filesystem$fileKind",
+      "What is at `path`: 0 for nothing, 1 for a file, 2 for a directory, and 3 for anything else or for a \
+       path the system cannot look at; a call marked `comptime` looks on the build machine (effects.md \
+       §6.7)." );
+    ( "@filesystem$removeFile",
+      "Removes the file at `path`. It aborts with 1 when nothing is at the path, 2 when permission is \
+       denied, 4 when a directory is there, and 6 on any other failure (effects.md §6.7)." );
+    ( "@filesystem$makeDirectory",
+      "Makes a new, empty directory at `path`. It aborts with 1 when the directory it would be in is \
+       missing, 2 when permission is denied, 3 when a file or a directory is already there, 4 when the \
+       path goes through a file, and 6 on any other failure (effects.md §6.7)." );
+    ( "@filesystem$removeDirectory",
+      "Removes the empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
+       permission is denied, 4 when a file is there, 5 when the directory still holds entries, and 6 on \
+       any other failure (effects.md §6.7)." );
+    ( "@filesystem$listDirectory",
+      "The names in the directory at `path`, without `.` and `..`, in bytewise order; a call marked \
+       `comptime` lists the build machine's directory. It aborts with 1 when nothing is at the path, 2 \
+       when permission is denied, 4 when a file is there, and 6 on any other failure, a failure partway \
+       through the listing included (effects.md §6.7)." );
+    ( "@filesystem$rename",
+      "Moves the file or directory at `from` to `to`, replacing a file there. It aborts with 1 when nothing \
+       is at `from`, 2 when permission is denied, 3 or 5 when a directory at `to` is not empty (systems \
+       differ), 4 when a file and a directory would replace each other, and 6 on any other failure \
+       (effects.md §6.7)." );
     ("@runtime$arguments", "The arguments the program was started with (effects.md §6.6).");
     ( "@runtime$monotonicNanoseconds",
       "The monotonic clock in nanoseconds. A later reading is never smaller than an earlier one, and only \
@@ -239,8 +285,8 @@ let methods =
       "A hash of `count` elements from `start`, the same for equal ranges within one run of the program \
        (generics.md §8.6)." );
     ( "@primitives$push",
-      "Adds `value` at the end of the list, taken through a `^T` parameter: an owner moves in, and a value \
-       is copied in (generics.md §8.6)." );
+      "Adds `value` at the end of the list, taken through a `^T` parameter: an owner moves in, a value is \
+       copied in, and a reference is minted or copied in, as for an `&T` parameter (generics.md §8.6)." );
     ("@primitives$size", "The number of elements in the list (generics.md §8.6).");
     ( "@primitives$remove",
       "Moves the element at `index` out of the list. The later elements shift down and keep their order \
@@ -287,9 +333,26 @@ let constructors =
        value is copied (generics.md §8.4)." );
     ( "@primitives$ArrayRef.roaming",
       "An `ArrayRef` built from an array literal of roaming owners, each of which moves in (generics.md §8.4)." );
+    ( "@primitives$List.keys",
+      "The keys of a map literal, in written order, one per entry written; the entries are evaluated once, where \
+       the literal is written (generics.md §8.7)." );
+    ( "@primitives$List.values",
+      "The values of a map literal, in written order, one per entry written (generics.md §8.7)." );
+    ( "@primitives$ListRef.values",
+      "The values of a map literal whose values may be owners, which move in, in written order (generics.md \
+       §8.7)." );
     ( "@primitives$ArrayRef.fill",
       "An `ArrayRef` of `n` elements, each built by calling `make` once per position, in order, with the position \
        counted from 1 (generics.md §8.4)." );
+    ( "@primitives$Array.fill",
+      "An `Array` of `n` values, each made by calling `make` once per position, in order, with the position \
+       counted from 1 (generics.md §8.2)." );
+    ( "@primitives$ListRef.refs",
+      "A `ListRef` of references built from an array literal: a settled owner mints a reference, and a reference \
+       is copied in, in written order (generics.md §8.5)." );
+    ( "@primitives$ListRef.roaming",
+      "A `ListRef` built from an array literal of roaming owners, each of which moves in, in written order \
+       (generics.md §8.5)." );
     ( "@primitives$EventSource.every",
       "A timer, ready each time `interval` nanoseconds have passed since it was last ready, and always when the \
        interval is below 1 (concurrency.md §6.3)." );

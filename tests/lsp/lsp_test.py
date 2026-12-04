@@ -511,7 +511,7 @@ class CompletionTest(ServerTest):
 
     def test_the_intrinsic_namespaces_after_an_at(self):
         found = self.items(self.main, self.text.replace("return Unit();", "@|\n\treturn Unit();"))
-        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "runtime", "program"})
+        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "runtime", "filesystem", "program"})
         self.assertEqual(found["math"]["insertText"], "math$")
         self.assertIn("math functions", found["math"]["documentation"]["value"])
 

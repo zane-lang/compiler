@@ -20,6 +20,119 @@ let member w st ctx span holder t (e : T.Expr.t) =
   if boxed st holder t && not (pooled st t) then boxed_value (ptr (Expr.Box { value; layout = layout st span t }))
   else stored_ref ~slot:(ref_slot t) value
 
+(* A new list held in a slot of its own, as a local of type [t], for a
+   constructor to push its elements onto; and the statement that pushes
+   [item] onto it, moving the item in as `push` does. *)
+let new_list w st ctx span name (t : Tty.t) =
+  let made = fresh st in
+  let l = { T.Local.id = -made; name; ty = t; span } in
+  Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st t made);
+  let list = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t; span } in
+  let push item =
+    let callee = { T.Verb_ref.owner = S.Intrinsic "@primitives$push"; name = "push"; instance = [] } in
+    Stat.Eval
+      (w.expr st ctx
+         {
+           T.Expr.node = T.Expr.Call { callee; args = [ T.Arg.Value list; T.Arg.Value item ]; handler = None };
+           ty = Tst.Intrinsics.prim "Unit";
+           span;
+         })
+  in
+  (made, push)
+
+(* `List`, `ListRef`, `ListRef.refs` or `ListRef.roaming` of an array
+   literal (generics.md §8.5, §8.6): a new list, and one `push` per element,
+   in written order, each passed in the mode its constructor's parameter
+   writes; then the list moves out into wherever the call's value goes. *)
+let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
+  match (literal_of ctx v).T.Expr.node with
+  | T.Expr.Array_lit values ->
+      let label = fresh st and result = fresh st in
+      let made, push = new_list w st ctx span "elements" t in
+      let lowered = ty st span t in
+      let body =
+        (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
+        :: List.map push values)
+        @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
+      in
+      { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+  (* A literal that an expanded verb or a spawned call made into its array
+     where it was written (Lower_calls.held_argument): each element is read
+     out of that array in turn, as a local, and pushed. *)
+  | T.Expr.Var (T.Name_ref.Local held) -> (
+      let lit = literal_of ctx v in
+      match lit.T.Expr.ty with
+      | Tty.Concept (Tty.Array_lit (e, Tty.Known n) | Tty.Mixed_lit (e, Tty.Known n)) ->
+          let label = fresh st and result = fresh st in
+          let made, push = new_list w st ctx span "elements" t in
+          let lowered = ty st span t in
+          let base =
+            match lookup ctx span held with
+            | Slot id -> ptr (Expr.Address id)
+            | Pointer id -> { Expr.node = Expr.Local id; ty = Nodes.Ty.Ptr }
+            | _ -> Diagnostic.bug ~span "lowering expected an array literal here"
+          in
+          let int k = { Expr.node = Expr.Int (Int64.of_int k); ty = Nodes.Ty.I64 } in
+          let slot = ref_slot e in
+          let element k =
+            let at = ptr (Expr.Runtime { fn = Runtime.Array_at; args = [ base; int k; int n; int (stride st span e) ] }) in
+            let read = { Expr.node = Expr.Deref at; ty = (if slot then Nodes.Ty.Ref else ty st span e) } in
+            let value =
+              if slot then loaded_ref ~slot read
+              else if owns st span e then { read with Expr.node = Expr.Copy { value = read; layout = layout st span e } }
+              else read
+            in
+            let id = fresh st in
+            let l = { T.Local.id = -id; name = "element"; ty = e; span } in
+            Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st e id);
+            [ Stat.Let { id; value }; push { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = e; span } ]
+          in
+          let body =
+            (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
+            :: List.concat_map element (List.init n (fun k -> k + 1)))
+            @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
+          in
+          { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling))
+  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling)
+
+(* `List.keys`, `List.values` or `ListRef.values` of a map literal
+   (generics.md §8.7): a new list, and one `push` per entry written, in
+   written order, of the entry's key or value; then the list moves out into
+   wherever the call's value goes. The literal's entries were held in slots
+   where it is written (Lower_calls.captured), so reading the keys and the
+   values of one literal evaluates no entry twice. A literal written
+   straight into the call still runs the side it does not read: each entry's
+   other half is evaluated in its place and held in a slot of this scope,
+   which drops it. *)
+let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
+  match (literal_of ctx v).T.Expr.node with
+  | T.Expr.Map_lit pairs ->
+      let label = fresh st and result = fresh st in
+      let made, push = new_list w st ctx span "entries" t in
+      let key_ty, value_ty =
+        match (literal_of ctx v).T.Expr.ty with
+        | Tty.Concept (Tty.Map_lit (k, v)) -> (k, v)
+        | _ -> Diagnostic.bug ~span "lowering expected a map literal's type here"
+      in
+      (* An entry held in a slot already has run; any other runs here. *)
+      let run t (e : T.Expr.t) =
+        match e.T.Expr.node with
+        | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> []
+        | _ ->
+            let id = fresh st in
+            [ bind st ctx.scope span t id (w.moved st ctx span t e) ]
+      in
+      let entry (key, value) = if keys then push key :: run value_ty value else run key_ty key @ [ push value ] in
+      let lowered = ty st span t in
+      let body =
+        (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
+        :: List.concat_map entry pairs)
+        @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
+      in
+      { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+  | _ -> Diagnostic.bug ~span "lowering expected a map literal here"
+
 (* `ArrayRef.fill(n, make, index)` (generics.md §8.4): a slot this scope
    holds, each element made by `make(index(position))`, the position counted
    from 1, in order, and moved into place; then the whole array moves out of
@@ -152,10 +265,16 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       | Some e -> e
       | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
   | "Unit", [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
+  | ("List" | "ListRef"), [ T.Arg.Value v ]
+    when match v.T.Expr.ty with Tty.Concept (Tty.Array_lit _ | Tty.Mixed_lit _) -> true | _ -> false ->
+      listed w st ctx span spelling v t
+  | ("ListRef.refs" | "ListRef.roaming"), [ T.Arg.Value v ] -> listed w st ctx span spelling v t
   (* A new list is empty, and owns no block until its first `push`. *)
   | ("List" | "ListRef"), [ _ ] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
-  | "ArrayRef.fill", [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
+  | ("Array.fill" | "ArrayRef.fill"), [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
+  | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~keys:true t
+  | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~keys:false t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
       match ((literal_of ctx v).T.Expr.node, array_of (Tty.strip_mode t)) with
       | T.Expr.Array_lit values, Some (e, n) when List.length values = n ->
