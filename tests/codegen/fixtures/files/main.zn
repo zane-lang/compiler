@@ -78,19 +78,20 @@ I64 atBuild() {
 	return @operators$add(@operators$add(@operators$multiply(kind, I64(100)), @operators$multiply(names:size(), I64(10))), @operators$add(found, missing));
 }
 
-/// The codes reading and listing a path through a file give, read at
-/// compile time: a file where a directory was named is 4 for each, as the
-/// running program finds, so 44.
-I64 throughFile() {
-	opened I64 = read(String("fixtures/files/main.zn/child"));
-	return @operators$add(@operators$multiply(opened, I64(10)), listed(String("fixtures/files/main.zn")));
+/// The codes reading and listing a path holding a zero byte give, and
+/// its file kind, as one number: each operation refuses such a path before
+/// it asks the system, so 6, 6 and 3 make 663 at compile time and when the
+/// program runs, on every system.
+I64 zeroByte() {
+	path String = String.escaped("fixtures\0files");
+	return @operators$add(@operators$add(@operators$multiply(read(path), I64(100)), @operators$multiply(listed(path), I64(10))), @program$filesystem:fileKind(path));
 }
 
 Unit?String main() {
 	known I64 = comptime atBuild();
 	check(same(known, I64(111)));
-	crossed I64 = comptime throughFile();
-	check(same(crossed, I64(44)));
+	refused I64 = comptime zeroByte();
+	check(@operators$conjoin(same(refused, I64(663)), same(zeroByte(), I64(663))));
 	dir String = @operators$concat(String("zane-files-"), String(@program$runtime:monotonicNanoseconds()));
 	slash String = @operators$concat(dir, String("/"));
 	a String = @operators$concat(slash, String("a.txt"));
