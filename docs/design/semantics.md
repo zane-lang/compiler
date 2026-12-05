@@ -31,6 +31,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/intrinsics.ml` | The intrinsic namespaces (D3), and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
 | `model/traverse.ml` | The children of each expression and statement, which every analysis walks the tree by |
+| `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which every pass that steps into a literal goes through (D9) |
 | `analyses/` | The analyses over the finished tree (D1) |
 | `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` D5) |
 | `index.ml` | What the language server reads of a check: the recorded uses, and a description of each declaration |

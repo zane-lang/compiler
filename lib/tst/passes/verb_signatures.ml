@@ -40,8 +40,8 @@ type introductions = {
 let introduce env intro ~at span name kind =
   match List.assoc_opt name intro.found with
   | Some p ->
-      (* A later marker such as the second `T Type` names the first marker's
-         parameter. *)
+      (* A later introduction, such as the second `T Type`, names the
+         parameter the first introduction made. *)
       Uses.param env.uses ~declaration:false at p;
       if p.Ty.kind <> kind then
         error env span

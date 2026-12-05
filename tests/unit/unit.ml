@@ -130,6 +130,10 @@ let entries () =
   let m = lit (T.Expr.Map_lit [ (num "1", num "2"); (num "3", num "4") ]) map_ty in
   let text (e : T.Expr.t) = match e.T.Expr.node with T.Expr.Integer_lit s -> s | _ -> "?" in
   let order = match E.fold_map (fun part e -> ([ (part, text e) ], e)) m with Some (seen, _) -> seen | None -> [] in
+  check "typed pairs each entry with its part's entry type"
+    (List.map (fun (part, t, e) -> (part, t, text e)) (E.typed m)
+    = [ (T.Part.Keys, c Ty.Text_lit, "1"); (T.Part.Values, inner, "2"); (T.Part.Keys, c Ty.Text_lit, "3");
+        (T.Part.Values, inner, "4") ]);
   check "a map literal's entries in written order, each key before its value"
     (order = [ (T.Part.Keys, "1"); (T.Part.Values, "2"); (T.Part.Keys, "3"); (T.Part.Values, "4") ]);
   let doubled = E.map T.Part.Values (fun e -> num (text e ^ text e)) m in
