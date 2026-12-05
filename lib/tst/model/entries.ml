@@ -39,6 +39,17 @@ let parts (t : Ty.t) =
   | Ty.Concept (Ty.Map_lit _) -> [ T.Part.Keys; T.Part.Values ]
   | _ -> []
 
+(* The entries of the literal [e], each with its part and its entry type
+   in the literal's type, in written order, a map entry's key before its
+   value; none when [e] is not an array or map literal. An entry whose
+   part the type lacks has the type [Error]. *)
+let typed (e : T.Expr.t) =
+  let typed part x = (part, Option.value ~default:Ty.Error (ty part e.T.Expr.ty), x) in
+  match e.T.Expr.node with
+  | T.Expr.Array_lit items -> List.map (typed T.Part.Elements) items
+  | T.Expr.Map_lit entries -> List.concat_map (fun (k, v) -> [ typed T.Part.Keys k; typed T.Part.Values v ]) entries
+  | _ -> []
+
 (* The literal [e] with each entry [part] reaches replaced by [f] of it, or
    [None] when [e] is not a literal with such entries. The result keeps
    [e]'s type, which a caller that changes the entries' type replaces. *)

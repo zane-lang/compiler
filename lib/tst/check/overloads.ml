@@ -404,7 +404,7 @@ let fixed_by (s : S.t) ((p : S.param), slot) =
   in
   match slot with
   | Some a when p.binds = None && S.marks p -> (
-      match Ty.unify ~open_:s.generics [] (Ty.strip_mode p.pattern) (Ty.held_as ~dst:p.ty ~src:a.aty) with
+      match Ty.unify ~open_:s.generics [] (held_pattern [] p.pattern) (Ty.held_as ~dst:p.ty ~src:a.aty) with
       | Some subst -> List.filter_map of_kind (List.rev subst)
       | None -> [])
   | _ -> []

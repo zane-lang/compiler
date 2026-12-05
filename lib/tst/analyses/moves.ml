@@ -197,22 +197,7 @@ let rec expr env ?(into = Ty.Error) w (e : T.Expr.t) =
   (* Each interpolated value is copied into the literal (types.md §2.8). *)
   | T.Expr.Text_lit pieces ->
       List.iter (value env w (Intrinsics.prim "String")) (Traverse.interpolations pieces)
-  | T.Expr.Array_lit items ->
-      let element =
-        match e.T.Expr.ty with Ty.Concept (Ty.Array_lit (t, _)) -> t | _ -> Ty.Error
-      in
-      List.iter (value env w element) items
-  | T.Expr.Map_lit entries ->
-      let k, v =
-        match e.T.Expr.ty with
-        | Ty.Concept (Ty.Map_lit (k, v)) -> (k, v)
-        | _ -> (Ty.Error, Ty.Error)
-      in
-      List.iter
-        (fun (key, item) ->
-          value env w k key;
-          value env w v item)
-        entries
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, t, entry) -> value env w t entry) (Entries.typed e)
   | T.Expr.Case { case; payload } ->
       value env w (Option.value ~default:Ty.Error (References.member_type env e.T.Expr.ty case)) payload
   | T.Expr.Field { target; _ } | T.Expr.Map_read { target; _ } | T.Expr.Spawn target | T.Expr.Comptime target ->

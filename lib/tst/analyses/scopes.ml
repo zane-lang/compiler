@@ -171,11 +171,8 @@ and names env w (e : T.Expr.t) =
     | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } -> names env w target
     | T.Expr.Case_read { target; _ } -> names env w target
     | T.Expr.Spawn inner | T.Expr.Comptime inner -> names env w inner
-    | T.Expr.Array_lit items ->
-        let element =
-          match e.T.Expr.ty with Ty.Concept (Ty.Array_lit (t, _)) -> t | _ -> Ty.Error
-        in
-        List.fold_left (fun acc i -> Names.union acc (stored env w element i)) Names.empty items
+    | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
+        List.fold_left (fun acc (_, t, entry) -> Names.union acc (stored env w t entry)) Names.empty (Entries.typed e)
     | T.Expr.Case { case; payload } ->
         stored env w (Option.value ~default:payload.T.Expr.ty (References.member_type env e.T.Expr.ty case))
           payload
