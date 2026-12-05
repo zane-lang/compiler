@@ -91,15 +91,10 @@ let rec literal_of ctx (e : T.Expr.t) =
         | [] -> { lit with T.Expr.node = T.Expr.Coerce { ctor; value = lit }; ty }
         | part :: rest -> (
             let lit = literal_of ctx lit in
-            let with_node node = { lit with T.Expr.node; ty } in
-            match (lit.T.Expr.node, part, ty) with
-            | T.Expr.Array_lit items, T.Part.Elements, Tst.Ty.Concept (Tst.Ty.Array_lit (t, _)) ->
-                with_node (T.Expr.Array_lit (List.map (apply rest t) items))
-            | T.Expr.Map_lit entries, T.Part.Keys, Tst.Ty.Concept (Tst.Ty.Map_lit (k, _)) ->
-                with_node (T.Expr.Map_lit (List.map (fun (key, v) -> (apply rest k key, v)) entries))
-            | T.Expr.Map_lit entries, T.Part.Values, Tst.Ty.Concept (Tst.Ty.Map_lit (_, v)) ->
-                with_node (T.Expr.Map_lit (List.map (fun (key, value) -> (key, apply rest v value)) entries))
-            | _ -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array or map literal here")
+            let converted = Option.bind (Tst.Entries.ty part ty) (fun t -> Tst.Entries.map part (apply rest t) lit) in
+            match converted with
+            | Some lit -> { lit with T.Expr.ty }
+            | None -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array or map literal here")
       in
       apply path e.T.Expr.ty value
   | _ -> e

@@ -47,19 +47,9 @@ let specialized st ctx span (v : verb) args =
         in
         let held = List.map piece pieces in
         (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
-    | T.Expr.Array_lit items ->
-        let t = match ty with Tty.Concept (Tty.Array_lit (t, _)) -> t | _ -> Tty.Error in
-        let held = List.map (param t) items in
-        (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
-    | T.Expr.Map_lit pairs ->
-        let k, v = match ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error) in
-        let entry (key, value) =
-          let a, key = param k key in
-          let b, value = param v value in
-          (a @ b, (key, value))
-        in
-        let held = List.map entry pairs in
-        (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Map_lit (List.map snd held) })
+    | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
+        let entry part e = param (Option.value ~default:Tty.Error (Tst.Entries.ty part ty)) e in
+        Option.value ~default:([], lit) (Tst.Entries.fold_map entry lit)
     | _ -> ([], lit)
   (* An entry of type [t] of a literal given to the spawned call: a
      parameter of the function, run where the call is spawned, unless the

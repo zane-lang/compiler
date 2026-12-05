@@ -15,6 +15,10 @@ module Decimal = Decimal
     over it. *)
 module Traverse = Traverse
 
+(** The entries of an array or map literal, by the part each falls in, and
+    the entry types of its concept type. *)
+module Entries = Entries
+
 (** Which verbs can exit, which lowering asks about a verb's body. *)
 module Exits = Exits
 

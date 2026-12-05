@@ -24,10 +24,10 @@ type introductions = {
      each. *)
   mutable explicit : (string * Ty.param) list;
   (* The type parameters each value parameter marks, by the parameter's
-     identifier (`this` for a subject): the ones its own type introduces,
-     as `x T Type`, `Array<T Type, n>` or `this S Type` does. Every other
-     type parameter its type writes is a bare occurrence (generics.md
-     §5.2). *)
+     identifier (`this` for a subject): the type parameters its own type
+     introduces, as `x T Type`, `Array<T Type, n>` or `this S Type` does.
+     Every other type parameter its type writes is a bare occurrence
+     (generics.md §5.2). *)
   mutable marks : (string * Ty.param list) list;
   (* The introductions met since [marking] last started, which the scan
      records here as it meets each one. *)
@@ -55,8 +55,8 @@ let introduce env intro ~at span name kind =
       intro.met <- p :: intro.met;
       p
 
-(* Runs [scan], the scan of the value parameter [name], and records the
-   type parameters it introduces as the ones [name] marks. *)
+(* Runs [scan], the scan of the value parameter [name], and records each
+   type parameter [scan] introduces as a type parameter [name] marks. *)
 let marking intro name scan =
   intro.met <- [];
   scan ();

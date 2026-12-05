@@ -148,14 +148,24 @@ let literal_length ~open_ subst pattern actual =
    parameter left and no passing mode. *)
 let fixed_part t = Ty.strip_mode t = t && Ty.free_params t = []
 
-(* [t] with the entry type that [path] reaches replaced by [leaf]. *)
-let rec replace_at path leaf (t : Ty.t) =
-  match (path, t) with
-  | [], _ -> leaf
-  | T.Part.Elements :: rest, Ty.Concept (Ty.Array_lit (e, n)) -> Ty.Concept (Ty.Array_lit (replace_at rest leaf e, n))
-  | T.Part.Keys :: rest, Ty.Concept (Ty.Map_lit (k, v)) -> Ty.Concept (Ty.Map_lit (replace_at rest leaf k, v))
-  | T.Part.Values :: rest, Ty.Concept (Ty.Map_lit (k, v)) -> Ty.Concept (Ty.Map_lit (k, replace_at rest leaf v))
-  | _ -> t
+(* The parts in which a literal of type [src] converts entry by entry to
+   [dst]: both are array literal types of one length, or both are map
+   literal types, and each entry type of [dst] is fixed. [None] otherwise. *)
+let entry_parts src dst =
+  let same_shape =
+    match (src, dst) with
+    | Ty.Concept (Ty.Array_lit (_, n)), Ty.Concept (Ty.Array_lit (_, m)) -> Ty.number_equal n m
+    | Ty.Concept (Ty.Map_lit _), Ty.Concept (Ty.Map_lit _) -> true
+    | _ -> false
+  in
+  let parts = Entries.parts dst in
+  if same_shape && List.for_all (fun part -> Option.fold ~none:false ~some:fixed_part (Entries.ty part dst)) parts
+  then Some parts
+  else None
+
+(* The entry types of [src] and [dst] that [part] reaches. *)
+let entry_types part src dst =
+  match (Entries.ty part src, Entries.ty part dst) with Some s, Some d -> Some (s, d) | _ -> None
 
 (* The conversions that take a literal of type [src] to [dst] (types.md
    §4.2): each entry of an array or map literal is a coercion site, and an
@@ -168,18 +178,18 @@ let rec replace_at path leaf (t : Ty.t) =
 let rec conversions env site_errors (a : actual) ~what ~src ~dst =
   let ( let* ) = Option.bind in
   let under part = List.map (fun (path, leaf, found) -> (part :: path, leaf, found)) in
+  let in_part acc part =
+    let* acc = acc in
+    let* src, dst = entry_types part src dst in
+    let* inner = conversions env site_errors a ~what:(Entries.noun part) ~src ~dst in
+    Some (acc @ under part inner)
+  in
   if Ty.equal src dst then Some []
   else
-    match (src, dst) with
-    | Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m)) when Ty.number_equal n m && fixed_part t ->
-        let* inner = conversions env site_errors a ~what:"element" ~src:u ~dst:t in
-        Some (under T.Part.Elements inner)
-    | Ty.Concept (Ty.Map_lit (uk, uv)), Ty.Concept (Ty.Map_lit (tk, tv)) when fixed_part tk && fixed_part tv ->
-        let* keys = conversions env site_errors a ~what:"key" ~src:uk ~dst:tk in
-        let* values = conversions env site_errors a ~what:"value" ~src:uv ~dst:tv in
-        Some (under T.Part.Keys keys @ under T.Part.Values values)
-    | _, Ty.Concept _ -> None
-    | _ -> (
+    match (entry_parts src dst, dst) with
+    | Some parts, _ -> List.fold_left in_part (Some []) parts
+    | None, Ty.Concept _ -> None
+    | None, _ -> (
         match implicit_constructors env ~src ~dst with
         | [ found ] -> Some [ ([], dst, found) ]
         | [] -> None
@@ -203,26 +213,20 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
   let span = e.T.Expr.span in
   match (e.T.Expr.node, src, dst) with
   | _ when Ty.equal src dst -> Some e
-  | T.Expr.Array_lit items, Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m))
-    when Ty.number_equal n m && fixed_part t ->
-      let* items = all_some (List.map (convert_expr env site_errors a ~what:"element" ~src:u ~dst:t) items) in
-      Some (mk (T.Expr.Array_lit items) dst span)
-  | T.Expr.Map_lit entries, Ty.Concept (Ty.Map_lit (uk, uv)), Ty.Concept (Ty.Map_lit (tk, tv))
-    when fixed_part tk && fixed_part tv ->
-      let entry (k, v) =
-        let* k = convert_expr env site_errors a ~what:"key" ~src:uk ~dst:tk k in
-        let* v = convert_expr env site_errors a ~what:"value" ~src:uv ~dst:tv v in
-        Some (k, v)
+  | (T.Expr.Array_lit _ | T.Expr.Map_lit _), _, _ when entry_parts src dst <> None ->
+      let entry part x =
+        let* src, dst = entry_types part src dst in
+        convert_expr env site_errors a ~what:(Entries.noun part) ~src ~dst x
       in
-      let* entries = all_some (List.map entry entries) in
-      Some (mk (T.Expr.Map_lit entries) dst span)
+      let* e = Entries.map_opt entry e in
+      Some { e with T.Expr.ty = dst }
   | _ ->
       let* convs = conversions env site_errors a ~what ~src ~dst in
       let wrap (value : T.Expr.t) (path, leaf, ((s, subst) as found)) =
         match path with
         | [] -> coerce_value value found
         | _ ->
-            let ty = replace_at path leaf value.T.Expr.ty in
+            let ty = Entries.replace_ty path leaf value.T.Expr.ty in
             mk (T.Expr.Coerce_elements { ctor = verb_ref s subst; path; value }) ty span
       in
       Some (List.fold_left wrap e convs)

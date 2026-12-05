@@ -1,5 +1,6 @@
 ; Direct tests of the helpers the stages share: the traversals of the TST and
-; the CGT (traversals.ml), types and their substitution, signatures, overload
+; the CGT (traversals.ml), types and their substitution, signatures and what
+; each parameter marks, the entries of a literal (Tst.Entries), overload
 ; ranking, lowering's type layouts, the runtime's ABI and what its structs
 ; measure (tests/runtime/abi), what stage 5's evaluator makes of the tree,
 ; what LLVM is told about each runtime function, how codegen reads a snapshot, which loops it marks to be unrolled, which lists a loop reads once before it and whose pushes' room it makes first, which loops strip mining cuts into runs (loops.ml), the processor codegen tunes for and which targets it accepts, and

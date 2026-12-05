@@ -725,7 +725,11 @@ elements, keys or values, so `[Elements; Elements]` converts each element
 of each element of `[[1, 2], [3, 4]]`; a map literal whose keys and values
 both convert is two of them. An entry that is itself a literal converts
 entry by entry, at every level of a nested literal. Lowering wraps each entry of the
-literal the parameter names (`Literals.literal_of`).
+literal the parameter names (`Literals.literal_of`). `Tst.Entries` is the
+one module that pairs each step with the entries and the entry type it
+reaches: the checker builds paths and their types through it, and
+lowering follows them, and runs each entry of a literal once, through it
+too.
 
 **D10. Constructor calls resolve to their real construct.** The SST's `Constructor`
 covers three different constructs, which the checker separates by types alone:

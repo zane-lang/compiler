@@ -411,40 +411,20 @@ and captured w st ctx span ~into (lit : T.Expr.t) =
       in
       let held = List.map piece pieces in
       (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
-  (* A map literal's keys and values, each run once where the literal is
+  (* An array or map literal's entries, each run once where the literal is
      written, in written order, and held in a slot of this scope, so that a
-     body reading the keys and then the values runs no entry twice
-     (generics.md §8.7). *)
-  | T.Expr.Map_lit entries ->
-      let k, v =
-        match lit.T.Expr.ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error)
+     body reading a map's keys and then its values runs no entry twice
+     (generics.md §8.7). An entry that is a literal itself is captured as
+     a lone literal is, so a string element's interpolated values, or the
+     stored elements of a map's value `[effect(), I64(2)]`, run where the
+     outer literal is written. *)
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
+      let hold part e =
+        match Tst.Entries.ty part lit.T.Expr.ty with
+        | Some t -> held_entry w st ctx span ~into t e
+        | None -> ([], e)
       in
-      let hold = held_entry w st ctx span ~into in
-      let held =
-        List.map
-          (fun (key, value) ->
-            let a, key = hold k key in
-            let b, value = hold v value in
-            (a @ b, (key, value)))
-          entries
-      in
-      (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Map_lit (List.map snd held) })
-  (* An array literal of literals, each element captured as its own literal
-     is, so a string element's interpolated values run where the array
-     literal is written. *)
-  | T.Expr.Array_lit items when literal_elements lit.T.Expr.ty ->
-      let held = List.map (fun i -> captured w st ctx span ~into (literal_of ctx i)) items in
-      (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
-  (* An array literal of stored elements inside another literal, such as a
-     map's value `[effect(), I64(2)]`: each element runs once, where the
-     outer literal is written, and is held in a slot, as a map's entries
-     are. *)
-  | T.Expr.Array_lit items -> (
-      match lit.T.Expr.ty with
-      | Tty.Concept (Tty.Array_lit (t, _)) ->
-          let held = List.map (held_entry w st ctx span ~into t) items in
-          (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
-      | _ -> ([], lit))
+      Option.value ~default:([], lit) (Tst.Entries.fold_map hold lit)
   | _ -> ([], lit)
 
 (* One entry of a literal of type [t], run where the literal is written and
