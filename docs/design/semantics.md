@@ -204,13 +204,16 @@ checks the generic verbs nothing instantiates, which need none.
 4. **Signatures.** Resolve every verb's parameter and return types, introducing
    inline generic parameters at their first marked occurrence (`generics.md`
    §3.2, §4.4). Each parameter also keeps its type as inference reads it
-   (`Signature.param.pattern`): every type parameter written bare there is
-   resolved to a twin parameter, which the pattern turns into a wildcard
-   (`Ty.wildcard`), so the pattern marks which occurrences are `x T Type`
-   and which are `y T`
-   ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §5.2). An intrinsic marks a
-   type parameter at its explicit `T Type` parameter, or else at the first
-   parameter that writes it. Check here:
+   (`Signature.param.pattern`). A parameter marks the type parameters its
+   own type introduces, as `x T Type`, `Array<T Type, n>` and
+   `this S Type` do, and `Signature.marking` turns every other type
+   parameter in its type into a wildcard (`Ty.wildcard`), so the pattern
+   records which occurrences are `x T Type` and which are `y T`
+   ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §5.2). An intrinsic writes no
+   introductions, so `Intrinsics.mark_params` picks what each of its
+   parameters marks, and passes that to `Signature.marking` too: a type
+   parameter is marked at its explicit `T Type` parameter, or else at the
+   first parameter that writes it. Check here:
    - overload identity, including no overloads that differ only by passing mode
      (`T`, `^T` or `&T`, on a parameter or on its `@concepts$Array`
      element) or by the `mut` of a function-type parameter

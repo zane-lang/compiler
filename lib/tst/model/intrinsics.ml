@@ -103,17 +103,18 @@ let param ?binds name ty = S.param ?binds name ty
 let mark_params (generics : Ty.param list) (params : S.param list) =
   let has (q : Ty.param) = List.exists (fun (r : Ty.param) -> r.id = q.id) in
   let explicit = List.filter_map (fun (p : S.param) -> p.S.binds) params in
-  let _, marked =
+  let _, params =
     List.fold_left
       (fun (seen, acc) (p : S.param) ->
         let mentioned =
           List.filter (fun (q : Ty.param) -> q.kind = Ty.Type_kind && has q generics) (Ty.free_params p.S.ty)
         in
-        let bare = List.filter (fun q -> has q explicit || has q seen) mentioned in
-        (seen @ mentioned, acc @ [ { p with S.pattern = Ty.wildcard bare p.S.ty } ]))
+        let marked = List.filter (fun q -> not (has q explicit || has q seen)) mentioned in
+        let p = S.marking ?binds:p.S.binds ~has_default:p.S.has_default ~marked p.S.name p.S.ty in
+        (seen @ mentioned, acc @ [ p ]))
       ([], []) params
   in
-  marked
+  params
 
 let verb ?(generics = []) ?(abort = None) ?(is_mut = false) ~namespace ~kind
     ~name ~spelling params ret =

@@ -19,23 +19,18 @@ type scope = {
      rather than being a mistake. The introductions were found before any type
      was resolved, so each one is already in [params] by the time it is met. *)
   signature : bool;
-  (* What a marked introduction (`x T Type`, `Array<T Type, n>`) resolves
-     to, when it differs from a bare reference: a verb's value parameters
-     are resolved with each bare type parameter standing for a twin, so the
-     signature marks which occurrences are bare (generics.md §5.2). *)
-  marked : (string * Ty.arg) list option;
   (* In a verb's body, the generic parameters its signature declares, by
      identifier: what a written parameter names however it is bound, for the
      language server's index (Uses). *)
   generics : (string * Ty.param) list;
 }
 
-let scope ?(params = []) ?(signature = false) ?(generics = []) ?marked file =
-  { file; params; signature; generics; marked }
+let scope ?(params = []) ?(signature = false) ?(generics = []) file = { file; params; signature; generics }
 
-(* What a marked introduction named [name] resolves to. *)
-let introduced scope name =
-  List.assoc_opt name (match scope.marked with Some m -> m | None -> scope.params)
+(* The parameter a marked introduction named [name] introduces. The scan of
+   a verb's signature introduced it before any type was resolved, so it is
+   in [params]. *)
+let introduced scope name = List.assoc_opt name scope.params
 
 (* How a type name was written, for a message about the type. *)
 let name_type_text (n : N.Name_type.t) =
@@ -753,10 +748,10 @@ and ret_type_of env scope (r : N.Ret_type.t) =
   match r.N.Ret_type.node with
   | N.Ret_type.Safe t -> (resolve env scope t, None)
   | N.Ret_type.Abort { ok; abort } -> (resolve env scope ok, Some (resolve env scope abort))
-  | N.Ret_type.Introduced { name; concept; marker } ->
+  | N.Ret_type.Introduced { name; concept; mode } ->
       (* The introduction reads as one in a parameter slot does. *)
       ( param_type env scope
-          { N.Param_type.node = N.Param_type.InferredType { name; concept; marker }; span = r.N.Ret_type.span },
+          { N.Param_type.node = N.Param_type.InferredType { name; concept; mode }; span = r.N.Ret_type.span },
         None )
 
 and param_type env scope (p : N.Param_type.t) : Ty.t =
@@ -766,7 +761,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
   (* Only a type's header entry is written this way, and the grammar builds
      such an entry nowhere else. *)
   | N.Param_type.Concept { N.Concept.node = N.Concept.Named _; _ } -> Ty.Error
-  | N.Param_type.InferredType { name; marker; _ } -> (
+  | N.Param_type.InferredType { name; mode; _ } -> (
       if not scope.signature then begin
         error env p.N.Param_type.span
           (Printf.sprintf
@@ -778,10 +773,10 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
       else
         match introduced scope name.N.Name.text with
         | Some (Ty.Type t) -> (
-            match marker with
-            | N.Marker.Bare -> t
-            | N.Marker.Roaming -> Ty.Roaming t
-            | N.Marker.Reference -> Ty.Reference t)
+            match mode with
+            | N.Mode.Plain -> t
+            | N.Mode.Roaming -> Ty.Roaming t
+            | N.Mode.Reference -> Ty.Reference t)
         | _ -> Ty.Error)
 
 (* An alias is expanded where it is written (D5), so it has no identity of

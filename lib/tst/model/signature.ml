@@ -58,6 +58,19 @@ type t = {
   is_mut : bool;
 }
 
+(* A parameter whose type marks the type parameters in [marked], and
+   whose every other type parameter is a bare occurrence, a wildcard in
+   [pattern]. A verb's declared parameters and an intrinsic's are both
+   built here, from the introductions each writes and from
+   [Intrinsics.mark_params]. *)
+let marking ?binds ?(has_default = false) ~(marked : Ty.param list) name ty =
+  let bare =
+    List.filter
+      (fun (q : Ty.param) -> q.Ty.kind = Ty.Type_kind && not (List.exists (fun (m : Ty.param) -> m.Ty.id = q.Ty.id) marked))
+      (Ty.free_params ty)
+  in
+  { name; ty; pattern = Ty.wildcard bare ty; binds; has_default }
+
 (* A parameter whose every occurrence of a type parameter is marked, as a
    variant case's payload and a function value's parameter are. *)
 let param ?binds ?(has_default = false) name ty = { name; ty; pattern = ty; binds; has_default }
