@@ -699,8 +699,9 @@ let lookup_values env file name = bare_entries file name ~members:(package_value
    (lexical.md §4.5). A parameter, a type or number parameter and a binder
    appear where every package member and imported name of their file is
    visible, so each is reported here, at the declaration that reuses the
-   identifier: [what] names its kind, and [types] holds for a type
-   parameter, which a type of that name would collide with. *)
+   identifier: [what] names the declaration's role, such as "a parameter",
+   and [types] holds for a type parameter, which a type of that name would
+   collide with. *)
 (* The value declarations a file writes by a bare identifier: functions and
    package constants. A method is reached only after `:` or `!`, so a
    symbol may share a method's identifier (lexical.md §4.5). *)

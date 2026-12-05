@@ -107,7 +107,8 @@ class DiscoveryTests(unittest.TestCase):
         # closes a braced declaration, before an export line, or takes the
         # suffix (docs/ambiguity/proof-obligations.md). A block's binder
         # `(name);` adds one more: after `{ ( name` a `)` either closes the
-        # binder or a parenthesized name, and the `;` after it decides.
+        # binder or a parenthesized name, and the `;` that follows determines
+        # which.
         self.assertEqual(len(report['conflicts']), 15)
         self.assertEqual(len({tuple(c['rules']) for c in report['conflicts']}), 15)
         # No generated file or authored conflict list is read by discovery.

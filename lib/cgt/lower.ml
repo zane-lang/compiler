@@ -700,7 +700,7 @@ and code ?(looping = false) ?pass st ctx span (arg : T.Arg.t) =
   | T.Arg.Value _ -> Diagnostic.bug ~span "lowering expected a block here"
 
 (* The block an argument passes and the table its locals are bound in
-   where it runs: the block written here, or the one a block parameter
+   where it runs: the block written here, or the block a block parameter
    stands for, in the context it was written in. *)
 and block_env ctx span (arg : T.Arg.t) =
   match arg with

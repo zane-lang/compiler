@@ -246,8 +246,8 @@ block's first statement, to the value the intrinsic passes
 so its binder holds a Unit value that costs nothing. `@controlflow$repeat`
 passes the pass number: when the block has a binder, `Lower.repeat` declares
 a counter that starts at 1, binds the binder to it at the top of each pass,
-and adds 1 at the bottom; a block without a binder gets no counter, so its
-loop lowers as before. `@controlflow$run` runs its block once, binding the
+and adds 1 at the bottom; a block without a binder gets no counter, and its
+loop is a plain `Repeat`. `@controlflow$run` runs its block once, binding the
 binder to the value as a value argument binds a parameter of the block's
 type (`Lower_calls.bind_value`): an owner is borrowed in place and an `&`
 value is held as itself. A block without a binder still evaluates the value
