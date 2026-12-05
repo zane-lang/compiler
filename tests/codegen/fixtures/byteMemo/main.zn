@@ -9,7 +9,7 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }

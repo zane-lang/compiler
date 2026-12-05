@@ -493,7 +493,8 @@ and concept =
   | Array_lit of t * number                        (* @concepts$Array<T, n> *)
   | Mixed_lit of t * number                        (* owners of T and &T, undecided *)
   | Map_lit of t * t                               (* @concepts$Map<K, V> *)
-  | Block                                          (* @concepts$Block *)
+  | Block of t                                     (* @concepts$Block<T> *)
+  | Block_arg                                      (* a written block *)
   | Type_concept                                  (* Type *)
 ```
 
@@ -628,7 +629,7 @@ Where the typing rules need care:
 | Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
 | `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
-| Block argument | Typed `@concepts$Block`: a block yields nothing (control-flow.md §2.4). |
+| Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter that borrows the value. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1), and `Block<T Type>` is rejected because the type argument introduces no parameter (`generics.md` §5.5). |
 | Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements it fixes no `T` and cannot drive inference (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type (`types.md` §4.2). Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
 
 ---
@@ -826,12 +827,28 @@ the SST, attached by `attach_abort_handle` in `lib/cst/parser_actions.ml` as a
 call's is. Typing then requires one on a variant read and rejects one on a
 total read, the same rule it applies to calls.
 
-**D14. A local may not shadow an identifier already in scope.** The spec is
-silent on locals, but it forbids an import from shadowing (`packages.md` §3.8). A
-local declared with a name already bound — an enclosing local, a parameter, or
-a package-scope name the file can write — is an error, reported at the new
-declaration. Like D12, this is the compiler's rule and stays out of the spec
-for now.
+**D14. No declaration reuses an identifier visible where it appears.**
+`lexical.md` §4.5 forbids shadowing for every declaration a file reaches by a
+bare identifier, and the checker reports a collision at the declaration that
+reuses the identifier. Three places check it:
+
+- `Context.declare` checks a local, a `match` arm's or a `?` handler's binder,
+  and a block's binder against the enclosing locals, the generic parameters
+  of the verb, and the package members and imported names the file can write
+  (`Env.bare_values`).
+- `Verb_signatures` checks a verb's parameters and the type and number
+  parameters its signature introduces, and `Type_decls.header_params` checks a
+  type's `<>` header, through `Env.report_shadowing`.
+- `Lambdas.lambda` checks a lambda's parameters against the package members,
+  the imported names and the verb's generic parameters only, since a lambda
+  captures nothing (`functions.md` §7.4) and so no enclosing local is visible
+  in it.
+
+`Env.bare_values` counts verbs and package constants that a program calls or
+reads bare. A method is reached through `:` or `!`, which §4.5 exempts, so a
+local may share a method's identifier. Two declarations whose visible regions
+do not overlap may share an identifier: two verbs' parameters, two `match`
+arms' binders, or the binders of two blocks written one after the other.
 
 The fourth question, what `core` declares, turned out not to be one. `core` is
 an ordinary package, so the compiler has no more need to know its declarations
@@ -841,8 +858,8 @@ than any other package's, as D3 states.
 
 ## 9. Where the spec is silent
 
-These are this compiler's choices, not the language's, so like D12 and D14
-they stay out of the spec.
+These are this compiler's choices, not the language's, so like D12 they stay
+out of the spec.
 
 **Literals.** `true` and `false` have the type `@primitives$Bool`; the spec
 names concept types only for numeric and text literals (`syntax.md` §2.8).

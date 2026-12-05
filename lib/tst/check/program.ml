@@ -330,7 +330,7 @@ let run env (instances : instances) : T.Program.t =
               signature = { s with ret = v.T.Expr.ty };
               args = binding_args s subst;
               params;
-              body = { T.Block.stats = [ { T.Stat.node = T.Stat.Return v; span = v.T.Expr.span } ]; span = v.T.Expr.span };
+              body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return v; span = v.T.Expr.span } ]; span = v.T.Expr.span };
               note = None;
             }
             :: acc

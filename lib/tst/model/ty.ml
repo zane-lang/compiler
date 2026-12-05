@@ -59,8 +59,13 @@ and concept =
      reads an element type off this literal. *)
   | Mixed_lit of t * number
   | Map_lit of t * t
-  (* A block argument: statements that yield nothing (control-flow.md §2.4). *)
-  | Block
+  (* `@concepts$Block<T>`, a block parameter: statements the callee runs,
+     each run receiving one value of type [T] (control-flow.md §2.1, §2.5). *)
+  | Block of t
+  (* A block argument as a call site wrote it. It writes no type, so it
+     fixes no parameter and matches every `@concepts$Block<T>`: the selected
+     callee's [T] types its binder (generics.md §5.5). *)
+  | Block_arg
   (* The type of a type written where a value goes, which a `T Type` value
      parameter accepts (generics.md §5.3). *)
   | Type_value
@@ -114,6 +119,7 @@ and arg_contains ~veiled = function
 and concept_contains ~veiled = function
   | Array_lit (t, _) | Mixed_lit (t, _) -> contains ~veiled t
   | Map_lit (k, v) -> contains ~veiled k || contains ~veiled v
+  | Block t -> contains ~veiled t
   | _ -> false
 
 let contains_error = contains ~veiled:true
@@ -159,7 +165,8 @@ and concept_to_string = function
   | Mixed_lit (t, n) ->
       "@concepts$Array<" ^ to_string t ^ " and &" ^ to_string t ^ ", " ^ number_to_string n ^ ">"
   | Map_lit (k, v) -> "@concepts$Map<" ^ to_string k ^ ", " ^ to_string v ^ ">"
-  | Block -> "@concepts$Block"
+  | Block t -> "@concepts$Block<" ^ to_string t ^ ">"
+  | Block_arg -> "@concepts$Block"
   | Type_value -> "Type"
 
 and ret_to_string ret abort =
@@ -223,6 +230,7 @@ and subst_concept s = function
   | Array_lit (t, n) -> Array_lit (subst s t, subst_number s n)
   | Mixed_lit (t, n) -> Mixed_lit (subst s t, subst_number s n)
   | Map_lit (k, v) -> Map_lit (subst s k, subst s v)
+  | Block t -> Block (subst s t)
   | c -> c
 
 (* The type or number each of a generic's [params] stands for, given its
@@ -260,6 +268,7 @@ let free_params t =
   and go_concept = function
     | Array_lit (t, n) | Mixed_lit (t, n) -> go t; go_number n
     | Map_lit (k, v) -> go k; go v
+    | Block t -> go t
     | _ -> ()
   in
   go t;
@@ -363,6 +372,7 @@ and concept_equal a b =
   | Array_lit (t, n), Array_lit (u, m) | Mixed_lit (t, n), Mixed_lit (u, m) ->
       equal t u && number_equal n m
   | Map_lit (k, v), Map_lit (k', v') -> equal k k' && equal v v'
+  | Block t, Block u -> equal (strip_mode t) (strip_mode u)
   | x, y -> x = y
 
 (* [src] as storage of type [dst] holds it. This is the only relaxation the
@@ -483,6 +493,14 @@ and unify_concept ~open_ s x y =
       Option.bind (unify ~open_ s t u) (fun s -> unify_number ~open_ s n m)
   | Map_lit (k, v), Map_lit (k', v') ->
       Option.bind (unify ~open_ s k k') (fun s -> unify ~open_ s v v')
+  (* A written block fixes no parameter and fits any block parameter
+     (generics.md §5.5). A block parameter handed on must carry the type
+     argument the callee declares, which the other arguments have fixed by
+     now. *)
+  | Block _, Block_arg -> Some s
+  (* A block's type argument is the type of a value, so it compares as a
+     value parameter's type does, through a top-level mode. *)
+  | Block t, Block u -> unify ~open_ s (strip_mode t) (strip_mode u)
   | x, y -> if x = y then Some s else None
 
 (* A signature's parameter list, spelled so that two lists that differ only
@@ -511,6 +529,9 @@ let canonical ts =
         | Array_lit (t, n) -> "@concepts$Array<" ^ go t ^ "," ^ go_number n ^ ">"
         | Mixed_lit (t, n) -> "@concepts$Array<" ^ go t ^ " and &" ^ go t ^ "," ^ go_number n ^ ">"
         | Map_lit (k, v) -> "@concepts$Map<" ^ go k ^ "," ^ go v ^ ">"
+        (* A block's type argument takes no part in overload identity
+           (functions.md §4.1). *)
+        | Block _ | Block_arg -> "@concepts$Block"
         | c -> concept_to_string c)
     | Verb v ->
         (match v.this_ with Some t -> "this " ^ go t ^ ";" | None -> "")

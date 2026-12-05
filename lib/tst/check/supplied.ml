@@ -35,7 +35,7 @@ let conversion_lambda env span ~name ~src ~dst ~missing =
                (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
           read
   in
-  let body = { T.Block.stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in
+  let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in
   let v = { Ty.this_ = None; params = [ src ]; ret = dst; abort = None; is_mut = false } in
   mk (T.Expr.Lambda { params = [ local ]; body }) (Ty.Verb v) span
 
@@ -88,7 +88,7 @@ let pool_publish env span e p =
                (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
           call
   in
-  let body = { T.Block.stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in
+  let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in
   let v = { Ty.this_ = None; params = [ e ]; ret = p; abort = None; is_mut = false } in
   mk (T.Expr.Lambda { params = [ local ]; body }) (Ty.Verb v) span
 

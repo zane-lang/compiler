@@ -14,12 +14,12 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit else(this Bool, body @concepts$Block) {
+Unit else(this Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(@operators$not(this), body);
 	return Unit();
 }

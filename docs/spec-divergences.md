@@ -19,7 +19,7 @@ settles, in one pass rather than section by section. Until then:
 A choice the spec leaves open is recorded here when a running program can
 observe it. The rest sit beside the design they belong
 to: what the type checker determines is in
-[`design/semantics.md`](design/semantics.md) §9, with D12 and D14, and how
+[`design/semantics.md`](design/semantics.md) §9, with D12, and how
 lowering and the runtime place and represent values is in
 [`design/lowering.md`](design/lowering.md) §9.
 
@@ -105,7 +105,7 @@ time has come up, so the spec may drop the rule instead.
 
 ## 17. The compiler refuses a local that a loop around a `comptime` call writes
 
-**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md#56-explicit-compile-time-evaluation)
+**Spec** — [`effects.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/effects.md#56-explicit-compile-time-evaluation)
 §5.6: "An argument qualifies when everything it depends on is a literal, a
 constant, the result of another marked call, or a computation §5.3 permits
 to be evaluated at compile time". A local that each run of a loop sets to a
@@ -114,7 +114,7 @@ every run.
 
 **Compiler** — a local declared outside a block that can run more than
 once, and written anywhere inside that block, is refused when a marked call
-inside the block names it. `x Int(0); i!to(Int(3)) { x = Int(5); y Int =
+inside the block names it. `x Int(0); loop(3) { x = Int(5); y Int =
 comptime double(x); }` is refused, though `x` holds 5 at every run of the
 call. The compiler cannot yet tell such an overwrite from `x = x + 1`,
 which gives the call another value on each run.
@@ -152,9 +152,11 @@ was §8, when the compiler followed a reference to every owner it may name,
 the next, which was §12, when a worker pool's writers began publishing
 copies, so that its readers stopped waiting for them, the next, the
 rest of §11 but a blocking call into C, when the pool gave every wait it
-sees a stand-in, up to 2^24 waits at once, and the last, which was §15,
+sees a stand-in, up to 2^24 waits at once, the next, which was §15,
 when the compiler began computing the locals a `comptime` call names from
-the statements before the call.
+the statements before the call, and the last when the spec forbade
+shadowing for every declaration, which the compiler had forbidden for locals
+alone.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -486,3 +488,14 @@ the statements before the call.
   around the call or by a write the statement holding the call makes besides
   its own assignment or `!` call
   ([`design/comptime.md`](design/comptime.md) K2).
+
+- **Only a local was forbidden to shadow.** The spec forbade an import from
+  shadowing and was silent on every other declaration; the compiler refused
+  a local that reused an identifier in scope and accepted a parameter, a
+  type parameter or a binder that did. Spec
+  [#312](https://github.com/zane-lang/spec/pull/312) forbids shadowing for
+  every declaration a file reaches by a bare identifier
+  ([`lexical.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/lexical.md#45-a-bare-identifier-names-one-declaration-wherever-it-is-visible)
+  §4.5), and the compiler checks parameters, type and number parameters,
+  every binder and a type's `<>` header as well
+  ([`design/semantics.md`](design/semantics.md) D14).

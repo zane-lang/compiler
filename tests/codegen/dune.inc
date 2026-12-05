@@ -525,6 +525,128 @@
   (diff golden/bigCalls.out bigCalls.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/blockValues))
+ (targets blockValues.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build blockValues.exe --package fixtures/blockValues)))
+
+(rule
+ (deps (source_tree fixtures/blockValues))
+ (targets blockValues.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build blockValues.optimized.exe --optimize --package fixtures/blockValues)))
+
+(rule
+ (deps (source_tree fixtures/blockValues))
+ (targets blockValues.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build blockValues.tiered.exe --tiered --package fixtures/blockValues)))
+
+(rule
+ (deps (source_tree fixtures/blockValues))
+ (targets blockValues.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up blockValues.tier1 --package fixtures/blockValues)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    blockValues.checked.out.actual
+    (run ./blockValues.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/blockValues.out blockValues.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    blockValues.unchecked.out.actual
+    (run ./blockValues.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/blockValues.out blockValues.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    blockValues.optimized.checked.out.actual
+    (run ./blockValues.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/blockValues.out blockValues.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    blockValues.optimized.unchecked.out.actual
+    (run ./blockValues.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/blockValues.out blockValues.optimized.unchecked.out.actual)))
+
+(rule
+ (deps blockValues.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./blockValues.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    blockValues.tiered.checked.out.actual
+    (run ./blockValues.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/blockValues.out blockValues.tiered.checked.out.actual)))
+
+(rule
+ (deps blockValues.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./blockValues.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    blockValues.tiered.unchecked.out.actual
+    (run ./blockValues.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/blockValues.out blockValues.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/bounds))
  (targets bounds.exe)
  (action

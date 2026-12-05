@@ -1,4 +1,105 @@
 package app
+  decl Verb summed | Int summed(count Int) { ta … Int(1)); } return tally; }
+    param count | count Int
+    block | { tally Int(0); times(coun … Int(1)); } return tally; }
+      stat Let | tally Int(0);
+        local tally | tally
+        expr Construct @primitives$I64 | Int(0)
+          expr Integer_lit | 0
+      stat Expr | times(count) { (pass); tal … rators$add(tally, pass); }
+        expr Call times | times(count) { (pass); tal … rators$add(tally, pass); }
+          expr Var count | count
+          block | { (pass); tally = @operators$add(tally, pass); }
+            binder pass | pass
+            stat Assign | tally = @operators$add(tally, pass);
+              expr Var tally | tally
+              expr Call @operators$add | @operators$add(tally, pass)
+                expr Var tally | tally
+                expr Var pass | pass
+      stat Expr | times(count) { (pass); tal … rators$add(tally, pass); }
+        expr Call times | times(count) { (pass); tal … rators$add(tally, pass); }
+          expr Var count | count
+          block | { (pass); tally = @operators$add(tally, pass); }
+            binder pass | pass
+            stat Assign | tally = @operators$add(tally, pass);
+              expr Var tally | tally
+              expr Call @operators$add | @operators$add(tally, pass)
+                expr Var tally | tally
+                expr Var pass | pass
+      stat Expr | times(count) { tally = @operators$add(tally, Int(1)); }
+        expr Call times | times(count) { tally = @operators$add(tally, Int(1)); }
+          expr Var count | count
+          block | { tally = @operators$add(tally, Int(1)); }
+            stat Assign | tally = @operators$add(tally, Int(1));
+              expr Var tally | tally
+              expr Call @operators$add | @operators$add(tally, Int(1))
+                expr Var tally | tally
+                expr Construct @primitives$I64 | Int(1)
+                  expr Integer_lit | 1
+      stat Return | return tally;
+        expr Var tally | tally
+  decl Type Lamp | type Lamp = #struct { watts Int; }
+  decl Verb Lamp | Lamp(watts Int) => init{ watts; }
+    param watts | watts Int
+    block | => init{ watts; }
+      stat Return | => init{ watts; }
+        expr Init | init{ watts; }
+          field watts | watts
+            expr Var watts | watts
+  decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
+  decl Verb lit | Int lit() { lamps @primiti … .watts); } return total; }
+    block | { lamps @primitives$ListRe … .watts); } return total; }
+      stat Let | lamps @primitives$ListRef< … @primitives$ListRef(Lamp);
+        local lamps | lamps
+        expr Construct @primitives$ListRef | @primitives$ListRef(Lamp)
+          expr Type_arg app$Lamp | Lamp
+      stat Expr | lamps!push(Lamp(Int(40)));
+        expr Call push | lamps!push(Lamp(Int(40)))
+          expr Var lamps | lamps
+          expr Construct Lamp | Lamp(Int(40))
+            expr Construct @primitives$I64 | Int(40)
+              expr Integer_lit | 40
+      stat Let | total Int(0);
+        local total | total
+        expr Construct @primitives$I64 | Int(0)
+          expr Integer_lit | 0
+      stat Expr | each(lamps) { (lamp); tota … $add(total, lamp.watts); }
+        expr Call each | each(lamps) { (lamp); tota … $add(total, lamp.watts); }
+          expr Var lamps | lamps
+          block | { (lamp); total = @operators$add(total, lamp.watts); }
+            binder lamp | lamp
+            stat Assign | total = @operators$add(total, lamp.watts);
+              expr Var total | total
+              expr Call @operators$add | @operators$add(total, lamp.watts)
+                expr Var total | total
+                expr Field watts | lamp.watts
+                  expr Var lamp | lamp
+      stat Let | views @primitives$ListRef< … primitives$ListRef(&Lamp);
+        local views | views
+        expr Construct @primitives$ListRef | @primitives$ListRef(&Lamp)
+          expr Type_arg &app$Lamp | &Lamp
+      stat Let | desk Lamp(Int(60));
+        local desk | desk
+        expr Construct Lamp | Lamp(Int(60))
+          expr Construct @primitives$I64 | Int(60)
+            expr Integer_lit | 60
+      stat Expr | views!push(desk);
+        expr Call push | views!push(desk)
+          expr Var views | views
+          expr Var desk | desk
+      stat Expr | each(views) { (view); tota … $add(total, view.watts); }
+        expr Call each | each(views) { (view); tota … $add(total, view.watts); }
+          expr Var views | views
+          block | { (view); total = @operators$add(total, view.watts); }
+            binder view | view
+            stat Assign | total = @operators$add(total, view.watts);
+              expr Var total | total
+              expr Call @operators$add | @operators$add(total, view.watts)
+                expr Var total | total
+                expr Field watts | view.watts
+                  expr Var view | view
+      stat Return | return total;
+        expr Var total | total
   decl Alias Int | alias Int = @primitives$I64
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Bool | alias Bool = @primitives$Bool
@@ -7,7 +108,7 @@ package app
   decl Alias Array | alias Array<T Type, n @con …  = @primitives$Array<T, n>
   decl Verb if | Bool if(condition Bool, bo … body); return condition; }
     param condition | condition Bool
-    param body | body @concepts$Block
+    param body | body @concepts$Block<@primitives$Unit>
     block | { @controlflow$branch(cond … body); return condition; }
       stat Expr | @controlflow$branch(condition, body);
         expr Call @controlflow$branch | @controlflow$branch(condition, body)
@@ -18,7 +119,7 @@ package app
   decl Verb elif | Unit elif(this Bool, condi … ndition); return Unit(); }
     param this | Bool
     param condition | condition Bool
-    param body | body @concepts$Block
+    param body | body @concepts$Block<@primitives$Unit>
     block | { @controlflow$branch(@ope … ndition); return Unit(); }
       stat Expr | @controlflow$branch(@opera … (this), condition), body);
         expr Call @controlflow$branch | @controlflow$branch(@opera … t(this), condition), body)
@@ -36,7 +137,7 @@ package app
         expr Construct @primitives$Unit | Unit()
   decl Verb else | Unit else(this Bool, body  … ), body); return Unit(); }
     param this | Bool
-    param body | body @concepts$Block
+    param body | body @concepts$Block<@primitives$Unit>
     block | { @controlflow$branch(@ope … ), body); return Unit(); }
       stat Expr | @controlflow$branch(@operators$not(this), body);
         expr Call @controlflow$branch | @controlflow$branch(@operators$not(this), body)
@@ -48,7 +149,7 @@ package app
   decl Verb to | Unit to(this Int, end Int, … (1)); }); return Unit(); }
     param this | Int
     param end | end Int
-    param body | body @concepts$Block
+    param body | body @concepts$Block<@primitives$Unit>
     block | { @controlflow$repeat(@ope … (1)); }); return Unit(); }
       stat Expr | @controlflow$repeat(@opera … ors$add(this, Int(1)); });
         expr Call @controlflow$repeat | @controlflow$repeat(@opera … tors$add(this, Int(1)); })
@@ -85,7 +186,7 @@ package app
   decl Type Pair | type Pair<T Type> = struct { left T; right T; }
   decl Verb Pair | Pair<T>(left T Type, right T) => init{ left; right; }
   decl Verb sum | T sum(pair Pair<T Type>) = … add(pair.left, pair.right)
-  decl Verb count | Int count(values Array<T T …  @concepts$Int>) => Int(n)
+  decl Verb elementCount | Int elementCount(values Ar …  @concepts$Int>) => Int(n)
   decl Verb measured | Int measured(values Array< … n @concepts$Int) => Int(n)
   decl Verb relayed | Int relayed(values Array<I … nt) => measured(values, n)
   decl Verb forwarded | Int forwarded(values Array …  => relayed(values, count)
@@ -391,9 +492,9 @@ package app
           expr Var numbers | numbers
           expr Construct @primitives$I64 | Int(1)
             expr Integer_lit | 1
-      stat Let | length Int = count(numbers);
+      stat Let | length Int = elementCount(numbers);
         local length | length
-        expr Call count | count(numbers)
+        expr Call elementCount | elementCount(numbers)
           expr Var numbers | numbers
       stat Let | sized Int = measured(numbers, 3);
         local sized | sized
@@ -772,7 +873,7 @@ package app
         expr Construct @primitives$Unit | Unit()
   decl Verb times | Unit times(count Int, body … t, body); return Unit(); }
     param count | count Int
-    param body | body @concepts$Block
+    param body | body @concepts$Block<@primitives$I64>
     block | { @controlflow$repeat(count, body); return Unit(); }
       stat Expr | @controlflow$repeat(count, body);
         expr Call @controlflow$repeat | @controlflow$repeat(count, body)
@@ -1360,6 +1461,42 @@ package shapes
         expr Construct @primitives$String | String("vec2")
           expr Text_lit | "vec2"
 instances
+  instance each with T = &app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
+    param values | values &@primitives$ListRef<T Type>
+    param body | body @concepts$Block<T>
+    block | { @controlflow$repeat(valu … ody); }); return Unit(); }
+      stat Expr | @controlflow$repeat(values … lues[position], body); });
+        expr Call @controlflow$repeat | @controlflow$repeat(values … alues[position], body); })
+          expr Call size | values:size()
+            expr Var values | values
+          block | { (position); @controlflow … values[position], body); }
+            binder position | position
+            stat Expr | @controlflow$run(values[position], body);
+              expr Call @controlflow$run | @controlflow$run(values[position], body)
+                expr Subscript | values[position]
+                  expr Var values | values
+                  expr Var position | position
+                expr Var body | body
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance each with T = app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
+    param values | values &@primitives$ListRef<T Type>
+    param body | body @concepts$Block<T>
+    block | { @controlflow$repeat(valu … ody); }); return Unit(); }
+      stat Expr | @controlflow$repeat(values … lues[position], body); });
+        expr Call @controlflow$repeat | @controlflow$repeat(values … alues[position], body); })
+          expr Call size | values:size()
+            expr Var values | values
+          block | { (position); @controlflow … values[position], body); }
+            binder position | position
+            stat Expr | @controlflow$run(values[position], body);
+              expr Call @controlflow$run | @controlflow$run(values[position], body)
+                expr Subscript | values[position]
+                  expr Var values | values
+                  expr Var position | position
+                expr Var body | body
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   instance pick with T = @primitives$F64 | T pick(first T Type, secon …  first; } return chosen; }
     param first | first T Type
     param second | second T
@@ -1434,7 +1571,7 @@ instances
             expr Var pair | pair
           expr Field right | pair.right
             expr Var pair | pair
-  instance count with T = @primitives$I64, n = 3 | Int count(values Array<T T …  @concepts$Int>) => Int(n)
+  instance elementCount with T = @primitives$I64, n = 3 | Int elementCount(values Ar …  @concepts$Int>) => Int(n)
     param values | values Array<T Type, n @concepts$Int>
     block | => Int(n)
       stat Return | => Int(n)

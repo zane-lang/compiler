@@ -105,9 +105,11 @@ class DiscoveryTests(unittest.TestCase):
         # removes the forks between a declaration's value and a following `(`.
         # An exported lambda's `export` after a block body adds one: the body
         # closes a braced declaration, before an export line, or takes the
-        # suffix (docs/ambiguity/proof-obligations.md).
-        self.assertEqual(len(report['conflicts']), 14)
-        self.assertEqual(len({tuple(c['rules']) for c in report['conflicts']}), 14)
+        # suffix (docs/ambiguity/proof-obligations.md). A block's binder
+        # `(name);` adds one more: after `{ ( name` a `)` either closes the
+        # binder or a parenthesized name, and the `;` after it decides.
+        self.assertEqual(len(report['conflicts']), 15)
+        self.assertEqual(len({tuple(c['rules']) for c in report['conflicts']}), 15)
         # No generated file or authored conflict list is read by discovery.
         self.assertIn('conflicts: $ => [', result['editors/tree-sitter-zane/grammar.js'])
 

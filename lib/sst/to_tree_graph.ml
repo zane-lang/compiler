@@ -281,7 +281,9 @@ and stat_to_node (x : Nodes.Stat.t) =
 (* One shape: a `=> expr` body has been written out into a scope holding a
    single `return`. *)
 and block_to_node (x : Nodes.Block.t) =
-  group "scope" (fields [ ("stat", map_seq stat_to_node x.stats) ])
+  let fs = [ ("stat", map_seq stat_to_node x.stats) ] in
+  group "scope"
+    (fields (match x.binder with Some b -> ("binder", Leaf (text b)) :: fs | None -> fs))
 
 (* No `parenthesized`. *)
 and ret_to_node (x : Nodes.Ret_type.t) =

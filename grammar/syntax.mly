@@ -1443,10 +1443,19 @@ abort_handle_braced:
    brace. That spelling has one parse -- nothing can begin with the `;` -- so
    [Statement_check] reads it off the tree and rejects it there.
 
+   A binder `(name);` is a statement of its own, which names the value a
+   block argument's callee passes (control-flow.md §2.5). The grammar
+   accepts it wherever a statement goes; [Statement_check] rejects it
+   anywhere but first in a block argument, since a check there sees the
+   finished tree.
+
    Note what is *not* here: a bare `{ }` is not a statement. Scoping a run of
    work is a call taking a block argument, so the only braces that open
    anything at this level belong to a declaration. *)
 stat:
+  | LPAREN name=lname RPAREN SEMICOLON {
+      terminated_statement ~loc:$loc (Nodes.Stat.Binder name)
+    }
   | target=app EQUAL value=expr SEMICOLON {
       expr_statement ~ends_at:$endpos ~loc:$loc
         (fun value -> Nodes.Stat.Assign { target; value }) value

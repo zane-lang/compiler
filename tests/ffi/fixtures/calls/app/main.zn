@@ -88,7 +88,7 @@ Unit addTo(n I64) foreign "add_to";
 Unit reset() foreign "reset";
 I64 counter() foreign "counter";
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }

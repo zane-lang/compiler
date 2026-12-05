@@ -1,0 +1,170 @@
+/// Block arguments that receive a value (control-flow.md §2.5). A block's
+/// first statement `(name);` is its binder, which names the value the callee
+/// passes each run: `@controlflow$repeat` passes each pass its number, 1
+/// through the count, and `@controlflow$run` passes the value it is given,
+/// once. `loop` and `in` are declared here as control-flow.md §3.4 states them
+/// for `core`. A binder borrows what it is passed, as a parameter does: an owner
+/// in a list is read in place, and a reference stays the reference. A block
+/// without a binder ignores the value. Each check prints `yes` when it holds
+/// and `no` when it does not.
+package blockValues;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias ListRef<T Type> = @primitives$ListRef<T>;
+
+Bool if(condition Bool, body @concepts$Block<Unit>) {
+	@controlflow$branch(condition, body);
+	return condition;
+}
+
+/// Ends the pass of the block it is called in when the condition holds.
+Unit guard(condition Bool) {
+	@controlflow$branch(condition, {
+		@controlflow$exitFromCall();
+	});
+	return Unit();
+}
+
+/// Passes 1 through `count`.
+Unit loop(count Int, body @concepts$Block<Int>) {
+	@controlflow$repeat(count, body);
+	return Unit();
+}
+
+/// Passes `start` through `end`, both included.
+Unit loop(start Int, end Int, body @concepts$Block<Int>) {
+	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(start)), Int(1)), {
+		(pass);
+		@controlflow$run(@operators$add(start, @operators$add(pass, @operators$negate(Int(1)))), body);
+	});
+	return Unit();
+}
+
+/// Passes each element, first to last.
+Unit in(values &ListRef<T Type>, body @concepts$Block<T>) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+/// Runs the block once with each of two values.
+Unit both(first T Type, second T, body @concepts$Block<T>) {
+	@controlflow$run(first, body);
+	@controlflow$run(second, body);
+	return Unit();
+}
+
+type Person = #struct {
+	name String;
+	age Int;
+}
+
+Person(name String, age Int) => init{ name; age; }
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Unit main() {
+	// The pass numbers, 1 through the count.
+	total Int(0);
+	loop(Int(4)) {
+		(i);
+		total = @operators$add(total, i);
+	}
+	check(@operators$equal(total, Int(10)));
+
+	// A count below 1 runs the block zero times.
+	loop(Int(0)) {
+		(i);
+		total = @operators$add(total, i);
+	}
+	check(@operators$equal(total, Int(10)));
+
+	// A range, through `run`.
+	total = Int(0);
+	loop(Int(5), Int(7)) {
+		(i);
+		total = @operators$add(total, i);
+	}
+	check(@operators$equal(total, Int(18)));
+
+	// An exit ends one pass, and the next pass still gets its own number.
+	total = Int(0);
+	loop(Int(5)) {
+		(i);
+		guard(@operators$equal(i, Int(3)));
+		total = @operators$add(total, i);
+	}
+	check(@operators$equal(total, Int(12)));
+
+	// Nested loops name their binders apart.
+	total = Int(0);
+	loop(Int(3)) {
+		(row);
+		loop(Int(4)) {
+			(column);
+			total = @operators$add(total, @operators$multiply(row, column));
+		}
+	}
+	check(@operators$equal(total, Int(60)));
+
+	// A block without a binder ignores the value.
+	runs Int(0);
+	loop(Int(3)) {
+		runs = @operators$add(runs, Int(1));
+	}
+	check(@operators$equal(runs, Int(3)));
+	@controlflow$run(Int(9), {
+		runs = @operators$add(runs, Int(1));
+	});
+	check(@operators$equal(runs, Int(4)));
+
+	// `run` from a generic verb, twice over one block.
+	total = Int(0);
+	both(Int(4), Int(9)) {
+		(n);
+		total = @operators$add(total, n);
+	}
+	check(@operators$equal(total, Int(13)));
+
+	// Owners in a list are lent to the binder, which reads them in place.
+	people ListRef<Person> = @primitives$ListRef(Person);
+	people!push(Person(String("Ada"), Int(36)));
+	people!push(Person(String("Grace"), Int(45)));
+	ages Int(0);
+	in(people) {
+		(person);
+		ages = @operators$add(ages, person.age);
+	}
+	check(@operators$equal(ages, Int(81)));
+
+	// A list of references passes each reference.
+	first Person(String("Alan"), Int(41));
+	second Person(String("Barbara"), Int(30));
+	refs ListRef<&Person> = @primitives$ListRef(&Person);
+	refs!push(first);
+	refs!push(second);
+	oldest Int(0);
+	in(refs) {
+		(person);
+		if(@operators$lessThan(oldest, person.age)) {
+			oldest = person.age;
+		}
+	}
+	check(@operators$equal(oldest, Int(41)));
+	return Unit();
+}

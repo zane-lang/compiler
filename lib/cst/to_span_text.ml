@@ -296,6 +296,7 @@ and stat d (x : Stat.t) =
       expr d target;
       expr d value
   | Stat.Abort e | Stat.Ret e | Stat.Resolve e -> expr d e
+  | Stat.Binder n -> name d "block_binder" n
 
 and mould d (x : Mould.t) =
   line d "mould" x.Mould.span;

@@ -31,7 +31,7 @@ Int bitXor(a Int, b Int) => Int(@math$bitXor(a._value, b._value));
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step, as core's `to` does.
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat((end - this + Int(1))._value, {
 		@controlflow$branch(true, body);
 		this = this + Int(1);

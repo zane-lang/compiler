@@ -228,6 +228,23 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
             "call(name, block, block)",
         )
 
+    def test_a_binder_and_a_parenthesized_name_each_parse_once(self) -> None:
+        # After `( name` the parser forks at `)`: a binder `(name);`
+        # (control-flow.md §2.5), or a parenthesized name a statement goes on
+        # with. The `;` settles it, so each has one parse.
+        self.assert_derivations(
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT LPAREN INT RPAREN LCURLY "
+            "LPAREN LIDENT RPAREN SEMICOLON RCURLY RCURLY EOF",
+            "Unit f() { loop(3) { (i); } }",
+            1,
+        )
+        self.assert_derivations(
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LPAREN LIDENT RPAREN EXCL LIDENT "
+            "LPAREN RPAREN SEMICOLON RCURLY EOF",
+            "Unit f() { (gauge)!step(); }",
+            1,
+        )
+
     def test_a_trailing_block_reaches_a_method_call(self) -> None:
         self.assert_grouping(
             "UIDENT LIDENT LPAREN RPAREN LCURLY ABORT "

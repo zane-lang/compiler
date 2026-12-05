@@ -165,6 +165,7 @@ and arm d (a : Arm.t) =
 
 and block d (b : Block.t) =
   line d "block" b.Block.span;
+  opt (deeper d) (local "binder") b.Block.binder;
   each (deeper d) stat b.Block.stats
 
 and stat d (s : Stat.t) =

@@ -8,7 +8,7 @@ alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias Bool = @primitives$Bool;
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }

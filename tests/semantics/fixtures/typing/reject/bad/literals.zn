@@ -7,7 +7,7 @@ type Tagged<T Type, tag Int> = struct { item T; }
 
 /// A `< >` entry in a signature introduces with `Type` or
 /// `@concepts$Int` and nothing else.
-Int first(values Array<T Type, n Int>) => Int(1);
+Int firstOf(values Array<T Type, n Int>) => Int(1);
 
 Int measured(values Array<Int, n>, n @concepts$Int) => Int(n);
 

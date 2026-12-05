@@ -9,7 +9,7 @@ Leaf(size Int) => init{ size; }
 Branch(leaf ^Leaf) => init{ leaf; }
 Pin(leaf &Leaf) => init{ leaf; }
 
-Unit inside(body @concepts$Block) => Unit();
+Unit inside(body @concepts$Block<@primitives$Unit>) => Unit();
 
 /// A store may not raise a value above what it names: a reference into a
 /// place scoped to a block that outlives the owner's (lifetimes.md §1.1).

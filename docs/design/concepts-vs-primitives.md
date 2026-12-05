@@ -10,7 +10,8 @@ storage of their own:
 
 - the literals — `@concepts$Int`, `@concepts$Float`, `@concepts$String`,
   `@concepts$Array<T, n>`, `@concepts$Map<K, V>`;
-- a block argument — `@concepts$Block`.
+- a block argument — `@concepts$Block<T>`, where `T` is the type of the
+  value the callee passes each run.
 
 A concept is a type for checking only. A literal reaches a storage type
 through an implicit constructor, which the TST writes down as a node of its

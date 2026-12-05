@@ -8,12 +8,12 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef<T Type> = @primitives$ListRef<T>;
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -34,7 +34,7 @@ Unit check(label String, ok Bool) {
 	@controlflow$branch(@operators$not(ok), { say(@operators$concat(label, String.escaped(" NO\n"))); });
 	return Unit();
 }
-alias Block = @concepts$Block;
+alias Block = @concepts$Block<@primitives$Unit>;
 Unit inner(body Block) {
 	@controlflow$branch(true, body);
 	return Unit();

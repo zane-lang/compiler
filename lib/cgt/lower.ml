@@ -659,8 +659,11 @@ and block ?(enter = fun _ -> []) st ctx (b : T.Block.t) =
   close st scope body
 
 (* A block argument's code, where it was written. An exit ends this run of
-   the block (control-flow.md §2.3). *)
-and code ?(looping = false) st ctx span (arg : T.Arg.t) =
+   the block (control-flow.md §2.3). [pass] binds the block's binder, when
+   it has one, to the value this run receives (§2.5): it is given the binder
+   and the context the block runs in, binds the binder there, and returns
+   the code that computes the value, which runs first in the run. *)
+and code ?(looping = false) ?pass st ctx span (arg : T.Arg.t) =
   (* A loop's body runs inside the loop, and so does a block the body runs,
      wherever the block was written; code inside a walk is still inside the
      loop (State.loop). *)
@@ -680,7 +683,10 @@ and code ?(looping = false) st ctx span (arg : T.Arg.t) =
       left := true;
       [ Stat.Leave label ]
     in
-    let body = block st { ctx with finish } b in
+    let passed =
+      match (b.T.Block.binder, pass) with Some l, Some pass -> pass l ctx | _ -> []
+    in
+    let body = passed @ block st { ctx with finish } b in
     if !left then
       [ Stat.Eval { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void } ]
     else body
@@ -690,6 +696,18 @@ and code ?(looping = false) st ctx span (arg : T.Arg.t) =
   | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
       match lookup ctx span l with
       | Code c -> run (within c.ctx) c.block
+      | _ -> Diagnostic.bug ~span "lowering expected a block here")
+  | T.Arg.Value _ -> Diagnostic.bug ~span "lowering expected a block here"
+
+(* The block an argument passes and the table its locals are bound in
+   where it runs: the block written here, or the one a block parameter
+   stands for, in the context it was written in. *)
+and block_env ctx span (arg : T.Arg.t) =
+  match arg with
+  | T.Arg.Block b -> (b, ctx.env)
+  | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
+      match lookup ctx span l with
+      | Code c -> (c.block, c.ctx.env)
       | _ -> Diagnostic.bug ~span "lowering expected a block here")
   | T.Arg.Value _ -> Diagnostic.bug ~span "lowering expected a block here"
 
@@ -784,10 +802,51 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
       match (spelling, args) with
       | "@controlflow$branch", [ T.Arg.Value cond; body ] ->
           let cond = expr st ctx cond in
-          [ Stat.If { cond; body = code st ctx span body } ]
+          (* The block receives `@primitives$Unit`, which holds nothing. *)
+          let pass (l : T.Local.t) (inner : ctx) =
+            Hashtbl.replace inner.env l.T.Local.id (Future { settle = (fun () -> []); at = None });
+            []
+          in
+          [ Stat.If { cond; body = code ~pass st ctx span body } ]
       | "@controlflow$repeat", [ T.Arg.Value count; body ] ->
           let count = expr st ctx count in
-          [ Stat.Repeat { count; body = code ~looping:true st ctx span body } ]
+          (* Each pass receives its number, `1` through `count`: a counter
+             the block's binder reads in place, which the pass advances
+             after the block has run. A block with no binder needs none. *)
+          let counter = ref None in
+          let pass (l : T.Local.t) (inner : ctx) =
+            let id = fresh st in
+            counter := Some id;
+            Hashtbl.replace inner.env l.T.Local.id (slot st l.T.Local.ty id);
+            []
+          in
+          let run = code ~looping:true ~pass st ctx span body in
+          let i64 = Nodes.Ty.I64 in
+          let int n = { Expr.node = Expr.Int n; ty = i64 } in
+          (match !counter with
+          | Some id ->
+              let next =
+                { Expr.node = Expr.Binary { op = Expr.Add; left = { Expr.node = Expr.Local id; ty = i64 }; right = int 1L }; ty = i64 }
+              in
+              [ Stat.Let { id; value = int 1L }; Stat.Repeat { count; body = run @ [ Stat.assign id next ] } ]
+          | None -> [ Stat.Repeat { count; body = run } ])
+      | "@controlflow$run", [ T.Arg.Value value; body ] ->
+          (* The block runs once and receives [value] as a parameter of its
+             type receives an argument (memory.md §2.9). A block without a
+             binder still has the value computed, for what computing it
+             does, under a name nothing reads. *)
+          let block, env = block_env ctx span body in
+          let l =
+            match block.T.Block.binder with
+            | Some l -> l
+            | None -> { T.Local.id = -1; name = "_"; ty = value.T.Expr.ty; span = value.T.Expr.span }
+          in
+          let t = l.T.Local.ty in
+          let viewed = (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && pooled st t in
+          let bind (p : T.Local.t) b = Hashtbl.replace env p.T.Local.id b in
+          (* The binder is bound before the block is lowered, which reads it. *)
+          let bound = Lower_calls.bind_value walk st ctx span ~is_mut:false ~viewed bind l value in
+          bound @ code st ctx span body
       | "@controlflow$exitFromCall", [] -> ctx.exit_call span
       | "@controlflow$work", [ T.Arg.Value subject; T.Arg.Value step; T.Arg.Value test ] ->
           let pins, subject = worker_subject st ctx span subject in

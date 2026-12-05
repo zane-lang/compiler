@@ -23,5 +23,9 @@ Unit main() {
 	s Step = Step();
 	pair Twin{ both = Float(1.0); }
 	first Float = pair.left;
+	@controlflow$run(o, {
+		(spot);
+		seen Float = spot.y;
+	});
 	return Unit();
 }

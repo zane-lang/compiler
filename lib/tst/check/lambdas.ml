@@ -45,6 +45,16 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
               Ty.Error
           | t -> t
         in
+        (* A lambda captures nothing, so only its file's package members and
+           imported names, and the generic parameters of the verb it is
+           written in, are visible where its parameters are declared
+           (lexical.md §4.5). *)
+        let name = p.N.Param.name in
+        if List.mem_assoc name.N.Name.text ctx.params then
+          error env name.N.Name.span
+            (Printf.sprintf "%s is a parameter of this verb, and a lambda's parameter may not reuse it (lexical.md §4.5)"
+               (quote name.N.Name.text))
+        else Env.report_shadowing env ctx.file ~what:"a parameter" name;
         let local = fresh_local env p.N.Param.name.N.Name.text t p.N.Param.span in
         Hashtbl.replace inner_scope local.T.Local.name { local; role = Parameter };
         Uses.local env.uses ~declaration:true ~parameter:true ~span:p.N.Param.name.N.Name.span local;

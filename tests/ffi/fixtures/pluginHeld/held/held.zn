@@ -19,13 +19,13 @@ alias Unit = @primitives$Unit;
 alias List<T Type> = @primitives$List<T>;
 alias Bool = @primitives$Bool;
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this I64, end I64, body @concepts$Block) mut {
-	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), I64(1)), {
+Unit to(this I64, last I64, body @concepts$Block<@primitives$Unit>) mut {
+	@controlflow$repeat(@operators$add(@operators$add(last, @operators$negate(this)), I64(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, I64(1));
 	});

@@ -293,8 +293,8 @@ class BlockArgumentTests(ParserSyntaxTestCase):
         self.assert_parses(
             '''
             Unit walk(values IntList) {
-                index Int = Int(1);
-                index!to(values:size()) {
+                loop(values:size()) {
+                    (index);
                     guard(values[index] < Int(0));
                     std$print(values[index]);
                 }
@@ -314,6 +314,21 @@ class BlockArgumentTests(ParserSyntaxTestCase):
             }
             '''
         )
+
+    def test_a_binder_opens_a_block_argument(self) -> None:
+        # `(name);` as the first statement names the value the callee passes
+        # (control-flow.md §2.5), in a trailing block and in the argument list.
+        self.assert_parses("Unit use() { loop(3) { (i); show(i); } }")
+        self.assert_parses("Unit use() { in(prices, { (price); add(price); }); }")
+        self.assert_parses("Unit use() { loop(3) { (row); loop(4) { (column); show(column); } } }")
+        # A statement that opens with a parenthesized name is still one.
+        self.assert_parses("Unit use(gauge Gauge) { (gauge)!step(); }")
+
+    def test_a_binder_is_only_first_in_a_block_argument(self) -> None:
+        self.assert_rejects("Unit use() { loop(3) { show(Int(1)); (i); } }")
+        self.assert_rejects("Unit use() { (i); }")
+        self.assert_rejects("Unit use() { done Bool = tried() ? e { (x); resolve true; }; }")
+        self.assert_rejects("Unit use() { m Int = match (v) { a one { (x); return Int(1); } }; }")
 
     def test_a_trailing_block_closes_a_call_statement(self) -> None:
         self.assert_rejects("Unit use() { run() { std$print(\"once\"); }; }")

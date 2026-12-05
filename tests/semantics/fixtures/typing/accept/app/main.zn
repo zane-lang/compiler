@@ -10,26 +10,26 @@ alias String = @primitives$String;
 alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>;
 
 /// Runs the block when the condition holds, and reports whether it did.
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
 /// Runs when no earlier branch of the chain has, and records whether it did.
-Unit elif(this Bool, condition Bool, body @concepts$Block) mut {
+Unit elif(this Bool, condition Bool, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$branch(@operators$conjoin(@operators$not(this), condition), body);
 	this = @operators$disjoin(this, condition);
 	return Unit();
 }
 
-Unit else(this Bool, body @concepts$Block) {
+Unit else(this Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(@operators$not(this), body);
 	return Unit();
 }
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -63,7 +63,7 @@ Pair<T>(left T Type, right T) => init{ left; right; }
 T sum(pair Pair<T Type>) => @operators$add(pair.left, pair.right);
 
 /// A number parameter, read in a body position.
-Int count(values Array<T Type, n @concepts$Int>) => Int(n);
+Int elementCount(values Array<T Type, n @concepts$Int>) => Int(n);
 
 /// An `@concepts$Int` value parameter the signature writes where a number
 /// goes, so it is an explicit number parameter.
@@ -180,7 +180,7 @@ Unit?String main() {
 
 	numbers Array<Int, 3> = @primitives$Array([Int(1), Int(2), Int(3)]);
 	first Int = numbers[Int(1)];
-	length Int = count(numbers);
+	length Int = elementCount(numbers);
 	sized Int = measured(numbers, 3);
 	like Int = sizedLike(numbers, 3);
 	passed Int = forwarded(numbers, 3);

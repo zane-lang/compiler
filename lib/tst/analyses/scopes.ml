@@ -551,6 +551,7 @@ and handler_block env w (e : T.Expr.t) (h : T.Handler.t) =
   record w e !acc
 
 and block env ?(bind = []) w (b : T.Block.t) =
+  let bind = Option.to_list b.T.Block.binder @ bind in
   let outer = w.block in
   w.fresh <- w.fresh + 1;
   w.block <- w.fresh;

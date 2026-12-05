@@ -692,14 +692,27 @@ and concept ~param env scope span c generics : Ty.t =
   | "Int" -> if expect 0 then Ty.Concept Ty.Integer_lit else Ty.Error
   | "Float" -> if expect 0 then Ty.Concept Ty.Decimal_lit else Ty.Error
   | "String" -> if expect 0 then Ty.Concept Ty.Text_lit else Ty.Error
+  (* The type argument names the type of the value each run of the block
+     receives. It names a type that the rest of the signature fixes, and
+     never introduces a parameter (syntax.md §2.12, generics.md §5.5). *)
   | "Block" -> (
-      match args () with
-      | [] -> Ty.Concept Ty.Block
-      | _ ->
-          error env span
-            "`@concepts$Block` takes no type argument: a block yields nothing \
-             (control-flow.md §2.4)";
-          Ty.Error)
+      match generics with
+      | [ { N.Generic_arg.node = N.Generic_arg.Inferred p; span = at } ] ->
+          error env at
+            (Printf.sprintf
+               "%s introduces a parameter, and a block's type argument introduces none: \
+                introduce %s at a value parameter (generics.md §5.5)"
+               (quote (p.N.Param.name.N.Name.text ^ " Type")) (quote p.N.Param.name.N.Name.text));
+          Ty.Error
+      | _ -> (
+          match args () with
+          | [ Ty.Type t ] -> Ty.Concept (Ty.Block t)
+          | _ ->
+              error env span
+                "`@concepts$Block` takes one type argument, the type of the value its \
+                 callee passes each run; a verb with none to pass declares \
+                 `@concepts$Block<@primitives$Unit>` (control-flow.md §2.1)";
+              Ty.Error))
   | "Array" -> (
       let args =
         List.mapi (fun i g -> generic_arg ~element:(param && i = 0) env scope g) generics
@@ -808,7 +821,7 @@ and param_arg (p : Ty.param) =
 (* Pass 3                                                                 *)
 (* ---------------------------------------------------------------------- *)
 
-let header_params env (params : N.Generic_param.t list) =
+let header_params env file (params : N.Generic_param.t list) =
   let seen = Hashtbl.create 4 in
   List.filter_map
     (fun (g : N.Generic_param.t) ->
@@ -820,6 +833,9 @@ let header_params env (params : N.Generic_param.t list) =
       end
       else begin
         Hashtbl.add seen name ();
+        Env.report_shadowing env file ~what:"a type or number parameter"
+          ~types:(g.N.Generic_param.type_.N.Concept.node = N.Concept.Type)
+          g.N.Generic_param.name;
         let kind =
           match g.N.Generic_param.type_.N.Concept.node with
           | N.Concept.Type -> Ty.Type_kind
@@ -846,7 +862,7 @@ let register env (tables : types) =
         (fun (d : decl) ->
           match d.kind with
           | Type_decl { name; params; value; alias } -> (
-              let params = header_params env params in
+              let params = header_params env d.file params in
               let is_mould =
                 match value.N.Type_or_moulded.node with
                 | N.Type_or_moulded.Moulded _ -> true

@@ -20,7 +20,7 @@ Int see(cup Cup) => cup.size;
 Int both(a Int, b Unit) => a;
 Int both2(a Unit, b Int) => b;
 Int?Unit risky(cup ^Cup) => Int(1);
-Unit loop(body @concepts$Block) => Unit();
+Unit loop(body @concepts$Block<@primitives$Unit>) => Unit();
 
 Unit order1() {
 	cup ^Cup = Cup(Int(1));

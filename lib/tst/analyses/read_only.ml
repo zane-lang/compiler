@@ -537,7 +537,15 @@ and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
   block env inner l.T.Lambda.body;
   Taint.empty
 
-and block env w (b : T.Block.t) = List.iter (stat env w) b.T.Block.stats
+(* A block argument's binder is read-only, as a parameter is, and so is
+   every reference taken from it (control-flow.md §2.5). *)
+and block env w (b : T.Block.t) =
+  Option.iter
+    (fun (p : T.Local.t) ->
+      Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only = true };
+      Hashtbl.replace w.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] [])))
+    b.T.Block.binder;
+  List.iter (stat env w) b.T.Block.stats
 
 and stat env w (s : T.Stat.t) =
   match s.T.Stat.node with

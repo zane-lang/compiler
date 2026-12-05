@@ -1,0 +1,70 @@
+package bad;
+
+import lib$Thing;
+
+/// A block's binder names the value its callee passes to each run
+/// (blocks.md). It is read-only, and like every declaration it may not reuse
+/// an identifier in scope (lexical.md §4.5).
+Unit ticks(count Int, body @concepts$Block<@primitives$I64>) {
+	@controlflow$repeat(count, body);
+	return Unit();
+}
+
+Unit tickWrites(start Int) {
+	spot Int(1);
+	ticks(Int(2)) {
+		(step);
+		step = Int(0);
+	}
+	ticks(Int(2)) {
+		(spot);
+	}
+	ticks(Int(2)) {
+		(start);
+	}
+	ticks(Int(2)) {
+		(ticks);
+	}
+	return Unit();
+}
+
+/// A binder borrows an owner as a parameter does, so it cannot move it.
+type Token = #struct { worth Int; }
+
+Token(worth Int) => init{ worth; }
+
+Unit spend(token ^Token) => Unit();
+
+Unit tokenMoves() {
+	held ^Token = Token(Int(1));
+	@controlflow$run(held) {
+		(token);
+		spend(token);
+	}
+	return Unit();
+}
+
+/// A block's type argument introduces no parameter, and two overloads that
+/// differ only by it conflict.
+Unit guessed(value T Type, body @concepts$Block<U Type>) => Unit();
+
+Unit forked(body @concepts$Block<@primitives$Unit>) => Unit();
+Unit forked(body @concepts$Block<@primitives$I64>) => Unit();
+
+/// `repeat` passes pass numbers, which a `Block<Unit>` does not take.
+Unit spin(body @concepts$Block<@primitives$Unit>) {
+	@controlflow$repeat(Int(2), body);
+	return Unit();
+}
+
+/// A parameter, a type parameter, a lambda's parameter and a nested local
+/// may not reuse a function's, a type's, an import's or a local's identifier.
+/// A lambda captures nothing, so `near` is not visible in it.
+Unit shaded(ticks Int, value Token Type, other Thing Type) {
+	near Int(1);
+	doubler Int[Int] = Int(spend Int) => spend;
+	@controlflow$branch(true, {
+		near Int(2);
+	});
+	return Unit();
+}

@@ -17,7 +17,7 @@ open State
    value is the same C global. *)
 let lambda ~computes (inner : T.Expr.t) =
   let span = inner.T.Expr.span in
-  let body = { T.Block.stats = computes @ [ { T.Stat.node = T.Stat.Return inner; span } ]; span } in
+  let body = { T.Block.binder = None; stats = computes @ [ { T.Stat.node = T.Stat.Return inner; span } ]; span } in
   let ty =
     Tty.Verb { Tty.this_ = None; params = []; ret = inner.T.Expr.ty; abort = None; is_mut = false }
   in

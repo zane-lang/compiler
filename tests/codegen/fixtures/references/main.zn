@@ -26,7 +26,7 @@ type Person = #struct {
 
 Person(age Int) => init{ age; }
 
-Int age(p &Person) => p.age;
+Int ageOf(p &Person) => p.age;
 
 type Pin<T Type> = #struct {
 	at &T;
@@ -61,7 +61,7 @@ Link{ tag Int; to &Person; } => init{ tag; to; }
 Unit main() {
 	a Person(Int(3));
 	g &Person = a;
-	check(@operators$equal(@operators$add(age(a), g.age), Int(6)));
+	check(@operators$equal(@operators$add(ageOf(a), g.age), Int(6)));
 	h &Person = g;
 	a = Person(Int(4));
 	check(@operators$equal(h.age, Int(4)));

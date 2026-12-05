@@ -19,7 +19,7 @@ Unit setFrom(this Tally, other Tally) mut {
 Unit stack(this ListRef<Cargo>, cargo Cargo) mut => Unit();
 Unit empty(this Lot) mut => Unit();
 Int lift(this Cargo) mut => this.weight;
-Int weigh(cargo Cargo, body @concepts$Block) => cargo.weight;
+Int weigh(cargo Cargo, body @concepts$Block<@primitives$Unit>) => cargo.weight;
 Int compare(cargo Cargo, other Int) => cargo.weight;
 Int grown(this ListRef<Cargo>) mut => Int(1);
 
@@ -111,12 +111,12 @@ Unit relay(this ListRef<Int>, via &ListRef<Int>) mut {
 	return Unit();
 }
 
-Int readAfter(n Int, body @concepts$Block) {
+Int readAfter(n Int, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(true, body);
 	return n;
 }
 
-Int glance(from &ListRef<Int>, body @concepts$Block) => readAfter(from[Int(1)], body);
+Int glance(from &ListRef<Int>, body @concepts$Block<@primitives$Unit>) => readAfter(from[Int(1)], body);
 
 Unit apart() {
 	ints ListRef<Int> = @primitives$ListRef(Int);
@@ -164,7 +164,7 @@ Unit twins() {
 /// arguments a summary counts.
 type Meter<T Type> = #struct { n Int; }
 
-Meter<T>(T Type, from &ListRef<Int>, body @concepts$Block) {
+Meter<T>(T Type, from &ListRef<Int>, body @concepts$Block<@primitives$Unit>) {
 	got Int = readAfter(from[Int(1)], body);
 	return init{ n = got; }
 }
@@ -182,7 +182,7 @@ type Socket = #struct { to &Cargo; }
 
 Socket(to &Cargo) => init{ to; }
 
-Int holding(socket Socket, body @concepts$Block) => Int(1);
+Int holding(socket Socket, body @concepts$Block<@primitives$Unit>) => Int(1);
 
 Unit repoint() {
 	near Cargo(Int(1));

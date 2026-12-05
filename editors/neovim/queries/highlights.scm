@@ -80,6 +80,7 @@
 (simple_decl_braced (ret_type) . (identifier) @function . "(")
 (param . (identifier) @variable.parameter)
 (constructor_field . (identifier) @variable.parameter)
+(stat "(" (identifier) @variable.parameter ")")
 (name_expr "@" (identifier) @module.builtin "$")
 (name_type "@" (identifier) @module.builtin "$")
 (name_type "@" "$" (type_identifier) @type.builtin)

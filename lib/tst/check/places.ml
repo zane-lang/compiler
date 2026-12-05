@@ -45,6 +45,10 @@ let check_writable env ctx (e : T.Expr.t) ~bang =
           say
             (Printf.sprintf "%s is a parameter, and a parameter is read-only" name)
             (Printf.sprintf "%s is a parameter, which is read-only" name)
+      | Some { role = Block_binder; _ } ->
+          say
+            (Printf.sprintf "%s is a block's binder, and a binder is read-only" name)
+            (Printf.sprintf "%s is a block's binder, which is read-only" name)
       | Some { role = This; _ } when not ctx.is_mut ->
           say "a method that is not `mut` may not write through `this`"
             "`this` is read-only in a method that is not `mut`"

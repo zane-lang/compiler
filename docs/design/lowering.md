@@ -232,13 +232,26 @@ one load, the cost the spec states.
 ## 4. Control flow is explicit
 
 **L11. A block-taking verb is expanded at its call site.** A verb with a
-`@concepts$Block` parameter has no function in the CGT. Each call to it is
+`@concepts$Block<T>` parameter has no function in the CGT. Each call to it is
 replaced by its body, with the block argument spliced in where the body uses
 the parameter, and so is every call that body passes the block on to
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/control-flow.md) §2.3). `@controlflow$branch` becomes a CGT `if`,
 `@controlflow$repeat` a counted loop. A `return` or `abort` in a spliced block
 still leaves the function it was written in, because after expansion that is
 the function it is in.
+
+A block's binder `(name);` is bound where the block is spliced in, before the
+block's first statement, to the value the intrinsic passes
+([`control-flow.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/control-flow.md) §2.5, §4.1). `@controlflow$branch` passes `@primitives$Unit`,
+so its binder holds a Unit value that costs nothing. `@controlflow$repeat`
+passes the pass number: when the block has a binder, `Lower.repeat` declares
+a counter that starts at 1, binds the binder to it at the top of each pass,
+and adds 1 at the bottom; a block without a binder gets no counter, so its
+loop lowers as before. `@controlflow$run` runs its block once, binding the
+binder to the value as a value argument binds a parameter of the block's
+type (`Lower_calls.bind_value`): an owner is borrowed in place and an `&`
+value is held as itself. A block without a binder still evaluates the value
+once.
 
 A worker is a loop, and no expansion. `@controlflow$work` and
 `@controlflow$register` take a function value rather than a block

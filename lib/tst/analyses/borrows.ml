@@ -358,7 +358,7 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
             (List.mapi (fun i t -> (i, t)) tys)
         in
         let blocks =
-          List.filter_map (fun (i, t) -> match t with Ty.Concept Ty.Block -> Some i | _ -> None)
+          List.filter_map (fun (i, t) -> match t with Ty.Concept (Ty.Block _) -> Some i | _ -> None)
             (List.mapi (fun i t -> (i, t)) tys)
         in
         let others =
@@ -395,7 +395,7 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         match (l.T.Local.ty, role_of l) with
         | _, Block_param i -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some i; behind = false }
         (* A lambda's block parameter: no summary names it. *)
-        | Ty.Concept Ty.Block, _ -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some (-1); behind = false }
+        | Ty.Concept (Ty.Block _), _ -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some (-1); behind = false }
         | _ -> None)
     | _ -> None
   in
@@ -645,7 +645,7 @@ let roles is_method (params : T.Local.t list) =
         match p.T.Local.ty with
         | _ when i = 0 && is_method -> Subject
         | Ty.Reference _ -> Ref i
-        | Ty.Concept Ty.Block -> Block_param i
+        | Ty.Concept (Ty.Block _) -> Block_param i
         | _ -> Other ))
     params
 

@@ -14,9 +14,10 @@ Unit early(ready Bool) {
 	return Unit();
 }
 
-/// A block yields nothing: it takes no type argument, and a `resolve` in it
-/// finishes the handler around it, when there is one.
-Bool lazily(condition @concepts$Block<Bool>) => true;
+/// A block's type is written with the type of the value its callee passes,
+/// and a `resolve` in it finishes the handler around it, when there is one:
+/// a block yields nothing.
+Bool lazily(condition @concepts$Block) => true;
 
 Unit yielding(ready Bool) {
 	done Bool = if(ready) {

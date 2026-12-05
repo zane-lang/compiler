@@ -2,7 +2,7 @@ package exiting;
 
 alias Unit = @primitives$Unit;
 
-Unit run(body @concepts$Block) {
+Unit run(body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(true, body);
 	return Unit();
 }

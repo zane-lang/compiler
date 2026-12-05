@@ -175,7 +175,7 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
   let given = List.map (fun (_, a) -> T.Arg.Value a) parts in
   let call = T.Expr.Call { callee; args = given; handler = None } in
   let call = { T.Expr.node = call; ty = ret; span } in
-  let body = { T.Block.stats = [ { T.Stat.node = T.Stat.Return call; span } ]; span } in
+  let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return call; span } ]; span } in
   let signature =
     {
       S.owner = callee.owner;
@@ -415,7 +415,7 @@ let rec spawn w st ctx span (e : T.Expr.t) =
   | T.Expr.Call_value { callee; args; handler } -> (
       match Tty.strip_mode callee.T.Expr.ty with
       | Tty.Verb fv -> (
-          let v = value_verb "value" fv (value_params span fv) { T.Block.stats = []; span } in
+          let v = value_verb "value" fv (value_params span fv) { T.Block.binder = None; stats = []; span } in
           let (fn : Expr.t) = w.value_of st ctx callee in
           match args with
           | T.Arg.Value subject :: rest

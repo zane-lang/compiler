@@ -7,7 +7,10 @@ open Env
 module T = Nodes
 module S = Signature
 
-type role = Symbol | Parameter | This | Binder
+(* [Binder] names a `match` arm's payload or a handler's abort value;
+   [Block_binder] names the value a block argument receives, which is
+   read-only as a parameter is (control-flow.md §2.5). *)
+type role = Symbol | Parameter | This | Binder | Block_binder
 
 type binding = { local : T.Local.t; role : role }
 
@@ -61,34 +64,40 @@ let bind ctx role (local : T.Local.t) =
   | top :: _ -> Hashtbl.replace top local.T.Local.name { local; role }
   | [] -> ()
 
-(* D14: a local may not shadow an identifier already in scope -- an enclosing
+(* lexical.md §4.5: a local may not reuse an identifier already in scope -- an enclosing
    local or parameter, a parameter of the generic signature, or a
    package-scope identifier the file can write. *)
 let declare env ctx role (name : N.Name.t) ty =
   let text = name.N.Name.text and span = name.N.Name.span in
+  let what =
+    match role with Block_binder -> "a block's binder" | Binder -> "a binder" | _ -> "a local"
+  in
   (match find_local ctx text with
   | Some b ->
       error env span
         (Printf.sprintf
-           "%s is already declared at %s, and a local may not shadow a name in scope"
-           (quote text) (where b.local.T.Local.span))
+           "%s is already declared at %s, and %s may not reuse an identifier in scope \
+            (lexical.md §4.5)"
+           (quote text) (where b.local.T.Local.span) what)
   | None -> (
       if List.mem_assoc text ctx.params then
         error env span
-          (Printf.sprintf "%s is a parameter of this verb, and a local may not shadow it"
-             (quote text))
+          (Printf.sprintf "%s is a parameter of this verb, and %s may not reuse it (lexical.md §4.5)"
+             (quote text) what)
       else
-        match lookup_values env ctx.file text with
+        match bare_values env ctx.file text with
         | d :: _ ->
             error env span
               (Printf.sprintf
-                 "%s names the declaration at %s, and a local may not shadow a name in \
-                  scope"
-                 (quote text) (where d.span))
+                 "%s names the declaration at %s, and %s may not reuse an identifier in \
+                  scope (lexical.md §4.5)"
+                 (quote text) (where d.span) what)
         | [] -> ()));
   let local = fresh_local env text ty span in
   bind ctx role local;
-  Uses.local env.uses ~declaration:true local;
+  (* A block's binder receives its value as a parameter receives its argument
+     (control-flow.md §2.5), so the language server reports it as one. *)
+  Uses.local env.uses ~declaration:true ~parameter:(role = Block_binder) local;
   local
 
 (* Every local in scope, innermost first: what a completion of a bare name

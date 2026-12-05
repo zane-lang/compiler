@@ -30,7 +30,7 @@ let assign env ctx span target value =
 (* A block never escapes the call it is written at (control-flow.md §2.2). *)
 let escapes env (v : T.Expr.t) =
   match v.T.Expr.ty with
-  | Ty.Concept Ty.Block ->
+  | Ty.Concept (Ty.Block _) ->
       error env v.T.Expr.span "a block cannot be returned: it never escapes the call it is written at"
   | _ -> ()
 
@@ -117,5 +117,8 @@ let stat env ctx (s : N.Stat.t) : T.Stat.t =
   in
   { T.Stat.node; span }
 
-let block_in env ctx (b : N.Block.t) : T.Block.t =
-  { T.Block.stats = List.map (stat env ctx) b.N.Block.stats; span = b.N.Block.span }
+(* A block argument's binder is declared before its statements, at
+   [binder], the type its callee passes (control-flow.md §2.5). *)
+let block_in env ?(binder = Ty.Error) ctx (b : N.Block.t) : T.Block.t =
+  let binder = Option.map (fun name -> declare env ctx Block_binder name binder) b.N.Block.binder in
+  { T.Block.binder; stats = List.map (stat env ctx) b.N.Block.stats; span = b.N.Block.span }

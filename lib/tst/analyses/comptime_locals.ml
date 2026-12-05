@@ -465,7 +465,7 @@ let run env ~multi ~exiting (p : T.Program.t) =
   let one ~params b = body env multi exiting ~params b in
   let value (e : T.Expr.t) =
     let span = e.T.Expr.span in
-    { T.Block.stats = [ { T.Stat.node = T.Stat.Expr e; span } ]; span }
+    { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Expr e; span } ]; span }
   in
   List.concat_map
     (fun (pkg : T.Package.t) ->

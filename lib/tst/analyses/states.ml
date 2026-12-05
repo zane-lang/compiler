@@ -155,6 +155,7 @@ let of_program (p : T.Program.t) =
   in
   let verb (sg : S.t) = params (S.is_method sg || sg.S.kind = S.Subscript) in
   let rec block (b : T.Block.t) =
+    Option.iter (param s) b.T.Block.binder;
     List.iter (fun st -> List.iter expr (Traverse.stat_exprs st)) b.T.Block.stats
   and expr (e : T.Expr.t) =
     (match e.T.Expr.node with

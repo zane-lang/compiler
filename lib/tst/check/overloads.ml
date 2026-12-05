@@ -281,6 +281,55 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
 
 type resolution = Resolved of outcome | No_match | Ambiguous of S.t list
 
+(* A placeholder for a block argument that [finish] types later, once its
+   call has resolved ([Env.deferred_block]). *)
+let defer_block env span finish =
+  let n = env.counters.next_block in
+  incr n;
+  let placeholder = { T.Block.binder = None; stats = []; span } in
+  env.pending_blocks := { Env.deferred_id = !n; placeholder; finish; typed = None } :: !(env.pending_blocks);
+  placeholder
+
+let typed_block env (b : T.Block.t) binder =
+  match List.find_opt (fun (p : Env.deferred_block) -> p.placeholder == b) !(env.pending_blocks) with
+  | None -> b
+  | Some { typed = Some t; _ } -> t
+  | Some p ->
+      let t = p.finish binder in
+      p.typed <- Some t;
+      t
+
+(* The block arguments of a resolved call, typed with the selected callee's
+   type arguments. *)
+let finish_blocks env (o : outcome) =
+  let binder (p : S.param) =
+    match Ty.strip_mode (Ty.subst o.subst p.ty) with Ty.Concept (Ty.Block t) -> t | _ -> Ty.Error
+  in
+  let converted =
+    if List.length o.converted <> List.length o.sig_.params then o.converted
+    else
+      List.map2
+        (fun (p : S.param) a ->
+          match a with Some (T.Arg.Block b) -> Some (T.Arg.Block (typed_block env b (binder p))) | a -> a)
+        o.sig_.params o.converted
+  in
+  { o with converted }
+
+(* The position to [flush_blocks] back to once a call has been checked. *)
+let mark_blocks env = !(env.counters.next_block) + 1
+
+(* The block arguments deferred since [mark]. One a call never resolved for
+   is typed with its binder at the error type, so the mistakes written in it
+   are still reported, once each (D4). *)
+let flush_blocks env mark =
+  let mine, rest =
+    List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(env.pending_blocks)
+  in
+  env.pending_blocks := rest;
+  List.iter
+    (fun (p : Env.deferred_block) -> if Option.is_none p.typed then ignore (p.finish Ty.Error))
+    (List.rev mine)
+
 (* An operator call stops before the implicit phase: its operands are passed
    as written (operators.md §2.7). *)
 let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option list option) =
@@ -294,7 +343,7 @@ let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option li
     | phase :: rest -> (
         match attempt phase with
         | [] -> phases rest
-        | [ one ] -> Resolved one
+        | [ one ] -> Resolved (finish_blocks env one)
         | several -> Ambiguous (List.map (fun o -> o.sig_) several))
   in
   phases (if coerce then [ Direct; Generic; Implicit ] else [ Direct; Generic ])

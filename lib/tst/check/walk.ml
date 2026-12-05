@@ -14,8 +14,8 @@ type env = (Names.t, Types.t, Verbs.t, instances) Env.t
 let expr_ref : (env -> ?flow:bool -> ctx -> N.Expr.t -> T.Expr.t) ref =
   ref (fun _ ?flow:_ _ _ -> failwith "Walk.expr called before Check installed it")
 
-let block_in_ref : (env -> ctx -> N.Block.t -> T.Block.t) ref =
-  ref (fun _ _ _ -> failwith "Walk.block_in called before Check installed it")
+let block_in_ref : (env -> ?binder:Ty.t -> ctx -> N.Block.t -> T.Block.t) ref =
+  ref (fun _ ?binder:_ _ _ -> failwith "Walk.block_in called before Check installed it")
 
 let expr env ?flow ctx e = !expr_ref env ?flow ctx e
-let block_in env ctx b = !block_in_ref env ctx b
+let block_in env ?binder ctx b = !block_in_ref env ?binder ctx b

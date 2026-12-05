@@ -26,6 +26,9 @@ type introductions = {
   (* Every identifier the verb writes where a number goes, as in the `n` of
      `Array<T, n>`, in its signature or its body. *)
   numbers : string list;
+  (* The file the verb is declared in, whose package members and imported
+     names no introduction may reuse (lexical.md §4.5). *)
+  file : Env.file;
 }
 
 let introduce env intro ~at span name kind =
@@ -39,6 +42,8 @@ let introduce env intro ~at span name kind =
           (Printf.sprintf "%s is introduced as both a type and a number" (quote name));
       p
   | None ->
+      Env.report_shadowing env intro.file ~what:"a type or number parameter"
+        ~types:(kind = Ty.Type_kind) { N.Name.text = name; span = at };
       let p = Env.fresh_param env ~name ~kind in
       Uses.param env.uses ~declaration:true at p;
       intro.found <- intro.found @ [ (name, p) ];
@@ -168,7 +173,9 @@ let param env sc intro (p : N.Param.t) : S.param =
 
 let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
 
-let check_params_unique env (params : N.Param.t list) =
+(* A verb's parameters name distinct identifiers, and none reuses a package
+   member or an imported name of the verb's file (lexical.md §4.5). *)
+let check_params_unique env intro (params : N.Param.t list) =
   let seen = Hashtbl.create 4 in
   List.iter
     (fun (p : N.Param.t) ->
@@ -176,7 +183,13 @@ let check_params_unique env (params : N.Param.t list) =
       if Hashtbl.mem seen name then
         error env p.N.Param.name.N.Name.span
           (Printf.sprintf "the parameter %s is declared twice" (quote name))
-      else Hashtbl.add seen name ())
+      else begin
+        Hashtbl.add seen name ();
+        (* An explicit `T Type` or `n @concepts$Int` parameter is reported
+           where it is introduced. *)
+        if not (List.mem_assoc name intro.found) then
+          Env.report_shadowing env intro.file ~what:"a parameter" p.N.Param.name
+      end)
     params
 
 let type_key (t : Ty.t) =
@@ -405,7 +418,7 @@ let promote env tables =
   env.diagnostics := saved
 
 let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
-  let intro = { found = []; explicit = []; numbers = numbers_of tables d v } in
+  let intro = { found = []; explicit = []; numbers = numbers_of tables d v; file = d.file } in
   let make ?(is_mut = false) ?(abort = None) ~kind ~name params ret_ty =
     Some
       {
@@ -424,7 +437,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   | N.Verb_decl.Func { name; params; ret_type; _ } ->
       List.iter (scan_param env intro) params;
       scan_ret env intro ret_type;
-      check_params_unique env params;
+      check_params_unique env intro params;
       let sc = signature_scope d intro in
       let r, abort = ret env sc ret_type in
       make ~abort ~kind:S.Function ~name:name.N.Name.text (List.map (param env sc intro) params) r
@@ -443,7 +456,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       scan_type env intro this_type;
       List.iter (scan_param env intro) params;
       scan_ret env intro ret_type;
-      check_params_unique env params;
+      check_params_unique env intro params;
       let sc = signature_scope d intro in
       let this_ = { S.name = "this"; ty = Type_decls.resolve env sc this_type; binds = None; has_default = false } in
       let r, abort = ret env sc ret_type in
@@ -453,7 +466,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   | N.Verb_decl.Op { op; params; ret_type; _ } ->
       List.iter (scan_param env intro) params;
       scan_ret env intro ret_type;
-      check_params_unique env params;
+      check_params_unique env intro params;
       let token = Intrinsics.operator_token op.N.Operator.node in
       if List.length params <> 2 then begin
         error env d.span
@@ -483,7 +496,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       (match params.N.Constructor_params.node with
       | N.Constructor_params.Positional ps ->
           List.iter (scan_param env intro) ps;
-          check_params_unique env ps
+          check_params_unique env intro ps
       | N.Constructor_params.Fields fs ->
           List.iter (fun (f : N.Constructor_field.t) -> scan_param_type env intro f.N.Constructor_field.type_) fs);
       let sc = signature_scope d intro in
@@ -518,7 +531,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   | N.Verb_decl.Subscript { this_type; params; _ } ->
       scan_type env intro this_type;
       List.iter (scan_param env intro) params;
-      check_params_unique env params;
+      check_params_unique env intro params;
       let sc = signature_scope d intro in
       let this_ = { S.name = "this"; ty = Type_decls.resolve env sc this_type; binds = None; has_default = false } in
       (* A subscript's result is "inferred from the projected place"

@@ -334,6 +334,7 @@ and match_expr d (x : Match_expr.t) =
 
 and block d (x : Block.t) =
   line d "block" x.Block.span;
+  opt (deeper d) (fun d b -> name d "binder" b) x.Block.binder;
   each (deeper d) stat x.Block.stats
 
 and stat d (x : Stat.t) =

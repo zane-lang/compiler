@@ -69,7 +69,7 @@ String joined(values @concepts$Map<String, I64>) {
 }
 
 /// The beans in each owner, the first times 10 plus the last.
-I64 beans(values @concepts$Map<I64, Jar>) {
+I64 allBeans(values @concepts$Map<I64, Jar>) {
 	owners ListRef<Jar> = @primitives$ListRef.values(values);
 	return @operators$add(@operators$multiply(owners[I64(1)].beans, I64(10)), owners[owners:size()].beans);
 }
@@ -88,7 +88,7 @@ Unit main() {
 	later I64 = spawn summed({ I64(3), I64(4); });
 	check(same(later, I64(3042)));
 	spare ^Jar = Jar(I64(7));
-	check(same(beans({ I64(1), Jar(I64(4)); I64(2), spare; }), I64(47)));
+	check(same(allBeans({ I64(1), Jar(I64(4)); I64(2), spare; }), I64(47)));
 	// Read straight from the literal, the unread half still runs.
 	direct List<I64> = @primitives$List.keys({ tick(String("k3"), I64(5)), tick(String("v3"), I64(6)); });
 	values List<I64> = @primitives$List.values({ tick(String("k4"), I64(7)), tick(String("v4"), I64(8)); });

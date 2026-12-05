@@ -22,7 +22,7 @@ type Meter = #struct {
 	steps I64;
 }
 
-Meter(gauge ^Gauge) => init{ gauge; steps = I64(0); }
+Meter(made ^Gauge) => init{ gauge = made; steps = I64(0); }
 
 make ^Meter() {
 	return Meter(gauge());
