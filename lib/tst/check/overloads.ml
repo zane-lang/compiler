@@ -496,7 +496,8 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
                   let other = if Ty.is_bare_literal t then u else t in
                   Printf.sprintf
                     ": wrap the literal in the type the other argument fixes, as `%s(...)`, or \
-                     declare the later occurrence bare (`y %s`) so its argument converts"
+                     declare the parameter the literal is passed to with a bare `%s`, so the \
+                     literal converts"
                     (ctor_name other) q.Ty.name
               | _ -> ""
             in

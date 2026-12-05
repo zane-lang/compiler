@@ -92,6 +92,11 @@ let rec concept_in (t : Ty.t) =
   | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
       List.find_map (function Ty.Type t -> concept_in t | Ty.Number _ -> None) args
   | Ty.Reference t | Ty.Roaming t -> concept_in t
+  (* A function value is storage, and so is what it returns. *)
+  | Ty.Verb v -> (
+      match concept_in v.Ty.ret with
+      | Some c -> Some c
+      | None -> Option.bind v.Ty.abort concept_in)
   | _ -> None
 
 let mentions_concept t = Option.is_some (concept_in t)

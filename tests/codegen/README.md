@@ -392,7 +392,10 @@ makes of them.
   at a bare occurrence converts to the type a marked one fixes; a literal
   selects a generic overload over a concrete one; and map literals' keys
   and values convert in place, passed on by a concept parameter or a
-  generic one, interpolated and spawned.
+  generic one, interpolated and spawned; a map value that is an array of
+  stored elements runs each element once though nothing reads it, and a
+  spawned call takes such an element as a parameter; and the keys of a map
+  whose values are literals are read without storing the values.
 - `listAppend` copies a range of a list onto the end of another
   (`appendRange`) and of itself (`appendOwn`), doubling a list past its
   first block's room so a list's own range is read after the block grows;

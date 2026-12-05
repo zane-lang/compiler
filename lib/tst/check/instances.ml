@@ -123,19 +123,25 @@ let check_result env ?(args = []) (s : S.t) subst at =
   if s.generics = [] then true
   else
   let slots =
-    (Printf.sprintf "the result of %s" (quote s.name), Ty.subst subst s.ret)
-    :: Option.fold ~none:[] ~some:(fun a -> [ (Printf.sprintf "the abort type of %s" (quote s.name), Ty.subst subst a) ]) s.abort
+    (Printf.sprintf "the result of %s" (quote s.name), s.ret)
+    :: Option.fold ~none:[] ~some:(fun a -> [ (Printf.sprintf "the abort type of %s" (quote s.name), a) ]) s.abort
   in
-  match List.find_map (fun (slot, t) -> Option.map (fun c -> (slot, t, c)) (Type_decls.concept_in t)) slots with
+  let failing (slot, raw) =
+    let t = Ty.subst subst raw in
+    Option.map (fun c -> (slot, raw, t, c)) (Type_decls.concept_in t)
+  in
+  match List.find_map failing slots with
   | None -> true
-  | Some (slot, t, c) ->
+  | Some (slot, raw, t, c) ->
       let held =
-        if Ty.equal t c then Printf.sprintf "%s is the concept type %s" slot (quote (Ty.to_string c))
-        else Printf.sprintf "%s is %s, which holds the concept type %s" slot (quote (Ty.to_string t)) (quote (Ty.to_string c))
+        if Ty.equal t c then Printf.sprintf "%s is the concept type %s, which" slot (quote (Ty.to_string c))
+        else
+          Printf.sprintf "%s is %s, which holds the concept type %s, and a concept type" slot
+            (quote (Ty.to_string t)) (quote (Ty.to_string c))
       in
-      let origin = concept_origin ~within:(s.ret :: Option.to_list s.abort) s subst args in
+      let origin = concept_origin ~within:[ raw ] s subst args in
       error env (Option.value ~default:at origin)
-        (Printf.sprintf "%s, and a concept type is never storage (%s)" held (describe_link s subst));
+        (Printf.sprintf "%s is never storage (%s)" held (describe_link s subst));
       false
 
 (* generics.md §3.6: an instance that puts a reference type where a value

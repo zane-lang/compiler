@@ -69,6 +69,20 @@ Unit lookup(values @concepts$Map<Word, Num>) {
 	return sayInt(vals[Int(2)].value);
 }
 Unit forward(values @concepts$Map<@concepts$String, @concepts$Int>) => lookup(values);
+
+/// A map value that is an array literal of stored elements runs each
+/// element once, where the map is written, though nothing reads it, and a
+/// spawned call takes such an element as a parameter. The keys of a map
+/// whose values are literals are read without storing the values.
+Int counted() {
+	say(String.escaped("counted\n"));
+	return Int(1);
+}
+Unit unread(entries @concepts$Map<Int, @concepts$Array<Int, 2>>) => Unit();
+Unit firstKey(entries @concepts$Map<Int, @concepts$Int>) {
+	keys @primitives$List<Int> = @primitives$List.keys(entries);
+	return sayInt(keys[Int(1)]);
+}
 Unit generic(values @concepts$Map<K Type, V Type>) => lookup(values);
 Unit onlyValues(values @concepts$Map<Word, @concepts$Int>) => lookup(values);
 
@@ -92,6 +106,10 @@ Unit main() {
 	who String("x");
 	forward({ "g\n", 7; "h \%who\n", 8; });
 	onlyValues({ Word("i\n"), 9; Word("j\n"), 10; });
+	unread({ Int(1), [counted(), Int(2)]; });
+	firstKey({ Int(13), 2; });
 	spawned Unit = spawn forward({ "k\n", 11; "l\n", 12; });
+	element Int(3);
+	spawnedUnread Unit = spawn unread({ Int(1), [element, Int(2)]; });
 	return Unit();
 }

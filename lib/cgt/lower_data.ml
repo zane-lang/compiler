@@ -115,10 +115,13 @@ let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
         | Tty.Concept (Tty.Map_lit (k, v)) -> (k, v)
         | _ -> Diagnostic.bug ~span "lowering expected a map literal's type here"
       in
-      (* An entry held in a slot already has run; any other runs here. *)
+      (* An entry held in a slot already has run; any other runs here. An
+         entry that is a literal itself is no storage: only what it holds
+         runs, an interpolated value or a stored element. *)
       let run t (e : T.Expr.t) =
-        match e.T.Expr.node with
-        | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> []
+        match (t, e.T.Expr.node) with
+        | _, T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> []
+        | Tty.Concept _, _ -> fst (Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) (literal_of ctx e))
         | _ ->
             let id = fresh st in
             [ bind st ctx.scope span t id (w.moved st ctx span t e) ]

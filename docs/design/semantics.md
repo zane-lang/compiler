@@ -630,8 +630,9 @@ flows down.** The spec supports this directly:
   the `1` to `Int` (`functions.md` §5). When no candidate accepts a call
   because two marked occurrences fixed different types, the error names the
   parameter and both types, and, when one is a bare integer, float or
-  string literal's, adds a hint to wrap the literal in the other or to
-  write the later occurrence bare. Every form of call that finds no
+  string literal's, adds a hint to wrap the literal in the other type or
+  to make the occurrence the literal is passed at bare, so the literal
+  converts. Every form of call that finds no
   candidate reports such a conflict the same way, since
   `Overloads.report_resolution` tests the arguments as the call placed
   them.
