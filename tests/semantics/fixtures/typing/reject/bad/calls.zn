@@ -67,7 +67,7 @@ type Raft = struct { logs Int; }
 Raft(logs Int) => init{ logs; }
 Unit ferry(boats @concepts$Array<T Type, 2>, witness T) => Unit();
 /// A literal at the marked occurrence fixes `T`, and the witness at the bare
-/// one has no conversion to it.
+/// occurrence has no conversion to it.
 Unit tether(value T Type, witness T) => Unit();
 /// A `Type` argument for another parameter leaves `T` to the literal, so
 /// `hull([1, 2], Int)` is accepted with `T` as `@concepts$Int`.

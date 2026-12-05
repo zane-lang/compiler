@@ -22,7 +22,7 @@ type scope = {
   (* What a marked introduction (`x T Type`, `Array<T Type, n>`) resolves
      to, when it differs from a bare reference: a verb's value parameters
      are resolved with each bare type parameter standing for a twin, so the
-     signature can tell the two occurrences apart (generics.md §5.2). *)
+     signature marks which occurrences are bare (generics.md §5.2). *)
   marked : (string * Ty.arg) list option;
   (* In a verb's body, the generic parameters its signature declares, by
      identifier: what a written parameter names however it is bound, for the

@@ -178,11 +178,10 @@ let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
       error env (Option.value ~default:at origin) (Type_decls.describe_wrong_kind f);
       false
 
-(* Whether the instance is well-formed. A call that builds storage out of a
-   concept was already reported, and its instance would only report the
-   same error again. A body checked without
-   requests, as a generic verb that nothing instantiates is, asks for no
-   instances. *)
+(* [request] returns false for an ill-formed instance. A call that builds
+   storage out of a concept was already reported, and its instance would
+   only report the same error again. A body checked without requests, as a
+   generic verb that nothing instantiates is, asks for no instances. *)
 let request env ?(args = []) (s : S.t) subst at =
   match (s.owner, env.instances.requests) with
   | _ when not (check_result env ~args s subst at) -> false

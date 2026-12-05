@@ -4,7 +4,7 @@
 /// a nested one and a map literal alike, and each converts where it meets
 /// a fixed type. An argument at a bare occurrence converts to the type a
 /// marked one fixes, and with a concrete and a generic overload both
-/// declared, a literal selects the generic one. A map literal's keys and
+/// declared, a literal selects the generic overload. A map literal's keys and
 /// values convert where the parameter fixes their types (types.md §4.2), in
 /// place, passed on, interpolated and spawned. Each line printed is the
 /// value the call reads.
@@ -48,7 +48,8 @@ Unit relayWords(x T Type) => words(x);
 /// A bare occurrence converts to the type the marked one fixes.
 Num later(x T Type, y T) => y;
 
-/// A literal selects the generic overload, a `Num` the concrete one.
+/// A literal selects the generic overload, and a `Num` selects the concrete
+/// overload.
 Unit print(x T Type) => say(String.escaped("generic\n"));
 Unit print(x Num) => say(String.escaped("concrete\n"));
 

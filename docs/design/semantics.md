@@ -206,7 +206,8 @@ checks the generic verbs nothing instantiates, which need none.
    §3.2, §4.4). Each parameter also keeps its type as inference reads it
    (`Signature.param.pattern`): every type parameter written bare there is
    resolved to a twin parameter, which the pattern turns into a wildcard
-   (`Ty.wildcard`), so overload resolution can tell `x T Type` from `y T`
+   (`Ty.wildcard`), so the pattern marks which occurrences are `x T Type`
+   and which are `y T`
    ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §5.2). An intrinsic marks a
    type parameter at its explicit `T Type` parameter, or else at the first
    parameter that writes it. Check here:
@@ -622,7 +623,7 @@ flows down.** The spec supports this directly:
   matches is passed as written, and one that does not converts in the
   implicit phase, unless its parameter marks a type parameter. So with
   `print(x T Type)` and `print(x Int)` both declared, `print(1)` selects the
-  generic one in the generic phase, before the implicit phase could convert
+  generic `print` in the generic phase, before the implicit phase could convert
   the `1` to `Int` (`functions.md` §5). When no candidate accepts a call
   because two marked occurrences fixed different types, the error names the
   parameter and both types, and, when one is a literal's, adds a hint to

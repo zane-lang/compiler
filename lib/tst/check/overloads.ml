@@ -447,8 +447,8 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
       let hint =
         match marked_conflict cands slots_for with
         | Some (q, t, u) ->
-            (* The type to wrap a literal in is the one the other argument
-               fixes, named as a constructor call writes it. *)
+            (* A literal is wrapped in the type the other argument fixes,
+               named as a constructor call writes it. *)
             let ctor_name = function
               | Ty.Named (tid, _) -> tid.Ty.name
               | Ty.Intrinsic { namespace; name; _ } -> "@" ^ namespace ^ "$" ^ name
