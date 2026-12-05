@@ -176,23 +176,8 @@ let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
   match found with
   | None -> true
   | Some ({ Type_decls.bad; _ } as f) ->
-      let reads (p : S.param) =
-        List.exists
-          (fun (q : Ty.param) ->
-            match List.assoc_opt q.id subst with
-            | Some (Ty.Type x) ->
-                Ty.equal (Ty.strip_mode x) (Ty.strip_mode bad)
-                && (p.S.binds = Some q || List.exists (fun r -> r.Ty.id = q.id) (Ty.free_params p.S.ty))
-            | _ -> false)
-          s.generics
-      in
       let origin =
-        List.find_map
-          (fun ((p : S.param), a) ->
-            match a with
-            | Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span
-            | _ -> None)
-          (List.combine s.params (if List.length args = List.length s.params then args else List.map (fun _ -> None) s.params))
+        origin_of s args (reads_bad s subst (fun x -> Ty.equal (Ty.strip_mode x) (Ty.strip_mode bad)))
       in
       error env (Option.value ~default:at origin) (Type_decls.describe_wrong_kind f);
       false

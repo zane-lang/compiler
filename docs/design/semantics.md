@@ -615,9 +615,11 @@ flows down.** The spec supports this directly:
   (`Overloads.try_candidate`, [`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §5.2). First every argument at a
   marked occurrence fixes the parameter it marks: `Ty.unify` matches the
   argument against the parameter's pattern, where each bare occurrence is a
-  wildcard. A bare literal there fixes the parameter to its concept type,
-  so `T echo(value T Type)` called as `echo([1, 2])` fixes `T` to
-  `@concepts$Array<@concepts$Int, 2>` (§5.4). Only an array literal of
+  wildcard. A literal there fixes the parameter to its concept type: a
+  bare literal such as `1` to `@concepts$Int`, and an array literal of
+  bare literals to its own concept type, so `T echo(value T Type)` called
+  as `echo([1, 2])` fixes `T` to `@concepts$Array<@concepts$Int, 2>`
+  (§5.4). Only an array literal of
   owners and references, which only `&T` elements take, fixes nothing
   (`Ty.fixes_no_type`). An argument at a marked occurrence is never
   converted, so a mismatch there, such as two marked occurrences fixing

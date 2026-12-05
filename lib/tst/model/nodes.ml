@@ -143,7 +143,8 @@ module rec Expr : sig
        literal. Its [ty] is [value]'s with those entries converted, so a
        map literal whose keys and values both convert is two of these. A
        literal written in place has each entry wrapped in a [Coerce]
-       instead. *)
+       instead, except an entry that is itself a literal passed on by a
+       concept parameter, which gets a [Coerce_elements] of its own. *)
     | Coerce_elements of { ctor : Verb_ref.t; path : Part.t list; value : t }
     | Lambda of Lambda.t
     (* A foreign variable's value (ffi.md §5.1): a handle to the C global
