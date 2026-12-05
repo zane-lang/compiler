@@ -15,8 +15,11 @@ storage of their own:
 A concept is a type for checking only. A literal reaches a storage type
 through an implicit constructor, which the TST writes down as a node of its
 own ([`semantics.md`](semantics.md) D9), and a block never becomes a value at
-all: the verb that takes it is expanded at its call site ([`lowering.md`](lowering.md) L11). So no concept
-reaches the CGT.
+all: the verb that takes it is expanded at its call site ([`lowering.md`](lowering.md) L11). A concept
+type may fill a type parameter, but an instance that stores it is
+rejected ([`semantics.md`](semantics.md) §5), so such an instance only
+passes the literal on, as a concept parameter does. So no concept reaches
+the CGT.
 
 ## Primitives: what the machine stores
 

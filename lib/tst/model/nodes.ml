@@ -27,6 +27,13 @@ module Verb_ref = struct
 end
 
 (* D7: an identifier read as a value. *)
+(* Which entries of a literal a [Coerce_elements] converts. *)
+module Part = struct
+  type t = Elements | Keys | Values
+
+  let to_string = function Elements -> "elements" | Keys -> "keys" | Values -> "values"
+end
+
 module Name_ref = struct
   type t =
     | Local of Local.t
@@ -124,12 +131,15 @@ module rec Expr : sig
     (* D9: an implicit constructor the compiler inserted at a coercion site,
        around the argument it converted and with that argument's span. *)
     | Coerce of { ctor : Verb_ref.t; value : t }
-    (* An array literal passed on by a concept parameter, with each of its
-       elements converted by [ctor], the implicit constructor a coercion
-       site inserted because the destination fixes the element type. Its
-       [ty] is the destination's `@concepts$Array`. A literal written in
-       place has each element wrapped in a [Coerce] instead. *)
-    | Coerce_elements of { ctor : Verb_ref.t; value : t }
+    (* An array or map literal passed on by a concept parameter, with each
+       of its [part] -- an array literal's elements, or a map literal's keys
+       or values -- converted by [ctor], the implicit constructor a coercion
+       site inserted because the destination fixes that part's type
+       (types.md §4.2). Its [ty] is [value]'s with that part converted, so
+       a map literal whose keys and values both convert is two of these. A
+       literal written in place has each entry wrapped in a [Coerce]
+       instead. *)
+    | Coerce_elements of { ctor : Verb_ref.t; part : Part.t; value : t }
     | Lambda of Lambda.t
     (* A foreign variable's value (ffi.md §5.1): a handle to the C global
        [symbol] of [package], the package that declares the capability's

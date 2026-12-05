@@ -420,11 +420,16 @@ and captured w st ctx span ~into (lit : T.Expr.t) =
         match lit.T.Expr.ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error)
       in
       let hold t (e : T.Expr.t) =
-        match e.T.Expr.node with
-        | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name ->
+        match (t, e.T.Expr.node) with
+        (* A key or value that is a literal itself, such as `"a"` in a
+           `@concepts$Map<@concepts$String, V>`, has no storage: it is
+           captured as a lone literal is, and converts where the map meets
+           a fixed key or value type (types.md §4.2). *)
+        | Tty.Concept _, _ -> captured w st ctx span ~into (literal_of ctx e)
+        | _, T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name ->
             Hashtbl.replace into l.T.Local.id (lookup ctx span l);
             ([], e)
-        | _ ->
+        | _, _ ->
             let id = fresh st in
             let l = { T.Local.id = -id; name = entry_name; ty = t; span = e.T.Expr.span } in
             let b = slot st t id in

@@ -353,8 +353,9 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
       let v = expr env w value in
       let res = one w ctor v in
       store env e.T.Expr.ty res
-  (* The constructor converts each element, as an array literal holds it. *)
-  | T.Expr.Coerce_elements { ctor; value } ->
+  (* The constructor converts each element, key or value, as the literal
+     holds it. *)
+  | T.Expr.Coerce_elements { ctor; value; _ } ->
       let v = expr env w value in
       let res = one w ctor (navigate v [ Elem ]) in
       store env e.T.Expr.ty (under [ Elem ] res)

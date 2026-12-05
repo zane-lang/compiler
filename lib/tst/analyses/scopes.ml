@@ -201,7 +201,7 @@ and names env w (e : T.Expr.t) =
         passed env w (References.param_types env ~subject:true impl) (List.map (fun a -> T.Arg.Value a) args)
     | T.Expr.Flip { impl; value; _ }
     | T.Expr.Coerce { ctor = impl; value }
-    | T.Expr.Coerce_elements { ctor = impl; value } ->
+    | T.Expr.Coerce_elements { ctor = impl; value; _ } ->
         passed env w (References.param_types env impl) [ T.Arg.Value value ]
     | _ -> Names.empty)
     (* A match's arms, and a handler's `resolve`, were walked before the
@@ -309,7 +309,7 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Case { payload = inner; _ } | T.Expr.Field { target = inner; _ }
   | T.Expr.Map_read { target = inner; _ } | T.Expr.Spawn inner | T.Expr.Comptime inner ->
       expr env w inner
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value } ->
+  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value; _ } ->
       expr env w value;
       rest env w ctor [ T.Arg.Value value ]
   | T.Expr.Case_read { target; handler; _ } ->

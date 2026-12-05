@@ -154,7 +154,42 @@ let signature_scope (d : decl) intro =
     ~params:(List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.found)
     d.file
 
-let param env sc intro (p : N.Param.t) : S.param =
+(* The scope a value parameter's type is resolved in, with each type
+   parameter's bare references standing for a twin: [ty] puts the
+   parameter back, and [pattern] makes each twin a wildcard, so the
+   signature records which occurrences are marked (generics.md §5.2). *)
+type twins = { scope : Type_decls.scope; pairs : (Ty.param * Ty.param) list }
+
+let twins env (d : decl) intro =
+  let pairs =
+    List.filter_map
+      (fun (name, (p : Ty.param)) ->
+        if p.Ty.kind = Ty.Type_kind then Some (p, Env.fresh_param env ~name ~kind:Ty.Type_kind) else None)
+      intro.found
+  in
+  let bare (name, (p : Ty.param)) =
+    match List.find_opt (fun ((q : Ty.param), _) -> q.Ty.id = p.Ty.id) pairs with
+    | Some (_, twin) -> (name, Ty.Type (Ty.Param twin))
+    | None -> (name, Type_decls.param_arg p)
+  in
+  let marked = List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.found in
+  let scope =
+    Type_decls.scope ~signature:true ~params:(List.map bare intro.found) ~marked ~generics:intro.found d.file
+  in
+  { scope; pairs }
+
+let value_param tw ~name ?(has_default = false) resolve : S.param =
+  let t = resolve tw.scope in
+  let back = List.map (fun ((p : Ty.param), (twin : Ty.param)) -> (twin.Ty.id, Ty.Type (Ty.Param p))) tw.pairs in
+  {
+    S.name;
+    ty = Ty.subst back t;
+    pattern = Ty.wildcard (List.map snd tw.pairs) t;
+    binds = None;
+    has_default;
+  }
+
+let param env tw intro (p : N.Param.t) : S.param =
   let name = p.N.Param.name.N.Name.text in
   match List.assoc_opt name intro.explicit with
   | Some binds ->
@@ -163,8 +198,8 @@ let param env sc intro (p : N.Param.t) : S.param =
         | Ty.Type_kind -> Ty.Concept Ty.Type_value
         | Ty.Number_kind -> Ty.Concept Ty.Integer_lit
       in
-      { S.name; ty; binds = Some binds; has_default = false }
-  | None -> { S.name; ty = Type_decls.param_type env sc p.N.Param.type_; binds = None; has_default = false }
+      S.param ~binds name ty
+  | None -> value_param tw ~name (fun sc -> Type_decls.param_type env sc p.N.Param.type_)
 
 let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
 
@@ -427,7 +462,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       check_params_unique env params;
       let sc = signature_scope d intro in
       let r, abort = ret env sc ret_type in
-      make ~abort ~kind:S.Function ~name:name.N.Name.text (List.map (param env sc intro) params) r
+      make ~abort ~kind:S.Function ~name:name.N.Name.text (List.map (param env (twins env d intro) intro) params) r
   | N.Verb_decl.Meth { name; this_type; this_introduces; params; ret_type; is_mut; _ } ->
       (* `this S Type` introduces `S` as the subject's whole type
          (generics.md §3.7): a bare identifier, introduced before every other
@@ -445,10 +480,10 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       scan_ret env intro ret_type;
       check_params_unique env params;
       let sc = signature_scope d intro in
-      let this_ = { S.name = "this"; ty = Type_decls.resolve env sc this_type; binds = None; has_default = false } in
+      let this_ = value_param (twins env d intro) ~name:"this" (fun sc -> Type_decls.resolve env sc this_type) in
       let r, abort = ret env sc ret_type in
       make ~is_mut ~abort ~kind:S.Method ~name:name.N.Name.text
-        (this_ :: List.map (param env sc intro) params)
+        (this_ :: List.map (param env (twins env d intro) intro) params)
         r
   | N.Verb_decl.Op { op; params; ret_type; _ } ->
       List.iter (scan_param env intro) params;
@@ -464,7 +499,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       else
         let sc = signature_scope d intro in
         let r, abort = ret env sc ret_type in
-        make ~abort ~kind:S.Operator ~name:token (List.map (param env sc intro) params) r
+        make ~abort ~kind:S.Operator ~name:token (List.map (param env (twins env d intro) intro) params) r
   | N.Verb_decl.Flip { params; ret_type; _ } ->
       List.iter (scan_param env intro) params;
       scan_ret env intro ret_type;
@@ -477,7 +512,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       else
         let sc = signature_scope d intro in
         let r, abort = ret env sc ret_type in
-        make ~abort ~kind:S.Flip ~name:"~" (List.map (param env sc intro) params) r
+        make ~abort ~kind:S.Flip ~name:"~" (List.map (param env (twins env d intro) intro) params) r
   | N.Verb_decl.Constructor { type_; member; params; is_implicit; _ } -> (
       let fields = match params.N.Constructor_params.node with N.Constructor_params.Fields _ -> true | _ -> false in
       (match params.N.Constructor_params.node with
@@ -491,16 +526,13 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       let member = Option.map (fun (m : N.Name.t) -> m.N.Name.text) member in
       let ps =
         match params.N.Constructor_params.node with
-        | N.Constructor_params.Positional ps -> List.map (param env sc intro) ps
+        | N.Constructor_params.Positional ps -> List.map (param env (twins env d intro) intro) ps
         | N.Constructor_params.Fields fs ->
             List.map
               (fun (f : N.Constructor_field.t) ->
-                {
-                  S.name = f.N.Constructor_field.name.N.Name.text;
-                  ty = Type_decls.param_type env sc f.N.Constructor_field.type_;
-                  binds = None;
-                  has_default = Option.is_some f.N.Constructor_field.default;
-                })
+                value_param (twins env d intro) ~name:f.N.Constructor_field.name.N.Name.text
+                  ~has_default:(Option.is_some f.N.Constructor_field.default)
+                  (fun sc -> Type_decls.param_type env sc f.N.Constructor_field.type_))
               fs
       in
       match built with
@@ -519,12 +551,11 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       scan_type env intro this_type;
       List.iter (scan_param env intro) params;
       check_params_unique env params;
-      let sc = signature_scope d intro in
-      let this_ = { S.name = "this"; ty = Type_decls.resolve env sc this_type; binds = None; has_default = false } in
+      let this_ = value_param (twins env d intro) ~name:"this" (fun sc -> Type_decls.resolve env sc this_type) in
       (* A subscript's result is "inferred from the projected place"
          (functions.md §2.9), which pass 5 types; [Subscripts] fills the result
          in. *)
-      make ~kind:S.Subscript ~name:"[]" (this_ :: List.map (param env sc intro) params) Ty.Error
+      make ~kind:S.Subscript ~name:"[]" (this_ :: List.map (param env (twins env d intro) intro) params) Ty.Error
 
 (* ---------------------------------------------------------------------- *)
 (* Checks                                                                 *)
@@ -701,6 +732,45 @@ let check_modes env (d : decl) (s : S.t) =
         s.abort;
       Type_decls.check_function_types env d.span s.ret
 
+(* A concept type is never storage (syntax.md §2.8). A parameter's own
+   type may be one, and so may an entry type of a concept type it has, as
+   the element of `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
+   is; a concept type anywhere else in a parameter's type is an element of
+   a storage type. A result and an abort type are storage themselves. A
+   type parameter that a concept type fills is checked where an instance
+   is made (Instances.check_result). *)
+let check_concepts env (d : decl) (s : S.t) =
+  let rec stored_in_param (t : Ty.t) =
+    match Ty.strip_mode t with
+    | Ty.Concept (Ty.Array_lit (e, _) | Ty.Mixed_lit (e, _)) -> stored_in_param e
+    | Ty.Concept (Ty.Map_lit (k, v)) -> (
+        match stored_in_param k with Some c -> Some c | None -> stored_in_param v)
+    | Ty.Concept _ -> None
+    | t -> Option.map (fun c -> (t, c)) (Type_decls.concept_in t)
+  in
+  List.iter
+    (fun (p : S.param) ->
+      match stored_in_param p.S.ty with
+      | Some (t, c) ->
+          error env d.span
+            (Printf.sprintf
+               "the parameter %s holds %s inside %s, a storage type, and a concept type is never \
+                storage"
+               (quote p.S.name) (quote (Ty.to_string c)) (quote (Ty.to_string t)))
+      | None -> ())
+    s.params;
+  let stored what t =
+    if Type_decls.mentions_concept t then
+      error env d.span
+        (Printf.sprintf "%s, and a concept type is never storage, so it cannot be %s of %s"
+           (Type_decls.describe_concept t) what (quote s.name))
+  in
+  match s.kind with
+  | S.Subscript -> ()
+  | _ ->
+      stored "a result" s.ret;
+      Option.iter (stored "an abort type") s.abort
+
 (* Every member of the enum has exactly one entry. *)
 let check_enum_entries env (d : decl) (tid : Ty.type_id) members entries =
   let seen = Hashtbl.create 8 in
@@ -843,7 +913,8 @@ let run env (tables : verbs) =
       | _ -> ());
       check_implicit env d s;
       check_constructor_target env d s;
-      check_modes env d s)
+      check_modes env d s;
+      check_concepts env d s)
     built;
   (* `main` takes no parameters, may return any type, and declares no abort
      type or `@primitives$String`, which the program reports when `main`

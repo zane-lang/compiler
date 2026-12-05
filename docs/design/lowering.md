@@ -119,9 +119,11 @@ distinct type: a cycle back to the distinct type runs through a member of
 the underlying type, and that member is boxed. A concept literal (`Integer_lit`, `Text_lit`) is
 already gone, because the TST put an implicit constructor around every one
 ([`semantics.md`](semantics.md) D9). Where a concept parameter passes an
-array literal on to a parameter whose element type is fixed, the TST puts a
-`Coerce_elements` around the whole literal, and `Literals.literal_of` turns
-it into an implicit constructor around each element. Lowering turns
+array or map literal on to a parameter that fixes its element, key or value
+type, the TST puts a `Coerce_elements` around the whole literal for each
+part that converts, so a map literal whose keys and values both convert
+has two, and `Literals.literal_of` turns them into an implicit constructor
+around each element, key or value. Lowering turns
 `@primitives$I64(3)` into the constant `i64 3`.
 
 Which members are boxed is lowering's decision too, and only members on a

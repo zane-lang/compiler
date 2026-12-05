@@ -93,10 +93,31 @@ let find_value namespace name =
     (fun (ns, n, ty) -> if ns = namespace && n = name then Some ty else None)
     values
 
-let param ?binds name ty = { S.name; ty; binds; has_default = false }
+let param ?binds name ty = S.param ?binds name ty
+
+(* An intrinsic marks each type parameter where generics.md §8 writes it
+   marked: at its explicit `T Type` parameter when it has one, and
+   otherwise at the first parameter whose type mentions it, such as the
+   subject of `push(this @primitives$List<T Type>, value ^T)`. Every other
+   occurrence is bare, so its argument converts to the type fixed there. *)
+let mark_params (generics : Ty.param list) (params : S.param list) =
+  let has (q : Ty.param) = List.exists (fun (r : Ty.param) -> r.id = q.id) in
+  let explicit = List.filter_map (fun (p : S.param) -> p.S.binds) params in
+  let _, marked =
+    List.fold_left
+      (fun (seen, acc) (p : S.param) ->
+        let mentioned =
+          List.filter (fun (q : Ty.param) -> q.kind = Ty.Type_kind && has q generics) (Ty.free_params p.S.ty)
+        in
+        let bare = List.filter (fun q -> has q explicit || has q seen) mentioned in
+        (seen @ mentioned, acc @ [ { p with S.pattern = Ty.wildcard bare p.S.ty } ]))
+      ([], []) params
+  in
+  marked
 
 let verb ?(generics = []) ?(abort = None) ?(is_mut = false) ~namespace ~kind
     ~name ~spelling params ret =
+  let params = mark_params generics params in
   {
     S.owner = S.Intrinsic spelling;
     name;

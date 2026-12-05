@@ -53,8 +53,11 @@ let ty () =
     (Ty.unify ~open_:[ t ] [] (Ty.Param t) int = Some [ (t.Ty.id, Ty.Type int) ]);
   check "unify keeps a binding it already has"
     (Ty.unify ~open_:[ t ] [ (t.Ty.id, Ty.Type int) ] (Ty.Param t) float = None);
-  check "a bare literal drives no inference"
-    (Ty.unify ~open_:[ t ] [] (Ty.Param t) (Ty.Concept Ty.Integer_lit) = None);
+  check "a bare literal fixes a parameter to its concept type"
+    (Ty.unify ~open_:[ t ] [] (Ty.Param t) (Ty.Concept Ty.Integer_lit)
+    = Some [ (t.Ty.id, Ty.Type (Ty.Concept Ty.Integer_lit)) ]);
+  check "a wildcard fixes nothing"
+    (Ty.unify ~open_:[ t ] [] (Ty.wildcard [ t ] (Ty.Param t)) int = Some []);
   let fn is_mut = Ty.Verb { this_ = None; params = [ int ]; ret = int; abort = None; is_mut } in
   check "a `mut` function type holds a lambda that is not" (Ty.assignable ~dst:(fn true) ~src:(fn false));
   check "a plain function type does not hold a `mut` one" (not (Ty.assignable ~dst:(fn false) ~src:(fn true)))
@@ -70,8 +73,7 @@ let signature ?(kind = S.Function) ?(generics = []) name params ret =
     home = S.Package "app";
     kind;
     generics;
-    params =
-      List.map (fun (name, ty) -> { S.name; ty; binds = None; has_default = false }) params;
+    params = List.map (fun (name, ty) -> S.param name ty) params;
     ret;
     abort = None;
     is_mut = false;

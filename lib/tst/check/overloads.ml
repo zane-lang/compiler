@@ -144,36 +144,112 @@ let literal_length ~open_ subst pattern actual =
       match Ty.unify_number ~open_ subst n m with Some subst -> subst | None -> subst)
   | _ -> subst
 
-(* An array literal converted element by element (types.md §4.2): each
-   element of [e] is a coercion site whose destination is [dst]'s element
-   type. A literal written in place has each element wrapped in the
-   conversion; a concept parameter that passes a literal on is wrapped
-   whole, and lowering wraps the elements of the literal it names. [None]
-   when no single implicit constructor converts the elements, or the lengths
-   differ. *)
+(* The single implicit constructor that converts one part of a literal,
+   each element, key or value, from [src] to [dst]: [Some None] when the
+   part already has type [dst], or when more than one constructor converts
+   it, which is reported as a site error, and [None] when none does. *)
+let part_conversion env site_errors (a : actual) ~what ~src ~dst =
+  if Ty.equal src dst then Some None
+  else
+    match implicit_constructors env ~src ~dst with
+    | [ found ] -> Some (Some found)
+    | [] -> None
+    | several ->
+        site_errors :=
+          ( a.aspan,
+            Printf.sprintf "more than one implicit constructor converts each %s %s to %s: %s" what
+              (quote (Ty.to_string src))
+              (quote (Ty.to_string dst))
+              (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
+          :: !site_errors;
+        Some None
+
+(* A destination type a part of a literal converts to: one with no
+   parameter left and no passing mode. *)
+let fixed_part t = Ty.strip_mode t = t && Ty.free_params t = []
+
+(* An array or map literal converted entry by entry (types.md §4.2): each
+   element of an array literal, and each key and value of a map literal, is
+   a coercion site whose destination is the matching part of [dst]. A
+   literal written in place has each entry wrapped in the conversion; a
+   concept parameter that passes a literal on is wrapped whole, once per
+   part, and lowering wraps the entries of the literal it names. [None] when
+   a part has no single implicit constructor, or the lengths differ. *)
 let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
+  let ( let* ) = Option.bind in
+  let wrap part (value : T.Expr.t) ty = function
+    | None -> value
+    | Some (s, subst) -> mk (T.Expr.Coerce_elements { ctor = verb_ref s subst; part; value }) ty e.T.Expr.span
+  in
+  let apply conv i = match conv with Some found -> coerce_value i found | None -> i in
   match (a.aty, dst) with
-  | Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m))
-    when Ty.number_equal n m && Ty.strip_mode t = t && Ty.free_params t = [] -> (
-      match implicit_constructors env ~src:u ~dst:t with
-      | [ ((s, subst) as found) ] ->
-          let node =
-            match e.T.Expr.node with
-            | T.Expr.Array_lit items -> T.Expr.Array_lit (List.map (fun i -> coerce_value i found) items)
-            | _ -> T.Expr.Coerce_elements { ctor = verb_ref s subst; value = e }
-          in
-          Some (Some (T.Arg.Value (mk node dst e.T.Expr.span)))
-      | [] -> None
-      | several ->
-          site_errors :=
-            ( a.aspan,
-              Printf.sprintf "more than one implicit constructor converts each element %s to %s: %s"
-                (quote (Ty.to_string u))
-                (quote (Ty.to_string t))
-                (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
-            :: !site_errors;
-          Some (Some a.arg))
+  | Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m)) when Ty.number_equal n m && fixed_part t ->
+      let* conv = part_conversion env site_errors a ~what:"element" ~src:u ~dst:t in
+      let node =
+        match e.T.Expr.node with
+        | T.Expr.Array_lit items -> mk (T.Expr.Array_lit (List.map (apply conv) items)) dst e.T.Expr.span
+        | _ -> wrap T.Part.Elements e dst conv
+      in
+      Some (Some (T.Arg.Value node))
+  | Ty.Concept (Ty.Map_lit (uk, uv)), Ty.Concept (Ty.Map_lit (tk, tv)) when fixed_part tk && fixed_part tv ->
+      let* key = part_conversion env site_errors a ~what:"key" ~src:uk ~dst:tk in
+      let* value = part_conversion env site_errors a ~what:"value" ~src:uv ~dst:tv in
+      let node =
+        match e.T.Expr.node with
+        | T.Expr.Map_lit entries ->
+            mk (T.Expr.Map_lit (List.map (fun (k, v) -> (apply key k, apply value v)) entries)) dst e.T.Expr.span
+        | _ ->
+            let keyed = wrap T.Part.Keys e (Ty.Concept (Ty.Map_lit (tk, uv))) key in
+            wrap T.Part.Values keyed dst value
+      in
+      Some (Some (T.Arg.Value node))
   | _ -> None
+
+(* [t], a parameter's type or its pattern, as an argument is held
+   against it. A `^T` whose `T` an earlier argument filled with an `&`
+   type is that `&` type ([Ty.subst]), so it takes the owner a reference
+   is minted from, or the reference itself. *)
+let held_pattern subst t =
+  match (t, Ty.subst subst t) with
+  | Ty.Roaming _, (Ty.Reference _ as r) -> Ty.strip_mode r
+  | _ -> Ty.strip_mode t
+
+(* First every argument at a marked occurrence fixes the parameter it
+   marks, and an explicit `T Type` or `n @concepts$Int` argument the
+   parameter it binds (generics.md §5.2, §5.3). [p.pattern] holds a
+   wildcard at each bare occurrence, so an argument there fixes nothing;
+   an argument at a marked occurrence is never converted (types.md
+   §4.2), so a mismatch there drops the candidate. A number parameter
+   is read off any argument whose type writes it. *)
+let fix ~open_ subst ((p : S.param), slot) =
+  match (slot, subst) with
+  | _, None | None, _ -> subst
+  | Some a, Some subst -> (
+      match p.binds with
+      | Some q -> bind_explicit q a subst
+      | None -> (
+          let pattern = held_pattern subst p.pattern in
+          match Ty.unify ~open_ subst pattern (Ty.held_as ~dst:p.ty ~src:a.aty) with
+          | Some subst -> Some subst
+          | None -> if S.marks p then None else Some (literal_length ~open_ subst pattern a.aty)))
+
+(* Then every argument is held against its parameter's type with the
+   fixed parameters applied: one that matches is passed as written, and
+   one that does not converts in the implicit phase, unless its
+   parameter marks a type parameter. An implicit constructor never
+   discovers a destination (functions.md §5). *)
+let exact ~open_ subst ((p : S.param), slot) =
+  match (slot, subst) with
+  | _, None -> (None, None)
+  | None, Some subst -> if p.has_default then (Some subst, Some `Default) else (None, None)
+  | Some _, Some subst when p.binds <> None -> (Some subst, Some `Exact)
+  | Some a, Some subst -> (
+      let pattern = held_pattern subst p.ty in
+      match Ty.unify ~open_ subst pattern (Ty.held_as ~dst:p.ty ~src:a.aty) with
+      | Some subst -> (Some subst, Some `Exact)
+      | None ->
+          if S.marks p then (None, None)
+          else (Some (literal_length ~open_ subst pattern a.aty), Some `Convert))
 
 let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome option =
   if List.length slots <> List.length s.params then None
@@ -182,33 +258,6 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
   else
     let open_ = s.generics in
     let pairs = List.combine s.params slots in
-    (* First every argument that matches without conversion, binding the
-       parameters it fixes; then, in the implicit phase only, the rest, each
-       against its parameter with every binding applied. An implicit
-       constructor never discovers a destination (functions.md §5). *)
-    let exact subst ((p : S.param), slot) =
-      match (slot, subst) with
-      | _, None -> (None, None)
-      | None, Some subst -> if p.has_default then (Some subst, Some `Default) else (None, None)
-      | Some a, Some subst -> (
-          match p.binds with
-          | Some q -> (
-              match bind_explicit q a subst with
-              | Some subst -> (Some subst, Some `Exact)
-              | None -> (None, None))
-          | None -> (
-              (* A `^T` whose `T` an earlier argument filled with an `&` type
-                 is that `&` type ([Ty.subst]), so it takes the owner a
-                 reference is minted from, or the reference itself. *)
-              let pattern =
-                match (p.ty, Ty.subst subst p.ty) with
-                | Ty.Roaming _, (Ty.Reference _ as r) -> Ty.strip_mode r
-                | _ -> Ty.strip_mode p.ty
-              in
-              match Ty.unify ~open_ subst pattern (Ty.held_as ~dst:p.ty ~src:a.aty) with
-              | Some subst -> (Some subst, Some `Exact)
-              | None -> (Some (literal_length ~open_ subst pattern a.aty), Some `Convert)))
-    in
     (* An argument the implicit phase converts, through the single implicit
        constructor that takes the argument to its parameter's type. *)
     let convert site_errors subst (p : S.param) a =
@@ -240,9 +289,10 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
           match subst with
           | None -> (None, marks)
           | Some _ ->
-              let subst', mark = exact subst pair in
+              let subst', mark = exact ~open_ subst pair in
               (subst', marks @ [ mark ]))
-        (Some [], []) pairs
+        (List.fold_left (fix ~open_) (Some []) pairs, [])
+        pairs
     in
     (* A function argument matches only at the modes it was written with,
        once inference has filled the parameter's type. *)
@@ -304,82 +354,39 @@ let positional actuals (s : S.t) =
   | S.Constructor { fields = true; _ } -> None
   | _ -> Some (List.map Option.some actuals)
 
-(* What a generic candidate's parameter [p] would have to infer a type
-   parameter from, when argument [a] fixes no type (generics.md §5.4):
-   [`Literal] when [p] is a bare type parameter and [a] a bare literal, and
-   [`Elements] when [a] is an array literal whose elements fix no type and [p]
-   is a bare type parameter or `@concepts$Array<T, n>`. A literal at any other
-   generic parameter, such as `Keeper<T>`, gets no hint: wrapping the
-   literal, or each element of an array literal, as the hint advises, still
-   gives no `Keeper`. *)
-let inferred_from_literal (p : S.param) a =
-  let is_param t = match Ty.strip_mode t with Ty.Param _ -> true | _ -> false in
-  let elements =
-    match a.aty with Ty.Concept (Ty.Array_lit _) when Ty.fixes_no_type a.aty -> Some `Elements | _ -> None
+(* The type parameters of [s] that argument [a] at parameter [p] fixes, and
+   the type it fixes each to, when [p] marks one. *)
+let fixed_by (s : S.t) ((p : S.param), slot) =
+  let of_kind (id, arg) =
+    match (List.find_opt (fun (q : Ty.param) -> q.Ty.id = id) s.generics, arg) with
+    | Some q, Ty.Type t when q.Ty.kind = Ty.Type_kind -> Some (q, t)
+    | _ -> None
   in
-  match Ty.strip_mode p.ty with
-  | Ty.Param _ -> if Ty.is_bare_literal a.aty then Some `Literal else elements
-  | Ty.Concept (Ty.Array_lit (e, _)) when is_param e -> elements
-  | _ -> None
-
-(* Whether an argument other than [p]'s fixes the element parameter [e]: a
-   `T Type` argument for it, or an argument that fixes a type for a
-   parameter whose type mentions [e]. The elements then failed to convert,
-   not to infer. *)
-let fixed_elsewhere pairs (p : S.param) (e : Ty.param) =
-  let fixes ((q : S.param), slot) =
-    q != p
-    &&
-    match (q.binds, slot) with
-    | Some b, Some _ -> b.Ty.id = e.Ty.id
-    | None, Some a ->
-        (not (Ty.fixes_no_type a.aty))
-        && List.exists (fun (f : Ty.param) -> f.Ty.id = e.Ty.id) (Ty.free_params q.ty)
-    | _, None -> false
-  in
-  List.exists fixes pairs
-
-(* The type parameter that parameter [p] would infer from a literal: [p]'s
-   own type when it is a bare type parameter, or the element type of an
-   `@concepts$Array<T, n>`. *)
-let inferred_param (p : S.param) =
-  let param t = match Ty.strip_mode t with Ty.Param e -> Some e | _ -> None in
-  match Ty.strip_mode p.ty with
-  | Ty.Param e -> Some e
-  | Ty.Concept (Ty.Array_lit (e, _)) -> param e
-  | _ -> None
-
-(* The hint for one parameter and its argument, given every parameter of the
-   candidate and its argument in [pairs]. No hint blames inference for a
-   type parameter that another argument already fixes. *)
-let slot_hint pairs ((p : S.param), slot) =
   match slot with
-  | Some a when p.binds = None -> (
-      match (inferred_from_literal p a, inferred_param p) with
-      | Some _, Some e when fixed_elsewhere pairs p e -> None
-      | r, _ -> r)
-  | _ -> None
+  | Some a when p.binds = None && S.marks p -> (
+      match Ty.unify ~open_:s.generics [] (Ty.strip_mode p.pattern) (Ty.held_as ~dst:p.ty ~src:a.aty) with
+      | Some subst -> List.filter_map of_kind (List.rev subst)
+      | None -> [])
+  | _ -> []
 
-(* Whether a bare literal sits where some generic candidate would have to
-   infer a parameter from it -- the only mistake generics.md §5.4's hint is
-   for -- and whether that literal stands alone or as an array literal's
-   elements. [slots_for] places a call's arguments in a candidate's
-   parameters, as [resolve] does, so a positional argument and a
-   field-constructor entry are tested alike, and a candidate the call's form
-   cannot reach is not tested. A literal that fills an explicit
-   `n @concepts$Int` is not such a literal, and for a call with the wrong
-   number of arguments the message names that problem instead. *)
-let literal_hint (cands : S.t list) (slots_for : S.t -> actual option list option) =
-  let hint (s : S.t) =
-    if s.generics = [] then None
-    else
-      match slots_for s with
-      | Some slots when List.length s.params = List.length slots ->
-          let pairs = List.combine s.params slots in
-          List.find_map (slot_hint pairs) pairs
-      | _ -> None
-  in
-  List.find_map hint cands
+(* The first parameter of [s] that two of [slots] fix to different types. *)
+let conflict_in (s : S.t) slots =
+  if s.generics = [] || List.length s.params <> List.length slots then None
+  else
+    let fixed = List.concat_map (fixed_by s) (List.combine s.params slots) in
+    let differs ((q : Ty.param), t) ((r : Ty.param), u) =
+      if r.Ty.id = q.Ty.id && not (Ty.equal t u) then Some (q, t, u) else None
+    in
+    List.find_map (fun first -> List.find_map (differs first) fixed) fixed
+
+(* Two marked occurrences of one type parameter that fix it to different
+   types, in a generic candidate the call's form reaches, as `same(a, 1)`
+   does against `T same(x T Type, y T Type)` with `a Int` (generics.md
+   §5.2): the parameter, and the two types in the order the arguments are
+   written. [slots_for] places the call's arguments in a candidate's
+   parameters, as [resolve] does. *)
+let marked_conflict (cands : S.t list) (slots_for : S.t -> actual option list option) =
+  List.find_map (fun s -> Option.bind (slots_for s) (conflict_in s)) cands
 
 let describe_args actuals =
   "(" ^ String.concat ", " (List.map (fun a -> Ty.to_string a.aty) actuals) ^ ")"
@@ -393,36 +400,23 @@ let list_candidates cands =
    instantiated now that the candidate is chosen. *)
 let request_coercions env (o : outcome) =
   let rec requested (e : T.Expr.t) =
-    match e.T.Expr.node with
+    (match e.T.Expr.node with
     | T.Expr.Coerce { ctor = { T.Verb_ref.owner = S.Declared id; instance; _ }; _ }
     | T.Expr.Coerce_elements { ctor = { T.Verb_ref.owner = S.Declared id; instance; _ }; _ }
       when instance <> [] -> (
         match Verbs.signature env.verbs id with
-        | Some s -> request env s (List.map (fun ((p : Ty.param), a) -> (p.id, a)) instance) e.T.Expr.span
+        | Some s -> ignore (request env s (List.map (fun ((p : Ty.param), a) -> (p.id, a)) instance) e.T.Expr.span)
         | None -> ())
-    (* A literal whose elements were each converted. *)
+    | _ -> ());
+    match e.T.Expr.node with
+    (* A map literal passed on whose keys and values both convert. *)
+    | T.Expr.Coerce_elements { value; _ } -> requested value
+    (* A literal whose entries were each converted. *)
     | T.Expr.Array_lit items -> List.iter requested items
+    | T.Expr.Map_lit entries -> List.iter (fun (k, v) -> requested k; requested v) entries
     | _ -> ()
   in
   List.iter (function Some (T.Arg.Value e) -> requested e | _ -> ()) o.converted
-
-(* Whether some candidate takes the element type of an
-   `@concepts$Array<T, n>` parameter as an explicit `T Type` argument, so a
-   call can pass an array literal's element type instead of wrapping each
-   element (types.md §4.2). *)
-let takes_type (cands : S.t list) =
-  let takes (s : S.t) =
-    let elements = List.filter_map (fun (p : S.param) -> match Ty.strip_mode p.ty with
-      | Ty.Concept (Ty.Array_lit _) -> inferred_param p
-      | _ -> None) s.params in
-    let binds_element (q : S.param) =
-      match q.binds with
-      | Some ({ Ty.kind = Ty.Type_kind; _ } as b) -> List.exists (fun (e : Ty.param) -> e.Ty.id = b.Ty.id) elements
-      | _ -> false
-    in
-    List.exists binds_element s.params
-  in
-  List.exists takes cands
 
 (* [slots_for] places the call's arguments in a candidate's parameters, as
    [resolve] does, so every form of call tests a bare literal the same way.
@@ -446,19 +440,34 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
            args);
       None
   | No_match ->
-      (* The only failure to match whose fix is worth naming: a literal
-         offered where only inference could have placed it (generics.md
-         §5.4). *)
+      (* The only failure to match whose fix is worth naming: two marked
+         occurrences of one type parameter fixing different types
+         (generics.md §5.2), which a literal beside a concrete argument
+         does. *)
       let hint =
-        match literal_hint cands slots_for with
-        | Some `Literal ->
-            "; a bare literal fixes no type, so it cannot drive inference: wrap it in \
-             the type it is meant to be, as `Int(4)`"
-        | Some `Elements ->
-            "; an array literal of bare literals fixes no element type, so it cannot \
-             drive inference: wrap each element in the type it is meant to be, as \
-             `[Int(1), Int(2)]`"
-            ^ if takes_type cands then ", or pass the element type, as `Array([1, 2], Int)`" else ""
+        match marked_conflict cands slots_for with
+        | Some (q, t, u) ->
+            (* The type to wrap a literal in is the one the other argument
+               fixes, named as a constructor call writes it. *)
+            let ctor_name = function
+              | Ty.Named (tid, _) -> tid.Ty.name
+              | Ty.Intrinsic { namespace; name; _ } -> "@" ^ namespace ^ "$" ^ name
+              | t -> Ty.to_string t
+            in
+            let literal =
+              match (Ty.is_bare_literal t, Ty.is_bare_literal u) with
+              | true, false | false, true ->
+                  let other = if Ty.is_bare_literal t then u else t in
+                  Printf.sprintf
+                    ": wrap the literal in the type the other argument fixes, as `%s(...)`, or \
+                     declare the later occurrence bare (`y %s`) so its argument converts"
+                    (ctor_name other) q.Ty.name
+              | _ -> ""
+            in
+            Printf.sprintf
+              "; one argument fixes %s to %s and another to %s, and every marked occurrence of \
+               a type parameter must fix the same type%s"
+              (quote q.Ty.name) (quote (Ty.to_string t)) (quote (Ty.to_string u)) literal
         | None -> ""
       in
       error env span

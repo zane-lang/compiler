@@ -24,6 +24,12 @@ type kind =
 type param = {
   name : string;
   ty : Ty.t;
+  (* [ty] as inference reads it (Ty.wildcard): a type parameter stays where
+     it is marked (`x T Type`) and is a wildcard where it is bare (`y T`). An
+     argument at a marked occurrence fixes the parameter and is never
+     converted; one at a bare occurrence converts to the type fixed
+     elsewhere (generics.md §5.2, types.md §4.2). *)
+  pattern : Ty.t;
   (* For an explicit `T Type` or `n @concepts$Int` value parameter: the generic
      parameter the argument binds (generics.md §5.3). The argument is then a
      type or a number rather than a value of [ty]. *)
@@ -50,6 +56,15 @@ type t = {
   abort : Ty.t option;
   is_mut : bool;
 }
+
+(* A parameter whose every occurrence of a type parameter is marked, as a
+   variant case's payload and a function value's parameter are. *)
+let param ?binds ?(has_default = false) name ty = { name; ty; pattern = ty; binds; has_default }
+
+(* Whether [p]'s type marks a type parameter, so that its argument fixes one
+   and is never a coercion site. *)
+let marks (p : param) =
+  List.exists (fun (q : Ty.param) -> q.Ty.kind = Ty.Type_kind) (Ty.free_params p.pattern)
 
 let home_to_string = function Package p -> p | Namespace n -> "@" ^ n
 
