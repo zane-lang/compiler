@@ -45,24 +45,62 @@ let describe_link (s : S.t) subst =
 let describe_instance (s : S.t) subst at = Printf.sprintf "%s, required at %s" (describe_link s subst) (where at)
 
 (* Where an instance requested at [at] reports its errors, and the path
-   from there: the origin of the chain it extends, or [at] itself outside
-   every instance (generics.md §3.8). *)
-let origin_and_path requests (s : S.t) subst at =
+   from there: the origin of the chain it extends, or outside every
+   instance [origin], the argument a concept type was read from, falling
+   back to [at] itself (generics.md §3.6, §3.8). *)
+let origin_and_path ?origin requests (s : S.t) subst at =
   match !(requests.current_path) with
   | Some (origin, path) ->
       (origin, path @ [ Printf.sprintf "which calls %s at %s, %s" (quote s.name) (where at) (describe_link s subst) ])
-  | None -> (at, [ describe_link s subst ])
+  | None -> (Option.value ~default:at origin, [ describe_link s subst ])
+
+(* The span of the argument that [s]'s type parameter [bad] was read from,
+   given the call's converted arguments: a `T Type` argument for it, or a
+   value whose parameter's type writes it (generics.md §3.6). [None] when
+   no argument of this call fixes it, as when a generic verb forwards its
+   own parameter. *)
+let origin_of (s : S.t) (args : T.Arg.t option list) (reads : S.param -> bool) =
+  let args = if List.length args = List.length s.params then args else List.map (fun _ -> None) s.params in
+  List.find_map
+    (fun ((p : S.param), a) ->
+      match a with Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span | _ -> None)
+    (List.combine s.params args)
+
+(* Whether [p]'s argument fixes a type parameter of [s] that [subst] fills
+   with a type for which [bad] holds, among the parameters [within]
+   mentions when it is given. *)
+let reads_bad ?within (s : S.t) subst bad (p : S.param) =
+  let considered (q : Ty.param) =
+    match within with
+    | None -> true
+    | Some ts -> List.exists (fun t -> List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) (Ty.free_params t)) ts
+  in
+  List.exists
+    (fun (q : Ty.param) ->
+      considered q
+      &&
+      match List.assoc_opt q.id subst with
+      | Some (Ty.Type x) ->
+          bad x && (p.S.binds = Some q || List.exists (fun r -> r.Ty.id = q.id) (Ty.free_params p.S.pattern))
+      | _ -> false)
+    s.generics
+
+(* Where an instance of [s] reports a concept type it stores: the argument
+   the concept type was read from, among the parameters [within] mentions
+   when it is given. *)
+let concept_origin ?within (s : S.t) subst args =
+  origin_of s args (reads_bad ?within s subst (fun t -> Option.is_some (Type_decls.concept_in t)))
 
 (* Runs [f], which types an instance at once instead of from the queue, as a
    generic subscript's body is typed where a call reaches it: the instance
    extends the chain it is asked for in, and reports its errors at that
    chain's origin. The declaration-site check runs without requests, so
    there the checker notes the instance only. *)
-let in_instance env (s : S.t) subst at f =
+let in_instance env ?(args = []) (s : S.t) subst at f =
   match env.instances.requests with
   | None -> with_note env (describe_instance s subst at) f
   | Some requests ->
-      let origin, path = origin_and_path requests s subst at in
+      let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
       let saved = !(requests.current_path) in
       requests.current_path := Some (origin, path);
       Fun.protect ~finally:(fun () -> requests.current_path := saved) @@ fun () ->
@@ -72,20 +110,38 @@ let verb_ref (s : S.t) subst =
   { T.Verb_ref.owner = s.owner; name = s.name; instance = binding_args s subst }
 
 
-(* A concept type is never storage (syntax.md §2.8), and a generic call can
-   make a concept type into storage without any written type showing it:
-   `Jar(body)` builds a `Jar` whose field holds the block, which never escapes
-   the call it is written at (control-flow.md §2.2). A call whose result is
-   itself a concept, as `echo(body)` is, stores nothing; the place that value
-   goes to is checked where it goes. *)
-let check_result env (s : S.t) subst at =
-  let ret = Ty.subst subst s.ret in
-  match (ret, Type_decls.concept_in ret) with
-  | Ty.Concept _, _ | _, None -> true
-  | _, Some c ->
-      error env at
-        (Printf.sprintf "this call builds %s, which holds %s; a concept type is never storage"
-           (quote (Ty.to_string ret)) (quote (Ty.to_string c)));
+(* A concept type is never storage (syntax.md §2.8), and a concept type may
+   fill a type parameter (generics.md §3.6), so a generic call can make a
+   concept type into storage without any written type showing it: `Vector(2,
+   3)` builds a `Vector<@concepts$Int>`, and `echo(body)` returns a block.
+   The result and the abort type are storage, so an instance whose result
+   or abort type holds a concept type is ill-formed, reported at the
+   argument the concept type was read from. *)
+let check_result env ?(args = []) (s : S.t) subst at =
+  (* A declared result or abort type that is a concept type was reported
+     where the verb is declared (Verb_signatures.check_concepts). *)
+  if s.generics = [] then true
+  else
+  let slots =
+    (Printf.sprintf "the result of %s" (quote s.name), s.ret)
+    :: Option.fold ~none:[] ~some:(fun a -> [ (Printf.sprintf "the abort type of %s" (quote s.name), a) ]) s.abort
+  in
+  let failing (slot, raw) =
+    let t = Ty.subst subst raw in
+    Option.map (fun c -> (slot, raw, t, c)) (Type_decls.concept_in t)
+  in
+  match List.find_map failing slots with
+  | None -> true
+  | Some (slot, raw, t, c) ->
+      let held =
+        if Ty.equal t c then Printf.sprintf "%s is the concept type %s, which" slot (quote (Ty.to_string c))
+        else
+          Printf.sprintf "%s is %s, which holds the concept type %s, and a concept type" slot
+            (quote (Ty.to_string t)) (quote (Ty.to_string c))
+      in
+      let origin = concept_origin ~within:[ raw ] s subst args in
+      error env (Option.value ~default:at origin)
+        (Printf.sprintf "%s is never storage (%s)" held (describe_link s subst));
       false
 
 (* generics.md §3.6: an instance that puts a reference type where a value
@@ -141,21 +197,21 @@ let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
       error env (Option.value ~default:at origin) (Type_decls.describe_wrong_kind f);
       false
 
-(* A call that builds storage out of a concept was already reported, and its
-   instance would only report the same error again. A body checked without
-   requests, as a generic verb that nothing instantiates is, asks for no
-   instances. *)
+(* [request] returns false for an ill-formed instance. A call that builds
+   storage out of a concept was already reported, and its instance would
+   only report the same error again. A body checked without requests, as a
+   generic verb that nothing instantiates is, asks for no instances. *)
 let request env ?(args = []) (s : S.t) subst at =
   match (s.owner, env.instances.requests) with
-  | _ when not (check_result env s subst at) -> ()
-  | _ when s.generics <> [] && not (check_kinds env s subst at args) -> ()
+  | _ when not (check_result env ~args s subst at) -> false
+  | _ when s.generics <> [] && not (check_kinds env s subst at args) -> false
   | S.Declared id, Some requests when s.generics <> [] ->
-      let args = binding_args s subst in
-      if List.exists (fun (_, a) -> Ty.arg_contains_error a) args then ()
+      let bound = binding_args s subst in
+      if List.exists (fun (_, a) -> Ty.arg_contains_error a) bound then true
       else
         let key =
           string_of_int id ^ ":"
-          ^ String.concat "," (List.map (fun (_, a) -> Ty.arg_to_string a) args)
+          ^ String.concat "," (List.map (fun (_, a) -> Ty.arg_to_string a) bound)
         in
         if not (Hashtbl.mem requests.instance_keys key || Hashtbl.mem requests.runaway id) then begin
           Hashtbl.add requests.instance_keys key ();
@@ -170,10 +226,11 @@ let request env ?(args = []) (s : S.t) subst at =
               (Printf.sprintf
                  "%s is instantiated more than %d times along one chain of instantiations, \
                   which begins %s; its calls to itself never reach a fixed set"
-                 (quote s.name) instance_limit (describe_chain env chain))
+                 (quote s.name) instance_limit (describe_chain env chain));
+            true
           end
           else
-            let origin, path = origin_and_path requests s subst at in
+            let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
             Stack.push
               {
                 p_decl = Names.decl env.names id;
@@ -184,6 +241,8 @@ let request env ?(args = []) (s : S.t) subst at =
                 p_origin = origin;
                 p_path = path;
               }
-              requests.pending
+              requests.pending;
+            true
         end
-  | _ -> ()
+        else true
+  | _ -> true

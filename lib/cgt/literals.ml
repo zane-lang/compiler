@@ -83,17 +83,25 @@ let rec literal_of ctx (e : T.Expr.t) =
       | T.Expr.Integer_lit s -> { e with T.Expr.node = T.Expr.Integer_lit (Tst.Intrinsics.negated_digits s) }
       | T.Expr.Decimal_lit s -> { e with T.Expr.node = T.Expr.Decimal_lit (Tst.Intrinsics.negated_digits s) }
       | _ -> e)
-  (* The caller's literal, each element wrapped in the conversion. *)
-  | T.Expr.Coerce_elements { ctor; value } -> (
-      let lit = literal_of ctx value in
-      match lit.T.Expr.node with
-      | T.Expr.Array_lit items ->
-          let coerce (i : T.Expr.t) =
-            let ty = match e.T.Expr.ty with Tst.Ty.Concept (Tst.Ty.Array_lit (t, _)) -> t | t -> t in
-            { i with T.Expr.node = T.Expr.Coerce { ctor; value = i }; ty }
-          in
-          { e with T.Expr.node = T.Expr.Array_lit (List.map coerce items) }
-      | _ -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array literal here")
+  (* The caller's literal, each entry [path] reaches wrapped in the
+     conversion. [ty] is the converted type of the literal at each level. *)
+  | T.Expr.Coerce_elements { ctor; path; value } ->
+      let rec apply path ty (lit : T.Expr.t) =
+        match path with
+        | [] -> { lit with T.Expr.node = T.Expr.Coerce { ctor; value = lit }; ty }
+        | part :: rest -> (
+            let lit = literal_of ctx lit in
+            let with_node node = { lit with T.Expr.node; ty } in
+            match (lit.T.Expr.node, part, ty) with
+            | T.Expr.Array_lit items, T.Part.Elements, Tst.Ty.Concept (Tst.Ty.Array_lit (t, _)) ->
+                with_node (T.Expr.Array_lit (List.map (apply rest t) items))
+            | T.Expr.Map_lit entries, T.Part.Keys, Tst.Ty.Concept (Tst.Ty.Map_lit (k, _)) ->
+                with_node (T.Expr.Map_lit (List.map (fun (key, v) -> (apply rest k key, v)) entries))
+            | T.Expr.Map_lit entries, T.Part.Values, Tst.Ty.Concept (Tst.Ty.Map_lit (_, v)) ->
+                with_node (T.Expr.Map_lit (List.map (fun (key, value) -> (key, apply rest v value)) entries))
+            | _ -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array or map literal here")
+      in
+      apply path e.T.Expr.ty value
   | _ -> e
 
 (* A numeric literal's digits, without the `'` that only separates groups of

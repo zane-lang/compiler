@@ -17,7 +17,8 @@ let namespaces =
        built over, with their constructors and methods (types.md §2.7)." );
     ( "@concepts$",
       "The compiler concept types: the types of source literals and of block arguments. A concept is never \
-       stored; only a parameter has a concept type (syntax.md §2.8)." );
+       stored: it may type a parameter, be an entry type of another concept type, or fill a type parameter \
+       of an instance that only passes it on (syntax.md §2.8)." );
     ( "@operators$",
       "The machine operations the operators of `core` are written over, one overload per primitive operand \
        type (operators.md §2.6)." );

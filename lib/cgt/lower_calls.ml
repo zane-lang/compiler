@@ -419,20 +419,7 @@ and captured w st ctx span ~into (lit : T.Expr.t) =
       let k, v =
         match lit.T.Expr.ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error)
       in
-      let hold t (e : T.Expr.t) =
-        match e.T.Expr.node with
-        | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name ->
-            Hashtbl.replace into l.T.Local.id (lookup ctx span l);
-            ([], e)
-        | _ ->
-            let id = fresh st in
-            let l = { T.Local.id = -id; name = entry_name; ty = t; span = e.T.Expr.span } in
-            let b = slot st t id in
-            Hashtbl.replace ctx.env l.T.Local.id b;
-            Hashtbl.replace into l.T.Local.id b;
-            let held = Build.bind st ctx.scope span t id (w.moved st ctx span t e) in
-            ([ held ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
-      in
+      let hold = held_entry w st ctx span ~into in
       let held =
         List.map
           (fun (key, value) ->
@@ -448,7 +435,39 @@ and captured w st ctx span ~into (lit : T.Expr.t) =
   | T.Expr.Array_lit items when literal_elements lit.T.Expr.ty ->
       let held = List.map (fun i -> captured w st ctx span ~into (literal_of ctx i)) items in
       (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
+  (* An array literal of stored elements inside another literal, such as a
+     map's value `[effect(), I64(2)]`: each element runs once, where the
+     outer literal is written, and is held in a slot, as a map's entries
+     are. *)
+  | T.Expr.Array_lit items -> (
+      match lit.T.Expr.ty with
+      | Tty.Concept (Tty.Array_lit (t, _)) ->
+          let held = List.map (held_entry w st ctx span ~into t) items in
+          (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
+      | _ -> ([], lit))
   | _ -> ([], lit)
+
+(* One entry of a literal of type [t], run where the literal is written and
+   held in a slot of this scope, which [into] names too: returns the
+   statement that holds it, and the entry rewritten to read the slot. An
+   entry already held is named in [into] unchanged, and an entry that is a
+   literal itself, such as `"a"` in a `@concepts$Map<@concepts$String, V>`,
+   has no storage: it is captured as a lone literal is, and converts where
+   the outer literal meets a fixed type (types.md §4.2). *)
+and held_entry w st ctx span ~into t (e : T.Expr.t) =
+  match (t, e.T.Expr.node) with
+  | Tty.Concept _, _ -> captured w st ctx span ~into (literal_of ctx e)
+  | _, T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name ->
+      Hashtbl.replace into l.T.Local.id (lookup ctx span l);
+      ([], e)
+  | _, _ ->
+      let id = fresh st in
+      let l = { T.Local.id = -id; name = entry_name; ty = t; span = e.T.Expr.span } in
+      let b = slot st t id in
+      Hashtbl.replace ctx.env l.T.Local.id b;
+      Hashtbl.replace into l.T.Local.id b;
+      let held = Build.bind st ctx.scope span t id (w.moved st ctx span t e) in
+      ([ held ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
 
 (* [lets], then [value], as one expression. *)
 and held_in st lets (value : Expr.t) =

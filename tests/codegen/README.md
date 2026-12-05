@@ -385,6 +385,17 @@ makes of them.
   twice, and where a `T Type` argument before or after the literal fixes the
   element type; then a body that builds an array of its literal's length
   `n` and reads it at a position, and a spawned call given a literal.
+- `conceptParams` lets a concept type fill a type parameter: generic verbs
+  pass on a bare literal, an array literal of literals, a nested one and
+  string elements, each converting where it meets a fixed type, a nested
+  one at every level, in place, passed on and spawned; an argument
+  at a bare occurrence converts to the type a marked one fixes; a literal
+  selects a generic overload over a concrete one; and map literals' keys
+  and values convert in place, passed on by a concept parameter or a
+  generic one, interpolated and spawned; a map value that is an array of
+  stored elements runs each element once though nothing reads it, and a
+  spawned call takes such an element as a parameter; and the keys of a map
+  whose values are literals are read without storing the values.
 - `listAppend` copies a range of a list onto the end of another
   (`appendRange`) and of itself (`appendOwn`), doubling a list past its
   first block's room so a list's own range is read after the block grows;

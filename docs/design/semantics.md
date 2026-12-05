@@ -203,7 +203,14 @@ checks the generic verbs nothing instantiates, which need none.
    §2.4; see §4 below).
 4. **Signatures.** Resolve every verb's parameter and return types, introducing
    inline generic parameters at their first marked occurrence (`generics.md`
-   §3.2, §4.4). Check here:
+   §3.2, §4.4). Each parameter also keeps its type as inference reads it
+   (`Signature.param.pattern`): every type parameter written bare there is
+   resolved to a twin parameter, which the pattern turns into a wildcard
+   (`Ty.wildcard`), so the pattern marks which occurrences are `x T Type`
+   and which are `y T`
+   ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §5.2). An intrinsic marks a
+   type parameter at its explicit `T Type` parameter, or else at the first
+   parameter that writes it. Check here:
    - overload identity, including no overloads that differ only by passing mode
      (`T`, `^T` or `&T`, on a parameter or on its `@concepts$Array`
      element) or by the `mut` of a function-type parameter
@@ -215,6 +222,11 @@ checks the generic verbs nothing instantiates, which need none.
      mode each literal element is passed in (`generics.md` §8.4); a `^` or `&`
      element filled with the wrong kind of type is reported at the call, as
      for any `^T` or `&T`;
+   - no concept type inside a storage type in a parameter's type, and none
+     as a result or an abort type: a parameter's own type may be a concept
+     type, and so may an entry type of a concept type, such as
+     `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
+     ([`syntax.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/syntax.md) §2.8);
    - the operator home-package rule ([`operators.md`](https://github.com/zane-lang/spec/blob/e0b4249/spec/operators.md) §2.2);
    - implicit-constructor source and destination kinds, and the orphan rule
      (`types.md` §4.4–§4.5);
@@ -574,39 +586,64 @@ flows down.** The spec supports this directly:
   `lexical.md` §7).
 - A concept type becomes a storage type only through an implicit constructor at
   a coercion site (`types.md` §2.6, §4.2).
-- The coercion sites are exactly the positional arguments of calls and
+- The coercion sites are the positional arguments of calls and
   constructors, field-constructor entries, enum-map entries, and string
   interpolation sites, whose destination is `@primitives$String`
-  (`types.md` §2.8), and the elements of an array literal given to a
-  parameter whose element type is fixed (below). Declarations,
+  (`types.md` §2.8), and the elements of an array literal and the keys
+  and values of a map literal given to a parameter that fixes their type
+  (below). An argument at a marked occurrence of a type parameter is never
+  a coercion site. Declarations,
   assignments, `return` and the operands of an operator are not coercion
   sites. `x Int = 20` is therefore a
   type error, not a coercion (§4.2).
 - An array literal's elements become coercion sites when the literal is an
-  argument whose parameter is `@concepts$Array<T, n>` with `T` fixed, written
-  in the signature or bound by another argument of the same call, such as a
-  `T Type` (`types.md` §4.2). `Overloads.convert_elements` converts each
-  element through the one implicit constructor from the literal's element
-  type to `T`, in the implicit phase only, so an operator's operand is
-  still passed as written. The length still matches exactly, and
+  argument whose parameter is `@concepts$Array<T, n>` with `T` concrete or
+  a bare occurrence, fixed by the signature, the subject's type or another
+  argument of the same call, such as a `T Type` (`types.md` §4.2). A map
+  literal's keys and values are coercion sites on the same terms, against a
+  parameter `@concepts$Map<K, V>`. `Overloads.convert_elements` converts
+  each element, key or value through the one implicit constructor from the
+  literal's type for it, and an entry that is itself an array or map
+  literal entry by entry in turn, so `[[1, 2]]` reaches
+  `@concepts$Array<@concepts$Array<Num, 2>, n>`. It converts in the
+  implicit phase only, so an operator's operand is still passed as
+  written. The length still matches exactly, and
   `Overloads.literal_length` binds a parameter `n` from it before the
   elements convert: `Array([1, 2, 3, 10], Int)` binds `n = 4` and converts
   each element to `Int`.
-- Generic parameters are inferred from argument types. A bare literal
-  "**MUST NOT** drive inference" (`generics.md` §5.4), and neither does an
-  array literal of bare literals: `T echo(value T Type)` called as
-  `echo([1, 2])` fixes no `T`, since the `1` would choose it one level down.
-  `Ty.fixes_no_type` holds both cases for `Ty.unify`. When no candidate
-  accepts a call, and a generic candidate would have had to infer a type
-  parameter from a bare literal, the error adds a hint to wrap the literal,
-  as `Int(4)`. When the candidate would have had to infer it from an array
-  literal of bare literals, the hint is to wrap each element, as
-  `[Int(1), Int(2)]`, and, where some candidate takes a `T Type`, to pass
-  the element type instead, as `Array([1, 2], Int)`. Every call that
-  resolves among overloads gives the hint the same way, since `Overloads.report_resolution` tests the arguments as the call
-  placed them: a call to a function, a method, a function value, a worker or
-  an intrinsic, a constructor in either form, a variant case, a subscript and
-  an operator.
+- Generic parameters are inferred from argument types, in two steps
+  (`Overloads.try_candidate`, [`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §5.2). First every argument at a
+  marked occurrence fixes the parameter it marks: `Ty.unify` matches the
+  argument against the parameter's pattern, where each bare occurrence is a
+  wildcard. A bare literal there fixes the parameter to its concept type,
+  so `T echo(value T Type)` called as `echo([1, 2])` fixes `T` to
+  `@concepts$Array<@concepts$Int, 2>` (§5.4). Only an array literal of
+  owners and references, which only `&T` elements take, fixes nothing
+  (`Ty.fixes_no_type`). An argument at a marked occurrence is never
+  converted, so a mismatch there, such as two marked occurrences fixing
+  different types, drops the candidate. Then every argument is held
+  against its parameter's type with the fixed parameters applied: one that
+  matches is passed as written, and one that does not converts in the
+  implicit phase, unless its parameter marks a type parameter. So with
+  `print(x T Type)` and `print(x Int)` both declared, `print(1)` selects the
+  generic `print` in the generic phase, before the implicit phase could convert
+  the `1` to `Int` (`functions.md` §5). When no candidate accepts a call
+  because two marked occurrences fixed different types, the error names the
+  parameter and both types, and, when one is a bare integer, float or
+  string literal's, adds a hint to wrap the literal in the other type or
+  to make the occurrence the literal is passed at bare, so the literal
+  converts. Every form of call that finds no
+  candidate reports such a conflict the same way, since
+  `Overloads.report_resolution` tests the arguments as the call placed
+  them.
+- A concept type that fills a type parameter is never storage
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §3.6). `Instances.check_result` reports an instance whose
+  result or abort type holds one, `Vector(2, 3)` building a
+  `Vector<@concepts$Int>` included, and the instance's body reports a local
+  that holds one. Each is reported at the argument the concept type was
+  read from, the literal `2` here, with the chain of instances from there
+  (`Instances.concept_origin`), and the call is then typed as an error, so
+  a declaration it initializes reports nothing more.
 
 So the only place a destination type matters is a coercion site, and there the
 destination comes from the candidate being tried, not from context; an
@@ -629,7 +666,7 @@ Where the typing rules need care:
 | `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
 | Block argument | Typed `@concepts$Block`: a block yields nothing (control-flow.md §2.4). |
-| Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements it fixes no `T` and cannot drive inference (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type (`types.md` §4.2). Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
+| Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements `T` is their concept type, which fixes a parameter at a marked occurrence like any other type (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type as a concrete type or a bare occurrence (`types.md` §4.2). A map literal's `@concepts$Map<K, V>` is read the same way, its keys and values each converting. Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
 
 ---
 
@@ -674,11 +711,16 @@ and takes that argument's span. A literal passed to an `Int` parameter is
 therefore a `Coerce` of that type's implicit constructor from `@concepts$Int`
 around an `Integer_lit`. No later stage re-derives a coercion, and a diagnostic about one
 can point at the argument that caused it. An array literal whose elements
-convert has each element wrapped in a `Coerce`. A concept parameter that
-passes a literal on has no elements to wrap, so the argument becomes
-`Coerce_elements { ctor; value }`, whose type is the destination's
-`@concepts$Array`; lowering wraps each element of the literal the parameter
-names (`Literals.literal_of`).
+convert has each element wrapped in a `Coerce`, and a map literal each key
+and value that converts. A concept parameter that passes a literal on has
+no entries to wrap, so the argument becomes `Coerce_elements { ctor; path;
+value }`, whose type is `value`'s with the entries that `path` reaches
+converted. `path` steps into the literal from the outside, through
+elements, keys or values, so `[Elements; Elements]` converts each element
+of each element of `[[1, 2], [3, 4]]`; a map literal whose keys and values
+both convert is two of them. An entry that is itself a literal converts
+entry by entry, at every level of a nested literal. Lowering wraps each entry of the
+literal the parameter names (`Literals.literal_of`).
 
 **D10. Constructor calls resolve to their real construct.** The SST's `Constructor`
 covers three different constructs, which the checker separates by types alone:

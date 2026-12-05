@@ -136,7 +136,7 @@ let tst_samples () =
       [ pa; pc; ph ] );
     (T.Expr.Flip { impl = verb; value = a; handler = Some hh }, [ pa; ph ]);
     (T.Expr.Coerce { ctor = verb; value = a }, [ pa ]);
-    (T.Expr.Coerce_elements { ctor = verb; value = a }, [ pa ]);
+    (T.Expr.Coerce_elements { ctor = verb; path = [ T.Part.Elements ]; value = a }, [ pa ]);
     (T.Expr.Lambda { params = []; body = lam }, [ P.Lambda lam ]);
     none T.Expr.Invalid;
     none (T.Expr.Foreign_global { symbol = "zane_fs"; package = "fs" });

@@ -19,13 +19,23 @@ type scope = {
      rather than being a mistake. The introductions were found before any type
      was resolved, so each one is already in [params] by the time it is met. *)
   signature : bool;
+  (* What a marked introduction (`x T Type`, `Array<T Type, n>`) resolves
+     to, when it differs from a bare reference: a verb's value parameters
+     are resolved with each bare type parameter standing for a twin, so the
+     signature marks which occurrences are bare (generics.md §5.2). *)
+  marked : (string * Ty.arg) list option;
   (* In a verb's body, the generic parameters its signature declares, by
      identifier: what a written parameter names however it is bound, for the
      language server's index (Uses). *)
   generics : (string * Ty.param) list;
 }
 
-let scope ?(params = []) ?(signature = false) ?(generics = []) file = { file; params; signature; generics }
+let scope ?(params = []) ?(signature = false) ?(generics = []) ?marked file =
+  { file; params; signature; generics; marked }
+
+(* What a marked introduction named [name] resolves to. *)
+let introduced scope name =
+  List.assoc_opt name (match scope.marked with Some m -> m | None -> scope.params)
 
 (* How a type name was written, for a message about the type. *)
 let name_type_text (n : N.Name_type.t) =
@@ -73,13 +83,20 @@ let rec is_reference env ?(seen = []) (t : Ty.t) =
 let type_info_of_id env tid = Types.type_info_of_id env.types tid
 
 (* A concept type is never storage (syntax.md §2.8): not a field, not a
-   local, not an element of a stored type. *)
+   local, not a result, not an element of a stored type. It may still type
+   a parameter, sit inside another concept type, or fill a type parameter
+   (generics.md §3.6). *)
 let rec concept_in (t : Ty.t) =
   match t with
   | Ty.Concept _ -> Some t
   | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
       List.find_map (function Ty.Type t -> concept_in t | Ty.Number _ -> None) args
   | Ty.Reference t | Ty.Roaming t -> concept_in t
+  (* A function value is storage, and so is what it returns. *)
+  | Ty.Verb v -> (
+      match concept_in v.Ty.ret with
+      | Some c -> Some c
+      | None -> Option.bind v.Ty.abort concept_in)
   | _ -> None
 
 let mentions_concept t = Option.is_some (concept_in t)
@@ -108,7 +125,7 @@ let misplaced_roaming env span what (t : Ty.t) =
 let check_storage env ?(roaming = false) span what (t : Ty.t) =
   if mentions_concept t then
     error env span
-      (Printf.sprintf "%s, which may type a parameter but is never storage, so it cannot be %s"
+      (Printf.sprintf "%s, which is never storage, so it cannot be %s"
          (describe_concept t) what)
   else if Ty.is_roaming t && not roaming then misplaced_roaming env span what t
 
@@ -590,7 +607,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
         Ty.Type Ty.Error
       end
       else
-        match List.assoc_opt name scope.params with
+        match introduced scope name with
         | Some arg -> arg
         | None -> Ty.Type Ty.Error)
   | N.Generic_arg.Moded t ->
@@ -759,7 +776,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
         Ty.Error
       end
       else
-        match List.assoc_opt name.N.Name.text scope.params with
+        match introduced scope name.N.Name.text with
         | Some (Ty.Type t) -> (
             match marker with
             | N.Marker.Bare -> t
