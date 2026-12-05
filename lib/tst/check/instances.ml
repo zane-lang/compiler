@@ -87,9 +87,15 @@ let reads_bad ?within (s : S.t) subst bad (p : S.param) =
 
 (* Where an instance of [s] reports a concept type it stores: the argument
    the concept type was read from, among the parameters [within] mentions
-   when it is given. *)
-let concept_origin ?within (s : S.t) subst args =
-  origin_of s args (reads_bad ?within s subst (fun t -> Option.is_some (Type_decls.concept_in t)))
+   when it is given. With [concept], the argument that supplied that
+   concept type, or else any argument that supplied one. *)
+let concept_origin ?within ?concept (s : S.t) subst args =
+  let any = origin_of s args (reads_bad ?within s subst (fun t -> Option.is_some (Type_decls.concept_in t))) in
+  match concept with
+  | None -> any
+  | Some c -> (
+      let supplies t = List.exists (Ty.equal c) (Type_decls.concepts_in t) in
+      match origin_of s args (reads_bad ?within s subst supplies) with Some o -> Some o | None -> any)
 
 (* Runs [f], which types an instance at once instead of from the queue, as a
    generic subscript's body is typed where a call reaches it: the instance
@@ -114,32 +120,34 @@ let verb_ref (s : S.t) subst =
    fill a type parameter (generics.md §3.6), so a generic call can make a
    concept type into storage without any written type showing it: `Vector(2,
    3)` builds a `Vector<@concepts$Int>`, and `echo(body)` returns a block.
-   The result and the abort type are storage, so an instance whose result
-   or abort type holds a concept type is ill-formed, reported at the
-   argument the concept type was read from. *)
+   The result and the abort type are storage, and so is a storage type in a
+   parameter, such as a function value that returns `T`, so an instance
+   whose result, abort type or parameter stores a concept type is
+   ill-formed, reported at the argument the concept type was read from. *)
 let check_result env ?(args = []) (s : S.t) subst at =
-  (* A declared result or abort type that is a concept type was reported
-     where the verb is declared (Verb_signatures.check_concepts). *)
+  (* A declared type that stores a concept type was reported where the verb
+     is declared (Verb_signatures.check_concepts). *)
   if s.generics = [] then true
   else
+  let stored t = List.map (fun c -> (t, c)) (Type_decls.concepts_in t) in
   let slots =
-    (Printf.sprintf "the result of %s" (quote s.name), s.ret)
-    :: Option.fold ~none:[] ~some:(fun a -> [ (Printf.sprintf "the abort type of %s" (quote s.name), a) ]) s.abort
+    (Printf.sprintf "the result of %s is" (quote s.name), s.ret, stored)
+    :: Option.fold ~none:[] ~some:(fun a -> [ (Printf.sprintf "the abort type of %s is" (quote s.name), a, stored) ]) s.abort
+    @ List.map (fun (p : S.param) -> (Printf.sprintf "the parameter %s holds" (quote p.S.name), p.S.ty, Type_decls.param_concepts)) s.params
   in
-  let failing (slot, raw) =
-    let t = Ty.subst subst raw in
-    Option.map (fun c -> (slot, raw, t, c)) (Type_decls.concept_in t)
+  let failing (slot, raw, found) =
+    match found (Ty.subst subst raw) with (t, c) :: _ -> Some (slot, raw, t, c) | [] -> None
   in
   match List.find_map failing slots with
   | None -> true
   | Some (slot, raw, t, c) ->
       let held =
-        if Ty.equal t c then Printf.sprintf "%s is the concept type %s, which" slot (quote (Ty.to_string c))
+        if Ty.equal t c then Printf.sprintf "%s the concept type %s, which" slot (quote (Ty.to_string c))
         else
-          Printf.sprintf "%s is %s, which holds the concept type %s, and a concept type" slot
+          Printf.sprintf "%s %s, which holds the concept type %s, and a concept type" slot
             (quote (Ty.to_string t)) (quote (Ty.to_string c))
       in
-      let origin = concept_origin ~within:[ raw ] s subst args in
+      let origin = concept_origin ~within:[ raw ] ~concept:c s subst args in
       error env (Option.value ~default:at origin)
         (Printf.sprintf "%s is never storage (%s)" held (describe_link s subst));
       false

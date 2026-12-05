@@ -125,7 +125,10 @@ path of entries that converts, so a flat map literal whose keys and values
 both convert has two, and a map whose values are maps can have three
 (`keys`, `values.keys` and `values.values`), and `Literals.literal_of` turns each into an implicit
 constructor around every entry its path reaches, at any depth of a nested
-literal, stepping through `Tst.Entries` as the checker did. Lowering turns
+literal, stepping through `Tst.Entries` as the checker did. An array
+literal of stored elements that a call already made into an array in a
+slot (L11) is read back element by element there (`Literals.element_reads`),
+so each element still runs once, where the literal is written. Lowering turns
 `@primitives$I64(3)` into the constant `i64 3`.
 
 Which members are boxed is lowering's decision too, and only members on a

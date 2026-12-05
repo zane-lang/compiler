@@ -697,29 +697,24 @@ let check_modes env (d : decl) (s : S.t) =
 (* A concept type is never storage (syntax.md §2.8). A parameter's own
    type may be one, and so may an entry type of a concept type it has, as
    the element of `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
-   is; a concept type anywhere else in a parameter's type is an element of
-   a storage type. A result and an abort type are storage themselves. A
+   is; a concept type anywhere else in a parameter's type, such as in what
+   a function-typed parameter returns or in a storage type its own
+   parameter has, is an element of a storage type
+   (Type_decls.param_concepts). A result and an abort type are storage
+   themselves. A
    type parameter that a concept type fills is checked where an instance
    is made (Instances.check_result). *)
 let check_concepts env (d : decl) (s : S.t) =
-  let rec stored_in_param (t : Ty.t) =
-    match Ty.strip_mode t with
-    | Ty.Concept (Ty.Array_lit (e, _) | Ty.Mixed_lit (e, _)) -> stored_in_param e
-    | Ty.Concept (Ty.Map_lit (k, v)) -> (
-        match stored_in_param k with Some c -> Some c | None -> stored_in_param v)
-    | Ty.Concept _ -> None
-    | t -> Option.map (fun c -> (t, c)) (Type_decls.concept_in t)
-  in
   List.iter
     (fun (p : S.param) ->
-      match stored_in_param p.S.ty with
-      | Some (t, c) ->
+      match Type_decls.param_concepts p.S.ty with
+      | (t, c) :: _ ->
           error env d.span
             (Printf.sprintf
                "the parameter %s holds %s inside %s, a storage type, and a concept type is never \
                 storage"
                (quote p.S.name) (quote (Ty.to_string c)) (quote (Ty.to_string t)))
-      | None -> ())
+      | [] -> ())
     s.params;
   let stored what t =
     if Type_decls.mentions_concept t then

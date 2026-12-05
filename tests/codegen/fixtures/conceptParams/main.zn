@@ -84,6 +84,21 @@ Unit firstKey(entries @concepts$Map<Int, @concepts$Int>) {
 	return sayInt(keys[Int(1)]);
 }
 Unit generic(values @concepts$Map<K Type, V Type>) => lookup(values);
+
+/// An array literal of stored elements, which the call makes into an array
+/// where it is written, converts element by element from that array, alone
+/// and nested in another literal, and each element runs once.
+type Big = struct { value Int; }
+implicit Big(value Int) => init{ value; }
+Int firstBig(values @concepts$Array<Big, 2>) {
+	items @primitives$List<Big> = @primitives$List(values);
+	return items[Int(2)].value;
+}
+Int bigRows(grid @concepts$Array<@concepts$Array<Big, 2>, n @concepts$Int>) => Int(n);
+Int stored(row @concepts$Array<Int, 2>) {
+	sayInt(bigRows([row, row]));
+	return firstBig(row);
+}
 Unit onlyValues(values @concepts$Map<Word, @concepts$Int>) => lookup(values);
 
 Unit main() {
@@ -108,6 +123,7 @@ Unit main() {
 	onlyValues({ Word("i\n"), 9; Word("j\n"), 10; });
 	unread({ Int(1), [counted(), Int(2)]; });
 	firstKey({ Int(13), 2; });
+	sayInt(stored([counted(), Int(14)]));
 	spawned Unit = spawn forward({ "k\n", 11; "l\n", 12; });
 	element Int(3);
 	spawnedUnread Unit = spawn unread({ Int(1), [element, Int(2)]; });

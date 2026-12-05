@@ -650,10 +650,12 @@ flows down.** The spec supports this directly:
   them.
 - A concept type that fills a type parameter is never storage
   ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §3.6). `Instances.check_result` reports an instance whose
-  result or abort type holds one, `Vector(2, 3)` building a
+  result or abort type holds one, or whose parameter stores one, as a
+  function value that returns `T` does, `Vector(2, 3)` building a
   `Vector<@concepts$Int>` included, and the instance's body reports a local
   that holds one. Each is reported at the argument the concept type was
-  read from, the literal `2` here, with the chain of instances from there
+  read from, the literal `2` here (for a result that holds two concept
+  types, the argument that supplied the one the message names), with the chain of instances from there
   (`Instances.concept_origin`), and the call is then typed as an error, so
   a declaration it initializes reports nothing more.
 

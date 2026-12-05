@@ -81,18 +81,33 @@ let type_info_of_id env tid = Types.type_info_of_id env.types tid
    local, not a result, not an element of a stored type. It may still type
    a parameter, sit inside another concept type, or fill a type parameter
    (generics.md §3.6). *)
-let rec concept_in (t : Ty.t) =
+let rec concepts_in (t : Ty.t) =
   match t with
-  | Ty.Concept _ -> Some t
+  | Ty.Concept _ -> [ t ]
   | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
-      List.find_map (function Ty.Type t -> concept_in t | Ty.Number _ -> None) args
-  | Ty.Reference t | Ty.Roaming t -> concept_in t
-  (* A function value is storage, and so is what it returns. *)
-  | Ty.Verb v -> (
-      match concept_in v.Ty.ret with
-      | Some c -> Some c
-      | None -> Option.bind v.Ty.abort concept_in)
-  | _ -> None
+      List.concat_map (function Ty.Type t -> concepts_in t | Ty.Number _ -> []) args
+  | Ty.Reference t | Ty.Roaming t -> concepts_in t
+  (* A function value is storage, and so is what it returns and anything
+     its parameters store. *)
+  | Ty.Verb v ->
+      List.map snd (List.concat_map param_concepts v.Ty.params)
+      @ concepts_in v.Ty.ret
+      @ Option.fold ~none:[] ~some:concepts_in v.Ty.abort
+  | _ -> []
+
+(* The concept types a parameter of type [t] stores, each with the storage
+   type that holds it, in written order. A parameter may be a concept type
+   itself, or an entry of an array or map concept type, so only a concept
+   type inside a storage type is listed. *)
+and param_concepts (t : Ty.t) =
+  match Ty.strip_mode t with
+  | Ty.Concept (Ty.Array_lit (e, _) | Ty.Mixed_lit (e, _)) -> param_concepts e
+  | Ty.Concept (Ty.Map_lit (k, v)) -> param_concepts k @ param_concepts v
+  | Ty.Concept _ -> []
+  | t -> List.map (fun c -> (t, c)) (concepts_in t)
+
+(* The first concept type [t] holds as storage, in written order. *)
+let concept_in t = List.nth_opt (concepts_in t) 0
 
 let mentions_concept t = Option.is_some (concept_in t)
 
