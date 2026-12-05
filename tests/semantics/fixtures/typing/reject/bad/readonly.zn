@@ -180,3 +180,30 @@ Unit relayRun(pen &Pen, run Unit[@concepts$Block]) {
 	}, run);
 	return Unit();
 }
+
+/// A value is copied deep and holds no reference (memory.md §2.10), so a
+/// value parameter pushed into a list leaves `this` free of read-only
+/// references: `@primitives$push` filled with `Int` takes an `Int`, and so
+/// does a generic verb that pushes for it.
+type Bag = #struct { items List<Int>; }
+
+Bag() => init{ items = @primitives$List(Int); }
+
+Unit shake(this Bag) mut => Unit();
+
+Unit add(this Bag, h Int) mut {
+	this.items!push(h);
+	this!shake();
+	return Unit();
+}
+
+Unit append(this List<T Type>, v T) mut {
+	this!push(v);
+	return Unit();
+}
+
+Unit addThrough(this Bag, h Int) mut {
+	this.items!append(h);
+	this!shake();
+	return Unit();
+}
