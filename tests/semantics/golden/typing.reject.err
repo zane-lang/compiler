@@ -1442,6 +1442,14 @@ File "fixtures/typing/reject/bad/spawns.zn", line 311, characters 8-13:
 311 |     }, other);
     |        ^^^^^
 Error: `dial` and `other` may name one owner, and `across` needs the two kept apart: it, or a verb it calls, lends what one of them reaches to a spawned call and touches what the other reaches before the spawn's block drains (concurrency.md §4.3)
+File "fixtures/typing/reject/bad/subjects.zn", line 18, characters 5-18:
+18 |     s!pin(Int(1));
+   |     ^^^^^^^^^^^^^
+Error: no method `pin` accepts (bad$Pins, @primitives$I64); the candidate is `@primitives$Unit pin(this T, T) mut`
+File "fixtures/typing/reject/bad/subjects.zn", line 19, characters 5-15:
+19 |     s!tag(Int);
+   |     ^^^^^^^^^^
+Error: no method `tag` accepts (bad$Pins, Type); the candidate is `@primitives$Unit tag(this T, T Type) mut`
 File "fixtures/typing/reject/bad/temporary.zn", line 12, characters 10-34:
 12 |     hear(Note(@primitives$I64(1)));
    |          ^^^^^^^^^^^^^^^^^^^^^^^^

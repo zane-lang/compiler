@@ -25,6 +25,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/env.ml` | The declaration tables, each file's import map, and the diagnostics: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views a pass hands on, and `uses`, the record of resolved names |
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
+| `passes/introductions.ml` | The introductions a verb's signature writes, which pass 4 resolves, and from which pass 2 determines whether a method's subject is a type parameter |
 | `passes/verb_signatures.ml` | Pass 4 |
 | `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
@@ -175,9 +176,14 @@ checks the generic verbs nothing instantiates, which need none.
    - constructors under their type;
    - methods under their name, in a table that plain-name lookup never reads —
      methods are reached only by method lookup (`packages.md` §3.6). A
-     method whose subject is a type parameter (`this S Type`,
-     `generics.md` §3.7) is also noted by name, since an import may bring
-     it: no subject type reaches it, so it is reached by its name;
+     method whose subject is a type parameter (`generics.md` §3.7) is also
+     noted by name, since an import may bring it: no subject type reaches
+     it, so it is reached by its name. The subject is one when it
+     introduces the parameter, `this S Type`, or names bare a parameter that
+     another parameter or the return type introduces, as `(this T, x T Type)`
+     and `(this T, T Type)` do. `Introductions` finds those introductions
+     here, by the same walk of the signature that pass 4 builds its
+     signature with;
    - operators under their token.
 
    Check here: the `package` line matches the directory (§2.2); a non-verb name

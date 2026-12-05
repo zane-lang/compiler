@@ -1,0 +1,21 @@
+package bad;
+
+/// `import lib$pin` and `import lib$tag` spell bare two methods whose
+/// subject is a type parameter that another parameter introduces
+/// (generics.md §3.7), so a call reaches each by its subject, of any type.
+import lib$pin;
+import lib$tag;
+
+type Pins = struct { n Int; }
+Pins() => init{ n = Int(0); }
+
+Unit pinned(other Pins) {
+	s Pins = Pins();
+	s!pin(other);
+	s!tag(Pins);
+	// The other argument fixes `T`, and a subject is never converted
+	// (types.md §4.6).
+	s!pin(Int(1));
+	s!tag(Int);
+	return Unit();
+}

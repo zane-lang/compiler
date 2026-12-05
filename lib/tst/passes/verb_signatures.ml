@@ -94,55 +94,22 @@ and ret_number_refs (r : N.Ret_type.t) =
   | N.Ret_type.Abort { ok; abort } -> number_refs ok @ number_refs abort
   | N.Ret_type.Introduced _ -> []
 
-let rec scan_type env intro (te : N.Type_expr.t) =
-  match te.N.Type_expr.node with
-  | N.Type_expr.Reference inner | N.Type_expr.Roaming inner -> scan_type env intro inner
-  | N.Type_expr.Verb v -> (
-      match v.N.Verb_type.node with
-      | N.Verb_type.Func { params; ret_type } ->
-          List.iter (scan_param_type env intro) params;
-          scan_ret env intro ret_type
-      | N.Verb_type.Meth { this_type; params; ret_type; _ } ->
-          scan_type env intro this_type;
-          List.iter (scan_param_type env intro) params;
-          scan_ret env intro ret_type)
-  | N.Type_expr.Path { generics; _ } ->
-      List.iter
-        (fun (g : N.Generic_arg.t) ->
-          match g.N.Generic_arg.node with
-          | N.Generic_arg.Type t -> scan_type env intro t
-          | N.Generic_arg.Inferred p -> (
-              let name = p.N.Param.name.N.Name.text in
-              match p.N.Param.type_.N.Param_type.node with
-              | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } ->
-                  ignore (introduce env intro ~at:p.N.Param.name.N.Name.span g.N.Generic_arg.span name Ty.Type_kind)
-              | N.Param_type.Concrete t when Type_decls.is_integer_concept_type t ->
-                  ignore (introduce env intro ~at:p.N.Param.name.N.Name.span g.N.Generic_arg.span name Ty.Number_kind)
-              | _ ->
-                  error env g.N.Generic_arg.span
-                    (Printf.sprintf
-                       "%s introduces a parameter, which takes `Type` or \
-                        `@concepts$Int` (generics.md §3.3)"
-                       (quote name)))
-          | N.Generic_arg.Moded t -> scan_param_type env intro t
-          | _ -> ())
-        generics
+(* Pass 4's work at each introduction the scan meets: the parameter it
+   introduces or names, and an error for an introduction of the wrong
+   concept. *)
+let visitor env intro : Introductions.visitor =
+  {
+    introduce = (fun ~at span name kind -> ignore (introduce env intro ~at span name kind));
+    wrong_concept =
+      (fun span name ->
+        error env span
+          (Printf.sprintf "%s introduces a parameter, which takes `Type` or `@concepts$Int` (generics.md §3.3)"
+             (quote name)));
+  }
 
-and scan_ret env intro (r : N.Ret_type.t) =
-  match r.N.Ret_type.node with
-  | N.Ret_type.Safe t -> scan_type env intro t
-  | N.Ret_type.Abort { ok; abort } ->
-      scan_type env intro ok;
-      scan_type env intro abort
-  | N.Ret_type.Introduced { name; _ } ->
-      ignore (introduce env intro ~at:name.N.Name.span r.N.Ret_type.span name.N.Name.text Ty.Type_kind)
-
-and scan_param_type env intro (pt : N.Param_type.t) =
-  match pt.N.Param_type.node with
-  | N.Param_type.Concrete t -> scan_type env intro t
-  | N.Param_type.Concept _ -> ()
-  | N.Param_type.InferredType { name; _ } ->
-      ignore (introduce env intro ~at:name.N.Name.span pt.N.Param_type.span name.N.Name.text Ty.Type_kind)
+let scan_type env intro = Introductions.type_ (visitor env intro)
+let scan_ret env intro = Introductions.ret (visitor env intro)
+let scan_param_type env intro = Introductions.param_type (visitor env intro)
 
 (* A `T Type` value parameter always introduces a type parameter. An
    `@concepts$Int` value parameter is a compile-time integer either way,
@@ -159,7 +126,7 @@ let scan_param env intro (p : N.Param.t) =
     intro.explicit <- intro.explicit @ [ (name, param) ]
   in
   match p.N.Param.type_.N.Param_type.node with
-  | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> explicit Ty.Type_kind
+  | _ when Introductions.is_type_value p -> explicit Ty.Type_kind
   | N.Param_type.Concrete t when Type_decls.is_integer_concept_type t && List.mem name intro.numbers ->
       explicit Ty.Number_kind
   | _ -> marking intro name (fun () -> scan_param_type env intro p.N.Param.type_)

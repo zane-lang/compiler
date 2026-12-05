@@ -9,7 +9,9 @@
 ;              children of each node, and [Uses], which records what each
 ;              name resolved to when the language server asks;
 ; - passes/    [Assembly] groups files into packages, then [Collect] (passes
-;              1 and 2), [Type_decls] (3) and [Verb_signatures] (4);
+;              1 and 2), [Type_decls] (3) and [Verb_signatures] (4), and
+;              [Introductions], the walk of a signature's introductions that
+;              passes 2 and 4 share;
 ; - check/     pass 5: the recursive walk, one module per kind of construct,
 ;              which [Check] assembles, the parts of pass 5 that are not the
 ;              walk, and [Program], which runs the walk over the build;
