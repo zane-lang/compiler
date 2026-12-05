@@ -387,7 +387,8 @@ makes of them.
   `n` and reads it at a position, and a spawned call given a literal.
 - `conceptParams` lets a concept type fill a type parameter: generic verbs
   pass on a bare literal, an array literal of literals, a nested one and
-  string elements, each converting where it meets a fixed type; an argument
+  string elements, each converting where it meets a fixed type, a nested
+  one at every level, in place, passed on and spawned; an argument
   at a bare occurrence converts to the type a marked one fixes; a literal
   selects a generic overload over a concrete one; and map literals' keys
   and values convert in place, passed on by a concept parameter or a

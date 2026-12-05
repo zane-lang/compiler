@@ -603,8 +603,11 @@ flows down.** The spec supports this directly:
   literal's keys and values are coercion sites on the same terms, against a
   parameter `@concepts$Map<K, V>`. `Overloads.convert_elements` converts
   each element, key or value through the one implicit constructor from the
-  literal's type for it, in the implicit phase only, so an operator's
-  operand is still passed as written. The length still matches exactly, and
+  literal's type for it, and an entry that is itself an array or map
+  literal entry by entry in turn, so `[[1, 2]]` reaches
+  `@concepts$Array<@concepts$Array<Num, 2>, n>`. It converts in the
+  implicit phase only, so an operator's operand is still passed as
+  written. The length still matches exactly, and
   `Overloads.literal_length` binds a parameter `n` from it before the
   elements convert: `Array([1, 2, 3, 10], Int)` binds `n = 4` and converts
   each element to `Int`.
@@ -708,10 +711,13 @@ around an `Integer_lit`. No later stage re-derives a coercion, and a diagnostic 
 can point at the argument that caused it. An array literal whose elements
 convert has each element wrapped in a `Coerce`, and a map literal each key
 and value that converts. A concept parameter that passes a literal on has
-no entries to wrap, so the argument becomes `Coerce_elements { ctor; part;
-value }`, where `part` names the elements, the keys or the values, and
-whose type is `value`'s with that part converted; a map literal whose keys
-and values both convert is two of them. Lowering wraps each entry of the
+no entries to wrap, so the argument becomes `Coerce_elements { ctor; path;
+value }`, whose type is `value`'s with the entries that `path` reaches
+converted. `path` steps into the literal from the outside, through
+elements, keys or values, so `[Elements; Elements]` converts each element
+of each element of `[[1, 2], [3, 4]]`; a map literal whose keys and values
+both convert is two of them. An entry that is itself a literal converts
+entry by entry, at every level of a nested literal. Lowering wraps each entry of the
 literal the parameter names (`Literals.literal_of`).
 
 **D10. Constructor calls resolve to their real construct.** The SST's `Constructor`

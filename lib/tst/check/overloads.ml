@@ -144,65 +144,95 @@ let literal_length ~open_ subst pattern actual =
       match Ty.unify_number ~open_ subst n m with Some subst -> subst | None -> subst)
   | _ -> subst
 
-(* The single implicit constructor that converts one part of a literal,
-   each element, key or value, from [src] to [dst]: [Some None] when the
-   part already has type [dst], or when more than one constructor converts
-   it, which is reported as a site error, and [None] when none does. *)
-let part_conversion env site_errors (a : actual) ~what ~src ~dst =
-  if Ty.equal src dst then Some None
-  else
-    match implicit_constructors env ~src ~dst with
-    | [ found ] -> Some (Some found)
-    | [] -> None
-    | several ->
-        site_errors :=
-          ( a.aspan,
-            Printf.sprintf "more than one implicit constructor converts each %s %s to %s: %s" what
-              (quote (Ty.to_string src))
-              (quote (Ty.to_string dst))
-              (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
-          :: !site_errors;
-        Some None
-
-(* A destination type a part of a literal converts to: one with no
+(* A destination type an entry of a literal converts to: one with no
    parameter left and no passing mode. *)
 let fixed_part t = Ty.strip_mode t = t && Ty.free_params t = []
 
-(* An array or map literal converted entry by entry (types.md §4.2): each
-   element of an array literal, and each key and value of a map literal, is
-   a coercion site whose destination is the matching part of [dst]. A
-   literal written in place has each entry wrapped in the conversion; a
-   concept parameter that passes a literal on is wrapped whole, once per
-   part, and lowering wraps the entries of the literal it names. [None] when
-   a part has no single implicit constructor, or the lengths differ. *)
-let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
+(* [t] with the entry type that [path] reaches replaced by [leaf]. *)
+let rec replace_at path leaf (t : Ty.t) =
+  match (path, t) with
+  | [], _ -> leaf
+  | T.Part.Elements :: rest, Ty.Concept (Ty.Array_lit (e, n)) -> Ty.Concept (Ty.Array_lit (replace_at rest leaf e, n))
+  | T.Part.Keys :: rest, Ty.Concept (Ty.Map_lit (k, v)) -> Ty.Concept (Ty.Map_lit (replace_at rest leaf k, v))
+  | T.Part.Values :: rest, Ty.Concept (Ty.Map_lit (k, v)) -> Ty.Concept (Ty.Map_lit (k, replace_at rest leaf v))
+  | _ -> t
+
+(* The conversions that take a literal of type [src] to [dst] (types.md
+   §4.2): each entry of an array or map literal is a coercion site, and an
+   entry that is itself a literal converts entry by entry in turn. Each
+   conversion is the path to the entries it converts, their destination
+   type, and the single implicit constructor that converts them. [what]
+   names the entry in a message. [None] when an entry has no implicit
+   constructor to its destination, or the lengths differ; more than one is
+   reported as a site error and converts nothing. *)
+let rec conversions env site_errors (a : actual) ~what ~src ~dst =
   let ( let* ) = Option.bind in
-  let wrap part (value : T.Expr.t) ty = function
-    | None -> value
-    | Some (s, subst) -> mk (T.Expr.Coerce_elements { ctor = verb_ref s subst; part; value }) ty e.T.Expr.span
-  in
-  let apply conv i = match conv with Some found -> coerce_value i found | None -> i in
-  match (a.aty, dst) with
-  | Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m)) when Ty.number_equal n m && fixed_part t ->
-      let* conv = part_conversion env site_errors a ~what:"element" ~src:u ~dst:t in
-      let node =
-        match e.T.Expr.node with
-        | T.Expr.Array_lit items -> mk (T.Expr.Array_lit (List.map (apply conv) items)) dst e.T.Expr.span
-        | _ -> wrap T.Part.Elements e dst conv
+  let under part = List.map (fun (path, leaf, found) -> (part :: path, leaf, found)) in
+  if Ty.equal src dst then Some []
+  else
+    match (src, dst) with
+    | Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m)) when Ty.number_equal n m && fixed_part t ->
+        let* inner = conversions env site_errors a ~what:"element" ~src:u ~dst:t in
+        Some (under T.Part.Elements inner)
+    | Ty.Concept (Ty.Map_lit (uk, uv)), Ty.Concept (Ty.Map_lit (tk, tv)) when fixed_part tk && fixed_part tv ->
+        let* keys = conversions env site_errors a ~what:"key" ~src:uk ~dst:tk in
+        let* values = conversions env site_errors a ~what:"value" ~src:uv ~dst:tv in
+        Some (under T.Part.Keys keys @ under T.Part.Values values)
+    | _, Ty.Concept _ -> None
+    | _ -> (
+        match implicit_constructors env ~src ~dst with
+        | [ found ] -> Some [ ([], dst, found) ]
+        | [] -> None
+        | several ->
+            site_errors :=
+              ( a.aspan,
+                Printf.sprintf "more than one implicit constructor converts each %s %s to %s: %s" what
+                  (quote (Ty.to_string src))
+                  (quote (Ty.to_string dst))
+                  (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
+              :: !site_errors;
+            Some [])
+
+(* [e], of type [src], converted to [dst]. A literal written in place has
+   each entry converted, recursively; any other expression, such as a
+   concept parameter that passes a literal on, is wrapped whole, in one
+   [Coerce_elements] for each path of entries that converts, and lowering
+   wraps the entries of the literal it names. *)
+let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t) =
+  let ( let* ) = Option.bind in
+  let span = e.T.Expr.span in
+  match (e.T.Expr.node, src, dst) with
+  | _ when Ty.equal src dst -> Some e
+  | T.Expr.Array_lit items, Ty.Concept (Ty.Array_lit (u, n)), Ty.Concept (Ty.Array_lit (t, m))
+    when Ty.number_equal n m && fixed_part t ->
+      let* items = all_some (List.map (convert_expr env site_errors a ~what:"element" ~src:u ~dst:t) items) in
+      Some (mk (T.Expr.Array_lit items) dst span)
+  | T.Expr.Map_lit entries, Ty.Concept (Ty.Map_lit (uk, uv)), Ty.Concept (Ty.Map_lit (tk, tv))
+    when fixed_part tk && fixed_part tv ->
+      let entry (k, v) =
+        let* k = convert_expr env site_errors a ~what:"key" ~src:uk ~dst:tk k in
+        let* v = convert_expr env site_errors a ~what:"value" ~src:uv ~dst:tv v in
+        Some (k, v)
       in
-      Some (Some (T.Arg.Value node))
-  | Ty.Concept (Ty.Map_lit (uk, uv)), Ty.Concept (Ty.Map_lit (tk, tv)) when fixed_part tk && fixed_part tv ->
-      let* key = part_conversion env site_errors a ~what:"key" ~src:uk ~dst:tk in
-      let* value = part_conversion env site_errors a ~what:"value" ~src:uv ~dst:tv in
-      let node =
-        match e.T.Expr.node with
-        | T.Expr.Map_lit entries ->
-            mk (T.Expr.Map_lit (List.map (fun (k, v) -> (apply key k, apply value v)) entries)) dst e.T.Expr.span
+      let* entries = all_some (List.map entry entries) in
+      Some (mk (T.Expr.Map_lit entries) dst span)
+  | _ ->
+      let* convs = conversions env site_errors a ~what ~src ~dst in
+      let wrap (value : T.Expr.t) (path, leaf, ((s, subst) as found)) =
+        match path with
+        | [] -> coerce_value value found
         | _ ->
-            let keyed = wrap T.Part.Keys e (Ty.Concept (Ty.Map_lit (tk, uv))) key in
-            wrap T.Part.Values keyed dst value
+            let ty = replace_at path leaf value.T.Expr.ty in
+            mk (T.Expr.Coerce_elements { ctor = verb_ref s subst; path; value }) ty span
       in
-      Some (Some (T.Arg.Value node))
+      Some (List.fold_left wrap e convs)
+
+(* An array or map literal converted entry by entry (types.md §4.2), when
+   [dst] is an array or map concept type. *)
+let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
+  match (a.aty, dst) with
+  | Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _), Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _) ->
+      Option.map (fun e -> Some (T.Arg.Value e)) (convert_expr env site_errors a ~what:"element" ~src:a.aty ~dst e)
   | _ -> None
 
 (* [t], a parameter's type or its pattern, as an argument is held
@@ -250,6 +280,12 @@ let exact ~open_ subst ((p : S.param), slot) =
       | None ->
           if S.marks p then (None, None)
           else (Some (literal_length ~open_ subst pattern a.aty), Some `Convert))
+
+(* Site errors gathered newest first, oldest first and each once: every
+   entry of a literal reports its conversion, so one problem arrives once
+   per entry. *)
+let distinct_oldest_first errors =
+  List.fold_left (fun seen e -> if List.mem e seen then seen else e :: seen) [] errors
 
 let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome option =
   if List.length slots <> List.length s.params then None
@@ -326,7 +362,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
           match all_some converted with
           | None -> None
           | Some converted ->
-              Some { sig_ = s; subst; converted; site_errors = List.rev !site_errors }
+              Some { sig_ = s; subst; converted; site_errors = distinct_oldest_first !site_errors }
         end
 
 type resolution = Resolved of outcome | No_match | Ambiguous of S.t list

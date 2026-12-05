@@ -27,11 +27,14 @@ module Verb_ref = struct
 end
 
 (* D7: an identifier read as a value. *)
-(* Which entries of a literal a [Coerce_elements] converts. *)
+(* One step into a literal, toward the entries a [Coerce_elements]
+   converts: an array literal's elements, or a map literal's keys or
+   values. *)
 module Part = struct
   type t = Elements | Keys | Values
 
   let to_string = function Elements -> "elements" | Keys -> "keys" | Values -> "values"
+  let path_to_string path = String.concat "." (List.map to_string path)
 end
 
 module Name_ref = struct
@@ -132,14 +135,16 @@ module rec Expr : sig
        around the argument it converted and with that argument's span. *)
     | Coerce of { ctor : Verb_ref.t; value : t }
     (* An array or map literal passed on by a concept parameter, with each
-       of its [part] -- an array literal's elements, or a map literal's keys
-       or values -- converted by [ctor], the implicit constructor a coercion
-       site inserted because the destination fixes that part's type
-       (types.md §4.2). Its [ty] is [value]'s with that part converted, so
-       a map literal whose keys and values both convert is two of these. A
+       entry that [path] reaches converted by [ctor], the implicit
+       constructor a coercion site inserted because the destination fixes
+       that entry's type (types.md §4.2). [path] steps into the literal
+       from the outside: `[Elements]` is each element, `[Keys]` each key,
+       and `[Elements; Elements]` each element of each element of a nested
+       literal. Its [ty] is [value]'s with those entries converted, so a
+       map literal whose keys and values both convert is two of these. A
        literal written in place has each entry wrapped in a [Coerce]
        instead. *)
-    | Coerce_elements of { ctor : Verb_ref.t; part : Part.t; value : t }
+    | Coerce_elements of { ctor : Verb_ref.t; path : Part.t list; value : t }
     | Lambda of Lambda.t
     (* A foreign variable's value (ffi.md §5.1): a handle to the C global
        [symbol] of [package], the package that declares the capability's

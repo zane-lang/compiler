@@ -104,9 +104,9 @@ let rec expr (e : Expr.t) : node =
   | Expr.Flip { impl; value; handler = h } ->
       node "flip" ([ ("impl", Leaf (verb_ref impl)); ("value", expr value) ] @ handler h)
   | Expr.Coerce { ctor; value } -> node "coerce" [ ("ctor", Leaf (verb_ref ctor)); ("value", expr value) ]
-  | Expr.Coerce_elements { ctor; part; value } ->
+  | Expr.Coerce_elements { ctor; path; value } ->
       node "coerce_elements"
-        [ ("ctor", Leaf (verb_ref ctor)); ("part", Leaf (Part.to_string part)); ("value", expr value) ]
+        [ ("ctor", Leaf (verb_ref ctor)); ("path", Leaf (Part.path_to_string path)); ("value", expr value) ]
   | Expr.Lambda l ->
       node "lambda" [ ("params", map_seq (fun p -> Leaf (local p)) l.params); ("body", block l.body) ]
   | Expr.Foreign_global { symbol; package } -> node "foreign_global" [ ("package", Leaf package); ("symbol", Leaf symbol) ]

@@ -35,6 +35,10 @@ implicit Cork(name @concepts$String) => init{ size = Int(2); }
 Unit rack(plugs @concepts$Map<Cork, Count>) => Unit();
 Unit keyed(plugs @concepts$Map<K Type, V Type>, key K Type) => Unit();
 
+/// A nested literal converts at every level, so an inner element with no
+/// implicit constructor to the inner element type leaves no candidate.
+Unit grid(rows @concepts$Array<@concepts$Array<Count, 2>, n @concepts$Int>) => Unit();
+
 Unit concepts() {
 	a Count(1);
 	b Count = alike(a, 1);
@@ -45,5 +49,7 @@ Unit concepts() {
 	listOf(@concepts$Int);
 	rack({ "a", 1; });
 	keyed({ "a", 1; }, String("a"));
+	grid([[1, 2], [3, 4]]);
+	grid([[1.5, 2.5]]);
 	return Unit();
 }

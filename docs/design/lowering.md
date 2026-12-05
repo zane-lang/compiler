@@ -121,9 +121,10 @@ already gone, because the TST put an implicit constructor around every one
 ([`semantics.md`](semantics.md) D9). Where a concept parameter passes an
 array or map literal on to a parameter that fixes its element, key or value
 type, the TST puts a `Coerce_elements` around the whole literal for each
-part that converts, so a map literal whose keys and values both convert
-has two, and `Literals.literal_of` turns them into an implicit constructor
-around each element, key or value. Lowering turns
+path of entries that converts, so a map literal whose keys and values both
+convert has two, and `Literals.literal_of` turns each into an implicit
+constructor around every entry its path reaches, at any depth of a nested
+literal. Lowering turns
 `@primitives$I64(3)` into the constant `i64 3`.
 
 Which members are boxed is lowering's decision too, and only members on a

@@ -34,9 +34,16 @@ Int sum(values @concepts$Array<T Type, n @concepts$Int>) => total(values);
 Int value(number Num) => number.value;
 Int pass(x T Type) => value(x);
 
-/// A nested array literal, whose element type is a concept type too.
+/// A nested array literal, whose element type is a concept type too: passed
+/// on as written, and converted at every level, each element of each
+/// element to `Num`, in place, passed on and spawned. A map literal nested
+/// in an array literal converts its keys and values the same way.
 Int rows(grid @concepts$Array<@concepts$Array<@concepts$Int, 2>, n @concepts$Int>) => Int(n);
 Int rowsOf(grid @concepts$Array<T Type, n @concepts$Int>) => rows(grid);
+Int numRows(grid @concepts$Array<@concepts$Array<Num, 2>, n @concepts$Int>) => Int(n);
+Int numRowsOf(grid @concepts$Array<T Type, n @concepts$Int>) => numRows(grid);
+Int tables(maps @concepts$Array<@concepts$Map<Word, Num>, n @concepts$Int>) => Int(n);
+Int tablesOf(maps @concepts$Array<T Type, n @concepts$Int>) => tables(maps);
 
 /// String elements, which a generic verb passes on.
 Unit words(values @concepts$Array<Word, n @concepts$Int>) {
@@ -69,6 +76,11 @@ Unit main() {
 	sayInt(sum([1, 2, 3]));
 	sayInt(pass(7));
 	sayInt(rowsOf([[1, 2], [3, 4], [5, 6]]));
+	sayInt(numRows([[1, 2], [3, 4]]));
+	sayInt(numRowsOf([[1, 2], [3, 4], [5, 6], [7, 8]]));
+	spawnedRows Int = spawn numRowsOf([[1, 2]]);
+	sayInt(spawnedRows);
+	sayInt(tablesOf([{ "a", 1; }, { "b", 2; }]));
 	relayWords(["first\n", "second"]);
 	a Num(4);
 	sayInt(later(a, 9).value);
