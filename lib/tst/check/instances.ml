@@ -54,25 +54,6 @@ let origin_and_path ?origin requests (s : S.t) subst at =
       (origin, path @ [ Printf.sprintf "which calls %s at %s, %s" (quote s.name) (where at) (describe_link s subst) ])
   | None -> (Option.value ~default:at origin, [ describe_link s subst ])
 
-(* Runs [f], which types an instance at once instead of from the queue, as a
-   generic subscript's body is typed where a call reaches it: the instance
-   extends the chain it is asked for in, and reports its errors at that
-   chain's origin. The declaration-site check runs without requests, so
-   there the checker notes the instance only. *)
-let in_instance env (s : S.t) subst at f =
-  match env.instances.requests with
-  | None -> with_note env (describe_instance s subst at) f
-  | Some requests ->
-      let origin, path = origin_and_path requests s subst at in
-      let saved = !(requests.current_path) in
-      requests.current_path := Some (origin, path);
-      Fun.protect ~finally:(fun () -> requests.current_path := saved) @@ fun () ->
-      at_origin env origin @@ fun () -> with_note env (describe_path path) f
-
-let verb_ref (s : S.t) subst =
-  { T.Verb_ref.owner = s.owner; name = s.name; instance = binding_args s subst }
-
-
 (* The span of the argument that [s]'s type parameter [bad] was read from,
    given the call's converted arguments: a `T Type` argument for it, or a
    value whose parameter's type writes it (generics.md §3.6). [None] when
@@ -86,10 +67,18 @@ let origin_of (s : S.t) (args : T.Arg.t option list) (reads : S.param -> bool) =
     (List.combine s.params args)
 
 (* Whether [p]'s argument fixes a type parameter of [s] that [subst] fills
-   with a type for which [bad] holds. *)
-let reads_bad (s : S.t) subst bad (p : S.param) =
+   with a type for which [bad] holds, among the parameters [within]
+   mentions when it is given. *)
+let reads_bad ?within (s : S.t) subst bad (p : S.param) =
+  let considered (q : Ty.param) =
+    match within with
+    | None -> true
+    | Some ts -> List.exists (fun t -> List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) (Ty.free_params t)) ts
+  in
   List.exists
     (fun (q : Ty.param) ->
+      considered q
+      &&
       match List.assoc_opt q.id subst with
       | Some (Ty.Type x) ->
           bad x && (p.S.binds = Some q || List.exists (fun r -> r.Ty.id = q.id) (Ty.free_params p.S.pattern))
@@ -97,9 +86,29 @@ let reads_bad (s : S.t) subst bad (p : S.param) =
     s.generics
 
 (* Where an instance of [s] reports a concept type it stores: the argument
-   the concept type was read from. *)
-let concept_origin (s : S.t) subst args =
-  origin_of s args (reads_bad s subst (fun t -> Option.is_some (Type_decls.concept_in t)))
+   the concept type was read from, among the parameters [within] mentions
+   when it is given. *)
+let concept_origin ?within (s : S.t) subst args =
+  origin_of s args (reads_bad ?within s subst (fun t -> Option.is_some (Type_decls.concept_in t)))
+
+(* Runs [f], which types an instance at once instead of from the queue, as a
+   generic subscript's body is typed where a call reaches it: the instance
+   extends the chain it is asked for in, and reports its errors at that
+   chain's origin. The declaration-site check runs without requests, so
+   there the checker notes the instance only. *)
+let in_instance env ?(args = []) (s : S.t) subst at f =
+  match env.instances.requests with
+  | None -> with_note env (describe_instance s subst at) f
+  | Some requests ->
+      let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
+      let saved = !(requests.current_path) in
+      requests.current_path := Some (origin, path);
+      Fun.protect ~finally:(fun () -> requests.current_path := saved) @@ fun () ->
+      at_origin env origin @@ fun () -> with_note env (describe_path path) f
+
+let verb_ref (s : S.t) subst =
+  { T.Verb_ref.owner = s.owner; name = s.name; instance = binding_args s subst }
+
 
 (* A concept type is never storage (syntax.md §2.8), and a concept type may
    fill a type parameter (generics.md §3.6), so a generic call can make a
@@ -109,6 +118,10 @@ let concept_origin (s : S.t) subst args =
    or abort type holds a concept type is ill-formed, reported at the
    argument the concept type was read from. *)
 let check_result env ?(args = []) (s : S.t) subst at =
+  (* A declared result or abort type that is a concept type was reported
+     where the verb is declared (Verb_signatures.check_concepts). *)
+  if s.generics = [] then true
+  else
   let slots =
     (Printf.sprintf "the result of %s" (quote s.name), Ty.subst subst s.ret)
     :: Option.fold ~none:[] ~some:(fun a -> [ (Printf.sprintf "the abort type of %s" (quote s.name), Ty.subst subst a) ]) s.abort
@@ -120,7 +133,7 @@ let check_result env ?(args = []) (s : S.t) subst at =
         if Ty.equal t c then Printf.sprintf "%s is the concept type %s" slot (quote (Ty.to_string c))
         else Printf.sprintf "%s is %s, which holds the concept type %s" slot (quote (Ty.to_string t)) (quote (Ty.to_string c))
       in
-      let origin = concept_origin s subst args in
+      let origin = concept_origin ~within:(s.ret :: Option.to_list s.abort) s subst args in
       error env (Option.value ~default:at origin)
         (Printf.sprintf "%s, and a concept type is never storage (%s)" held (describe_link s subst));
       false

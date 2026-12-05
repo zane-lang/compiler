@@ -226,8 +226,8 @@ and subst_concept s = function
   | c -> c
 
 (* [t] with every occurrence of a type parameter in [bare] replaced by
-   [Error], which [unify] accepts against any type, together with a mode
-   written over the occurrence. This is a parameter's type as inference
+   [Error], which [unify] accepts against any type; a bare `&T` or `^T`
+   becomes [Error] whole, its mode dropped. This is a parameter's type as inference
    reads it: an argument at a marked occurrence fixes the parameter, and one
    at a bare occurrence takes the type fixed elsewhere (generics.md §5.2). *)
 let rec wildcard (bare : param list) t =

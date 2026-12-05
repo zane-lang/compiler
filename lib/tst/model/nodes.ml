@@ -26,7 +26,6 @@ module Verb_ref = struct
   }
 end
 
-(* D7: an identifier read as a value. *)
 (* One step into a literal, toward the entries a [Coerce_elements]
    converts: an array literal's elements, or a map literal's keys or
    values. *)
@@ -37,6 +36,7 @@ module Part = struct
   let path_to_string path = String.concat "." (List.map to_string path)
 end
 
+(* D7: an identifier read as a value. *)
 module Name_ref = struct
   type t =
     | Local of Local.t

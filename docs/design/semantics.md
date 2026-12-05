@@ -586,7 +586,7 @@ flows down.** The spec supports this directly:
   `lexical.md` §7).
 - A concept type becomes a storage type only through an implicit constructor at
   a coercion site (`types.md` §2.6, §4.2).
-- The coercion sites are exactly the positional arguments of calls and
+- The coercion sites are the positional arguments of calls and
   constructors, field-constructor entries, enum-map entries, and string
   interpolation sites, whose destination is `@primitives$String`
   (`types.md` §2.8), and the elements of an array literal and the keys
@@ -629,10 +629,11 @@ flows down.** The spec supports this directly:
   generic `print` in the generic phase, before the implicit phase could convert
   the `1` to `Int` (`functions.md` §5). When no candidate accepts a call
   because two marked occurrences fixed different types, the error names the
-  parameter and both types, and, when one is a literal's, adds a hint to
-  wrap the literal in the other or to write the later occurrence bare.
-  Every call that resolves among overloads gives the hint the same way,
-  since `Overloads.report_resolution` tests the arguments as the call placed
+  parameter and both types, and, when one is a bare integer, float or
+  string literal's, adds a hint to wrap the literal in the other or to
+  write the later occurrence bare. Every form of call that finds no
+  candidate reports such a conflict the same way, since
+  `Overloads.report_resolution` tests the arguments as the call placed
   them.
 - A concept type that fills a type parameter is never storage
   ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §3.6). `Instances.check_result` reports an instance whose

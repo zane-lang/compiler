@@ -373,7 +373,7 @@ Error: the parameter `tin` holds `@concepts$Int` inside `bad$Tin<@concepts$Int>`
 File "fixtures/typing/reject/bad/concepts.zn", line 15, characters 1-27:
 15 | @concepts$Int seven() => 7;
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `@concepts$Int` is a concept type, and a concept type is never storage, so it cannot be a result of `seven`
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a result of `seven`
 File "fixtures/typing/reject/bad/concepts.zn", line 34, characters 1-63:
 34 | implicit Cork(name @concepts$String) => init{ size = Int(2); }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -385,15 +385,15 @@ Error: no `alike` accepts (bad$Count, @concepts$Int); the candidate is `T alike(
 File "fixtures/typing/reject/bad/concepts.zn", line 47, characters 10-11:
 47 |     keep(1);
    |          ^
-Error: `@concepts$Int` is a concept type, and a concept type is never storage, so it cannot be a local (in `keep` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:21)
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a local (in `keep` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:21)
 File "fixtures/typing/reject/bad/concepts.zn", line 48, characters 11-17:
 48 |     relay("text");
    |           ^^^^^^
-Error: `@concepts$String` is a concept type, and a concept type is never storage, so it cannot be a local (in `relay` with T = @concepts$String; which calls `keep` at fixtures/typing/reject/bad/concepts.zn:24, in `keep` with T = @concepts$String, at fixtures/typing/reject/bad/concepts.zn:21)
+Error: `@concepts$String` is a concept type, which is never storage, so it cannot be a local (in `relay` with T = @concepts$String; which calls `keep` at fixtures/typing/reject/bad/concepts.zn:24, in `keep` with T = @concepts$String, at fixtures/typing/reject/bad/concepts.zn:21)
 File "fixtures/typing/reject/bad/concepts.zn", line 49, characters 12-25:
 49 |     listOf(@concepts$Int);
    |            ^^^^^^^^^^^^^
-Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, and a concept type is never storage, so it cannot be a local (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:26)
+Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be a local (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:26)
 File "fixtures/typing/reject/bad/concepts.zn", line 49, characters 12-25:
 49 |     listOf(@concepts$Int);
    |            ^^^^^^^^^^^^^
@@ -1537,7 +1537,7 @@ Error: `@primitives$I64` is a value type, and `&` marks only a reference type (a
 File "fixtures/typing/reject/bad/types.zn", line 10, characters 13-26:
 10 |     literal @concepts$Int;
    |             ^^^^^^^^^^^^^
-Error: `@concepts$Int` is a concept type, and a concept type is never storage, so it cannot be a field
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a field
 File "fixtures/typing/reject/bad/types.zn", line 11, characters 16-22:
 11 |     inline Box<T Type>;
    |                ^^^^^^

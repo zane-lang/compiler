@@ -24,8 +24,9 @@ type kind =
 type param = {
   name : string;
   ty : Ty.t;
-  (* [ty] as inference reads it (Ty.wildcard): a type parameter stays where
-     it is marked (`x T Type`) and is a wildcard where it is bare (`y T`). An
+  (* The wildcarded form of [ty] that inference reads (Ty.wildcard): a type
+     parameter stays where it is marked (`x T Type`) and is a wildcard where
+     it is bare (`y T`). An
      argument at a marked occurrence fixes the parameter and is never
      converted; one at a bare occurrence converts to the type fixed
      elsewhere (generics.md §5.2, types.md §4.2). *)

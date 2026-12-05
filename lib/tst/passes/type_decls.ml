@@ -120,7 +120,7 @@ let misplaced_roaming env span what (t : Ty.t) =
 let check_storage env ?(roaming = false) span what (t : Ty.t) =
   if mentions_concept t then
     error env span
-      (Printf.sprintf "%s, and a concept type is never storage, so it cannot be %s"
+      (Printf.sprintf "%s, which is never storage, so it cannot be %s"
          (describe_concept t) what)
   else if Ty.is_roaming t && not roaming then misplaced_roaming env span what t
 

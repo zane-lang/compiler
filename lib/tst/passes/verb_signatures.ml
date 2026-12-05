@@ -480,7 +480,12 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       scan_ret env intro ret_type;
       check_params_unique env params;
       let sc = signature_scope d intro in
-      let this_ = value_param (twins env d intro) ~name:"this" (fun sc -> Type_decls.resolve env sc this_type) in
+      (* `this S Type` is a marked occurrence of `S` written bare, so it is
+         resolved where `S` is itself, not its twin. *)
+      let this_ =
+        if this_introduces then S.param "this" (Type_decls.resolve env sc this_type)
+        else value_param (twins env d intro) ~name:"this" (fun sc -> Type_decls.resolve env sc this_type)
+      in
       let r, abort = ret env sc ret_type in
       make ~is_mut ~abort ~kind:S.Method ~name:name.N.Name.text
         (this_ :: List.map (param env (twins env d intro) intro) params)
@@ -762,7 +767,7 @@ let check_concepts env (d : decl) (s : S.t) =
   let stored what t =
     if Type_decls.mentions_concept t then
       error env d.span
-        (Printf.sprintf "%s, and a concept type is never storage, so it cannot be %s of %s"
+        (Printf.sprintf "%s, which is never storage, so it cannot be %s of %s"
            (Type_decls.describe_concept t) what (quote s.name))
   in
   match s.kind with
