@@ -655,9 +655,10 @@ flows down.** The spec supports this directly:
   `Vector<@concepts$Int>` included, and the instance's body reports a local
   that holds one. Each is reported at the argument the concept type was
   read from, the literal `2` here (for a result that holds two concept
-  types, the argument that supplied the one the message names), with the chain of instances from there
-  (`Instances.concept_origin`), and the call is then typed as an error, so
-  a declaration it initializes reports nothing more.
+  types, the argument that supplied the concept type the message names),
+  with the chain of instances from there (`Instances.concept_origin`), and
+  the call is then typed as an error, so a declaration it initializes
+  reports nothing more.
 
 So the only place a destination type matters is a coercion site, and there the
 destination comes from the candidate being tried, not from context; an
