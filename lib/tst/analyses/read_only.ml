@@ -309,7 +309,8 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
         | None ->
             List.fold_left
               (fun acc (p : S.param) ->
-                Taint.union acc (under [ Field p.S.name ] (store env p.S.ty (taint_of_param p))))
+                Taint.union acc
+                  (under [ Field p.S.name ] (store env (param_type ctor p) (taint_of_param p))))
               Taint.empty params
       in
       Taint.union (store env e.T.Expr.ty r) (opt_handler env w handler)
@@ -415,7 +416,9 @@ and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
   let s = summary_of w callee in
   let sg = Env.signature_of env callee in
   let tys =
-    match sg with Some sg -> List.map (fun (p : S.param) -> p.S.ty) sg.S.params | None -> []
+    match sg with
+    | Some sg -> List.map (fun (p : S.param) -> param_type callee p) sg.S.params
+    | None -> []
   in
   let res =
     match s with
@@ -432,6 +435,13 @@ and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
       write_subject env w args taints into
   | _ -> ());
   store env e.T.Expr.ty res
+
+(* A parameter's type at the call's type arguments. The signature's own type
+   may be a generic parameter, which [carries] counts as able to hold a
+   reference; `@primitives$push` filled with `Int` takes an `Int`, which holds
+   none. *)
+and param_type (callee : T.Verb_ref.t) (p : S.param) =
+  Ty.subst (List.map (fun ((q : Ty.param), a) -> (q.Ty.id, a)) callee.T.Verb_ref.instance) p.S.ty
 
 (* The taint that a verb with no body to summarise -- an intrinsic, a function
    value -- may have kept of its arguments: the taint of every argument whose
