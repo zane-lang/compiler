@@ -376,12 +376,13 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
             "Unit f() { abort init { a; } (y)(); }",
             1,
         )
-        # With nothing to open the next statement, the `(y);` has no reading.
+        # With nothing to open a call, the `(y);` reads only as a block's
+        # binder, which the statement check rejects outside a block argument.
         self.assert_derivations(
             "UIDENT LIDENT LPAREN RPAREN LCURLY ABORT MATCH LPAREN LIDENT "
             "RPAREN LCURLY RCURLY LPAREN LIDENT RPAREN SEMICOLON RCURLY EOF",
             "Unit f() { abort match (x) { } (y); }",
-            0,
+            1,
         )
 
     def test_a_value_closed_by_a_brace_takes_a_member_postfix(self) -> None:

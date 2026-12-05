@@ -52,7 +52,7 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
         let name = p.N.Param.name in
         if List.mem_assoc name.N.Name.text ctx.params then
           error env name.N.Name.span
-            (Printf.sprintf "%s is a parameter of this verb, and a lambda's parameter may not reuse it (lexical.md §4.5)"
+            (Printf.sprintf "%s is a type or number parameter of this verb, and a lambda's parameter may not reuse it (lexical.md §4.5)"
                (quote name.N.Name.text))
         else Env.report_shadowing env ctx.file ~what:"a parameter" name;
         let local = fresh_local env p.N.Param.name.N.Name.text t p.N.Param.span in

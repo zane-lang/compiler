@@ -802,10 +802,13 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
       match (spelling, args) with
       | "@controlflow$branch", [ T.Arg.Value cond; body ] ->
           let cond = expr st ctx cond in
-          (* The block receives `@primitives$Unit`, which holds nothing. *)
+          (* The block receives `@primitives$Unit`. A binder gets a slot of
+             its own holding it, so a call that borrows the binder in place,
+             as a method's `this`, finds a place to borrow. *)
           let pass (l : T.Local.t) (inner : ctx) =
-            Hashtbl.replace inner.env l.T.Local.id (Future { settle = (fun () -> []); at = None });
-            []
+            let id = fresh st in
+            Hashtbl.replace inner.env l.T.Local.id (slot st l.T.Local.ty id);
+            [ Stat.Let { id; value = unit_ } ]
           in
           [ Stat.If { cond; body = code ~pass st ctx span body } ]
       | "@controlflow$repeat", [ T.Arg.Value count; body ] ->

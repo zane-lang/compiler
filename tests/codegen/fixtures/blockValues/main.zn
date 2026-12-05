@@ -59,6 +59,12 @@ Unit both(first T Type, second T, body @concepts$Block<T>) {
 	return Unit();
 }
 
+/// A method on the Unit value, which borrows its `this` in place.
+Unit again(this Unit, body @concepts$Block<Unit>) {
+	@controlflow$branch(true, body);
+	return Unit();
+}
+
 type Person = #struct {
 	name String;
 	age Int;
@@ -132,6 +138,16 @@ Unit main() {
 		runs = @operators$add(runs, Int(1));
 	});
 	check(@operators$equal(runs, Int(4)));
+
+	// `branch` passes the Unit value, which a binder holds in a place of its
+	// own, so a method can borrow it as its `this`.
+	ran Bool = if(true) {
+		(nothing);
+		nothing:again() {
+			runs = @operators$add(runs, Int(1));
+		}
+	}
+	check(@operators$equal(runs, Int(5)));
 
 	// `run` from a generic verb, twice over one block.
 	total = Int(0);
