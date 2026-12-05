@@ -424,7 +424,7 @@ and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
   | Some sg when sg.S.is_mut && S.is_method sg ->
       let into =
         match s with
-        | Some s -> substitute (Array.of_list taints) s.into_this
+        | Some s -> substitute (Array.of_list (stored env tys taints)) s.into_this
         | None -> whole (passed env (List.tl tys) (List.tl taints))
       in
       write_subject env w args taints into
@@ -438,6 +438,22 @@ and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
 and param_types (callee : T.Verb_ref.t) (params : S.param list) =
   let s = List.map (fun ((q : Ty.param), a) -> (q.Ty.id, a)) callee.T.Verb_ref.instance in
   List.map (fun (p : S.param) -> Ty.subst s p.S.ty) params
+
+(* The arguments' taints as a `mut` method's summary may store them in `this`:
+   the subject's whole, and every other argument's only when its parameter's
+   type can hold a reference, since a value stored is a copy (memory.md
+   §2.10). Every instance of a generic shares one summary, so a summary
+   records what any instance stores: `push` on a `ListRef<&Jar>` stores its
+   argument's reference, and the same summary applies to `push` on a
+   `ListRef<Jar>`, whose argument holds none. *)
+and stored env tys taints =
+  let rec go tys taints =
+    match (tys, taints) with
+    | ty :: tys, t :: taints -> store env ty t :: go tys taints
+    | [], taints -> taints
+    | _, [] -> []
+  in
+  match (tys, taints) with _ :: tys, subject :: rest -> subject :: go tys rest | _ -> taints
 
 (* The taint that a verb with no body to summarise -- an intrinsic, a function
    value -- may have kept of its arguments: the taint of every argument whose
