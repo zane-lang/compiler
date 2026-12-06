@@ -121,3 +121,52 @@ The `justfile` holds project actions: rebuilding, watching, the test suites,
 promoting golden files, the machine-checked grammar proof
 (`just verify-grammar`), and automaton explanations (`just explain`, which
 takes arguments).
+
+## Code map
+
+`just code-map` writes `reports/code-map/index.html`, one HTML page that maps
+how the compiler's code fits together. The page opens on the libraries, drawn
+with each library above the libraries it uses, so the stages read top to bottom
+in their order. Selecting a library shows its modules and C files, selecting a
+module lists its functions, types, exceptions and `external`s, and selecting
+one of those shows everything it uses and everything that uses it. The search
+box finds any of them by name, and `/` moves the cursor into it. The page needs
+nothing but itself, so it opens from disk or from a downloaded artifact.
+
+The map's references are exact, not matched by name. `tools/code_map/` reads
+the `.cmt` file that dune writes for every OCaml module (`dune build @check`
+brings them all up to date, which the recipe runs first), where the OCaml
+compiler records the definition each name refers to. It reads the C runtime
+from the LLVM IR that clang produces for each `runtime/*.c` file, and each C or
+C++ stub file from the symbols in the object that dune built for it. The map
+draws seven kinds of reference:
+
+| Reference | From | To |
+|---|---|---|
+| uses | an OCaml function, value or type | a value it names |
+| names type | an OCaml item | a type its type expressions name |
+| builds or matches | an OCaml item | the type whose constructor or record field it uses |
+| binds C symbol | an OCaml `external` | the stub function that defines its symbol |
+| emits a call to | an OCaml item | the runtime function whose name it holds as a string, which is how codegen calls into the runtime |
+| calls | a C function | a C function it calls or takes the address of |
+| uses struct | a C function | a struct its code uses |
+
+A reference made inside a local function counts for the top-level item that
+contains it. Vendored libraries (`lib/llvm`, `lib/coda`) show as one node
+each, and generated modules (the menhir parser, the embedded runtime source)
+as one node with no items. The standard library and opam packages are left
+out. `just code-map --include-tests` adds `tests/`, without the test
+fixtures under its `fixtures/` directories; `--repo-url` and `--rev`
+link every node to its line on GitHub at that commit.
+
+The tool runs on Linux only, the system CI writes the map on; on macOS and
+Windows it stops with a message, and its tests are skipped.
+
+On each push to `main`, the `Code map` workflow (`.github/workflows/code-map.yml`)
+runs the recipe, keeps the page as the run's `code-map` artifact, and
+publishes it at <https://zane-lang.github.io/compiler/>, with links to the
+pushed commit. The workflow pushes the page to the `gh-pages` branch, and
+GitHub Pages serves that branch once a repository admin sets it as the Pages
+source (Settings, Pages, "Deploy from a branch", `gh-pages`, `/ (root)`). `tests/code_map/` holds the tool's output on small
+fixtures, and `just test-compiler` runs it, so a change that breaks the tool
+fails in its pull request.

@@ -1,0 +1,9 @@
+; A library with one module for each rule of tools/code_map's walk; its
+; neighbour in user/ reaches it through the library's main module. part.c is
+; read as a runtime part, since no rule builds an object for it, and
+; fixture_stubs.c as a stub file. ../dune holds the map of both.
+(library
+ (name code_map_fixture)
+ (foreign_stubs
+  (language c)
+  (names fixture_stubs)))

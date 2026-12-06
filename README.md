@@ -101,7 +101,7 @@ archive by hand, and for how releases are published, see
 | `docs/` | Design documents ([`docs/README.md`](docs/README.md)); `docs/experiments/` keeps the measurements behind them ([`docs/experiments/README.md`](docs/experiments/README.md)) |
 | `editors/` | Generated Tree-sitter and Typst grammars; Neovim support is the [`zane-nvim`](https://github.com/zane-lang/zane-nvim) plugin |
 | `formal/` | The Lean proof that the grammar is unambiguous |
-| `tools/` | Developer tools: the ambiguity checker, grammar generator, `inspect`, nesting check |
+| `tools/` | Developer tools: the ambiguity checker, grammar generator, `inspect`, nesting check, and the code map ([`docs/development.md`](docs/development.md#code-map)) |
 | `dev/` | The pixi environment's commands (`dev/bin/`), setup scripts, release packaging and the maintained benchmarks (`dev/bench/`) |
 | `vendor/coda` | The [Coda](https://github.com/zane-lang/coda) parser, as a Git submodule |
 

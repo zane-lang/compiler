@@ -44,6 +44,14 @@ watch:
 promote:
 	dune promote
 
+# `@check` writes the `.cmt` file of every OCaml module, the executables'
+# included, which a plain build leaves out; the map is read from them.
+[group('build')]
+[doc('Write the code map, an HTML page of how the code fits together, to reports/code-map/index.html')]
+code-map *ARGS:
+	dune build @check ./tools/code_map/code_map.exe
+	_build/default/tools/code_map/code_map.exe -o reports/code-map/index.html {{ARGS}}
+
 # --- Grammar ----------------------------------------------------------------
 
 [group('grammar')]
@@ -88,7 +96,7 @@ _objects_tests := "tests/objects"
 _codegen_tests := "tests/codegen"
 _ffi_tests := "tests/ffi"
 _runtime_tests := "tests/runtime"
-_rest_tests := "tests/parser tests/semantics tests/parity tests/unit tests/nesting"
+_rest_tests := "tests/parser tests/semantics tests/parity tests/unit tests/nesting tests/code_map"
 
 [group('test')]
 [doc('The compiler: golden files, parser acceptance, tiers and memory probes')]
@@ -130,6 +138,7 @@ _warm-runtimes: _zanec
 # The compiler suites that run as scripts rather than Dune rules.
 _compiler-scripts:
 	{{pixi_python}} -m unittest tests.nesting.lizard_check_test -v
+	{{pixi_python}} -m unittest tests.code_map.code_map_test -v
 	{{python}} -m unittest tests.parser.syntax_test -v
 	{{python}} -m unittest tests.tiers.tiers_test -v
 	{{python}} -m unittest tests.runtime.valgrind_test -v
