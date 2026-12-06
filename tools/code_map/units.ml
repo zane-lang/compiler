@@ -35,13 +35,9 @@ let join a b = a ^ "/" ^ b
 
 let module_id unit = join unit.library unit.name
 
+(* In_channel's [with_open_*] close the file even when reading raises. *)
 let first_line path =
-  try
-    let channel = open_in path in
-    let line = try Some (input_line channel) with End_of_file -> None in
-    close_in channel;
-    line
-  with Sys_error _ -> None
+  try In_channel.with_open_text path In_channel.input_line with Sys_error _ -> None
 
 let contains ~sub s =
   let n = String.length sub in
@@ -54,12 +50,7 @@ let generated_header path =
   | None -> false
 
 let read_file path =
-  try
-    let channel = open_in_bin path in
-    let text = really_input_string channel (in_channel_length channel) in
-    close_in channel;
-    Some text
-  with Sys_error _ -> None
+  try Some (In_channel.with_open_bin path In_channel.input_all) with Sys_error _ -> None
 
 let copies_vendor ~root library =
   match read_file (join root (join library "dune")) with

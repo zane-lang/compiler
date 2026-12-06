@@ -221,21 +221,42 @@ let read_part ~root ~root_abs ~scan file =
   let meta = metadata lines in
   { functions = functions ~root_abs ~scan meta [] lines; struct_sites = struct_sites ~root_abs ~scan meta }
 
+(* The fields of an `llvm-nm -P` line, split on any run of spaces or tabs. *)
+let fields line =
+  String.map (function '\t' -> ' ' | c -> c) line
+  |> String.split_on_char ' '
+  |> List.filter (fun field -> field <> "")
+
 let stub_symbols object_path =
   run "llvm-nm" [ "-P"; "--defined-only"; object_path ]
   |> String.split_on_char '\n'
   |> List.filter_map (fun line ->
-         match String.split_on_char ' ' line with
+         match fields line with
          | name :: "T" :: _ when not (starts_with "_Z" name) -> Some name
          | _ -> None)
 
+(* Whether [line] names [name] as a whole identifier followed by `(`, so
+   `twice_fixture_add(` does not count as naming `fixture_add`. *)
+let names_call line name =
+  let sub = name ^ "(" in
+  let n = String.length sub in
+  let rec from i =
+    i + n <= String.length line
+    && ((String.sub line i n = sub && (i = 0 || not (is_ident_char line.[i - 1]))) || from (i + 1))
+  in
+  from 0
+
 (* nm gives no line, so the stub's node points at the first line of its file
-   that names it and opens a parameter list without ending in `;`, which is
-   its definition in the stub files' style. *)
+   that starts in the first column, names the stub followed by `(`, and does
+   not end in `;`: its definition in the stub files' style. A call is
+   indented, and a declaration ends in `;`. *)
 let definition_line text name =
   let lines = String.split_on_char '\n' text in
   let defines line =
-    Units.contains ~sub:(name ^ "(") line
+    line <> ""
+    && line.[0] <> ' '
+    && line.[0] <> '\t'
+    && names_call line name
     && not (String.ends_with ~suffix:";" (String.trim line))
   in
   let rec find i = function
