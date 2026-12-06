@@ -350,6 +350,13 @@ arm that aborts without a handler hands its value to the innermost enclosing
 §5.4), and that handler's binder names what the call's arguments name in the
 same way.
 
+A block argument's binder names what the arguments of the call the block is
+written in name, by the same rule: the callee passes the binder a value it
+reads from its arguments, so a binder of a reference type carries a
+reference into any of them. A block that iterates over a local list of
+references therefore cannot `return` its binder, while a block that iterates
+over a list the caller lent can.
+
 A store from one parameter into a place reached from another is where the first
 comes to rest (§1.11), whether it is a reference or a `^T` parameter carrying
 one. It goes in the verb's summary, as a pair of parameter

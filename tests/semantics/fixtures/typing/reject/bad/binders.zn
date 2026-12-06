@@ -75,3 +75,24 @@ Unit numbered(values @primitives$Array<T Type, n @concepts$Int>, n @primitives$I
 	twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
 	return Unit();
 }
+
+/// A reference binder carries what the call's arguments name, so a reference
+/// to a local owner cannot leave through it.
+Unit strewn(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+&Token handed(fallback &Token) {
+	tokens @primitives$ListRef<&Token> = @primitives$ListRef(&Token);
+	local Token(Int(1));
+	tokens!push(local);
+	strewn(tokens) {
+		(token);
+		return token;
+	}
+	return fallback;
+}

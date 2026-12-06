@@ -100,6 +100,19 @@ package app
                   expr Var view | view
       stat Return | return total;
         expr Var total | total
+  decl Verb brightest | &Lamp brightest(views &@pr … view; } return fallback; }
+    param views | views &@primitives$ListRef<&Lamp>
+    param fallback | fallback &Lamp
+    block | { each(views) { (view); re … view; } return fallback; }
+      stat Expr | each(views) { (view); return view; }
+        expr Call each | each(views) { (view); return view; }
+          expr Var views | views
+          block | { (view); return view; }
+            binder view | view
+            stat Return | return view;
+              expr Var view | view
+      stat Return | return fallback;
+        expr Var fallback | fallback
   decl Alias Int | alias Int = @primitives$I64
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Bool | alias Bool = @primitives$Bool

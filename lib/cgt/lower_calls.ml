@@ -591,6 +591,56 @@ and invoked w ?fn st ctx span v args handler =
     let body = [ Stat.Let { id; value }; Stat.Switch { value = source; cases } ] in
     { Expr.node = Expr.Expand { label; body; result }; ty = o.ok }
 
+(* Binds parameter [p] of an expanded verb, or the binder of a block that
+   `@controlflow$run` runs, to the value argument [a], and returns the
+   statements that run first. A block, an array literal and any other literal
+   given to a concept-typed parameter stand for themselves; any other value is
+   bound by [bind_value]. *)
+and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : T.Expr.t) =
+  match p.T.Local.ty with
+  | Tty.Concept (Tty.Block _) -> (
+      match a.T.Expr.node with
+      | T.Expr.Var (T.Name_ref.Local l) -> (
+          match lookup ctx span l with
+          | Code c ->
+              bind p (Code c);
+              []
+          | _ -> Diagnostic.bug ~span "lowering expected a block here")
+      | _ -> Diagnostic.bug ~span "lowering expected a block here")
+  (* An array literal's elements are values the caller's code
+     names, so the array is made here, where the call is written,
+     and the parameter names its slot. *)
+  | Tty.Concept (Tty.Array_lit (t, n))
+    when stored_elements t && is_array_lit (literal_of ctx a) ->
+      let arr = array_type t n in
+      let value = w.primitive st ctx span "@primitives$Array" [ T.Arg.Value a ] arr in
+      let id = fresh st in
+      bind p (slot st arr id);
+      if held st span arr then
+        let layout = layout st span arr in
+        [ Stat.Hold { id; scope = arena st ctx.scope; value; layout } ]
+      else [ Stat.Let { id; value } ]
+  (* A literal stands for itself. A spawned call's array literal is
+     a value in a slot by now (specialized), which the parameter
+     names too. *)
+  | Tty.Concept _ -> (
+      let lit = literal_of ctx a in
+      match lit.T.Expr.node with
+      | T.Expr.Var (T.Name_ref.Local l) -> (
+          match lookup ctx span l with
+          | (Slot _ | Pointer _) as b ->
+              bind p b;
+              []
+          | _ ->
+              bind p (Literal lit);
+              [])
+      | _ ->
+          let lets, lit = captured w st ctx span ~into lit in
+          bind p (Literal lit);
+          lets)
+  | _ ->
+      bind_value w st ctx span ~is_mut ~viewed:(viewed ()) bind p a
+
 (* A value argument [a] bound to the parameter [p] of a verb being expanded
    (L11), or to a block's binder, which receives its value as a parameter
    does (control-flow.md §2.5): the subject or a borrowed owner to the
@@ -676,48 +726,9 @@ and expand w st ctx span v args handler ret =
            | T.Arg.Block block, _ ->
                bind p (Code { block; ctx });
                []
-           | T.Arg.Value a, Tty.Concept (Tty.Block _) -> (
-               match a.T.Expr.node with
-               | T.Expr.Var (T.Name_ref.Local l) -> (
-                   match lookup ctx span l with
-                   | Code c ->
-                       bind p (Code c);
-                       []
-                   | _ -> Diagnostic.bug ~span "lowering expected a block here")
-               | _ -> Diagnostic.bug ~span "lowering expected a block here")
-           (* An array literal's elements are values the caller's code
-              names, so the array is made here, where the call is written,
-              and the parameter names its slot. *)
-           | T.Arg.Value a, Tty.Concept (Tty.Array_lit (t, n))
-             when stored_elements t && is_array_lit (literal_of ctx a) ->
-               let arr = array_type t n in
-               let value = w.primitive st ctx span "@primitives$Array" [ arg ] arr in
-               let id = fresh st in
-               bind p (slot st arr id);
-               if held st span arr then
-                 let layout = layout st span arr in
-                 [ Stat.Hold { id; scope = arena st ctx.scope; value; layout } ]
-               else [ Stat.Let { id; value } ]
-           (* A literal stands for itself. A spawned call's array literal is
-              a value in a slot by now (specialized), which the parameter
-              names too. *)
-           | T.Arg.Value a, Tty.Concept _ -> (
-               let lit = literal_of ctx a in
-               match lit.T.Expr.node with
-               | T.Expr.Var (T.Name_ref.Local l) -> (
-                   match lookup ctx span l with
-                   | (Slot _ | Pointer _) as b ->
-                       bind p b;
-                       []
-                   | _ ->
-                       bind p (Literal lit);
-                       [])
-               | _ ->
-                   let lets, lit = captured w st ctx span ~into:env lit in
-                   bind p (Literal lit);
-                   lets)
            | T.Arg.Value a, _ ->
-               bind_value w st ctx span ~is_mut:v.signature.S.is_mut ~viewed:(viewed st v p) bind p a)
+               bind_argument w st ctx span ~is_mut:v.signature.S.is_mut
+                 ~viewed:(fun () -> viewed st v p) ~into:env bind p a)
          v.params args)
   in
   let t = ty st span ret in

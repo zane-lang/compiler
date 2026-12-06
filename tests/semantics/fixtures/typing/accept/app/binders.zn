@@ -51,3 +51,13 @@ Int lit() {
 	}
 	return total;
 }
+
+/// A reference binder may leave through `return` when the list its callee
+/// reads it from is the caller's.
+&Lamp brightest(views &@primitives$ListRef<&Lamp>, fallback &Lamp) {
+	each(views) {
+		(view);
+		return view;
+	}
+	return fallback;
+}

@@ -58,6 +58,10 @@ File "fixtures/typing/reject/bad/binders.zn", line 75, characters 44-49:
 75 |     twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
    |                                            ^^^^^
 Error: the parameter `slots` is declared twice (in `numbered`, which nothing instantiates)
+File "fixtures/typing/reject/bad/binders.zn", line 95, characters 16-21:
+95 |         return token;
+   |                ^^^^^
+Error: this stores a reference to `tokens` in the caller's result, which outlives the body `tokens` is scoped to
 File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 9-13:
 14 |     Jar(body);
    |         ^^^^

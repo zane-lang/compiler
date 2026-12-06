@@ -502,6 +502,13 @@ and record w (e : T.Expr.t) n =
 and arg env w (call : T.Expr.t) = function
   | T.Arg.Value e -> expr env w e
   | T.Arg.Block b ->
+      (* The block's binder holds a value the callee passes, which may carry
+         a reference to anything the call's arguments name, as the call's
+         result may (control-flow.md §2.5). A handler's binder is given the
+         same names. *)
+      Option.iter
+        (fun (l : T.Local.t) -> add w l (names env w { call with T.Expr.ty = l.T.Local.ty }))
+        b.T.Block.binder;
       let acc = ref Names.empty in
       let saved = w.resolve in
       w.resolve <- [ (call.T.Expr.ty, acc) ];

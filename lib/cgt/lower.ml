@@ -845,10 +845,12 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
             | None -> { T.Local.id = -1; name = "_"; ty = value.T.Expr.ty; span = value.T.Expr.span }
           in
           let t = l.T.Local.ty in
-          let viewed = (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && pooled st t in
+          let viewed () = (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && pooled st t in
           let bind (p : T.Local.t) b = Hashtbl.replace env p.T.Local.id b in
-          (* The binder is bound before the block is lowered, which reads it. *)
-          let bound = Lower_calls.bind_value walk st ctx span ~is_mut:false ~viewed bind l value in
+          (* The binder is bound before the block is lowered, which reads it.
+             A literal given to a concept-typed binder, as in `run(1, ...)`,
+             stands for itself, as it does for an expanded verb's parameter. *)
+          let bound = Lower_calls.bind_argument walk st ctx span ~is_mut:false ~viewed ~into:env bind l value in
           bound @ code st ctx span body
       | "@controlflow$exitFromCall", [] -> ctx.exit_call span
       | "@controlflow$work", [ T.Arg.Value subject; T.Arg.Value step; T.Arg.Value test ] ->

@@ -139,6 +139,17 @@ Unit main() {
 	});
 	check(@operators$equal(runs, Int(4)));
 
+	// A bare literal stands for itself, as it does for a concept-typed
+	// parameter, so the binder `seven` is the literal `7`.
+	@controlflow$run(7, {
+		(seven);
+		runs = @operators$add(runs, Int(seven));
+	});
+	@controlflow$run(1, {
+		runs = @operators$add(runs, Int(1));
+	});
+	check(@operators$equal(runs, Int(12)));
+
 	// `branch` passes the Unit value, which a binder holds in a place of its
 	// own, so a method can borrow it as its `this`.
 	ran Bool = if(true) {
@@ -147,7 +158,7 @@ Unit main() {
 			runs = @operators$add(runs, Int(1));
 		}
 	}
-	check(@operators$equal(runs, Int(5)));
+	check(@operators$equal(runs, Int(13)));
 
 	// `run` from a generic verb, twice over one block.
 	total = Int(0);
