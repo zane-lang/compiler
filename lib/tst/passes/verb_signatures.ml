@@ -167,10 +167,8 @@ let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
 (* A verb's parameters name distinct identifiers, and none reuses a package
    member or an imported name of the verb's file (lexical.md §4.5). [names]
    are the parameters' identifiers. A field constructor's entries are
-   parameters of its body too, but each repeats the identifier of the field
-   it fills (types.md §3.3), so [members] is false for them, and an entry
-   may share its field's identifier with a package member. *)
-let check_names_unique ?(members = true) env intro (names : N.Name.t list) =
+   parameters of its body too, so the same rule covers them. *)
+let check_names_unique env intro (names : N.Name.t list) =
   let seen = Hashtbl.create 4 in
   List.iter
     (fun (n : N.Name.t) ->
@@ -189,7 +187,7 @@ let check_names_unique ?(members = true) env intro (names : N.Name.t list) =
                "%s is a type or number parameter of this verb, and a parameter may not reuse it \
                 (lexical.md §4.5)"
                (quote name))
-        else if members then Env.report_shadowing env intro.file ~what:"a parameter" n
+        else Env.report_shadowing env intro.file ~what:"a parameter" n
       end)
     names
 
@@ -509,7 +507,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
               marking intro f.N.Constructor_field.name.N.Name.text (fun () ->
                   scan_param_type env intro f.N.Constructor_field.type_))
             fs;
-          check_names_unique ~members:false env intro
+          check_names_unique env intro
             (List.map (fun (f : N.Constructor_field.t) -> f.N.Constructor_field.name) fs));
       let sc = signature_scope d intro in
       let built = Type_decls.resolve env sc type_ in

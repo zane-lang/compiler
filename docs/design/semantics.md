@@ -912,8 +912,9 @@ reuses the identifier. Three places check it:
   and a block's binder against the enclosing locals, the generic parameters
   of the verb, and the package members and imported names the file can write
   (`Env.bare_values`).
-- `Verb_signatures` checks a verb's parameters and the type and number
-  parameters its signature introduces, and `Type_decls.header_params` checks a
+- `Verb_signatures` checks a verb's parameters, a field constructor's
+  entries included, and the type and number parameters its signature
+  introduces, and `Type_decls.header_params` checks a
   type's `<>` header, through `Env.report_shadowing`.
 - `Lambdas.lambda` checks a lambda's parameters against the package members,
   the imported names and the verb's generic parameters only, since a lambda

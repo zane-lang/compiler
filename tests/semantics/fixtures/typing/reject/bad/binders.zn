@@ -217,3 +217,10 @@ Unit filledRef() {
 type Pole = struct { north Bool; }
 
 Pole ~(handsOn Pole) => handsOn;
+
+/// A field constructor's entries are parameters too, so an entry may not
+/// reuse a package member's identifier, even the identifier of the field it
+/// fills.
+type Coin = struct { spend Int; }
+
+Coin{ spend Int; } => init{ spend; }

@@ -138,6 +138,10 @@ File "fixtures/typing/reject/bad/binders.zn", line 219, characters 8-15:
 219 | Pole ~(handsOn Pole) => handsOn;
     |        ^^^^^^^
 Error: `handsOn` names the declaration at fixtures/typing/reject/bad/binders.zn:104, and a parameter may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 226, characters 7-12:
+226 | Coin{ spend Int; } => init{ spend; }
+    |       ^^^^^
+Error: `spend` names the declaration at fixtures/typing/reject/bad/binders.zn:36, and a parameter may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 5-14:
 14 |     Jar(body);
    |     ^^^^^^^^^
