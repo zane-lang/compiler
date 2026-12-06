@@ -27,7 +27,8 @@
    parameter; [Needs ps] instead makes [ps] a requirement of the enclosing
    verb, which every call of the verb checks of its arguments. These
    requirements are per-verb summaries, settled to a fixed point
-   ([Fixpoint]). A lambda's parameters, and a handler's binder, have no
+   ([Fixpoint]). A block's binder holds what its call's arguments hold. A
+   lambda's parameters, and a handler's binder, have no
    arguments to check, so their provenance is [Bad], except the `this` of a
    lambda written as a pool's step: it is an element, of which this rule
    already holds. *)
@@ -353,6 +354,19 @@ and expr w (e : T.Expr.t) =
   | T.Expr.Case_read { handler = h; _ } ->
       handler h
   | T.Expr.Match { handler = Some h; _ } -> handler h
+  | _ -> ());
+  (* A block's binder holds a value its callee passes, which holds only the
+     references the call's arguments hold, as the call's result does: a
+     verb hands its block parameter no reference to storage of its own
+     (Scopes). *)
+  (match e.T.Expr.node with
+  | T.Expr.Call { args; _ } | T.Expr.Construct { args; _ } | T.Expr.Call_value { args; _ } ->
+      List.iter
+        (function
+          | T.Arg.Block { T.Block.binder = Some l; _ } ->
+              bind w l (if reaches w.env l.T.Local.ty then node w e else constant)
+          | _ -> ())
+        args
   | _ -> ());
   List.iter
     (function

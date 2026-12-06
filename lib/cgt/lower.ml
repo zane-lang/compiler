@@ -837,12 +837,19 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
           (* The block runs once and receives [value] as a parameter of its
              type receives an argument (memory.md §2.9). A block without a
              binder still has the value computed, for what computing it
-             does, under a name nothing reads. *)
+             does, under a name nothing reads, of the type `T` the call
+             fixed: the value's own type when it is an `&` value, and
+             otherwise that type without a `^`, so a roaming local given
+             to `run` is borrowed, never moved (Overloads.held). *)
           let block, env = block_env ctx span body in
           let l =
             match block.T.Block.binder with
             | Some l -> l
-            | None -> { T.Local.id = -1; name = "_"; ty = value.T.Expr.ty; span = value.T.Expr.span }
+            | None ->
+                let ty =
+                  match value.T.Expr.ty with Tty.Reference _ as r -> r | t -> Tty.strip_mode t
+                in
+                { T.Local.id = -1; name = "_"; ty; span = value.T.Expr.span }
           in
           let t = l.T.Local.ty in
           let viewed () = (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && pooled st t in

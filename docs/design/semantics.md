@@ -355,7 +355,10 @@ written in name, by the same rule: the callee passes the binder a value it
 reads from its arguments, so a binder of a reference type carries a
 reference into any of them. A block that iterates over a local list of
 references therefore cannot `return` its binder, while a block that iterates
-over a list the caller lent can.
+over a list the caller lent can. The rule holds because a verb hands its block
+parameter on only with values whose names outlive the body: a call that
+passes a block parameter is checked as a return is, so a verb cannot run the
+caller's block with a reference to its own local.
 
 A store from one parameter into a place reached from another is where the first
 comes to rest (§1.11), whether it is a reference or a `^T` parameter carrying
@@ -409,8 +412,9 @@ In a block that runs more than once, a spawn takes its subject from a local
 declared in that block or in a block inside it. A block runs more than once
 when it is `@controlflow$repeat`'s body, a block argument to a function
 value, or a block argument at a position its verb runs more than once: one
-it passes on to such a position or to a function value, or passes anywhere
-from inside a block that runs more than once, computed to a fixed
+it passes on to such a position or to a function value, passes anywhere
+from inside a block that runs more than once, or passes at two calls, as a
+verb that runs its block once with each of two values does, computed to a fixed
 point over every body (`lib/tst/analyses/repeats.ml`). `Semantics.check`
 computes it once and hands it to this analysis and the read-only analysis.
 
@@ -440,7 +444,10 @@ when the local may still be unread, against every loan live there other than
 the spawn's own. Inside the handler, an `&` local names every place it is
 bound to anywhere in the body, and so does, everywhere in the body, a local
 that the handler binds again. A `match` binder is its scrutinee's payload, so
-a write through the binder writes the scrutinee. An `&T` parameter
+a write through the binder writes the scrutinee. A block's binder names the
+places its call's arguments name: what an `&` argument names, and the place
+an argument is, and a binder of an `&` type also anything a reference inside
+such a place names. An `&T` parameter
 names a root of its own outside the body. A `!` call writes its subject and
 every place the subject reaches through `&` fields.
 
@@ -484,8 +491,9 @@ it meets its arguments'; a `!` call meets its other arguments into its
 subject's local, and so does a call passed an `&` taken of a local's place.
 `start` requires its element to be constant; a requirement on parameters
 becomes the verb's summary, which each call checks against its arguments or
-passes on, computed to a fixed point as for scopes. A lambda's parameters and
-a handler's binder have no arguments to check and are not constant, except
+passes on, computed to a fixed point as for scopes. A block's binder holds
+what its call's arguments hold, as the call's result does. A lambda's
+parameters and a handler's binder have no arguments to check and are not constant, except
 the `this` of a lambda written as a pool's step, which is an element of a
 pool and so already passes.
 
@@ -688,7 +696,7 @@ Where the typing rules need care:
 | Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
 | `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
-| Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter that borrows the value. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1), and `Block<T Type>` is rejected because the type argument introduces no parameter (`generics.md` §5.5). |
+| Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter of type `T`: it borrows the value, or holds the reference when `T` is an `&` type. `Block<&T>` and `Block<T>` are therefore different types, and a block parameter is handed on only where its type argument matches. A type parameter that a block parameter's type argument names is fixed by an `&` argument to that `&` type, the argument's own type (`generics.md` §5.2), so `run` given an `&T` value runs its block with `&T` (`Overloads.held`); a `^` argument fixes it without the `^`, so `run` borrows a roaming owner. A block is no value: it fixes no type parameter, no function type takes one, and no `return` or `abort` hands one on. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1). No introduction appears anywhere inside `Block<...>`, because the type argument introduces no parameter (`generics.md` §4.4, §5.5), and an instance's type argument is checked as a parameter's type is (`Type_decls.wrong_kind`). A block parameter that a body passes at two calls counts as running more than once (`Repeats`). |
 | Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements `T` is their concept type, which fixes a parameter at a marked occurrence like any other type (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type as a concrete type or a bare occurrence (`types.md` §4.2). A map literal's `@concepts$Map<K, V>` is read the same way, its keys and values each converting. Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
 
 ---
@@ -1005,8 +1013,9 @@ three-element array and `4` matches nothing.
 
 **Borrows** (`lib/tst/analyses/borrows.ml`, [`memory.md`](https://github.com/zane-lang/spec/blob/2a02e33/spec/memory.md) §2.9.1,
 [`adt.md`](https://github.com/zane-lang/spec/blob/2a02e33/spec/adt.md) §5.1). A call's borrows are its subject and each argument
-passed to a bare parameter, or to a `^T` filled with a value type; an `&T`
-argument is not one. A call is an error when a borrow overlaps a place
+passed to a bare parameter, or to a `^T` filled with a value type. An `&`
+argument to a bare parameter borrows the object the reference names, and an
+argument to an `&T` parameter is not a borrow. A call is an error when a borrow overlaps a place
 written by its `mut` subject (for a borrow argument), by a block argument, or
 by an argument written after it. A part writes a place it assigns, makes the
 subject of a `!` call, or moves an owner out of; a lambda in it writes

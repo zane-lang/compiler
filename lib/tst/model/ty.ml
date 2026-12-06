@@ -403,7 +403,7 @@ and concept_equal a b =
   | Array_lit (t, n), Array_lit (u, m) | Mixed_lit (t, n), Mixed_lit (u, m) ->
       equal t u && number_equal n m
   | Map_lit (k, v), Map_lit (k', v') -> equal k k' && equal v v'
-  | Block t, Block u -> equal (strip_mode t) (strip_mode u)
+  | Block t, Block u -> equal t u
   | x, y -> x = y
 
 (* [src] as storage of type [dst] holds it. This is the only relaxation the
@@ -442,11 +442,14 @@ let is_bare_literal = function
 
 (* Whether a value of type [t] fixes no type for a parameter to take: an
    array literal whose elements are owners and references both, whose
-   element type only a named `&T` determines (generics.md §8.4). Every
+   element type only a named `&T` determines (generics.md §8.4), or a block
+   (generics.md §5.5). Every
    other type fixes a parameter to itself, a literal's concept type
    included (generics.md §5.4). *)
 let rec fixes_no_type = function
   | Concept (Mixed_lit _) -> true
+  (* A block is no value, and fixes no parameter (generics.md §5.5). *)
+  | Concept (Block _ | Block_arg) -> true
   | Concept (Array_lit (e, _)) -> fixes_no_type e
   | _ -> false
 
@@ -528,9 +531,10 @@ and unify_concept ~open_ s x y =
      argument the callee declares, which the other arguments have fixed by
      now. *)
   | Block _, Block_arg -> Some s
-  (* A block's type argument is the type of a value, so it compares as a
-     value parameter's type does, through a top-level mode. *)
-  | Block t, Block u -> unify ~open_ s (strip_mode t) (strip_mode u)
+  (* A binder receives its value as a parameter of the block's type
+     argument does (control-flow.md §2.5), so `Block<&T>`, whose binder
+     holds a reference, is not `Block<T>`, whose binder borrows. *)
+  | Block t, Block u -> unify ~open_ s t u
   | x, y -> if x = y then Some s else None
 
 (* A signature's parameter list, spelled so that two lists that differ only

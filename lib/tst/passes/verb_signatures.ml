@@ -165,15 +165,18 @@ let param env sc intro (p : N.Param.t) : S.param =
 let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
 
 (* A verb's parameters name distinct identifiers, and none reuses a package
-   member or an imported name of the verb's file (lexical.md §4.5). *)
-let check_params_unique env intro (params : N.Param.t list) =
+   member or an imported name of the verb's file (lexical.md §4.5). [names]
+   are the parameters' identifiers. A field constructor's entries are
+   parameters of its body too, but each repeats the identifier of the field
+   it fills (types.md §3.3), so [members] is false for them, and an entry
+   may share its field's identifier with a package member. *)
+let check_names_unique ?(members = true) env intro (names : N.Name.t list) =
   let seen = Hashtbl.create 4 in
   List.iter
-    (fun (p : N.Param.t) ->
-      let name = p.N.Param.name.N.Name.text in
+    (fun (n : N.Name.t) ->
+      let name = n.N.Name.text in
       if Hashtbl.mem seen name then
-        error env p.N.Param.name.N.Name.span
-          (Printf.sprintf "the parameter %s is declared twice" (quote name))
+        error env n.N.Name.span (Printf.sprintf "the parameter %s is declared twice" (quote name))
       else begin
         Hashtbl.add seen name ();
         (* An explicit `T Type` or `n @concepts$Int` parameter is reported
@@ -181,14 +184,17 @@ let check_params_unique env intro (params : N.Param.t list) =
            or number parameter that a type in the signature introduces. *)
         if List.mem_assoc name intro.explicit then ()
         else if List.mem_assoc name intro.found then
-          error env p.N.Param.name.N.Name.span
+          error env n.N.Name.span
             (Printf.sprintf
                "%s is a type or number parameter of this verb, and a parameter may not reuse it \
                 (lexical.md §4.5)"
                (quote name))
-        else Env.report_shadowing env intro.file ~what:"a parameter" p.N.Param.name
+        else if members then Env.report_shadowing env intro.file ~what:"a parameter" n
       end)
-    params
+    names
+
+let check_params_unique env intro (params : N.Param.t list) =
+  check_names_unique env intro (List.map (fun (p : N.Param.t) -> p.N.Param.name) params)
 
 let type_key (t : Ty.t) =
   match t with
@@ -480,6 +486,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   | N.Verb_decl.Flip { params; ret_type; _ } ->
       List.iter (scan_param env intro) params;
       scan_ret env intro ret_type;
+      check_params_unique env intro params;
       if List.length params <> 1 then begin
         error env d.span
           (Printf.sprintf "the operator `~` takes one operand, and %d are declared"
@@ -501,7 +508,9 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
             (fun (f : N.Constructor_field.t) ->
               marking intro f.N.Constructor_field.name.N.Name.text (fun () ->
                   scan_param_type env intro f.N.Constructor_field.type_))
-            fs);
+            fs;
+          check_names_unique ~members:false env intro
+            (List.map (fun (f : N.Constructor_field.t) -> f.N.Constructor_field.name) fs));
       let sc = signature_scope d intro in
       let built = Type_decls.resolve env sc type_ in
       let member = Option.map (fun (m : N.Name.t) -> m.N.Name.text) member in

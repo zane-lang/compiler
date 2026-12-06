@@ -500,6 +500,17 @@ and record w (e : T.Expr.t) n =
 (* A block argument's `resolve` yields to the verb it is passed to
    (control-flow.md §2), which may hand that value back as its result. *)
 and arg env w (call : T.Expr.t) = function
+  (* A block parameter handed on runs the caller's block, whose binder may
+     carry a reference to anything this call's arguments name, as the
+     call's result may. The caller's block reads its binder in the caller's
+     frame, so each such name outlives the body, as a returned one does
+     (control-flow.md §2.5, lifetimes.md §1.7). *)
+  | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = Ty.Concept (Ty.Block t); _ } as e)
+    when Hashtbl.mem w.params l.T.Local.id ->
+      expr env w e;
+      check env w call Caller
+        (Printf.sprintf "the binder of the caller's block %s" (Env.quote l.T.Local.name))
+        (names env w { call with T.Expr.ty = t })
   | T.Arg.Value e -> expr env w e
   | T.Arg.Block b ->
       (* The block's binder holds a value the callee passes, which may carry

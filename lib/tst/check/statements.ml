@@ -31,7 +31,8 @@ let assign env ctx span target value =
 let escapes env (v : T.Expr.t) =
   match v.T.Expr.ty with
   | Ty.Concept (Ty.Block _) ->
-      error env v.T.Expr.span "a block cannot be returned: it never escapes the call it is written at"
+      error env v.T.Expr.span
+        "a block cannot be returned or aborted with: it never escapes the call it is written at"
   | _ -> ()
 
 (* A local follows the rule a package constant follows ([Declarations]),
@@ -61,6 +62,7 @@ let stat env ctx (s : N.Stat.t) : T.Stat.t =
     | N.Stat.Assign { target; value } -> assign env ctx span target value
     | N.Stat.Abort value -> (
         let v = expr env ctx value in
+        escapes env v;
         match ctx.ret_target with
         | To_verb { abort = None; _ } ->
             error env span "`abort` leaves by the abort path, and this verb declares no abort type";

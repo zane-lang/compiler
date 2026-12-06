@@ -61,3 +61,16 @@ Int lit() {
 	}
 	return fallback;
 }
+
+/// A binder is a local of its block, so a `comptime` call after the block
+/// reads a local the block wrote from its binder, which literals fix.
+Int passedOn(n Int) => n;
+
+Int tallied() {
+	total Int(0);
+	@controlflow$repeat(Int(3), {
+		(step);
+		total = @operators$add(total, step);
+	});
+	return comptime passedOn(total);
+}

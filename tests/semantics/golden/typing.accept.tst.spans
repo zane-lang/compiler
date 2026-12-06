@@ -113,6 +113,32 @@ package app
               expr Var view | view
       stat Return | return fallback;
         expr Var fallback | fallback
+  decl Verb passedOn | Int passedOn(n Int) => n
+    param n | n Int
+    block | => n
+      stat Return | => n
+        expr Var n | n
+  decl Verb tallied | Int tallied() { total Int( … omptime passedOn(total); }
+    block | { total Int(0); @controlfl … omptime passedOn(total); }
+      stat Let | total Int(0);
+        local total | total
+        expr Construct @primitives$I64 | Int(0)
+          expr Integer_lit | 0
+      stat Expr | @controlflow$repeat(Int(3) … tors$add(total, step); });
+        expr Call @controlflow$repeat | @controlflow$repeat(Int(3) … ators$add(total, step); })
+          expr Construct @primitives$I64 | Int(3)
+            expr Integer_lit | 3
+          block | { (step); total = @operators$add(total, step); }
+            binder step | step
+            stat Assign | total = @operators$add(total, step);
+              expr Var total | total
+              expr Call @operators$add | @operators$add(total, step)
+                expr Var total | total
+                expr Var step | step
+      stat Return | return comptime passedOn(total);
+        expr Comptime | comptime passedOn(total)
+          expr Call passedOn | passedOn(total)
+            expr Var total | total
   decl Alias Int | alias Int = @primitives$I64
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Bool | alias Bool = @primitives$Bool

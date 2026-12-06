@@ -72,6 +72,14 @@ type Person = #struct {
 
 Person(name String, age Int) => init{ name; age; }
 
+/// `run` borrows a roaming owner it is given, as a parameter does, even when
+/// the block has no binder, so the owner is still there to return.
+^Person keep(person ^Person) {
+	@controlflow$run(person, {
+	});
+	return person;
+}
+
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
@@ -193,5 +201,9 @@ Unit main() {
 		}
 	}
 	check(@operators$equal(oldest, Int(41)));
+
+	// A roaming owner given to `run` is borrowed, never moved.
+	kept ^Person = keep(Person(String("Edsger"), Int(72)));
+	check(@operators$equal(kept.age, Int(72)));
 	return Unit();
 }

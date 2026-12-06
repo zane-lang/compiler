@@ -21,7 +21,7 @@ Error: `token` is a borrow: the caller lends it for the call, and a borrow is ne
 File "fixtures/typing/reject/bad/binders.zn", line 49, characters 49-55:
 49 | Unit guessed(value T Type, body @concepts$Block<U Type>) => Unit();
    |                                                 ^^^^^^
-Error: `U Type` introduces a parameter, and a block's type argument introduces none: introduce `U` at a value parameter (generics.md §5.5)
+Error: `U Type` introduces a parameter, and a block's type argument introduces none: introduce it at a value parameter (generics.md §4.4, §5.5)
 File "fixtures/typing/reject/bad/binders.zn", line 52, characters 1-61:
 52 | Unit forked(body @concepts$Block<@primitives$I64>) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -62,18 +62,94 @@ File "fixtures/typing/reject/bad/binders.zn", line 95, characters 16-21:
 95 |         return token;
    |                ^^^^^
 Error: this stores a reference to `tokens` in the caller's result, which outlives the body `tokens` is scoped to
-File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 9-13:
+File "fixtures/typing/reject/bad/binders.zn", line 105, characters 5-42:
+105 |     @controlflow$run(Token(Int(1)), body);
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@controlflow$run` accepts (bad$Token, @concepts$Block<&bad$Token>); the candidate is `@primitives$Unit @controlflow$run(T, @concepts$Block<T>)`; one argument fixes `T` to `bad$Token` and another to `&bad$Token`, and every marked occurrence of a type parameter must fix the same type
+File "fixtures/typing/reject/bad/binders.zn", line 110, characters 5-18:
+110 |     handsOn(body);
+    |     ^^^^^^^^^^^^^
+Error: no `handsOn` accepts (@concepts$Block<bad$Token>); the candidate is `@primitives$Unit handsOn(@concepts$Block<&bad$Token>)`
+File "fixtures/typing/reject/bad/binders.zn", line 119, characters 5-33:
+119 |     @controlflow$run(view, body);
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this stores a reference to `kept` in the binder of the caller's block `body`, which outlives the body `kept` is scoped to
+File "fixtures/typing/reject/bad/binders.zn", line 139, characters 9-13:
+139 |         coin = Token(Int(2));
+    |         ^^^^
+Error: this writes `coin`, which overlaps `view`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/binders.zn", line 144, characters 9-13:
+144 |         coin!raised();
+    |         ^^^^
+Error: this writes `coin`, which may be part of an owner lent through `seen` to a spawned call that may read it until its block drains
+File "fixtures/typing/reject/bad/binders.zn", line 157, characters 24-39:
+157 |         pointing!start(Pointing(aimed), Bool(this Pointing) mut => false);
+    |                        ^^^^^^^^^^^^^^^
+Error: a worker pool's element may hold an `&` only to a package constant or a capability, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 154 names `box`, a local of the program
+File "fixtures/typing/reject/bad/binders.zn", line 174, characters 37-38:
+174 |         x Int = comptime markedSame(n);
+    |                                     ^
+Error: a `comptime` call is evaluated at compile time, and `n` is written again inside a block around the call that can run more than once, so each run of the call could see another value
+File "fixtures/typing/reject/bad/binders.zn", line 179, characters 37-41:
+179 |         y Int = comptime markedSame(turn);
+    |                                     ^^^^
+Error: a `comptime` call is evaluated at compile time, and `turn` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
+File "fixtures/typing/reject/bad/binders.zn", line 189, characters 5-20:
+189 |     discarded(body);
+    |     ^^^^^^^^^^^^^^^
+Error: no `discarded` accepts (@concepts$Block<@primitives$Unit>); the candidate is `@primitives$Unit discarded(T)`
+File "fixtures/typing/reject/bad/binders.zn", line 190, characters 5-18:
+190 |     discarded() {
+    |     ^^^^^^^^^^^^^
+Error: no `discarded` accepts (@concepts$Block); the candidate is `@primitives$Unit discarded(T)`
+File "fixtures/typing/reject/bad/binders.zn", line 192, characters 12-51:
+192 |     runner Unit[@concepts$Block<@primitives$Unit>] = Unit(inner @concepts$Block<@primitives$Unit>) => Unit();
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$Unit[@concepts$Block<@primitives$Unit>]` holds `@concepts$Block<@primitives$Unit>`, a concept type, which is never storage, so it cannot be a local
+File "fixtures/typing/reject/bad/binders.zn", line 192, characters 59-98:
+192 |     runner Unit[@concepts$Block<@primitives$Unit>] = Unit(inner @concepts$Block<@primitives$Unit>) => Unit();
+    |                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@concepts$Block<@primitives$Unit>` is a concept type, and only a named verb's parameter may have one: a lambda is one value with one exact type, and a generic function value is not specified (generics.md §9)
+File "fixtures/typing/reject/bad/binders.zn", line 196, characters 1-93:
+196 | Unit?@concepts$Block<@primitives$Unit> abortsBlock(body @concepts$Block<@primitives$Unit>) {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@concepts$Block<@primitives$Unit>` is a concept type, which is never storage, so it cannot be an abort type of `abortsBlock`
+File "fixtures/typing/reject/bad/binders.zn", line 197, characters 11-15:
+197 |     abort body;
+    |           ^^^^
+Error: a block cannot be returned or aborted with: it never escapes the call it is written at
+File "fixtures/typing/reject/bad/binders.zn", line 203, characters 53-59:
+203 | Unit nestedIn(body @concepts$Block<@primitives$List<T Type>>) => Unit();
+    |                                                     ^^^^^^
+Error: `T Type` introduces a parameter, and a block's type argument introduces none: introduce it at a value parameter (generics.md §4.4, §5.5)
+File "fixtures/typing/reject/bad/binders.zn", line 204, characters 37-52:
+204 | Unit countedIn(body @concepts$Block<n @concepts$Int>) => Unit();
+    |                                     ^^^^^^^^^^^^^^^
+Error: `n @concepts$Int` introduces a parameter, and a block's type argument introduces none: introduce it at a value parameter (generics.md §4.4, §5.5)
+File "fixtures/typing/reject/bad/binders.zn", line 205, characters 1-84:
+205 | Unit storesConcept(body @concepts$Block<@primitives$List<@concepts$Int>>) => Unit();
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameter `body` holds `@concepts$Int` inside `@primitives$List<@concepts$Int>`, a storage type, and a concept type is never storage
+File "fixtures/typing/reject/bad/binders.zn", line 209, characters 15-21:
+209 |     walkedRef(Int(1)) {
+    |               ^^^^^^
+Error: `@primitives$I64` is a value type, and it fills an `&` at the parameter `body`; `&` marks only a reference type, since a value is never referenced, only copied
+File "fixtures/typing/reject/bad/binders.zn", line 219, characters 8-15:
+219 | Pole ~(handsOn Pole) => handsOn;
+    |        ^^^^^^^
+Error: `handsOn` names the declaration at fixtures/typing/reject/bad/binders.zn:104, and a parameter may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 5-14:
 14 |     Jar(body);
-   |         ^^^^
-Error: the result of `Jar` is `bad$Jar<@concepts$Block<@primitives$Unit>>`, which holds the concept type `@concepts$Block<@primitives$Unit>`, and a concept type is never storage (in `Jar` with T = @concepts$Block<@primitives$Unit>)
-File "fixtures/typing/reject/bad/blocks.zn", line 15, characters 10-14:
+   |     ^^^^^^^^^
+Error: no `Jar` accepts (@concepts$Block<@primitives$Unit>); the candidate is `Jar(T)`
+File "fixtures/typing/reject/bad/blocks.zn", line 15, characters 5-15:
 15 |     wrap(body);
-   |          ^^^^
-Error: the result of `wrap` is `bad$Jar<@concepts$Block<@primitives$Unit>>`, which holds the concept type `@concepts$Block<@primitives$Unit>`, and a concept type is never storage (in `wrap` with T = @concepts$Block<@primitives$Unit>)
-File "fixtures/typing/reject/bad/blocks.zn", line 17, characters 10-11:
+   |     ^^^^^^^^^^
+Error: no `wrap` accepts (@concepts$Block<@primitives$Unit>); the candidate is `bad$Jar<T> wrap(T)`
+File "fixtures/typing/reject/bad/blocks.zn", line 17, characters 5-11:
 17 |     wrap({
-   |          ^
-Error: the result of `wrap` is `bad$Jar<@concepts$Block>`, which holds the concept type `@concepts$Block`, and a concept type is never storage (in `wrap` with T = @concepts$Block)
+   |     ^^^^^^
+Error: no `wrap` accepts (@concepts$Block); the candidate is `bad$Jar<T> wrap(T)`
 File "fixtures/typing/reject/bad/bodies.zn", line 8, characters 23-37:
 8 | Account(owner Int) => init{ owner; }
   |                       ^^^^^^^^^^^^^^
@@ -425,7 +501,7 @@ Error: a `comptime` call is evaluated at compile time, and `slot` is a local of 
 File "fixtures/typing/reject/bad/comptime.zn", line 124, characters 37-38:
 124 |         resolve comptime markedSame(x);
     |                                     ^
-Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm or a handler around the call, whose value is known only when the verb runs
+Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
 File "fixtures/typing/reject/bad/comptime.zn", line 132, characters 33-34:
 132 |     h Int = comptime markedSame(g);
     |                                 ^
@@ -1233,14 +1309,6 @@ Error: a `!` call writes its subject, and it reaches a reference taken from `pen
 File "fixtures/typing/reject/bad/readonly.zn", line 142, characters 5-6:
 142 |     b!fill();
     |     ^
-Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 178, characters 9-13:
-178 |         desk!use();
-    |         ^^^^
-Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 179, characters 9-13:
-179 |         desk!hold(pen);
-    |         ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);

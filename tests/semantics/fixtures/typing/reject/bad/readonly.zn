@@ -164,23 +164,6 @@ Unit once(this Desk, pen &Pen) mut {
 	return Unit();
 }
 
-/// A verb that passes its block to a function value runs it as often as the
-/// function value might, which may be more than once.
-Unit forward(body @concepts$Block<@primitives$Unit>, run Unit[@concepts$Block<@primitives$Unit>]) {
-	run(body);
-	return Unit();
-}
-
-Unit relayRun(pen &Pen, run Unit[@concepts$Block<@primitives$Unit>]) {
-	own Pen(Int(7));
-	desk Desk(own);
-	forward({
-		desk!use();
-		desk!hold(pen);
-	}, run);
-	return Unit();
-}
-
 /// A value is copied deep and holds no reference (memory.md §2.10), so a
 /// value parameter pushed into a list leaves `this` free of read-only
 /// references: `@primitives$push` filled with `Int` takes an `Int`, and so

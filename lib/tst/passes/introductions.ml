@@ -28,6 +28,11 @@ let rec type_ v (te : N.Type_expr.t) =
           type_ v this_type;
           List.iter (param_type v) params;
           ret v ret_type)
+  (* A block's type argument introduces no parameter (generics.md §4.4,
+     §5.5); [Type_decls] reports an introduction written there. *)
+  | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Intrinsic { package; ident }; _ }; _ }
+    when package.N.Name.text = "concepts" && ident.N.Name.text = "Block" ->
+      ()
   | N.Type_expr.Path { generics; _ } ->
       List.iter
         (fun (g : N.Generic_arg.t) ->
