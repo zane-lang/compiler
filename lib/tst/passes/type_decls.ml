@@ -88,9 +88,9 @@ let rec concepts_in (t : Ty.t) =
       List.concat_map (function Ty.Type t -> concepts_in t | Ty.Number _ -> []) args
   | Ty.Reference t | Ty.Roaming t -> concepts_in t
   (* A function value is storage, and so is what it returns and anything
-     its parameters store. *)
+     its subject or its parameters store. *)
   | Ty.Verb v ->
-      List.map snd (List.concat_map param_concepts v.Ty.params)
+      List.map snd (List.concat_map param_concepts (Option.to_list v.Ty.this_ @ v.Ty.params))
       @ concepts_in v.Ty.ret
       @ Option.fold ~none:[] ~some:concepts_in v.Ty.abort
   | _ -> []

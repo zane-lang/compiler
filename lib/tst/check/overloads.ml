@@ -395,15 +395,18 @@ let positional actuals (s : S.t) =
   | _ -> Some (List.map Option.some actuals)
 
 (* The type parameters of [s] that argument [a] at parameter [p] fixes, and
-   the type it fixes each to, when [p] marks one. *)
+   the type it fixes each to, when [p] marks one: an explicit `T Type`
+   parameter fixes `T` to the type written, and any other parameter fixes
+   what its pattern marks. *)
 let fixed_by (s : S.t) ((p : S.param), slot) =
   let of_kind (id, arg) =
     match (List.find_opt (fun (q : Ty.param) -> q.Ty.id = id) s.generics, arg) with
     | Some q, Ty.Type t when q.Ty.kind = Ty.Type_kind -> Some (q, t)
     | _ -> None
   in
-  match slot with
-  | Some a when p.binds = None && S.marks p -> (
+  match (slot, p.binds) with
+  | Some a, Some q -> Option.fold ~none:[] ~some:(List.filter_map of_kind) (bind_explicit q a [])
+  | Some a, None when S.marks p -> (
       match Ty.unify ~open_:s.generics [] (held_pattern [] p.pattern) (Ty.held_as ~dst:p.ty ~src:a.aty) with
       | Some subst -> List.filter_map of_kind (List.rev subst)
       | None -> [])
