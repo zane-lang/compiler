@@ -50,7 +50,10 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
            written in, are visible where its parameters are declared
            (lexical.md §4.5). *)
         let name = p.N.Param.name in
-        if List.mem_assoc name.N.Name.text ctx.params then
+        if Hashtbl.mem inner_scope name.N.Name.text then
+          error env name.N.Name.span
+            (Printf.sprintf "the parameter %s is declared twice" (quote name.N.Name.text))
+        else if List.mem_assoc name.N.Name.text ctx.params then
           error env name.N.Name.span
             (Printf.sprintf "%s is a type or number parameter of this verb, and a lambda's parameter may not reuse it (lexical.md §4.5)"
                (quote name.N.Name.text))

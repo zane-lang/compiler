@@ -177,9 +177,16 @@ let check_params_unique env intro (params : N.Param.t list) =
       else begin
         Hashtbl.add seen name ();
         (* An explicit `T Type` or `n @concepts$Int` parameter is reported
-           where it is introduced. *)
-        if not (List.mem_assoc name intro.found) then
-          Env.report_shadowing env intro.file ~what:"a parameter" p.N.Param.name
+           where it is introduced. Any other parameter may not reuse a type
+           or number parameter that a type in the signature introduces. *)
+        if List.mem_assoc name intro.explicit then ()
+        else if List.mem_assoc name intro.found then
+          error env p.N.Param.name.N.Name.span
+            (Printf.sprintf
+               "%s is a type or number parameter of this verb, and a parameter may not reuse it \
+                (lexical.md §4.5)"
+               (quote name))
+        else Env.report_shadowing env intro.file ~what:"a parameter" p.N.Param.name
       end)
     params
 

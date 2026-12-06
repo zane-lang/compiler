@@ -68,3 +68,10 @@ Unit shaded(ticks Int, value Token Type, other Thing Type) {
 	});
 	return Unit();
 }
+
+/// A parameter may not reuse the number parameter `n` that its sibling's
+/// type introduces, and a lambda may not declare one parameter twice.
+Unit numbered(values @primitives$Array<T Type, n @concepts$Int>, n @primitives$I64) {
+	twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
+	return Unit();
+}

@@ -50,6 +50,14 @@ File "fixtures/typing/reject/bad/binders.zn", line 67, characters 9-13:
 67 |         near Int(2);
    |         ^^^^
 Error: `near` is already declared at fixtures/typing/reject/bad/binders.zn:64, and a local may not reuse an identifier in scope (lexical.md §4.5) (in `shaded`, which nothing instantiates)
+File "fixtures/typing/reject/bad/binders.zn", line 74, characters 66-67:
+74 | Unit numbered(values @primitives$Array<T Type, n @concepts$Int>, n @primitives$I64) {
+   |                                                                  ^
+Error: `n` is a type or number parameter of this verb, and a parameter may not reuse it (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 75, characters 44-49:
+75 |     twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
+   |                                            ^^^^^
+Error: the parameter `slots` is declared twice (in `numbered`, which nothing instantiates)
 File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 9-13:
 14 |     Jar(body);
    |         ^^^^
