@@ -19,7 +19,7 @@ open Typedtree
 
 (* Each entry of a module table carries the position of its declaration in
    the module, and [includes] lists the includes latest first with their
-   positions, so a lookup finds the last binding of a name, as OCaml does. *)
+   positions, so a lookup finds the last binding of an identifier, as OCaml does. *)
 type modl = {
   values : (string, string * int) Hashtbl.t;
   types : (string, string * int) Hashtbl.t;
@@ -70,8 +70,9 @@ let item_id (unit : Units.t) ~namespace qualified =
   | Units.Vendored -> unit.library
   | Units.Alias -> ""
 
-(* A module that defines `x` twice has two nodes: the second is `x~2`. The
-   module table keeps the later one, which code outside the module sees. *)
+(* A module that defines `x` twice has two nodes: the second definition's
+   node is `x~2`. The module table keeps the second definition, which code
+   outside the module sees. *)
 let unique env id =
   match Hashtbl.find_opt env.taken id with
   | None ->
