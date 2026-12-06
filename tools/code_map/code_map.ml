@@ -17,6 +17,14 @@
 let usage =
   "code_map [--root DIR] [--build DIR] [--include-tests] [--json] [--repo-url URL] [--rev REV] [-o FILE] [DIR...]"
 
+(* `./runtime/` and `runtime` name the same directory; the walks and the
+   file ids use the second form. *)
+let rec scan_dir dir =
+  if String.starts_with ~prefix:"./" dir then scan_dir (String.sub dir 2 (String.length dir - 2))
+  else if String.length dir > 1 && String.ends_with ~suffix:"/" dir then
+    scan_dir (String.sub dir 0 (String.length dir - 1))
+  else dir
+
 let rec make_dir dir =
   if not (Sys.file_exists dir) then (
     make_dir (Filename.dirname dir);
@@ -59,7 +67,7 @@ let () =
   let scan =
     match List.rev !dirs with
     | [] -> [ "lib"; "bin"; "runtime" ] @ if !include_tests then [ "tests" ] else []
-    | dirs -> dirs
+    | dirs -> List.map scan_dir dirs
   in
   (* A failed clang or llvm-nm run, or an unreadable file, ends the run with
      its message rather than a backtrace. *)

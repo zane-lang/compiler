@@ -108,6 +108,12 @@ let walk graph (env : Resolve.env) tree =
     (match t.ctyp_desc with Ttyp_constr (path, _, _) -> edge "type" (Resolve.type_ env path) | _ -> ());
     Tast_iterator.default_iterator.typ sub t
   in
+  (* `let* x = e in ...` names the operator in [bop_op_path], not in an
+     identifier expression. *)
+  let binding_op sub op =
+    edge "uses" (Resolve.value env op.bop_op_path);
+    Tast_iterator.default_iterator.binding_op sub op
+  in
   let item (sub : Tast_iterator.iterator) it =
     match it.str_desc with
     | Tstr_value (_, bindings) ->
@@ -137,7 +143,7 @@ let walk graph (env : Resolve.env) tree =
     if List.memq s env.structures then List.iter (item sub) s.str_items
     else Tast_iterator.default_iterator.structure sub s
   in
-  let iterator = { Tast_iterator.default_iterator with expr; pat; typ; structure } in
+  let iterator = { Tast_iterator.default_iterator with expr; pat; typ; binding_op; structure } in
   iterator.structure iterator tree;
   { externals = !externals; literals = !literals }
 

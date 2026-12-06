@@ -17,12 +17,16 @@
 
 open Typedtree
 
+(* Each entry of a module table carries the position of its declaration in
+   the module, and [includes] lists the includes latest first with their
+   positions, so a lookup finds the last binding of a name, as OCaml does. *)
 type modl = {
-  values : (string, string) Hashtbl.t;
-  types : (string, string) Hashtbl.t;
-  exns : (string, string) Hashtbl.t;
-  subs : (string, modref) Hashtbl.t;
-  mutable includes : modref list;
+  values : (string, string * int) Hashtbl.t;
+  types : (string, string * int) Hashtbl.t;
+  exns : (string, string * int) Hashtbl.t;
+  subs : (string, modref * int) Hashtbl.t;
+  mutable includes : (modref * int) list;
+  mutable count : int;
 }
 
 and modref = Known of modl | Alias of env * Path.t
@@ -35,6 +39,7 @@ and env = {
   mutable items : item list;
   mutable structures : structure list;
   mutable included : (Types.signature_item * modref) list;
+  taken : (string, int) Hashtbl.t;
 }
 
 (* A declaration the map may show as a node. [qualified] is the name inside its
@@ -48,7 +53,12 @@ let empty () =
     exns = Hashtbl.create 2;
     subs = Hashtbl.create 2;
     includes = [];
+    count = 0;
   }
+
+let position m =
+  m.count <- m.count + 1;
+  m.count
 
 (* The node an item of [unit] maps to: its own node for hand-written code, the
    module's node for generated code, and the library's opaque node for vendored
@@ -60,11 +70,23 @@ let item_id (unit : Units.t) ~namespace qualified =
   | Units.Vendored -> unit.library
   | Units.Alias -> ""
 
-let declare env table ~namespace ~kind ~prefix ident loc =
+(* A module that defines `x` twice has two nodes: the second is `x~2`. The
+   module table keeps the later one, which code outside the module sees. *)
+let unique env id =
+  match Hashtbl.find_opt env.taken id with
+  | None ->
+      Hashtbl.replace env.taken id 1;
+      id
+  | Some n ->
+      Hashtbl.replace env.taken id (n + 1);
+      Printf.sprintf "%s~%d" id (n + 1)
+
+let declare env m table ~namespace ~kind ~prefix ident loc =
   let name = Ident.name ident in
   let qualified = prefix ^ name in
   let id = item_id env.unit ~namespace qualified in
-  Hashtbl.replace table name id;
+  let id = match env.unit.origin with Units.Ours -> unique env id | _ -> id in
+  Hashtbl.replace table name (id, position m);
   Hashtbl.replace env.locals (Ident.unique_name ident) id;
   let line = loc.Location.loc_start.Lexing.pos_lnum in
   env.items <- { id; kind; qualified; line } :: env.items
@@ -82,19 +104,19 @@ and declare_item env prefix m item =
   match item.str_desc with
   | Tstr_value (_, bindings) -> List.iter (declare_binding env prefix m) bindings
   | Tstr_primitive vd ->
-      declare env m.values ~namespace:"v" ~kind:"external" ~prefix vd.val_id vd.val_loc
+      declare env m m.values ~namespace:"v" ~kind:"external" ~prefix vd.val_id vd.val_loc
   | Tstr_type (_, decls) ->
       List.iter
-        (fun d -> declare env m.types ~namespace:"t" ~kind:"type" ~prefix d.typ_id d.typ_loc)
+        (fun d -> declare env m m.types ~namespace:"t" ~kind:"type" ~prefix d.typ_id d.typ_loc)
         decls
   | Tstr_exception e ->
       let c = e.tyexn_constructor in
-      declare env m.exns ~namespace:"e" ~kind:"exception" ~prefix c.ext_id c.ext_loc
+      declare env m m.exns ~namespace:"e" ~kind:"exception" ~prefix c.ext_id c.ext_loc
   | Tstr_module binding -> declare_module env prefix m binding
   | Tstr_recmodule bindings -> List.iter (declare_module env prefix m) bindings
   | Tstr_include incl ->
       let r = modref env prefix incl.incl_mod in
-      m.includes <- r :: m.includes;
+      m.includes <- (r, position m) :: m.includes;
       env.included <- List.map (fun item -> (item, r)) incl.incl_type @ env.included
   | _ -> ()
 
@@ -102,7 +124,7 @@ and declare_binding env prefix m binding =
   let kind = value_kind binding in
   List.iter
     (fun ident ->
-      declare env m.values ~namespace:"v" ~kind ~prefix ident binding.vb_loc)
+      declare env m m.values ~namespace:"v" ~kind ~prefix ident binding.vb_loc)
     (pat_bound_idents binding.vb_pat)
 
 and declare_module env prefix m binding =
@@ -111,7 +133,7 @@ and declare_module env prefix m binding =
   | Some ident ->
       let name = Ident.name ident in
       let r = modref env (prefix ^ name ^ ".") binding.mb_expr in
-      Hashtbl.replace m.subs name r;
+      Hashtbl.replace m.subs name (r, position m);
       Hashtbl.replace env.local_mods (Ident.unique_name ident) r
 
 and modref env prefix expr =
@@ -131,6 +153,7 @@ let new_env units unit =
     items = [];
     structures = [];
     included = [];
+    taken = Hashtbl.create 64;
   }
 
 (* Builds every unit's table into [units], keyed by unit name. *)
@@ -165,6 +188,21 @@ let alias_limit = 32
 
 let first_some f items = List.find_map f items
 
+(* The last binding of [name] in [m]: an include after the module's own
+   declaration of [name] shadows it, and a declaration after an include shadows
+   the include. [find] looks [name] up in a module an include brings in. *)
+let latest ~deref depth m local find =
+  let after = match local with Some (_, at) -> at | None -> 0 in
+  let included =
+    if depth > alias_limit then None
+    else
+      first_some
+        (fun (r, at) -> if at > after then Option.bind (deref depth r) find else None)
+        m.includes
+  in
+  match included with Some _ -> included | None -> Option.map fst local
+
+
 let rec module_of depth env path =
   if depth > alias_limit then None
   else
@@ -181,16 +219,12 @@ and deref depth = function
   | Alias (env, path) -> module_of (depth + 1) env path
 
 and submodule depth m name =
-  match Hashtbl.find_opt m.subs name with
-  | Some r -> deref depth r
-  | None -> first_some (fun r -> Option.bind (deref depth r) (fun i -> submodule depth i name)) m.includes
+  let local = Hashtbl.find_opt m.subs name in
+  let local = Option.bind local (fun (r, at) -> Option.map (fun i -> (i, at)) (deref depth r)) in
+  latest ~deref depth m local (fun i -> submodule (depth + 1) i name)
 
 let rec find_in depth table m name =
-  match Hashtbl.find_opt (table m) name with
-  | Some id -> Some id
-  | None when depth > alias_limit -> None
-  | None ->
-      first_some (fun r -> Option.bind (deref depth r) (fun i -> find_in (depth + 1) table i name)) m.includes
+  latest ~deref depth m (Hashtbl.find_opt (table m) name) (fun i -> find_in (depth + 1) table i name)
 
 let lookup table env path =
   match path with
@@ -208,23 +242,32 @@ let exn env path = lookup (fun m -> m.exns) env path
    including unit, so code after it that writes `position` refers to a local
    identifier that no declaration of this unit made. Once every unit's table
    exists, each of those identifiers is bound to the node of the name it
-   copies, so the reference reaches `Report.position`. *)
+   copies, so the reference reaches `Report.position`. [bind_included] returns
+   whether it bound the identifier. *)
 let bind_included env (item, r) =
   let bind table ident =
     let target = Option.bind (deref 0 r) (fun m -> find_in 0 table m (Ident.name ident)) in
-    Option.iter (fun id -> Hashtbl.replace env.locals (Ident.unique_name ident) id) target
+    Option.iter (fun id -> Hashtbl.replace env.locals (Ident.unique_name ident) id) target;
+    Option.is_some target
   in
   match item with
   | Types.Sig_value (ident, _, _) -> bind (fun m -> m.values) ident
   | Types.Sig_type (ident, _, _, _) -> bind (fun m -> m.types) ident
   | Types.Sig_typext (ident, _, _, _) -> bind (fun m -> m.exns) ident
   | Types.Sig_module (ident, _, _, _, _) ->
-      Option.iter
-        (fun m -> Hashtbl.replace env.local_mods (Ident.unique_name ident) (Known m))
-        (Option.bind (deref 0 r) (fun m -> submodule 0 m (Ident.name ident)))
-  | _ -> ()
+      let target = Option.bind (deref 0 r) (fun m -> submodule 0 m (Ident.name ident)) in
+      Option.iter (fun m -> Hashtbl.replace env.local_mods (Ident.unique_name ident) (Known m)) target;
+      Option.is_some target
+  | _ -> true
+
+(* `include Base` then `include Inner` reaches `Inner` only once the first
+   include has bound it, so the binding repeats over the identifiers still
+   unbound until a pass binds none. *)
+let rec bind_all pending =
+  let unbound = List.filter (fun (env, entry) -> not (bind_included env entry)) pending in
+  if List.compare_lengths unbound pending < 0 then bind_all unbound
 
 let tables units =
   let envs = tables units in
-  List.iter (fun (env, _) -> List.iter (bind_included env) env.included) envs;
+  bind_all (List.concat_map (fun (env, _) -> List.map (fun entry -> (env, entry)) env.included) envs);
   envs

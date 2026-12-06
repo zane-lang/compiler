@@ -381,12 +381,13 @@
     highlight();
   });
   search.addEventListener("keydown", (ev) => {
-    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    if (ev.key === "Escape") results.hidden = true;
+    else if (results.hidden) return;
+    else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
       ev.preventDefault();
       picked = Math.max(0, Math.min(shown.length - 1, picked + (ev.key === "ArrowDown" ? 1 : -1)));
       highlight();
     } else if (ev.key === "Enter" && shown[picked]) choose(shown[picked]);
-    else if (ev.key === "Escape") results.hidden = true;
   });
   document.addEventListener("click", (ev) => { if (!ev.target.closest(".search")) results.hidden = true; });
   document.addEventListener("keydown", (ev) => {
