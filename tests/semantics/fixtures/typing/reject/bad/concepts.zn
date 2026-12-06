@@ -62,6 +62,13 @@ Unit consume(x T Type, make T[]) => Unit();
 Unit[@primitives$List<T>] sink(x T Type) => Unit(items @primitives$List<T>) => Unit();
 Unit[this @primitives$List<T>] methodSink(x T Type) => Unit(this @primitives$List<T>) => Unit();
 
+/// Only a marked occurrence fixes `T`, wherever the bare occurrences are
+/// written: `trailing` reads `T` off the literal `1`, so `Count(1)` would have
+/// to convert to `@concepts$Int`, and `before` never reads `T` off the
+/// function value.
+Unit trailing(y T, x T Type) => Unit();
+Unit before(make T[], x T Type) => Unit();
+
 /// A nested literal converts at every level, so an inner element with no
 /// implicit constructor to the inner element type leaves no candidate.
 Unit grid(rows @concepts$Array<@concepts$Array<Count, 2>, n @concepts$Int>) => Unit();
@@ -85,5 +92,7 @@ Unit concepts() {
 	sink(1);
 	methodSink(1);
 	pick(Int, 1);
+	trailing(Count(1), 1);
+	before(Count() => Count(1), "text");
 	return Unit();
 }

@@ -56,14 +56,17 @@ let origin_and_path ?origin requests (s : S.t) subst at =
 
 (* The span of the argument that [s]'s type parameter [bad] was read from,
    given the call's converted arguments: a `T Type` argument for it, or a
-   value whose parameter's type writes it (generics.md §3.6). [None] when
+   value or block whose parameter's type writes it (generics.md §3.6). [None] when
    no argument of this call fixes it, as when a generic verb forwards its
    own parameter. *)
 let origin_of (s : S.t) (args : T.Arg.t option list) (reads : S.param -> bool) =
   let args = if List.length args = List.length s.params then args else List.map (fun _ -> None) s.params in
   List.find_map
     (fun ((p : S.param), a) ->
-      match a with Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span | _ -> None)
+      match a with
+      | Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span
+      | Some (T.Arg.Block b) when reads p -> Some b.T.Block.span
+      | _ -> None)
     (List.combine s.params args)
 
 (* Whether [p]'s argument fixes a type parameter of [s] that [subst] fills

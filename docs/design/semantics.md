@@ -654,7 +654,7 @@ flows down.** The spec supports this directly:
   function value that returns `T` does, `Vector(2, 3)` building a
   `Vector<@concepts$Int>` included, and the instance's body reports a local
   that holds one. Each is reported at the argument the concept type was
-  read from, the literal `2` here (for a result that holds two concept
+  read from, a value or a block written at the call, the literal `2` here (for a result that holds two concept
   types, the argument that supplied the concept type the message names),
   with the chain of instances from there (`Instances.concept_origin`), and
   the call is then typed as an error, so a declaration it initializes
