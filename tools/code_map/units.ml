@@ -29,9 +29,8 @@ type t = {
   origin : origin;
 }
 
-(* Joins repository paths with `/` on every system, since the paths are also
-   the nodes' ids, which the page and the golden file compare as text;
-   Windows accepts `/` in file names too. *)
+(* Joins repository paths. The paths are also the nodes' ids, which the page
+   and the golden file compare as text. *)
 let join a b = a ^ "/" ^ b
 
 let module_id unit = join unit.library unit.name

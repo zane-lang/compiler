@@ -37,7 +37,7 @@ Python suites and the memory probes. CI's Windows jobs run one part per runner.
 - `parser/syntax_test.py` checks parser acceptance.
 - `code_map/code_map_test.py` runs `just code-map`'s tool over the compiler
   itself and checks the stage order, the stub and runtime links, and the page;
-  skipped on Windows.
+  run on Linux only.
 - `runtime/valgrind_test.py` runs `runtime/faults.c` under Valgrind, which
   `dune runtest` built, and holds it to the same golden file; skipped
   where Valgrind is not installed.

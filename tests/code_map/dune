@@ -3,17 +3,16 @@
 ; file is the graph as JSON, so a change to what the walk records shows as a
 ; diff. code_map_test.py runs the tool over the real tree.
 ;
-; Both rules are off on Windows, where the tool does not run: it compiles each
-; runtime part with clang for the host, and the runtime builds on Windows only
-; for zig's MinGW target (docs/development.md, "Code map").
+; Both rules run on Linux only, the one system the tool runs on
+; (docs/development.md, "Code map").
 
 (rule
  (enabled_if
-  (<> %{os_type} Win32))
+  (= %{system} linux))
  (deps
   (alias fixtures/check)
   (alias fixtures/user/check)
-  fixtures/fixture_stubs%{ext_obj}
+  fixtures/fixture_stubs.o
   fixtures/fixture_stubs.c
   fixtures/part.c)
  (action
@@ -31,6 +30,6 @@
 (rule
  (alias runtest)
  (enabled_if
-  (<> %{os_type} Win32))
+  (= %{system} linux))
  (action
   (diff golden/graph.expected graph.actual)))

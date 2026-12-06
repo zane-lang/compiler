@@ -158,9 +158,8 @@ as one node with no items. The standard library and opam packages are left
 out. `just code-map --include-tests` adds `tests/`; `--repo-url` and `--rev`
 link every node to its line on GitHub at that commit.
 
-The tool runs on Linux and macOS. It compiles each runtime part with clang for
-the host, and on Windows the runtime builds only for zig's MinGW target, so the
-tool and its tests do not run there.
+The tool runs on Linux only, the system CI writes the map on; on macOS and
+Windows it stops with a message, and its tests are skipped.
 
 On each push to `main`, the `Code map` workflow (`.github/workflows/code-map.yml`)
 runs the recipe and keeps the page as the run's `code-map` artifact, with

@@ -221,22 +221,12 @@ let read_part ~root ~root_abs ~scan file =
   let meta = metadata lines in
   { functions = functions ~root_abs ~scan meta [] lines; struct_sites = struct_sites ~root_abs ~scan meta }
 
-(* The C name of a global text symbol, or [None] for a mangled C++ one, which
-   no `external` names. Mach-O puts `_` before every C name. *)
-let c_name symbol =
-  let symbol =
-    if Config.system = "macosx" && starts_with "_" symbol then
-      String.sub symbol 1 (String.length symbol - 1)
-    else symbol
-  in
-  if starts_with "_Z" symbol then None else Some symbol
-
 let stub_symbols object_path =
   run "llvm-nm" [ "-P"; "--defined-only"; object_path ]
   |> String.split_on_char '\n'
   |> List.filter_map (fun line ->
          match String.split_on_char ' ' line with
-         | name :: "T" :: _ -> c_name name
+         | name :: "T" :: _ when not (starts_with "_Z" name) -> Some name
          | _ -> None)
 
 (* nm gives no line, so the stub's node points at the first line of its file
@@ -329,7 +319,7 @@ let extract graph ~root ~build scan =
       (fun dir -> if Sys.file_exists (Units.join root dir) then c_files ~root dir else [])
       scan
   in
-  let object_of file = Units.join build (Filename.remove_extension file ^ Config.ext_obj) in
+  let object_of file = Units.join build (Filename.remove_extension file ^ ".o") in
   let stubs, parts = List.partition (fun file -> Sys.file_exists (object_of file)) files in
   List.iter (fun file -> add_stub graph ~root found file (stub_symbols (object_of file))) stubs;
   let parts =

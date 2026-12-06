@@ -9,7 +9,10 @@
    it reads with clang and llvm-nm. --root is the repository and --build dune's
    build tree for it, `_build/default`. Without --json it writes the HTML page;
    with it, the graph alone. --repo-url and --rev make each node on the page
-   link to its line on GitHub at that commit. *)
+   link to its line on GitHub at that commit.
+
+   It runs on Linux only, the system CI writes the map on; anywhere else it
+   stops with a message rather than write a map with parts missing. *)
 
 let usage =
   "code_map [--root DIR] [--build DIR] [--include-tests] [--json] [--repo-url URL] [--rev REV] [-o FILE] [DIR...]"
@@ -35,6 +38,9 @@ let () =
     ]
     (fun dir -> dirs := dir :: !dirs)
     usage;
+  if Config.system <> "linux" then (
+    prerr_endline "code_map runs on Linux only (docs/development.md, \"Code map\")";
+    exit 2);
   let scan =
     match List.rev !dirs with
     | [] -> [ "lib"; "bin"; "runtime" ] @ if !include_tests then [ "tests" ] else []

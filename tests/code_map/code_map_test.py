@@ -29,7 +29,7 @@ def library(nodes: dict[str, dict], node_id: str) -> str:
     return node_id
 
 
-@unittest.skipIf(sys.platform == "win32", "the code map reads the runtime with clang for the host, which on Windows is not a target the runtime builds for")
+@unittest.skipUnless(sys.platform.startswith("linux"), "the code map runs on Linux only")
 class CodeMapTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
