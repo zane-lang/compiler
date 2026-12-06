@@ -20,7 +20,7 @@ alias Hundred = @primitives$Array<Ten, 10>;
 alias Thousand = @primitives$Array<Hundred, 10>;
 alias Some = @primitives$Array<Thousand, 20>;
 
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));

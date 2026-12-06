@@ -17,7 +17,7 @@ alias ListRef<T Type> = @primitives$ListRef<T>;
 alias List<T Type> = @primitives$List<T>;
 alias Words = List<String>;
 
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));

@@ -15,7 +15,7 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef<T Type> = @primitives$ListRef<T>;
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
@@ -94,7 +94,7 @@ Unit large() {
 	return Unit();
 }
 
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));

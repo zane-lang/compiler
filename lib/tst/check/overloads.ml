@@ -248,6 +248,14 @@ let held_pattern subst t =
   | Ty.Roaming _, (Ty.Reference _ as r) -> Ty.strip_mode r
   | _ -> Ty.strip_mode t
 
+let block_params = S.block_params
+
+(* Argument [a] as it is held against parameter [p]. *)
+let held ~kept (p : S.param) (a : actual) =
+  match (p.pattern, a.aty) with
+  | Ty.Param q, Ty.Reference _ when List.mem q.id kept -> a.aty
+  | _ -> Ty.held_as ~dst:p.ty ~src:a.aty
+
 (* First every argument at a marked occurrence fixes the parameter it
    marks, and an explicit `T Type` or `n @concepts$Int` argument the
    parameter it binds (generics.md §5.2, §5.3). [p.pattern] holds a
@@ -255,7 +263,7 @@ let held_pattern subst t =
    an argument at a marked occurrence is never converted (types.md
    §4.2), so a mismatch there drops the candidate. A number parameter
    is read off any argument whose type writes it. *)
-let fix ~open_ subst ((p : S.param), slot) =
+let fix ~open_ ~kept subst ((p : S.param), slot) =
   match (slot, subst) with
   | _, None | None, _ -> subst
   | Some a, Some subst -> (
@@ -263,7 +271,7 @@ let fix ~open_ subst ((p : S.param), slot) =
       | Some q -> bind_explicit q a subst
       | None -> (
           let pattern = held_pattern subst p.pattern in
-          match Ty.unify ~open_ subst pattern (Ty.held_as ~dst:p.ty ~src:a.aty) with
+          match Ty.unify ~open_ subst pattern (held ~kept p a) with
           | Some subst -> Some subst
           | None -> if S.marks p then None else Some (literal_length ~open_ subst pattern a.aty)))
 
@@ -272,14 +280,14 @@ let fix ~open_ subst ((p : S.param), slot) =
    one that does not converts in the implicit phase, unless its
    parameter marks a type parameter. An implicit constructor never
    discovers a destination (functions.md §5). *)
-let exact ~open_ subst ((p : S.param), slot) =
+let exact ~open_ ~kept subst ((p : S.param), slot) =
   match (slot, subst) with
   | _, None -> (None, None)
   | None, Some subst -> if p.has_default then (Some subst, Some `Default) else (None, None)
   | Some _, Some subst when p.binds <> None -> (Some subst, Some `Exact)
   | Some a, Some subst -> (
       let pattern = held_pattern subst p.ty in
-      match Ty.unify ~open_ subst pattern (Ty.held_as ~dst:p.ty ~src:a.aty) with
+      match Ty.unify ~open_ subst pattern (held ~kept p a) with
       | Some subst -> (Some subst, Some `Exact)
       | None ->
           if S.marks p then (None, None)
@@ -298,6 +306,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
   else
     let open_ = s.generics in
     let pairs = List.combine s.params slots in
+    let kept = block_params s in
     (* An argument the implicit phase converts, through the single implicit
        constructor that takes the argument to its parameter's type. *)
     let convert site_errors subst (p : S.param) a =
@@ -329,9 +338,9 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
           match subst with
           | None -> (None, marks)
           | Some _ ->
-              let subst', mark = exact ~open_ subst pair in
+              let subst', mark = exact ~open_ ~kept subst pair in
               (subst', marks @ [ mark ]))
-        (List.fold_left (fix ~open_) (Some []) pairs, [])
+        (List.fold_left (fix ~open_ ~kept) (Some []) pairs, [])
         pairs
     in
     (* A function argument matches only at the modes it was written with,
@@ -371,6 +380,55 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
 
 type resolution = Resolved of outcome | No_match | Ambiguous of S.t list
 
+(* A placeholder for a block argument that [finish] types later, once its
+   call has resolved ([Env.deferred_block]). *)
+let defer_block env span finish =
+  let n = env.counters.next_block in
+  incr n;
+  let placeholder = { T.Block.binder = None; stats = []; span } in
+  env.pending_blocks := { Env.deferred_id = !n; placeholder; finish; typed = None } :: !(env.pending_blocks);
+  placeholder
+
+let typed_block env (b : T.Block.t) binder =
+  match List.find_opt (fun (p : Env.deferred_block) -> p.placeholder == b) !(env.pending_blocks) with
+  | None -> b
+  | Some { typed = Some t; _ } -> t
+  | Some p ->
+      let t = p.finish binder in
+      p.typed <- Some t;
+      t
+
+(* The block arguments of a resolved call, typed with the selected callee's
+   type arguments. *)
+let finish_blocks env (o : outcome) =
+  let binder (p : S.param) =
+    match Ty.strip_mode (Ty.subst o.subst p.ty) with Ty.Concept (Ty.Block t) -> t | _ -> Ty.Error
+  in
+  let converted =
+    if List.length o.converted <> List.length o.sig_.params then o.converted
+    else
+      List.map2
+        (fun (p : S.param) a ->
+          match a with Some (T.Arg.Block b) -> Some (T.Arg.Block (typed_block env b (binder p))) | a -> a)
+        o.sig_.params o.converted
+  in
+  { o with converted }
+
+(* The position to [flush_blocks] back to once a call has been checked. *)
+let mark_blocks env = !(env.counters.next_block) + 1
+
+(* The block arguments deferred since [mark]. One a call never resolved for
+   is typed with its binder at the error type, so the mistakes written in it
+   are still reported, once each (D4). *)
+let flush_blocks env mark =
+  let mine, rest =
+    List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(env.pending_blocks)
+  in
+  env.pending_blocks := rest;
+  List.iter
+    (fun (p : Env.deferred_block) -> if Option.is_none p.typed then ignore (p.finish Ty.Error))
+    (List.rev mine)
+
 (* An operator call stops before the implicit phase: its operands are passed
    as written (operators.md §2.7). *)
 let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option list option) =
@@ -384,7 +442,7 @@ let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option li
     | phase :: rest -> (
         match attempt phase with
         | [] -> phases rest
-        | [ one ] -> Resolved one
+        | [ one ] -> Resolved (finish_blocks env one)
         | several -> Ambiguous (List.map (fun o -> o.sig_) several))
   in
   phases (if coerce then [ Direct; Generic; Implicit ] else [ Direct; Generic ])
@@ -407,7 +465,7 @@ let fixed_by (s : S.t) ((p : S.param), slot) =
   match (slot, p.binds) with
   | Some a, Some q -> Option.fold ~none:[] ~some:(List.filter_map of_kind) (bind_explicit q a [])
   | Some a, None when S.marks p -> (
-      match Ty.unify ~open_:s.generics [] (held_pattern [] p.pattern) (Ty.held_as ~dst:p.ty ~src:a.aty) with
+      match Ty.unify ~open_:s.generics [] (held_pattern [] p.pattern) (held ~kept:(block_params s) p a) with
       | Some subst -> List.filter_map of_kind (List.rev subst)
       | None -> [])
   | _ -> []

@@ -53,7 +53,7 @@ origin Point(Int(0), Int(0));
 
 Int peek() => @operators$add(doubled, early);
 
-Int age(p &Person) => p.age;
+Int ageOf(p &Person) => p.age;
 
 Unit main() {
 	start String.escaped("main\n");
@@ -64,7 +64,7 @@ Unit main() {
 	check(@operators$equal(greeting, String.escaped("hello\n")));
 	g &Person = ada;
 	check(@operators$equal(g.age, Int(36)));
-	check(@operators$equal(age(ada), Int(36)));
+	check(@operators$equal(ageOf(ada), Int(36)));
 	check(@operators$equal(ada.name, String("ada")));
 	check(@operators$equal(@operators$add(origin.x, origin.y), Int(0)));
 	n Int = spawn peek();

@@ -14,13 +14,13 @@ File "fixtures/reject/verbForms/main.zn", line 19, characters 38-47:
 19 | I64 literal(n @concepts$Int) foreign "literal";
    |                                      ^^^^^^^^^
 Error: no interface header of `verbForms` declares `literal` as a function: a foreign verb names a C function its package's `.h` files declare (ffi.md §3.7)
-File "fixtures/reject/verbForms/main.zn", line 20, characters 15-30:
-20 | Unit run(body @concepts$Block) foreign "run";
-   |               ^^^^^^^^^^^^^^^
+File "fixtures/reject/verbForms/main.zn", line 20, characters 15-48:
+20 | Unit run(body @concepts$Block<@primitives$Unit>) foreign "run";
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a foreign verb takes no concept-typed parameter and no block (ffi.md §3.1)
-File "fixtures/reject/verbForms/main.zn", line 20, characters 40-45:
-20 | Unit run(body @concepts$Block) foreign "run";
-   |                                        ^^^^^
+File "fixtures/reject/verbForms/main.zn", line 20, characters 58-63:
+20 | Unit run(body @concepts$Block<@primitives$Unit>) foreign "run";
+   |                                                          ^^^^^
 Error: no interface header of `verbForms` declares `run` as a function: a foreign verb names a C function its package's `.h` files declare (ffi.md §3.7)
 File "fixtures/reject/verbForms/main.zn", line 21, characters 13-19:
 21 | I64 taken(o ^Owned) foreign "taken";

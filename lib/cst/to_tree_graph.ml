@@ -283,6 +283,7 @@ and stat_to_node (x: Nodes.Stat.t) = match x.Nodes.Stat.node with
   | Abort x    -> group "abort_stat"   (expr_to_node x)
   | Ret x      -> group "ret_stat"     (expr_to_node x)
   | Resolve x  -> group "resolve_stat" (expr_to_node x)
+  | Binder x   -> group "binder_stat"  (Leaf (text x))
 
 and body_to_node (x: Nodes.Body.t) = match x.Nodes.Body.node with
   | Longhand x ->

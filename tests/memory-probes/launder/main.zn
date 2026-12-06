@@ -9,7 +9,7 @@ alias Unit = @primitives$Unit;
 alias ListRef<T Type> = @primitives$ListRef<T>;
 alias PortRef = &Port;
 
-Unit inner(body @concepts$Block) {
+Unit inner(body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(true, body);
 	return Unit();
 }

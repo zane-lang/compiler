@@ -147,7 +147,7 @@ Unit attempt(id I32) {
 	return Unit();
 }
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }

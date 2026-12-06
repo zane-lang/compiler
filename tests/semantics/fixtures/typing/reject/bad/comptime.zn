@@ -26,7 +26,7 @@ MarkedSlot(held Int) => init{ held; }
 
 Int markedSame(n Int) => n;
 
-Int markedEach(n Int, body @concepts$Block) {
+Int markedEach(n Int, body @concepts$Block<@primitives$I64>) {
 	@controlflow$repeat(n, body);
 	return n;
 }

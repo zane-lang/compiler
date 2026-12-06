@@ -322,7 +322,11 @@ and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
   w.abort <- a;
   w.resolve <- s
 
-and block env w (b : T.Block.t) = List.iter (stat env w) b.T.Block.stats
+and block env w (b : T.Block.t) =
+  (* A block argument's binder borrows, as a parameter does
+     (control-flow.md §2.5). *)
+  Option.iter (States.param w.states) b.T.Block.binder;
+  List.iter (stat env w) b.T.Block.stats
 
 and stat env w (s : T.Stat.t) =
   match s.T.Stat.node with

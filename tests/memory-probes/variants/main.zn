@@ -10,12 +10,12 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef<T Type> = @primitives$ListRef<T>;
 
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -48,7 +48,7 @@ type Slot = #variant { full Engine; empty Unit; pair Twin; }
 type Twin = #struct { a Engine; b Engine; }
 Twin(a ^Engine, b ^Engine) => init{ a; b; }
 
-Int power(s &Slot) => match (s) {
+Int powerOf(s &Slot) => match (s) {
 	e full => e.power;
 	u empty => Int(0);
 	t pair => @operators$add(t.a.power, t.b.power);
@@ -56,7 +56,7 @@ Int power(s &Slot) => match (s) {
 
 ^Slot fill(n Int) => Slot.full(Engine(n, String("filled")));
 
-alias Block = @concepts$Block;
+alias Block = @concepts$Block<@primitives$Unit>;
 Unit inner(body Block) {
 	@controlflow$branch(true, body);
 	return Unit();
@@ -74,13 +74,13 @@ Unit churn() {
 Unit main() {
 	slot Slot = Slot.full(Engine(Int(1), String("one")));
 	view &Slot = slot;
-	check(String("payload read through a reference"), @operators$equal(power(view), Int(1)));
+	check(String("payload read through a reference"), @operators$equal(powerOf(view), Int(1)));
 	slot = Slot.pair(Twin(Engine(Int(2), String("a")), Engine(Int(3), String("b"))));
-	check(String("case change seen through the reference"), @operators$equal(power(view), Int(5)));
+	check(String("case change seen through the reference"), @operators$equal(powerOf(view), Int(5)));
 	slot = Slot.empty(Unit());
-	check(String("changed to empty"), @operators$equal(power(view), Int(0)));
+	check(String("changed to empty"), @operators$equal(powerOf(view), Int(0)));
 	slot = fill(Int(7));
-	check(String("refilled from a result"), @operators$equal(power(view), Int(7)));
+	check(String("refilled from a result"), @operators$equal(powerOf(view), Int(7)));
 
 	// A binder is the payload's place: a write through it stays.
 	n Int = match (slot) {
@@ -91,7 +91,7 @@ Unit main() {
 		u empty => Int(0);
 		t pair => Int(0);
 	}
-	check(String("binder writes the payload"), @operators$conjoin(@operators$equal(n, Int(8)), @operators$equal(power(view), Int(8))));
+	check(String("binder writes the payload"), @operators$conjoin(@operators$equal(n, Int(8)), @operators$equal(powerOf(view), Int(8))));
 
 	// Case changes in a loop destroy each payload.
 	i Int(1);
@@ -99,7 +99,7 @@ Unit main() {
 		slot = Slot.pair(Twin(Engine(i, @operators$concat(String("x"), String("y"))), Engine(i, String("z"))));
 		slot = Slot.full(Engine(i, @operators$concat(String("w"), String("v"))));
 	}
-	check(String("loop of case changes"), @operators$equal(power(view), Int(100000)));
+	check(String("loop of case changes"), @operators$equal(powerOf(view), Int(100000)));
 
 	// ArrayRef elements: settled under a settled root.
 	row @primitives$ArrayRef<Engine, 3> = @primitives$ArrayRef.roaming([Engine(Int(1), String("a")), Engine(Int(2), String("b")), Engine(Int(3), String("c"))]);

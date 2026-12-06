@@ -1,15 +1,159 @@
-File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 9-13:
-14 |     Jar(body);
+File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
+17 |         step = Int(0);
    |         ^^^^
-Error: the result of `Jar` is `bad$Jar<@concepts$Block>`, which holds the concept type `@concepts$Block`, and a concept type is never storage (in `Jar` with T = @concepts$Block)
-File "fixtures/typing/reject/bad/blocks.zn", line 15, characters 10-14:
-15 |     wrap(body);
+Error: `step` is a block's binder, and a binder is read-only
+File "fixtures/typing/reject/bad/binders.zn", line 20, characters 10-14:
+20 |         (spot);
    |          ^^^^
-Error: the result of `wrap` is `bad$Jar<@concepts$Block>`, which holds the concept type `@concepts$Block`, and a concept type is never storage (in `wrap` with T = @concepts$Block)
-File "fixtures/typing/reject/bad/blocks.zn", line 17, characters 10-11:
+Error: `spot` is already declared at fixtures/typing/reject/bad/binders.zn:14, and a block's binder may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 23, characters 10-15:
+23 |         (start);
+   |          ^^^^^
+Error: `start` is already declared at fixtures/typing/reject/bad/binders.zn:13, and a block's binder may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 26, characters 10-15:
+26 |         (ticks);
+   |          ^^^^^
+Error: `ticks` names the declaration at fixtures/typing/reject/bad/binders.zn:8, and a block's binder may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 42, characters 15-20:
+42 |         spend(token);
+   |               ^^^^^
+Error: `token` is a borrow: the caller lends it for the call, and a borrow is never moved, stored or returned; a parameter that takes its argument is declared `^T`
+File "fixtures/typing/reject/bad/binders.zn", line 49, characters 49-55:
+49 | Unit guessed(value T Type, body @concepts$Block<U Type>) => Unit();
+   |                                                 ^^^^^^
+Error: `U Type` introduces a parameter, and a block's type argument introduces none: introduce it at a value parameter (generics.md §4.4, §5.5)
+File "fixtures/typing/reject/bad/binders.zn", line 52, characters 1-61:
+52 | Unit forked(body @concepts$Block<@primitives$I64>) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function takes the same parameter types as the one at fixtures/typing/reject/bad/binders.zn:51, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
+File "fixtures/typing/reject/bad/binders.zn", line 56, characters 5-38:
+56 |     @controlflow$repeat(Int(2), body);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@controlflow$repeat` accepts (@primitives$I64, @concepts$Block<@primitives$Unit>); the candidate is `@primitives$Unit @controlflow$repeat(@primitives$I64, @concepts$Block<@primitives$I64>)`
+File "fixtures/typing/reject/bad/binders.zn", line 63, characters 13-18:
+63 | Unit shaded(ticks Int, value Token Type, other Thing Type) {
+   |             ^^^^^
+Error: `ticks` names the declaration at fixtures/typing/reject/bad/binders.zn:8, and a parameter may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 63, characters 30-35:
+63 | Unit shaded(ticks Int, value Token Type, other Thing Type) {
+   |                              ^^^^^
+Error: `Token` names the declaration at fixtures/typing/reject/bad/binders.zn:32, and a type or number parameter may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 63, characters 48-53:
+63 | Unit shaded(ticks Int, value Token Type, other Thing Type) {
+   |                                                ^^^^^
+Error: `Thing` names the declaration at fixtures/typing/reject/lib/lib.zn:14, and a type or number parameter may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 65, characters 28-33:
+65 |     doubler Int[Int] = Int(spend Int) => spend;
+   |                            ^^^^^
+Error: `spend` names the declaration at fixtures/typing/reject/bad/binders.zn:36, and a parameter may not reuse an identifier in scope (lexical.md §4.5) (in `shaded`, which nothing instantiates)
+File "fixtures/typing/reject/bad/binders.zn", line 67, characters 9-13:
+67 |         near Int(2);
+   |         ^^^^
+Error: `near` is already declared at fixtures/typing/reject/bad/binders.zn:64, and a local may not reuse an identifier in scope (lexical.md §4.5) (in `shaded`, which nothing instantiates)
+File "fixtures/typing/reject/bad/binders.zn", line 74, characters 66-67:
+74 | Unit numbered(values @primitives$Array<T Type, n @concepts$Int>, n @primitives$I64) {
+   |                                                                  ^
+Error: `n` is a type or number parameter of this verb, and a parameter may not reuse it (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 75, characters 44-49:
+75 |     twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
+   |                                            ^^^^^
+Error: the parameter `slots` is declared twice (in `numbered`, which nothing instantiates)
+File "fixtures/typing/reject/bad/binders.zn", line 95, characters 16-21:
+95 |         return token;
+   |                ^^^^^
+Error: this stores a reference to `tokens` in the caller's result, which outlives the body `tokens` is scoped to
+File "fixtures/typing/reject/bad/binders.zn", line 105, characters 5-42:
+105 |     @controlflow$run(Token(Int(1)), body);
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@controlflow$run` accepts (bad$Token, @concepts$Block<&bad$Token>); the candidate is `@primitives$Unit @controlflow$run(T, @concepts$Block<T>)`; one argument fixes `T` to `bad$Token` and another to `&bad$Token`, and every marked occurrence of a type parameter must fix the same type
+File "fixtures/typing/reject/bad/binders.zn", line 110, characters 5-18:
+110 |     handsOn(body);
+    |     ^^^^^^^^^^^^^
+Error: no `handsOn` accepts (@concepts$Block<bad$Token>); the candidate is `@primitives$Unit handsOn(@concepts$Block<&bad$Token>)`
+File "fixtures/typing/reject/bad/binders.zn", line 119, characters 5-33:
+119 |     @controlflow$run(view, body);
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this stores a reference to `kept` in the binder of the caller's block `body`, which outlives the body `kept` is scoped to
+File "fixtures/typing/reject/bad/binders.zn", line 139, characters 9-13:
+139 |         coin = Token(Int(2));
+    |         ^^^^
+Error: this writes `coin`, which overlaps `view`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/binders.zn", line 144, characters 9-13:
+144 |         coin!raised();
+    |         ^^^^
+Error: this writes `coin`, which may be part of an owner lent through `seen` to a spawned call that may read it until its block drains
+File "fixtures/typing/reject/bad/binders.zn", line 157, characters 24-39:
+157 |         pointing!start(Pointing(aimed), Bool(this Pointing) mut => false);
+    |                        ^^^^^^^^^^^^^^^
+Error: a worker pool's element may hold an `&` only to a package constant or a capability, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 154 names `box`, a local of the program
+File "fixtures/typing/reject/bad/binders.zn", line 174, characters 37-38:
+174 |         x Int = comptime markedSame(n);
+    |                                     ^
+Error: a `comptime` call is evaluated at compile time, and `n` is written again inside a block around the call that can run more than once, so each run of the call could see another value
+File "fixtures/typing/reject/bad/binders.zn", line 179, characters 37-41:
+179 |         y Int = comptime markedSame(turn);
+    |                                     ^^^^
+Error: a `comptime` call is evaluated at compile time, and `turn` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
+File "fixtures/typing/reject/bad/binders.zn", line 189, characters 5-20:
+189 |     discarded(body);
+    |     ^^^^^^^^^^^^^^^
+Error: no `discarded` accepts (@concepts$Block<@primitives$Unit>); the candidate is `@primitives$Unit discarded(T)`
+File "fixtures/typing/reject/bad/binders.zn", line 190, characters 5-18:
+190 |     discarded() {
+    |     ^^^^^^^^^^^^^
+Error: no `discarded` accepts (@concepts$Block); the candidate is `@primitives$Unit discarded(T)`
+File "fixtures/typing/reject/bad/binders.zn", line 192, characters 12-51:
+192 |     runner Unit[@concepts$Block<@primitives$Unit>] = Unit(inner @concepts$Block<@primitives$Unit>) => Unit();
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$Unit[@concepts$Block<@primitives$Unit>]` holds `@concepts$Block<@primitives$Unit>`, a concept type, which is never storage, so it cannot be a local
+File "fixtures/typing/reject/bad/binders.zn", line 192, characters 59-98:
+192 |     runner Unit[@concepts$Block<@primitives$Unit>] = Unit(inner @concepts$Block<@primitives$Unit>) => Unit();
+    |                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@concepts$Block<@primitives$Unit>` is a concept type, and only a named verb's parameter may have one: a lambda is one value with one exact type, and a generic function value is not specified (generics.md §9)
+File "fixtures/typing/reject/bad/binders.zn", line 196, characters 1-93:
+196 | Unit?@concepts$Block<@primitives$Unit> abortsBlock(body @concepts$Block<@primitives$Unit>) {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@concepts$Block<@primitives$Unit>` is a concept type, which is never storage, so it cannot be an abort type of `abortsBlock`
+File "fixtures/typing/reject/bad/binders.zn", line 197, characters 11-15:
+197 |     abort body;
+    |           ^^^^
+Error: a block cannot be returned or aborted with: it never escapes the call it is written at
+File "fixtures/typing/reject/bad/binders.zn", line 203, characters 53-59:
+203 | Unit nestedIn(body @concepts$Block<@primitives$List<T Type>>) => Unit();
+    |                                                     ^^^^^^
+Error: `T Type` introduces a parameter, and a block's type argument introduces none: introduce it at a value parameter (generics.md §4.4, §5.5)
+File "fixtures/typing/reject/bad/binders.zn", line 204, characters 37-52:
+204 | Unit countedIn(body @concepts$Block<n @concepts$Int>) => Unit();
+    |                                     ^^^^^^^^^^^^^^^
+Error: `n @concepts$Int` introduces a parameter, and a block's type argument introduces none: introduce it at a value parameter (generics.md §4.4, §5.5)
+File "fixtures/typing/reject/bad/binders.zn", line 205, characters 1-84:
+205 | Unit storesConcept(body @concepts$Block<@primitives$List<@concepts$Int>>) => Unit();
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameter `body` holds `@concepts$Int` inside `@primitives$List<@concepts$Int>`, a storage type, and a concept type is never storage
+File "fixtures/typing/reject/bad/binders.zn", line 209, characters 15-21:
+209 |     walkedRef(Int(1)) {
+    |               ^^^^^^
+Error: `@primitives$I64` is a value type, and it fills an `&` at the parameter `body`; `&` marks only a reference type, since a value is never referenced, only copied
+File "fixtures/typing/reject/bad/binders.zn", line 219, characters 8-15:
+219 | Pole ~(handsOn Pole) => handsOn;
+    |        ^^^^^^^
+Error: `handsOn` names the declaration at fixtures/typing/reject/bad/binders.zn:104, and a parameter may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/binders.zn", line 226, characters 7-12:
+226 | Coin{ spend Int; } => init{ spend; }
+    |       ^^^^^
+Error: `spend` names the declaration at fixtures/typing/reject/bad/binders.zn:36, and a parameter may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 5-14:
+14 |     Jar(body);
+   |     ^^^^^^^^^
+Error: no `Jar` accepts (@concepts$Block<@primitives$Unit>); the candidate is `Jar(T)`
+File "fixtures/typing/reject/bad/blocks.zn", line 15, characters 5-15:
+15 |     wrap(body);
+   |     ^^^^^^^^^^
+Error: no `wrap` accepts (@concepts$Block<@primitives$Unit>); the candidate is `bad$Jar<T> wrap(T)`
+File "fixtures/typing/reject/bad/blocks.zn", line 17, characters 5-11:
 17 |     wrap({
-   |          ^
-Error: the result of `wrap` is `bad$Jar<@concepts$Block>`, which holds the concept type `@concepts$Block`, and a concept type is never storage (in `wrap` with T = @concepts$Block)
+   |     ^^^^^^
+Error: no `wrap` accepts (@concepts$Block); the candidate is `bad$Jar<T> wrap(T)`
 File "fixtures/typing/reject/bad/bodies.zn", line 8, characters 23-37:
 8 | Account(owner Int) => init{ owner; }
   |                       ^^^^^^^^^^^^^^
@@ -33,11 +177,11 @@ Error: a package constant is immutable: package scope holds no mutable state
 File "fixtures/typing/reject/bad/bodies.zn", line 21, characters 5-6:
 21 |     y Int = Int(2);
    |     ^
-Error: `y` is already declared at fixtures/typing/reject/bad/bodies.zn:20, and a local may not shadow a name in scope
+Error: `y` is already declared at fixtures/typing/reject/bad/bodies.zn:20, and a local may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/bodies.zn", line 22, characters 5-13:
 22 |     noReturn Int = Int(3);
    |     ^^^^^^^^
-Error: `noReturn` names the declaration at fixtures/typing/reject/bad/bodies.zn:12, and a local may not shadow a name in scope
+Error: `noReturn` names the declaration at fixtures/typing/reject/bad/bodies.zn:12, and a local may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/bodies.zn", line 23, characters 21-44:
 23 |     built Account = init{ owner = Int(1); }
    |                     ^^^^^^^^^^^^^^^^^^^^^^^
@@ -166,18 +310,18 @@ File "fixtures/typing/reject/bad/calls.zn", line 57, characters 1-71:
 57 | implicit Dinghy(paddles @concepts$Int) => init{ oars = Int(paddles); }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this constructor takes the same parameter types as the one at fixtures/typing/reject/bad/calls.zn:56, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
-File "fixtures/typing/reject/bad/calls.zn", line 79, characters 13-33:
-79 |     a Int = pair(Int(1), Int(2));
-   |             ^^^^^^^^^^^^^^^^^^^^
-Error: no `pair` accepts (@primitives$I64, @primitives$I64); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 80, characters 13-23:
-80 |     b Int = pair(1, 2);
-   |             ^^^^^^^^^^
-Error: no `pair` accepts (@concepts$Int, @concepts$Int); the candidates are `@primitives$I64 pair(@primitives$I64, @primitives$F64)`; `@primitives$I64 pair(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 81, characters 13-24:
-81 |     k Int = tally(1, 2);
-   |             ^^^^^^^^^^^
-Error: the call to `tally` is ambiguous: `@primitives$I64 tally(bad$Score, bad$Count)`; `@primitives$I64 tally(bad$Count, bad$Score)` both accept (@concepts$Int, @concepts$Int)
+File "fixtures/typing/reject/bad/calls.zn", line 79, characters 13-35:
+79 |     a Int = paired(Int(1), Int(2));
+   |             ^^^^^^^^^^^^^^^^^^^^^^
+Error: no `paired` accepts (@primitives$I64, @primitives$I64); the candidates are `@primitives$I64 paired(@primitives$I64, @primitives$F64)`; `@primitives$I64 paired(@primitives$F64, @primitives$I64)`
+File "fixtures/typing/reject/bad/calls.zn", line 80, characters 13-25:
+80 |     b Int = paired(1, 2);
+   |             ^^^^^^^^^^^^
+Error: no `paired` accepts (@concepts$Int, @concepts$Int); the candidates are `@primitives$I64 paired(@primitives$I64, @primitives$F64)`; `@primitives$I64 paired(@primitives$F64, @primitives$I64)`
+File "fixtures/typing/reject/bad/calls.zn", line 81, characters 13-26:
+81 |     k Int = tallied(1, 2);
+   |             ^^^^^^^^^^^^^
+Error: the call to `tallied` is ambiguous: `@primitives$I64 tallied(bad$Score, bad$Count)`; `@primitives$I64 tallied(bad$Count, bad$Score)` both accept (@concepts$Int, @concepts$Int)
 File "fixtures/typing/reject/bad/calls.zn", line 82, characters 18-19:
 82 |     c Int = echo(4);
    |                  ^
@@ -361,7 +505,7 @@ Error: a `comptime` call is evaluated at compile time, and `slot` is a local of 
 File "fixtures/typing/reject/bad/comptime.zn", line 124, characters 37-38:
 124 |         resolve comptime markedSame(x);
     |                                     ^
-Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm or a handler around the call, whose value is known only when the verb runs
+Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
 File "fixtures/typing/reject/bad/comptime.zn", line 132, characters 33-34:
 132 |     h Int = comptime markedSame(g);
     |                                 ^
@@ -414,9 +558,9 @@ File "fixtures/typing/reject/bad/concepts.zn", line 83, characters 12-25:
 83 |     listOf(@concepts$Int);
    |            ^^^^^^^^^^^^^
 Error: the result of `@primitives$List` is `@primitives$List<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `@primitives$List` with T = @concepts$Int) (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:28)
-File "fixtures/typing/reject/bad/concepts.zn", line 84, characters 10-21:
-84 |     rack({ "a", 1; });
-   |          ^^^^^^^^^^^
+File "fixtures/typing/reject/bad/concepts.zn", line 84, characters 12-23:
+84 |     corked({ "a", 1; });
+   |            ^^^^^^^^^^^
 Error: more than one implicit constructor converts each key `@concepts$String` to `bad$Cork`: `implicit Cork(@concepts$String)`, `implicit Cork(@concepts$String)`
 File "fixtures/typing/reject/bad/concepts.zn", line 85, characters 5-36:
 85 |     keyed({ "a", 1; }, String("a"));
@@ -462,10 +606,10 @@ File "fixtures/typing/reject/bad/concepts.zn", line 95, characters 5-26:
 95 |     trailing(Count(1), 1);
    |     ^^^^^^^^^^^^^^^^^^^^^
 Error: no `trailing` accepts (bad$Count, @concepts$Int); the candidate is `@primitives$Unit trailing(T, T)`
-File "fixtures/typing/reject/bad/concepts.zn", line 96, characters 5-40:
-96 |     before(Count() => Count(1), "text");
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: no `before` accepts (bad$Count[], @concepts$String); the candidate is `@primitives$Unit before(T[], T)`
+File "fixtures/typing/reject/bad/concepts.zn", line 96, characters 5-41:
+96 |     thunked(Count() => Count(1), "text");
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `thunked` accepts (bad$Count[], @concepts$String); the candidate is `@primitives$Unit thunked(T[], T)`
 File "fixtures/typing/reject/bad/constants.zn", line 10, characters 1-10:
 10 | narcissus Tureen(narcissus.held);
    | ^^^^^^^^^
@@ -578,28 +722,28 @@ File "fixtures/typing/reject/bad/exits.zn", line 11, characters 9-20:
 11 |         guard(flag);
    |         ^^^^^^^^^^^
 Error: `guard` can exit, which ends the block its call is written in, and this call is in no block
-File "fixtures/typing/reject/bad/exits.zn", line 19, characters 23-44:
-19 | Bool lazily(condition @concepts$Block<Bool>) => true;
-   |                       ^^^^^^^^^^^^^^^^^^^^^
-Error: `@concepts$Block` takes no type argument: a block yields nothing (control-flow.md §2.4)
-File "fixtures/typing/reject/bad/exits.zn", line 23, characters 9-23:
-23 |         resolve ready;
+File "fixtures/typing/reject/bad/exits.zn", line 20, characters 23-38:
+20 | Bool lazily(condition @concepts$Block) => true;
+   |                       ^^^^^^^^^^^^^^^
+Error: `@concepts$Block` takes one type argument, the type of the value its callee passes each run; a verb with none to pass declares `@concepts$Block<@primitives$Unit>` (control-flow.md §2.1)
+File "fixtures/typing/reject/bad/exits.zn", line 24, characters 9-23:
+24 |         resolve ready;
    |         ^^^^^^^^^^^^^^
 Error: `resolve` finishes a handler, and this is in none: a block yields nothing, so it is not one
-File "fixtures/typing/reject/bad/exits.zn", line 33, characters 9-36:
-33 |         @controlflow$exitFromCall();
+File "fixtures/typing/reject/bad/exits.zn", line 34, characters 9-36:
+34 |         @controlflow$exitFromCall();
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `@controlflow$exitFromCall` cannot be written in a lambda's body: a call through a function value cannot say that it exits (control-flow.md §4.2)
-File "fixtures/typing/reject/bad/exits.zn", line 38, characters 13-40:
-38 |             @controlflow$exitFromCall();
+File "fixtures/typing/reject/bad/exits.zn", line 39, characters 13-40:
+39 |             @controlflow$exitFromCall();
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `@controlflow$exitFromCall` cannot be written in a lambda's body: a call through a function value cannot say that it exits (control-flow.md §4.2)
-File "fixtures/typing/reject/bad/exits.zn", line 56, characters 9-36:
-56 |         @controlflow$exitFromCall();
+File "fixtures/typing/reject/bad/exits.zn", line 57, characters 9-36:
+57 |         @controlflow$exitFromCall();
    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `@controlflow$exitFromCall` cannot be written in a lambda's body: a call through a function value cannot say that it exits (control-flow.md §4.2)
-File "fixtures/typing/reject/bad/exits.zn", line 63, characters 5-32:
-63 |     @controlflow$exitFromCall();
+File "fixtures/typing/reject/bad/exits.zn", line 64, characters 5-32:
+64 |     @controlflow$exitFromCall();
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `@controlflow$exitFromCall` cannot be written in a lambda's body: a call through a function value cannot say that it exits (control-flow.md §4.2)
 File "fixtures/typing/reject/bad/expansions.zn", line 7, characters 5-18:
@@ -730,9 +874,9 @@ File "fixtures/typing/reject/bad/literals.zn", line 6, characters 25-28:
 6 | type Tagged<T Type, tag Int> = struct { item T; }
   |                         ^^^
 Error: a type's `< >` header holds `Type` and `@concepts$Int` parameters, and `Int` is neither (generics.md §3.3)
-File "fixtures/typing/reject/bad/literals.zn", line 10, characters 32-37:
-10 | Int first(values Array<T Type, n Int>) => Int(1);
-   |                                ^^^^^
+File "fixtures/typing/reject/bad/literals.zn", line 10, characters 34-39:
+10 | Int firstOf(values Array<T Type, n Int>) => Int(1);
+   |                                  ^^^^^
 Error: `n` introduces a parameter, which takes `Type` or `@concepts$Int` (generics.md §3.3)
 File "fixtures/typing/reject/bad/literals.zn", line 29, characters 17-25:
 29 |     whole Int = Int(2.5);
@@ -761,7 +905,7 @@ Error: no `measured` accepts (@primitives$Array<@primitives$I64, 3>, @concepts$I
 File "fixtures/typing/reject/bad/literals.zn", line 47, characters 18-31:
 47 |     mixed Unit = twice(2, 3.5);
    |                  ^^^^^^^^^^^^^
-Error: no `twice` accepts (@concepts$Int, @concepts$Float); the candidates are `@primitives$Unit twice(@concepts$Int, @concepts$Int)`; `@primitives$Unit twice(@concepts$Float, @concepts$Float)`; `@primitives$Unit twice(@concepts$Block)`
+Error: no `twice` accepts (@concepts$Int, @concepts$Float); the candidates are `@primitives$Unit twice(@concepts$Int, @concepts$Int)`; `@primitives$Unit twice(@concepts$Float, @concepts$Float)`; `@primitives$Unit twice(@concepts$Block<@primitives$I64>)`
 File "fixtures/typing/reject/bad/literals.zn", line 52, characters 21-41:
 52 | Int tooBig() => Int(99999999999999999999);
    |                     ^^^^^^^^^^^^^^^^^^^^
@@ -1170,14 +1314,6 @@ File "fixtures/typing/reject/bad/readonly.zn", line 142, characters 5-6:
 142 |     b!fill();
     |     ^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 178, characters 9-13:
-178 |         desk!use();
-    |         ^^^^
-Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 179, characters 9-13:
-179 |         desk!hold(pen);
-    |         ^^^^
-Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^
@@ -1270,9 +1406,9 @@ File "fixtures/typing/reject/bad/sources.zn", line 26, characters 24-25:
 26 |         x full => ring(x).tone;
    |                        ^
 Error: a new reference must come from a settled place, and a variant case's payload is roaming: the variant may change case while it lives
-File "fixtures/typing/reject/bad/sources.zn", line 30, characters 18-31:
-30 |     tones[weight(bells[Int(1)])] = Int(1);
-   |                  ^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/sources.zn", line 30, characters 20-33:
+30 |     tones[weightOf(bells[Int(1)])] = Int(1);
+   |                    ^^^^^^^^^^^^^
 Error: a new reference must come from a settled place, and a `ListRef`'s element is roaming: elements come and go while the list lives; an `ArrayRef`'s elements may be referenced
 File "fixtures/typing/reject/bad/sources.zn", line 39, characters 15-20:
 39 |     s &Bell = spare;
@@ -1561,7 +1697,7 @@ Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a par
 File "fixtures/typing/reject/bad/typeValues.zn", line 41, characters 24-36:
 41 |     typeForValue Int = counted(Int);
    |                        ^^^^^^^^^^^^
-Error: no `counted` accepts (Type); the candidates are `@primitives$Unit counted(n @concepts$Int, @concepts$Block)`; `@primitives$I64 counted(@primitives$I64)`
+Error: no `counted` accepts (Type); the candidates are `@primitives$Unit counted(n @concepts$Int, @concepts$Block<@primitives$I64>)`; `@primitives$I64 counted(@primitives$I64)`
 File "fixtures/typing/reject/bad/typeValues.zn", line 42, characters 46-61:
 42 |     valueForType ^@primitives$ListRef<Int> = emptyOf(Int(1));
    |                                              ^^^^^^^^^^^^^^^
@@ -1617,7 +1753,7 @@ Error: the type `Round` is defined in terms of itself
 File "fixtures/typing/reject/bad/uncalled.zn", line 7, characters 5-10:
 7 |     total Int = @operators$add(Int(1), String("a"));
   |     ^^^^^
-Error: `total` names the declaration at fixtures/typing/reject/bad/operands.zn:13, and a local may not shadow a name in scope (in `neverCalled`, which nothing instantiates)
+Error: `total` names the declaration at fixtures/typing/reject/bad/operands.zn:13, and a local may not reuse an identifier in scope (lexical.md §4.5) (in `neverCalled`, which nothing instantiates)
 File "fixtures/typing/reject/bad/uncalled.zn", line 7, characters 17-52:
 7 |     total Int = @operators$add(Int(1), String("a"));
   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

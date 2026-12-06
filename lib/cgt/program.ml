@@ -509,7 +509,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
               let stat (_, (e : T.Expr.t)) = { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } in
               name_lambdas st
                 (Symbol.ty ~stamp:st.stamp enum ^ "." ^ property)
-                { T.Block.stats = List.map stat entries; span = d.T.Decl.span }
+                { T.Block.binder = None; stats = List.map stat entries; span = d.T.Decl.span }
           | T.Decl.Constant { name; value; ty; export = _ } -> (
               let owner = st.stamp pkg.T.Package.name ^ pkg.T.Package.name ^ "$" ^ name in
               Hashtbl.replace st.constants d.T.Decl.id
@@ -522,7 +522,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
                   name_lambdas st owner body
               | _ ->
                   let stat = { T.Stat.node = T.Stat.Expr value; span = value.T.Expr.span } in
-                  name_lambdas st owner { T.Block.stats = [ stat ]; span = value.T.Expr.span })
+                  name_lambdas st owner { T.Block.binder = None; stats = [ stat ]; span = value.T.Expr.span })
           | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
               add d.T.Decl.id [] signature params body
           (* A foreign verb's function takes the parameters its signature
@@ -535,11 +535,11 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
                   signature.S.params
               in
               Hashtbl.replace st.foreign_verbs (key d.T.Decl.id []) f;
-              add d.T.Decl.id [] signature params { T.Block.stats = []; span }
+              add d.T.Decl.id [] signature params { T.Block.binder = None; stats = []; span }
           (* A subscript's body is the place it names (functions.md §2.9). *)
           | T.Decl.Subscript { signature; params; value = Some e } ->
               let return = { T.Stat.node = T.Stat.Return e; span = e.T.Expr.span } in
-              let body = { T.Block.stats = [ return ]; span = e.T.Expr.span } in
+              let body = { T.Block.binder = None; stats = [ return ]; span = e.T.Expr.span } in
               add d.T.Decl.id [] signature params body
           | _ -> ())
         pkg.T.Package.decls)
@@ -572,7 +572,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
               let stat = { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } in
               name_lambdas st
                 (Printf.sprintf "%s$default%d" owner slot)
-                { T.Block.stats = [ stat ]; span = e.T.Expr.span })
+                { T.Block.binder = None; stats = [ stat ]; span = e.T.Expr.span })
             d.T.Defaults.values
       | None -> ())
     p.T.Program.defaults;

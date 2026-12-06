@@ -178,7 +178,10 @@ end =
   Handler
 
 and Block : sig
-  type t = { stats : Stat.t list; span : Span.t }
+  (* [binder] is a block argument's `(name);`: the read-only local that
+     holds the value the callee passes each run (control-flow.md §2.5).
+     Every other block has none. *)
+  type t = { binder : Local.t option; stats : Stat.t list; span : Span.t }
 end =
   Block
 

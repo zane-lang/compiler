@@ -16,7 +16,7 @@ alias List<T Type> = @primitives$List<T>;
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));

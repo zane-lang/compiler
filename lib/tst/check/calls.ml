@@ -14,7 +14,13 @@ open Method_calls
 open Constructor_calls
 open Operator_calls
 
-let verb_call env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t * S.t option =
+let rec verb_call env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t * S.t option =
+  let mark = Overloads.mark_blocks env in
+  let checked = verb_call_in env ~flow ctx vc in
+  Overloads.flush_blocks env mark;
+  checked
+
+and verb_call_in env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t * S.t option =
   let span = vc.N.Verb_call.span in
   match vc.N.Verb_call.node with
   | N.Verb_call.Call { callee; args; form; abort_handle } -> (

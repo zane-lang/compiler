@@ -135,6 +135,14 @@ then run it again, read the golden diff and promote that.
 - `lists` is step 7's lists: pushed to, measured, indexed and written at an
   index, of scalars, strings, hosts and lists, under a generic type with a
   declared subscript. Guests follow hosts into a list and through its growth.
+- `blockValues` is block arguments that receive a value through a binder
+  `(name);` (control-flow.md §2.5): `@controlflow$repeat` passes pass numbers
+  1 through the count, and `@controlflow$run` passes a value once. `loop`,
+  `loop(start, end)`, `guard` and `in` are declared as control-flow.md §3.4
+  states them for `core`, and run nested and with zero passes; `in` reads
+  owners in a list in place and
+  hands a list's references on as themselves. Blocks without a binder ignore
+  the value.
 - `namedGeneric` is named constructors on a generic type (types.md §3.4):
   `Vector2<T>.zeros(T Type)`, given its type as an argument (generics.md
   §5.3) and converting `T(0)`, built at `I64` and `I32`, and

@@ -90,7 +90,11 @@ let rec concepts_in (t : Ty.t) =
   (* A function value is storage, and so is what it returns and anything
      its subject or its parameters store. *)
   | Ty.Verb v ->
-      List.map snd (List.concat_map param_concepts (Option.to_list v.Ty.this_ @ v.Ty.params))
+      (* A block runs only inside the call it is passed to, so no function
+         value takes one (control-flow.md §2.1). *)
+      List.filter (function Ty.Concept (Ty.Block _) -> true | _ -> false)
+        (List.map Ty.strip_mode v.Ty.params)
+      @ List.map snd (List.concat_map param_concepts (Option.to_list v.Ty.this_ @ v.Ty.params))
       @ concepts_in v.Ty.ret
       @ Option.fold ~none:[] ~some:concepts_in v.Ty.abort
   | _ -> []
@@ -103,6 +107,8 @@ and param_concepts (t : Ty.t) =
   match Ty.strip_mode t with
   | Ty.Concept (Ty.Array_lit (e, _) | Ty.Mixed_lit (e, _)) -> param_concepts e
   | Ty.Concept (Ty.Map_lit (k, v)) -> param_concepts k @ param_concepts v
+  (* A binder holds its value as a parameter does. *)
+  | Ty.Concept (Ty.Block e) -> param_concepts e
   | Ty.Concept _ -> []
   | t -> List.map (fun c -> (t, c)) (concepts_in t)
 
@@ -190,7 +196,7 @@ let rec check_function_types env span (t : Ty.t) =
       List.iter (check_function_types env span) (Option.to_list v.Ty.this_ @ v.Ty.params @ [ v.Ty.ret ])
   | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
       List.iter (function Ty.Type t -> check_function_types env span t | Ty.Number _ -> ()) args
-  | Ty.Reference t | Ty.Roaming t -> check_function_types env span t
+  | Ty.Reference t | Ty.Roaming t | Ty.Concept (Ty.Block t) -> check_function_types env span t
   | _ -> ()
 
 (* A misplaced type argument (generics.md §3.6): a reference type,
@@ -221,8 +227,11 @@ let rec filled_references env (raw : Ty.t) (inst : Ty.t) =
   match (raw, inst) with
   | Ty.Reference (Ty.Param _), Ty.Reference x -> if is_value env x then [ (x, Under_reference) ] else []
   | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i) -> filled_references env r i
-  (* A literal's elements are passed in the mode its element writes. *)
-  | Ty.Concept (Ty.Array_lit (r, _)), Ty.Concept (Ty.Array_lit (i, _)) -> filled_references env r i
+  (* A literal's elements are passed in the mode its element writes, and a
+     binder holds its value in the mode the block's type argument writes. *)
+  | Ty.Concept (Ty.Array_lit (r, _)), Ty.Concept (Ty.Array_lit (i, _))
+  | Ty.Concept (Ty.Block r), Ty.Concept (Ty.Block i) ->
+      filled_references env r i
   | Ty.Named (_, ra), Ty.Named (_, ia) | Ty.Intrinsic { args = ra; _ }, Ty.Intrinsic { args = ia; _ }
     when List.length ra = List.length ia ->
       List.concat
@@ -287,7 +296,9 @@ let rec bare_results env ~top (raw : Ty.t) (inst : Ty.t) =
   let inside r i = bare_results env ~top:false r i in
   match (raw, inst) with
   | Ty.Param _, i when top -> here raw i
-  | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i) -> inside r i
+  | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i)
+  | Ty.Concept (Ty.Block r), Ty.Concept (Ty.Block i) ->
+      inside r i
   | Ty.Verb r, Ty.Verb i
     when List.length r.Ty.params = List.length i.Ty.params
          && Option.is_some r.Ty.abort = Option.is_some i.Ty.abort ->
@@ -384,6 +395,8 @@ let rec wrong_kind env ?(seen = []) (t : Ty.t) : wrong_kind option =
       { namespace = "primitives"; name = "Array" | "ArrayRef" | "List" | "ListRef"; args = Ty.Type e :: _ }
     ->
       through (elements ()) (wrong_kind env ~seen (Ty.strip_mode e))
+  | Ty.Concept (Ty.Block e) ->
+      through "the value each run of the block receives" (wrong_kind env ~seen (Ty.strip_mode e))
   | _ -> None
 
 (* The first misplaced type argument that field [n] of [t] holds,
@@ -704,6 +717,56 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
 and arg_spans args (generics : N.Generic_arg.t list) =
   List.combine args (List.map (fun (g : N.Generic_arg.t) -> g.N.Generic_arg.span) generics)
 
+(* The first introduction written anywhere in [generics], with its text and
+   where it is written: `T Type`, `n @concepts$Int`, `^T Type` or `&T Type`. *)
+and introduction_in (generics : N.Generic_arg.t list) =
+  let rec in_type (t : N.Type_expr.t) =
+    match t.N.Type_expr.node with
+    | N.Type_expr.Path { generics; _ } -> introduction_in generics
+    | N.Type_expr.Reference t | N.Type_expr.Roaming t -> in_type t
+    | N.Type_expr.Verb v -> (
+        let ret (r : N.Ret_type.t) =
+          match r.N.Ret_type.node with
+          | N.Ret_type.Safe t -> in_type t
+          | N.Ret_type.Abort { ok; abort } -> first [ (fun () -> in_type ok); (fun () -> in_type abort) ]
+          | N.Ret_type.Introduced { name; _ } ->
+              Some (name.N.Name.text ^ " Type", r.N.Ret_type.span)
+        in
+        match v.N.Verb_type.node with
+        | N.Verb_type.Func { params; ret_type } ->
+            first (List.map (fun p () -> in_param p) params @ [ (fun () -> ret ret_type) ])
+        | N.Verb_type.Meth { this_type; params; ret_type; _ } ->
+            first
+              ((fun () -> in_type this_type)
+              :: List.map (fun p () -> in_param p) params
+              @ [ (fun () -> ret ret_type) ]))
+  and in_param (pt : N.Param_type.t) =
+    match pt.N.Param_type.node with
+    | N.Param_type.Concrete t -> in_type t
+    | N.Param_type.Concept _ -> None
+    | N.Param_type.InferredType { name; mode; _ } ->
+        let sigil = match mode with N.Mode.Plain -> "" | N.Mode.Roaming -> "^" | N.Mode.Reference -> "&" in
+        Some (sigil ^ name.N.Name.text ^ " Type", pt.N.Param_type.span)
+  and first = function
+    | [] -> None
+    | f :: rest -> ( match f () with Some _ as found -> found | None -> first rest)
+  in
+  first
+    (List.map
+       (fun (g : N.Generic_arg.t) () ->
+         match g.N.Generic_arg.node with
+         | N.Generic_arg.Inferred p ->
+             let concept =
+               match p.N.Param.type_.N.Param_type.node with
+               | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> "Type"
+               | _ -> "@concepts$Int"
+             in
+             Some (p.N.Param.name.N.Name.text ^ " " ^ concept, g.N.Generic_arg.span)
+         | N.Generic_arg.Moded pt -> in_param pt
+         | N.Generic_arg.Type t -> in_type t
+         | _ -> None)
+       generics)
+
 and concept ~param env scope span c generics : Ty.t =
   let args () = List.map (generic_arg env scope) generics in
   let expect n =
@@ -719,14 +782,27 @@ and concept ~param env scope span c generics : Ty.t =
   | "Int" -> if expect 0 then Ty.Concept Ty.Integer_lit else Ty.Error
   | "Float" -> if expect 0 then Ty.Concept Ty.Decimal_lit else Ty.Error
   | "String" -> if expect 0 then Ty.Concept Ty.Text_lit else Ty.Error
+  (* The type argument names the type of the value each run of the block
+     receives. It names a type that the rest of the signature fixes, and
+     never introduces a parameter (syntax.md §2.12, generics.md §5.5). *)
   | "Block" -> (
-      match args () with
-      | [] -> Ty.Concept Ty.Block
-      | _ ->
-          error env span
-            "`@concepts$Block` takes no type argument: a block yields nothing \
-             (control-flow.md §2.4)";
-          Ty.Error)
+      match introduction_in generics with
+      | Some (text, at) ->
+          error env at
+            (Printf.sprintf
+               "%s introduces a parameter, and a block's type argument introduces none: \
+                introduce it at a value parameter (generics.md §4.4, §5.5)"
+               (quote text));
+          Ty.Error
+      | None -> (
+          match args () with
+          | [ Ty.Type t ] -> Ty.Concept (Ty.Block t)
+          | _ ->
+              error env span
+                "`@concepts$Block` takes one type argument, the type of the value its \
+                 callee passes each run; a verb with none to pass declares \
+                 `@concepts$Block<@primitives$Unit>` (control-flow.md §2.1)";
+              Ty.Error))
   | "Array" -> (
       let args =
         List.mapi (fun i g -> generic_arg ~element:(param && i = 0) env scope g) generics
@@ -835,7 +911,7 @@ and param_arg (p : Ty.param) =
 (* Pass 3                                                                 *)
 (* ---------------------------------------------------------------------- *)
 
-let header_params env (params : N.Generic_param.t list) =
+let header_params env file (params : N.Generic_param.t list) =
   let seen = Hashtbl.create 4 in
   List.filter_map
     (fun (g : N.Generic_param.t) ->
@@ -847,6 +923,9 @@ let header_params env (params : N.Generic_param.t list) =
       end
       else begin
         Hashtbl.add seen name ();
+        Env.report_shadowing env file ~what:"a type or number parameter"
+          ~types:(g.N.Generic_param.type_.N.Concept.node = N.Concept.Type)
+          g.N.Generic_param.name;
         let kind =
           match g.N.Generic_param.type_.N.Concept.node with
           | N.Concept.Type -> Ty.Type_kind
@@ -873,7 +952,7 @@ let register env (tables : types) =
         (fun (d : decl) ->
           match d.kind with
           | Type_decl { name; params; value; alias } -> (
-              let params = header_params env params in
+              let params = header_params env d.file params in
               let is_mould =
                 match value.N.Type_or_moulded.node with
                 | N.Type_or_moulded.Moulded _ -> true

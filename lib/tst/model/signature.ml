@@ -89,7 +89,7 @@ let is_implicit s =
 
 let has_block_param s =
   List.exists
-    (fun p -> match p.ty with Ty.Concept Ty.Block -> true | _ -> false)
+    (fun p -> match p.ty with Ty.Concept (Ty.Block _) -> true | _ -> false)
     s.params
 
 let to_string s =
@@ -124,3 +124,21 @@ let to_string s =
       "(" ^ param this_ ^ ")[" ^ list ps ^ "]"
       ^ (match s.ret with Ty.Error -> "" | t -> " => " ^ Ty.to_string t)
   | _, ps -> Ty.ret_to_string s.ret s.abort ^ " " ^ s.name ^ "(" ^ list ps ^ ")" ^ mut_
+
+(* The type parameters a block parameter's type argument names. A binder
+   receives its value as a parameter of that type receives its argument
+   (control-flow.md §2.5), and holds the reference an `&` value is, so an
+   `&` argument at such a parameter's own marked occurrence fixes it to
+   that `&` type, its own type (generics.md §5.2): `run` given an `&T`
+   runs its block with `&T`, and a block that receives `&T` is not one
+   that borrows `T`. *)
+let block_params (s : t) =
+  List.concat_map
+    (fun (p : param) ->
+      let rec blocks = function
+        | Ty.Concept (Ty.Block t) -> List.map (fun (q : Ty.param) -> q.id) (Ty.free_params t)
+        | Ty.Reference t | Ty.Roaming t -> blocks t
+        | _ -> []
+      in
+      blocks p.ty)
+    s.params

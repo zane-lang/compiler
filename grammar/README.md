@@ -267,12 +267,16 @@ alone set its color (`docs/design/language-server.md` D13). The
 shared query marks a parameter where it is declared. Neovim's query
 also marks each use, through `zane-bound?`, which looks for a parameter of that
 name in an enclosing verb or lambda. That needs no further name resolution
-because a local may not shadow a parameter (`docs/design/semantics.md` D14).
+because no declaration may reuse a parameter's identifier (spec `lexical.md` §4.5,
+`docs/design/semantics.md` D14).
 The overlay's `binders` names the rules that bind an identifier; the generator passes
 them to each `zane-bound?` call, with the node types the grammar lets hold one
 as a direct child, so the predicate scans only those and the plugin holds
 nothing grammar-specific. Other Tree-sitter consumers
-read only the shared query.
+read only the shared query. A block's binder `(name);` is a `stat` of its
+own, so the shared query marks the binder where it is declared, but
+`zane-bound?` does not mark its uses: the binder is a sibling of the
+statements that use it, not a child of one of their ancestors.
 
 Grammar edits can produce new Tree-sitter conflicts. Regenerate, review the
 generated conflict report, and rerun the backend suite. Keep source grammar edits

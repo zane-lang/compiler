@@ -28,13 +28,13 @@ Unit tune(this Dial) mut {
 }
 
 /// Runs its block on every pass of a count.
-Unit often(count Int, body @concepts$Block) {
+Unit often(count Int, body @concepts$Block<@primitives$I64>) {
 	@controlflow$repeat(count, body);
 	return Unit();
 }
 
 /// Runs its block through `often`, so more than once too.
-Unit oftener(body @concepts$Block) {
+Unit oftener(body @concepts$Block<@primitives$I64>) {
 	often(Int(3), body);
 	return Unit();
 }

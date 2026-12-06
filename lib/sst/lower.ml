@@ -206,7 +206,12 @@ and call_arg (x : C.Call_arg.t) : S.Call_arg.t =
     match x.C.Call_arg.node with
     | C.Call_arg.Value v -> S.Call_arg.Value (expression v)
     | C.Call_arg.Block stats ->
-        S.Call_arg.Block { S.Block.stats = List.map statement stats; span }
+        let binder, stats =
+          match stats with
+          | { C.Statement.stat = { C.Stat.node = C.Stat.Binder b; _ }; _ } :: rest -> (Some (name b), rest)
+          | _ -> (None, stats)
+        in
+        S.Call_arg.Block { S.Block.binder; stats = List.map statement stats; span }
   in
   { S.Call_arg.node; span }
 
@@ -236,7 +241,7 @@ and handler (x : C.Abort_handle.t) : S.Abort_handle.t =
       let resolved = stat span (S.Stat.Resolve (expression fallback)) in
       {
         S.Abort_handle.binder = None;
-        body = { S.Block.stats = [ resolved ]; span };
+        body = { S.Block.binder = None; stats = [ resolved ]; span };
         span;
       }
 
@@ -426,9 +431,9 @@ and block (x : C.Body.t) : S.Block.t =
   let span = x.C.Body.span in
   match x.C.Body.node with
   | C.Body.Longhand stats ->
-      { S.Block.stats = List.map statement stats; span }
+      { S.Block.binder = None; stats = List.map statement stats; span }
   | C.Body.Shorthand value ->
-      { S.Block.stats = [ stat span (S.Stat.Ret (expression value)) ]; span }
+      { S.Block.binder = None; stats = [ stat span (S.Stat.Ret (expression value)) ]; span }
   (* The grammar writes `foreign` only on a function or a method, which
      [verb_decl] reads before it calls for a block. *)
   | C.Body.Foreign _ -> Diagnostic.bug ~span "a foreign body where a block is needed"
@@ -452,6 +457,9 @@ and statement (x : C.Statement.t) : S.Stat.t =
     | C.Stat.Abort value -> S.Stat.Abort (expression value)
     | C.Stat.Ret value -> S.Stat.Ret (expression value)
     | C.Stat.Resolve value -> S.Stat.Resolve (expression value)
+    (* [Cst.parse] refuses a binder anywhere but first in a block argument,
+       and [call_arg] takes that one off. *)
+    | C.Stat.Binder _ -> Diagnostic.bug ~span "a binder that is not first in a block argument"
   in
   { S.Stat.node; span }
 
@@ -542,7 +550,7 @@ and constructor_params (x : C.Constructor_params.t) : S.Constructor_params.t =
    verb, whose body is then an empty block over the `foreign` clause. *)
 and verb_body (b : C.Body.t) =
   match b.C.Body.node with
-  | C.Body.Foreign symbol -> ({ S.Block.stats = []; span = b.C.Body.span }, Some (name symbol))
+  | C.Body.Foreign symbol -> ({ S.Block.binder = None; stats = []; span = b.C.Body.span }, Some (name symbol))
   | C.Body.Shorthand _ | C.Body.Longhand _ -> (block b, None)
 
 and verb_decl (x : C.Verb_decl.t) : S.Verb_decl.t =

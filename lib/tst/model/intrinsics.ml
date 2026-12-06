@@ -749,16 +749,21 @@ let worker (name, leading) =
       ((param "this" (Ty.Param s) :: leading) @ [ param "step" step; param "test" test ])
       (prim "Unit") )
 
-(* The control-flow intrinsics (syntax.md §5.1). *)
+(* The control-flow intrinsics (syntax.md §5.1). `branch` passes its block
+   `@primitives$Unit`, `repeat` passes each pass its number, `1` through
+   `count`, and `run` passes its value once; `run` introduces `T` at
+   `value`, so the block it is given takes that `T` (control-flow.md §4.1). *)
 let control_functions =
-  let f name params =
+  let f ?(generics = []) name params =
     ( ("controlflow", name),
-      verb ~namespace:"controlflow" ~kind:S.Function ~name:("@controlflow$" ^ name)
+      verb ~generics ~namespace:"controlflow" ~kind:S.Function ~name:("@controlflow$" ^ name)
         ~spelling:("@controlflow$" ^ name) params (prim "Unit") )
   in
+  let t = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
   [
-    f "branch" [ param "condition" (prim "Bool"); param "body" (Ty.Concept Ty.Block) ];
-    f "repeat" [ param "count" (prim "I64"); param "body" (Ty.Concept Ty.Block) ];
+    f "branch" [ param "condition" (prim "Bool"); param "body" (Ty.Concept (Ty.Block (prim "Unit"))) ];
+    f "repeat" [ param "count" (prim "I64"); param "body" (Ty.Concept (Ty.Block (prim "I64"))) ];
+    f ~generics:[ t ] "run" [ param "value" (Ty.Param t); param "body" (Ty.Concept (Ty.Block (Ty.Param t))) ];
     f "exitFromCall" [];
   ]
   @ List.map worker [ ("work", []); ("register", [ param "source" (prim "EventSource") ]) ]

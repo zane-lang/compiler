@@ -537,7 +537,9 @@ module Expr = struct
 
   (* A local is a slot the function owns (L3): [Let] fills a new one,
      [Assign] a place in an existing one, and [Expr.Local] reads it. [If] and
-     [Repeat] are `@controlflow$branch` and `@controlflow$repeat`, [While]
+     [Repeat] are `@controlflow$branch` and `@controlflow$repeat`, whose
+     pass number is a counter local of its own; `@controlflow$run` binds
+     its value and runs its block in place. [While] is
      `@controlflow$work` and `@controlflow$register`, [Switch]
      jumps on a sum's tag (L13), and [Leave] ends the [Expand] its label
      names. [Scope] is a block's arena (L8), entered before its body and

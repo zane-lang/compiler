@@ -25,7 +25,7 @@ alias String = @primitives$String;
 alias List<T Type> = @primitives$List<T>;
 alias Arr = @primitives$Array<I32, 3>;
 
-Unit to(this Int, end Int, body @concepts$Block) mut {
+Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));

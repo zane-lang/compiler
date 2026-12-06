@@ -1,0 +1,226 @@
+package bad;
+
+import lib$Thing;
+
+/// A block's binder names the value its callee passes to each run
+/// (control-flow.md §2.5). It is read-only, and like every declaration it may not reuse
+/// an identifier in scope (lexical.md §4.5).
+Unit ticks(count Int, body @concepts$Block<@primitives$I64>) {
+	@controlflow$repeat(count, body);
+	return Unit();
+}
+
+Unit tickWrites(start Int) {
+	spot Int(1);
+	ticks(Int(2)) {
+		(step);
+		step = Int(0);
+	}
+	ticks(Int(2)) {
+		(spot);
+	}
+	ticks(Int(2)) {
+		(start);
+	}
+	ticks(Int(2)) {
+		(ticks);
+	}
+	return Unit();
+}
+
+/// A binder borrows an owner as a parameter does, so it cannot move it.
+type Token = #struct { worth Int; }
+
+Token(worth Int) => init{ worth; }
+
+Unit spend(token ^Token) => Unit();
+
+Unit tokenMoves() {
+	held ^Token = Token(Int(1));
+	@controlflow$run(held) {
+		(token);
+		spend(token);
+	}
+	return Unit();
+}
+
+/// A block's type argument introduces no parameter, and two overloads that
+/// differ only by it conflict.
+Unit guessed(value T Type, body @concepts$Block<U Type>) => Unit();
+
+Unit forked(body @concepts$Block<@primitives$Unit>) => Unit();
+Unit forked(body @concepts$Block<@primitives$I64>) => Unit();
+
+/// `repeat` passes pass numbers, which a `Block<Unit>` does not take.
+Unit spin(body @concepts$Block<@primitives$Unit>) {
+	@controlflow$repeat(Int(2), body);
+	return Unit();
+}
+
+/// A parameter, a type parameter, a lambda's parameter and a nested local
+/// may not reuse a function's, a type's, an import's or a local's identifier.
+/// A lambda captures nothing, so `near` is not visible in it.
+Unit shaded(ticks Int, value Token Type, other Thing Type) {
+	near Int(1);
+	doubler Int[Int] = Int(spend Int) => spend;
+	@controlflow$branch(true, {
+		near Int(2);
+	});
+	return Unit();
+}
+
+/// A parameter may not reuse the number parameter `n` that its sibling's
+/// type introduces, and a lambda may not declare one parameter twice.
+Unit numbered(values @primitives$Array<T Type, n @concepts$Int>, n @primitives$I64) {
+	twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
+	return Unit();
+}
+
+/// A reference binder carries what the call's arguments name, so a reference
+/// to a local owner cannot leave through it.
+Unit strewn(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+&Token handed(fallback &Token) {
+	tokens @primitives$ListRef<&Token> = @primitives$ListRef(&Token);
+	local Token(Int(1));
+	tokens!push(local);
+	strewn(tokens) {
+		(token);
+		return token;
+	}
+	return fallback;
+}
+
+/// A binder holds its value in the mode its block's type argument writes:
+/// `Block<&Token>` holds a reference, and `Block<Token>` borrows. `run`
+/// given an owner passes a borrow, which a `Block<&Token>` does not take,
+/// and one block parameter is not handed on as the other.
+Unit handsOn(body @concepts$Block<&Token>) {
+	@controlflow$run(Token(Int(1)), body);
+	return Unit();
+}
+
+Unit sealedIn(body @concepts$Block<Token>) {
+	handsOn(body);
+	return Unit();
+}
+
+/// A verb hands its block parameter no reference to its own storage: the
+/// caller's block reads its binder after the verb returns.
+Unit storedRuns(body @concepts$Block<&Token>) {
+	kept Token(Int(1));
+	view &Token = kept;
+	@controlflow$run(view, body);
+	return Unit();
+}
+
+/// A reference passed to a borrow is a borrow of what it names, so the
+/// block may not write that owner, and a spawned reader of the binder
+/// holds it until its block drains.
+Int worthOf(token Token) => token.worth;
+
+Unit raised(this Token) mut {
+	this.worth = Int(2);
+	return Unit();
+}
+
+Int weighedRef(token Token, body @concepts$Block<@primitives$Unit>) => token.worth;
+
+Unit pointedAt() {
+	coin Token(Int(1));
+	view &Token = coin;
+	weighedRef(view, {
+		coin = Token(Int(2));
+	});
+	@controlflow$run(view, {
+		(seen);
+		task Int = spawn worthOf(seen);
+		coin!raised();
+	});
+	return Unit();
+}
+
+/// A pool's element may hold an `&` only to a package constant, and a
+/// binder holds what its call's arguments hold.
+Unit pooledBinder() {
+	pointing Pool<Pointing, Unit, Unit> = @primitives$WorkerPool(Pointing);
+	box PoolBox = PoolBox();
+	view &PoolBox = box;
+	@controlflow$run(view, {
+		(aimed);
+		pointing!start(Pointing(aimed), Bool(this Pointing) mut => false);
+	});
+	return Unit();
+}
+
+/// A block parameter passed at two calls runs twice, so a `comptime` call in
+/// the block cannot read a local the block writes.
+Unit twoRuns(first Int, second Int, body @concepts$Block<Int>) {
+	@controlflow$run(first, body);
+	@controlflow$run(second, body);
+	return Unit();
+}
+
+Int staleRun() {
+	n Int(1);
+	twoRuns(Int(1), Int(2)) {
+		(k);
+		x Int = comptime markedSame(n);
+		n = @operators$add(n, Int(1));
+	}
+	@controlflow$repeat(Int(2), {
+		(turn);
+		y Int = comptime markedSame(turn);
+	});
+	return n;
+}
+
+/// A block is no value: it fills no type parameter, no function value takes
+/// one, and nothing returns or aborts with one.
+Unit discarded(x T Type) => Unit();
+
+Unit ranBlock(body @concepts$Block<@primitives$Unit>) {
+	discarded(body);
+	discarded() {
+	}
+	runner Unit[@concepts$Block<@primitives$Unit>] = Unit(inner @concepts$Block<@primitives$Unit>) => Unit();
+	return Unit();
+}
+
+Unit?@concepts$Block<@primitives$Unit> abortsBlock(body @concepts$Block<@primitives$Unit>) {
+	abort body;
+}
+
+/// A block's type argument is checked as a parameter's type is: nothing
+/// inside it introduces a parameter, it holds no concept as storage, and the
+/// type an instance fills it with is well formed.
+Unit nestedIn(body @concepts$Block<@primitives$List<T Type>>) => Unit();
+Unit countedIn(body @concepts$Block<n @concepts$Int>) => Unit();
+Unit storesConcept(body @concepts$Block<@primitives$List<@concepts$Int>>) => Unit();
+Unit walkedRef(x T Type, body @concepts$Block<&T>) => Unit();
+
+Unit filledRef() {
+	walkedRef(Int(1)) {
+		(r);
+	}
+	return Unit();
+}
+
+/// `~`'s operand is a parameter too, and may not reuse a package member's
+/// identifier.
+type Pole = struct { north Bool; }
+
+Pole ~(handsOn Pole) => handsOn;
+
+/// A field constructor's entries are parameters too, so an entry may not
+/// reuse a package member's identifier, even the identifier of the field it
+/// fills.
+type Coin = struct { spend Int; }
+
+Coin{ spend Int; } => init{ spend; }

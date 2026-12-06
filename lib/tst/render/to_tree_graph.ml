@@ -111,7 +111,11 @@ let rec expr (e : Expr.t) : node =
       node "lambda" [ ("params", map_seq (fun p -> Leaf (local p)) l.params); ("body", block l.body) ]
   | Expr.Foreign_global { symbol; package } -> node "foreign_global" [ ("package", Leaf package); ("symbol", Leaf symbol) ]
 
-and arg = function Arg.Value e -> expr e | Arg.Block b -> group "block" (block b)
+and arg = function
+  | Arg.Value e -> expr e
+  | Arg.Block ({ binder = Some l; _ } as b) ->
+      group "block" (fields [ ("binder", Leaf (local l)); ("body", block b) ])
+  | Arg.Block b -> group "block" (block b)
 
 and field_value (f : Field_value.t) =
   group "field" (fields [ ("name", Leaf (Printf.sprintf "%s (slot %d)" f.name f.slot)); ("value", expr f.value) ])

@@ -29,7 +29,7 @@ I64 absorb(this Text, other String) mut {
 }
 
 /// Runs the block, then reads the first byte of what it was given.
-I64 after(text String, body @concepts$Block) {
+I64 after(text String, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(true, body);
 	return _byte(text, I64(0));
 }

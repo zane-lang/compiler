@@ -6,7 +6,7 @@ import wires$[Port, Plug, pass, through];
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 
-Unit inner(body @concepts$Block) {
+Unit inner(body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(true, body);
 	return Unit();
 }

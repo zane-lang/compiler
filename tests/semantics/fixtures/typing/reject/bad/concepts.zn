@@ -34,7 +34,7 @@ Unit listOf(T Type) {
 type Cork = struct { size Int; }
 implicit Cork(size @concepts$String) => init{ size = Int(1); }
 implicit Cork(name @concepts$String) => init{ size = Int(2); }
-Unit rack(plugs @concepts$Map<Cork, Count>) => Unit();
+Unit corked(plugs @concepts$Map<Cork, Count>) => Unit();
 Unit keyed(plugs @concepts$Map<K Type, V Type>, key K Type) => Unit();
 
 /// A function value is storage, and so is what it returns and what its
@@ -64,10 +64,10 @@ Unit[this @primitives$List<T>] methodSink(x T Type) => Unit(this @primitives$Lis
 
 /// Only a marked occurrence fixes `T`, wherever the bare occurrences are
 /// written: `trailing` reads `T` off the literal `1`, so `Count(1)` would have
-/// to convert to `@concepts$Int`, and `before` never reads `T` off the
+/// to convert to `@concepts$Int`, and `thunked` never reads `T` off the
 /// function value.
 Unit trailing(y T, x T Type) => Unit();
-Unit before(make T[], x T Type) => Unit();
+Unit thunked(make T[], x T Type) => Unit();
 
 /// A nested literal converts at every level, so an inner element with no
 /// implicit constructor to the inner element type leaves no candidate.
@@ -81,7 +81,7 @@ Unit concepts() {
 	keep(1);
 	relay("text");
 	listOf(@concepts$Int);
-	rack({ "a", 1; });
+	corked({ "a", 1; });
 	keyed({ "a", 1; }, String("a"));
 	grid([[1, 2], [3, 4]]);
 	grid([[1.5, 2.5]]);
@@ -93,6 +93,6 @@ Unit concepts() {
 	methodSink(1);
 	pick(Int, 1);
 	trailing(Count(1), 1);
-	before(Count() => Count(1), "text");
+	thunked(Count() => Count(1), "text");
 	return Unit();
 }

@@ -50,7 +50,7 @@ What it does to the program, and what about Zane makes it sound.
 - **Design:** [`design/lowering.md`](design/lowering.md) L11
 - **Effect:** not measured
 
-A verb with a `@concepts$Block` parameter, or any other concept parameter
+A verb with a `@concepts$Block<T>` parameter, or any other concept parameter
 such as a literal, has no function of its own: each call is replaced by the
 body, with the block or literal spliced in. `branch` becomes an `if`,
 `repeat` a counted loop, and an `implicit Int(value @concepts$Int)` embeds

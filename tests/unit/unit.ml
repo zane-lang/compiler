@@ -86,7 +86,7 @@ let signatures () =
   let m = signature ~kind:S.Method "size" [ ("this", named "Bag"); ("n", int) ] int in
   check "a method prints its subject" (S.to_string m = "@primitives$I64 size(this app$Bag, @primitives$I64)");
   check "is_method" (S.is_method m && not (S.is_method f));
-  check "has_block_param" (S.has_block_param (signature "g" [ ("b", Ty.Concept Ty.Block) ] int))
+  check "has_block_param" (S.has_block_param (signature "g" [ ("b", Ty.Concept (Ty.Block Ty.unit_primitive)) ] int))
 
 (* ---------------------------------------------------------------------- *)
 (* Overload ranking                                                       *)

@@ -72,7 +72,7 @@ let run env (p : T.Program.t) =
           | T.Decl.Verb { body = T.Decl.Checked { body; _ }; _ } -> add d.T.Decl.id body
           | T.Decl.Subscript { value = Some v; _ } ->
               let stat = { T.Stat.node = T.Stat.Expr v; span = v.T.Expr.span } in
-              add d.T.Decl.id { T.Block.stats = [ stat ]; span = v.T.Expr.span }
+              add d.T.Decl.id { T.Block.binder = None; stats = [ stat ]; span = v.T.Expr.span }
           | _ -> ())
         pkg.T.Package.decls)
     p.T.Program.packages;

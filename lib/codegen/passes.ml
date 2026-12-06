@@ -88,7 +88,7 @@ let nontrivial triple pipeline =
 
    Loops are unrolled further than LLVM's -O2 budgets allow. The full-unroll
    budget (-unroll-threshold) is 250, not 150: a loop of a few constant
-   iterations whose body tests the counter, as in `d!to(Int(4))` over four
+   iterations whose body tests the counter, as in `loop(4) { (d); ... }` over four
    `branch(d == k, ...)`, becomes straight-line code with each test folded,
    where at 150 it stays a loop around a `switch` the branch predictor mispredicts
    (tests/perf: paths -43%, returns -10%). The partial-unroll budget

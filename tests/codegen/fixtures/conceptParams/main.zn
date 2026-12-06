@@ -31,8 +31,8 @@ Unit sayInt(n Int) {
 /// A literal passed on through a generic verb, alone and as elements.
 Int total(values @concepts$Array<Num, n @concepts$Int>) => Int(n);
 Int sum(values @concepts$Array<T Type, n @concepts$Int>) => total(values);
-Int value(number Num) => number.value;
-Int pass(x T Type) => value(x);
+Int unwrap(number Num) => number.value;
+Int pass(x T Type) => unwrap(x);
 
 /// A nested array literal, whose element type is a concept type too: passed
 /// on as written, and converted at every level, each element of each

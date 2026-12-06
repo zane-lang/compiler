@@ -28,20 +28,33 @@ let message (defect : Nodes.Statement_defect.t) =
   | Nodes.Statement_defect.Continued_trailing_argument ->
       "a trailing argument ends the statement, so nothing may continue it; \
        parenthesize the call to go on using its value"
+  | Nodes.Statement_defect.Misplaced_binder ->
+      "a binder `(name);` is legal only as the first statement of a block \
+       argument, where it names the value the callee passes (control-flow.md §2.5)"
 
 (* The first defective statement in written order, if any. Reporting one
    defect is enough: each defect is local, so the first defect does not
-   explain a second one, and the next run finds the second. *)
-let rec first_in_statements (statements : Nodes.Statement.t list) =
+   explain a second one, and the next run finds the second.
+
+   A binder is a defect of placement rather than of ending: [binder] holds
+   when the first of [statements] may be one, which is so only in a block
+   argument. *)
+let rec first_in_statements ?(binder = false) (statements : Nodes.Statement.t list) =
   match statements with
   | [] -> None
   | statement :: rest -> (
       match statement.Nodes.Statement.defect with
       | Some found -> Some found
       | None -> (
-          match in_stat statement.Nodes.Statement.stat with
-          | Some found -> Some found
-          | None -> first_in_statements rest))
+          match statement.Nodes.Statement.stat.Nodes.Stat.node with
+          | Nodes.Stat.Binder _ when not binder ->
+              Some
+                ( Nodes.Statement_defect.Misplaced_binder,
+                  statement.Nodes.Statement.stat.Nodes.Stat.span.Source.Span.start_ )
+          | _ -> (
+              match in_stat statement.Nodes.Statement.stat with
+              | Some found -> Some found
+              | None -> first_in_statements rest)))
 
 (* The caller checks a statement's own mark; this function looks inside the
    statement, since a block argument or a verb body holds statements of its
@@ -53,6 +66,7 @@ and in_stat (stat : Nodes.Stat.t) =
   | Nodes.Stat.Assign { target; value } -> first_of [ target; value ]
   | Nodes.Stat.Abort value | Nodes.Stat.Ret value | Nodes.Stat.Resolve value ->
       in_expr value
+  | Nodes.Stat.Binder _ -> None
 
 and first_of exprs =
   List.fold_left
@@ -104,7 +118,7 @@ and in_call_args (args : Nodes.Call_arg.t list) =
       | None -> (
           match arg.Nodes.Call_arg.node with
           | Nodes.Call_arg.Value value -> in_expr value
-          | Nodes.Call_arg.Block statements -> first_in_statements statements))
+          | Nodes.Call_arg.Block statements -> first_in_statements ~binder:true statements))
     None args
 
 and in_constructor_args (args : Nodes.Constructor_args.t) =

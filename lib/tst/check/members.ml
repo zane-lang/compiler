@@ -96,7 +96,7 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
                        "reading the case %s of %s fails when another case is live, so \
                         it takes a `?` or `??` handler"
                        (quote f) (quote tid.Ty.name));
-                  mk (T.Expr.Case_read { target; case = f; handler = { T.Handler.binder = None; body = { T.Block.stats = []; span }; span } }) payload span
+                  mk (T.Expr.Case_read { target; case = f; handler = { T.Handler.binder = None; body = { T.Block.binder = None; stats = []; span }; span } }) payload span
               | Some h ->
                   let h = type_handler env ctx ~abort:Ty.unit_primitive ~ok:payload h in
                   mk (T.Expr.Case_read { target; case = f; handler = h }) payload span))

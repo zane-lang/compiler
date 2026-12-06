@@ -500,8 +500,26 @@ and record w (e : T.Expr.t) n =
 (* A block argument's `resolve` yields to the verb it is passed to
    (control-flow.md §2), which may hand that value back as its result. *)
 and arg env w (call : T.Expr.t) = function
+  (* A block parameter handed on runs the caller's block, whose binder may
+     carry a reference to anything this call's arguments name, as the
+     call's result may. The caller's block reads its binder in the caller's
+     frame, so each such name outlives the body, as a returned one does
+     (control-flow.md §2.5, lifetimes.md §1.7). *)
+  | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = Ty.Concept (Ty.Block t); _ } as e)
+    when Hashtbl.mem w.params l.T.Local.id ->
+      expr env w e;
+      check env w call Caller
+        (Printf.sprintf "the binder of the caller's block %s" (Env.quote l.T.Local.name))
+        (names env w { call with T.Expr.ty = t })
   | T.Arg.Value e -> expr env w e
   | T.Arg.Block b ->
+      (* The block's binder holds a value the callee passes, which may carry
+         a reference to anything the call's arguments name, as the call's
+         result may (control-flow.md §2.5). A handler's binder is given the
+         same names. *)
+      Option.iter
+        (fun (l : T.Local.t) -> add w l (names env w { call with T.Expr.ty = l.T.Local.ty }))
+        b.T.Block.binder;
       let acc = ref Names.empty in
       let saved = w.resolve in
       w.resolve <- [ (call.T.Expr.ty, acc) ];
@@ -548,6 +566,7 @@ and handler_block env w (e : T.Expr.t) (h : T.Handler.t) =
   record w e !acc
 
 and block env ?(bind = []) w (b : T.Block.t) =
+  let bind = Option.to_list b.T.Block.binder @ bind in
   let outer = w.block in
   w.fresh <- w.fresh + 1;
   w.block <- w.fresh;

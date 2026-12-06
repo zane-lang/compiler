@@ -1,4 +1,4 @@
-44 conflict states
+45 conflict states
 
   1  reduce/reduce  [EXPORT]  body -> block_body ; body_braced -> block_body
   1  reduce/reduce  [EXPORT]  expr -> COMPTIME braced_verb_call ; expr_braced -> COMPTIME braced_verb_call
@@ -15,3 +15,4 @@
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> SPAWN unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  func_callee -> unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  member_braced -> braced_verb_call
+  1  shift/reduce  [RPAREN]  primary -> LIDENT

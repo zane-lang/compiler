@@ -19,7 +19,7 @@ Unit turn(this Level) mut {
 }
 
 /// Runs its block on every pass of a count.
-Unit times(count Int, body @concepts$Block) {
+Unit times(count Int, body @concepts$Block<@primitives$I64>) {
 	@controlflow$repeat(count, body);
 	return Unit();
 }

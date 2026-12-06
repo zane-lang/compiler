@@ -27,7 +27,7 @@ Int modulo(a Int, b Int) => Int(@operators$add(a._value, @operators$negate(@oper
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-@primitives$Unit to(this Int, end Int, body @concepts$Block) mut {
+@primitives$Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end._value, @operators$negate(this._value)), @primitives$I64(1)), {
 		@controlflow$branch(true, body);
 		this = plus(this, Int(@primitives$I64(1)));

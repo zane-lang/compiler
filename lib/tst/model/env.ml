@@ -290,6 +290,18 @@ type instances = {
   defaults : Nodes.Defaults.t list ref;
 }
 
+(* A block argument whose call has not resolved yet. A block fixes no type
+   parameter and drives no overload (generics.md §5.5), so the checker types
+   it only once its call has resolved: until then the call carries
+   [placeholder], and [finish] types the block with its binder at a given
+   type, once; [typed] keeps the result, in case a resolution is repeated. *)
+type deferred_block = {
+  deferred_id : int;
+  placeholder : Nodes.Block.t;
+  finish : Ty.t -> Nodes.Block.t;
+  mutable typed : Nodes.Block.t option;
+}
+
 (* The next numbers for a declaration, a type parameter and a local.
    [Intrinsics] made its own type parameters when it loaded, so a check
    numbers its type parameters after those. *)
@@ -297,6 +309,7 @@ type counters = {
   next_decl : int ref;
   next_param : int ref;
   next_local : int ref;
+  next_block : int ref;
 }
 
 (* ---------------------------------------------------------------------- *)
@@ -409,6 +422,9 @@ type ('names, 'types, 'verbs, 'instances) t = {
   veiled_diagnostics : Diagnostic.t list ref;
   note : string option ref;
   counters : counters;
+  (* The block arguments deferred by calls still being checked, newest
+     first ([Overloads.defer_block]). *)
+  pending_blocks : deferred_block list ref;
   (* The declarations and definitions in each package's C code, by package
      identity (docs/design/ffi.md F6), which foreign verbs are checked
      against. *)
@@ -443,7 +459,8 @@ let start ?(uses = Uses.create false) () =
     relocated = ref [];
     veiled_diagnostics = ref [];
     note = ref None;
-    counters = { next_decl = ref 0; next_param = ref intrinsic_params; next_local = ref 0 };
+    counters = { next_decl = ref 0; next_param = ref intrinsic_params; next_local = ref 0; next_block = ref 0 };
+    pending_blocks = ref [];
     interfaces = Hashtbl.create 4;
     foreign_locals = Hashtbl.create 4;
     constant_values = Hashtbl.create 16;
@@ -677,6 +694,33 @@ let bare_entries (file : file) name ~members =
 
 let lookup_types env file name = bare_entries file name ~members:(package_types env)
 let lookup_values env file name = bare_entries file name ~members:(package_values env)
+
+(* No declaration reuses an identifier that names a visible declaration
+   (lexical.md §4.5). A parameter, a type or number parameter and a binder
+   appear where every package member and imported name of their file is
+   visible, so each is reported here, at the declaration that reuses the
+   identifier: [what] names the declaration's role, such as "a parameter",
+   and [types] holds for a type parameter, which a type of that name would
+   collide with. *)
+(* The value declarations a file writes by a bare identifier: functions and
+   package constants. A method is reached only after `:` or `!`, so a
+   symbol may share a method's identifier (lexical.md §4.5). *)
+let bare_values env file name =
+  List.filter
+    (fun d ->
+      match d.kind with
+      | Constant _ | Verb { N.Verb_decl.node = N.Verb_decl.Func _; _ } -> true
+      | _ -> false)
+    (lookup_values env file name)
+
+let report_shadowing env file ~what ?(types = false) (name : Sst.Nodes.Name.t) =
+  let text = name.Sst.Nodes.Name.text in
+  match if types then bare_entries file text ~members:(package_types env) else bare_values env file text with
+  | d :: _ ->
+      error env name.Sst.Nodes.Name.span
+        (Printf.sprintf "%s names the declaration at %s, and %s may not reuse an identifier in scope (lexical.md §4.5)"
+           (quote text) (where d.span) what)
+  | [] -> ()
 
 (* `q$name`: the package the file spells `q`, and its members named
    [name]. [Error] carries the diagnostic's text. *)

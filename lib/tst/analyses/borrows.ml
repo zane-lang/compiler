@@ -308,10 +308,19 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
                 List.filter takes_a_parameter (List.combine sg.S.params args)
               else []
             in
+            (* A type parameter that a block parameter's type argument
+               names is filled with an `&` argument's own type, so that
+               parameter takes the reference (Overloads.held). *)
+            let kept = S.block_params sg in
+            let ty_of ((p : S.param), a) =
+              match (p.S.ty, a) with
+              | Ty.Param q, T.Arg.Value { T.Expr.ty = Ty.Reference _ as r; _ } when List.mem q.Ty.id kept -> r
+              | t, _ -> t
+            in
             Some
               ( S.is_method sg,
                 sg.S.is_mut,
-                List.map (fun ((p : S.param), _) -> p.S.ty) pairs,
+                List.map ty_of pairs,
                 List.map snd pairs,
                 summary_of summaries callee )
         | None -> None)
@@ -358,7 +367,7 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
             (List.mapi (fun i t -> (i, t)) tys)
         in
         let blocks =
-          List.filter_map (fun (i, t) -> match t with Ty.Concept Ty.Block -> Some i | _ -> None)
+          List.filter_map (fun (i, t) -> match t with Ty.Concept (Ty.Block _) -> Some i | _ -> None)
             (List.mapi (fun i t -> (i, t)) tys)
         in
         let others =
@@ -381,12 +390,14 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     | _ -> None
   in
   (* Tests whether an argument of type [arg] passed to a parameter of type
-     [param] is a borrow. *)
+     [param] is a borrow. An `&` argument to a bare parameter borrows the
+     object the reference names (memory.md §2.9.1), and its claim is that
+     object. *)
   let borrows (param : Ty.t) (arg : Ty.t) =
     match param with
     | Ty.Reference _ | Ty.Concept _ | Ty.Verb _ -> false
     | Ty.Roaming _ -> not (Type_decls.is_reference env (Ty.strip_mode arg))
-    | _ -> ( match arg with Ty.Reference _ -> false | _ -> true)
+    | _ -> true
   in
   (* Running a block parameter passed as an argument. *)
   let runs_of (a : T.Arg.t) =
@@ -395,7 +406,7 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         match (l.T.Local.ty, role_of l) with
         | _, Block_param i -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some i; behind = false }
         (* A lambda's block parameter: no summary names it. *)
-        | Ty.Concept Ty.Block, _ -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some (-1); behind = false }
+        | Ty.Concept (Ty.Block _), _ -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some (-1); behind = false }
         | _ -> None)
     | _ -> None
   in
@@ -645,7 +656,7 @@ let roles is_method (params : T.Local.t list) =
         match p.T.Local.ty with
         | _ when i = 0 && is_method -> Subject
         | Ty.Reference _ -> Ref i
-        | Ty.Concept Ty.Block -> Block_param i
+        | Ty.Concept (Ty.Block _) -> Block_param i
         | _ -> Other ))
     params
 

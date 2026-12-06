@@ -431,7 +431,11 @@ end = Stat
    exist. The `;` goes with the wrapper: a [Stat.t]'s span covers the
    statement, not the `;` that ended it. *)
 and Block : sig
+  (* [binder] is a block argument's `(name);`, taken off the front of its
+     statements: the identifier that names the value its callee passes
+     (control-flow.md §2.5). Every other block has none. *)
   type t = {
+    binder : Name.t option;
     stats : Stat.t list;
     span : Span.t;
   }

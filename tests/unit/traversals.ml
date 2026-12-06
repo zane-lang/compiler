@@ -70,7 +70,7 @@ let leaf () =
   incr fresh;
   { T.Expr.node = T.Expr.Integer_lit (string_of_int !fresh); ty = Tst.Ty.Error; span }
 
-let block () = { T.Block.stats = [ { T.Stat.node = T.Stat.Expr (leaf ()); span } ]; span }
+let block () = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Expr (leaf ()); span } ]; span }
 let verb = { T.Verb_ref.owner = Tst.Signature.Intrinsic "@test$verb"; name = "verb"; instance = [] }
 let local = { T.Local.id = 1; name = "x"; ty = Tst.Ty.Error; span }
 let field value = { T.Field_value.name = "f"; slot = 0; value; span }

@@ -853,6 +853,34 @@ escape_value e
        than once. *)
     match Repeats.call_parts env e with
     | Some (callee, args) ->
+        (* A block's binder holds a value its callee passes, which may be
+           any place the call's arguments name: what an `&` argument names,
+           the place an argument is, and, for a binder that holds a
+           reference, anything a reference inside such a place names
+           (control-flow.md §2.5). *)
+        let holds = Ty.is_ref in
+        let passed refs =
+          List.fold_left
+            (fun acc a ->
+              match a with
+              | T.Arg.Value v when holds v.T.Expr.ty -> union acc (origin v)
+              | T.Arg.Value v -> (
+                  match place_of v with
+                  | Some _ ->
+                      union acc
+                        (if refs && Read_only.carries env v.T.Expr.ty then union (slot v) unknown else slot v)
+                  | None -> if refs then unknown else acc)
+              | T.Arg.Block _ -> acc)
+            nowhere args
+        in
+        List.iter
+          (function
+            | T.Arg.Block { T.Block.binder = Some l; _ } -> (
+                match l.T.Local.ty with
+                | Ty.Reference _ -> bind l (passed true)
+                | _ -> Hashtbl.replace aliases l.T.Local.id (passed false))
+            | _ -> ())
+          args;
         let often =
           List.concat
             (List.mapi

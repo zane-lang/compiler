@@ -10,7 +10,7 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit to(this I64, end I64, body @concepts$Block) mut {
+Unit to(this I64, end I64, body @concepts$Block<@primitives$Unit>) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), I64(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, I64(1));

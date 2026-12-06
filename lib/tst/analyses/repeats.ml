@@ -53,7 +53,8 @@ let call_parts env (e : T.Expr.t) =
 (* One body's walk in the fixed point. A verb's summary is the indices of the
    block parameters it runs more than once: a verb runs a block parameter more
    than once when it passes the parameter to a position that runs more than
-   once, or passes it anywhere from inside a block that runs more than once. *)
+   once, passes it anywhere from inside a block that runs more than once, or
+   passes it at more than one call. *)
 let find_multi env summaries (id, (params : T.Local.t list), (body : T.Block.t)) =
   let mark id i = Fixpoint.add summaries id [ i ] in
   let runs_often = runs_often_by (fun id i -> List.mem i (Fixpoint.read summaries id)) in
@@ -64,6 +65,7 @@ let find_multi env summaries (id, (params : T.Local.t list), (body : T.Block.t))
     in
     find 0 params
   in
+  let passes = Hashtbl.create 4 in
   let rec block often (b : T.Block.t) =
     List.iter (fun s -> List.iter (expr often) (Traverse.stat_exprs s)) b.T.Block.stats
   and expr often (e : T.Expr.t) =
@@ -85,8 +87,13 @@ let find_multi env summaries (id, (params : T.Local.t list), (body : T.Block.t))
             match a with
             | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
                 match param l.T.Local.id with
-                | Some p when often || runs_often callee i -> mark id p
-                | _ -> ())
+                | Some p ->
+                    if often || runs_often callee i then mark id p;
+                    (* A block parameter passed at two calls may run once
+                       at each, as `both` runs its block (control-flow.md
+                       §4.4). *)
+                    if Hashtbl.mem passes p then mark id p else Hashtbl.replace passes p ()
+                | None -> ())
             | _ -> ())
           args
     | None -> ());

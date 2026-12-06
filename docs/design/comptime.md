@@ -32,7 +32,7 @@ body is typed (K2):
 
 | Rule | Spec |
 |---|---|
-| The marked call is a function call, a `:` method call, a constructor call, or a call through a function value; never a `!` call, and never a call to a verb that declares a `@concepts$Block` parameter | §5.6, syntax.md §4.10 |
+| The marked call is a function call, a `:` method call, a constructor call, or a call through a function value; never a `!` call, and never a call to a verb that declares a `@concepts$Block<T>` parameter | §5.6, syntax.md §4.10 |
 | Its result type is a value type (`Type_decls.is_value`), so no reference, capability or handle crosses into the program | §5.6 |
 | Each local it names has a value that the statements before it fix from literals, constants, foreign variables and other marked calls (K2) | §5.3, §5.6 |
 | No call in its arguments, other than another marked call, is given a value that reaches a capability, through fields or elements at any depth, since such a call could read capability-backed state outside a marked call; a lambda in the arguments is held to the same rule unless it is given to the marked call itself, in which it runs | §5.6, conservatively |
@@ -81,7 +81,7 @@ call:
 | Local | Why it is refused |
 |---|---|
 | A parameter, or a local computed from one | The verb's caller passes its value |
-| A binder of a `match` arm or a handler around the call | Its value is known only when the verb runs |
+| A binder of a `match` arm, a handler or a block around the call | Its value is known only when the verb runs |
 | A local whose type is not a value type | Other storage can change it through a reference |
 | A local written again in a block around the call that can run more than once (`Repeats`) | Each run of the call could see another value; a write that fixes the value on every run is refused too (divergence §17) |
 | A local written by the statement that holds the call, outside the blocks on the path, other than by the statement's own assignment or `!` call | The callee decides where that write falls relative to the call |

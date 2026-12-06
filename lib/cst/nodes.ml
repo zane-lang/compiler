@@ -100,6 +100,10 @@ module Statement_defect = struct
        the statement has already ended. The parenthesized form, `(run() { })
        + Int(1)`, is how that value is continued. *)
     | Continued_trailing_argument
+    (* A binder `(name);` written anywhere but as the first statement of a
+       block argument, the one place a value arrives to be named
+       (control-flow.md §2.5). *)
+    | Misplaced_binder
 end
 
 module Name_type = struct
@@ -487,6 +491,8 @@ and Stat : sig
     | Abort of Expr.t
     | Ret of Expr.t
     | Resolve of Expr.t
+    (* `(name);`, a block argument's binder (syntax.md §4.8). *)
+    | Binder of Name.t
 end = Stat
 
 (* A statement together with any defect in how it ends.

@@ -360,11 +360,14 @@ and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
   w.resolve <- s
 
 (* A block is its own scope: every local it declares, [bind] included, belongs
-   to that block. *)
+   to that block. A block argument's binder borrows the value its callee
+   passes, as a parameter borrows its argument (control-flow.md §2.5). *)
 and block env ?(bind = []) w (b : T.Block.t) =
   let outer = w.block in
   incr w.blocks;
   w.block <- !(w.blocks);
+  Option.iter (States.param w.states) b.T.Block.binder;
+  let bind = Option.to_list b.T.Block.binder @ bind in
   List.iter (fun (l : T.Local.t) -> Hashtbl.replace w.declared l.T.Local.id w.block) bind;
   List.iter (stat env w) b.T.Block.stats;
   w.block <- outer

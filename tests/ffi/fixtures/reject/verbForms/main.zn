@@ -17,7 +17,7 @@ type Box<T Type> = struct { value T; }
 
 T identity(value T Type) foreign "identity";
 I64 literal(n @concepts$Int) foreign "literal";
-Unit run(body @concepts$Block) foreign "run";
+Unit run(body @concepts$Block<@primitives$Unit>) foreign "run";
 I64 taken(o ^Owned) foreign "taken";
 &Owned referenced() foreign "referenced";
 I64?Unit failing(n I64) foreign "failing";

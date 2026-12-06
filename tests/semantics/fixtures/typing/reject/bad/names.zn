@@ -8,7 +8,7 @@ type Twice = struct { b Int; }
 type Pair<T Type> = struct { left T; right T; }
 type Pair = struct { only Int; }
 
-Int left(pair Pair<Int>) => pair.left;
+Int leftOf(held Pair<Int>) => held.left;
 
 limit Int(3);
 limit Int(4);

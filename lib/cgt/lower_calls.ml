@@ -313,7 +313,7 @@ and writes_out w st ctx span v args =
 and call_value w st ctx span (callee : T.Expr.t) args handler =
   match Tty.strip_mode callee.T.Expr.ty with
   | Tty.Verb fv -> (
-      let v = value_verb "value" fv (value_params span fv) { T.Block.stats = []; span } in
+      let v = value_verb "value" fv (value_params span fv) { T.Block.binder = None; stats = []; span } in
       let (fn : Expr.t) = w.value_of st ctx callee in
       match args with
       | T.Arg.Value subject :: rest
@@ -591,6 +591,120 @@ and invoked w ?fn st ctx span v args handler =
     let body = [ Stat.Let { id; value }; Stat.Switch { value = source; cases } ] in
     { Expr.node = Expr.Expand { label; body; result }; ty = o.ok }
 
+(* Binds parameter [p] of an expanded verb, or the binder of a block that
+   `@controlflow$run` runs, to the value argument [a], and returns the
+   statements that run first. A block, an array literal and any other literal
+   given to a concept-typed parameter stand for themselves; any other value is
+   bound by [bind_value]. *)
+and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : T.Expr.t) =
+  match p.T.Local.ty with
+  | Tty.Concept (Tty.Block _) -> (
+      match a.T.Expr.node with
+      | T.Expr.Var (T.Name_ref.Local l) -> (
+          match lookup ctx span l with
+          | Code c ->
+              bind p (Code c);
+              []
+          | _ -> Diagnostic.bug ~span "lowering expected a block here")
+      | _ -> Diagnostic.bug ~span "lowering expected a block here")
+  (* An array literal's elements are values the caller's code
+     names, so the array is made here, where the call is written,
+     and the parameter names its slot. *)
+  | Tty.Concept (Tty.Array_lit (t, n))
+    when stored_elements t && is_array_lit (literal_of ctx a) ->
+      let arr = array_type t n in
+      let value = w.primitive st ctx span "@primitives$Array" [ T.Arg.Value a ] arr in
+      let id = fresh st in
+      bind p (slot st arr id);
+      if held st span arr then
+        let layout = layout st span arr in
+        [ Stat.Hold { id; scope = arena st ctx.scope; value; layout } ]
+      else [ Stat.Let { id; value } ]
+  (* A literal stands for itself. A spawned call's array literal is
+     a value in a slot by now (specialized), which the parameter
+     names too. *)
+  | Tty.Concept _ -> (
+      let lit = literal_of ctx a in
+      match lit.T.Expr.node with
+      | T.Expr.Var (T.Name_ref.Local l) -> (
+          match lookup ctx span l with
+          | (Slot _ | Pointer _) as b ->
+              bind p b;
+              []
+          | _ ->
+              bind p (Literal lit);
+              [])
+      | _ ->
+          let lets, lit = captured w st ctx span ~into lit in
+          bind p (Literal lit);
+          lets)
+  | _ ->
+      bind_value w st ctx span ~is_mut ~viewed:(viewed ()) bind p a
+
+(* A value argument [a] bound to the parameter [p] of a verb being expanded
+   (L11), or to a block's binder, which receives its value as a parameter
+   does (control-flow.md §2.5): the subject or a borrowed owner to the
+   caller's place, a `^T` argument to a slot this scope holds the moved value
+   in, and any other argument to a new slot holding its value (L6). [is_mut]
+   holds when the verb writes its parameters, and [viewed] when [p] is lent
+   as a pooled variant's node. *)
+and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t) =
+  match a with
+  | { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); T.Expr.ty = at; _ }
+    when (p.T.Local.name = "this" || (owned st p.T.Local.ty && not (roaming st p.T.Local.ty)))
+         && (not viewed)
+         && not (Tty.is_ref at) -> (
+      match lookup ctx span l with
+      | (Slot _ | Pointer _) as b ->
+          bind p b;
+          []
+      | Future { settle; at = Some at } ->
+          let id = fresh st in
+          bind p (Pointer id);
+          settle () @ [ Stat.Let { id; value = at } ]
+      | _ -> Diagnostic.bug ~span "lowering expected a place here")
+  (* A verb that writes none of its parameters reads a local it is
+     given in the caller's slot: nothing else in the call writes
+     the storage the call borrows (memory.md §2.9.1), and no code
+     the body runs can write it. *)
+  | { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); T.Expr.ty = at; _ }
+    when (not is_mut)
+         && (not (Tty.is_ref at))
+         && (not (Tty.is_ref p.T.Local.ty))
+         && (not (roaming st p.T.Local.ty))
+         && (not viewed)
+         && match lookup ctx span l with Slot _ | Pointer _ -> true | _ -> false ->
+      bind p (lookup ctx span l);
+      []
+  (* A pooled variant is lent as its node (Type_layout.pooled). *)
+  | a when viewed ->
+      let value = w.view st ctx span a in
+      let id = fresh st in
+      bind p (Node id);
+      [ Stat.Let { id; value } ]
+  (* Any other place the body may write, or that it borrows, is lent
+     by its address. *)
+  | a when p.T.Local.name = "this" || (owned st p.T.Local.ty && not (roaming st p.T.Local.ty)) ->
+      let value = w.lend st ctx span a in
+      let id = fresh st in
+      bind p (Pointer id);
+      [ Stat.Let { id; value } ]
+  (* A taken owner is moved into a slot of its own, which this scope
+     holds, so it dies with the scope unless the body moves it on. *)
+  | a when roaming st p.T.Local.ty ->
+      let value = w.moved st ctx span p.T.Local.ty a in
+      let id = fresh st in
+      bind p (slot st p.T.Local.ty id);
+      [ Build.bind st ctx.scope span p.T.Local.ty id value ]
+  | a ->
+      let value =
+        if Tty.is_ref p.T.Local.ty then w.reference_to st ctx span a
+        else w.borrow st ctx span a
+      in
+      let id = fresh st in
+      bind p (slot st p.T.Local.ty id);
+      [ Stat.Let { id; value } ]
+
 (* L11. A parameter is bound to the code or storage it stands for in the body: a block
    argument to its code, a literal to itself, the subject or a borrowed
    owner to the caller's place, a `^T` argument to a slot this scope holds
@@ -612,103 +726,9 @@ and expand w st ctx span v args handler ret =
            | T.Arg.Block block, _ ->
                bind p (Code { block; ctx });
                []
-           | T.Arg.Value a, Tty.Concept Tty.Block -> (
-               match a.T.Expr.node with
-               | T.Expr.Var (T.Name_ref.Local l) -> (
-                   match lookup ctx span l with
-                   | Code c ->
-                       bind p (Code c);
-                       []
-                   | _ -> Diagnostic.bug ~span "lowering expected a block here")
-               | _ -> Diagnostic.bug ~span "lowering expected a block here")
-           (* An array literal's elements are values the caller's code
-              names, so the array is made here, where the call is written,
-              and the parameter names its slot. *)
-           | T.Arg.Value a, Tty.Concept (Tty.Array_lit (t, n))
-             when stored_elements t && is_array_lit (literal_of ctx a) ->
-               let arr = array_type t n in
-               let value = w.primitive st ctx span "@primitives$Array" [ arg ] arr in
-               let id = fresh st in
-               bind p (slot st arr id);
-               if held st span arr then
-                 let layout = layout st span arr in
-                 [ Stat.Hold { id; scope = arena st ctx.scope; value; layout } ]
-               else [ Stat.Let { id; value } ]
-           (* A literal stands for itself. A spawned call's array literal is
-              a value in a slot by now (specialized), which the parameter
-              names too. *)
-           | T.Arg.Value a, Tty.Concept _ -> (
-               let lit = literal_of ctx a in
-               match lit.T.Expr.node with
-               | T.Expr.Var (T.Name_ref.Local l) -> (
-                   match lookup ctx span l with
-                   | (Slot _ | Pointer _) as b ->
-                       bind p b;
-                       []
-                   | _ ->
-                       bind p (Literal lit);
-                       [])
-               | _ ->
-                   let lets, lit = captured w st ctx span ~into:env lit in
-                   bind p (Literal lit);
-                   lets)
-           | ( T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); T.Expr.ty = at; _ },
-               _ )
-             when (p.T.Local.name = "this" || (owned st p.T.Local.ty && not (roaming st p.T.Local.ty)))
-                  && (not (viewed st v p))
-                  && not (Tty.is_ref at) -> (
-               match lookup ctx span l with
-               | (Slot _ | Pointer _) as b ->
-                   bind p b;
-                   []
-               | Future { settle; at = Some at } ->
-                   let id = fresh st in
-                   bind p (Pointer id);
-                   settle () @ [ Stat.Let { id; value = at } ]
-               | _ -> Diagnostic.bug ~span "lowering expected a place here")
-           (* A verb that writes none of its parameters reads a local it is
-              given in the caller's slot: nothing else in the call writes
-              the storage the call borrows (memory.md §2.9.1), and no code
-              the body runs can write it. *)
-           | ( T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); T.Expr.ty = at; _ },
-               _ )
-             when (not v.signature.S.is_mut)
-                  && (not (Tty.is_ref at))
-                  && (not (Tty.is_ref p.T.Local.ty))
-                  && (not (roaming st p.T.Local.ty))
-                  && (not (viewed st v p))
-                  && match lookup ctx span l with Slot _ | Pointer _ -> true | _ -> false ->
-               bind p (lookup ctx span l);
-               []
-           (* A pooled variant is lent as its node (Type_layout.pooled). *)
-           | T.Arg.Value a, _ when viewed st v p ->
-               let value = w.view st ctx span a in
-               let id = fresh st in
-               bind p (Node id);
-               [ Stat.Let { id; value } ]
-           (* Any other place the body may write, or that it borrows, is lent
-              by its address. *)
-           | T.Arg.Value a, _
-             when p.T.Local.name = "this" || (owned st p.T.Local.ty && not (roaming st p.T.Local.ty)) ->
-               let value = w.lend st ctx span a in
-               let id = fresh st in
-               bind p (Pointer id);
-               [ Stat.Let { id; value } ]
-           (* A taken owner is moved into a slot of its own, which this scope
-              holds, so it dies with the scope unless the body moves it on. *)
-           | T.Arg.Value a, _ when roaming st p.T.Local.ty ->
-               let value = w.moved st ctx span p.T.Local.ty a in
-               let id = fresh st in
-               bind p (slot st p.T.Local.ty id);
-               [ Build.bind st ctx.scope span p.T.Local.ty id value ]
            | T.Arg.Value a, _ ->
-               let value =
-                 if Tty.is_ref p.T.Local.ty then w.reference_to st ctx span a
-                 else w.borrow st ctx span a
-               in
-               let id = fresh st in
-               bind p (slot st p.T.Local.ty id);
-               [ Stat.Let { id; value } ])
+               bind_argument w st ctx span ~is_mut:v.signature.S.is_mut
+                 ~viewed:(fun () -> viewed st v p) ~into:env bind p a)
          v.params args)
   in
   let t = ty st span ret in

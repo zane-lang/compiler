@@ -826,38 +826,21 @@ package | package main; /// Every im … rk(step); return Unit(); }
         type_expr Path | String
           name_type | String
             ident String | String
-      block | { index Int = Int(1); inde … nknown name: " + wanted; }
-        stat Decl | index Int = Int(1);
-          decl Var | index Int = Int(1)
-            name index | index
-            type_expr Path | Int
-              name_type | Int
-                ident Int | Int
-            expr VerbCall | Int(1)
-              verb_call Constructor | Int(1)
-                constructor_name | Int
-                  name_type | Int
-                    ident Int | Int
-                constructor_args Positional | (1)
-                  call_arg Value | 1
-                    expr IntLit | 1
-        stat VerbCall | index!to(this._count) { // … rn this.values[index]; } }
-          verb_call Call method! | index!to(this._count) { // … rn this.values[index]; } }
-            expr NameExpr | to
-              name_expr | to
-                ident to | to
-            call_arg Value | index
-              expr NameExpr | index
-                name_expr | index
-                  ident index | index
+      block | { loop(this._count) { (ind … nknown name: " + wanted; }
+        stat VerbCall | loop(this._count) { (index … rn this.values[index]; } }
+          verb_call Call function | loop(this._count) { (index … rn this.values[index]; } }
+            expr NameExpr | loop
+              name_expr | loop
+                ident loop | loop
             call_arg Value | this._count
               expr DotAccess | this._count
                 expr NameExpr | this
                   name_expr | this
                     ident this | this
                 field _count | _count
-            call_arg Block | { // `if` is a call too: i … rn this.values[index]; } }
-              block | { // `if` is a call too: i … rn this.values[index]; } }
+            call_arg Block | { (index); // `if` is a ca … rn this.values[index]; } }
+              block | { (index); // `if` is a ca … rn this.values[index]; } }
+                binder index | index
                 stat VerbCall | if(this.names[index] == wa … turn this.values[index]; }
                   verb_call Call function | if(this.names[index] == wa … turn this.values[index]; }
                     expr NameExpr | if
@@ -1920,20 +1903,25 @@ package | package main; /// Every im … rk(step); return Unit(); }
       type_expr Path | Retry
         name_type | Retry
           ident Retry | Retry
-      constructor_params Positional | (attempts Int, body @concepts$Block)
+      constructor_params Positional | (attempts Int, body @concepts$Block<@primitives$I64>)
         param | attempts Int
           name attempts | attempts
           param_type Concrete | Int
             type_expr Path | Int
               name_type | Int
                 ident Int | Int
-        param | body @concepts$Block
+        param | body @concepts$Block<@primitives$I64>
           name body | body
-          param_type Concrete | @concepts$Block
-            type_expr Path | @concepts$Block
+          param_type Concrete | @concepts$Block<@primitives$I64>
+            type_expr Path | @concepts$Block<@primitives$I64>
               name_type | @concepts$Block
                 package concepts | concepts
                 ident Block | Block
+              generic_arg Type | @primitives$I64
+                type_expr Path | @primitives$I64
+                  name_type | @primitives$I64
+                    package primitives | primitives
+                    ident I64 | I64
       block | { @controlflow$repeat(atte … return init{ attempts; } }
         stat VerbCall | @controlflow$repeat(attempts, body);
           verb_call Call function | @controlflow$repeat(attempts, body)
@@ -1962,20 +1950,25 @@ package | package main; /// Every im … rk(step); return Unit(); }
         name_type | Retry
           ident Retry | Retry
       member upTo | upTo
-      constructor_params Positional | (limit Int, body @concepts$Block)
+      constructor_params Positional | (limit Int, body @concepts$Block<@primitives$I64>)
         param | limit Int
           name limit | limit
           param_type Concrete | Int
             type_expr Path | Int
               name_type | Int
                 ident Int | Int
-        param | body @concepts$Block
+        param | body @concepts$Block<@primitives$I64>
           name body | body
-          param_type Concrete | @concepts$Block
-            type_expr Path | @concepts$Block
+          param_type Concrete | @concepts$Block<@primitives$I64>
+            type_expr Path | @concepts$Block<@primitives$I64>
               name_type | @concepts$Block
                 package concepts | concepts
                 ident Block | Block
+              generic_arg Type | @primitives$I64
+                type_expr Path | @primitives$I64
+                  name_type | @primitives$I64
+                    package primitives | primitives
+                    ident I64 | I64
       block | { @controlflow$repeat(limi … nit{ attempts = limit; } }
         stat VerbCall | @controlflow$repeat(limit, body);
           verb_call Call function | @controlflow$repeat(limit, body)
@@ -3016,33 +3009,16 @@ package | package main; /// Every im … rk(step); return Unit(); }
                 constructor_args Positional | (0)
                   call_arg Value | 0
                     expr IntLit | 0
-        stat Decl | index Int = Int(1);
-          decl Var | index Int = Int(1)
-            name index | index
-            type_expr Path | Int
-              name_type | Int
-                ident Int | Int
-            expr VerbCall | Int(1)
-              verb_call Constructor | Int(1)
-                constructor_name | Int
-                  name_type | Int
-                    ident Int | Int
-                constructor_args Positional | (1)
-                  call_arg Value | 1
-                    expr IntLit | 1
-        stat VerbCall | index!to(4) { total = total + env[index]; }
-          verb_call Call method! | index!to(4) { total = total + env[index]; }
-            expr NameExpr | to
-              name_expr | to
-                ident to | to
-            call_arg Value | index
-              expr NameExpr | index
-                name_expr | index
-                  ident index | index
+        stat VerbCall | loop(4) { (index); total = total + env[index]; }
+          verb_call Call function | loop(4) { (index); total = total + env[index]; }
+            expr NameExpr | loop
+              name_expr | loop
+                ident loop | loop
             call_arg Value | 4
               expr IntLit | 4
-            call_arg Block | { total = total + env[index]; }
-              block | { total = total + env[index]; }
+            call_arg Block | { (index); total = total + env[index]; }
+              block | { (index); total = total + env[index]; }
+                binder index | index
                 stat Assign | total = total + env[index];
                   expr NameExpr | total
                     name_expr | total

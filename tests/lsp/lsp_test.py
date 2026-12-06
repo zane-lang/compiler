@@ -411,6 +411,8 @@ class SymbolsAndTokensTest(ServerTest):
         self.assertEqual(found["dist"], "function")
         self.assertEqual(found["norm"], "method")
         self.assertEqual(found["origin"], "variable")
+        # A block's binder receives its value as a parameter does.
+        self.assertEqual(found["spot"], "parameter")
         self.assertEqual(found["warm"], "property")
 
     def test_intrinsics_get_no_semantic_token(self):

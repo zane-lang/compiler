@@ -195,8 +195,9 @@ class BackendTests(unittest.TestCase):
 
     @needs(SPAN_DUMP.exists(), 'requires span_dump.exe')
     def test_parameter_captures_are_the_compilers_parameters(self):
-        # The compiler's CST marks which identifiers are parameters; the shared
-        # query captures every parameter where it is declared, and nothing else.
+        # The compiler's CST marks which identifiers are parameters and block
+        # binders; the shared query captures each where it is declared, and
+        # nothing else.
         # Uses are Neovim's own captures, checked by tests/highlighting/neovim.lua.
         sources = accepted_sources() + [p.read_bytes() for p in sorted((ROOT / 'tests/parser/fixtures').glob('*.zn'))]
         # A closed file in the class's own runtime directory, which is removed
@@ -206,8 +207,9 @@ class BackendTests(unittest.TestCase):
             with self.subTest(source=source[:80]):
                 path.write_bytes(source)
                 spans = check([str(SPAN_DUMP), '--cst', str(path)]).stdout
-                # Concept parameters are named in type case; those are types.
-                expected = re.findall(r'^\s*(?:param|constructor_field) \| ([^\W\dA-Z]\w*)', spans, re.M)
+                # Concept parameters are named in type case; those are types. A
+                # block's binder is declared as a parameter is.
+                expected = re.findall(r'^\s*(?:param|constructor_field|block_binder \S+) \| ([^\W\dA-Z]\w*)', spans, re.M)
                 captures = QueryCursor(self.query).captures(self.parser.parse(source).root_node)
                 nodes = sorted(captures.get('variable.parameter', []), key=lambda n: n.start_byte)
                 self.assertEqual([source[n.start_byte:n.end_byte].decode() for n in nodes], expected)

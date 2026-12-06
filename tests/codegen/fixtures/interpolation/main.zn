@@ -30,7 +30,7 @@ Unit twice(text @concepts$String) {
 Unit relayed(text @concepts$String) => twice(text);
 
 /// Runs `change` before reading the literal it was given.
-Unit later(text @concepts$String, change @concepts$Block) {
+Unit later(text @concepts$String, change @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(true, change);
 	line(String(text));
 	return Unit();

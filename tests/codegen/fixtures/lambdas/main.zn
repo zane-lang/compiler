@@ -11,7 +11,7 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
 /// Runs the block when the condition holds, and reports whether it did.
-Bool if(condition Bool, body @concepts$Block) {
+Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(condition, body);
 	return condition;
 }

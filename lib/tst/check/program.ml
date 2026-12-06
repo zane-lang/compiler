@@ -306,7 +306,7 @@ let run env (instances : instances) : T.Program.t =
               in
               let env, note =
                 if instantiated d s then
-                  ( { env with diagnostics = ref []; uses = Uses.create false },
+                  ( { env with diagnostics = ref []; uses = Uses.create false; relocated = ref []; pending_blocks = ref [] },
                     Printf.sprintf "in %s" (quote s.S.name) )
                 else (env, Printf.sprintf "in %s, which nothing instantiates" (quote s.S.name))
               in
@@ -330,7 +330,7 @@ let run env (instances : instances) : T.Program.t =
               signature = { s with ret = v.T.Expr.ty };
               args = binding_args s subst;
               params;
-              body = { T.Block.stats = [ { T.Stat.node = T.Stat.Return v; span = v.T.Expr.span } ]; span = v.T.Expr.span };
+              body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return v; span = v.T.Expr.span } ]; span = v.T.Expr.span };
               note = None;
             }
             :: acc

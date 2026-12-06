@@ -10,7 +10,7 @@ Jar<T> wrap(item T Type) => Jar(item);
 /// even where no written type names it: each call below would build a `Jar`
 /// whose field is the block. Handing the block on is fine. A block written
 /// at the call is reported where it is written.
-Unit keep(body @concepts$Block) {
+Unit keep(body @concepts$Block<@primitives$Unit>) {
 	Jar(body);
 	wrap(body);
 	repeat(body);

@@ -11,7 +11,7 @@ Unit drink(cup ^Cup) => Unit();
 Unit see(cup Cup) => Unit();
 ^Cup brew() => Cup(Int(1));
 Unit serve(first ^Cup, second ^Cup) => Unit();
-Unit loop(body @concepts$Block) => Unit();
+Unit loop(body @concepts$Block<@primitives$Unit>) => Unit();
 
 /// An owner moves from a roaming symbol, a field of one, a verb's result or
 /// a case form, and from nothing else (lifetimes.md §1.2): not a settled

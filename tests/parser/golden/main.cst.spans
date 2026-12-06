@@ -779,38 +779,23 @@ package | package main; /// Every im … rk(step); return Unit(); }
         type_expr | String
           name_type | String
             ident String | String
-      body | { index Int = Int(1); inde … nknown name: " + wanted; }
-        statement | index Int = Int(1);
-          stat | index Int = Int(1);
-            decl | index Int = Int(1)
-              name index | index
-              type_expr | Int
-                name_type | Int
-                  ident Int | Int
-              expr | Int(1)
-                verb_call | Int(1)
-                  constructor_name | Int
-                    name_type | Int
-                      ident Int | Int
-                  constructor_args | (1)
-                    call_arg | 1
-                      expr | 1
-        statement | index!to(this._count) { // … rn this.values[index]; } }
-          stat | index!to(this._count) { // … rn this.values[index]; } }
-            verb_call | index!to(this._count) { // … rn this.values[index]; } }
-              expr | to
-                name_expr | to
-                  ident to | to
-              expr | index
-                name_expr | index
-                  ident index | index
+      body | { loop(this._count) { (ind … nknown name: " + wanted; }
+        statement | loop(this._count) { (index … rn this.values[index]; } }
+          stat | loop(this._count) { (index … rn this.values[index]; } }
+            verb_call | loop(this._count) { (index … rn this.values[index]; } }
+              expr | loop
+                name_expr | loop
+                  ident loop | loop
               call_arg | this._count
                 expr | this._count
                   expr | this
                     name_expr | this
                       ident this | this
                   field _count | _count
-              call_arg | { // `if` is a call too: i … rn this.values[index]; } }
+              call_arg | { (index); // `if` is a ca … rn this.values[index]; } }
+                statement | (index);
+                  stat | (index);
+                    block_binder index | index
                 statement | if(this.names[index] == wa … turn this.values[index]; }
                   stat | if(this.names[index] == wa … turn this.values[index]; }
                     verb_call | if(this.names[index] == wa … turn this.values[index]; }
@@ -1821,20 +1806,25 @@ package | package main; /// Every im … rk(step); return Unit(); }
       type_expr | Retry
         name_type | Retry
           ident Retry | Retry
-      constructor_params | (attempts Int, body @concepts$Block)
+      constructor_params | (attempts Int, body @concepts$Block<@primitives$I64>)
         param | attempts Int
           name attempts | attempts
           param_type | Int
             type_expr | Int
               name_type | Int
                 ident Int | Int
-        param | body @concepts$Block
+        param | body @concepts$Block<@primitives$I64>
           name body | body
-          param_type | @concepts$Block
-            type_expr | @concepts$Block
+          param_type | @concepts$Block<@primitives$I64>
+            type_expr | @concepts$Block<@primitives$I64>
               name_type | @concepts$Block
                 package concepts | concepts
                 ident Block | Block
+              generic_arg | @primitives$I64
+                type_expr | @primitives$I64
+                  name_type | @primitives$I64
+                    package primitives | primitives
+                    ident I64 | I64
       body | { @controlflow$repeat(atte … return init{ attempts; } }
         statement | @controlflow$repeat(attempts, body);
           stat | @controlflow$repeat(attempts, body);
@@ -1862,20 +1852,25 @@ package | package main; /// Every im … rk(step); return Unit(); }
         name_type | Retry
           ident Retry | Retry
       member upTo | upTo
-      constructor_params | (limit Int, body @concepts$Block)
+      constructor_params | (limit Int, body @concepts$Block<@primitives$I64>)
         param | limit Int
           name limit | limit
           param_type | Int
             type_expr | Int
               name_type | Int
                 ident Int | Int
-        param | body @concepts$Block
+        param | body @concepts$Block<@primitives$I64>
           name body | body
-          param_type | @concepts$Block
-            type_expr | @concepts$Block
+          param_type | @concepts$Block<@primitives$I64>
+            type_expr | @concepts$Block<@primitives$I64>
               name_type | @concepts$Block
                 package concepts | concepts
                 ident Block | Block
+              generic_arg | @primitives$I64
+                type_expr | @primitives$I64
+                  name_type | @primitives$I64
+                    package primitives | primitives
+                    ident I64 | I64
       body | { @controlflow$repeat(limi … nit{ attempts = limit; } }
         statement | @controlflow$repeat(limit, body);
           stat | @controlflow$repeat(limit, body);
@@ -2887,33 +2882,18 @@ package | package main; /// Every im … rk(step); return Unit(); }
                   constructor_args | (0)
                     call_arg | 0
                       expr | 0
-        statement | index Int = Int(1);
-          stat | index Int = Int(1);
-            decl | index Int = Int(1)
-              name index | index
-              type_expr | Int
-                name_type | Int
-                  ident Int | Int
-              expr | Int(1)
-                verb_call | Int(1)
-                  constructor_name | Int
-                    name_type | Int
-                      ident Int | Int
-                  constructor_args | (1)
-                    call_arg | 1
-                      expr | 1
-        statement | index!to(4) { total = total + env[index]; }
-          stat | index!to(4) { total = total + env[index]; }
-            verb_call | index!to(4) { total = total + env[index]; }
-              expr | to
-                name_expr | to
-                  ident to | to
-              expr | index
-                name_expr | index
-                  ident index | index
+        statement | loop(4) { (index); total = total + env[index]; }
+          stat | loop(4) { (index); total = total + env[index]; }
+            verb_call | loop(4) { (index); total = total + env[index]; }
+              expr | loop
+                name_expr | loop
+                  ident loop | loop
               call_arg | 4
                 expr | 4
-              call_arg | { total = total + env[index]; }
+              call_arg | { (index); total = total + env[index]; }
+                statement | (index);
+                  stat | (index);
+                    block_binder index | index
                 statement | total = total + env[index];
                   stat | total = total + env[index];
                     expr | total

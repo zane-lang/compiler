@@ -14,7 +14,9 @@ open Walk
    §2.2) and yields nothing: a `return`, `resolve` or `abort` in it acts on
    the verb or handler that encloses the call (control-flow.md §2.3,
    §2.4). *)
-let block_argument env ctx (b : N.Block.t) = (block_in env (push ctx) b, Ty.Concept Ty.Block)
+let block_argument env ctx (b : N.Block.t) =
+  let finish binder = block_in env ~binder (push ctx) b in
+  (defer_block env b.N.Block.span finish, Ty.Concept Ty.Block_arg)
 
 let actual_of env ctx (a : N.Call_arg.t) =
   match a.N.Call_arg.node with

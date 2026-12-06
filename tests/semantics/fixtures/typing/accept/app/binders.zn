@@ -1,0 +1,76 @@
+package app;
+
+/// Block binders (control-flow.md §2.5): a block names the value its callee
+/// passes to each run with `(name);`, and a block without one ignores it.
+/// Two binders whose runs do not overlap may share an identifier.
+Int summed(count Int) {
+	tally Int(0);
+	times(count) {
+		(pass);
+		tally = @operators$add(tally, pass);
+	}
+	times(count) {
+		(pass);
+		tally = @operators$add(tally, pass);
+	}
+	times(count) {
+		tally = @operators$add(tally, Int(1));
+	}
+	return tally;
+}
+
+/// A verb hands a value to its block through `@controlflow$run`, an owner
+/// borrowed as a parameter of the block's type would borrow it, and a
+/// reference as itself. A block forwarded on keeps its type argument.
+type Lamp = #struct { watts Int; }
+
+Lamp(watts Int) => init{ watts; }
+
+Unit each(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+Int lit() {
+	lamps @primitives$ListRef<Lamp> = @primitives$ListRef(Lamp);
+	lamps!push(Lamp(Int(40)));
+	total Int(0);
+	each(lamps) {
+		(lamp);
+		total = @operators$add(total, lamp.watts);
+	}
+	views @primitives$ListRef<&Lamp> = @primitives$ListRef(&Lamp);
+	desk Lamp(Int(60));
+	views!push(desk);
+	each(views) {
+		(view);
+		total = @operators$add(total, view.watts);
+	}
+	return total;
+}
+
+/// A reference binder may leave through `return` when the list its callee
+/// reads it from is the caller's.
+&Lamp brightest(views &@primitives$ListRef<&Lamp>, fallback &Lamp) {
+	each(views) {
+		(view);
+		return view;
+	}
+	return fallback;
+}
+
+/// A binder is a local of its block, so a `comptime` call after the block
+/// reads a local the block wrote from its binder, which literals fix.
+Int passedOn(n Int) => n;
+
+Int tallied() {
+	total Int(0);
+	@controlflow$repeat(Int(3), {
+		(step);
+		total = @operators$add(total, step);
+	});
+	return comptime passedOn(total);
+}

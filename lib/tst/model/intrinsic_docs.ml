@@ -103,8 +103,10 @@ let types =
       "`@concepts$Map<K, V>`, the type of a map literal whose keys have type `K` and values type `V` (syntax.md \
        §2.8)." );
     ( "@concepts$Block",
-      "The type of a block argument: a braced run of statements the callee executes. A block is never a value, \
-       and a verb that takes one is expanded at its call site (control-flow.md §2)." );
+      "The type of a block argument, `@concepts$Block<T>`: a braced run of statements the callee executes, \
+       each run receiving one value of type `T`, which the block names with a binder `(name);` as its first \
+       statement. A block is never a value, and a verb that takes one is expanded at its call site \
+       (control-flow.md §2)." );
   ]
 
 let values =
@@ -117,10 +119,14 @@ let values =
 let control_flow =
   [
     ( "@controlflow$branch",
-      "Executes `body` when `condition` is true, and does nothing otherwise. A program writes the other case as \
-       `branch` on the complement (control-flow.md §4.1)." );
+      "Executes `body` when `condition` is true, and does nothing otherwise; the block receives \
+       `@primitives$Unit`. A program writes the other case as `branch` on the complement (control-flow.md §4.1)." );
     ( "@controlflow$repeat",
-      "Executes `body` exactly `count` times; a `count` below 1 executes it zero times (control-flow.md §4.1)." );
+      "Executes `body` exactly `count` times and passes each pass its number, 1 through `count`; a `count` \
+       below 1 executes it zero times (control-flow.md §4.1)." );
+    ( "@controlflow$run",
+      "Executes `body` once and passes it `value`, which the block's binder borrows as a parameter of its type \
+       borrows an argument (control-flow.md §4.1)." );
     ( "@controlflow$exitFromCall",
       "Ends the invocation that called the verb whose body contains this call. Control does not resume after \
        that call site (control-flow.md §4.2)." );

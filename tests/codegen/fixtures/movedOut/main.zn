@@ -63,7 +63,7 @@ Text?Text checked(n Int) {
 
 /// A return to the expansion of a block-taking verb, from a local the
 /// expansion's own block holds.
-Text pick(n Int, body @concepts$Block) {
+Text pick(n Int, body @concepts$Block<@primitives$Unit>) {
 	@controlflow$branch(true, body);
 	t Text = Text(@operators$concat(String.escaped("p"), String(n)));
 	return t;

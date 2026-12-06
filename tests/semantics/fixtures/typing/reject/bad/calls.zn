@@ -1,12 +1,12 @@
 package bad;
 
-Int pair(a Int, b Float) => a;
-Int pair(a Float, b Int) => b;
+Int paired(a Int, b Float) => a;
+Int paired(a Float, b Int) => b;
 Int one(value Int) => value;
 Int one(value Float) => Int(1);
 T echo(value T Type) => value;
 Int?String parse(text String) => Int(0);
-Unit repeat(body @concepts$Block) => Unit();
+Unit repeat(body @concepts$Block<@primitives$Unit>) => Unit();
 Unit bump(this Int) mut => Unit();
 Int peek(this Int) => this;
 
@@ -18,8 +18,8 @@ type Count = struct { raw Int; }
 implicit Count(value @concepts$Int) => init{ raw = Int(value); }
 type Score = struct { raw Int; }
 implicit Score(value @concepts$Int) => init{ raw = Int(value); }
-Int tally(a Score, b Count) => b.raw;
-Int tally(a Count, b Score) => a.raw;
+Int tallied(a Score, b Count) => b.raw;
+Int tallied(a Count, b Score) => a.raw;
 
 /// A field constructor and a positional one resolve alike, each among its
 /// own constructors (types.md §3.3): a bare literal fixes `T` to its concept
@@ -76,9 +76,9 @@ Unit hull(boats @concepts$Array<T Type, 2>, U Type) => Unit();
 Crock<T Type> /(left Crock<T Type>, right Crock<T Type>) => left;
 
 Unit calls() {
-	a Int = pair(Int(1), Int(2));
-	b Int = pair(1, 2);
-	k Int = tally(1, 2);
+	a Int = paired(Int(1), Int(2));
+	b Int = paired(1, 2);
+	k Int = tallied(1, 2);
 	c Int = echo(4);
 	l Int = echo(4, 5);
 	arrayEcho Int = echo([1, 2]);

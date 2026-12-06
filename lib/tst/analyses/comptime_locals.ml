@@ -70,17 +70,22 @@ let subject env (e : T.Expr.t) =
   | _ -> None
 
 (* The locals an expression's own node binds: a lambda's parameters, a
-   handler's binder, and a `match` arm's binders. *)
+   handler's binder, a block argument's binder, and a `match` arm's
+   binders. *)
 let binders (e : T.Expr.t) =
   let handler = function
     | Some (h : T.Handler.t) -> Option.to_list h.T.Handler.binder
     | None -> []
   in
+  let blocks =
+    List.filter_map (function T.Arg.Block b -> b.T.Block.binder | T.Arg.Value _ -> None)
+  in
   match e.T.Expr.node with
   | T.Expr.Lambda { params; _ } -> params
-  | T.Expr.Call { handler = h; _ }
-  | T.Expr.Call_value { handler = h; _ }
-  | T.Expr.Construct { handler = h; _ }
+  | T.Expr.Call { handler = h; args; _ }
+  | T.Expr.Call_value { handler = h; args; _ }
+  | T.Expr.Construct { handler = h; args; _ } ->
+      handler h @ blocks args
   | T.Expr.Construct_fields { handler = h; _ }
   | T.Expr.Op { handler = h; _ }
   | T.Expr.Flip { handler = h; _ } ->
@@ -347,8 +352,8 @@ let local_problem env ~params ~around levels m id (x : T.Local.t) =
         Some "is a parameter of the verb it is in, whose value is known only when the verb runs"
     | None when mem around ->
         Some
-          "is bound by a `match` arm or a handler around the call, whose value is known only when \
-           the verb runs"
+          "is bound by a `match` arm, a handler or a block's binder around the call, whose value \
+           is known only when the verb runs"
     (* A local the call can name is declared on the path or around the
        call, so this is a guard rather than a rule. *)
     | None -> Some "is declared where no statement before the call declares it"
@@ -465,7 +470,7 @@ let run env ~multi ~exiting (p : T.Program.t) =
   let one ~params b = body env multi exiting ~params b in
   let value (e : T.Expr.t) =
     let span = e.T.Expr.span in
-    { T.Block.stats = [ { T.Stat.node = T.Stat.Expr e; span } ]; span }
+    { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Expr e; span } ]; span }
   in
   List.concat_map
     (fun (pkg : T.Package.t) ->
