@@ -17,16 +17,15 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces a run still waiting to start, but a run in progress
+# finishes, so a Pages deployment is never cut off halfway.
 concurrency:
   group: code-map-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   map:
     runs-on: ubuntu-latest
-    # Publishing pushes the `gh-pages` branch.
-    permissions:
-      contents: write
     timeout-minutes: 30
     steps:
       - name: Checkout code
@@ -50,19 +49,26 @@ jobs:
           name: code-map
           path: reports/code-map/index.html
 
-      # The `gh-pages` branch holds one commit, the latest map; GitHub Pages
-      # serves it once the repository's Pages source is that branch. The
-      # concurrency group above keeps two runs from pushing at once.
-      - name: Publish the code map
+      - name: Keep the code map for GitHub Pages
         if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd reports/code-map
-          touch .nojekyll
-          git init -q -b gh-pages
-          git add index.html .nojekyll
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Code map of ${GITHUB_SHA}"
-          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: reports/code-map
+
+  # Publishes the map on the repository's GitHub Pages site, whose source is
+  # "GitHub Actions". Only this job can write to Pages.
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: map
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish the code map
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
