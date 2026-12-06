@@ -16,7 +16,7 @@ files, `rest` runs the other directories' golden files, and `scripts` runs the
 Python suites and the memory probes. CI's Windows jobs run one part per runner.
 
 - `dune runtest` holds the golden files in `parser/`, `semantics/`, `parity/`,
-  `codegen/`, `ffi/`, `runtime/`, `objects/`, `unit/` and `nesting/`. The span files in
+  `codegen/`, `ffi/`, `runtime/`, `objects/`, `unit/`, `nesting/` and `code_map/`. The span files in
   `parser/golden/` and `semantics/golden/` are the only place a moved span or a
   rewrite that stopped happening shows up: the Python suites check whether a
   file parses and what shape it parsed to, never where a node is or what the
@@ -26,6 +26,8 @@ Python suites and the memory probes. CI's Windows jobs run one part per runner.
   - `unit/` tests the shared helpers directly, so a broken one is named rather
     than found in a diff.
   - `nesting/` holds `just check-nesting`'s count to small fixtures.
+  - `code_map/` holds `just code-map`'s graph of two fixture libraries, a
+    stub file and a runtime part to a golden file.
   - `ffi/` holds packages with C code ([`docs/design/ffi.md`](../docs/design/ffi.md)).
   - `parity/` writes each fixture's declarations once in a function body and
     once at package scope, and fails when the checker reports different
@@ -33,6 +35,9 @@ Python suites and the memory probes. CI's Windows jobs run one part per runner.
     a package constant one meaning (`parity/parity.ml` describes the fixture
     format). Its golden file holds the diagnostics both placements share.
 - `parser/syntax_test.py` checks parser acceptance.
+- `code_map/code_map_test.py` runs `just code-map`'s tool over the compiler
+  itself and checks the stage order, the stub and runtime links, and the page;
+  skipped on Windows.
 - `runtime/valgrind_test.py` runs `runtime/faults.c` under Valgrind, which
   `dune runtest` built, and holds it to the same golden file; skipped
   where Valgrind is not installed.

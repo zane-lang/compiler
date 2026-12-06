@@ -5,6 +5,8 @@ defines the language; these describe how this compiler implements it.
 
 - [`development.md`](development.md) and [`releasing.md`](releasing.md): how
   to set up, build and test the compiler, and how releases are published.
+  `development.md` also describes the code map (`just code-map`), a page of
+  every library, module, function and type and the references between them.
 - [`spec-divergences.md`](spec-divergences.md): where the compiler departs
   from the spec, or settles what the spec leaves open.
   Read it before relying on a spec section.

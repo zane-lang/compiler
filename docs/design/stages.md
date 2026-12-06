@@ -75,6 +75,9 @@ Each stage's library under `lib/` is named after the tree it produces:
 `lib/cst/`, `lib/sst/`, `lib/tst/` and `lib/cgt/`. Optimization and codegen
 produce no tree of their own, so their libraries are named after the stage,
 `lib/optimize/` and `lib/codegen/`.
+`just code-map` draws these libraries and every reference between their
+modules, functions and types as one page
+([`../development.md`](../development.md#code-map)).
 
 Every stage reports a problem with the program as a diagnostic, a
 `Diagnostic.t` that points at the source, a file or a directory, and `zanec`

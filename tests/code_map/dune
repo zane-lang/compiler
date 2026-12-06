@@ -1,0 +1,36 @@
+; tools/code_map's graph of the libraries in fixtures/, held to checked-in
+; output. Each fixture file names the rule of the walk it covers; the golden
+; file is the graph as JSON, so a change to what the walk records shows as a
+; diff. code_map_test.py runs the tool over the real tree.
+;
+; Both rules are off on Windows, where the tool does not run: it compiles each
+; runtime part with clang for the host, and the runtime builds on Windows only
+; for zig's MinGW target (docs/development.md, "Code map").
+
+(rule
+ (enabled_if
+  (<> %{os_type} Win32))
+ (deps
+  (alias fixtures/check)
+  (alias fixtures/user/check)
+  fixtures/fixture_stubs%{ext_obj}
+  fixtures/fixture_stubs.c
+  fixtures/part.c)
+ (action
+  (with-stdout-to
+   graph.actual
+   (run
+    %{exe:../../tools/code_map/code_map.exe}
+    --root
+    ../..
+    --build
+    ../..
+    --json
+    tests/code_map/fixtures))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (<> %{os_type} Win32))
+ (action
+  (diff golden/graph.expected graph.actual)))

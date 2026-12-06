@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zane compiler: code map</title>
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header>
+  <h1>Code map</h1>
+  <span id="rev"></span>
+  <div class="search">
+    <input id="search" type="search" placeholder="Find a function, type or module" autocomplete="off" aria-label="Find a function, type or module">
+    <ol id="results" hidden></ol>
+  </div>
+</header>
+<nav id="trail" aria-label="Where you are"></nav>
+<main>
+  <section id="view" aria-live="polite"></section>
+  <aside id="detail"></aside>
+</main>
+<script id="graph" type="application/json">/*DATA*/</script>
+<script>
+const SOURCE = /*SOURCE*/;
+/*SCRIPT*/
+</script>
+</body>
+</html>

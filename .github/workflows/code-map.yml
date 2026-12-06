@@ -1,0 +1,47 @@
+name: Code map
+
+# The code map of each push to main (docs/development.md, "Code map"): one
+# HTML page of the compiler's libraries, modules, functions and types and the
+# references between them, kept as the run's `code-map` artifact. The page
+# links every node to its line at the pushed commit.
+#
+# A failure here means `just code-map` no longer runs on main. Pull requests
+# meet the same tool earlier: `just test-compiler` runs tests/code_map/, which
+# maps its fixtures and the real tree.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-map-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # vendor/coda, which lib/coda/ builds.
+          submodules: true
+
+      - name: Set up toolchain
+        uses: ./.github/actions/setup-ci
+
+      - name: Write the code map
+        run: >-
+          pixi run just code-map
+          --repo-url "${{ github.server_url }}/${{ github.repository }}"
+          --rev "${{ github.sha }}"
+
+      - name: Keep the code map
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: code-map
+          path: reports/code-map/index.html

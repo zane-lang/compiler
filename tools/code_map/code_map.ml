@@ -1,0 +1,54 @@
+(* Writes a map of how the compiler's code fits together.
+
+   code_map [--root DIR] [--build DIR] [--include-tests] [--json]
+            [--repo-url URL] [--rev REV] [-o FILE] [DIR...]
+
+   It reads the directories named (by default lib/, bin/ and runtime/, plus
+   tests/ with --include-tests): the `.cmt` file dune writes for every OCaml
+   module, which `dune build @check` brings up to date, and the C files, which
+   it reads with clang and llvm-nm. --root is the repository and --build dune's
+   build tree for it, `_build/default`. Without --json it writes the HTML page;
+   with it, the graph alone. --repo-url and --rev make each node on the page
+   link to its line on GitHub at that commit. *)
+
+let usage =
+  "code_map [--root DIR] [--build DIR] [--include-tests] [--json] [--repo-url URL] [--rev REV] [-o FILE] [DIR...]"
+
+let rec make_dir dir =
+  if not (Sys.file_exists dir) then (
+    make_dir (Filename.dirname dir);
+    Sys.mkdir dir 0o755)
+
+let () =
+  let root = ref "." and build = ref "_build/default" and include_tests = ref false in
+  let json = ref false and repo_url = ref "" and rev = ref "" and output = ref "" in
+  let dirs = ref [] in
+  Arg.parse
+    [
+      ("--root", Arg.Set_string root, "DIR the repository (default .)");
+      ("--build", Arg.Set_string build, "DIR dune's build tree (default _build/default)");
+      ("--include-tests", Arg.Set include_tests, " also read tests/");
+      ("--json", Arg.Set json, " write the graph as JSON instead of the page");
+      ("--repo-url", Arg.Set_string repo_url, "URL the repository's GitHub address, for source links");
+      ("--rev", Arg.Set_string rev, "REV the commit the source links point at");
+      ("-o", Arg.Set_string output, "FILE where to write (default standard output)");
+    ]
+    (fun dir -> dirs := dir :: !dirs)
+    usage;
+  let scan =
+    match List.rev !dirs with
+    | [] -> [ "lib"; "bin"; "runtime" ] @ if !include_tests then [ "tests" ] else []
+    | dirs -> dirs
+  in
+  let graph = Graph.create () in
+  let units = Units.find ~build:!build ~root:!root scan in
+  let ocaml = Ocaml_items.extract graph units in
+  let c = C_items.extract graph ~root:!root ~build:!build scan in
+  C_items.connect graph c ocaml;
+  let data = Graph.to_json graph in
+  let text = if !json then data else Page.html ~data ~repo_url:!repo_url ~rev:!rev in
+  match !output with
+  | "" -> print_string text
+  | path ->
+      make_dir (Filename.dirname path);
+      Out_channel.with_open_bin path (fun channel -> Out_channel.output_string channel text)

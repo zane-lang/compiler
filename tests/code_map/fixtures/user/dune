@@ -1,0 +1,5 @@
+; A second library, whose references to code_map_fixture go through that
+; library's main module, as `Cgt.Ref32.frames` does in lib/.
+(library
+ (name code_map_fixture_user)
+ (libraries code_map_fixture))
