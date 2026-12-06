@@ -163,7 +163,10 @@ The tool runs on Linux only, the system CI writes the map on; on macOS and
 Windows it stops with a message, and its tests are skipped.
 
 On each push to `main`, the `Code map` workflow (`.github/workflows/code-map.yml`)
-runs the recipe and keeps the page as the run's `code-map` artifact, with
-links to the pushed commit. `tests/code_map/` holds the tool's output on small
+runs the recipe, keeps the page as the run's `code-map` artifact, and
+publishes it at <https://zane-lang.github.io/compiler/>, with links to the
+pushed commit. The workflow pushes the page to the `gh-pages` branch, and
+GitHub Pages serves that branch once a repository admin sets it as the Pages
+source (Settings, Pages, "Deploy from a branch", `gh-pages`, `/ (root)`). `tests/code_map/` holds the tool's output on small
 fixtures, and `just test-compiler` runs it, so a change that breaks the tool
 fails in its pull request.

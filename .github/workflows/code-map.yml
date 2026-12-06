@@ -2,8 +2,9 @@ name: Code map
 
 # The code map of each push to main (docs/development.md, "Code map"): one
 # HTML page of the compiler's libraries, modules, functions and types and the
-# references between them, kept as the run's `code-map` artifact. The page
-# links every node to its line at the pushed commit.
+# references between them, kept as the run's `code-map` artifact and
+# published on the repository's GitHub Pages site. The page links every node
+# to its line at the pushed commit.
 #
 # A failure here means `just code-map` no longer runs on main. Pull requests
 # meet the same tool earlier: `just test-compiler` runs tests/code_map/, which
@@ -23,6 +24,9 @@ concurrency:
 jobs:
   map:
     runs-on: ubuntu-latest
+    # Publishing pushes the `gh-pages` branch.
+    permissions:
+      contents: write
     timeout-minutes: 30
     steps:
       - name: Checkout code
@@ -45,3 +49,20 @@ jobs:
         with:
           name: code-map
           path: reports/code-map/index.html
+
+      # The `gh-pages` branch holds one commit, the latest map; GitHub Pages
+      # serves it once the repository's Pages source is that branch. The
+      # concurrency group above keeps two runs from pushing at once.
+      - name: Publish the code map
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd reports/code-map
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add index.html .nojekyll
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Code map of ${GITHUB_SHA}"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
