@@ -225,6 +225,37 @@ and subst_concept s = function
   | Map_lit (k, v) -> Map_lit (subst s k, subst s v)
   | c -> c
 
+(* [t] with every occurrence of a type parameter in [bare] replaced by
+   [Error], which [unify] accepts against any type; a bare `&T` or `^T`
+   becomes [Error] whole, its mode dropped. This is a parameter's type as inference
+   reads it: an argument at a marked occurrence fixes the parameter, and one
+   at a bare occurrence takes the type fixed elsewhere (generics.md §5.2). *)
+let rec wildcard (bare : param list) t =
+  let is_bare p = List.exists (fun q -> q.id = p.id) bare in
+  let go = wildcard bare in
+  match t with
+  | Param p | Reference (Param p) | Roaming (Param p) when is_bare p -> Error
+  | Param _ | Veiled _ | Error -> t
+  | Named (id, args) -> Named (id, List.map (wildcard_arg bare) args)
+  | Intrinsic i -> Intrinsic { i with args = List.map (wildcard_arg bare) i.args }
+  | Reference t -> Reference (go t)
+  | Roaming t -> Roaming (go t)
+  | Concept (Array_lit (t, n)) -> Concept (Array_lit (go t, n))
+  | Concept (Mixed_lit (t, n)) -> Concept (Mixed_lit (go t, n))
+  | Concept (Map_lit (k, v)) -> Concept (Map_lit (go k, go v))
+  | Concept _ -> t
+  | Verb v ->
+      Verb
+        {
+          v with
+          this_ = Option.map go v.this_;
+          params = List.map go v.params;
+          ret = go v.ret;
+          abort = Option.map go v.abort;
+        }
+
+and wildcard_arg bare = function Type t -> Type (wildcard bare t) | Number n -> Number n
+
 (* The type or number each of a generic's [params] stands for, given its
    [args]. The counts
    always match: [Type_decls.apply_args] reports a wrong count in the program
@@ -394,18 +425,17 @@ let without_mut = function Verb v -> Verb { v with is_mut = false } | t -> t
 (* Inference                                                              *)
 (* ---------------------------------------------------------------------- *)
 
-(* A literal's concept type fixes no concrete type, so it "MUST NOT drive
-   inference" (generics.md §5.4). *)
+(* A literal's concept type: an integer, float or string literal. *)
 let is_bare_literal = function
   | Concept (Integer_lit | Decimal_lit | Text_lit) -> true
   | _ -> false
 
-(* Whether a value of type [t] fixes no type for a parameter to take
-   (generics.md §5.4): a bare literal; an array literal whose elements fix
-   none, such as `[1, 2]`; and a literal whose element type only a named `&T`
-   determines. *)
+(* Whether a value of type [t] fixes no type for a parameter to take: an
+   array literal whose elements are owners and references both, whose
+   element type only a named `&T` determines (generics.md §8.4). Every
+   other type fixes a parameter to itself, a literal's concept type
+   included (generics.md §5.4). *)
 let rec fixes_no_type = function
-  | t when is_bare_literal t -> true
   | Concept (Mixed_lit _) -> true
   | Concept (Array_lit (e, _)) -> fixes_no_type e
   | _ -> false

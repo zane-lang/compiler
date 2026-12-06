@@ -47,24 +47,19 @@ let specialized st ctx span (v : verb) args =
         in
         let held = List.map piece pieces in
         (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
-    | T.Expr.Array_lit items ->
-        let t = match ty with Tty.Concept (Tty.Array_lit (t, _)) -> t | _ -> Tty.Error in
-        let held = List.map (fun i -> lifted t (literal_of ctx i)) items in
-        (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Array_lit (List.map snd held) })
-    | T.Expr.Map_lit pairs ->
-        let k, v = match ty with Tty.Concept (Tty.Map_lit (k, v)) -> (k, v) | _ -> (Tty.Error, Tty.Error) in
-        let param t (e : T.Expr.t) =
-          let l = { T.Local.id = -fresh st; name = entry_name; ty = t; span = e.T.Expr.span } in
-          ([ Either.Right (l, T.Arg.Value e) ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
-        in
-        let entry (key, value) =
-          let a, key = param k key in
-          let b, value = param v value in
-          (a @ b, (key, value))
-        in
-        let held = List.map entry pairs in
-        (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Map_lit (List.map snd held) })
+    | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
+        let entry part e = param (Option.value ~default:Tty.Error (Tst.Entries.ty part ty)) e in
+        Option.value ~default:([], lit) (Tst.Entries.fold_map entry lit)
     | _ -> ([], lit)
+  (* An entry of type [t] of a literal given to the spawned call: a
+     parameter of the function, run where the call is spawned, unless the
+     entry is a literal itself, which stays one. *)
+  and param t (e : T.Expr.t) =
+    match t with
+    | Tty.Concept _ -> lifted t (literal_of ctx e)
+    | _ ->
+        let l = { T.Local.id = -fresh st; name = entry_name; ty = t; span = e.T.Expr.span } in
+        ([ Either.Right (l, T.Arg.Value e) ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
   in
   let given (p : T.Local.t) (lit : T.Expr.t) =
     let params, lit = lifted p.T.Local.ty lit in
@@ -110,7 +105,7 @@ let specialized st ctx span (v : verb) args =
     match e.T.Expr.node with
     (* An array literal of literals, each element as its own literal is. *)
     | T.Expr.Array_lit items ->
-        "[" ^ String.concat ", " (List.map (fun i -> text (0, literal_of ctx i)) items) ^ "]"
+        "[" ^ String.concat ", " (List.map entry_text items) ^ "]"
     | T.Expr.Integer_lit s | T.Expr.Decimal_lit s -> s
     | T.Expr.Text_lit pieces ->
         (* Each fragment quoted, so a `\%` the text holds never reads as a
@@ -118,10 +113,15 @@ let specialized st ctx span (v : verb) args =
            never share a key. *)
         String.concat " "
           (List.map (function T.Expr.Fragment s -> Printf.sprintf "%S" s | T.Expr.Interpolation _ -> "\\%") pieces)
-    (* Only the number of entries shapes the function: each key and value
-       is a parameter. *)
-    | T.Expr.Map_lit pairs -> Printf.sprintf "{%d}" (List.length pairs)
+    | T.Expr.Map_lit pairs ->
+        "{" ^ String.concat "; " (List.map (fun (k, v) -> entry_text k ^ ", " ^ entry_text v) pairs) ^ "}"
     | _ -> Diagnostic.bug ~span "lowering expected a literal here"
+  (* An entry the function takes as a parameter shapes it only by being
+     there; one that is a literal itself is written into it. *)
+  and entry_text (e : T.Expr.t) =
+    match e.T.Expr.node with
+    | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> "_"
+    | _ -> text (0, literal_of ctx e)
   in
   let key = Printf.sprintf "expanded %s(%s)" v.key (String.concat ", " (List.map text literals)) in
   let params = List.map fst kept in

@@ -193,9 +193,7 @@ and node w (e : T.Expr.t) =
       match References.member_type w.env e.T.Expr.ty case with
       | Some s -> into w s payload
       | None -> value w payload)
-  | T.Expr.Array_lit items ->
-      let element = match e.T.Expr.ty with Ty.Concept (Ty.Array_lit (t, _)) -> t | _ -> Ty.Error in
-      meets (List.map (into w element) items)
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> meets (List.map (fun (_, t, entry) -> into w t entry) (Entries.typed e))
   | _ ->
       meet resolved
         (meets

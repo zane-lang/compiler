@@ -27,6 +27,11 @@ type scope = {
 
 let scope ?(params = []) ?(signature = false) ?(generics = []) file = { file; params; signature; generics }
 
+(* The parameter a marked introduction named [name] introduces. The scan of
+   a verb's signature introduced it before any type was resolved, so it is
+   in [params]. *)
+let introduced scope name = List.assoc_opt name scope.params
+
 (* How a type name was written, for a message about the type. *)
 let name_type_text (n : N.Name_type.t) =
   match n.N.Name_type.node with
@@ -73,14 +78,36 @@ let rec is_reference env ?(seen = []) (t : Ty.t) =
 let type_info_of_id env tid = Types.type_info_of_id env.types tid
 
 (* A concept type is never storage (syntax.md §2.8): not a field, not a
-   local, not an element of a stored type. *)
-let rec concept_in (t : Ty.t) =
+   local, not a result, not an element of a stored type. It may still type
+   a parameter, sit inside another concept type, or fill a type parameter
+   (generics.md §3.6). *)
+let rec concepts_in (t : Ty.t) =
   match t with
-  | Ty.Concept _ -> Some t
+  | Ty.Concept _ -> [ t ]
   | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
-      List.find_map (function Ty.Type t -> concept_in t | Ty.Number _ -> None) args
-  | Ty.Reference t | Ty.Roaming t -> concept_in t
-  | _ -> None
+      List.concat_map (function Ty.Type t -> concepts_in t | Ty.Number _ -> []) args
+  | Ty.Reference t | Ty.Roaming t -> concepts_in t
+  (* A function value is storage, and so is what it returns and anything
+     its subject or its parameters store. *)
+  | Ty.Verb v ->
+      List.map snd (List.concat_map param_concepts (Option.to_list v.Ty.this_ @ v.Ty.params))
+      @ concepts_in v.Ty.ret
+      @ Option.fold ~none:[] ~some:concepts_in v.Ty.abort
+  | _ -> []
+
+(* The concept types a parameter of type [t] stores, each with the storage
+   type that holds it, in written order. A parameter may be a concept type
+   itself, or an entry of an array or map concept type, so only a concept
+   type inside a storage type is listed. *)
+and param_concepts (t : Ty.t) =
+  match Ty.strip_mode t with
+  | Ty.Concept (Ty.Array_lit (e, _) | Ty.Mixed_lit (e, _)) -> param_concepts e
+  | Ty.Concept (Ty.Map_lit (k, v)) -> param_concepts k @ param_concepts v
+  | Ty.Concept _ -> []
+  | t -> List.map (fun c -> (t, c)) (concepts_in t)
+
+(* The first concept type [t] holds as storage, in written order. *)
+let concept_in t = List.nth_opt (concepts_in t) 0
 
 let mentions_concept t = Option.is_some (concept_in t)
 
@@ -108,7 +135,7 @@ let misplaced_roaming env span what (t : Ty.t) =
 let check_storage env ?(roaming = false) span what (t : Ty.t) =
   if mentions_concept t then
     error env span
-      (Printf.sprintf "%s, which may type a parameter but is never storage, so it cannot be %s"
+      (Printf.sprintf "%s, which is never storage, so it cannot be %s"
          (describe_concept t) what)
   else if Ty.is_roaming t && not roaming then misplaced_roaming env span what t
 
@@ -590,7 +617,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
         Ty.Type Ty.Error
       end
       else
-        match List.assoc_opt name scope.params with
+        match introduced scope name with
         | Some arg -> arg
         | None -> Ty.Type Ty.Error)
   | N.Generic_arg.Moded t ->
@@ -736,10 +763,10 @@ and ret_type_of env scope (r : N.Ret_type.t) =
   match r.N.Ret_type.node with
   | N.Ret_type.Safe t -> (resolve env scope t, None)
   | N.Ret_type.Abort { ok; abort } -> (resolve env scope ok, Some (resolve env scope abort))
-  | N.Ret_type.Introduced { name; concept; marker } ->
+  | N.Ret_type.Introduced { name; concept; mode } ->
       (* The introduction reads as one in a parameter slot does. *)
       ( param_type env scope
-          { N.Param_type.node = N.Param_type.InferredType { name; concept; marker }; span = r.N.Ret_type.span },
+          { N.Param_type.node = N.Param_type.InferredType { name; concept; mode }; span = r.N.Ret_type.span },
         None )
 
 and param_type env scope (p : N.Param_type.t) : Ty.t =
@@ -749,7 +776,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
   (* Only a type's header entry is written this way, and the grammar builds
      such an entry nowhere else. *)
   | N.Param_type.Concept { N.Concept.node = N.Concept.Named _; _ } -> Ty.Error
-  | N.Param_type.InferredType { name; marker; _ } -> (
+  | N.Param_type.InferredType { name; mode; _ } -> (
       if not scope.signature then begin
         error env p.N.Param_type.span
           (Printf.sprintf
@@ -759,12 +786,12 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
         Ty.Error
       end
       else
-        match List.assoc_opt name.N.Name.text scope.params with
+        match introduced scope name.N.Name.text with
         | Some (Ty.Type t) -> (
-            match marker with
-            | N.Marker.Bare -> t
-            | N.Marker.Roaming -> Ty.Roaming t
-            | N.Marker.Reference -> Ty.Reference t)
+            match mode with
+            | N.Mode.Plain -> t
+            | N.Mode.Roaming -> Ty.Roaming t
+            | N.Mode.Reference -> Ty.Reference t)
         | _ -> Ty.Error)
 
 (* An alias is expanded where it is written (D5), so it has no identity of

@@ -1,0 +1,131 @@
+/// A concept type fills a type parameter (generics.md §3.6, §5.2, §5.4): a
+/// generic verb that only passes a literal on accepts it with `T` as the
+/// literal's concept type, a bare literal, an array literal of literals,
+/// a nested one and a map literal alike, and each converts where it meets
+/// a fixed type. An argument at a bare occurrence converts to the type a
+/// marked one fixes, and with a concrete and a generic overload both
+/// declared, a literal selects the generic overload. A map literal's keys and
+/// values convert where the parameter fixes their types (types.md §4.2), in
+/// place, passed on, interpolated and spawned. Each line printed is the
+/// value the call reads.
+package conceptParams;
+
+alias Int = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+type Num = struct { value Int; }
+implicit Num(value @concepts$Int) => init{ value = Int(value); }
+type Word = struct { value String; }
+implicit Word(text @concepts$String) => init{ value = String.escaped(text); }
+
+Unit say(text String) {
+	@program$console!print(text);
+	return Unit();
+}
+Unit sayInt(n Int) {
+	@program$console!print(String(n));
+	return say(String.escaped("\n"));
+}
+
+/// A literal passed on through a generic verb, alone and as elements.
+Int total(values @concepts$Array<Num, n @concepts$Int>) => Int(n);
+Int sum(values @concepts$Array<T Type, n @concepts$Int>) => total(values);
+Int value(number Num) => number.value;
+Int pass(x T Type) => value(x);
+
+/// A nested array literal, whose element type is a concept type too: passed
+/// on as written, and converted at every level, each element of each
+/// element to `Num`, in place, passed on and spawned. A map literal nested
+/// in an array literal converts its keys and values the same way.
+Int rows(grid @concepts$Array<@concepts$Array<@concepts$Int, 2>, n @concepts$Int>) => Int(n);
+Int rowsOf(grid @concepts$Array<T Type, n @concepts$Int>) => rows(grid);
+Int numRows(grid @concepts$Array<@concepts$Array<Num, 2>, n @concepts$Int>) => Int(n);
+Int numRowsOf(grid @concepts$Array<T Type, n @concepts$Int>) => numRows(grid);
+Int tables(maps @concepts$Array<@concepts$Map<Word, Num>, n @concepts$Int>) => Int(n);
+Int tablesOf(maps @concepts$Array<T Type, n @concepts$Int>) => tables(maps);
+
+/// String elements, which a generic verb passes on.
+Unit words(values @concepts$Array<Word, n @concepts$Int>) {
+	items @primitives$List<Word> = @primitives$List(values);
+	return say(items[Int(1)].value);
+}
+Unit relayWords(x T Type) => words(x);
+
+/// A bare occurrence converts to the type the marked one fixes.
+Num later(x T Type, y T) => y;
+
+/// A literal selects the generic overload, and a `Num` selects the concrete
+/// overload.
+Unit print(x T Type) => say(String.escaped("generic\n"));
+Unit print(x Num) => say(String.escaped("concrete\n"));
+
+/// Map literals: keys and values convert in place, passed on by a concept
+/// parameter, by a generic one, and with only the values to convert.
+Unit lookup(values @concepts$Map<Word, Num>) {
+	keys @primitives$List<Word> = @primitives$List.keys(values);
+	vals @primitives$List<Num> = @primitives$List.values(values);
+	say(keys[Int(2)].value);
+	return sayInt(vals[Int(2)].value);
+}
+Unit forward(values @concepts$Map<@concepts$String, @concepts$Int>) => lookup(values);
+
+/// A map value that is an array literal of stored elements runs each
+/// element once, where the map is written, though nothing reads it, and a
+/// spawned call takes such an element as a parameter. The keys of a map
+/// whose values are literals are read without storing the values.
+Int counted() {
+	say(String.escaped("counted\n"));
+	return Int(1);
+}
+Unit unread(entries @concepts$Map<Int, @concepts$Array<Int, 2>>) => Unit();
+Unit firstKey(entries @concepts$Map<Int, @concepts$Int>) {
+	keys @primitives$List<Int> = @primitives$List.keys(entries);
+	return sayInt(keys[Int(1)]);
+}
+Unit generic(values @concepts$Map<K Type, V Type>) => lookup(values);
+
+/// An array literal of stored elements, which the call makes into an array
+/// where it is written, converts element by element from that array, alone
+/// and nested in another literal, and each element runs once.
+type Big = struct { value Int; }
+implicit Big(value Int) => init{ value; }
+Int firstBig(values @concepts$Array<Big, 2>) {
+	items @primitives$List<Big> = @primitives$List(values);
+	return items[Int(2)].value;
+}
+Int bigRows(grid @concepts$Array<@concepts$Array<Big, 2>, n @concepts$Int>) => Int(n);
+Int stored(row @concepts$Array<Int, 2>) {
+	sayInt(bigRows([row, row]));
+	return firstBig(row);
+}
+Unit onlyValues(values @concepts$Map<Word, @concepts$Int>) => lookup(values);
+
+Unit main() {
+	sayInt(sum([1, 2, 3]));
+	sayInt(pass(7));
+	sayInt(rowsOf([[1, 2], [3, 4], [5, 6]]));
+	sayInt(numRows([[1, 2], [3, 4]]));
+	sayInt(numRowsOf([[1, 2], [3, 4], [5, 6], [7, 8]]));
+	spawnedRows Int = spawn numRowsOf([[1, 2]]);
+	sayInt(spawnedRows);
+	sayInt(tablesOf([{ "a", 1; }, { "b", 2; }]));
+	relayWords(["first\n", "second"]);
+	a Num(4);
+	sayInt(later(a, 9).value);
+	print(1);
+	print(Num(1));
+	lookup({ "a\n", 1; "b\n", 2; });
+	forward({ "c\n", 3; "d\n", 4; });
+	generic({ "e\n", 5; "f\n", 6; });
+	who String("x");
+	forward({ "g\n", 7; "h \%who\n", 8; });
+	onlyValues({ Word("i\n"), 9; Word("j\n"), 10; });
+	unread({ Int(1), [counted(), Int(2)]; });
+	firstKey({ Int(13), 2; });
+	sayInt(stored([counted(), Int(14)]));
+	spawned Unit = spawn forward({ "k\n", 11; "l\n", 12; });
+	element Int(3);
+	spawnedUnread Unit = spawn unread({ Int(1), [element, Int(2)]; });
+	return Unit();
+}

@@ -83,18 +83,42 @@ let rec literal_of ctx (e : T.Expr.t) =
       | T.Expr.Integer_lit s -> { e with T.Expr.node = T.Expr.Integer_lit (Tst.Intrinsics.negated_digits s) }
       | T.Expr.Decimal_lit s -> { e with T.Expr.node = T.Expr.Decimal_lit (Tst.Intrinsics.negated_digits s) }
       | _ -> e)
-  (* The caller's literal, each element wrapped in the conversion. *)
-  | T.Expr.Coerce_elements { ctor; value } -> (
-      let lit = literal_of ctx value in
-      match lit.T.Expr.node with
-      | T.Expr.Array_lit items ->
-          let coerce (i : T.Expr.t) =
-            let ty = match e.T.Expr.ty with Tst.Ty.Concept (Tst.Ty.Array_lit (t, _)) -> t | t -> t in
-            { i with T.Expr.node = T.Expr.Coerce { ctor; value = i }; ty }
-          in
-          { e with T.Expr.node = T.Expr.Array_lit (List.map coerce items) }
-      | _ -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array literal here")
+  (* The caller's literal, each entry [path] reaches wrapped in the
+     conversion. [ty] is the converted type of the literal at each level. *)
+  | T.Expr.Coerce_elements { ctor; path; value } ->
+      let rec apply path ty (lit : T.Expr.t) =
+        match path with
+        | [] -> { lit with T.Expr.node = T.Expr.Coerce { ctor; value = lit }; ty }
+        | part :: rest -> (
+            let lit = element_reads ctx (literal_of ctx lit) in
+            let converted = Option.bind (Tst.Entries.ty part ty) (fun t -> Tst.Entries.map part (apply rest t) lit) in
+            match converted with
+            | Some lit -> { lit with T.Expr.ty }
+            | None -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array or map literal here")
+      in
+      apply path e.T.Expr.ty value
   | _ -> e
+
+(* An array literal of stored elements that a call already made into an
+   array in a slot (L11), as the literal of a read of each element, so a
+   conversion reads the slot and no element runs twice. Any other literal
+   is itself. *)
+and element_reads ctx (lit : T.Expr.t) =
+  match (lit.T.Expr.node, lit.T.Expr.ty) with
+  | T.Expr.Var (T.Name_ref.Local l), Tst.Ty.Concept (Tst.Ty.Array_lit (t, Tst.Ty.Known n)) -> (
+      match lookup ctx lit.T.Expr.span l with
+      | Slot _ | Pointer _ ->
+          let at node ty = { lit with T.Expr.node; ty } in
+          let i64 = Tst.Intrinsics.prim "I64" in
+          let array = at lit.T.Expr.node (Tst.Intrinsics.prim "Array" ~args:[ Tst.Ty.Type t; Tst.Ty.Number (Tst.Ty.Known n) ]) in
+          let index i =
+            let ctor = { T.Verb_ref.owner = Tst.Signature.Intrinsic "@primitives$I64"; name = "@primitives$I64"; instance = [] } in
+            at (T.Expr.Construct { ctor; args = [ T.Arg.Value (at (T.Expr.Integer_lit (string_of_int (i + 1))) (Tst.Ty.Concept Tst.Ty.Integer_lit)) ]; handler = None }) i64
+          in
+          let impl = { T.Verb_ref.owner = Tst.Signature.Intrinsic "@primitives$[]"; name = "[]"; instance = [] } in
+          at (T.Expr.Array_lit (List.init n (fun i -> at (T.Expr.Subscript { target = array; impl; args = [ index i ] }) t))) lit.T.Expr.ty
+      | _ -> lit)
+  | _ -> lit
 
 (* A numeric literal's digits, without the `'` that only separates groups of
    them (lexical.md §7). *)

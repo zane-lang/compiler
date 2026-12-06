@@ -55,9 +55,12 @@ let handle_call env ~flow ctx ~what ~span ~abort ~ok h = owe_handler env ~flow c
 
 let finish_call env ~flow ctx ?at ~span ~what (o : outcome) handle build =
   Option.iter (fun at -> record_callee env at o.sig_) at;
-  request env ~args:o.converted o.sig_ o.subst span;
-  let ok = Ty.subst o.subst o.sig_.ret in
-  let abort = Option.map (Ty.subst o.subst) o.sig_.abort in
+  (* An ill-formed instance was already reported, so its result and abort
+     type are typed as errors, and the checks that follow report nothing
+     further about them. *)
+  let well_formed = request env ~args:o.converted o.sig_ o.subst span in
+  let ok = if well_formed then Ty.subst o.subst o.sig_.ret else Ty.Error in
+  let abort = Option.map (fun a -> if well_formed then Ty.subst o.subst a else Ty.Error) o.sig_.abort in
   let handler = handle_call env ~flow ctx ~what ~span ~abort ~ok handle in
   let args = List.filter_map Fun.id o.converted in
   (mk (build (verb_ref o.sig_ o.subst) args handler) ok span, Some o.sig_)
