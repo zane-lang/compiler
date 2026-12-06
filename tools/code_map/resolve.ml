@@ -34,6 +34,7 @@ and env = {
   units : (string, (Units.t * modl) list) Hashtbl.t;
   mutable items : item list;
   mutable structures : structure list;
+  mutable included : (Types.signature_item * modref) list;
 }
 
 (* A declaration the map may show as a node. [qualified] is the name inside its
@@ -91,7 +92,10 @@ and declare_item env prefix m item =
       declare env m.exns ~namespace:"e" ~kind:"exception" ~prefix c.ext_id c.ext_loc
   | Tstr_module binding -> declare_module env prefix m binding
   | Tstr_recmodule bindings -> List.iter (declare_module env prefix m) bindings
-  | Tstr_include incl -> m.includes <- modref env prefix incl.incl_mod :: m.includes
+  | Tstr_include incl ->
+      let r = modref env prefix incl.incl_mod in
+      m.includes <- r :: m.includes;
+      env.included <- List.map (fun item -> (item, r)) incl.incl_type @ env.included
   | _ -> ()
 
 and declare_binding env prefix m binding =
@@ -126,6 +130,7 @@ let new_env units unit =
     units;
     items = [];
     structures = [];
+    included = [];
   }
 
 (* Builds every unit's table into [units], keyed by unit name. *)
@@ -198,3 +203,28 @@ let lookup table env path =
 let value env path = lookup (fun m -> m.values) env path
 let type_ env path = lookup (fun m -> m.types) env path
 let exn env path = lookup (fun m -> m.exns) env path
+
+(* `include Report` gives each name it brings in a fresh identifier of the
+   including unit, so code after it that writes `position` refers to a local
+   identifier that no declaration of this unit made. Once every unit's table
+   exists, each of those identifiers is bound to the node of the name it
+   copies, so the reference reaches `Report.position`. *)
+let bind_included env (item, r) =
+  let bind table ident =
+    let target = Option.bind (deref 0 r) (fun m -> find_in 0 table m (Ident.name ident)) in
+    Option.iter (fun id -> Hashtbl.replace env.locals (Ident.unique_name ident) id) target
+  in
+  match item with
+  | Types.Sig_value (ident, _, _) -> bind (fun m -> m.values) ident
+  | Types.Sig_type (ident, _, _, _) -> bind (fun m -> m.types) ident
+  | Types.Sig_typext (ident, _, _, _) -> bind (fun m -> m.exns) ident
+  | Types.Sig_module (ident, _, _, _, _) ->
+      Option.iter
+        (fun m -> Hashtbl.replace env.local_mods (Ident.unique_name ident) (Known m))
+        (Option.bind (deref 0 r) (fun m -> submodule 0 m (Ident.name ident)))
+  | _ -> ()
+
+let tables units =
+  let envs = tables units in
+  List.iter (fun (env, _) -> List.iter (bind_included env) env.included) envs;
+  envs

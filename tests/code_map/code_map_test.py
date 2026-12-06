@@ -2,11 +2,13 @@
 """Runs tools/code_map over the compiler itself.
 
 tests/code_map/dune holds the tool's output on small fixtures to a golden
-file. This suite checks four properties that only the real tree shows: the stage libraries
-depend on each other in stage order, every OCaml `external` reaches the stub
-that defines its symbol, codegen's calls into the runtime show as `emits`
-edges, and the page the tool writes holds the graph. It builds the `.cmt`
-files first with `dune build @check`, as `just code-map` does.
+file. This suite checks the properties that only the real tree shows: the
+stage libraries depend on each other in stage order, every OCaml `external`
+reaches the stub that defines its symbol, codegen's calls into the runtime
+show as `emits` edges, a name brought in by `include` keeps its references,
+`--include-tests` maps tests/ without its fixtures, and the page the tool
+writes holds the graph. It builds the `.cmt` files first with `dune build
+@check`, as `just code-map` does.
 """
 
 import json
@@ -73,6 +75,22 @@ class CodeMapTests(unittest.TestCase):
     def test_runtime_parts_call_each_other(self) -> None:
         calls = [(a, b) for a, b, kind in self.edges if kind == "calls"]
         self.assertTrue(any(a.split("#")[0] != b.split("#")[0] for a, b in calls))
+
+    def test_include_follows_the_included_module(self) -> None:
+        # Diagnostic's `include Report` brings `position` in under a fresh
+        # identifier; the reference still reaches Report.
+        self.assertIn(
+            ["lib/diagnostic/Diagnostic#v:render_in", "lib/diagnostic/Report#v:position", "uses"],
+            self.edges,
+        )
+
+    def test_include_tests_maps_tests_but_not_fixtures(self) -> None:
+        output = subprocess.run(
+            [TOOL, "--include-tests", "--json"], check=True, capture_output=True, text=True
+        ).stdout
+        libraries = {node["id"] for node in json.loads(output)["nodes"] if node["parent"] is None}
+        self.assertIn("tests/runtime", libraries)
+        self.assertEqual([lib for lib in libraries if "/fixtures" in lib], [])
 
     def test_page_holds_the_graph(self) -> None:
         with TemporaryDirectory() as directory:

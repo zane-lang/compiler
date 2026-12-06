@@ -1,5 +1,7 @@
 {"nodes":[
 {"id":"tests/code_map/fixtures","kind":"library","name":"tests/code_map/fixtures","parent":null,"file":"tests/code_map/fixtures","line":0},
+{"id":"tests/code_map/fixtures/Extended","kind":"module","name":"Extended","parent":"tests/code_map/fixtures","file":"tests/code_map/fixtures/extended.ml","line":1},
+{"id":"tests/code_map/fixtures/Extended#v:doubled","kind":"function","name":"doubled","parent":"tests/code_map/fixtures/Extended","file":"tests/code_map/fixtures/extended.ml","line":6},
 {"id":"tests/code_map/fixtures/Shapes","kind":"module","name":"Shapes","parent":"tests/code_map/fixtures","file":"tests/code_map/fixtures/shapes.ml","line":1},
 {"id":"tests/code_map/fixtures/Shapes#e:Empty","kind":"exception","name":"Empty","parent":"tests/code_map/fixtures/Shapes","file":"tests/code_map/fixtures/shapes.ml","line":8},
 {"id":"tests/code_map/fixtures/Shapes#t:point","kind":"type","name":"point","parent":"tests/code_map/fixtures/Shapes","file":"tests/code_map/fixtures/shapes.ml","line":6},
@@ -28,6 +30,7 @@
 {"id":"tests/code_map/fixtures/user/Client#v:start","kind":"value","name":"start","parent":"tests/code_map/fixtures/user/Client","file":"tests/code_map/fixtures/user/client.ml","line":4},
 {"id":"tests/code_map/fixtures/user/Client#v:unit_area","kind":"value","name":"unit_area","parent":"tests/code_map/fixtures/user/Client","file":"tests/code_map/fixtures/user/client.ml","line":3}
 ],"edges":[
+["tests/code_map/fixtures/Extended#v:doubled","tests/code_map/fixtures/Shapes#v:area","uses"],
 ["tests/code_map/fixtures/Shapes#v:area","tests/code_map/fixtures/Shapes#t:shape","data"],
 ["tests/code_map/fixtures/Shapes#v:fixture_add","tests/code_map/fixtures/fixture_stubs.c#f:fixture_add","external"],
 ["tests/code_map/fixtures/Shapes#v:origin","tests/code_map/fixtures/Shapes#t:point","data"],

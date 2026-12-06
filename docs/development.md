@@ -155,7 +155,8 @@ A reference made inside a local function counts for the top-level item that
 contains it. Vendored libraries (`lib/llvm`, `lib/coda`) show as one node
 each, and generated modules (the menhir parser, the embedded runtime source)
 as one node with no items. The standard library and opam packages are left
-out. `just code-map --include-tests` adds `tests/`; `--repo-url` and `--rev`
+out. `just code-map --include-tests` adds `tests/`, without the test
+fixtures under its `fixtures/` directories; `--repo-url` and `--rev`
 link every node to its line on GitHub at that commit.
 
 The tool runs on Linux only, the system CI writes the map on; on macOS and

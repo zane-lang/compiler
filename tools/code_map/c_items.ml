@@ -213,9 +213,12 @@ let rec functions ~root_abs ~scan meta acc = function
 
 let read_part ~root ~root_abs ~scan file =
   let path = if root = "." then file else Units.join root file in
+  (* The runtime's tests include its headers, which their dune rules find
+     with `-I runtime`; the runtime parts find them beside themselves. *)
+  let runtime = Units.join root "runtime" in
   let ir =
     run "clang"
-      [ "-S"; "-emit-llvm"; "-g"; "-O0"; "-w"; "-I"; Filename.dirname path; "-o"; "-"; path ]
+      [ "-S"; "-emit-llvm"; "-g"; "-O0"; "-w"; "-I"; Filename.dirname path; "-I"; runtime; "-o"; "-"; path ]
   in
   let lines = String.split_on_char '\n' ir in
   let meta = metadata lines in
@@ -268,12 +271,14 @@ let definition_line text name =
 let c_source file =
   Filename.check_suffix file ".c" || Filename.check_suffix file ".cpp"
 
+(* Skips `fixtures` directories as Units.walk does: an FFI fixture's C needs
+   its package's headers, and a rejection fixture does not compile at all. *)
 let rec c_files ~root relative =
   let dir = Units.join root relative in
   Units.sorted_entries dir
   |> List.concat_map (fun entry ->
          let path = Units.join relative entry in
-         if entry.[0] = '.' || entry = "_build" then []
+         if entry.[0] = '.' || entry = "_build" || entry = "fixtures" then []
          else if Sys.is_directory (Units.join root path) then c_files ~root path
          else if c_source entry && not (Units.generated_header (Units.join root path)) then [ path ]
          else [])

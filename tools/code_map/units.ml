@@ -123,7 +123,9 @@ let cmt_files dir =
   |> List.map (join dir)
 
 (* [relative] is the directory's path below the build root, which is also its
-   path in the repository. *)
+   path in the repository. The walk skips a `fixtures` directory below the
+   directory it starts from, as the repository's size and nesting checks do:
+   a fixture is a test's input, not the compiler's code. *)
 let rec walk ~build ~root relative acc =
   let dir = join build relative in
   List.fold_left
@@ -132,7 +134,7 @@ let rec walk ~build ~root relative acc =
       if is_objs_dir entry then
         let units = cmt_files (join path "byte") in
         acc @ List.map (load ~root ~library:relative) units
-      else if entry.[0] <> '.' && entry <> "_build" && Sys.is_directory path then
+      else if entry.[0] <> '.' && entry <> "_build" && entry <> "fixtures" && Sys.is_directory path then
         walk ~build ~root (join relative entry) acc
       else acc)
     acc (sorted_entries dir)

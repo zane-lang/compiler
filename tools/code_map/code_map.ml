@@ -22,6 +22,21 @@ let rec make_dir dir =
     make_dir (Filename.dirname dir);
     Sys.mkdir dir 0o755)
 
+(* Builds the graph from [scan] and writes the page, or the graph as JSON. *)
+let write ~root ~build ~scan ~json ~repo_url ~rev ~output =
+  let graph = Graph.create () in
+  let units = Units.find ~build ~root scan in
+  let ocaml = Ocaml_items.extract graph units in
+  let c = C_items.extract graph ~root ~build scan in
+  C_items.connect graph c ocaml;
+  let data = Graph.to_json graph in
+  let text = if json then data else Page.html ~data ~repo_url ~rev in
+  match output with
+  | "" -> print_string text
+  | path ->
+      make_dir (Filename.dirname path);
+      Out_channel.with_open_bin path (fun channel -> Out_channel.output_string channel text)
+
 let () =
   let root = ref "." and build = ref "_build/default" and include_tests = ref false in
   let json = ref false and repo_url = ref "" and rev = ref "" and output = ref "" in
@@ -46,15 +61,11 @@ let () =
     | [] -> [ "lib"; "bin"; "runtime" ] @ if !include_tests then [ "tests" ] else []
     | dirs -> dirs
   in
-  let graph = Graph.create () in
-  let units = Units.find ~build:!build ~root:!root scan in
-  let ocaml = Ocaml_items.extract graph units in
-  let c = C_items.extract graph ~root:!root ~build:!build scan in
-  C_items.connect graph c ocaml;
-  let data = Graph.to_json graph in
-  let text = if !json then data else Page.html ~data ~repo_url:!repo_url ~rev:!rev in
-  match !output with
-  | "" -> print_string text
-  | path ->
-      make_dir (Filename.dirname path);
-      Out_channel.with_open_bin path (fun channel -> Out_channel.output_string channel text)
+  (* A failed clang or llvm-nm run, or an unreadable file, ends the run with
+     its message rather than a backtrace. *)
+  try
+    write ~root:!root ~build:!build ~scan ~json:!json ~repo_url:!repo_url ~rev:!rev
+      ~output:!output
+  with Failure message | Sys_error message ->
+    prerr_endline ("code_map: " ^ message);
+    exit 1
