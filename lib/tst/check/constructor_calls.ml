@@ -59,7 +59,7 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
             home = S.Package tid.Ty.package;
             kind = S.Function;
             generics = open_;
-            params = [ { S.name = case; ty = payload; binds = None; has_default = false } ];
+            params = [ S.param case payload ];
             ret = built;
             abort = None;
             is_mut = false;
@@ -73,7 +73,11 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
         | None -> invalid span
         | Some o -> (
             match o.converted with
-            | [ Some (T.Arg.Value v) ] -> mk (T.Expr.Case { case; payload = v }) (Ty.subst o.subst built) span
+            (* The case's type is checked as a generic call's result is:
+               a payload that fills a parameter with a concept type builds
+               storage that holds it (generics.md §3.6). *)
+            | [ Some (T.Arg.Value v) ] when request env ~args:o.converted s o.subst span ->
+                mk (T.Expr.Case { case; payload = v }) (Ty.subst o.subst built) span
             | _ -> invalid span))
   | N.Constructor_args.Positional ps ->
       List.iter (fun a -> ignore (actual_of env ctx a)) ps;
@@ -172,7 +176,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
             (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
             entries
       | _ -> ());
-      request env ~args:o.converted o.sig_ o.subst span;
+      let well_formed = request env ~args:o.converted o.sig_ o.subst span in
       let converted = List.combine o.sig_.params o.converted in
       let fields =
         List.filter_map
@@ -188,7 +192,8 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
       in
       mk
         (T.Expr.Construct_fields { ctor = verb_ref o.sig_ o.subst; fields; handler = None })
-        (Ty.subst o.subst o.sig_.ret) span
+        (if well_formed then Ty.subst o.subst o.sig_.ret else Ty.Error)
+        span
 
 (* A type name that fixes every argument of its type, such as an alias of
    `Pick<Int>`, builds that type: a generic constructor that infers other
@@ -232,8 +237,8 @@ let positional_constructor_call env ctx ?at span what cands ps =
           { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value (fill_index env span index)) ] }
         else o
       in
-      request env ~args:o.converted o.sig_ o.subst span;
-      let ret = Ty.subst o.subst o.sig_.ret in
+      let well_formed = request env ~args:o.converted o.sig_ o.subst span in
+      let ret = if well_formed then Ty.subst o.subst o.sig_.ret else Ty.Error in
       mk
         (T.Expr.Construct
            {

@@ -22,16 +22,18 @@ Int tallied(a Score, b Count) => b.raw;
 Int tallied(a Count, b Score) => a.raw;
 
 /// A field constructor and a positional one resolve alike, each among its
-/// own constructors (types.md §3.3): a bare literal gets the same hint in
-/// both forms, and a call in a form the type declares no constructor for is
+/// own constructors (types.md §3.3): a bare literal fixes `T` to its concept
+/// type in both forms, and the `Crock` that would store it is reported at
+/// the literal, and a call in a form the type declares no constructor for is
 /// reported as such: `Count` declares only a positional constructor.
 type Crock<T Type> = struct { lid T; }
 Crock<T>(lid T Type) => init{ lid; }
 Crock<T>{ lid T Type; } => init{ lid; }
 type Larder = struct { shelf Int; }
 Larder{ shelf Int; } => init{ shelf; }
-/// Every form of call gives the hint for a literal that only inference could
-/// place: a variant case, a subscript and an operator alike.
+/// Every form of call lets a literal fix `T` to its concept type: a variant
+/// case, a subscript and an operator alike, and a concept type is never
+/// storage, so neither the case nor the operator's result may hold it.
 type Valise<T Type> = variant { full T; empty Unit; }
 (this Larder)[n T Type] => n;
 T *(left Larder, right T Type) => right;
@@ -39,7 +41,8 @@ T *(left Larder, right T Type) => right;
 /// and in an `init{ }` alike.
 Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
 Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
-/// An array literal of bare literals fixes no element type either.
+/// An argument at a concrete parameter still has to convert: `3` is no
+/// `Bool`.
 Unit convoy(boats @concepts$Array<T Type, n @concepts$Int>, flag Bool) => Unit();
 /// The elements of a literal convert to a fixed element type one by one, but
 /// the length is still exact, and an element must have an implicit
@@ -53,22 +56,23 @@ type Dinghy = struct { oars Int; }
 implicit Dinghy(oars @concepts$Int) => init{ oars = Int(oars); }
 implicit Dinghy(paddles @concepts$Int) => init{ oars = Int(paddles); }
 Unit canoe(boats @concepts$Array<Dinghy, 2>) => Unit();
-/// A verb that takes the element type as well: the hint names passing it.
+/// A verb that takes the element type as well, and one that reads it off
+/// the literal: the second accepts `[1, 2]` with `T` as `@concepts$Int`,
+/// since it stores no `T`.
 Unit barge(boats @concepts$Array<T, n @concepts$Int>, T Type) => Unit();
 Unit barge(boats @concepts$Array<T Type, n @concepts$Int>) => Unit();
-/// A witness fixes `T` to a type no literal converts to, so the elements
-/// fail to convert, and no hint blames inference.
+/// The literal's marked element type fixes `T` to `@concepts$Int`, and the
+/// witness at the bare `T` has no conversion to it.
 type Raft = struct { logs Int; }
 Raft(logs Int) => init{ logs; }
 Unit ferry(boats @concepts$Array<T Type, 2>, witness T) => Unit();
-/// A witness fixes a bare `T` too, so neither a literal nor an array
-/// literal gets the hint.
+/// A literal at the marked occurrence fixes `T`, and the witness at the bare
+/// occurrence has no conversion to it.
 Unit tether(value T Type, witness T) => Unit();
-/// A `Type` argument that fixes a type other than the element type: the
-/// hint does not offer to pass the element type.
+/// A `Type` argument for another parameter leaves `T` to the literal, so
+/// `hull([1, 2], Int)` is accepted with `T` as `@concepts$Int`.
 Unit hull(boats @concepts$Array<T Type, 2>, U Type) => Unit();
-/// An array literal at a generic parameter that is no array gets no hint:
-/// wrapping its elements still gives no `Crock`.
+/// An array literal is no `Crock`, whatever its elements.
 Crock<T Type> /(left Crock<T Type>, right Crock<T Type>) => left;
 
 Unit calls() {

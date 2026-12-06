@@ -86,7 +86,7 @@ let coerce_to env ctx (v : T.Expr.t) dst =
   else
     match implicit_constructors env ~src:v.T.Expr.ty ~dst with
     | [ ((s, subst) as found) ] ->
-        request env s subst v.T.Expr.span;
+        ignore (request env s subst v.T.Expr.span);
         coerce_value v found
     | [] ->
         error env v.T.Expr.span

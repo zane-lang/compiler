@@ -90,10 +90,10 @@ let type_axis loc node =
    `^T Type[Int]` (generics.md §3.2): the introduction is the return of the
    first suffix, and each later suffix returns the type before it, as
    [type_expr] folds them. *)
-let introduced_verb_type ~loc name marker first rest =
+let introduced_verb_type ~loc name mode first rest =
   let intro =
     ret_type loc
-      (Nodes.Ret_type.Introduced { name; concept = concept loc Nodes.Concept.Type; marker })
+      (Nodes.Ret_type.Introduced { name; concept = concept loc Nodes.Concept.Type; mode })
   in
   List.fold_left
     (fun (type_ : Nodes.Type_expr.t) suffix ->

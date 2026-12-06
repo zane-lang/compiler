@@ -171,11 +171,8 @@ and names env w (e : T.Expr.t) =
     | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } -> names env w target
     | T.Expr.Case_read { target; _ } -> names env w target
     | T.Expr.Spawn inner | T.Expr.Comptime inner -> names env w inner
-    | T.Expr.Array_lit items ->
-        let element =
-          match e.T.Expr.ty with Ty.Concept (Ty.Array_lit (t, _)) -> t | _ -> Ty.Error
-        in
-        List.fold_left (fun acc i -> Names.union acc (stored env w element i)) Names.empty items
+    | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
+        List.fold_left (fun acc (_, t, entry) -> Names.union acc (stored env w t entry)) Names.empty (Entries.typed e)
     | T.Expr.Case { case; payload } ->
         stored env w (Option.value ~default:payload.T.Expr.ty (References.member_type env e.T.Expr.ty case))
           payload
@@ -201,7 +198,7 @@ and names env w (e : T.Expr.t) =
         passed env w (References.param_types env ~subject:true impl) (List.map (fun a -> T.Arg.Value a) args)
     | T.Expr.Flip { impl; value; _ }
     | T.Expr.Coerce { ctor = impl; value }
-    | T.Expr.Coerce_elements { ctor = impl; value } ->
+    | T.Expr.Coerce_elements { ctor = impl; value; _ } ->
         passed env w (References.param_types env impl) [ T.Arg.Value value ]
     | _ -> Names.empty)
     (* A match's arms, and a handler's `resolve`, were walked before the
@@ -309,7 +306,7 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Case { payload = inner; _ } | T.Expr.Field { target = inner; _ }
   | T.Expr.Map_read { target = inner; _ } | T.Expr.Spawn inner | T.Expr.Comptime inner ->
       expr env w inner
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value } ->
+  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value; _ } ->
       expr env w value;
       rest env w ctor [ T.Arg.Value value ]
   | T.Expr.Case_read { target; handler; _ } ->

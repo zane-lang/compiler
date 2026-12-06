@@ -109,10 +109,6 @@ let is_array_lit (e : T.Expr.t) = match e.T.Expr.node with T.Expr.Array_lit _ ->
    converted to a fixed element type. *)
 let stored_elements t = match t with Tty.Concept _ -> false | _ -> true
 
-(* Whether [t] is an array literal whose elements are literals, and so have
-   no storage. *)
-let literal_elements t = match t with Tty.Concept (Tty.Array_lit (e, _)) -> not (stored_elements e) | _ -> false
-
 (* A value of type [t] leaving the arenas an exit drains: an owner, or a
    value that owns a block, first takes its blocks out of those arenas. *)
 let escape st span t exit (value : Expr.t) =

@@ -404,9 +404,9 @@ and Type_expr : sig
     | Verb of Verb_type.t
 end = Type_expr
 
-and Marker : sig
-  type t = Bare | Roaming | Reference
-end = Marker
+and Mode : sig
+  type t = Plain | Roaming | Reference
+end = Mode
 
 and Param_type : sig
   type t = {
@@ -417,10 +417,10 @@ and Param_type : sig
   and node =
     | Concrete of Type_expr.t
     | Concept of Concept.t
-    (* [marker] is the passing mode written before the introduction: `^T Type`
+    (* [mode] is the passing mode written before the introduction: `^T Type`
        takes an owner when [name] is filled with a reference type, and `&T Type`
        takes a reference (memory.md §2.9). *)
-    | InferredType of { name : Name.t; concept : Concept.t; marker : Marker.t }
+    | InferredType of { name : Name.t; concept : Concept.t; mode : Mode.t }
 end = Param_type
 
 and Param : sig
@@ -541,7 +541,7 @@ and Ret_type : sig
     | Abort of { ok : Type_expr.t; abort : Type_expr.t }
     (* A function type's return slot that introduces its type parameter,
        `^T Type[Int]` (generics.md §3.2): written only there. *)
-    | Introduced of { name : Name.t; concept : Concept.t; marker : Marker.t }
+    | Introduced of { name : Name.t; concept : Concept.t; mode : Mode.t }
 end = Ret_type
 
 and Func_lambda : sig

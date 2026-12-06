@@ -47,7 +47,7 @@ let call_value env ~flow ctx span (fn : T.Expr.t) actuals handle =
           home = S.Package ctx.package;
           kind = S.Function;
           generics = [];
-          params = List.mapi (fun i t -> { S.name = string_of_int i; ty = t; binds = None; has_default = false }) params;
+          params = List.mapi (fun i t -> S.param (string_of_int i) t) params;
           ret = v.Ty.ret;
           abort = v.Ty.abort;
           is_mut = v.Ty.is_mut;

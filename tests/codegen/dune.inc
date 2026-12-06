@@ -1683,6 +1683,128 @@
   (diff golden/comptimeCalls.out comptimeCalls.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/conceptParams))
+ (targets conceptParams.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build conceptParams.exe --package fixtures/conceptParams)))
+
+(rule
+ (deps (source_tree fixtures/conceptParams))
+ (targets conceptParams.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build conceptParams.optimized.exe --optimize --package fixtures/conceptParams)))
+
+(rule
+ (deps (source_tree fixtures/conceptParams))
+ (targets conceptParams.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build conceptParams.tiered.exe --tiered --package fixtures/conceptParams)))
+
+(rule
+ (deps (source_tree fixtures/conceptParams))
+ (targets conceptParams.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up conceptParams.tier1 --package fixtures/conceptParams)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    conceptParams.checked.out.actual
+    (run ./conceptParams.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/conceptParams.out conceptParams.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    conceptParams.unchecked.out.actual
+    (run ./conceptParams.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/conceptParams.out conceptParams.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    conceptParams.optimized.checked.out.actual
+    (run ./conceptParams.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/conceptParams.out conceptParams.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    conceptParams.optimized.unchecked.out.actual
+    (run ./conceptParams.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/conceptParams.out conceptParams.optimized.unchecked.out.actual)))
+
+(rule
+ (deps conceptParams.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./conceptParams.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    conceptParams.tiered.checked.out.actual
+    (run ./conceptParams.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/conceptParams.out conceptParams.tiered.checked.out.actual)))
+
+(rule
+ (deps conceptParams.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./conceptParams.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    conceptParams.tiered.unchecked.out.actual
+    (run ./conceptParams.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/conceptParams.out conceptParams.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/constantCycle))
  (targets constantCycle.exe)
  (action

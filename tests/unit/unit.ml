@@ -53,8 +53,11 @@ let ty () =
     (Ty.unify ~open_:[ t ] [] (Ty.Param t) int = Some [ (t.Ty.id, Ty.Type int) ]);
   check "unify keeps a binding it already has"
     (Ty.unify ~open_:[ t ] [ (t.Ty.id, Ty.Type int) ] (Ty.Param t) float = None);
-  check "a bare literal drives no inference"
-    (Ty.unify ~open_:[ t ] [] (Ty.Param t) (Ty.Concept Ty.Integer_lit) = None);
+  check "a bare literal fixes a parameter to its concept type"
+    (Ty.unify ~open_:[ t ] [] (Ty.Param t) (Ty.Concept Ty.Integer_lit)
+    = Some [ (t.Ty.id, Ty.Type (Ty.Concept Ty.Integer_lit)) ]);
+  check "a wildcard fixes nothing"
+    (Ty.unify ~open_:[ t ] [] (Ty.wildcard [ t ] (Ty.Param t)) int = Some []);
   let fn is_mut = Ty.Verb { this_ = None; params = [ int ]; ret = int; abort = None; is_mut } in
   check "a `mut` function type holds a lambda that is not" (Ty.assignable ~dst:(fn true) ~src:(fn false));
   check "a plain function type does not hold a `mut` one" (not (Ty.assignable ~dst:(fn false) ~src:(fn true)))
@@ -70,8 +73,7 @@ let signature ?(kind = S.Function) ?(generics = []) name params ret =
     home = S.Package "app";
     kind;
     generics;
-    params =
-      List.map (fun (name, ty) -> { S.name; ty; binds = None; has_default = false }) params;
+    params = List.map (fun (name, ty) -> S.param name ty) params;
     ret;
     abort = None;
     is_mut = false;
@@ -105,6 +107,55 @@ let name_of = function
   | Overloads.Resolved o -> o.Overloads.sig_.S.name
   | Overloads.No_match -> "no match"
   | Overloads.Ambiguous _ -> "ambiguous"
+
+(* [Entries]: the one place that pairs a part with a literal's entries and
+   with its concept type's entry types. *)
+let entries () =
+  let module E = Tst.Entries in
+  let c x = Ty.Concept x in
+  let n2 = Ty.Known 2 in
+  let lit node ty = { T.Expr.node; ty; span } in
+  let num s = lit (T.Expr.Integer_lit s) (c Ty.Integer_lit) in
+  let inner = c (Ty.Array_lit (c Ty.Integer_lit, n2)) in
+  let map_ty = c (Ty.Map_lit (c Ty.Text_lit, inner)) in
+  check "an entry type by part"
+    (E.ty T.Part.Values map_ty = Some inner && E.ty T.Part.Keys map_ty = Some (c Ty.Text_lit)
+    && E.ty T.Part.Elements map_ty = None);
+  check "a path two steps deep replaces only the type it reaches"
+    (E.replace_ty [ T.Part.Values; T.Part.Elements ] int map_ty
+    = c (Ty.Map_lit (c Ty.Text_lit, c (Ty.Array_lit (int, n2)))));
+  check "a path that leaves the literal types changes nothing"
+    (E.replace_ty [ T.Part.Keys; T.Part.Elements ] int map_ty = map_ty);
+  check "a map literal has keys and values" (E.parts map_ty = [ T.Part.Keys; T.Part.Values ]);
+  let m = lit (T.Expr.Map_lit [ (num "1", num "2"); (num "3", num "4") ]) map_ty in
+  let text (e : T.Expr.t) = match e.T.Expr.node with T.Expr.Integer_lit s -> s | _ -> "?" in
+  let order = match E.fold_map (fun part e -> ([ (part, text e) ], e)) m with Some (seen, _) -> seen | None -> [] in
+  check "typed pairs each entry with its part's entry type"
+    (List.map (fun (part, t, e) -> (part, t, text e)) (E.typed m)
+    = [ (T.Part.Keys, c Ty.Text_lit, "1"); (T.Part.Values, inner, "2"); (T.Part.Keys, c Ty.Text_lit, "3");
+        (T.Part.Values, inner, "4") ]);
+  check "a map literal's entries in written order, each key before its value"
+    (order = [ (T.Part.Keys, "1"); (T.Part.Values, "2"); (T.Part.Keys, "3"); (T.Part.Values, "4") ]);
+  let doubled = E.map T.Part.Values (fun e -> num (text e ^ text e)) m in
+  check "map rewrites only the part it names"
+    (match doubled with
+    | Some { T.Expr.node = T.Expr.Map_lit [ (k1, v1); (k2, v2) ]; _ } ->
+        List.map text [ k1; v1; k2; v2 ] = [ "1"; "22"; "3"; "44" ]
+    | _ -> false);
+  check "map of a part the literal lacks" (E.map T.Part.Elements Fun.id m = None);
+  check "map_opt fails when an entry fails"
+    (E.map_opt (fun part e -> if part = T.Part.Values && text e = "4" then None else Some e) m = None)
+
+(* [Signature.marking]: a parameter marks the type parameters it is given,
+   and its pattern is a wildcard at every other type parameter. *)
+let markings () =
+  let t = param "T" and u = param "U" in
+  let ty = named ~args:[ Ty.Type (Ty.Param t); Ty.Type (Ty.Param u) ] "Pair" in
+  let p = S.marking ~marked:[ t ] "pair" ty in
+  check "a marked type parameter stays in the pattern"
+    (p.S.pattern = named ~args:[ Ty.Type (Ty.Param t); Ty.Type Ty.Error ] "Pair" && S.marks p);
+  check "a parameter that marks nothing marks no type parameter"
+    (not (S.marks (S.marking ~marked:[] "pair" ty)))
 
 let overloads () =
   let t = param "T" in
@@ -1423,6 +1474,8 @@ let () =
   Traversals.run check;
   signatures ();
   overloads ();
+  entries ();
+  markings ();
   string_constructors ();
   intrinsic_descriptions ();
   type_layout ();

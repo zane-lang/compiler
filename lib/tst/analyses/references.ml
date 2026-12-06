@@ -200,21 +200,12 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Invalid | T.Expr.Var _ | T.Expr.Foreign_global _ ->
       ()
   | T.Expr.Text_lit pieces -> List.iter (expr env w) (Traverse.interpolations pieces)
-  | T.Expr.Array_lit items ->
-      let element =
-        match e.T.Expr.ty with Ty.Concept (Ty.Array_lit (t, _)) -> t | _ -> Ty.Error
-      in
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
       List.iter
-        (fun i ->
-          expr env w i;
-          store env w element i)
-        items
-  | T.Expr.Map_lit entries ->
-      List.iter
-        (fun (k, v) ->
-          expr env w k;
-          expr env w v)
-        entries
+        (fun (_, t, entry) ->
+          expr env w entry;
+          store env w t entry)
+        (Entries.typed e)
   | T.Expr.Case { case; payload } ->
       expr env w payload;
       Option.iter (fun t -> store env w t payload) (member_type env e.T.Expr.ty case)
@@ -275,7 +266,8 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Flip { impl; value; handler } ->
       pass env w (param_types env impl) [ T.Arg.Value value ];
       opt_handler env w e.T.Expr.ty handler
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value } -> pass env w (param_types env ctor) [ T.Arg.Value value ]
+  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value; _ } ->
+      pass env w (param_types env ctor) [ T.Arg.Value value ]
   | T.Expr.Lambda l -> lambda env w e l
 
 (* Arguments, each checked against the parameter it binds. *)

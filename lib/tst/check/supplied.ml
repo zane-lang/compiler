@@ -23,7 +23,7 @@ let conversion_lambda env span ~name ~src ~dst ~missing =
     else
       match implicit_constructors env ~src ~dst with
       | [ ((s, subst) as found) ] ->
-          request env s subst span;
+          ignore (request env s subst span);
           coerce_value read found
       | [] ->
           error env span (missing ());
@@ -72,7 +72,7 @@ let pool_publish env span e p =
     else
       match implicit_constructors env ~src:unit ~dst:p with
       | [ ((s, subst) as found) ] ->
-          request env s subst span;
+          ignore (request env s subst span);
           coerce_value call found
       | [] ->
           error env span

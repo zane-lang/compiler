@@ -1,0 +1,98 @@
+package bad;
+
+/// A concept type fills a type parameter, and every marked occurrence of
+/// one parameter fixes the same type (generics.md §3.6, §5.2): an argument
+/// at a marked occurrence is never converted, so `1` beside a `Count`
+/// fixes `T` twice, while a bare `y T` converts it.
+T alike(x T Type, y T Type) => x;
+T most(x T Type, y T) => x;
+/// An explicit `T Type` argument fixes `T` as a marked occurrence does.
+Unit pick(T Type, x T Type) => Unit();
+
+/// A concept type is never storage (syntax.md §2.8): not inside a storage
+/// type in a parameter, and not as a result or an abort type.
+type Tin<T Type> = struct { item T; }
+Tin<T>(item T Type) => init{ item; }
+Unit shelve(tin Tin<@concepts$Int>) => Unit();
+@concepts$Int seven() => 7;
+
+/// An instance that stores a concept type in a local, or passes it on to
+/// one that does, is reported at the argument the type was read from, with
+/// the path to the local.
+Unit keep(x T Type) {
+	kept T = x;
+	return Unit();
+}
+Unit relay(x T Type) => keep(x);
+Unit listOf(T Type) {
+	items @primitives$List<T> = @primitives$List(T);
+	return Unit();
+}
+
+/// A map literal's keys and values are coercion sites, each with a single
+/// implicit constructor; two to one key type leave the key unconverted.
+type Cork = struct { size Int; }
+implicit Cork(size @concepts$String) => init{ size = Int(1); }
+implicit Cork(name @concepts$String) => init{ size = Int(2); }
+Unit corked(plugs @concepts$Map<Cork, Count>) => Unit();
+Unit keyed(plugs @concepts$Map<K Type, V Type>, key K Type) => Unit();
+
+/// A function value is storage, and so is what it returns and what its
+/// subject and parameters store, so a concept type is no function's result,
+/// and no element of a storage type in a function's subject or parameter
+/// either. An instance's result is reported at the argument that fixes
+/// the parameter the result names.
+Unit callback(f @concepts$Int[]) => Unit();
+Unit hook(f Unit[@primitives$List<@concepts$Int>]) => Unit();
+Unit methodHook(f Unit[this @primitives$List<@concepts$Int>]) => Unit();
+Unit listOfFunctions(T Type) {
+	makers @primitives$List<T[]> = @primitives$List(T[]);
+	return Unit();
+}
+T?U choose(y U Type, x T Type) => x;
+
+/// A result that holds two concept types is reported at the argument that
+/// supplied the concept type the message names. A parameter that stores
+/// `T`, as a function value that returns it does, is storage too, and so is
+/// a parameter of a function value an instance returns.
+type Duo<A Type, B Type> = struct { a A; b B; }
+Duo<A, B>(a A Type, b B Type) => init{ a; b; }
+Duo<T, U> pairing(y U Type, x T Type) => Duo(x, y);
+Unit consume(x T Type, make T[]) => Unit();
+Unit[@primitives$List<T>] sink(x T Type) => Unit(items @primitives$List<T>) => Unit();
+Unit[this @primitives$List<T>] methodSink(x T Type) => Unit(this @primitives$List<T>) => Unit();
+
+/// Only a marked occurrence fixes `T`, wherever the bare occurrences are
+/// written: `trailing` reads `T` off the literal `1`, so `Count(1)` would have
+/// to convert to `@concepts$Int`, and `thunked` never reads `T` off the
+/// function value.
+Unit trailing(y T, x T Type) => Unit();
+Unit thunked(make T[], x T Type) => Unit();
+
+/// A nested literal converts at every level, so an inner element with no
+/// implicit constructor to the inner element type leaves no candidate.
+Unit grid(rows @concepts$Array<@concepts$Array<Count, 2>, n @concepts$Int>) => Unit();
+
+Unit concepts() {
+	a Count(1);
+	b Count = alike(a, 1);
+	c Count = alike(a, Count(1));
+	d Count = most(a, 1);
+	keep(1);
+	relay("text");
+	listOf(@concepts$Int);
+	corked({ "a", 1; });
+	keyed({ "a", 1; }, String("a"));
+	grid([[1, 2], [3, 4]]);
+	grid([[1.5, 2.5]]);
+	listOfFunctions(@concepts$Int);
+	choose("text", 1);
+	pairing("text", 1);
+	consume(1, @concepts$Int() => 1);
+	sink(1);
+	methodSink(1);
+	pick(Int, 1);
+	trailing(Count(1), 1);
+	thunked(Count() => Count(1), "text");
+	return Unit();
+}

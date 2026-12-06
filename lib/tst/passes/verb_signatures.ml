@@ -23,6 +23,15 @@ type introductions = {
   (* The explicit introductions, by the value parameter that introduces
      each. *)
   mutable explicit : (string * Ty.param) list;
+  (* The type parameters each value parameter marks, by the parameter's
+     identifier (`this` for a subject): the type parameters its own type
+     introduces, as `x T Type`, `Array<T Type, n>` or `this S Type` does.
+     Every other type parameter its type writes is a bare occurrence
+     (generics.md §5.2). *)
+  mutable marks : (string * Ty.param list) list;
+  (* The introductions met since [marking] last started, which the scan
+     records here as it meets each one. *)
+  mutable met : Ty.param list;
   (* Every identifier the verb writes where a number goes, as in the `n` of
      `Array<T, n>`, in its signature or its body. *)
   numbers : string list;
@@ -34,12 +43,13 @@ type introductions = {
 let introduce env intro ~at span name kind =
   match List.assoc_opt name intro.found with
   | Some p ->
-      (* A later marker such as the second `T Type` names the first marker's
-         parameter. *)
+      (* A later introduction, such as the second `T Type`, names the
+         parameter the first introduction made. *)
       Uses.param env.uses ~declaration:false at p;
       if p.Ty.kind <> kind then
         error env span
           (Printf.sprintf "%s is introduced as both a type and a number" (quote name));
+      intro.met <- p :: intro.met;
       p
   | None ->
       Env.report_shadowing env intro.file ~what:"a type or number parameter"
@@ -47,7 +57,16 @@ let introduce env intro ~at span name kind =
       let p = Env.fresh_param env ~name ~kind in
       Uses.param env.uses ~declaration:true at p;
       intro.found <- intro.found @ [ (name, p) ];
+      intro.met <- p :: intro.met;
       p
+
+(* Runs [scan], the scan of the value parameter [name], and records each
+   type parameter [scan] introduces as a type parameter [name] marks. *)
+let marking intro name scan =
+  intro.met <- [];
+  scan ();
+  intro.marks <- (name, intro.met) :: intro.marks;
+  intro.met <- []
 
 (* The identifiers a type writes where a number goes. *)
 let rec number_refs (te : N.Type_expr.t) =
@@ -80,55 +99,22 @@ and ret_number_refs (r : N.Ret_type.t) =
   | N.Ret_type.Abort { ok; abort } -> number_refs ok @ number_refs abort
   | N.Ret_type.Introduced _ -> []
 
-let rec scan_type env intro (te : N.Type_expr.t) =
-  match te.N.Type_expr.node with
-  | N.Type_expr.Reference inner | N.Type_expr.Roaming inner -> scan_type env intro inner
-  | N.Type_expr.Verb v -> (
-      match v.N.Verb_type.node with
-      | N.Verb_type.Func { params; ret_type } ->
-          List.iter (scan_param_type env intro) params;
-          scan_ret env intro ret_type
-      | N.Verb_type.Meth { this_type; params; ret_type; _ } ->
-          scan_type env intro this_type;
-          List.iter (scan_param_type env intro) params;
-          scan_ret env intro ret_type)
-  | N.Type_expr.Path { generics; _ } ->
-      List.iter
-        (fun (g : N.Generic_arg.t) ->
-          match g.N.Generic_arg.node with
-          | N.Generic_arg.Type t -> scan_type env intro t
-          | N.Generic_arg.Inferred p -> (
-              let name = p.N.Param.name.N.Name.text in
-              match p.N.Param.type_.N.Param_type.node with
-              | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } ->
-                  ignore (introduce env intro ~at:p.N.Param.name.N.Name.span g.N.Generic_arg.span name Ty.Type_kind)
-              | N.Param_type.Concrete t when Type_decls.is_integer_concept_type t ->
-                  ignore (introduce env intro ~at:p.N.Param.name.N.Name.span g.N.Generic_arg.span name Ty.Number_kind)
-              | _ ->
-                  error env g.N.Generic_arg.span
-                    (Printf.sprintf
-                       "%s introduces a parameter, which takes `Type` or \
-                        `@concepts$Int` (generics.md §3.3)"
-                       (quote name)))
-          | N.Generic_arg.Moded t -> scan_param_type env intro t
-          | _ -> ())
-        generics
+(* Pass 4's work at each introduction the scan meets: the parameter it
+   introduces or names, and an error for an introduction of the wrong
+   concept. *)
+let visitor env intro : Introductions.visitor =
+  {
+    introduce = (fun ~at span name kind -> ignore (introduce env intro ~at span name kind));
+    wrong_concept =
+      (fun span name ->
+        error env span
+          (Printf.sprintf "%s introduces a parameter, which takes `Type` or `@concepts$Int` (generics.md §3.3)"
+             (quote name)));
+  }
 
-and scan_ret env intro (r : N.Ret_type.t) =
-  match r.N.Ret_type.node with
-  | N.Ret_type.Safe t -> scan_type env intro t
-  | N.Ret_type.Abort { ok; abort } ->
-      scan_type env intro ok;
-      scan_type env intro abort
-  | N.Ret_type.Introduced { name; _ } ->
-      ignore (introduce env intro ~at:name.N.Name.span r.N.Ret_type.span name.N.Name.text Ty.Type_kind)
-
-and scan_param_type env intro (pt : N.Param_type.t) =
-  match pt.N.Param_type.node with
-  | N.Param_type.Concrete t -> scan_type env intro t
-  | N.Param_type.Concept _ -> ()
-  | N.Param_type.InferredType { name; _ } ->
-      ignore (introduce env intro ~at:name.N.Name.span pt.N.Param_type.span name.N.Name.text Ty.Type_kind)
+let scan_type env intro = Introductions.type_ (visitor env intro)
+let scan_ret env intro = Introductions.ret (visitor env intro)
+let scan_param_type env intro = Introductions.param_type (visitor env intro)
 
 (* A `T Type` value parameter always introduces a type parameter. An
    `@concepts$Int` value parameter is a compile-time integer either way,
@@ -145,10 +131,10 @@ let scan_param env intro (p : N.Param.t) =
     intro.explicit <- intro.explicit @ [ (name, param) ]
   in
   match p.N.Param.type_.N.Param_type.node with
-  | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> explicit Ty.Type_kind
+  | _ when Introductions.is_type_value p -> explicit Ty.Type_kind
   | N.Param_type.Concrete t when Type_decls.is_integer_concept_type t && List.mem name intro.numbers ->
       explicit Ty.Number_kind
-  | _ -> scan_param_type env intro p.N.Param.type_
+  | _ -> marking intro name (fun () -> scan_param_type env intro p.N.Param.type_)
 
 (* ---------------------------------------------------------------------- *)
 (* Building a signature                                                   *)
@@ -159,6 +145,11 @@ let signature_scope (d : decl) intro =
     ~params:(List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.found)
     d.file
 
+(* A value parameter of type [ty], which marks the type parameters its own
+   type introduced (generics.md §5.2). *)
+let value_param intro ~name ?has_default ty =
+  S.marking ?has_default ~marked:(Option.value ~default:[] (List.assoc_opt name intro.marks)) name ty
+
 let param env sc intro (p : N.Param.t) : S.param =
   let name = p.N.Param.name.N.Name.text in
   match List.assoc_opt name intro.explicit with
@@ -168,8 +159,8 @@ let param env sc intro (p : N.Param.t) : S.param =
         | Ty.Type_kind -> Ty.Concept Ty.Type_value
         | Ty.Number_kind -> Ty.Concept Ty.Integer_lit
       in
-      { S.name; ty; binds = Some binds; has_default = false }
-  | None -> { S.name; ty = Type_decls.param_type env sc p.N.Param.type_; binds = None; has_default = false }
+      S.param ~binds name ty
+  | None -> value_param intro ~name (Type_decls.param_type env sc p.N.Param.type_)
 
 let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
 
@@ -418,7 +409,7 @@ let promote env tables =
   env.diagnostics := saved
 
 let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
-  let intro = { found = []; explicit = []; numbers = numbers_of tables d v; file = d.file } in
+  let intro = { found = []; explicit = []; marks = []; met = []; numbers = numbers_of tables d v; file = d.file } in
   let make ?(is_mut = false) ?(abort = None) ~kind ~name params ret_ty =
     Some
       {
@@ -445,20 +436,21 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       (* `this S Type` introduces `S` as the subject's whole type
          (generics.md §3.7): a bare identifier, introduced before every other
          parameter. *)
-      (if this_introduces then
-         match this_type.N.Type_expr.node with
-         | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident n; _ }; generics = [] } ->
-             ignore (introduce env intro ~at:n.N.Name.span this_type.N.Type_expr.span n.N.Name.text Ty.Type_kind)
-         | _ ->
-             error env this_type.N.Type_expr.span
-               "a subject that introduces a type parameter is written `this S Type`, with the \
-                parameter's bare name (generics.md §3.7)");
-      scan_type env intro this_type;
+      marking intro "this" (fun () ->
+          (if this_introduces then
+             match this_type.N.Type_expr.node with
+             | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident n; _ }; generics = [] } ->
+                 ignore (introduce env intro ~at:n.N.Name.span this_type.N.Type_expr.span n.N.Name.text Ty.Type_kind)
+             | _ ->
+                 error env this_type.N.Type_expr.span
+                   "a subject that introduces a type parameter is written `this S Type`, with the \
+                    parameter's bare name (generics.md §3.7)");
+          scan_type env intro this_type);
       List.iter (scan_param env intro) params;
       scan_ret env intro ret_type;
       check_params_unique env intro params;
       let sc = signature_scope d intro in
-      let this_ = { S.name = "this"; ty = Type_decls.resolve env sc this_type; binds = None; has_default = false } in
+      let this_ = value_param intro ~name:"this" (Type_decls.resolve env sc this_type) in
       let r, abort = ret env sc ret_type in
       make ~is_mut ~abort ~kind:S.Method ~name:name.N.Name.text
         (this_ :: List.map (param env sc intro) params)
@@ -498,7 +490,11 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
           List.iter (scan_param env intro) ps;
           check_params_unique env intro ps
       | N.Constructor_params.Fields fs ->
-          List.iter (fun (f : N.Constructor_field.t) -> scan_param_type env intro f.N.Constructor_field.type_) fs);
+          List.iter
+            (fun (f : N.Constructor_field.t) ->
+              marking intro f.N.Constructor_field.name.N.Name.text (fun () ->
+                  scan_param_type env intro f.N.Constructor_field.type_))
+            fs);
       let sc = signature_scope d intro in
       let built = Type_decls.resolve env sc type_ in
       let member = Option.map (fun (m : N.Name.t) -> m.N.Name.text) member in
@@ -508,12 +504,9 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         | N.Constructor_params.Fields fs ->
             List.map
               (fun (f : N.Constructor_field.t) ->
-                {
-                  S.name = f.N.Constructor_field.name.N.Name.text;
-                  ty = Type_decls.param_type env sc f.N.Constructor_field.type_;
-                  binds = None;
-                  has_default = Option.is_some f.N.Constructor_field.default;
-                })
+                value_param intro ~name:f.N.Constructor_field.name.N.Name.text
+                  ~has_default:(Option.is_some f.N.Constructor_field.default)
+                  (Type_decls.param_type env sc f.N.Constructor_field.type_))
               fs
       in
       match built with
@@ -529,11 +522,11 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
                (quote (Ty.to_string other)));
           None)
   | N.Verb_decl.Subscript { this_type; params; _ } ->
-      scan_type env intro this_type;
+      marking intro "this" (fun () -> scan_type env intro this_type);
       List.iter (scan_param env intro) params;
       check_params_unique env intro params;
       let sc = signature_scope d intro in
-      let this_ = { S.name = "this"; ty = Type_decls.resolve env sc this_type; binds = None; has_default = false } in
+      let this_ = value_param intro ~name:"this" (Type_decls.resolve env sc this_type) in
       (* A subscript's result is "inferred from the projected place"
          (functions.md §2.9), which pass 5 types; [Subscripts] fills the result
          in. *)
@@ -714,6 +707,40 @@ let check_modes env (d : decl) (s : S.t) =
         s.abort;
       Type_decls.check_function_types env d.span s.ret
 
+(* A concept type is never storage (syntax.md §2.8). A parameter's own
+   type may be one, and so may an entry type of a concept type it has, as
+   the element of `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
+   is; a concept type anywhere else in a parameter's type, such as in what
+   a function-typed parameter returns or in a storage type its own
+   parameter has, is an element of a storage type
+   (Type_decls.param_concepts). A result and an abort type are storage
+   themselves. A
+   type parameter that a concept type fills is checked where an instance
+   is made (Instances.check_result). *)
+let check_concepts env (d : decl) (s : S.t) =
+  List.iter
+    (fun (p : S.param) ->
+      match Type_decls.param_concepts p.S.ty with
+      | (t, c) :: _ ->
+          error env d.span
+            (Printf.sprintf
+               "the parameter %s holds %s inside %s, a storage type, and a concept type is never \
+                storage"
+               (quote p.S.name) (quote (Ty.to_string c)) (quote (Ty.to_string t)))
+      | [] -> ())
+    s.params;
+  let stored what t =
+    if Type_decls.mentions_concept t then
+      error env d.span
+        (Printf.sprintf "%s, which is never storage, so it cannot be %s of %s"
+           (Type_decls.describe_concept t) what (quote s.name))
+  in
+  match s.kind with
+  | S.Subscript -> ()
+  | _ ->
+      stored "a result" s.ret;
+      Option.iter (stored "an abort type") s.abort
+
 (* Every member of the enum has exactly one entry. *)
 let check_enum_entries env (d : decl) (tid : Ty.type_id) members entries =
   let seen = Hashtbl.create 8 in
@@ -856,7 +883,8 @@ let run env (tables : verbs) =
       | _ -> ());
       check_implicit env d s;
       check_constructor_target env d s;
-      check_modes env d s)
+      check_modes env d s;
+      check_concepts env d s)
     built;
   (* `main` takes no parameters, may return any type, and declares no abort
      type or `@primitives$String`, which the program reports when `main`

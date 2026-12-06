@@ -50,14 +50,18 @@ File "fixtures/typing/reject/bad/binders.zn", line 67, characters 9-13:
 67 |         near Int(2);
    |         ^^^^
 Error: `near` is already declared at fixtures/typing/reject/bad/binders.zn:64, and a local may not reuse an identifier in scope (lexical.md §4.5) (in `shaded`, which nothing instantiates)
-File "fixtures/typing/reject/bad/blocks.zn", line 13, characters 5-14:
-13 |     Jar(body);
-   |     ^^^^^^^^^
-Error: this call builds `bad$Jar<@concepts$Block<@primitives$Unit>>`, which holds `@concepts$Block<@primitives$Unit>`; a concept type is never storage
-File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 5-15:
-14 |     wrap(body);
-   |     ^^^^^^^^^^
-Error: this call builds `bad$Jar<@concepts$Block<@primitives$Unit>>`, which holds `@concepts$Block<@primitives$Unit>`; a concept type is never storage
+File "fixtures/typing/reject/bad/blocks.zn", line 14, characters 9-13:
+14 |     Jar(body);
+   |         ^^^^
+Error: the result of `Jar` is `bad$Jar<@concepts$Block<@primitives$Unit>>`, which holds the concept type `@concepts$Block<@primitives$Unit>`, and a concept type is never storage (in `Jar` with T = @concepts$Block<@primitives$Unit>)
+File "fixtures/typing/reject/bad/blocks.zn", line 15, characters 10-14:
+15 |     wrap(body);
+   |          ^^^^
+Error: the result of `wrap` is `bad$Jar<@concepts$Block<@primitives$Unit>>`, which holds the concept type `@concepts$Block<@primitives$Unit>`, and a concept type is never storage (in `wrap` with T = @concepts$Block<@primitives$Unit>)
+File "fixtures/typing/reject/bad/blocks.zn", line 17, characters 10-11:
+17 |     wrap({
+   |          ^
+Error: the result of `wrap` is `bad$Jar<@concepts$Block>`, which holds the concept type `@concepts$Block`, and a concept type is never storage (in `wrap` with T = @concepts$Block)
 File "fixtures/typing/reject/bad/bodies.zn", line 8, characters 23-37:
 8 | Account(owner Int) => init{ owner; }
   |                       ^^^^^^^^^^^^^^
@@ -194,168 +198,160 @@ File "fixtures/typing/reject/bad/borrows.zn", line 234, characters 43-48:
 234 |     m Int = weighBale(other[Int(1)], Bale(other));
     |                                           ^^^^^
 Error: this writes `other`, which overlaps `other[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
-File "fixtures/typing/reject/bad/calls.zn", line 40, characters 43-48:
-40 | Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
+File "fixtures/typing/reject/bad/calls.zn", line 42, characters 43-48:
+42 | Larder.doubled() => init{ shelf = Int(1); shelf = Int(2); }
    |                                           ^^^^^
 Error: the field `shelf` is given twice
-File "fixtures/typing/reject/bad/calls.zn", line 41, characters 44-47:
-41 | Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
+File "fixtures/typing/reject/bad/calls.zn", line 43, characters 44-47:
+43 | Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
    |                                            ^^^
 Error: `bad$Larder` has no field `bin`
-File "fixtures/typing/reject/bad/calls.zn", line 41, characters 58-61:
-41 | Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
+File "fixtures/typing/reject/bad/calls.zn", line 43, characters 58-61:
+43 | Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
    |                                                          ^^^
 Error: `bad$Larder` has no field `bin`
-File "fixtures/typing/reject/bad/calls.zn", line 41, characters 58-61:
-41 | Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
+File "fixtures/typing/reject/bad/calls.zn", line 43, characters 58-61:
+43 | Larder.misnamed() => init{ shelf = Int(1); bin = Int(1); bin = Int(2); }
    |                                                          ^^^
 Error: the field `bin` is given twice
-File "fixtures/typing/reject/bad/calls.zn", line 54, characters 1-71:
-54 | implicit Dinghy(paddles @concepts$Int) => init{ oars = Int(paddles); }
+File "fixtures/typing/reject/bad/calls.zn", line 57, characters 1-71:
+57 | implicit Dinghy(paddles @concepts$Int) => init{ oars = Int(paddles); }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: this constructor takes the same parameter types as the one at fixtures/typing/reject/bad/calls.zn:53, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
-File "fixtures/typing/reject/bad/calls.zn", line 75, characters 13-35:
-75 |     a Int = paired(Int(1), Int(2));
+Error: this constructor takes the same parameter types as the one at fixtures/typing/reject/bad/calls.zn:56, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
+File "fixtures/typing/reject/bad/calls.zn", line 79, characters 13-35:
+79 |     a Int = paired(Int(1), Int(2));
    |             ^^^^^^^^^^^^^^^^^^^^^^
 Error: no `paired` accepts (@primitives$I64, @primitives$I64); the candidates are `@primitives$I64 paired(@primitives$I64, @primitives$F64)`; `@primitives$I64 paired(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 76, characters 13-25:
-76 |     b Int = paired(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 80, characters 13-25:
+80 |     b Int = paired(1, 2);
    |             ^^^^^^^^^^^^
 Error: no `paired` accepts (@concepts$Int, @concepts$Int); the candidates are `@primitives$I64 paired(@primitives$I64, @primitives$F64)`; `@primitives$I64 paired(@primitives$F64, @primitives$I64)`
-File "fixtures/typing/reject/bad/calls.zn", line 77, characters 13-26:
-77 |     k Int = tallied(1, 2);
+File "fixtures/typing/reject/bad/calls.zn", line 81, characters 13-26:
+81 |     k Int = tallied(1, 2);
    |             ^^^^^^^^^^^^^
 Error: the call to `tallied` is ambiguous: `@primitives$I64 tallied(bad$Score, bad$Count)`; `@primitives$I64 tallied(bad$Count, bad$Score)` both accept (@concepts$Int, @concepts$Int)
-File "fixtures/typing/reject/bad/calls.zn", line 78, characters 13-20:
-78 |     c Int = echo(4);
-   |             ^^^^^^^
-Error: no `echo` accepts (@concepts$Int); the candidate is `T echo(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 79, characters 13-23:
-79 |     l Int = echo(4, 5);
+File "fixtures/typing/reject/bad/calls.zn", line 82, characters 18-19:
+82 |     c Int = echo(4);
+   |                  ^
+Error: the result of `echo` is the concept type `@concepts$Int`, which is never storage (in `echo` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/calls.zn", line 83, characters 13-23:
+83 |     l Int = echo(4, 5);
    |             ^^^^^^^^^^
 Error: no `echo` accepts (@concepts$Int, @concepts$Int); the candidate is `T echo(T)`
-File "fixtures/typing/reject/bad/calls.zn", line 80, characters 21-33:
-80 |     arrayEcho Int = echo([1, 2]);
-   |                     ^^^^^^^^^^^^
-Error: no `echo` accepts (@concepts$Array<@concepts$Int, 2>); the candidate is `T echo(T)`; an array literal of bare literals fixes no element type, so it cannot drive inference: wrap each element in the type it is meant to be, as `[Int(1), Int(2)]`
-File "fixtures/typing/reject/bad/calls.zn", line 81, characters 13-31:
-81 |     d Int = parse(String("1"));
+File "fixtures/typing/reject/bad/calls.zn", line 84, characters 26-32:
+84 |     arrayEcho Int = echo([1, 2]);
+   |                          ^^^^^^
+Error: the result of `echo` is the concept type `@concepts$Array<@concepts$Int, 2>`, which is never storage (in `echo` with T = @concepts$Array<@concepts$Int, 2>)
+File "fixtures/typing/reject/bad/calls.zn", line 85, characters 13-31:
+85 |     d Int = parse(String("1"));
    |             ^^^^^^^^^^^^^^^^^^
 Error: `parse` can abort with `@primitives$String`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 82, characters 25-34:
-82 |     e Int = one(Int(1)) ?? Int(0);
+File "fixtures/typing/reject/bad/calls.zn", line 86, characters 25-34:
+86 |     e Int = one(Int(1)) ?? Int(0);
    |                         ^^^^^^^^^
 Error: `one` cannot abort, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 84, characters 5-13:
-84 |     n:bump();
+File "fixtures/typing/reject/bad/calls.zn", line 88, characters 5-13:
+88 |     n:bump();
    |     ^^^^^^^^
 Error: `bump` is a `mut` method, so it is called with `!`
-File "fixtures/typing/reject/bad/calls.zn", line 85, characters 13-21:
-85 |     f Int = n!peek();
+File "fixtures/typing/reject/bad/calls.zn", line 89, characters 13-21:
+89 |     f Int = n!peek();
    |             ^^^^^^^^
 Error: `peek` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 86, characters 13-24:
-86 |     g Int = n:missing();
+File "fixtures/typing/reject/bad/calls.zn", line 90, characters 13-24:
+90 |     g Int = n:missing();
    |             ^^^^^^^^^^^
 Error: no method named `missing` is declared in `@primitives`, the home of `@primitives$I64`, or in this package
-File "fixtures/typing/reject/bad/calls.zn", line 87, characters 11-32:
-87 |     spawn repeat({ n!bump(); });
+File "fixtures/typing/reject/bad/calls.zn", line 91, characters 11-32:
+91 |     spawn repeat({ n!bump(); });
    |           ^^^^^^^^^^^^^^^^^^^^^
 Error: `repeat` takes a block, and a verb that takes a block cannot be spawned
-File "fixtures/typing/reject/bad/calls.zn", line 89, characters 13-23:
-89 |     h Int = choice.yes;
+File "fixtures/typing/reject/bad/calls.zn", line 93, characters 13-23:
+93 |     h Int = choice.yes;
    |             ^^^^^^^^^^
 Error: reading the case `yes` of `Pick` fails when another case is live, so it takes a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 91, characters 34-42:
-91 |     crockByPosition Crock<Int> = Crock(4);
-   |                                  ^^^^^^^^
-Error: no `Crock` accepts (@concepts$Int); the candidate is `Crock(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 92, characters 31-48:
-92 |     crockByField Crock<Int> = Crock{ lid = 4; }
-   |                               ^^^^^^^^^^^^^^^^^
-Error: no `Crock` accepts {lid = @concepts$Int}; the candidate is `Crock{lid T}`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 93, characters 21-35:
-93 |     larder Larder = Larder(Int(1));
+File "fixtures/typing/reject/bad/calls.zn", line 95, characters 40-41:
+95 |     crockByPosition Crock<Int> = Crock(4);
+   |                                        ^
+Error: the result of `Crock` is `bad$Crock<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `Crock` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/calls.zn", line 96, characters 44-45:
+96 |     crockByField Crock<Int> = Crock{ lid = 4; }
+   |                                            ^
+Error: the result of `Crock` is `bad$Crock<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `Crock` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/calls.zn", line 97, characters 21-35:
+97 |     larder Larder = Larder(Int(1));
    |                     ^^^^^^^^^^^^^^
 Error: `Larder` has no positional constructor
-File "fixtures/typing/reject/bad/calls.zn", line 94, characters 26-48:
-94 |     countByField Count = Count{ raw = Int(3); }
+File "fixtures/typing/reject/bad/calls.zn", line 98, characters 26-48:
+98 |     countByField Count = Count{ raw = Int(3); }
    |                          ^^^^^^^^^^^^^^^^^^^^^^
 Error: `Count` has no field constructor
-File "fixtures/typing/reject/bad/calls.zn", line 95, characters 26-40:
-95 |     valise Valise<Int> = Valise.full(4);
-   |                          ^^^^^^^^^^^^^^
-Error: no `Valise.full` accepts (@concepts$Int); the candidate is `bad$Valise<T> Valise.full(T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 96, characters 19-28:
-96 |     shelved Int = larder[4];
-   |                   ^^^^^^^^^
-Error: no subscript accepts (bad$Larder, @concepts$Int); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Belfry)[@primitives$I64]`; `(this bad$Cupboard)[@primitives$I64]`; ...; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 97, characters 19-29:
-97 |     stocked Int = larder * 4;
-   |                   ^^^^^^^^^^
-Error: no operator `*` accepts (bad$Larder, @concepts$Int); the candidate is `T *(bad$Larder, T)`; a bare literal fixes no type, so it cannot drive inference: wrap it in the type it is meant to be, as `Int(4)`
-File "fixtures/typing/reject/bad/calls.zn", line 98, characters 47-52:
-98 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
-   |                                               ^^^^^
+File "fixtures/typing/reject/bad/calls.zn", line 99, characters 38-39:
+99 |     valise Valise<Int> = Valise.full(4);
+   |                                      ^
+Error: the result of `Valise.full` is `bad$Valise<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `Valise.full` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/calls.zn", line 100, characters 19-28:
+100 |     shelved Int = larder[4];
+    |                   ^^^^^^^^^
+Error: `shelved` is declared `@primitives$I64`, and its value is `@concepts$Int`; a declaration is not a coercion site, so a conversion is written out
+File "fixtures/typing/reject/bad/calls.zn", line 101, characters 28-29:
+101 |     stocked Int = larder * 4;
+    |                            ^
+Error: the result of `*` is the concept type `@concepts$Int`, which is never storage (in `*` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/calls.zn", line 102, characters 47-52:
+102 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
+    |                                               ^^^^^
 Error: the field `shelf` is given twice
-File "fixtures/typing/reject/bad/calls.zn", line 99, characters 5-22:
-99 |     convoy([1, 2], 3);
-   |     ^^^^^^^^^^^^^^^^^
-Error: no `convoy` accepts (@concepts$Array<@concepts$Int, 2>, @concepts$Int); the candidate is `@primitives$Unit convoy(@concepts$Array<T, n>, @primitives$Bool)`; an array literal of bare literals fixes no element type, so it cannot drive inference: wrap each element in the type it is meant to be, as `[Int(1), Int(2)]`
-File "fixtures/typing/reject/bad/calls.zn", line 101, characters 5-21:
-101 |     flotilla([1, 2]);
+File "fixtures/typing/reject/bad/calls.zn", line 103, characters 5-22:
+103 |     convoy([1, 2], 3);
+    |     ^^^^^^^^^^^^^^^^^
+Error: no `convoy` accepts (@concepts$Array<@concepts$Int, 2>, @concepts$Int); the candidate is `@primitives$Unit convoy(@concepts$Array<T, n>, @primitives$Bool)`
+File "fixtures/typing/reject/bad/calls.zn", line 105, characters 5-21:
+105 |     flotilla([1, 2]);
     |     ^^^^^^^^^^^^^^^^
 Error: no `flotilla` accepts (@concepts$Array<@concepts$Int, 2>); the candidate is `@primitives$Unit flotilla(@concepts$Array<bad$Skiff, 3>)`
-File "fixtures/typing/reject/bad/calls.zn", line 102, characters 5-30:
-102 |     flotilla([1.5, 2.5, 3.5]);
+File "fixtures/typing/reject/bad/calls.zn", line 106, characters 5-30:
+106 |     flotilla([1.5, 2.5, 3.5]);
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `flotilla` accepts (@concepts$Array<@concepts$Float, 3>); the candidate is `@primitives$Unit flotilla(@concepts$Array<bad$Skiff, 3>)`
-File "fixtures/typing/reject/bad/calls.zn", line 103, characters 5-18:
-103 |     barge([1, 2]);
-    |     ^^^^^^^^^^^^^
-Error: no `barge` accepts (@concepts$Array<@concepts$Int, 2>); the candidates are `@primitives$Unit barge(@concepts$Array<T, n>, T Type)`; `@primitives$Unit barge(@concepts$Array<T, n>)`; an array literal of bare literals fixes no element type, so it cannot drive inference: wrap each element in the type it is meant to be, as `[Int(1), Int(2)]`, or pass the element type, as `Array([1, 2], Int)`
-File "fixtures/typing/reject/bad/calls.zn", line 104, characters 11-17:
-104 |     canoe([1, 2]);
+File "fixtures/typing/reject/bad/calls.zn", line 108, characters 11-17:
+108 |     canoe([1, 2]);
     |           ^^^^^^
 Error: more than one implicit constructor converts each element `@concepts$Int` to `bad$Dinghy`: `implicit Dinghy(@concepts$Int)`, `implicit Dinghy(@concepts$Int)`
-File "fixtures/typing/reject/bad/calls.zn", line 106, characters 5-32:
-106 |     ferry([1, 2], Raft(Int(1)));
+File "fixtures/typing/reject/bad/calls.zn", line 110, characters 5-32:
+110 |     ferry([1, 2], Raft(Int(1)));
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `ferry` accepts (@concepts$Array<@concepts$Int, 2>, bad$Raft); the candidate is `@primitives$Unit ferry(@concepts$Array<T, 2>, T)`
-File "fixtures/typing/reject/bad/calls.zn", line 107, characters 5-33:
-107 |     tether([1, 2], Raft(Int(1)));
+File "fixtures/typing/reject/bad/calls.zn", line 111, characters 5-33:
+111 |     tether([1, 2], Raft(Int(1)));
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `tether` accepts (@concepts$Array<@concepts$Int, 2>, bad$Raft); the candidate is `@primitives$Unit tether(T, T)`
-File "fixtures/typing/reject/bad/calls.zn", line 108, characters 5-28:
-108 |     tether(4, Raft(Int(1)));
+File "fixtures/typing/reject/bad/calls.zn", line 112, characters 5-28:
+112 |     tether(4, Raft(Int(1)));
     |     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `tether` accepts (@concepts$Int, bad$Raft); the candidate is `@primitives$Unit tether(T, T)`
-File "fixtures/typing/reject/bad/calls.zn", line 109, characters 5-22:
-109 |     hull([1, 2], Int);
-    |     ^^^^^^^^^^^^^^^^^
-Error: no `hull` accepts (@concepts$Array<@concepts$Int, 2>, Type); the candidate is `@primitives$Unit hull(@concepts$Array<T, 2>, U Type)`; an array literal of bare literals fixes no element type, so it cannot drive inference: wrap each element in the type it is meant to be, as `[Int(1), Int(2)]`
-File "fixtures/typing/reject/bad/calls.zn", line 111, characters 24-41:
-111 |     split Crock<Int> = crockLid / [1, 2];
+File "fixtures/typing/reject/bad/calls.zn", line 115, characters 24-41:
+115 |     split Crock<Int> = crockLid / [1, 2];
     |                        ^^^^^^^^^^^^^^^^^
 Error: no operator `/` accepts (bad$Crock<@primitives$I64>, @concepts$Array<@concepts$Int, 2>); the candidate is `bad$Crock<T> /(bad$Crock<T>, bad$Crock<T>)`
-File "fixtures/typing/reject/bad/calls.zn", line 112, characters 23-35:
-112 |     i Int = count.raw ?? count.raw;
+File "fixtures/typing/reject/bad/calls.zn", line 116, characters 23-35:
+116 |     i Int = count.raw ?? count.raw;
     |                       ^^^^^^^^^^^^
 Error: reading `raw` cannot fail, so it takes no handler
-File "fixtures/typing/reject/bad/calls.zn", line 114, characters 25-42:
-114 |     m @primitives$I64 = digits:parseI64();
+File "fixtures/typing/reject/bad/calls.zn", line 118, characters 25-42:
+118 |     m @primitives$I64 = digits:parseI64();
     |                         ^^^^^^^^^^^^^^^^^
 Error: `parseI64` can abort with `@primitives$Unit`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 115, characters 49-77:
-115 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
+File "fixtures/typing/reject/bad/calls.zn", line 119, characters 49-77:
+119 |     args @primitives$List<@primitives$String> = @program$runtime!arguments();
     |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `arguments` is not a `mut` method, so it is called with `:`
-File "fixtures/typing/reject/bad/calls.zn", line 116, characters 32-39:
-116 |     j Int = parse(String("2")) ? err {
+File "fixtures/typing/reject/bad/calls.zn", line 120, characters 32-39:
+120 |     j Int = parse(String("2")) ? err {
     |                                ^^^^^^^
 Error: every path through a handler ends in `resolve`, `return` or `abort`; this one can fall through (error-handling.md §3.2)
-File "fixtures/typing/reject/bad/calls.zn", line 119, characters 5-20:
-119 |     resolve Int(1);
+File "fixtures/typing/reject/bad/calls.zn", line 123, characters 5-20:
+123 |     resolve Int(1);
     |     ^^^^^^^^^^^^^^^
 Error: `resolve` finishes a handler, and this is in none: a block yields nothing, so it is not one
 File "fixtures/typing/reject/bad/comptime.zn", line 58, characters 32-33:
@@ -426,6 +422,102 @@ File "fixtures/typing/reject/bad/comptime.zn", line 137, characters 26-33:
 137 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
+File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 1-46:
+16 | Unit shelve(tin Tin<@concepts$Int>) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameter `tin` holds `@concepts$Int` inside `bad$Tin<@concepts$Int>`, a storage type, and a concept type is never storage
+File "fixtures/typing/reject/bad/concepts.zn", line 17, characters 1-27:
+17 | @concepts$Int seven() => 7;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a result of `seven`
+File "fixtures/typing/reject/bad/concepts.zn", line 36, characters 1-63:
+36 | implicit Cork(name @concepts$String) => init{ size = Int(2); }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this constructor takes the same parameter types as the one at fixtures/typing/reject/bad/concepts.zn:35, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
+File "fixtures/typing/reject/bad/concepts.zn", line 45, characters 1-43:
+45 | Unit callback(f @concepts$Int[]) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameter `f` holds `@concepts$Int` inside `@concepts$Int[]`, a storage type, and a concept type is never storage
+File "fixtures/typing/reject/bad/concepts.zn", line 46, characters 1-61:
+46 | Unit hook(f Unit[@primitives$List<@concepts$Int>]) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameter `f` holds `@concepts$Int` inside `@primitives$Unit[@primitives$List<@concepts$Int>]`, a storage type, and a concept type is never storage
+File "fixtures/typing/reject/bad/concepts.zn", line 47, characters 1-72:
+47 | Unit methodHook(f Unit[this @primitives$List<@concepts$Int>]) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameter `f` holds `@concepts$Int` inside `@primitives$Unit[this @primitives$List<@concepts$Int>]`, a storage type, and a concept type is never storage
+File "fixtures/typing/reject/bad/concepts.zn", line 78, characters 15-26:
+78 |     b Count = alike(a, 1);
+   |               ^^^^^^^^^^^
+Error: no `alike` accepts (bad$Count, @concepts$Int); the candidate is `T alike(T, T)`; one argument fixes `T` to `bad$Count` and another to `@concepts$Int`, and every marked occurrence of a type parameter must fix the same type: wrap the literal in the type the other argument fixes, as `Count(...)`, or declare the parameter the literal is passed to with a bare `T`, so the literal converts
+File "fixtures/typing/reject/bad/concepts.zn", line 81, characters 10-11:
+81 |     keep(1);
+   |          ^
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a local (in `keep` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:23)
+File "fixtures/typing/reject/bad/concepts.zn", line 82, characters 11-17:
+82 |     relay("text");
+   |           ^^^^^^
+Error: `@concepts$String` is a concept type, which is never storage, so it cannot be a local (in `relay` with T = @concepts$String; which calls `keep` at fixtures/typing/reject/bad/concepts.zn:26, in `keep` with T = @concepts$String, at fixtures/typing/reject/bad/concepts.zn:23)
+File "fixtures/typing/reject/bad/concepts.zn", line 83, characters 12-25:
+83 |     listOf(@concepts$Int);
+   |            ^^^^^^^^^^^^^
+Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be a local (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:28)
+File "fixtures/typing/reject/bad/concepts.zn", line 83, characters 12-25:
+83 |     listOf(@concepts$Int);
+   |            ^^^^^^^^^^^^^
+Error: the result of `@primitives$List` is `@primitives$List<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `@primitives$List` with T = @concepts$Int) (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:28)
+File "fixtures/typing/reject/bad/concepts.zn", line 84, characters 12-23:
+84 |     corked({ "a", 1; });
+   |            ^^^^^^^^^^^
+Error: more than one implicit constructor converts each key `@concepts$String` to `bad$Cork`: `implicit Cork(@concepts$String)`, `implicit Cork(@concepts$String)`
+File "fixtures/typing/reject/bad/concepts.zn", line 85, characters 5-36:
+85 |     keyed({ "a", 1; }, String("a"));
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `keyed` accepts (@concepts$Map<@concepts$String, @concepts$Int>, @primitives$String); the candidate is `@primitives$Unit keyed(@concepts$Map<K, V>, K)`; one argument fixes `K` to `@concepts$String` and another to `@primitives$String`, and every marked occurrence of a type parameter must fix the same type: wrap the literal in the type the other argument fixes, as `@primitives$String(...)`, or declare the parameter the literal is passed to with a bare `K`, so the literal converts
+File "fixtures/typing/reject/bad/concepts.zn", line 87, characters 5-23:
+87 |     grid([[1.5, 2.5]]);
+   |     ^^^^^^^^^^^^^^^^^^
+Error: no `grid` accepts (@concepts$Array<@concepts$Array<@concepts$Float, 2>, 1>); the candidate is `@primitives$Unit grid(@concepts$Array<@concepts$Array<bad$Count, 2>, n>)`
+File "fixtures/typing/reject/bad/concepts.zn", line 88, characters 21-34:
+88 |     listOfFunctions(@concepts$Int);
+   |                     ^^^^^^^^^^^^^
+Error: `@primitives$List<@concepts$Int[]>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be a local (in `listOfFunctions` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:49)
+File "fixtures/typing/reject/bad/concepts.zn", line 88, characters 21-34:
+88 |     listOfFunctions(@concepts$Int);
+   |                     ^^^^^^^^^^^^^
+Error: the result of `@primitives$List` is `@primitives$List<@concepts$Int[]>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `@primitives$List` with T = @concepts$Int[]) (in `listOfFunctions` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:49)
+File "fixtures/typing/reject/bad/concepts.zn", line 89, characters 20-21:
+89 |     choose("text", 1);
+   |                    ^
+Error: the result of `choose` is the concept type `@concepts$Int`, which is never storage (in `choose` with U = @concepts$String, T = @concepts$Int)
+File "fixtures/typing/reject/bad/concepts.zn", line 90, characters 21-22:
+90 |     pairing("text", 1);
+   |                     ^
+Error: the result of `pairing` is `bad$Duo<@concepts$Int, @concepts$String>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `pairing` with U = @concepts$String, T = @concepts$Int)
+File "fixtures/typing/reject/bad/concepts.zn", line 91, characters 13-14:
+91 |     consume(1, @concepts$Int() => 1);
+   |             ^
+Error: the parameter `make` holds `@concepts$Int[]`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `consume` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/concepts.zn", line 92, characters 10-11:
+92 |     sink(1);
+   |          ^
+Error: the result of `sink` is `@primitives$Unit[@primitives$List<@concepts$Int>]`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `sink` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/concepts.zn", line 93, characters 16-17:
+93 |     methodSink(1);
+   |                ^
+Error: the result of `methodSink` is `@primitives$Unit[this @primitives$List<@concepts$Int>]`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `methodSink` with T = @concepts$Int)
+File "fixtures/typing/reject/bad/concepts.zn", line 94, characters 5-17:
+94 |     pick(Int, 1);
+   |     ^^^^^^^^^^^^
+Error: no `pick` accepts (Type, @concepts$Int); the candidate is `@primitives$Unit pick(T Type, T)`; one argument fixes `T` to `@primitives$I64` and another to `@concepts$Int`, and every marked occurrence of a type parameter must fix the same type: wrap the literal in the type the other argument fixes, as `@primitives$I64(...)`, or declare the parameter the literal is passed to with a bare `T`, so the literal converts
+File "fixtures/typing/reject/bad/concepts.zn", line 95, characters 5-26:
+95 |     trailing(Count(1), 1);
+   |     ^^^^^^^^^^^^^^^^^^^^^
+Error: no `trailing` accepts (bad$Count, @concepts$Int); the candidate is `@primitives$Unit trailing(T, T)`
+File "fixtures/typing/reject/bad/concepts.zn", line 96, characters 5-41:
+96 |     thunked(Count() => Count(1), "text");
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `thunked` accepts (bad$Count[], @concepts$String); the candidate is `@primitives$Unit thunked(T[], T)`
 File "fixtures/typing/reject/bad/constants.zn", line 10, characters 1-10:
 10 | narcissus Tureen(narcissus.held);
    | ^^^^^^^^^
@@ -1314,6 +1406,10 @@ File "fixtures/typing/reject/bad/sources.zn", line 129, characters 39-46:
 129 | Unit carried(row @primitives$ArrayRef<^T Type, 1>) {
     |                                       ^^^^^^^
 Error: a marked introduction is written only on a parameter's own type, or as the element of a parameter's `@concepts$Array`, where it is the mode each element is passed in
+File "fixtures/typing/reject/bad/sources.zn", line 133, characters 1-87:
+133 | Unit wrapped(row @primitives$ArrayRef<@concepts$Array<&T Type, n @concepts$Int>, 1>) {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameter `row` holds `@concepts$Array<T, n>` inside `@primitives$ArrayRef<@concepts$Array<T, n>, 1>`, a storage type, and a concept type is never storage
 File "fixtures/typing/reject/bad/sources.zn", line 133, characters 55-62:
 133 | Unit wrapped(row @primitives$ArrayRef<@concepts$Array<&T Type, n @concepts$Int>, 1>) {
     |                                                       ^^^^^^^
@@ -1438,6 +1534,14 @@ File "fixtures/typing/reject/bad/spawns.zn", line 311, characters 8-13:
 311 |     }, other);
     |        ^^^^^
 Error: `dial` and `other` may name one owner, and `across` needs the two kept apart: it, or a verb it calls, lends what one of them reaches to a spawned call and touches what the other reaches before the spawn's block drains (concurrency.md §4.3)
+File "fixtures/typing/reject/bad/subjects.zn", line 18, characters 5-18:
+18 |     s!pin(Int(1));
+   |     ^^^^^^^^^^^^^
+Error: no method `pin` accepts (bad$Pins, @primitives$I64); the candidate is `@primitives$Unit pin(this T, T) mut`
+File "fixtures/typing/reject/bad/subjects.zn", line 19, characters 5-15:
+19 |     s!tag(Int);
+   |     ^^^^^^^^^^
+Error: no method `tag` accepts (bad$Pins, Type); the candidate is `@primitives$Unit tag(this T, T Type) mut`
 File "fixtures/typing/reject/bad/temporary.zn", line 12, characters 10-34:
 12 |     hear(Note(@primitives$I64(1)));
    |          ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1549,7 +1653,7 @@ Error: `@primitives$I64` is a value type, and `&` marks only a reference type (a
 File "fixtures/typing/reject/bad/types.zn", line 10, characters 13-26:
 10 |     literal @concepts$Int;
    |             ^^^^^^^^^^^^^
-Error: `@concepts$Int` is a concept type, which may type a parameter but is never storage, so it cannot be a field
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a field
 File "fixtures/typing/reject/bad/types.zn", line 11, characters 16-22:
 11 |     inline Box<T Type>;
    |                ^^^^^^

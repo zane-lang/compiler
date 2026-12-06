@@ -44,12 +44,12 @@ let rec concept_to_node (x: Nodes.Concept.t) = match x.Nodes.Concept.node with
 and param_type_to_node (x: Nodes.Param_type.t) = match x.Nodes.Param_type.node with
   | Concrete x -> type_to_node x
   | Concept x -> concept_to_node x
-  | InferredType { name; concept; marker } ->
+  | InferredType { name; concept; mode } ->
       fields
         ([ ("name", Leaf (text name)); ("concept", concept_to_node concept) ]
         @
-        match marker with
-        | Bare -> []
+        match mode with
+        | Plain -> []
         | Roaming -> [ ("roaming", Leaf "^") ]
         | Reference -> [ ("reference", Leaf "&") ])
 
@@ -296,9 +296,9 @@ and body_to_node (x: Nodes.Body.t) = match x.Nodes.Body.node with
 
 and ret_to_node (x: Nodes.Ret_type.t) = match x.Nodes.Ret_type.node with
   | Safe ret -> type_to_node ret
-  | Introduced { name; concept; marker } ->
+  | Introduced { name; concept; mode } ->
       param_type_to_node
-        { Nodes.Param_type.node = InferredType { name; concept; marker }; span = x.Nodes.Ret_type.span }
+        { Nodes.Param_type.node = InferredType { name; concept; mode }; span = x.Nodes.Ret_type.span }
   | Abort { ok; abort } ->
       fields [
         ("safe_type",  type_to_node ok);

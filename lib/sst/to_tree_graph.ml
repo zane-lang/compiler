@@ -50,12 +50,12 @@ and param_type_to_node (x : Nodes.Param_type.t) =
   match x.Nodes.Param_type.node with
   | Concrete x -> type_to_node x
   | Concept x -> concept_to_node x
-  | InferredType { name; concept; marker } ->
+  | InferredType { name; concept; mode } ->
       fields
         ([ ("name", Leaf (text name)); ("concept", concept_to_node concept) ]
         @
-        match marker with
-        | Bare -> []
+        match mode with
+        | Plain -> []
         | Roaming -> [ ("roaming", Leaf "^") ]
         | Reference -> [ ("reference", Leaf "&") ])
 
@@ -289,9 +289,9 @@ and block_to_node (x : Nodes.Block.t) =
 and ret_to_node (x : Nodes.Ret_type.t) =
   match x.Nodes.Ret_type.node with
   | Safe ret -> type_to_node ret
-  | Introduced { name; concept; marker } ->
+  | Introduced { name; concept; mode } ->
       param_type_to_node
-        { Nodes.Param_type.node = InferredType { name; concept; marker }; span = x.Nodes.Ret_type.span }
+        { Nodes.Param_type.node = InferredType { name; concept; mode }; span = x.Nodes.Ret_type.span }
   | Abort { ok; abort } ->
       fields
         [ ("safe_type", type_to_node ok); ("abort_type", type_to_node abort) ]

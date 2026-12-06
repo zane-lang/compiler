@@ -198,7 +198,7 @@ top_decl:
         (Nodes.Generic_arg.Moded
            (param_type $loc
               (Nodes.Param_type.InferredType
-                 { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Roaming })))
+                 { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })))
     }
   | AMPERSAND name=uname concept_=UTYPE {
       ignore concept_;
@@ -206,7 +206,7 @@ top_decl:
         (Nodes.Generic_arg.Moded
            (param_type $loc
               (Nodes.Param_type.InferredType
-                 { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Reference })))
+                 { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })))
     }
 
 %inline generics:
@@ -248,19 +248,19 @@ top_decl:
       ignore concept_;
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Bare })
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Plain })
     }
   | CARET name=uname concept_=UTYPE {
       ignore concept_;
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Roaming })
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })
     }
   | AMPERSAND name=uname concept_=UTYPE {
       ignore concept_;
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Reference })
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })
     }
 
 %inline verb_type_suffix:
@@ -454,35 +454,35 @@ map_lit:
   | name=uname concept_=UTYPE first=verb_type_suffix rest=list(verb_type_suffix) {
       ignore concept_;
       param_type $loc (Nodes.Param_type.Concrete
-        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Marker.Bare first rest))
+        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Mode.Plain first rest))
     }
   | CARET name=uname concept_=UTYPE first=verb_type_suffix rest=list(verb_type_suffix) {
       ignore concept_;
       param_type $loc (Nodes.Param_type.Concrete
-        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Marker.Roaming first rest))
+        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Mode.Roaming first rest))
     }
   | AMPERSAND name=uname concept_=UTYPE first=verb_type_suffix rest=list(verb_type_suffix) {
       ignore concept_;
       param_type $loc (Nodes.Param_type.Concrete
-        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Marker.Reference first rest))
+        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Mode.Reference first rest))
     }
   | name=uname concept_=UTYPE {
       ignore concept_;
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Bare })
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Plain })
     }
   | CARET name=uname concept_=UTYPE {
       ignore concept_;
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Roaming })
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })
     }
   | AMPERSAND name=uname concept_=UTYPE {
       ignore concept_;
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; marker = Nodes.Marker.Reference })
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })
     }
 
 %inline constructor_field:

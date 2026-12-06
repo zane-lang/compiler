@@ -105,29 +105,30 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
    straight into the call still runs the side it does not read: each entry's
    other half is evaluated in its place and held in a slot of this scope,
    which drops it. *)
-let entries w st ctx span (v : T.Expr.t) ~keys (t : Tty.t) : Expr.t =
-  match (literal_of ctx v).T.Expr.node with
-  | T.Expr.Map_lit pairs ->
+let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t =
+  let lit = literal_of ctx v in
+  (* An entry held in a slot already has run; any other runs here. An
+     entry that is a literal itself is no storage: only what it holds runs,
+     an interpolated value or a stored element. *)
+  let run part (e : T.Expr.t) =
+    match (Tst.Entries.ty part lit.T.Expr.ty, e.T.Expr.node) with
+    | _, T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> []
+    | Some (Tty.Concept _), _ -> fst (Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) (literal_of ctx e))
+    | Some t, _ ->
+        let id = fresh st in
+        [ bind st ctx.scope span t id (w.moved st ctx span t e) ]
+    | None, _ -> Diagnostic.bug ~span "lowering expected a map literal's type here"
+  in
+  match lit.T.Expr.node with
+  | T.Expr.Map_lit _ ->
       let label = fresh st and result = fresh st in
       let made, push = new_list w st ctx span "entries" t in
-      let key_ty, value_ty =
-        match (literal_of ctx v).T.Expr.ty with
-        | Tty.Concept (Tty.Map_lit (k, v)) -> (k, v)
-        | _ -> Diagnostic.bug ~span "lowering expected a map literal's type here"
-      in
-      (* An entry held in a slot already has run; any other runs here. *)
-      let run t (e : T.Expr.t) =
-        match e.T.Expr.node with
-        | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> []
-        | _ ->
-            let id = fresh st in
-            [ bind st ctx.scope span t id (w.moved st ctx span t e) ]
-      in
-      let entry (key, value) = if keys then push key :: run value_ty value else run key_ty key @ [ push value ] in
+      let entry part e = ((if part = read then [ push e ] else run part e), e) in
+      let pushes = match Tst.Entries.fold_map entry lit with Some (stats, _) -> stats | None -> [] in
       let lowered = ty st span t in
       let body =
         (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
-        :: List.concat_map entry pairs)
+        :: pushes)
         @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
       in
       { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
@@ -273,8 +274,8 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
   | ("List" | "ListRef"), [ _ ] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
   | ("Array.fill" | "ArrayRef.fill"), [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
-  | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~keys:true t
-  | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~keys:false t
+  | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
+  | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
       match ((literal_of ctx v).T.Expr.node, array_of (Tty.strip_mode t)) with
       | T.Expr.Array_lit values, Some (e, n) when List.length values = n ->

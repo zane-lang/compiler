@@ -26,6 +26,16 @@ module Verb_ref = struct
   }
 end
 
+(* One step into a literal, toward the entries a [Coerce_elements]
+   converts: an array literal's elements, or a map literal's keys or
+   values. *)
+module Part = struct
+  type t = Elements | Keys | Values
+
+  let to_string = function Elements -> "elements" | Keys -> "keys" | Values -> "values"
+  let path_to_string path = String.concat "." (List.map to_string path)
+end
+
 (* D7: an identifier read as a value. *)
 module Name_ref = struct
   type t =
@@ -124,12 +134,18 @@ module rec Expr : sig
     (* D9: an implicit constructor the compiler inserted at a coercion site,
        around the argument it converted and with that argument's span. *)
     | Coerce of { ctor : Verb_ref.t; value : t }
-    (* An array literal passed on by a concept parameter, with each of its
-       elements converted by [ctor], the implicit constructor a coercion
-       site inserted because the destination fixes the element type. Its
-       [ty] is the destination's `@concepts$Array`. A literal written in
-       place has each element wrapped in a [Coerce] instead. *)
-    | Coerce_elements of { ctor : Verb_ref.t; value : t }
+    (* An array or map literal passed on by a concept parameter, with each
+       entry that [path] reaches converted by [ctor], the implicit
+       constructor a coercion site inserted because the destination fixes
+       that entry's type (types.md §4.2). [path] steps into the literal
+       from the outside: `[Elements]` is each element, `[Keys]` each key,
+       and `[Elements; Elements]` each element of each element of a nested
+       literal. Its [ty] is [value]'s with those entries converted, so a
+       map literal whose keys and values both convert is two of these. A
+       literal written in place has each entry wrapped in a [Coerce]
+       instead, except an entry that is itself a literal passed on by a
+       concept parameter, which gets a [Coerce_elements] of its own. *)
+    | Coerce_elements of { ctor : Verb_ref.t; path : Part.t list; value : t }
     | Lambda of Lambda.t
     (* A foreign variable's value (ffi.md §5.1): a handle to the C global
        [symbol] of [package], the package that declares the capability's
