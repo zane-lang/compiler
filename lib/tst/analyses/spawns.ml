@@ -327,7 +327,6 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
       Env.error env span message
     end
   in
-  let quietly f = Fixpoint.without_reports report f in
   (* The locals that name storage outside the body: the parameters of the verb
      and of its lambdas, other than a `^T` one, which moves in. *)
   let outside = Hashtbl.create 8 in
@@ -609,7 +608,7 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
   let settle run =
     let rec round () =
       let entry = snapshot () in
-      quietly run;
+      Fixpoint.without_reports report run;
       join_with entry;
       if not (stable entry) then round ()
     in
@@ -1014,7 +1013,7 @@ escape_value e
   let rec gather () =
     let escaped_before = List.length !escaped and ever_before = Hashtbl.copy ever in
     fresh ();
-    quietly (fun () -> block [] false body);
+    Fixpoint.without_reports report (fun () -> block [] false body);
     let grew =
       List.length !escaped <> escaped_before
       || Hashtbl.length ever <> Hashtbl.length ever_before

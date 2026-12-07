@@ -4,7 +4,9 @@
    (docs/design/semantics.md §3). Each per-check field is filled and shown
    reset in the fork and untouched outside it, and so are a fork inside a
    fork, a fork that raises, and two forks of one check on two domains at
-   once. *)
+   once. An analysis's walk silences its own rounds with
+   [Fixpoint.without_reports] instead, which restores its flag even when a
+   round raises. *)
 
 open Support
 module Ty = Tst.Ty
@@ -114,4 +116,18 @@ let run () =
   and b = Domain.spawn (fun () -> Env.quietly env (errors 500)) in
   let a = Domain.join a and b = Domain.join b in
   check "forks side by side each keep their own diagnostics" (a = 300 && b = 500);
-  check "forks side by side leave the check as it was" (clean env.Env.per_check)
+  check "forks side by side leave the check as it was" (clean env.Env.per_check);
+  (* An analysis's walk silences its own rounds with
+     [Fixpoint.without_reports], which turns the flag back however the
+     rounds end. *)
+  let report = ref true in
+  let inside = Tst__Fixpoint.without_reports report (fun () -> !report) in
+  check "without_reports turns reporting off inside" (not inside);
+  check "without_reports turns reporting back on" !report;
+  (match Tst__Fixpoint.without_reports report (fun () -> failwith "stop") with
+  | () -> check "the raising walk raised" false
+  | exception Failure _ -> ());
+  check "without_reports turns reporting back on after a raise" !report;
+  let report = ref false in
+  Tst__Fixpoint.without_reports report ignore;
+  check "without_reports leaves a silenced walk silenced" (not !report)

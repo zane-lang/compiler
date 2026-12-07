@@ -79,7 +79,9 @@ field or case, an enum member, a local, a type parameter, a package or an
 intrinsic) and whether the use declares the target. Semantics already
 resolves each identifier, and the record is taken where semantics resolves
 it, so the server never runs a second resolver. A build records nothing, and
-pays nothing for the record. The same record holds what a check found where
+pays nothing for the record. A speculative check (semantics.md §3), such as
+pass 4 looking identifiers up ahead of pass 5, records nothing, since pass 5
+records those uses when it resolves them. The same record holds what a check found where
 a completion wrote its placeholder (D8). `Index` turns the record into what
 the server reads: a description of each declaration, the type of each field, and the
 members and names a completion offers.
