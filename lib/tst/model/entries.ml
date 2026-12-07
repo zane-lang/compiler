@@ -6,8 +6,11 @@
    [Ty.literal] gives the entry types of a concept type and rebuilds it.
    [Ty.literal] lives in [Ty], below this module, because [Ty.components]
    lists a literal concept's entry types among the types it holds. Every
-   other function here is written over those two, so a new literal kind is
-   one row in each.
+   other function here is written over those two, so a new literal kind
+   adds one row to each. The matches over [Ty.concept] elsewhere, in
+   [Ty.components], [Ty.map_parts] and [Ty.same_concept_head] among them,
+   are exhaustive, so the compiler then reports each one that must name the
+   new constructor.
 
    A pass that steps from a literal, or from its concept type, to its
    entries calls this module. Elsewhere, a pass writes a literal's

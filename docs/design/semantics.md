@@ -590,11 +590,14 @@ and concept =
 and verb = { this_ : t option; params : t list; ret : t; abort : t option; is_mut : bool }
 ```
 
-`Ty` lists what a type holds in one function, so a walk over types never
-spells out the constructors again. `Ty.components` returns the direct parts
-of a type in written order: a `Named` or `Intrinsic` type's arguments, the
-type under `&` or `^`, a function type's subject, parameters, result and
-abort, a block's type, and a literal concept type's entry types and length.
+`Ty` lists what a type holds in one function, so a walk over types names
+only the constructors where it acts differently. `Ty.components` returns the
+direct parts of a type in component order: a `Named` or `Intrinsic` type's
+arguments, the type under `&` or `^`, a function type's subject,
+parameters, result and abort, a block's type, and a literal concept type's
+entry types and length. Component order is written order for every
+constructor but a function type, which a program writes result first:
+`Int?Error[Bool]` has the components `Bool`, `Int`, `Error`.
 `Ty.children` keeps the types among those parts, and `Ty.numbers` the
 numbers. `Ty.map`, `Ty.exists`, `Ty.iter` and `Ty.fold` walk a type through
 `Ty.children`, and `Ty.zip` pairs the children of two types that have the

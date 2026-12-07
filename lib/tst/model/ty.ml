@@ -13,7 +13,7 @@
    parameter concept are [Concept]: they type literals, blocks and explicit
    type arguments, and are never storage (syntax.md §2.8).
 
-   [components] lists what a type holds, in written order, and every walk
+   [components] lists what a type holds, in component order, and every walk
    over a type's own structure goes through it: [children], [map],
    [exists], [iter], [fold] and [zip]. A walk that leaves a child out
    matches that constructor itself and states why. A walk that also
@@ -158,11 +158,13 @@ let literal (t : t) =
   | Concept c -> literal_concept c
   | Named _ | Intrinsic _ | Reference _ | Roaming _ | Verb _ | Param _ | Veiled _ | Error -> None
 
-(* The types and numbers [t] directly contains, in written order: a
+(* The types and numbers [t] directly contains, in component order: a
    declared or intrinsic type's arguments; the target of `&` and `^`; a
    literal concept's entry types, then an array literal's count; a block's
    type argument; and a function type's subject, parameters, result and
-   abort type. A function type's `mut` is part of its head, not a
+   abort type. Component order is written order for every constructor but
+   a function type, which a program writes result first:
+   `Int?Error[Bool]` has the components `Bool`, `Int`, `Error`. A function type's `mut` is part of its head, not a
    component ([zip]). This is the one list of what a type holds: every
    walk over types reaches the inner types through it, through [children],
    [numbers], [map_parts] or [zip], and names only the constructors where
@@ -180,10 +182,10 @@ let components (t : t) : arg list =
   | Verb v -> List.map (fun x -> Type x) (Option.to_list v.this_ @ v.params @ [ v.ret ] @ Option.to_list v.abort)
   | Param _ | Veiled _ | Error -> []
 
-(* The types [t] directly contains, in written order. *)
+(* The types [t] directly contains, in component order. *)
 let children t = List.filter_map (function Type x -> Some x | Number _ -> None) (components t)
 
-(* The numbers [t] directly contains, in written order. *)
+(* The numbers [t] directly contains, in component order. *)
 let numbers t = List.filter_map (function Number n -> Some n | Type _ -> None) (components t)
 
 (* [t] with each type it directly contains replaced by [ty] of it, and each
@@ -216,11 +218,11 @@ let map_parts ~ty ~number (t : t) =
 let map f t = map_parts ~ty:f ~number:Fun.id t
 
 (* Whether [p] holds for [t] or any type inside it, [t] first, then its
-   children in written order. *)
+   children in component order. *)
 let rec exists p t = p t || List.exists (exists p) (children t)
 
 (* [f] on [t] and on every type inside it, [t] first, then its children in
-   written order. *)
+   component order. *)
 let rec iter f t =
   f t;
   List.iter (iter f) (children t)
@@ -246,7 +248,7 @@ let same_concept_head (x : concept) (y : concept) =
     ->
       false
 
-(* The children and the numbers of [a] and [b], paired in written order,
+(* The children and the numbers of [a] and [b], paired in component order,
    when the two types have the same head: one constructor, with what it
    carries besides its components alike (a declaration's identifier, an
    intrinsic's namespace and name, a type or a number at each argument, a
@@ -667,7 +669,9 @@ let canonical ts =
         (* A block's type argument takes no part in overload identity
            (functions.md §4.1). *)
         | Block _ | Block_arg -> "@concepts$Block"
-        | c -> concept_to_string c)
+        (* These concepts hold no type, so no parameter name reaches the
+           spelling. *)
+        | (Integer_lit | Decimal_lit | Text_lit | Type_value) as c -> concept_to_string c)
     | Verb v ->
         (match v.this_ with Some t -> "this " ^ go t ^ ";" | None -> "")
         ^ String.concat "," (List.map go v.params)

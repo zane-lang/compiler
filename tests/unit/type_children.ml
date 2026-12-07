@@ -129,6 +129,16 @@ let run check =
           t
       in
       check (name ^ ": map_parts keeps the head") (tag rebuilt = tag t && Ty.zip t rebuilt <> None);
+      (* [zip] puts each part of its first type on the left and the part of
+         its second type in the same position on the right. *)
+      (match Ty.zip t rebuilt with
+      | Some (ts, ns) ->
+          check (name ^ ": zip pairs each part with its replacement")
+            (List.for_all2 ( == ) (List.map fst ts) (Ty.children t)
+            && List.for_all2 ( == ) (List.map snd ts) (Ty.children rebuilt)
+            && List.for_all2 ( == ) (List.map fst ns) (Ty.numbers t)
+            && List.for_all2 ( == ) (List.map snd ns) (Ty.numbers rebuilt))
+      | None -> check (name ^ ": zip pairs each part with its replacement") false);
       check (name ^ ": map_parts replaces every part in its position") (same_args (Ty.components rebuilt) replaced);
       (match Ty.zip t t with
       | Some (ts, ns) ->
@@ -183,7 +193,9 @@ let run check =
   Ty.iter (fun x -> order := x :: !order) outer;
   check "Ty.iter visits a type first, then its children in written order"
     (List.length !order = 5 && List.for_all2 ( == ) (List.rev !order) [ outer; a; inner; b; c ]);
-  check "Ty.fold visits as Ty.iter does" (Ty.fold (fun n _ -> n + 1) 0 outer = 5);
+  let folded = List.rev (Ty.fold (fun seen x -> x :: seen) [] outer) in
+  check "Ty.fold visits as Ty.iter does"
+    (List.length folded = 5 && List.for_all2 ( == ) folded [ outer; a; inner; b; c ]);
   check "Ty.exists reaches a nested type" (Ty.exists (fun x -> x == b) outer);
   (* A block's type argument counts toward a type's size, as every other
      component does. *)
