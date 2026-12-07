@@ -386,11 +386,11 @@ let defer_block env span finish =
   let n = env.counters.next_block in
   incr n;
   let placeholder = { T.Block.binder = None; stats = []; span } in
-  env.pending_blocks := { Env.deferred_id = !n; placeholder; finish; typed = None } :: !(env.pending_blocks);
+  env.per_check.pending_blocks := { Env.deferred_id = !n; placeholder; finish; typed = None } :: !(env.per_check.pending_blocks);
   placeholder
 
 let typed_block env (b : T.Block.t) binder =
-  match List.find_opt (fun (p : Env.deferred_block) -> p.placeholder == b) !(env.pending_blocks) with
+  match List.find_opt (fun (p : Env.deferred_block) -> p.placeholder == b) !(env.per_check.pending_blocks) with
   | None -> b
   | Some { typed = Some t; _ } -> t
   | Some p ->
@@ -422,9 +422,9 @@ let mark_blocks env = !(env.counters.next_block) + 1
    are still reported, once each (D4). *)
 let flush_blocks env mark =
   let mine, rest =
-    List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(env.pending_blocks)
+    List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(env.per_check.pending_blocks)
   in
-  env.pending_blocks := rest;
+  env.per_check.pending_blocks := rest;
   List.iter
     (fun (p : Env.deferred_block) -> if Option.is_none p.typed then ignore (p.finish Ty.Error))
     (List.rev mine)

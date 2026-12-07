@@ -61,12 +61,12 @@ let verb_context env (d : decl) (s : S.t) subst =
   let pkg = package env d.package in
   let spans = param_spans d in
   let span_of name = Option.value ~default:d.span (List.assoc_opt name spans) in
-  let name_spans = if env.uses.Uses.recording then param_name_spans d else [] in
+  let name_spans = if env.per_check.uses.Uses.recording then param_name_spans d else [] in
   (* A field constructor's own fields are what its callers' labels name
      (Constructor_calls.field_constructor_call). *)
   (match d.kind with
   | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields _; _ }; _ }; _ } ->
-      List.iter (fun (name, span) -> Uses.add env.uses ~declaration:true span (Uses.Label (d.id, name))) name_spans
+      List.iter (fun (name, span) -> Uses.add env.per_check.uses ~declaration:true span (Uses.Label (d.id, name))) name_spans
   | _ -> ());
   let params = List.map (fun ((p : Ty.param), a) -> (p.name, a)) (binding_args s subst) in
   let scope = Hashtbl.create 8 in
@@ -80,7 +80,7 @@ let verb_context env (d : decl) (s : S.t) subst =
             let role = if p.name = "this" && S.is_method s then This else Parameter in
             Hashtbl.replace scope p.name { local; role };
             Option.iter
-              (fun span -> Uses.local env.uses ~declaration:true ~parameter:true ~span local)
+              (fun span -> Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span local)
               (List.assoc_opt p.name name_spans);
             Some local)
       s.params

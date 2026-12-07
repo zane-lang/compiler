@@ -180,7 +180,7 @@ let declaration env (d : decl) : T.Decl.t option =
         let enum = Type_decls.resolve env (Type_decls.scope d.file) enum in
         (match Context.definition env enum with
         | Some (tid, Enum _) ->
-            List.iter (fun ((m : N.Name.t), _) -> Uses.add env.uses m.N.Name.span (Uses.Member (tid, m.N.Name.text))) entries
+            List.iter (fun ((m : N.Name.t), _) -> Uses.add env.per_check.uses m.N.Name.span (Uses.Member (tid, m.N.Name.text))) entries
         | _ -> ());
         let entries =
           List.map (fun ((m : N.Name.t), value) -> (m.N.Name.text, coerce_to env ctx (expr env ctx value) ty)) entries
@@ -230,13 +230,13 @@ let check_instance env (p : pending) =
    use failing for one type argument, so it is dropped: one mistake, one
    diagnostic (D4). *)
 let merge_veiled env =
-  let veiled = !(env.veiled_diagnostics) in
+  let veiled = !(env.per_check.veiled_diagnostics) in
   let spans = List.map (fun (d : Diagnostic.t) -> d.location) veiled in
   let same d =
-    List.exists (fun (r, body) -> r == d && List.mem (Diagnostic.Location.Span body) spans) !(env.relocated)
+    List.exists (fun (r, body) -> r == d && List.mem (Diagnostic.Location.Span body) spans) !(env.per_check.relocated)
   in
-  env.diagnostics := veiled @ List.filter (fun d -> not (same d)) !(env.diagnostics);
-  env.veiled_diagnostics := []
+  env.per_check.diagnostics := veiled @ List.filter (fun d -> not (same d)) !(env.per_check.diagnostics);
+  env.per_check.veiled_diagnostics := []
 
 let run env (instances : instances) : T.Program.t =
   let requests = Env.requests () in
@@ -304,17 +304,20 @@ let run env (instances : instances) : T.Program.t =
                     | Ty.Number_kind -> None)
                   s.S.generics
               in
-              let env, note =
-                if instantiated d s then
-                  ( { env with diagnostics = ref []; uses = Uses.create false; relocated = ref []; pending_blocks = ref [] },
-                    Printf.sprintf "in %s" (quote s.S.name) )
-                else (env, Printf.sprintf "in %s, which nothing instantiates" (quote s.S.name))
+              let check env note =
+                with_note env note (fun () ->
+                    match s.S.kind with
+                    | S.Subscript -> ignore (subscript_body env d s subst)
+                    | _ -> ignore (check_body env d s subst))
               in
-              with_note env note
-                (fun () ->
-                  match s.S.kind with
-                  | S.Subscript -> ignore (subscript_body env d s subst)
-                  | _ -> ignore (check_body env d s subst))
+              if instantiated d s then
+                (* Its instances report the rest, so only the uses of veiled
+                   values leave the fork. *)
+                Env.quietly env (fun quiet ->
+                    check quiet (Printf.sprintf "in %s" (quote s.S.name));
+                    let veiled = env.per_check.veiled_diagnostics in
+                    veiled := !(quiet.per_check.veiled_diagnostics) @ !veiled)
+              else check env (Printf.sprintf "in %s, which nothing instantiates" (quote s.S.name))
           | _ -> ())
         (package env name).decls)
     (Names.package_order env.names);

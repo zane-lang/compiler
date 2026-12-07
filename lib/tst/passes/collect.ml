@@ -20,12 +20,12 @@ let declaration env (tables : names) pkg file (d : N.Decl.t) =
     let decl = { id = !(env.counters.next_decl); package = pkg.name; file; span = d.N.Decl.span; kind } in
     Hashtbl.replace tables.decls decl.id decl;
     pkg.decls <- decl :: pkg.decls;
-    Option.iter (fun span -> Uses.add env.uses ~declaration:true span (Uses.Decl decl.id)) (name_span decl);
+    Option.iter (fun span -> Uses.add env.per_check.uses ~declaration:true span (Uses.Decl decl.id)) (name_span decl);
     Some decl
   in
   match d.N.Decl.node with
   | N.Decl.Package name ->
-      Uses.add env.uses ~declaration:true name.N.Name.span (Uses.Package pkg.name);
+      Uses.add env.per_check.uses ~declaration:true name.N.Name.span (Uses.Package pkg.name);
       None
   | N.Decl.Import _ -> None
   | N.Decl.Var { name; type_; value } -> make (Constant { name; type_; value; export = None })
@@ -114,7 +114,7 @@ let export_line env (file : file) (p : N.Name.t) span =
   else
     match resolve_key env file (name_of p) with
     | Found id -> (
-        Uses.add env.uses p.N.Name.span (Uses.Package id);
+        Uses.add env.per_check.uses p.N.Name.span (Uses.Package id);
         match List.assoc_opt id pkg.export_lines with
         | Some earlier ->
             error env span
@@ -154,7 +154,7 @@ let import_file env (file : file) (decls : N.Decl.t list) =
   let imported (name : N.Name.t) =
     match resolve_key env file (name_of name) with
     | Found id ->
-        Uses.add env.uses name.N.Name.span (Uses.Package id);
+        Uses.add env.per_check.uses name.N.Name.span (Uses.Package id);
         Some id
     | Own ->
         error env name.N.Name.span
@@ -202,7 +202,7 @@ let import_file env (file : file) (decls : N.Decl.t list) =
         else [ member.N.Import_member.span; spelling.N.Import_member.span ]
       in
       let methods = Hashtbl.find_all (package env pkg).any_methods member.N.Import_member.name in
-      List.iter (fun (d : decl) -> List.iter (fun at -> Uses.add env.uses at (Uses.Decl d.id)) spans) (found @ methods);
+      List.iter (fun (d : decl) -> List.iter (fun at -> Uses.add env.per_check.uses at (Uses.Decl d.id)) spans) (found @ methods);
       Hashtbl.add file.bare spelling.N.Import_member.name
         { from = pkg; member = member.N.Import_member.name; at }
     end
@@ -229,7 +229,7 @@ let import_file env (file : file) (decls : N.Decl.t list) =
                    (quote other) (where at))
           | None ->
               if record id (Whole (name_of spelling)) span then begin
-                Option.iter (fun (a : N.Name.t) -> Uses.add env.uses a.N.Name.span (Uses.Package id)) alias;
+                Option.iter (fun (a : N.Name.t) -> Uses.add env.per_check.uses a.N.Name.span (Uses.Package id)) alias;
                 Hashtbl.replace file.qualifiers (name_of spelling) (id, span)
               end)
   in

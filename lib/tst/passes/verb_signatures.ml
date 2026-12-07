@@ -45,7 +45,7 @@ let introduce env intro ~at span name kind =
   | Some p ->
       (* A later introduction, such as the second `T Type`, names the
          parameter the first introduction made. *)
-      Uses.param env.uses ~declaration:false at p;
+      Uses.param env.per_check.uses ~declaration:false at p;
       if p.Ty.kind <> kind then
         error env span
           (Printf.sprintf "%s is introduced as both a type and a number" (quote name));
@@ -55,7 +55,7 @@ let introduce env intro ~at span name kind =
       Env.report_shadowing env intro.file ~what:"a type or number parameter"
         ~types:(kind = Ty.Type_kind) { N.Name.text = name; span = at };
       let p = Env.fresh_param env ~name ~kind in
-      Uses.param env.uses ~declaration:true at p;
+      Uses.param env.per_check.uses ~declaration:true at p;
       intro.found <- intro.found @ [ (name, p) ];
       intro.met <- p :: intro.met;
       p
@@ -380,8 +380,9 @@ let takes_number_at tables (d, v) arity i =
 
 let promote env tables =
   (* Identifiers are looked up here ahead of pass 5, which looks them up
-     again and reports any problem with them; this pass reports nothing. *)
-  let saved = !(env.diagnostics) in
+     again, reports any problem with them and records their uses; this pass
+     runs quietly, so it reports and records nothing. *)
+  Env.quietly env @@ fun env ->
   let verbs = all_verbs env () in
   let index = index env verbs in
   let calls = Hashtbl.create 64 in
@@ -416,8 +417,7 @@ let promote env tables =
   while !changed do
     changed := false;
     List.iter promote_verb verbs
-  done;
-  env.diagnostics := saved
+  done
 
 let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   let intro = { found = []; explicit = []; marks = []; met = []; numbers = numbers_of tables d v; file = d.file } in

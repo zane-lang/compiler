@@ -117,12 +117,12 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
       probe_name env ctx id;
       match find_local ctx text with
       | Some b ->
-          Uses.local env.uses ~span:id.N.Name.span b.local;
+          Uses.local env.per_check.uses ~span:id.N.Name.span b.local;
           value_call (mk (T.Expr.Var (T.Name_ref.Local b.local)) b.local.T.Local.ty at)
       | None -> (
           match lookup_values env ctx.file text with
           | d :: _ when not (is_function d) ->
-              Uses.add env.uses id.N.Name.span (Uses.Decl d.id);
+              Uses.add env.per_check.uses id.N.Name.span (Uses.Decl d.id);
               value_call (constant_ref env ctx d at)
           | [] ->
               let hint = missing_import_hint env ctx.file text ~members:(package_values env) in
@@ -137,11 +137,11 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
           skip_handler env ctx handle;
           (invalid span, None)
       | Ok (pkg, found, reachable) -> (
-          Uses.add env.uses q.N.Name.span (Uses.Package pkg);
+          Uses.add env.per_check.uses q.N.Name.span (Uses.Package pkg);
           let name = pkg ^ "$" ^ ident.N.Name.text in
           match reachable with
           | d :: _ when not (is_function d) ->
-              Uses.add env.uses ident.N.Name.span (Uses.Decl d.id);
+              Uses.add env.per_check.uses ident.N.Name.span (Uses.Decl d.id);
               value_call (constant_ref env ctx d at)
           | [] ->
               error env at

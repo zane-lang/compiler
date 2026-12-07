@@ -47,9 +47,9 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
         match compare (Diagnostic.position a) (Diagnostic.position b) with
         | 0 -> compare a.Diagnostic.message b.Diagnostic.message
         | c -> c)
-      !(env.Env.diagnostics)
+      !(env.Env.per_check.diagnostics)
   in
-  { program; diagnostics; index = lazy (Index.build env env.Env.uses) }
+  { program; diagnostics; index = lazy (Index.build env env.Env.per_check.uses) }
 
 (* The text a build read from [path], which a span is read back out of. *)
 let source packages path = Source.Files.find (Assembly.sources packages) path

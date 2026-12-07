@@ -54,7 +54,7 @@ let match_ env ~flow ctx (m : N.Match_expr.t) =
                 | `Variant (tid, cases) -> (
                     match List.assoc_opt case cases with
                     | Some t ->
-                        Uses.add env.uses p.N.Match_pattern.case.N.Name.span (Uses.Field (tid, case));
+                        Uses.add env.per_check.uses p.N.Match_pattern.case.N.Name.span (Uses.Field (tid, case));
                         Some t
                     | None ->
                         error env p.N.Match_pattern.case.N.Name.span
@@ -62,7 +62,7 @@ let match_ env ~flow ctx (m : N.Match_expr.t) =
                         Some Ty.Error)
                 | `Enum (tid, members) ->
                     if List.mem case members then
-                      Uses.add env.uses p.N.Match_pattern.case.N.Name.span (Uses.Member (tid, case));
+                      Uses.add env.per_check.uses p.N.Match_pattern.case.N.Name.span (Uses.Member (tid, case));
                     if not (List.mem case members) then
                       error env p.N.Match_pattern.case.N.Name.span
                         (Printf.sprintf "%s has no member %s" (quote tid.Ty.name) (quote case));

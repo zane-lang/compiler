@@ -40,15 +40,11 @@ let rec declared_type env ctx (te : N.Type_expr.t) (value_ty : Ty.t) =
 (* Whether [te] names a generic type with no arguments, so that a declaration
    written with it takes the arguments from its value. A caller asks this
    before it resolves [te] itself, which records the name's uses and any
-   error, so this lookup records neither: not even inside an instance, where
-   an error is also kept in [relocated]. *)
+   error, so this lookup runs quietly and records neither ([Env.quietly]). *)
 let bare_generic env ctx (te : N.Type_expr.t) =
   match te.N.Type_expr.node with
   | N.Type_expr.Path { name; generics = [] } -> (
-      let quiet =
-        { env with uses = Uses.create false; diagnostics = ref []; relocated = ref []; pending_blocks = ref [] }
-      in
-      match Type_decls.resolve_head quiet (type_scope ctx) name with
+      match Env.quietly env (fun quiet -> Type_decls.resolve_head quiet (type_scope ctx) name) with
       | Type_decls.Declared d -> (
           match Types.type_info env.types d.id with Some info -> info.params <> [] | None -> false)
       | Type_decls.Intrinsic_type info -> info.params <> []

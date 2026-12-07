@@ -114,7 +114,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
   match callee.N.Expr.node with
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Ident id; span = at } -> (
       let text = id.N.Name.text in
-      if Uses.is_placeholder env.uses text then Uses.probe env.uses id.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
+      if Uses.is_placeholder env.per_check.uses text then Uses.probe env.per_check.uses id.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
       (* A lambda-variable with a subject is called the way a method is. *)
       let value =
         match find_local ctx text with
@@ -123,7 +123,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
       in
       match value with
       | Some ({ T.Expr.ty = Ty.Verb { Ty.this_ = Some _; is_mut = m; _ }; node = T.Expr.Var (T.Name_ref.Local l); _ } as fn) ->
-          Uses.local env.uses ~span:id.N.Name.span l;
+          Uses.local env.per_check.uses ~span:id.N.Name.span l;
           if m <> is_mut then
             error env span
               (if m then "this function value is `mut`, so it is called with `!`"
@@ -146,11 +146,11 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
           skip_handler env ctx handle;
           (invalid span, None)
       | Ok pkg ->
-          Uses.add env.uses q.N.Name.span (Uses.Package pkg);
+          Uses.add env.per_check.uses q.N.Name.span (Uses.Package pkg);
           resolve_in ~at:ident.N.Name.span [ named_in ~any:true (S.Package pkg) ident.N.Name.text ] ident.N.Name.text)
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Intrinsic { package = ns; ident }; _ } -> (
-      if Uses.is_placeholder env.uses ident.N.Name.text then
-        Uses.probe env.uses ident.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
+      if Uses.is_placeholder env.per_check.uses ident.N.Name.text then
+        Uses.probe env.per_check.uses ident.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
       let spelling = "@" ^ ns.N.Name.text ^ "$" ^ ident.N.Name.text in
       match Intrinsics.find_functions ns.N.Name.text ident.N.Name.text with
       | cands when Intrinsics.is_worker spelling ->

@@ -170,10 +170,10 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
       in
       (match (declared, definition env (Ty.subst o.subst o.sig_.ret)) with
       | Some id, _ ->
-          List.iter (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Label (id, name))) entries
+          List.iter (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.per_check.uses f.N.Field_arg.name.N.Name.span (Uses.Label (id, name))) entries
       | None, Some (tid, Struct _) ->
           List.iter
-            (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
+            (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.per_check.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
             entries
       | _ -> ());
       let well_formed = request env ~args:o.converted o.sig_ o.subst span in
@@ -313,7 +313,7 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
   | `Type (built, open_) -> (
       match (definition env built, member) with
       | Some (tid, Variant cases), Some m when List.mem_assoc m cases ->
-          Option.iter (fun (n : N.Name.t) -> Uses.add env.uses n.N.Name.span (Uses.Field (tid, m))) name.N.Constructor_name.member;
+          Option.iter (fun (n : N.Name.t) -> Uses.add env.per_check.uses n.N.Name.span (Uses.Field (tid, m))) name.N.Constructor_name.member;
           no_handler ();
           case_form env ctx span tid (List.assoc m cases) built open_ m args
       | Some (tid, Enum members), Some m when List.mem m members ->

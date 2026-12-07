@@ -327,12 +327,7 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
       Env.error env span message
     end
   in
-  let quietly f =
-    let was = !report in
-    report := false;
-    f ();
-    report := was
-  in
+  let quietly f = Fixpoint.without_reports report f in
   (* The locals that name storage outside the body: the parameters of the verb
      and of its lambdas, other than a `^T` one, which moves in. *)
   let outside = Hashtbl.create 8 in
