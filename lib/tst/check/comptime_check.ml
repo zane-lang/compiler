@@ -27,8 +27,7 @@ let reaches_capability env (t : Ty.t) =
     Type_decls.is_capability env t
     ||
     match t with
-    | Ty.Reference t | Ty.Roaming t -> walk t
-    | Ty.Intrinsic { args; _ } -> List.exists (function Ty.Type t -> walk t | Ty.Number _ -> false) args
+    | Ty.Reference _ | Ty.Roaming _ | Ty.Intrinsic _ -> List.exists walk (Ty.children t)
     | Ty.Named (tid, args) when not (Hashtbl.mem seen t) -> (
         Hashtbl.add seen t ();
         match Type_decls.type_info_of_id env tid with
@@ -37,7 +36,12 @@ let reaches_capability env (t : Ty.t) =
         | Some ({ definition = Some (Distinct u); _ } as info) ->
             walk (Ty.instantiate info.params args u)
         | _ -> false)
-    | _ -> false
+    (* An instance already examined. *)
+    | Ty.Named _ -> false
+    (* A function value captures nothing, and a concept type is never
+       storage (syntax.md §2.8), so neither holds a capability. *)
+    | Ty.Verb _ | Ty.Concept _ -> false
+    | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
   in
   walk t
 

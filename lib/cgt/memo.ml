@@ -24,30 +24,13 @@ type t = {
   credit : int;
 }
 
-(* The number of 8-byte words a memoized value of [t] takes: its bytes,
-   rounded up. [None] for a type that owns a block or holds an address
+(* The number of 8-byte words a memoized value of [t] takes. A value made
+   only of scalars takes one word for each scalar; any other value takes
+   its bytes, rounded up to words. [None] for a type that holds an address
    anywhere in it, since such a value is more than its bytes. *)
-let rec fixed (t : Ty.t) =
-  match t with
-  | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 -> false
-  | Ty.Packed t -> fixed t
-  | Ty.Struct ts | Ty.Sum ts -> List.for_all fixed ts
-  | Ty.Array (t, _) -> fixed t
-  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> true
-
-let rec scalars (t : Ty.t) =
-  match t with
-  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> true
-  | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.for_all scalars ts
-  | _ -> false
-
-(* A value made only of scalars takes one word for each scalar; any other
-   value takes its bytes, rounded up to words. *)
 let words (t : Ty.t) =
-  if scalars t then
-    let rec count (t : Ty.t) = match t with Ty.Void -> 0 | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.fold_left (fun n t -> n + count t) 0 ts | _ -> 1 in
-    Some (count t)
-  else if fixed t then Some ((fst (Ty.size_align t) + 7) / 8)
+  if Ty.scalars t then Some (Ty.count_scalars t)
+  else if not (Ty.holds_address t) then Some ((fst (Ty.size_align t) + 7) / 8)
   else None
 
 (* At most eight words of arguments and eight of result, so a lookup reads

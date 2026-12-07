@@ -84,9 +84,6 @@ let type_info_of_id env tid = Types.type_info_of_id env.types tid
 let rec concepts_in (t : Ty.t) =
   match t with
   | Ty.Concept _ -> [ t ]
-  | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
-      List.concat_map (function Ty.Type t -> concepts_in t | Ty.Number _ -> []) args
-  | Ty.Reference t | Ty.Roaming t -> concepts_in t
   (* A function value is storage, and so is what it returns and anything
      its subject or its parameters store. *)
   | Ty.Verb v ->
@@ -97,7 +94,8 @@ let rec concepts_in (t : Ty.t) =
       @ List.map snd (List.concat_map param_concepts (Option.to_list v.Ty.this_ @ v.Ty.params))
       @ concepts_in v.Ty.ret
       @ Option.fold ~none:[] ~some:concepts_in v.Ty.abort
-  | _ -> []
+  | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ -> List.concat_map concepts_in (Ty.children t)
+  | Ty.Param _ | Ty.Veiled _ | Ty.Error -> []
 
 (* The concept types a parameter of type [t] stores, each with the storage
    type that holds it, in written order. A parameter may be a concept type
@@ -105,12 +103,14 @@ let rec concepts_in (t : Ty.t) =
    type inside a storage type is listed. *)
 and param_concepts (t : Ty.t) =
   match Ty.strip_mode t with
-  | Ty.Concept (Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _) as t ->
-      List.concat_map (fun (_, e) -> param_concepts e) (Entries.entry_types t)
-  (* A binder holds its value as a parameter does. *)
-  | Ty.Concept (Ty.Block e) -> param_concepts e
-  | Ty.Concept _ -> []
-  | t -> List.map (fun c -> (t, c)) (concepts_in t)
+  (* A literal's entries are passed as parameters are, and a binder holds
+     its value as a parameter does. *)
+  | Ty.Concept (Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _ | Ty.Block _) as t ->
+      List.concat_map param_concepts (Ty.children t)
+  | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Block_arg | Ty.Type_value) -> []
+  | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error) as t
+    ->
+      List.map (fun c -> (t, c)) (concepts_in t)
 
 (* The first concept type [t] holds as storage, in written order. *)
 let concept_in t = List.nth_opt (concepts_in t) 0
@@ -203,21 +203,13 @@ let check_result env span what (t : Ty.t) =
    in a function type's subject, parameters, result and abort type, in a
    type argument, and in the entry types of a concept type. *)
 let rec check_function_types env span (t : Ty.t) =
-  let inside = check_function_types env span in
-  match t with
+  (match t with
   | Ty.Verb v ->
       check_result env span "this function type returns" v.Ty.ret;
-      Option.iter (check_result env span "this function type aborts with") v.Ty.abort;
-      List.iter inside (Option.to_list v.Ty.this_ @ v.Ty.params @ [ v.Ty.ret ] @ Option.to_list v.Ty.abort)
-  | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
-      List.iter (function Ty.Type t -> inside t | Ty.Number _ -> ()) args
-  | Ty.Reference t | Ty.Roaming t -> inside t
-  | Ty.Concept (Ty.Block t) -> inside t
-  | Ty.Concept (Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _) ->
-      List.iter (fun (_, e) -> inside e) (Entries.entry_types t)
-  | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Block_arg | Ty.Type_value)
-  | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
-      ()
+      Option.iter (check_result env span "this function type aborts with") v.Ty.abort
+  | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
+      ());
+  List.iter (check_function_types env span) (Ty.children t)
 
 (* A misplaced type argument (generics.md §3.6): a reference type,
    or an `&`, that an instance puts where a value mould holds only values
@@ -246,28 +238,20 @@ let is_value env (t : Ty.t) =
 let rec filled_references env (raw : Ty.t) (inst : Ty.t) =
   match (raw, inst) with
   | Ty.Reference (Ty.Param _), Ty.Reference x -> if is_value env x then [ (x, Under_reference) ] else []
+  (* [inst] is [raw] with its parameters filled in, and an `&` type that
+     fills `^` is that `&` type, so a `^` here may meet an `&` there. *)
   | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i) -> filled_references env r i
-  (* A literal's elements are passed in the mode its element writes, and a
-     binder holds its value in the mode the block's type argument writes. *)
-  | Ty.Concept (Ty.Array_lit (r, _)), Ty.Concept (Ty.Array_lit (i, _))
-  | Ty.Concept (Ty.Block r), Ty.Concept (Ty.Block i) ->
-      filled_references env r i
-  | Ty.Named (_, ra), Ty.Named (_, ia) | Ty.Intrinsic { args = ra; _ }, Ty.Intrinsic { args = ia; _ }
-    when List.length ra = List.length ia ->
-      List.concat
-        (List.map2
-           (fun r i ->
-             match (r, i) with Ty.Type r, Ty.Type i -> filled_references env r i | _ -> [])
-           ra ia)
-  | Ty.Verb r, Ty.Verb i -> (
-      match (verb_parts r, verb_parts i) with
-      | rs, is when List.length rs = List.length is ->
-          List.concat (List.map2 (filled_references env) rs is)
-      | _ -> [])
-  | _ -> []
-
-and verb_parts (v : Ty.verb) =
-  Option.to_list v.Ty.this_ @ v.Ty.params @ [ v.Ty.ret ] @ Option.to_list v.Ty.abort
+  (* Every other component keeps the mode it writes: a literal's entries
+     are passed in the mode its entry type writes, a binder holds its value
+     in the mode the block's type argument writes, and a function type's
+     parts are passed as written. A map literal's entry types are walked
+     like the others, though no `&T` reaches one: verb_signatures.ml
+     rejects a marked `&T` anywhere but a parameter's own type and an
+     array literal's element. *)
+  | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error), _ -> (
+      match Ty.zip raw inst with
+      | Some (pairs, _) -> List.concat_map (fun (r, i) -> filled_references env r i) pairs
+      | None -> [])
 
 (* A function type's parts keep their passing modes: a borrow, a take and a
    reference are passed differently, so a function is used only at the
@@ -279,57 +263,45 @@ let rec modes_agree env (expected : Ty.t) (actual : Ty.t) =
   let rec erase (t : Ty.t) : Ty.t =
     match t with
     | Ty.Roaming v when Ty.free_params v = [] && not (Ty.unknown v) && not (is_reference env v) -> erase v
-    | Ty.Roaming v -> Ty.Roaming (erase v)
-    | Ty.Reference v -> Ty.Reference (erase v)
-    | Ty.Verb v ->
-        Ty.Verb
-          {
-            v with
-            Ty.this_ = Option.map erase v.Ty.this_;
-            params = List.map erase v.Ty.params;
-            ret = erase v.Ty.ret;
-            abort = Option.map erase v.Ty.abort;
-          }
-    | Ty.Named (id, args) -> Ty.Named (id, List.map erase_arg args)
-    | Ty.Intrinsic i -> Ty.Intrinsic { i with args = List.map erase_arg i.args }
-    | t -> t
-  and erase_arg = function Ty.Type t -> Ty.Type (erase t) | n -> n in
+    | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
+        Ty.map erase t
+  in
   match (Ty.strip_mode expected, Ty.strip_mode actual) with
   | Ty.Verb _, Ty.Verb _ ->
       Ty.contains_error expected || Ty.contains_error actual
       || Ty.agrees (erase (Ty.strip_mode expected)) (erase (Ty.held_as ~dst:expected ~src:actual))
-  | Ty.Named (x, xs), Ty.Named (y, ys) when x = y && List.length xs = List.length ys ->
-      List.for_all2 (modes_agree_arg env) xs ys
-  | Ty.Intrinsic x, Ty.Intrinsic y when List.length x.args = List.length y.args ->
-      List.for_all2 (modes_agree_arg env) x.args y.args
-  | _ -> true
-
-and modes_agree_arg env a b =
-  match (a, b) with Ty.Type a, Ty.Type b -> modes_agree env a b | _ -> true
+  (* A function type anywhere inside the two types is held to the same
+     rule, so each pair of components is compared; two types of different
+     heads are unification's to reject, not this check's. *)
+  | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error), _ -> (
+      match Ty.zip (Ty.strip_mode expected) (Ty.strip_mode actual) with
+      | Some (pairs, _) -> List.for_all (fun (e, a) -> modes_agree env e a) pairs
+      | None -> true)
 
 (* The reference types [inst] puts where [raw] writes a bare type parameter
    as a result or abort type: of the verb itself when [top], and of every
    function type inside it. Such a result would hand back a borrow
    (memory.md §2.9), which a written signature is rejected for. *)
 let rec bare_results env ~top (raw : Ty.t) (inst : Ty.t) =
-  let here r i = match r with Ty.Param _ when is_reference env i -> [ i ] | _ -> [] in
-  let inside r i = bare_results env ~top:false r i in
+  let here (r : Ty.t) i =
+    match r with
+    | Ty.Param _ when is_reference env i -> [ i ]
+    | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> []
+  in
+  let inside (r, i) = bare_results env ~top:false r i in
   match (raw, inst) with
   | Ty.Param _, i when top -> here raw i
-  | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i)
-  | Ty.Concept (Ty.Block r), Ty.Concept (Ty.Block i) ->
-      inside r i
-  | Ty.Verb r, Ty.Verb i
-    when List.length r.Ty.params = List.length i.Ty.params
-         && Option.is_some r.Ty.abort = Option.is_some i.Ty.abort ->
-      here r.Ty.ret i.Ty.ret
-      @ (match (r.Ty.abort, i.Ty.abort) with Some r, Some i -> here r i | _ -> [])
-      @ List.concat (List.map2 inside (verb_parts r) (verb_parts i))
-  | Ty.Named (_, ra), Ty.Named (_, ia) | Ty.Intrinsic { args = ra; _ }, Ty.Intrinsic { args = ia; _ }
-    when List.length ra = List.length ia ->
-      List.concat
-        (List.map2 (fun r i -> match (r, i) with Ty.Type r, Ty.Type i -> inside r i | _ -> []) ra ia)
-  | _ -> []
+  (* An `&` type that fills `^` is that `&` type ([Ty.subst]). *)
+  | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i) -> inside (r, i)
+  | Ty.Verb r, Ty.Verb i -> (
+      match Ty.zip raw inst with
+      | Some (pairs, _) ->
+          here r.Ty.ret i.Ty.ret
+          @ (match (r.Ty.abort, i.Ty.abort) with Some r, Some i -> here r i | _ -> [])
+          @ List.concat_map inside pairs
+      | None -> [])
+  | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error), _ -> (
+      match Ty.zip raw inst with Some (pairs, _) -> List.concat_map inside pairs | None -> [])
 
 (* Whether a value slot of type [ft] holds a reference. *)
 let holds_reference env (ft : Ty.t) =
@@ -376,8 +348,14 @@ let stray_reference env (t : Ty.t) =
             List.find_map (fun (_, ft) -> walk (Ty.instantiate info.params args ft)) fs
         | Some ({ definition = Some (Distinct u); _ } as info) -> walk (Ty.instantiate info.params args u)
         | _ -> None)
-    | Ty.Intrinsic { args; _ } -> List.find_map (function Ty.Type a -> walk a | Ty.Number _ -> None) args
-    | _ -> None
+    (* An instance already examined, or a walk past its budget. *)
+    | Ty.Named _ -> None
+    (* An intrinsic container owns its elements, and a literal its
+       entries. *)
+    | Ty.Intrinsic _ | Ty.Concept _ -> List.find_map walk (Ty.children t)
+    (* A function value captures nothing, so it reaches nothing. *)
+    | Ty.Verb _ -> None
+    | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None
   in
   walk t
 
@@ -468,10 +446,12 @@ let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
         Ty.same (Ty.strip_mode x) (Ty.strip_mode bad)
         ||
         match x with
-        | Ty.Named (_, a) | Ty.Intrinsic { args = a; _ } ->
-            List.exists (function Ty.Type x -> mentions x | Ty.Number _ -> false) a
-        | Ty.Reference x | Ty.Roaming x -> mentions x
-        | _ -> false
+        | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ ->
+            List.exists mentions (Ty.children x)
+        (* [wrong_kind] never looks inside a function type, so the type it
+           reports never came in through one. *)
+        | Ty.Verb _ -> false
+        | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
       in
       let at =
         match List.find_opt (function Ty.Type x, _ -> mentions x | _ -> false) args with
@@ -1235,13 +1215,18 @@ let check_growing_arguments env () =
         | Some target when List.compare_lengths target.params args = 0 ->
             List.iter2 (add_argument_edges owner member target) target.params args
         | _ -> ());
-        List.iter (occurrences_arg owner member) args
-    | Ty.Intrinsic { args; _ } -> List.iter (occurrences_arg owner member) args
-    | Ty.Reference t | Ty.Roaming t -> occurrences owner member t
-    | _ -> ()
-  and occurrences_arg owner member = function
-    | Ty.Type t -> occurrences owner member t
-    | Ty.Number _ -> ()
+        List.iter (occurrences owner member) (Ty.children t)
+    | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ ->
+        List.iter (occurrences owner member) (Ty.children t)
+    (* A function-typed member holds only a function pointer, so an
+       instance of its owner has one finite layout whatever the function
+       type's arguments are, and generics.md §2.4 lists no function type
+       among the members the rule follows. A generic verb that recurses
+       through such a member at a growing argument is stopped by the
+       instance limit (Instances) instead (remediation plan of the
+       December 2026 audit, decision 3). *)
+    | Ty.Verb _ -> ()
+    | Ty.Param _ | Ty.Veiled _ | Ty.Error -> ()
   in
   List.iter
     (fun (owner : type_info) ->

@@ -564,17 +564,19 @@ exits non-zero if there is any.
 ```ocaml
 (* lib/tst/model/ty.ml *)
 type t =
-  | Named of { id : Type_id.t; args : arg list }  (* a declared type, applied *)
+  | Named of type_id * arg list                   (* a declared type, applied *)
+  | Intrinsic of { namespace : string; name : string; args : arg list }
+                                                  (* @primitives$I64, @runtime$List<T>, ... *)
   | Reference of t                                (* &T *)
   | Roaming of t                                  (* ^T *)
-  | Primitive of Primitive.t                      (* @primitives$I64, ... *)
-  | Concept of concept                            (* literals, blocks *)
+  | Concept of concept                            (* literals, blocks, Type *)
   | Verb of verb                                  (* a function type *)
-  | Param of Param_id.t                           (* inside a generic declaration *)
+  | Param of param                                (* inside a generic declaration *)
+  | Veiled of param                               (* a veiled value's type, see D4 *)
   | Error                                         (* see D4 *)
 
 and arg = Type of t | Number of number
-and number = Known of int | Param_num of Param_id.t
+and number = Known of int | Number_param of param
 
 and concept =
   | Integer_lit | Decimal_lit | Text_lit           (* @concepts$Int, Float, String *)
@@ -583,8 +585,33 @@ and concept =
   | Map_lit of t * t                               (* @concepts$Map<K, V> *)
   | Block of t                                     (* @concepts$Block<T> *)
   | Block_arg                                      (* a written block *)
-  | Type_concept                                  (* Type *)
+  | Type_value                                     (* a type written as a value *)
+
+and verb = { this_ : t option; params : t list; ret : t; abort : t option; is_mut : bool }
 ```
+
+`Ty` lists what a type holds in one function, so a walk over types names
+only the constructors where it acts differently. `Ty.components` returns the
+direct parts of a type in component order: a `Named` or `Intrinsic` type's
+arguments, the type under `&` or `^`, a function type's subject,
+parameters, result and abort, a block's type, and a literal concept type's
+entry types and length. Component order is written order for every
+constructor but a function type, which a program writes result first:
+`Int?Error[Bool]` has the components `Bool`, `Int`, `Error`.
+`Ty.children` keeps the types among those parts, and `Ty.numbers` the
+numbers. `Ty.map`, `Ty.exists`, `Ty.iter` and `Ty.fold` walk a type through
+`Ty.children`, and `Ty.zip` pairs the children of two types that have the
+same head, the constructor and everything else that is not a part, and
+returns `None` for two different heads. `Ty.literal` holds the shape of an
+array or map concept type, which `Ty.components` and `Tst.Entries` both
+read. A walk that also follows a declared type's members looks the
+members up in the type table itself. A walk that leaves a child out names
+that child's constructor in its own match and states why in a comment: `Ty.wildcard` keeps a block's type,
+because a block is never converted (`generics.md` §5.5), and the growing
+check does not look inside a function type. `Ty.to_string` and
+`Ty.canonical` keep their own recursion, because each constructor has its
+own spelling. `tests/unit/type_children.ml` checks each constructor's
+parts, and that `Ty.map_parts` and `Ty.zip` keep each part in its place.
 
 **D5. An `alias` is expanded when it is resolved, and a `type` gets an identity
 of its own.** An alias is "an interchangeable alternate name"

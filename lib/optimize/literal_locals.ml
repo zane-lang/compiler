@@ -23,15 +23,6 @@ open Cgt.Traverse
 let reads =
   Cgt.Runtime.[ Array_at; List_at; Out_of_range; Text_equal; Text_hash; Text_find_pair; Text_find_any; Too_deep ]
 
-(* Whether a value of the type can hold a handle or an address: an
-   argument that can be an owner moved into the callee. *)
-let rec owns (t : Ty.t) =
-  match t with
-  | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 -> true
-  | Ty.Struct ts | Ty.Sum ts -> List.exists owns ts
-  | Ty.Array (t, _) | Ty.Packed t -> owns t
-  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> false
-
 let func (f : Func.t) =
   (* Locals whose slot is lent, moved out of or stored to. *)
   let barred = Hashtbl.create 16 in
@@ -61,7 +52,9 @@ let func (f : Func.t) =
         ~expr:(fun e ->
           match e.Expr.node with
           | Expr.Runtime { fn; _ } -> not (List.mem fn reads)
-          | Expr.Call { args; _ } -> List.exists (fun (a : Expr.t) -> owns a.Expr.ty) args
+          (* An argument that holds an address can be an owner moved into
+             the callee. *)
+          | Expr.Call { args; _ } -> List.exists (fun (a : Expr.t) -> Ty.holds_address a.Expr.ty) args
           | Expr.Call_value _ | Expr.Foreign_call _ -> true
           | _ -> false)
         ~stat:(function Stat.Spawn _ | Stat.Reserve _ -> true | _ -> false)

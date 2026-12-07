@@ -121,14 +121,6 @@ let wide (f : Func.t) =
    that where other code finds it. *)
 type reach = { escaped : (int, unit) Hashtbl.t; points : (int, int) Hashtbl.t }
 
-(* Whether a value of this type holds an address. *)
-let rec addresses (t : Ty.t) =
-  match t with
-  | Ty.Ptr | Ty.Ref | Ty.Box32 -> true
-  | Ty.Struct ts | Ty.Sum ts -> List.exists addresses ts
-  | Ty.Array (t, _) | Ty.Packed t -> addresses t
-  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 | Ty.Handle | Ty.Handle16 -> false
-
 let reach (f : Func.t) =
   let values = Hashtbl.create 16 in
   List.iter (fun i -> Hashtbl.replace values i ()) f.Func.values;
@@ -164,7 +156,10 @@ let reach (f : Func.t) =
   (* [used] is whether an address in this position is used where it is
      made. An address a call gives, alone or in an aggregate, may be a
      member of one it was given, so it is used where the call's own value
-     is. *)
+     is. A call whose value holds no address of any kind
+     ([Ty.holds_address]) gives none back. Only a pointer can name a
+     local's slot ([Ty.holds_pointer]), but a list's handle or a box may
+     name a block that holds one, so every address counts. *)
   let rec expr used (e : Expr.t) =
     match e.Expr.node with
     | Expr.Address i ->
@@ -176,10 +171,10 @@ let reach (f : Func.t) =
         | _ -> ())
     | Expr.Offset { base; _ } -> expr used base
     | Expr.Call { args; _ } | Expr.Runtime { args; _ } ->
-        List.iter (expr (used || not (addresses e.Expr.ty))) args
+        List.iter (expr (used || not (Ty.holds_address e.Expr.ty))) args
     | Expr.Call_value { fn; args } ->
         expr false fn;
-        List.iter (expr (used || not (addresses e.Expr.ty))) args
+        List.iter (expr (used || not (Ty.holds_address e.Expr.ty))) args
     | Expr.Deref x | Expr.Snapshot x | Expr.Take { address = x; _ } -> expr true x
     | _ ->
         let es, bodies = Traverse.expr_parts e in
@@ -528,20 +523,12 @@ let last_named stats =
     stats;
   last
 
-(* Whether a type holds a handle or an address anywhere: a value of it
-   lives in part in memory that a constant written as a [Let] cannot
-   describe. *)
-let rec holds_ref (t : Ty.t) =
-  match t with
-  | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 -> true
-  | Ty.Struct ts | Ty.Sum ts -> List.exists holds_ref ts
-  | Ty.Array (t, _) | Ty.Packed t -> holds_ref t
-  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> false
-
-(* Whether a run of statements binds a local of such a type. *)
+(* Whether a run of statements binds a local of a type that holds a handle
+   or an address anywhere ([Ty.holds_address]): a value of it lives in part
+   in memory that a constant written as a [Let] cannot describe. *)
 let binds_ref stats =
   let found = ref false in
-  let see (t : Ty.t) = if holds_ref t then found := true in
+  let see (t : Ty.t) = if Ty.holds_address t then found := true in
   iter_stats stats
     ~expr:(fun e ->
       match e.Expr.node with Expr.Expand { result = Some _; _ } -> see e.Expr.ty | _ -> ())
@@ -591,7 +578,7 @@ let mark fn (env : known) (run : Eval.run) (fr : Eval.frame) ~named_after ~lengt
               | _ -> V.stop "a written local that cannot be stored back")
           | _ when Hashtbl.mem fn.wide id -> V.stop "a local bound here and named elsewhere"
           | _ when named_after id -> (
-              if holds_ref c.V.ty then V.stop "a local named after the run that lives elsewhere";
+              if Ty.holds_address c.V.ty then V.stop "a local named after the run that lives elsewhere";
               match V.export c.V.value with
               | Some now -> lets := (id, now, c.V.ty) :: !lets
               | None -> V.stop "a local named after the run with no constant value")
@@ -948,7 +935,7 @@ let func prog failed (f : Func.t) =
   else
     let plain = Hashtbl.create 16 in
     iter_stats f.Func.body ~expr:nothing ~stat:(function
-      | Stat.Let { id; value } when not (holds_ref value.Expr.ty) ->
+      | Stat.Let { id; value } when not (Ty.holds_address value.Expr.ty) ->
           Hashtbl.replace plain id ()
       | _ -> ());
     let reach = reach f in

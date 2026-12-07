@@ -45,7 +45,7 @@ let reaches env ~target (t : Ty.t) =
   let seen = Hashtbl.create 8 in
   let rec walk (t : Ty.t) =
     match t with
-    | Ty.Reference u | Ty.Roaming u -> walk u
+    | Ty.Reference _ | Ty.Roaming _ -> List.exists walk (Ty.children t)
     | t when Ty.same t target -> true
     | Ty.Named (tid, args) when not (Hashtbl.mem seen t) -> (
         Hashtbl.add seen t ();
@@ -54,8 +54,13 @@ let reaches env ~target (t : Ty.t) =
             List.exists (fun (_, ft) -> walk (Ty.instantiate info.params args ft)) fs
         | Some ({ definition = Some (Distinct u); _ } as info) -> walk (Ty.instantiate info.params args u)
         | _ -> false)
-    | Ty.Intrinsic { args; _ } -> List.exists (function Ty.Type a -> walk a | Ty.Number _ -> false) args
-    | _ -> false
+    (* An instance already examined. *)
+    | Ty.Named _ -> false
+    | Ty.Intrinsic _ -> List.exists walk (Ty.children t)
+    (* A function value captures nothing, and a concept type is never
+       storage (syntax.md §2.8), so neither reaches an object. *)
+    | Ty.Verb _ | Ty.Concept _ -> false
+    | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
   in
   walk t
 

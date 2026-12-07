@@ -101,12 +101,7 @@ let memo env (m : Cgt.Memo.t) =
   let words_of t = (fst (size_align t) + 7) / 8 in
   (* A value of scalars only, a struct's included, is taken apart into
      words directly, one word to each scalar, and needs no buffer. *)
-  let rec scalars (t : Ty.t) =
-    match t with
-    | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> true
-    | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.for_all scalars ts
-    | _ -> false
-  in
+  let scalars = Ty.scalars in
   let rec flatten (t : Ty.t) v =
     match t with
     | Ty.Void -> []
@@ -117,7 +112,6 @@ let memo env (m : Cgt.Memo.t) =
     | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.concat (List.mapi (fun i t -> flatten t (Llvm.build_extractvalue v i "" b)) ts)
     | _ -> Diagnostic.bug "codegen: a remembered value that is not scalars"
   in
-  let rec count (t : Ty.t) = match t with Ty.Void -> 0 | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.fold_left (fun n t -> n + count t) 0 ts | _ -> 1 in
   let rec rebuild (t : Ty.t) ws =
     match (t, ws) with
     | Ty.Void, ws -> (Llvm.undef (stored env t), ws)
@@ -165,7 +159,7 @@ let memo env (m : Cgt.Memo.t) =
         | Address -> of_place t (param ()))
       a.params
   in
-  let result_words = match ret_passing with Words n -> n | (Itself | Address) when scalars ret -> count ret | Itself | Address -> words_of ret in
+  let result_words = match ret_passing with Words n -> n | (Itself | Address) when scalars ret -> Ty.count_scalars ret | Itself | Address -> words_of ret in
   (* A table threads share keeps a version in each entry's meta word, which
      a miss makes odd while it writes the entry and even again after, so a
      lookup that reads the same even version before and after the entry's

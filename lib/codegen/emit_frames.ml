@@ -346,12 +346,6 @@ let has_terminator b =
    merges like a plain load. A wider value is read by the runtime,
    which retries a torn read and fences the same way. *)
 let snapshot_read t =
-  let rec names_block = function
-    | Ty.Ptr | Ty.Ref | Ty.Box32 | Ty.Handle | Ty.Handle16 -> true
-    | Ty.Struct ts | Ty.Sum ts -> List.exists names_block ts
-    | Ty.Array (t, _) | Ty.Packed t -> names_block t
-    | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> false
-  in
   if size_align t <> (8, 8) then `Runtime
-  else if names_block t then `Acquire
+  else if Ty.holds_address t then `Acquire
   else `Unordered

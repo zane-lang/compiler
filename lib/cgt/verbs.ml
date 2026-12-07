@@ -218,15 +218,6 @@ let recursive st (v : verb) =
     false
   with Exit -> true
 
-(* Whether a value of [t] holds an address anywhere in it: a list's
-   handle, a reference, a box. *)
-let rec holds_address (t : Nodes.Ty.t) =
-  match t with
-  | Nodes.Ty.Handle | Nodes.Ty.Handle16 | Nodes.Ty.Ptr | Nodes.Ty.Ref | Nodes.Ty.Box32 -> true
-  | Nodes.Ty.Packed t | Nodes.Ty.Array (t, _) -> holds_address t
-  | Nodes.Ty.Struct ts | Nodes.Ty.Sum ts -> List.exists holds_address ts
-  | Nodes.Ty.Void | Nodes.Ty.I1 | Nodes.Ty.I8 | Nodes.Ty.I32 | Nodes.Ty.I64 | Nodes.Ty.F32 | Nodes.Ty.F64 -> false
-
 (* Whether [v] is given anything it can read memory through, a parameter
    that holds an address or an owner it borrows, and takes no owner. A
    function that is given only numbers computes rather than walks, and is the
@@ -239,7 +230,7 @@ let reads_through st (v : verb) =
   && List.exists
     (fun (p : T.Local.t) ->
       owned st p.T.Local.ty || Tty.is_ref p.T.Local.ty
-      || holds_address (ty st p.T.Local.span p.T.Local.ty))
+      || Nodes.Ty.holds_address (ty st p.T.Local.span p.T.Local.ty))
     v.params
 
 (* [v]'s size where a loop's body writes it out as a walk, or [None]. *)

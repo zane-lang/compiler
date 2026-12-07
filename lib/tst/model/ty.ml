@@ -11,7 +11,15 @@
    package, since the namespace is also where their operators and methods are
    found (functions.md §6.1). The concept types of `@concepts$` and the `Type`
    parameter concept are [Concept]: they type literals, blocks and explicit
-   type arguments, and are never storage (syntax.md §2.8). *)
+   type arguments, and are never storage (syntax.md §2.8).
+
+   [components] lists what a type holds, in component order, and every walk
+   over a type's own structure goes through it: [children], [map],
+   [exists], [iter], [fold] and [zip]. A walk that leaves a child out
+   matches that constructor itself and states why. A walk that also
+   follows a declared type's members looks the members up in the type
+   table itself; remediation step 5 gives those walks one function. [to_string] and [canonical] spell each
+   constructor their own way, so they keep their own recursion. *)
 
 type kind = Type_kind | Number_kind
 
@@ -99,30 +107,192 @@ let string_primitive = Intrinsic { namespace = "primitives"; name = "String"; ar
    is declared. *)
 let unknown t = match t with Error | Veiled _ | Reference (Error | Veiled _) | Roaming (Error | Veiled _) -> true | _ -> false
 
+(* ---------------------------------------------------------------------- *)
+(* Structure                                                              *)
+(* ---------------------------------------------------------------------- *)
+
+(* The shape of an array or map concept type: its entry types, each with
+   the part of a literal it types, in written order, a map's key type
+   before its value type; the number of entries an array literal of the
+   type has, which a map literal type does not fix; and a function that
+   rebuilds the type with each entry type replaced by [ty part] of it and
+   the count by [number] of it. Tst.Entries reads a concept type's entries
+   through this record, and [components] reads it here, so a new literal
+   kind is one row in [literal_concept] (and one in [Entries.rows] for its
+   expression). *)
+type literal = {
+  types : (Part.t * t) list;
+  count : number option;
+  rebuild : ty:(Part.t -> t -> t) -> number:(number -> number) -> t;
+}
+
+let literal_concept (c : concept) : literal option =
+  match c with
+  | Array_lit (e, n) ->
+      Some
+        {
+          types = [ (Part.Elements, e) ];
+          count = Some n;
+          rebuild = (fun ~ty ~number -> Concept (Array_lit (ty Part.Elements e, number n)));
+        }
+  | Mixed_lit (e, n) ->
+      Some
+        {
+          types = [ (Part.Elements, e) ];
+          count = Some n;
+          rebuild = (fun ~ty ~number -> Concept (Mixed_lit (ty Part.Elements e, number n)));
+        }
+  | Map_lit (k, v) ->
+      Some
+        {
+          types = [ (Part.Keys, k); (Part.Values, v) ];
+          count = None;
+          rebuild = (fun ~ty ~number:_ -> Concept (Map_lit (ty Part.Keys k, ty Part.Values v)));
+        }
+  | Integer_lit | Decimal_lit | Text_lit | Block _ | Block_arg | Type_value -> None
+
+(* The shape of [t], or [None] when [t] is not an array or map concept
+   type. *)
+let literal (t : t) =
+  match t with
+  | Concept c -> literal_concept c
+  | Named _ | Intrinsic _ | Reference _ | Roaming _ | Verb _ | Param _ | Veiled _ | Error -> None
+
+(* The types and numbers [t] directly contains, in component order: a
+   declared or intrinsic type's arguments; the target of `&` and `^`; a
+   literal concept's entry types, then an array literal's count; a block's
+   type argument; and a function type's subject, parameters, result and
+   abort type. Component order is written order for every constructor but
+   a function type, which a program writes result first:
+   `Int?Error[Bool]` has the components `Bool`, `Int`, `Error`. A function type's `mut` is part of its head, not a
+   component ([zip]). This is the one list of what a type holds: every
+   walk over types reaches the inner types through it, through [children],
+   [numbers], [map_parts] or [zip], and names only the constructors where
+   it acts differently. *)
+let components (t : t) : arg list =
+  match t with
+  | Named (_, args) | Intrinsic { args; _ } -> args
+  | Reference x | Roaming x -> [ Type x ]
+  | Concept (Block x) -> [ Type x ]
+  | Concept ((Array_lit _ | Mixed_lit _ | Map_lit _) as c) -> (
+      match literal_concept c with
+      | Some l -> List.map (fun (_, x) -> Type x) l.types @ List.map (fun n -> Number n) (Option.to_list l.count)
+      | None -> [])
+  | Concept (Integer_lit | Decimal_lit | Text_lit | Block_arg | Type_value) -> []
+  | Verb v -> List.map (fun x -> Type x) (Option.to_list v.this_ @ v.params @ [ v.ret ] @ Option.to_list v.abort)
+  | Param _ | Veiled _ | Error -> []
+
+(* The types [t] directly contains, in component order. *)
+let children t = List.filter_map (function Type x -> Some x | Number _ -> None) (components t)
+
+(* The numbers [t] directly contains, in component order. *)
+let numbers t = List.filter_map (function Number n -> Some n | Type _ -> None) (components t)
+
+(* [t] with each type it directly contains replaced by [ty] of it, and each
+   number by [number] of it. *)
+let map_parts ~ty ~number (t : t) =
+  let arg = function Type x -> Type (ty x) | Number n -> Number (number n) in
+  match t with
+  | Named (id, args) -> Named (id, List.map arg args)
+  | Intrinsic i -> Intrinsic { i with args = List.map arg i.args }
+  | Reference x -> Reference (ty x)
+  | Roaming x -> Roaming (ty x)
+  | Concept (Block x) -> Concept (Block (ty x))
+  | Concept ((Array_lit _ | Mixed_lit _ | Map_lit _) as c) -> (
+      match literal_concept c with Some l -> l.rebuild ~ty:(fun _ x -> ty x) ~number | None -> t)
+  | Concept (Integer_lit | Decimal_lit | Text_lit | Block_arg | Type_value) -> t
+  | Verb v ->
+      Verb
+        {
+          v with
+          this_ = Option.map ty v.this_;
+          params = List.map ty v.params;
+          ret = ty v.ret;
+          abort = Option.map ty v.abort;
+        }
+  | Param _ | Veiled _ | Error -> t
+
+(* [t] with each type it directly contains replaced by [f] of it. A walk
+   that rebuilds a type maps itself over the children, so the
+   constructors it leaves alone are rebuilt unchanged. *)
+let map f t = map_parts ~ty:f ~number:Fun.id t
+
+(* Whether [p] holds for [t] or any type inside it, [t] first, then its
+   children in component order. *)
+let rec exists p t = p t || List.exists (exists p) (children t)
+
+(* [f] on [t] and on every type inside it, [t] first, then its children in
+   component order. *)
+let rec iter f t =
+  f t;
+  List.iter (iter f) (children t)
+
+(* [f] folded over [t] and every type inside it, in the order [iter]
+   visits them. *)
+let rec fold f acc t = List.fold_left (fold f) (f acc t) (children t)
+
+(* Whether two concept types have one constructor. *)
+let same_concept_head (x : concept) (y : concept) =
+  match (x, y) with
+  | Array_lit _, Array_lit _
+  | Mixed_lit _, Mixed_lit _
+  | Map_lit _, Map_lit _
+  | Block _, Block _
+  | Integer_lit, Integer_lit
+  | Decimal_lit, Decimal_lit
+  | Text_lit, Text_lit
+  | Block_arg, Block_arg
+  | Type_value, Type_value ->
+      true
+  | (Array_lit _ | Mixed_lit _ | Map_lit _ | Block _ | Integer_lit | Decimal_lit | Text_lit | Block_arg | Type_value), _
+    ->
+      false
+
+(* The children and the numbers of [a] and [b], paired in component order,
+   when the two types have the same head: one constructor, with what it
+   carries besides its components alike (a declaration's identifier, an
+   intrinsic's namespace and name, a type or a number at each argument, a
+   parameter's identifier, and a function type's parameter count, `mut`,
+   and whether it has a subject and an abort type). [None] when the heads
+   differ. [compare_with] and [unify] check the heads of two types and
+   pair the components through [zip]. *)
+let zip (a : t) (b : t) =
+  let args_alike xs ys =
+    List.compare_lengths xs ys = 0
+    && List.for_all2
+         (fun x y -> match (x, y) with Type _, Type _ | Number _, Number _ -> true | (Type _ | Number _), _ -> false)
+         xs ys
+  in
+  let same_head =
+    match (a, b) with
+    | Named (x, xs), Named (y, ys) -> x = y && args_alike xs ys
+    | Intrinsic x, Intrinsic y -> x.namespace = y.namespace && x.name = y.name && args_alike x.args y.args
+    | Reference _, Reference _ | Roaming _, Roaming _ -> true
+    | Concept x, Concept y -> same_concept_head x y
+    | Verb x, Verb y ->
+        List.compare_lengths x.params y.params = 0
+        && Option.is_some x.this_ = Option.is_some y.this_
+        && Option.is_some x.abort = Option.is_some y.abort
+        && x.is_mut = y.is_mut
+    | Param x, Param y | Veiled x, Veiled y -> x.id = y.id
+    | Error, Error -> true
+    | (Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error), _ -> false
+  in
+  if same_head then Some (List.combine (children a) (children b), List.combine (numbers a) (numbers b)) else None
+
+(* ---------------------------------------------------------------------- *)
+(* Errors                                                                 *)
+(* ---------------------------------------------------------------------- *)
+
 (* Whether [t] holds an [Error] anywhere, and with [veiled] a [Veiled]
    parameter too. *)
-let rec contains ~veiled = function
-  | Error -> true
-  | Veiled _ -> veiled
-  | Named (_, args) | Intrinsic { args; _ } -> List.exists (arg_contains ~veiled) args
-  | Reference t | Roaming t -> contains ~veiled t
-  | Concept c -> concept_contains ~veiled c
-  | Verb v ->
-      Option.fold ~none:false ~some:(contains ~veiled) v.this_
-      || List.exists (contains ~veiled) v.params
-      || contains ~veiled v.ret
-      || Option.fold ~none:false ~some:(contains ~veiled) v.abort
-  | Param _ -> false
+let contains ~veiled =
+  exists (function
+    | Error -> true
+    | Veiled _ -> veiled
+    | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ -> false)
 
-and arg_contains ~veiled = function
-  | Type t -> contains ~veiled t
-  | Number _ -> false
-
-and concept_contains ~veiled = function
-  | Array_lit (t, _) | Mixed_lit (t, _) -> contains ~veiled t
-  | Map_lit (k, v) -> contains ~veiled k || contains ~veiled v
-  | Block t -> contains ~veiled t
-  | _ -> false
+let arg_contains ~veiled = function Type t -> contains ~veiled t | Number _ -> false
 
 let contains_error = contains ~veiled:true
 let arg_contains_error = arg_contains ~veiled:true
@@ -135,6 +305,11 @@ let contains_failure = contains ~veiled:false
 (* Printing                                                               *)
 (* ---------------------------------------------------------------------- *)
 
+(* [to_string] and [canonical] below keep their own recursion: spelling a
+   type needs each constructor's punctuation around each component and the
+   position each one has (`this` before the parameters, `?` before an
+   abort type, ` and &` inside a mixed literal), which a list of children
+   does not carry. Both match every constructor. *)
 let rec to_string = function
   | Named ({ package; name }, args) -> package ^ "$" ^ name ^ args_to_string args
   | Intrinsic { namespace; name; args } ->
@@ -193,6 +368,10 @@ and verb_to_string v =
 (* The type or number each parameter stands for, by [param.id]. *)
 type subst = (int * arg) list
 
+let is_ref_type = function
+  | Reference _ -> true
+  | Named _ | Intrinsic _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error -> false
+
 let rec subst (s : subst) t =
   if s = [] then t
   else
@@ -201,23 +380,13 @@ let rec subst (s : subst) t =
         match List.assoc_opt p.id s with
         | Some (Type t) -> t
         | Some (Number _) | None -> t)
-    | Named (id, args) -> Named (id, List.map (subst_arg s) args)
-    | Intrinsic i -> Intrinsic { i with args = List.map (subst_arg s) i.args }
-    | Reference t -> Reference (subst s t)
     (* No reference is roaming: a reference has no owner to hand over, so
        `^T` filled with an `&` type is that `&` type (memory.md §2.9). *)
-    | Roaming t -> ( match subst s t with Reference _ as r -> r | t -> Roaming t)
-    | Concept c -> Concept (subst_concept s c)
-    | Verb v ->
-        Verb
-          {
-            v with
-            this_ = Option.map (subst s) v.this_;
-            params = List.map (subst s) v.params;
-            ret = subst s v.ret;
-            abort = Option.map (subst s) v.abort;
-          }
-    | Veiled _ | Error -> t
+    | Roaming x ->
+        let x = subst s x in
+        if is_ref_type x then x else Roaming x
+    | Named _ | Intrinsic _ | Reference _ | Concept _ | Verb _ | Veiled _ | Error ->
+        map_parts ~ty:(subst s) ~number:(subst_number s) t
 
 and subst_arg s = function
   | Type t -> Type (subst s t)
@@ -228,13 +397,6 @@ and subst_number s = function
   | Number_param p as n -> (
       match List.assoc_opt p.id s with Some (Number m) -> m | _ -> n)
 
-and subst_concept s = function
-  | Array_lit (t, n) -> Array_lit (subst s t, subst_number s n)
-  | Mixed_lit (t, n) -> Mixed_lit (subst s t, subst_number s n)
-  | Map_lit (k, v) -> Map_lit (subst s k, subst s v)
-  | Block t -> Block (subst s t)
-  | c -> c
-
 (* [t] with every occurrence of a type parameter in [bare] replaced by
    [Error], which [unify] accepts against any type; a bare `&T` or `^T`
    becomes [Error] whole, its mode dropped. This is a parameter's type as inference
@@ -242,27 +404,19 @@ and subst_concept s = function
    at a bare occurrence takes the type fixed elsewhere (generics.md §5.2). *)
 let rec wildcard (bare : param list) t =
   let is_bare p = List.exists (fun q -> q.id = p.id) bare in
-  let go = wildcard bare in
   match t with
   | Param p | Reference (Param p) | Roaming (Param p) when is_bare p -> Error
-  | Param _ | Veiled _ | Error -> t
-  | Named (id, args) -> Named (id, List.map (wildcard_arg bare) args)
-  | Intrinsic i -> Intrinsic { i with args = List.map (wildcard_arg bare) i.args }
-  | Reference t -> Reference (go t)
-  | Roaming t -> Roaming (go t)
-  | Concept (Array_lit (t, n)) -> Concept (Array_lit (go t, n))
-  | Concept (Mixed_lit (t, n)) -> Concept (Mixed_lit (go t, n))
-  | Concept (Map_lit (k, v)) -> Concept (Map_lit (go k, go v))
-  | Concept _ -> t
-  | Verb v ->
-      Verb
-        {
-          v with
-          this_ = Option.map go v.this_;
-          params = List.map go v.params;
-          ret = go v.ret;
-          abort = Option.map go v.abort;
-        }
+  (* A block's type argument keeps its parameters. A block is never
+     converted (generics.md §5.5), so its argument stays a marked
+     occurrence: [Signature.marks] then counts the block parameter, and
+     [Overloads.exact] drops a candidate whose block argument carries
+     another type argument instead of taking the block as a conversion.
+     The parameters inside it are also marked at a value parameter, since
+     a block's type argument introduces none, so inference reads the same
+     type either way. *)
+  | Concept (Block _) -> t
+  | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error ->
+      map (wildcard bare) t
 
 and wildcard_arg bare = function Type t -> Type (wildcard bare t) | Number n -> Number n
 
@@ -285,38 +439,18 @@ let instantiate params args t = subst (bindings params args) t
 let free_params t =
   let seen = ref [] in
   let add p = if not (List.exists (fun q -> q.id = p.id) !seen) then seen := p :: !seen in
-  let rec go = function
+  let rec go t =
+    (match t with
     | Param p -> add p
-    | Named (_, args) | Intrinsic { args; _ } -> List.iter go_arg args
-    | Reference t | Roaming t -> go t
-    | Concept c -> go_concept c
-    | Verb v ->
-        Option.iter go v.this_;
-        List.iter go v.params;
-        go v.ret;
-        Option.iter go v.abort
-    | Veiled _ | Error -> ()
-  and go_arg = function Type t -> go t | Number n -> go_number n
-  and go_number = function Known _ -> () | Number_param p -> add p
-  and go_concept = function
-    | Array_lit (t, n) | Mixed_lit (t, n) -> go t; go_number n
-    | Map_lit (k, v) -> go k; go v
-    | Block t -> go t
-    | _ -> ()
-  in
+    | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Veiled _ | Error -> ());
+    List.iter go_arg (components t)
+  and go_arg = function Type t -> go t | Number (Known _) -> () | Number (Number_param p) -> add p in
   go t;
   List.rev !seen
 
-(* The number of type constructors a type is built from. *)
-let rec size = function
-  | Named (_, args) | Intrinsic { args; _ } -> 1 + args_size args
-  | Reference t | Roaming t -> 1 + size t
-  | Verb v ->
-      let opt = Option.fold ~none:0 ~some:size in
-      1 + opt v.this_ + List.fold_left (fun n t -> n + size t) 0 v.params + size v.ret + opt v.abort
-  | Concept (Array_lit (t, _) | Mixed_lit (t, _)) -> 2 + size t
-  | Concept (Map_lit (k, v)) -> 1 + size k + size v
-  | Concept _ | Param _ | Veiled _ | Error -> 1
+(* The number of type constructors a type is built from: one for the type
+   itself, and one for each number it holds. *)
+let rec size t = 1 + args_size (components t)
 
 and args_size args = List.fold_left (fun n a -> n + match a with Type t -> size t | Number _ -> 1) 0 args
 
@@ -376,28 +510,17 @@ let is_roaming = function Roaming _ -> true | _ -> false
    type, so an expression that failed to type draws no second diagnostic
    (D4). *)
 let rec compare_with ~tolerant a b =
-  let eq = compare_with ~tolerant in
-  match (a, b) with
-  | (Error | Veiled _), _ | _, (Error | Veiled _) when tolerant -> true
-  | Error, Error -> true
-  | Veiled x, Veiled y -> x.id = y.id
-  | Named (x, xs), Named (y, ys) -> x = y && args_with ~tolerant xs ys
-  | Intrinsic x, Intrinsic y ->
-      x.namespace = y.namespace && x.name = y.name && args_with ~tolerant x.args y.args
-  | Reference x, Reference y | Roaming x, Roaming y -> eq x y
-  | Concept x, Concept y -> concept_with ~tolerant x y
-  | Verb x, Verb y ->
-      Option.equal eq x.this_ y.this_
-      && List.length x.params = List.length y.params
-      && List.for_all2 eq x.params y.params
-      && eq x.ret y.ret
-      && Option.equal eq x.abort y.abort
-      && x.is_mut = y.is_mut
-  | Param x, Param y -> x.id = y.id
-  | (Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error), _ -> false
-
-and args_with ~tolerant xs ys =
-  List.length xs = List.length ys && List.for_all2 (arg_with ~tolerant) xs ys
+  let unknown_leaf = function
+    | Error | Veiled _ -> true
+    | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ -> false
+  in
+  (tolerant && (unknown_leaf a || unknown_leaf b))
+  ||
+  match zip a b with
+  | Some (types, numbers) ->
+      List.for_all (fun (x, y) -> compare_with ~tolerant x y) types
+      && List.for_all (fun (x, y) -> number_equal x y) numbers
+  | None -> false
 
 and arg_with ~tolerant a b =
   match (a, b) with
@@ -410,16 +533,6 @@ and number_equal a b =
   | Known x, Known y -> x = y
   | Number_param x, Number_param y -> x.id = y.id
   | (Known _ | Number_param _), _ -> false
-
-and concept_with ~tolerant a b =
-  let eq = compare_with ~tolerant in
-  match (a, b) with
-  | Array_lit (t, n), Array_lit (u, m) | Mixed_lit (t, n), Mixed_lit (u, m) ->
-      eq t u && number_equal n m
-  | Map_lit (k, v), Map_lit (k', v') -> eq k k' && eq v v'
-  | Block t, Block u -> eq t u
-  | (Integer_lit | Decimal_lit | Text_lit | Block_arg | Type_value), _ -> a = b
-  | (Array_lit _ | Mixed_lit _ | Map_lit _ | Block _), _ -> false
 
 let same a b = compare_with ~tolerant:false a b
 let agrees a b = compare_with ~tolerant:true a b
@@ -470,7 +583,8 @@ let rec fixes_no_type = function
   (* A block is no value, and fixes no parameter (generics.md §5.5). *)
   | Concept (Block _ | Block_arg) -> true
   | Concept (Array_lit (e, _)) -> fixes_no_type e
-  | _ -> false
+  | Concept (Map_lit _ | Integer_lit | Decimal_lit | Text_lit | Type_value) -> false
+  | Named _ | Intrinsic _ | Reference _ | Roaming _ | Verb _ | Param _ | Veiled _ | Error -> false
 
 (* Match [pattern], which mentions the parameters in [open_], against
    [actual], extending [s]. [None] when they cannot be made equal. *)
@@ -497,38 +611,25 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      ([Type_decls.modes_agree]). *)
   | Roaming (Param p), actual when is_open p && not (is_roaming actual) ->
       unify ~open_ s (Param p) actual
-  | Named (x, xs), Named (y, ys) when x = y -> unify_args ~open_ s xs ys
-  | Intrinsic x, Intrinsic y when x.namespace = y.namespace && x.name = y.name ->
-      unify_args ~open_ s x.args y.args
-  | Reference x, Reference y | Roaming x, Roaming y -> unify ~open_ s x y
-  | Concept x, Concept y -> unify_concept ~open_ s x y
-  | Verb x, Verb y
-    when List.length x.params = List.length y.params
-         && x.is_mut = y.is_mut
-         && Option.is_some x.this_ = Option.is_some y.this_
-         && Option.is_some x.abort = Option.is_some y.abort ->
-      let pairs =
-        (match (x.this_, y.this_) with Some a, Some b -> [ (a, b) ] | _ -> [])
-        @ List.combine x.params y.params
-        @ [ (x.ret, y.ret) ]
-        @ match (x.abort, y.abort) with Some a, Some b -> [ (a, b) ] | _ -> []
-      in
-      List.fold_left
-        (fun acc (a, b) -> Option.bind acc (fun s -> unify ~open_ s a b))
-        (Some s) pairs
-  | _ -> if agrees pattern actual && free_params pattern = [] then Some s else None
-
-and unify_args ~open_ s xs ys =
-  if List.length xs <> List.length ys then None
-  else
-    List.fold_left2
-      (fun acc x y ->
-        Option.bind acc (fun s ->
-            match (x, y) with
-            | Type a, Type b -> unify ~open_ s a b
-            | Number a, Number b -> unify_number ~open_ s a b
-            | _ -> None))
-      (Some s) xs ys
+  (* A written block fixes no parameter and fits any block parameter
+     (generics.md §5.5). A block parameter handed on must carry the type
+     argument the callee declares, which the other arguments have fixed by
+     now: [zip] pairs the two type arguments below. A binder receives its
+     value as a parameter of the block's type argument does
+     (control-flow.md §2.5), so `Block<&T>`, whose binder holds a
+     reference, is not `Block<T>`, whose binder borrows. *)
+  | Concept (Block _), Concept Block_arg -> Some s
+  (* A parameter this match does not solve for is fixed elsewhere, so no
+     argument matches it here. *)
+  | Param _, _ -> None
+  | (Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _), _ -> (
+      match zip pattern actual with
+      | Some (types, numbers) ->
+          let s =
+            List.fold_left (fun acc (a, b) -> Option.bind acc (fun s -> unify ~open_ s a b)) (Some s) types
+          in
+          List.fold_left (fun acc (n, m) -> Option.bind acc (fun s -> unify_number ~open_ s n m)) s numbers
+      | None -> if agrees pattern actual && free_params pattern = [] then Some s else None)
 
 and unify_number ~open_ s pattern actual =
   match pattern with
@@ -538,23 +639,6 @@ and unify_number ~open_ s pattern actual =
       | Some (Type _) -> None
       | None -> Some ((p.id, Number actual) :: s))
   | _ -> if number_equal pattern actual then Some s else None
-
-and unify_concept ~open_ s x y =
-  match (x, y) with
-  | Array_lit (t, n), Array_lit (u, m) ->
-      Option.bind (unify ~open_ s t u) (fun s -> unify_number ~open_ s n m)
-  | Map_lit (k, v), Map_lit (k', v') ->
-      Option.bind (unify ~open_ s k k') (fun s -> unify ~open_ s v v')
-  (* A written block fixes no parameter and fits any block parameter
-     (generics.md §5.5). A block parameter handed on must carry the type
-     argument the callee declares, which the other arguments have fixed by
-     now. *)
-  | Block _, Block_arg -> Some s
-  (* A binder receives its value as a parameter of the block's type
-     argument does (control-flow.md §2.5), so `Block<&T>`, whose binder
-     holds a reference, is not `Block<T>`, whose binder borrows. *)
-  | Block t, Block u -> unify ~open_ s t u
-  | x, y -> if x = y then Some s else None
 
 (* A signature's parameter list, spelled so that two lists that differ only
    in the identifiers of their type parameters read the same: each type
@@ -585,7 +669,9 @@ let canonical ts =
         (* A block's type argument takes no part in overload identity
            (functions.md §4.1). *)
         | Block _ | Block_arg -> "@concepts$Block"
-        | c -> concept_to_string c)
+        (* These concepts hold no type, so no parameter name reaches the
+           spelling. *)
+        | (Integer_lit | Decimal_lit | Text_lit | Type_value) as c -> concept_to_string c)
     | Verb v ->
         (match v.this_ with Some t -> "this " ^ go t ^ ";" | None -> "")
         ^ String.concat "," (List.map go v.params)

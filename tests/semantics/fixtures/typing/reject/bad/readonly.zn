@@ -220,3 +220,30 @@ Unit stack(this Easel, pen ^Pen) mut {
 	this!shake();
 	return Unit();
 }
+
+/// A literal that mixes an owner and a reference taken from a read-only
+/// parameter passes the reference on, as a literal of references does: the
+/// rack each builds reaches `pen` (generics.md §8.4).
+type PenRack<T Type, n @concepts$Int> = #struct { pens @primitives$ArrayRef<&T, n>; }
+
+PenRack<T, n>(xs @concepts$Array<&T Type, n @concepts$Int>) => init{ pens = @primitives$ArrayRef.refs(xs); }
+
+Unit use(this PenRack<Pen, 2>) mut {
+	this.pens[Int(1)]!fill();
+	return Unit();
+}
+
+Unit sneakMixed(pen &Pen) {
+	own Pen(Int(1));
+	rack PenRack([own, pen]);
+	rack!use();
+	return Unit();
+}
+
+Unit sneakPlain(pen &Pen) {
+	own Pen(Int(1));
+	r &Pen = own;
+	rack PenRack([r, pen]);
+	rack!use();
+	return Unit();
+}

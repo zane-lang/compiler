@@ -43,19 +43,23 @@ from pathlib import Path
 # File: (matches, why the file binds a literal's payload, and the step that
 # removes it, if one does).
 LITERAL_PAYLOADS = {
-    "lib/tst/model/entries.ml": (10, "the module itself: the one place that knows each literal's shape"),
+    "lib/tst/model/entries.ml": (
+        4,
+        "the module itself: the one place that knows a literal expression's entries "
+        "(the concept type's shape lives in Ty.literal)",
+    ),
     "lib/tst/check/literals.ml": (6, "the literal checker builds each literal and its concept type"),
     "lib/tst/model/intrinsics.ml": (3, "builds the concept types that intrinsic signatures take"),
     "lib/tst/passes/type_decls.ml": (
-        4,
-        "resolves a written `@concepts$Array<T, n>` or `@concepts$Map<K, V>` into its type (two), "
-        "and `filled_references` compares a pattern's literal type with an instance's, "
-        "a walk over Ty.t that step 4 (Ty.children) ports",
+        2,
+        "resolves a written `@concepts$Array<T, n>` or `@concepts$Map<K, V>` into its type",
     ),
     "lib/tst/model/ty.ml": (
-        42,
-        "the type's own operations: the walks (contains, subst, unify and the others) that step 4 "
-        "(Ty.children) ports, and to_string and canonical, which spell a concept type",
+        17,
+        "the type's own operations: Ty.literal, the one place that knows a literal concept "
+        "type's shape, which Ty.components and Entries read (six); to_string and canonical, "
+        "which spell a concept type (six); held_as, which retypes a mixed array literal as "
+        "`&T` elements (four); and fixes_no_type, which reads an array literal's element type (one)",
     ),
     "lib/tst/check/overloads.ml": (
         8,
@@ -63,7 +67,6 @@ LITERAL_PAYLOADS = {
         "entry_parts compare two literal types' kinds and lengths, where a mixed array differs "
         "from an array; they read the payload for what it is, not for its entries",
     ),
-    "lib/tst/analyses/read_only.ml": (1, "`carries`, a walk over Ty.t that step 4 (Ty.children) ports"),
     "lib/cgt/lower_calls.ml": (
         2,
         "held_argument and bind_argument classify a concept-typed argument; step 10 (audit F19) "

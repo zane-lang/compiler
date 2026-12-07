@@ -43,13 +43,7 @@ let fresh_list (e : Expr.t) =
 let light id body =
   Sys.getenv_opt "ZANE_LIGHT_SCOPES" <> Some "0"
   &&
-  let rec scalar (t : Ty.t) =
-    match t with
-    | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> true
-    | Ty.Struct ts | Ty.Sum ts -> List.for_all scalar ts
-    | Ty.Array (t, _) | Ty.Packed t -> scalar t
-    | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32 -> false
-  in
+  let scalar = Cgt.List_pure.scalar in
   let quiet = function
     | Cgt.Runtime.List_push | List_room | List_reserve | List_at | Array_at | Out_of_range | Text_equal
     | Parse_i64 | Parse_f64 | Parse_f64_at | List_remove { scalars = true } | List_swap_remove { scalars = true } ->
@@ -60,15 +54,11 @@ let light id body =
      32-bit offset from the image (Build.stored_ref), which a slot on the
      machine stack is out of reach of, whether the call is given it alone
      or inside a value; the body may itself store one, which is a
-     conversion to a reference. *)
-  let rec holds_address (t : Ty.t) =
-    match t with
-    | Ty.Ptr | Ty.Ref -> true
-    | Ty.Struct ts | Ty.Sum ts -> List.exists holds_address ts
-    | Ty.Array (t, _) | Ty.Packed t -> holds_address t
-    | _ -> false
-  in
-  let addressed (a : Expr.t) = holds_address a.Expr.ty in
+     conversion to a reference. Only a pointer can name the slot
+     ([Ty.holds_pointer]): a list's handle or a box names a block the
+     runtime allocated, and the slot's address cannot reach one, since
+     this scope's body makes no list and boxes nothing (above). *)
+  let addressed (a : Expr.t) = Ty.holds_pointer a.Expr.ty in
   not
     (Cgt.Traverse.exists_in body
        ~expr:(fun e ->
