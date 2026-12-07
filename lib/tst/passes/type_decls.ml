@@ -121,7 +121,7 @@ let mentions_concept t = Option.is_some (concept_in t)
    type argument that is a concept. *)
 let describe_concept (t : Ty.t) =
   match concept_in t with
-  | Some c when c == t || Ty.equal c t -> Printf.sprintf "%s is a concept type" (quote (Ty.to_string t))
+  | Some c when Ty.same c t -> Printf.sprintf "%s is a concept type" (quote (Ty.to_string t))
   | Some c ->
       Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string t)) (quote (Ty.to_string c))
   | None -> quote (Ty.to_string t)
@@ -136,14 +136,26 @@ let misplaced_roaming env span what (t : Ty.t) =
         type, so it cannot be %s"
        (quote (Ty.to_string t)) what)
 
-(* [roaming] is true when the storage may be a roaming owner: a local may,
-   and a field, a constant or a type's definition may not (syntax.md §2.3). *)
-let check_storage env ?(roaming = false) span what (t : Ty.t) =
-  if mentions_concept t then
+(* The type later checks see for storage written [t]: [t] itself, or
+   [Ty.Error] once [t] is reported, so a rejected type draws no second
+   diagnostic (D4). [what] names the storage, such as "a field", and [of_]
+   the declaration it belongs to, when the message names one. [roaming] is
+   true when the storage may be a roaming owner: a local and a verb's result
+   or abort type may, and a field, a constant or a type's definition may not
+   (syntax.md §2.3). *)
+let check_storage env ?(roaming = false) ?of_ span what (t : Ty.t) =
+  let what = match of_ with Some name -> Printf.sprintf "%s of %s" what (quote name) | None -> what in
+  if mentions_concept t then begin
     error env span
       (Printf.sprintf "%s, which is never storage, so it cannot be %s"
-         (describe_concept t) what)
-  else if Ty.is_roaming t && not roaming then misplaced_roaming env span what t
+         (describe_concept t) what);
+    Ty.Error
+  end
+  else if Ty.is_roaming t && not roaming then begin
+    misplaced_roaming env span what t;
+    Ty.Error
+  end
+  else t
 
 (* `&` and `^` mark only a reference type (memory.md §2.1, §2.4). A type
    parameter may be a reference type or a value type, and is checked where
@@ -187,17 +199,24 @@ let check_result env span what (t : Ty.t) =
           an owner or `&%s` to hand back a reference"
          what (quote (Ty.to_string t)) (Ty.to_string t) (Ty.to_string t))
 
-(* The same rule for every function type written inside [t]. *)
+(* The same rule for every function type written inside [t], at any depth:
+   in a function type's subject, parameters, result and abort type, in a
+   type argument, and in the entry types of a concept type. *)
 let rec check_function_types env span (t : Ty.t) =
+  let inside = check_function_types env span in
   match t with
   | Ty.Verb v ->
       check_result env span "this function type returns" v.Ty.ret;
       Option.iter (check_result env span "this function type aborts with") v.Ty.abort;
-      List.iter (check_function_types env span) (Option.to_list v.Ty.this_ @ v.Ty.params @ [ v.Ty.ret ])
+      List.iter inside (Option.to_list v.Ty.this_ @ v.Ty.params @ [ v.Ty.ret ] @ Option.to_list v.Ty.abort)
   | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
-      List.iter (function Ty.Type t -> check_function_types env span t | Ty.Number _ -> ()) args
-  | Ty.Reference t | Ty.Roaming t | Ty.Concept (Ty.Block t) -> check_function_types env span t
-  | _ -> ()
+      List.iter (function Ty.Type t -> inside t | Ty.Number _ -> ()) args
+  | Ty.Reference t | Ty.Roaming t -> inside t
+  | Ty.Concept (Ty.Array_lit (t, _) | Ty.Mixed_lit (t, _) | Ty.Block t) -> inside t
+  | Ty.Concept (Ty.Map_lit (k, v)) -> inside k; inside v
+  | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Block_arg | Ty.Type_value)
+  | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
+      ()
 
 (* A misplaced type argument (generics.md §3.6): a reference type,
    or an `&`, that an instance puts where a value mould holds only values
@@ -277,7 +296,7 @@ let rec modes_agree env (expected : Ty.t) (actual : Ty.t) =
   match (Ty.strip_mode expected, Ty.strip_mode actual) with
   | Ty.Verb _, Ty.Verb _ ->
       Ty.contains_error expected || Ty.contains_error actual
-      || Ty.equal (erase (Ty.strip_mode expected)) (erase (Ty.held_as ~dst:expected ~src:actual))
+      || Ty.agrees (erase (Ty.strip_mode expected)) (erase (Ty.held_as ~dst:expected ~src:actual))
   | Ty.Named (x, xs), Ty.Named (y, ys) when x = y && List.length xs = List.length ys ->
       List.for_all2 (modes_agree_arg env) xs ys
   | Ty.Intrinsic x, Ty.Intrinsic y when List.length x.args = List.length y.args ->
@@ -445,7 +464,7 @@ let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
   | None -> ()
   | Some ({ bad; _ } as found) ->
       let rec mentions (x : Ty.t) =
-        Ty.equal (Ty.strip_mode x) (Ty.strip_mode bad)
+        Ty.same (Ty.strip_mode x) (Ty.strip_mode bad)
         ||
         match x with
         | Ty.Named (_, a) | Ty.Intrinsic { args = a; _ } ->
@@ -1064,16 +1083,12 @@ let define env (info : type_info) =
       let params = List.map (fun (p : Ty.param) -> (p.name, param_arg p)) info.params in
       let sc = scope ~params info.decl.file in
       let field (f : N.Body_field.t) =
-        let t = resolve env sc f.N.Body_field.type_ in
-        check_storage env f.N.Body_field.type_.N.Type_expr.span "a field" t;
-        t
+        check_storage env f.N.Body_field.type_.N.Type_expr.span "a field" (resolve env sc f.N.Body_field.type_)
       in
       let definition, reference =
         match value.N.Type_or_moulded.node with
         | N.Type_or_moulded.Raw te ->
-            let t = resolve env sc te in
-            check_storage env te.N.Type_expr.span "the definition of a type" t;
-            (Distinct t, None)
+            (Distinct (check_storage env te.N.Type_expr.span "the definition of a type" (resolve env sc te)), None)
         | N.Type_or_moulded.Moulded { N.Moulded.mould; axis; _ } ->
             let reference = axis.N.Type_axis.node = N.Type_axis.Reference in
             let declare make (n : N.Name.t) = Uses.add env.per_check.uses ~declaration:true n.N.Name.span (make info.tid n.N.Name.text) in

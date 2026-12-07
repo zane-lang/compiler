@@ -15,6 +15,11 @@ import lib;
 
 type Data = #handle{ cType = "data_t"; free = "data_free"; }
 
+/// A declared type already reported, as a misplaced `^` or a name that does
+/// not resolve, is reported once: the foreign variable adds nothing.
+rooted ^lib$Io foreign "io_global";
+unknown Nope foreign "io_global";
+
 Unit main() {
 	notCapability Data foreign "data_global";
 	notHandle I64 foreign "data_global";

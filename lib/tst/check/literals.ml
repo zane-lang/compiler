@@ -102,14 +102,14 @@ let array_literal env ctx span items =
     when (not (Ty.is_ref (owned first)))
          && List.exists (fun (i : T.Expr.t) -> Ty.is_ref i.T.Expr.ty) items
          && List.exists (fun (i : T.Expr.t) -> not (Ty.is_ref i.T.Expr.ty)) items
-         && List.for_all (fun i -> Ty.equal (owned i) (owned first)) items ->
+         && List.for_all (fun i -> Ty.agrees (owned i) (owned first)) items ->
       mk (T.Expr.Array_lit items)
         (Ty.Concept (Ty.Mixed_lit (owned first, Ty.Known (List.length items))))
         span
   | first :: rest ->
       List.iter
         (fun (item : T.Expr.t) ->
-          if not (Ty.equal item.T.Expr.ty first.T.Expr.ty) then
+          if not (Ty.agrees item.T.Expr.ty first.T.Expr.ty) then
             error env item.T.Expr.span
               (Printf.sprintf
                  "every element of an array literal has one type: this one is %s, and \
@@ -130,11 +130,11 @@ let map_literal env ctx span entries =
   | (k0, v0) :: rest ->
       List.iter
         (fun ((k : T.Expr.t), (v : T.Expr.t)) ->
-          if not (Ty.equal k.T.Expr.ty k0.T.Expr.ty) then
+          if not (Ty.agrees k.T.Expr.ty k0.T.Expr.ty) then
             error env k.T.Expr.span
               (Printf.sprintf "every key of a map literal has one type: this one is %s, and the first is %s"
                  (quote (Ty.to_string k.T.Expr.ty)) (quote (Ty.to_string k0.T.Expr.ty)));
-          if not (Ty.equal v.T.Expr.ty v0.T.Expr.ty) then
+          if not (Ty.agrees v.T.Expr.ty v0.T.Expr.ty) then
             error env v.T.Expr.span
               (Printf.sprintf "every value of a map literal has one type: this one is %s, and the first is %s"
                  (quote (Ty.to_string v.T.Expr.ty)) (quote (Ty.to_string v0.T.Expr.ty))))

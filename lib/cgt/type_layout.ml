@@ -147,7 +147,7 @@ let leads_back st ?(through = fun _ -> inline st) holder member =
   let seen = Hashtbl.create 16 in
   let rec reaches path t =
     (not (Tty.is_ref t))
-    && (Tty.equal t holder
+    && (Tty.same t holder
        || (not (Hashtbl.mem seen t))
           &&
           (Hashtbl.replace seen t ();
@@ -530,7 +530,7 @@ let node_shape st span p =
     shape st span m
   in
   let link m =
-    if not (Tty.equal (underlying st (unroamed m)) p) then
+    if not (Tty.same (underlying st (unroamed m)) p) then
       refuse span (Printf.sprintf "pooled variants: `%s` links to another pooled type" (Tty.to_string p));
     Nodes.Ty.I32
   in
@@ -625,7 +625,7 @@ let rec through_owner st (e : T.Expr.t) =
 let holds st outer inner =
   let seen = Hashtbl.create 8 in
   let rec go t =
-    Tty.equal t inner
+    Tty.same t inner
     || (not (Hashtbl.mem seen t))
        &&
        (Hashtbl.replace seen t ();
@@ -664,7 +664,7 @@ let overlap (o, steps) (o', steps') =
     | [], _ | _, [] -> true
     | a :: rest, b :: rest' -> a = b && prefix (rest, rest')
   in
-  Tty.equal o o' && prefix (steps, steps')
+  Tty.same o o' && prefix (steps, steps')
 
 (* The write-back a spawned call makes into the place [e], when [e] is
    reached through an owner. *)

@@ -5,6 +5,5 @@ declarations.zn
   declaration 12:9: no type named `Missing` is in scope
   declaration 13:9: `Pair` takes 1 type argument, and 2 were written
   declaration 14:9: `@concepts$Int` is a concept type, which is never storage, so it cannot be a declaration
-  declaration 14:25: `concept` is declared `@concepts$Int`, and its value is `@primitives$I64`; a declaration is not a coercion site, so a conversion is written out
   declaration 15:6: this function type returns `parity$Kite`, a reference type, bare; a borrow is never returned, so write `^parity$Kite` to hand back an owner or `&parity$Kite` to hand back a reference
   declaration 15:18: this function type returns `parity$Kite`, a reference type, bare; a borrow is never returned, so write `^parity$Kite` to hand back an owner or `&parity$Kite` to hand back a reference

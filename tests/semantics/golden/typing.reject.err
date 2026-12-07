@@ -610,6 +610,22 @@ File "fixtures/typing/reject/bad/concepts.zn", line 96, characters 5-41:
 96 |     thunked(Count() => Count(1), "text");
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `thunked` accepts (bad$Count[], @concepts$String); the candidate is `@primitives$Unit thunked(T[], T)`
+File "fixtures/typing/reject/bad/concepts.zn", line 104, characters 7-25:
+104 |     g @concepts$Int[Int] = f;
+    |       ^^^^^^^^^^^^^^^^^^
+Error: `@concepts$Int[@primitives$I64]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be a local
+File "fixtures/typing/reject/bad/concepts.zn", line 111, characters 27-40:
+111 | type Urn = struct { count @concepts$Int; }
+    |                           ^^^^^^^^^^^^^
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a field
+File "fixtures/typing/reject/bad/concepts.zn", line 113, characters 14-27:
+113 | Shade.weight @concepts$Int {
+    |              ^^^^^^^^^^^^^
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be the type of an enum map
+File "fixtures/typing/reject/bad/concepts.zn", line 123, characters 8-21:
+123 | tacked @concepts$Int = 1;
+    |        ^^^^^^^^^^^^^
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a constant
 File "fixtures/typing/reject/bad/constants.zn", line 10, characters 1-10:
 10 | narcissus Tureen(narcissus.held);
    | ^^^^^^^^^
@@ -990,6 +1006,34 @@ File "fixtures/typing/reject/bad/marks.zn", line 71, characters 12-19:
 71 |     hamper ^Hamper(Int(10));
    |            ^^^^^^^
 Error: `bad$Hamper<@primitives$I64>` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
+File "fixtures/typing/reject/bad/marks.zn", line 79, characters 1-49:
+79 | Unit launchOr(make Int?KiteMaker[Int]) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
+File "fixtures/typing/reject/bad/marks.zn", line 80, characters 1-39:
+80 | Unit?KiteMaker refuseMaker() => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
+File "fixtures/typing/reject/bad/marks.zn", line 81, characters 1-62:
+81 | Unit launchAll(makes @concepts$Array<Kite[Int], 2>) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
+File "fixtures/typing/reject/bad/marks.zn", line 82, characters 1-64:
+82 | Unit launchKeyed(makes @concepts$Map<Int, Kite[Int]>) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
+File "fixtures/typing/reject/bad/marks.zn", line 83, characters 1-59:
+83 | Unit launchEach(body @concepts$Block<Kite[Int]>) => Unit();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
+File "fixtures/typing/reject/bad/marks.zn", line 87, characters 14-19:
+87 | kiteConstant ^Kite = Kite(Int(1));
+   |              ^^^^^
+Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a constant
+File "fixtures/typing/reject/bad/marks.zn", line 88, characters 14-19:
+88 | type Loose = ^Kite;
+   |              ^^^^^
+Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be the definition of a type
 File "fixtures/typing/reject/bad/matches.zn", line 6, characters 29-44:
 6 | Int answer(value Answer) => match (value) {
   |                             ^^^^^^^^^^^^^^^
@@ -1258,6 +1302,10 @@ File "fixtures/typing/reject/bad/privacy.zn", line 12, characters 41-48:
 12 | Thing.forged(value Int) => init{ value; _hidden = value; }
    |                                         ^^^^^^^
 Error: `_hidden` is private to the package `lib` (types.md §2.3)
+File "fixtures/typing/reject/bad/reaches.zn", line 5, characters 26-30:
+5 | type Hutch = #struct { x Nope; }
+  |                          ^^^^
+Error: no type named `Nope` is in scope
 File "fixtures/typing/reject/bad/readonly.zn", line 29, characters 5-6:
 29 |     k!fill();
    |     ^

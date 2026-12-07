@@ -97,7 +97,7 @@ let concept_origin ?within ?concept (s : S.t) subst args =
   match concept with
   | None -> any
   | Some c -> (
-      let supplies t = List.exists (Ty.equal c) (Type_decls.concepts_in t) in
+      let supplies t = List.exists (Ty.same c) (Type_decls.concepts_in t) in
       match origin_of s args (reads_bad ?within s subst supplies) with Some o -> Some o | None -> any)
 
 (* Runs [f], which types an instance at once instead of from the queue, as a
@@ -145,7 +145,7 @@ let check_result env ?(args = []) (s : S.t) subst at =
   | None -> true
   | Some (slot, raw, t, c) ->
       let held =
-        if Ty.equal t c then Printf.sprintf "%s the concept type %s, which" slot (quote (Ty.to_string c))
+        if Ty.same t c then Printf.sprintf "%s the concept type %s, which" slot (quote (Ty.to_string c))
         else
           Printf.sprintf "%s %s, which holds the concept type %s, and a concept type" slot
             (quote (Ty.to_string t)) (quote (Ty.to_string c))
@@ -188,7 +188,7 @@ let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
   | None -> true
   | Some ({ Type_decls.bad; _ } as f) ->
       let origin =
-        origin_of s args (reads_bad s subst (fun x -> Ty.equal (Ty.strip_mode x) (Ty.strip_mode bad)))
+        origin_of s args (reads_bad s subst (fun x -> Ty.same (Ty.strip_mode x) (Ty.strip_mode bad)))
       in
       error env (Option.value ~default:at origin) (Type_decls.describe_wrong_kind f);
       false

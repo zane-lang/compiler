@@ -110,7 +110,7 @@ let match_ env ~flow ctx (m : N.Match_expr.t) =
     | (first, _) :: rest ->
         List.iter
           (fun (t, at) ->
-            if not (Ty.equal t first) then
+            if not (Ty.agrees t first) then
               error env at
                 (Printf.sprintf
                    "every arm of a match yields one type: this yields %s, and the first \
@@ -125,7 +125,7 @@ let match_ env ~flow ctx (m : N.Match_expr.t) =
     | (first, _) :: rest ->
         List.iter
           (fun (t, at) ->
-            if not (Ty.equal t first) then
+            if not (Ty.agrees t first) then
               error env at
                 (Printf.sprintf "the arms of a match abort with one type: this is %s, and an earlier arm's is %s"
                    (quote (Ty.to_string t)) (quote (Ty.to_string first))))

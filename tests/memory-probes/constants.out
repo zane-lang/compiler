@@ -6,10 +6,6 @@ File "constants/main.zn", line 30, characters 16-22:
 30 |     m Engine = garage;                        // ILLEGAL: a settled owner never moves
    |                ^^^^^^
 Error: a package constant is not a move-source: an owner is moved only from a roaming symbol (one declared `^T`), a field of one, a verb's result or a case form
-File "constants/main.zn", line 31, characters 13-18:
-31 |     consume(spare);                           // ILLEGAL: constants are immutable (packages.md §4)
-   |             ^^^^^
-Error: a package constant is not a move-source: an owner is moved only from a roaming symbol (one declared `^T`), a field of one, a verb's result or a case form
 File "constants/main.zn", line 32, characters 5-11:
 32 |     garage = Engine(Int(3));                  // ILLEGAL: constants are immutable
    |     ^^^^^^

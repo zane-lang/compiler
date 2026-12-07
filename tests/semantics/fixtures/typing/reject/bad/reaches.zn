@@ -1,0 +1,6 @@
+package bad;
+
+/// A field whose type failed to resolve holds nothing an exported lambda's
+/// subject could reach (packages.md §8.2): its unknown type is reported once.
+type Hutch = #struct { x Nope; }
+perch Unit(this Kite, h Hutch) mut { return Unit(); } export "bad_perch";

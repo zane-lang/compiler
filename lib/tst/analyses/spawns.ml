@@ -88,8 +88,8 @@ let members env (t : Ty.t) =
 
 (* Whether a value of type [outer] may hold a value of type [inner]. *)
 let rec contains env ?(seen = []) outer inner =
-  Ty.equal outer inner
-  || (not (List.exists (Ty.equal outer) seen))
+  Ty.same outer inner
+  || (not (List.exists (Ty.same outer) seen))
      && List.exists
           (fun m ->
             (match m with Ty.Reference _ -> false | _ -> true)
@@ -142,7 +142,7 @@ let reached_through_references ~members t =
         (fun acc m ->
           match m with
           | Ty.Reference r ->
-              let acc = if List.exists (Ty.equal r) acc then acc else r :: acc in
+              let acc = if List.exists (Ty.same r) acc then acc else r :: acc in
               go path acc r
           | m -> go path acc m)
         acc (members t)
