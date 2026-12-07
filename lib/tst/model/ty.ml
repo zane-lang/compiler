@@ -475,7 +475,7 @@ module Growth = struct
   let limit = 32
 
   (* The path gone down to [t], or [None] when it grew past [limit]. *)
-  let step (path : t) t =
+  let step ?(limit = limit) (path : t) t =
     match t with
     | Named (id, args) | Reference (Named (id, args)) | Roaming (Named (id, args)) ->
         let now = args_size args in

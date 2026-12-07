@@ -52,6 +52,9 @@ type declared = { params : Ty.param list; definition : definition option; refere
 
 type t = {
   find : Ty.type_id -> declared option;
+  (* How often one declaration may grow along a walk's path
+     ([growth_limit]). *)
+  growth : int Lazy.t;
   (* Set by [freeze], once pass 3 has defined every type: from then on no
      answer changes, so each is kept. *)
   mutable frozen : bool;
@@ -66,9 +69,32 @@ let create (infos : (Ty.type_id, 'decl info) Hashtbl.t) =
       (fun (i : 'decl info) -> { params = i.params; definition = i.definition; reference = i.reference })
       (Hashtbl.find_opt infos tid)
   in
-  { find; frozen = false; references = Hashtbl.create 64; boxes = Hashtbl.create 64 }
+  (* Pass 3 lets a declaration reappear with larger arguments only where a
+     member passes it an argument that names no parameter (generics.md
+     §2.4), and each such member can add one growth to a path, so a path
+     over a checked table grows no declaration more often than the table has
+     members. *)
+  let growth =
+    lazy
+      (Hashtbl.fold
+         (fun _ (i : 'decl info) n ->
+           n
+           +
+           match i.definition with
+           | Some (Struct ms | Variant ms) -> List.length ms
+           | Some (Distinct _) -> 1
+           | Some (Enum _ | Handle _) | None -> 0)
+         infos Ty.Growth.limit)
+  in
+  { find; growth; frozen = false; references = Hashtbl.create 64; boxes = Hashtbl.create 64 }
 
 let freeze t = t.frozen <- true
+
+(* The most often one declaration may grow along a path of members in a
+   checked program (Ty.Growth): one growth for each member of the table,
+   and at least [Ty.Growth.limit]. A path that grows more shows that pass 3
+   missed a type whose members lead to ever new types. *)
+let growth_limit t = Lazy.force t.growth
 let declared t tid = t.find tid
 
 (* An answer kept once the table is frozen. *)
@@ -110,7 +136,7 @@ let definition t (ty : Ty.t) =
 let distinct_step t (seen, growth) ty =
   match (ty, definition t ty) with
   | Ty.Named _, Some (Distinct u) when not (List.exists (Ty.same ty) seen) ->
-      Option.map (fun growth -> ((ty :: seen, growth), u)) (Ty.Growth.step growth ty)
+      Option.map (fun growth -> ((ty :: seen, growth), u)) (Ty.Growth.step ~limit:(growth_limit t) growth ty)
   | _ -> None
 
 let distinct_start = ([], Ty.Growth.start)
@@ -331,11 +357,14 @@ let stored _ (m : member) =
   | Field _ | Case _ | Wrapped | Element _ | Pool_element | Pool_state | Pool_events | Argument | Referent | Owned -> true
 
 (* The owning members: those a value holds, inline or in a block it owns.
-   A reference holds an address, not the owner it names, and the other tags
-   are no storage of the value. *)
-let owning (m : member) =
+   A reference holds an address, not the owner it names, an array of no
+   elements holds nothing, and the other tags are no storage of the
+   value. *)
+let owning parent (m : member) =
   match m.held with
-  | Field _ | Case _ | Wrapped | Element _ -> not (Ty.is_ref m.ty)
+  | Field _ | Case _ | Wrapped | Element (List | List_ref) -> not (Ty.is_ref m.ty)
+  | Element (Array | Array_ref) -> (
+      (not (Ty.is_ref m.ty)) && match array_of parent with Some (_, 0) -> false | Some _ | None -> true)
   | Pool_element | Pool_state | Pool_events | Argument | Type_argument | Referent | Owned | Entry | Block_value ->
       false
 
@@ -359,7 +388,7 @@ let inline parent (m : member) =
 (* ---------------------------------------------------------------------- *)
 
 (* How many types one walk expands at most. *)
-let budget = 100_000
+let budget = 1_000_000
 
 (* A walk down the members of [root] that [follow] admits, depth first,
    each type's members in declaration order. [visit] sees every type the
@@ -367,24 +396,27 @@ let budget = 100_000
    member it was left by), and the walk stops at the first [Some].
 
    The stopping rule: the members of each type are expanded once, however
-   many paths arrive at it, so a type that holds itself ends there. Only a
-   type whose arguments grow at each step, as `N<T>` holding an
-   `N<Box<T>>`, never repeats; pass 3 rejects such a type (generics.md
-   §2.4), and the walk calls [cut] where a path grows past [Ty.Growth]'s
-   limit and stops after [budget] types. A walk over a checked program
-   never meets either; lowering makes [cut] an internal error. *)
-let find_map t ~follow ?(cut = fun (_ : Ty.t) -> ()) visit root =
+   many paths arrive at it, so a type that holds itself ends there. That
+   rule alone ends every walk over a checked program: pass 3 gives a member
+   that would hold ever larger instances of its type, as `N<T>` holding an
+   `N<Box<T>>`, the type [Ty.Error] (generics.md §2.4), so a type has
+   finitely many instances among its members. A walk never answers [None]
+   for a search it did not finish. A path on which one declaration grows
+   past [growth_limit], or a walk past [budget] types, shows that pass 3
+   missed such a member, and stops with an internal error. *)
+let find_map t ~follow visit root =
   let seen = Hashtbl.create 16 in
   let left = ref budget in
+  let limit = growth_limit t in
   let rec go path growth ty =
     match visit ~path ty with
     | Some _ as found -> found
-    | None when Hashtbl.mem seen ty || !left <= 0 -> None
+    | None when Hashtbl.mem seen ty -> None
     | None -> (
-        match Ty.Growth.step growth ty with
-        | None ->
-            cut ty;
-            None
+        if !left <= 0 then
+          Diagnostic.bug (Printf.sprintf "the members of `%s` lead to more than %d types" (Ty.to_string root) budget);
+        match Ty.Growth.step ~limit growth ty with
+        | None -> Diagnostic.bug (Printf.sprintf "the members of `%s` grow without end" (Ty.to_string ty))
         | Some growth ->
             Hashtbl.replace seen ty ();
             decr left;
@@ -395,14 +427,14 @@ let find_map t ~follow ?(cut = fun (_ : Ty.t) -> ()) visit root =
   go [] Ty.Growth.start root
 
 (* Whether the walk arrives at a type [p] holds of. *)
-let exists t ~follow ?cut p root =
-  Option.is_some (find_map t ~follow ?cut (fun ~path:_ ty -> if p ty then Some () else None) root)
+let exists t ~follow p root =
+  Option.is_some (find_map t ~follow (fun ~path:_ ty -> if p ty then Some () else None) root)
 
 (* Every type the walk arrives at, [root] first, each once. *)
-let reached t ~follow ?cut root =
+let reached t ~follow root =
   let seen = Hashtbl.create 16 and out = ref [] in
   ignore
-    (find_map t ~follow ?cut
+    (find_map t ~follow
        (fun ~path:_ ty ->
          if not (Hashtbl.mem seen ty) then begin
            Hashtbl.replace seen ty ();
@@ -416,15 +448,11 @@ let reached t ~follow ?cut root =
 (* Boxing, pooling and collapsing (adt.md §4, docs/design/lowering.md L5)  *)
 (* ---------------------------------------------------------------------- *)
 
-(* A walk of lowering's that grows without end shows that pass 3 missed a
-   type that holds itself at a growing argument: an internal error. *)
-let grows ty = Diagnostic.bug (Printf.sprintf "lowering: the members of `%s` grow without end" (Ty.to_string ty))
-
 (* Whether [member]'s type leads back to [holder] along the members [follow]
    admits, by default those laid out inline: then no finite inline layout
    exists for it. *)
 let leads_back t ?(follow = inline) holder member =
-  exists t ~follow ~cut:grows (fun ty -> (not (Ty.is_ref ty)) && Ty.same ty holder) member
+  exists t ~follow (fun ty -> (not (Ty.is_ref ty)) && Ty.same ty holder) member
 
 (* Experimental (docs/experiments/goose-comparison): unless ZANE_ONE_BOX=0
    in the environment, a cycle is broken by one box, not one per member on it.

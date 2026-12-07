@@ -32,8 +32,8 @@ let pool_free = Runtime.workers_free
    the only kind of type whose members lead to ever new types, so a walk that
    keeps growing shows semantics missed such a type: an internal error, not a
    hang or a stack overflow. *)
-let down ?span path t =
-  match Tty.Growth.step path t with
+let down ?span st path t =
+  match Tty.Growth.step ~limit:(Types.growth_limit st.types) path t with
   | Some path -> path
   | None ->
       Diagnostic.bug ?span
@@ -245,7 +245,7 @@ let case_tag lowered i =
    (docs/design/lowering.md §9). A reference is an address, and owns
    nothing. *)
 let rec positions ?(path = Tty.Growth.start) st span (t : Tty.t) base tags : Layout.position list =
-  let path = down ~span path t in
+  let path = down ~span st path t in
   let positions = positions ~path and layout = layout ~path in
   let at kind size = { Layout.kind; offset = base; size; tags } in
   let handle = fst (Nodes.Ty.size_align Nodes.Ty.Handle) in
@@ -440,7 +440,7 @@ let rec through_owner st (e : T.Expr.t) =
    [inner], or has [inner] among the members laid out inline in it
    ([Types.inline]), however deep. *)
 let holds st outer inner =
-  Types.exists st.types ~follow:Types.inline ~cut:Types.grows (Tty.same inner) (Tty.strip_mode outer)
+  Types.exists st.types ~follow:Types.inline (Tty.same inner) (Tty.strip_mode outer)
 
 (* An owner's type, with a distinct type looked through to the type it
    wraps. *)
@@ -523,7 +523,7 @@ and program_overlaps st t at =
 (* Every type a value of type [t] holds, [t] itself first: the types [holds]
    walks, each with its mode looked through, which can only add types. *)
 and held_types st t =
-  List.map Tty.strip_mode (Types.reached st.types ~follow:Types.inline ~cut:Types.grows (Tty.strip_mode t))
+  List.map Tty.strip_mode (Types.reached st.types ~follow:Types.inline (Tty.strip_mode t))
 
 (* Whether a value of this type owns a dynamic block (memory.md §3.6), which
    the value returns when it dies and copies when it is copied. *)

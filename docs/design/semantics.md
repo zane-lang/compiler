@@ -654,8 +654,9 @@ value).
   entries or a block's value. A function value holds nothing. Boxing is no
   tag: it is computed from these members. `Types.find_map`, `exists` and
   `reached` walk the members with one stopping rule: each type is expanded
-  once, a path stops where a declaration grows past `Ty.Growth`'s limit,
-  and a walk stops after 100,000 types. Each walk passes a filter of the
+  once. That rule ends every walk over a checked table, because pass 3
+  leaves each type finitely many instances among its members (below), so a
+  walk never answers that it found nothing when it stopped early. Each walk passes a filter of the
   tags it follows and states its reason where it is called:
   `Read_only.carries`, `References.unsettable_handle`,
   `Type_decls.stray_reference` and `wrong_kind`, `Exports.reaches`,
@@ -714,13 +715,14 @@ reappears at a larger argument than it had where it last appeared on that
 path (`Ty.Growth`). Under the rule a declaration grows only through an
 argument that names no parameter, which it can do a bounded number of
 times, and a chain of distinct declarations never grows however long it is.
-A path on which one declaration grows more than 32 times is cut. Lowering's
-walks and `Spawns.behind_references` stop there with an internal error, so a
-type the rule ever missed is a reported bug rather than a hang; the
-checker's other walks stop quietly, since the growing check reports such a
-type itself. Each walk marks the types it has expanded, and `boxed` keeps
-each answer, so a long chain costs time in proportion to its length for each
-member.
+Each such argument comes from one member of the table, so no declaration
+grows along a path more often than the table has members
+(`Types.growth_limit`, at least 32). A walk on which a declaration grows
+more often, or one that expands more than 1,000,000 types, stops with an
+internal error, so a type the rule ever missed is a reported bug rather
+than a hang or a wrong answer. Each walk marks the types it has expanded,
+and `boxed` keeps each answer, so a long chain costs time in proportion to
+its length for each member.
 
 ---
 

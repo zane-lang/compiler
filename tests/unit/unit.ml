@@ -327,12 +327,12 @@ let growing_types () =
   raises_bug "boxing a growing type stops once it keeps growing" (fun () -> Tst.Types.boxed st.State.types grow more);
   raises_bug "laying out a growing type stops once it keeps growing" (fun () -> Type_layout.layout st span grow);
   (* The walk [Spawns.behind_references] makes: owning members and a
-     reference's owner, with its internal error at the cut. *)
+     reference's owner. *)
   let follow _ (m : Tst.Types.member) =
     match m.held with Tst.Types.Field _ | Tst.Types.Referent -> true | _ -> false
   in
   raises_bug "following references through a growing type stops once it keeps growing" (fun () ->
-      Tst.Types.reached st.State.types ~follow ~cut:Tst.Types.grows (named "Node" ~args:[ Ty.Type int ]))
+      Tst.Types.reached st.State.types ~follow (named "Node" ~args:[ Ty.Type int ]))
 
 (* A chain of 2,000 verbs, each calling the next, listed caller first, so
    that the fact the last verb starts gets back to the first verb link by link.

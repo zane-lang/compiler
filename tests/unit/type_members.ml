@@ -9,7 +9,9 @@
    sample.
 
    The traversal: each type's members are expanded once however many paths
-   reach it, a growing type is cut, and [visit] sees the path it came by.
+   reach it, [visit] sees the path it came by, and a growing type, which
+   pass 3 would have rejected, stops the walk with an internal error rather
+   than a false answer.
 
    One source: the checker and lowering read one table. A program is checked
    and lowered; the table lowering's state holds is the typed program's, the
@@ -160,7 +162,7 @@ let definitions check =
     (Types.is_reference types (twice (Ty.Named (id "R", []))) && not (Types.is_reference types (twice i64)));
   (* The owning members of S: x, but not the `&` member r. *)
   check "a reference member is not an owning member"
-    (List.map (fun (m : Types.member) -> Types.owning m) (Types.members types s) = [ false; true; false ])
+    (List.map (Types.owning s) (Types.members types s) = [ false; true; false ])
 
 let traversal check =
   let p = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
@@ -192,9 +194,36 @@ let traversal check =
     (List.exists (fun (t, depth) -> Ty.same t i64 && depth = 2) !arrivals);
   check "a type that holds itself ends the walk"
     (Types.reached types ~follow:all (Ty.Named (id "Loop", [])) |> List.length = 2);
-  let cut = ref None in
-  ignore (Types.reached types ~follow:all ~cut:(fun t -> cut := Some t) (Ty.Named (id "Grow", [ Ty.Type i64 ])));
-  check "a growing type is cut" (Option.is_some !cut)
+  check "a growing type stops the walk with an internal error"
+    (match Types.exists types ~follow:all (fun _ -> false) (Ty.Named (id "Grow", [ Ty.Type i64 ])) with
+    | _ -> false
+    | exception Diagnostic.Internal _ -> true);
+  (* One declaration may grow along a path as often as members pass it a
+     larger argument that names no parameter: a long chain of such members,
+     each its own declaration, is a checked program's, and the walk goes to
+     its end. *)
+  let hop t = Ty.Named (id "Hop", [ Ty.Type t ]) in
+  let rec nest n t = if n = 0 then t else nest (n - 1) (pair t) in
+  let levels = 40 in
+  let level k = Ty.Named (id (Printf.sprintf "L%d" k), []) in
+  let chain =
+    table
+      (( "Hop", [ p ], Types.Struct [ ("next", Ty.Param p) ], Some false )
+      :: List.init levels (fun k ->
+             let next = if k + 1 = levels then Ty.Named (id "End", []) else level (k + 1) in
+             ( Printf.sprintf "L%d" k,
+               [],
+               Types.Struct [ ("tag", nest k i64); ("hop", hop (Ty.Named (id "Wrap", [ Ty.Type next; Ty.Type (nest k i64) ]))) ],
+               Some false ))
+      @ [ ("Wrap", [ p; Ty.fresh_param ~name:"U" ~kind:Ty.Type_kind ], Types.Struct [ ("x", Ty.Param p) ], Some false) ])
+  in
+  check "a long chain of members with closed, ever larger arguments is walked to its end"
+    (Types.exists chain ~follow:all (Ty.same (Ty.Named (id "End", []))) (level 0));
+  check "that chain grows one declaration past the fixed limit of Ty.Growth"
+    (match List.fold_left (fun path t -> Option.bind path (fun path -> Ty.Growth.step path t)) (Some Ty.Growth.start)
+             (List.init levels (fun k -> hop (Ty.Named (id "Wrap", [ Ty.Type (level k); Ty.Type (nest k i64) ])))) with
+    | None -> true
+    | Some _ -> false)
 
 (* Every declared type of a checked program, as a type with no arguments
    where it takes none. *)

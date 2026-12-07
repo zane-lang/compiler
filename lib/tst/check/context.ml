@@ -142,12 +142,18 @@ let invalid span = mk T.Expr.Invalid Ty.Error span
    itself has none. *)
 let definition env (t : Ty.t) : (Ty.type_id * definition) option =
   let types = Type_decls.types env in
-  match Types.underlying types (Ty.strip_mode t) with
-  | Ty.Named (tid, _) as u -> (
-      match Types.definition types u with
-      | Some (Distinct _) | None -> None
-      | Some ((Struct _ | Variant _ | Enum _ | Handle _) as d) -> Some (tid, d))
-  | _ -> None
+  (* A distinct type's right-hand side may put a mode on the type it
+     stands for, as `Wrap<&Obj>` does, so each step looks through it. *)
+  let rec go chain (t : Ty.t) =
+    let t = Ty.strip_mode t in
+    match Types.distinct_step types chain t with
+    | Some (chain, u) -> go chain u
+    | None -> (
+        match (t, Types.definition types t) with
+        | Ty.Named (tid, _), Some ((Struct _ | Variant _ | Enum _ | Handle _) as d) -> Some (tid, d)
+        | _ -> None)
+  in
+  go Types.distinct_start t
 
 let accessible_sig ctx (s : S.t) =
   match s.home with
