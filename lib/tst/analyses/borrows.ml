@@ -227,7 +227,7 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   let meets (c : claim) r =
     let t = Ty.strip_mode c.ty in
     Spawns.contains env t r
-    || List.exists (fun pt -> Ty.equal pt r) (Spawns.chain c.expr)
+    || List.exists (fun pt -> Ty.same pt r) (Spawns.chain c.expr)
     ||
     match c.at with
     | Some ps ->

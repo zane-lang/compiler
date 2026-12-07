@@ -96,3 +96,26 @@ Unit concepts() {
 	thunked(Count() => Count(1), "text");
 	return Unit();
 }
+
+/// A local whose type is rejected takes the error type, so its value is
+/// not compared with the rejected type a second time.
+Unit storeLiteral() {
+	f Int(x Int) => x;
+	g @concepts$Int[Int] = f;
+	return Unit();
+}
+
+/// A field, a result or an enum map's type that holds a concept type is
+/// reported where it is written and takes the error type, so no value read
+/// from it is reported again.
+type Urn = struct { count @concepts$Int; }
+type Shade = enum [ dim ];
+Shade.weight @concepts$Int {
+	dim = 1;
+}
+Unit openUrn(urn Urn, shade Shade) {
+	n Int = urn.count;
+	m Int = seven();
+	w Int = shade.weight;
+	return Unit();
+}

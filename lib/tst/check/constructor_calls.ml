@@ -201,7 +201,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
 let names_what_it_builds env span built open_ (made : T.Expr.t) =
   let result = Ty.strip_mode made.T.Expr.ty in
   if open_ = [] && Ty.free_params built = [] && (not (Ty.contains_error result))
-     && not (Ty.equal result (Ty.strip_mode built))
+     && not (Ty.agrees result (Ty.strip_mode built))
   then begin
     error env span
       (Printf.sprintf "this name builds %s, and the constructor these arguments reach builds %s"

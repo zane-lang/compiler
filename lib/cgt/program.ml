@@ -330,7 +330,7 @@ let c_held_shared st (p : T.Program.t) =
     List.concat_map (fun (fv : Tty.verb) -> match fv.Tty.this_ with Some t when fv.Tty.is_mut -> held t | _ -> []) verbs
   in
   List.fold_left
-    (fun acc t -> if List.exists (Tty.equal t) read && not (List.exists (Tty.equal t) acc) then acc @ [ t ] else acc)
+    (fun acc t -> if List.exists (Tty.same t) read && not (List.exists (Tty.same t) acc) then acc @ [ t ] else acc)
     [] written
 
 (* The places a write-back of a shared C-held object replaces: the whole of

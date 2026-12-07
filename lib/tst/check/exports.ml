@@ -46,7 +46,7 @@ let reaches env ~target (t : Ty.t) =
   let rec walk (t : Ty.t) =
     match t with
     | Ty.Reference u | Ty.Roaming u -> walk u
-    | t when Ty.equal t target -> true
+    | t when Ty.same t target -> true
     | Ty.Named (tid, args) when not (Hashtbl.mem seen t) -> (
         Hashtbl.add seen t ();
         match Type_decls.type_info_of_id env tid with

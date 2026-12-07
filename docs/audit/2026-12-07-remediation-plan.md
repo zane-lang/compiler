@@ -48,18 +48,20 @@ request has merged, so every step builds on the code the previous step left.
 | 9 | F13, F14, F15 | One scope value and one `declare` for every declaration kind; one storage routine at all seven sites; `Introductions` answers every question asked of its result; parity tests for both rules | large |
 | 10 | F19 | One capture plan for a concept-typed argument's literal, used by `lower_calls` and `lower_spawn`, and one classification of a concept argument | medium |
 | 11 | F06, F11, F12 | A binding table built once per program, then one shared walk for the flow analyses with per-analysis hooks; the deferred block as a typed variant; pass 5's recursion passed as a value | large |
-| 12 | F23 | Loops, scopes and lists as first-class CGT nodes, read by every back-end pass | large |
-| 13 | F22 | Compile-time evaluation derived from one machine model, with differential tests of each foldable runtime function's C body against its OCaml body | large |
-| 14 | F21 | No wildcard arm on a match over `Tst.Expr.t`, `Tst.Stat.t`, `Tst.Ty.t`, `Cgt.Expr.t`, `Cgt.Stat.t` or `Cgt.Ty.t` that decides behaviour, unless a comment states why its default is conservative; the `traversals.ml` tags extended to the back-end matches; a checked-in manifest, generated from the code map, of every item that matches on these constructors | large |
-| 15 | F25 | One message module for repeated diagnostic templates, provenance as a value, and one helper for spec citations | medium |
-| 16 | F28, F29, F30 | Decision labels qualified by document with a generated index; one `Switches` module for the `ZANE_*` variables; `.mli` files for the shared model modules and a `Fresh` counter in the pass state | medium |
+| 12 | F10 (long run) | Each checker pass receives a record of exactly the environment fields it reads, so a pass's read set, stated today in prose in `docs/design/semantics.md` §3, is a type | large |
+| 13 | F23 | Loops, scopes and lists as first-class CGT nodes, read by every back-end pass | large |
+| 14 | F22 | Compile-time evaluation derived from one machine model, with differential tests of each foldable runtime function's C body against its OCaml body | large |
+| 15 | F21 | No wildcard arm on a match over `Tst.Expr.t`, `Tst.Stat.t`, `Tst.Ty.t`, `Cgt.Expr.t`, `Cgt.Stat.t` or `Cgt.Ty.t` that decides behaviour, unless a comment states why its default is conservative; the `traversals.ml` tags extended to the back-end matches; a checked-in manifest, generated from the code map, of every item that matches on these constructors | large |
+| 16 | F25 | One message module for repeated diagnostic templates, provenance as a value, and one helper for spec citations | medium |
+| 17 | F28, F29, F30 | Decision labels qualified by document with a generated index; one `Switches` module for the `ZANE_*` variables; `.mli` files for the shared model modules and a `Fresh` counter in the pass state | medium |
 
 Step 2 comes early because it fixes confirmed defects. Steps 4 and 5 settle
 the type facts that steps 6 to 11 read. Step 11 comes after step 6, because
-the shared walk pairs arguments through the call view. Steps 12 and 13 change
-the back end only, and step 13 follows step 12 so that the machine model
-covers the new CGT nodes. Step 14 follows both, so that it removes the
-wildcards from the back end as those steps left it.
+the shared walk pairs arguments through the call view. Step 12 follows step
+11, so that it types the read sets of the passes as the shared walk leaves
+them. Steps 13 and 14 change the back end only, and step 14 follows step 13
+so that the machine model covers the new CGT nodes. Step 15 follows both, so
+that it removes the wildcards from the back end as those steps left it.
 
 ## How each step works
 

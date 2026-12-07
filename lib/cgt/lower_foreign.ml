@@ -118,7 +118,7 @@ let export_signature st span (fv : Tty.verb) =
     let held role t =
       let t = Tty.strip_mode t in
       let shared =
-        match st.c_held_shared with None -> true | Some ts -> List.exists (Tty.equal t) ts
+        match st.c_held_shared with None -> true | Some ts -> List.exists (Tty.same t) ts
       in
       let layout = layout st span t in
       Callback.Held { role; ty = ty st span t; layout; shared; serialized = shared && owns_handle st layout }

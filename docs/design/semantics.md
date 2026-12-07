@@ -259,6 +259,11 @@ its own walk, rather than with a fork.
      (`functions.md` §4.1);
    - a reference-typed result or abort type written `^T` or `&T`, never bare,
      and no marker on `this` ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.9);
+     the same rule holds for every function type written in a signature, at
+     any depth: in a parameter, a result or an abort type, in another
+     function type's subject, parameters, result or abort type, in a type
+     argument, and in the entry types of an array, map or block concept type
+     (`Type_decls.check_function_types`);
    - a marked introduction (`^T Type`, `&T Type`) inside type arguments only
      as the element of a parameter's own `@concepts$Array`, where it is the
      mode each literal element is passed in (`generics.md` §8.4); a `^` or `&`
@@ -268,7 +273,10 @@ its own walk, rather than with a fork.
      as a result or an abort type: a parameter's own type may be a concept
      type, and so may an entry type of a concept type, such as
      `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
-     ([`syntax.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/syntax.md) §2.8);
+     ([`syntax.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/syntax.md) §2.8).
+     `Type_decls.check_storage` checks a result and an abort type, as it
+     checks a field, a type's definition, a local, a constant and an enum
+     map's type, and the signature keeps the type it hands back;
    - the operator home-package rule ([`operators.md`](https://github.com/zane-lang/spec/blob/e0b4249/spec/operators.md) §2.2);
    - implicit-constructor source and destination kinds, and the orphan rule
      (`types.md` §4.4–§4.5);
@@ -534,8 +542,12 @@ author once per mistake. The parser reports the first syntax error in each
 declaration that does not parse and restarts at the next declaration after
 it, though a file with any syntax error goes no further than the parse. A `{`
 that is never closed ends recovery: everything after it is read as its body. Each later pass collects diagnostics and keeps going. An expression that
-failed to type gets the type `Ty.Error`, which every check accepts silently. One
-mistake then gives one error, not a cascade. The driver prints them all and
+failed to type gets the type `Ty.Error`, which every check accepts silently.
+A check that rejects a written type hands back `Ty.Error` in its place:
+`Type_decls.check_storage` does for a field, a type's definition, a local, a
+constant, an enum map's type and a verb's result and abort type, so a value
+is never compared with the rejected type a second time. One mistake then
+gives one error, not a cascade. The driver prints them all and
 exits non-zero if there is any.
 
 ---
@@ -572,8 +584,12 @@ of its own.** An alias is "an interchangeable alternate name"
 (`types.md` §5.2), so after pass 3 it has no identity left to carry. A `type`
 is "structurally equal to its right-hand side but not interchangeable with it"
 (§5.1). So it gets a fresh `Type_id`, and its right-hand side is stored in the
-type table as its definition. Type equality is then plain structural equality on
-`Ty.t`, with no alias-chasing.
+type table as its definition. Type equality is then structural equality on
+`Ty.t`, with no alias-chasing. `Ty` asks it two ways. `Ty.same` is identity:
+`Ty.Error` and a veiled type equal only themselves, so a search, a
+deduplication or a lookup never matches a type that failed to resolve.
+`Ty.agrees` checks an actual type against an expected one, and accepts
+`Ty.Error` and a veiled type at any depth (D4).
 
 `Type_id` is the defining package's identity
 ([`separate-compilation.md`](separate-compilation.md) C10) plus the name. That is also how a symbol will

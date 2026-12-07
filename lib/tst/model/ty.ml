@@ -2,7 +2,9 @@
 
    A [Named] type is a `type` declaration applied to its arguments; an `alias`
    never appears here, because it is expanded where it is written (D5), so two
-   spellings of one type are one [t] and type equality is structural equality.
+   spellings of one type are one [t], and [same] compares two types
+   structurally. A check of an actual type against an expected one calls
+   [agrees], which also accepts [Error] and [Veiled] at any depth.
 
    The intrinsic namespaces supply types too. Those are [Intrinsic], carrying
    the namespace they live in -- `primitives` or `runtime` -- rather than a
@@ -365,46 +367,63 @@ let strip_mode = function Reference t | Roaming t -> t | t -> t
 let is_ref = function Reference _ -> true | _ -> false
 let is_roaming = function Roaming _ -> true | _ -> false
 
-let rec equal a b =
+(* Two comparisons, one walk. [same] is structural identity: [Error]
+   and [Veiled] equal only themselves. A check that searches for a type,
+   deduplicates types or looks one up calls [same], since an [Error] there
+   would match every type it is compared with. [agrees] checks an actual
+   type against an expected one:
+   [Error] and [Veiled], on either side and at any depth, agree with every
+   type, so an expression that failed to type draws no second diagnostic
+   (D4). *)
+let rec compare_with ~tolerant a b =
+  let eq = compare_with ~tolerant in
   match (a, b) with
-  | (Error | Veiled _), _ | _, (Error | Veiled _) -> true
-  | Named (x, xs), Named (y, ys) -> x = y && args_equal xs ys
+  | (Error | Veiled _), _ | _, (Error | Veiled _) when tolerant -> true
+  | Error, Error -> true
+  | Veiled x, Veiled y -> x.id = y.id
+  | Named (x, xs), Named (y, ys) -> x = y && args_with ~tolerant xs ys
   | Intrinsic x, Intrinsic y ->
-      x.namespace = y.namespace && x.name = y.name && args_equal x.args y.args
-  | Reference x, Reference y | Roaming x, Roaming y -> equal x y
-  | Concept x, Concept y -> concept_equal x y
+      x.namespace = y.namespace && x.name = y.name && args_with ~tolerant x.args y.args
+  | Reference x, Reference y | Roaming x, Roaming y -> eq x y
+  | Concept x, Concept y -> concept_with ~tolerant x y
   | Verb x, Verb y ->
-      Option.equal equal x.this_ y.this_
+      Option.equal eq x.this_ y.this_
       && List.length x.params = List.length y.params
-      && List.for_all2 equal x.params y.params
-      && equal x.ret y.ret
-      && Option.equal equal x.abort y.abort
+      && List.for_all2 eq x.params y.params
+      && eq x.ret y.ret
+      && Option.equal eq x.abort y.abort
       && x.is_mut = y.is_mut
   | Param x, Param y -> x.id = y.id
-  | _ -> false
+  | (Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error), _ -> false
 
-and args_equal xs ys =
-  List.length xs = List.length ys && List.for_all2 arg_equal xs ys
+and args_with ~tolerant xs ys =
+  List.length xs = List.length ys && List.for_all2 (arg_with ~tolerant) xs ys
 
-and arg_equal a b =
+and arg_with ~tolerant a b =
   match (a, b) with
-  | Type x, Type y -> equal x y
+  | Type x, Type y -> compare_with ~tolerant x y
   | Number x, Number y -> number_equal x y
-  | _ -> false
+  | (Type _ | Number _), _ -> false
 
 and number_equal a b =
   match (a, b) with
   | Known x, Known y -> x = y
   | Number_param x, Number_param y -> x.id = y.id
-  | _ -> false
+  | (Known _ | Number_param _), _ -> false
 
-and concept_equal a b =
+and concept_with ~tolerant a b =
+  let eq = compare_with ~tolerant in
   match (a, b) with
   | Array_lit (t, n), Array_lit (u, m) | Mixed_lit (t, n), Mixed_lit (u, m) ->
-      equal t u && number_equal n m
-  | Map_lit (k, v), Map_lit (k', v') -> equal k k' && equal v v'
-  | Block t, Block u -> equal t u
-  | x, y -> x = y
+      eq t u && number_equal n m
+  | Map_lit (k, v), Map_lit (k', v') -> eq k k' && eq v v'
+  | Block t, Block u -> eq t u
+  | (Integer_lit | Decimal_lit | Text_lit | Block_arg | Type_value), _ -> a = b
+  | (Array_lit _ | Mixed_lit _ | Map_lit _ | Block _), _ -> false
+
+let same a b = compare_with ~tolerant:false a b
+let agrees a b = compare_with ~tolerant:true a b
+let arg_agrees a b = arg_with ~tolerant:true a b
 
 (* [src] as storage of type [dst] holds it. This is the only relaxation the
    spec gives function values: a lambda that does not declare `mut` may be
@@ -425,7 +444,7 @@ let held_as ~dst ~src =
 (* Whether a value of [src] may be stored where [dst] is declared, at a
    position that is not a coercion site: a declaration, an assignment, a
    `return`. Exact, up to the passing mode and [held_as]. *)
-let assignable ~dst ~src = equal (strip_mode dst) (held_as ~dst ~src)
+let assignable ~dst ~src = agrees (strip_mode dst) (held_as ~dst ~src)
 
 (* A function type without its `mut`, which overload identity ignores
    (functions.md §4.1). *)
@@ -465,7 +484,7 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      rather than left unbound. *)
   | Param p, _ when is_open p -> (
       match List.assoc_opt p.id s with
-      | Some (Type bound) -> if equal bound actual then Some s else None
+      | Some (Type bound) -> if agrees bound actual then Some s else None
       | Some (Number _) -> None
       | None -> (
           if fixes_no_type actual then None else Some ((p.id, Type actual) :: s)))
@@ -497,7 +516,7 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
       List.fold_left
         (fun acc (a, b) -> Option.bind acc (fun s -> unify ~open_ s a b))
         (Some s) pairs
-  | _ -> if equal pattern actual && free_params pattern = [] then Some s else None
+  | _ -> if agrees pattern actual && free_params pattern = [] then Some s else None
 
 and unify_args ~open_ s xs ys =
   if List.length xs <> List.length ys then None

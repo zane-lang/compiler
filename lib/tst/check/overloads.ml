@@ -73,7 +73,7 @@ let bind_explicit (p : Ty.param) (a : actual) subst =
   let bind arg =
     match List.assoc_opt p.id subst with
     | None -> Some ((p.id, arg) :: subst)
-    | Some bound -> if Ty.arg_equal bound arg then Some subst else None
+    | Some bound -> if Ty.arg_agrees bound arg then Some subst else None
   in
   match (p.kind, a.arg) with
   | Ty.Type_kind, T.Arg.Value { T.Expr.node = T.Expr.Type_arg t; _ } -> bind (Ty.Type t)
@@ -184,7 +184,7 @@ let rec conversions env site_errors (a : actual) ~what ~src ~dst =
     let* inner = conversions env site_errors a ~what:(Entries.noun part) ~src ~dst in
     Some (acc @ under part inner)
   in
-  if Ty.equal src dst then Some []
+  if Ty.agrees src dst then Some []
   else
     match (entry_parts src dst, dst) with
     | Some parts, _ -> List.fold_left in_part (Some []) parts
@@ -212,7 +212,7 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
   let ( let* ) = Option.bind in
   let span = e.T.Expr.span in
   match (e.T.Expr.node, src, dst) with
-  | _ when Ty.equal src dst -> Some e
+  | _ when Ty.agrees src dst -> Some e
   | (T.Expr.Array_lit _ | T.Expr.Map_lit _), _, _ when entry_parts src dst <> None ->
       let entry part x =
         let* src, dst = entry_types part src dst in
@@ -476,7 +476,7 @@ let conflict_in (s : S.t) slots =
   else
     let fixed = List.concat_map (fixed_by s) (List.combine s.params slots) in
     let differs ((q : Ty.param), t) ((r : Ty.param), u) =
-      if r.Ty.id = q.Ty.id && not (Ty.equal t u) then Some (q, t, u) else None
+      if r.Ty.id = q.Ty.id && not (Ty.agrees t u) then Some (q, t, u) else None
     in
     List.find_map (fun first -> List.find_map (differs first) fixed) fixed
 

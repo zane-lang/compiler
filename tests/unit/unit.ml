@@ -25,26 +25,35 @@ let param name = Ty.fresh_param ~name ~kind:Ty.Type_kind
 
 let ty () =
   let t = param "T" and u = param "U" in
-  check "equal keeps a guest apart" (not (Ty.equal (Ty.Reference int) int));
+  check "same keeps a guest apart" (not (Ty.same (Ty.Reference int) int));
   check "assignable looks through a guest" (Ty.assignable ~dst:int ~src:(Ty.Reference int));
-  check "equal tells primitives apart" (not (Ty.equal int float));
-  check "Error equals anything" (Ty.equal Ty.Error (named "Point"));
-  check "parameters are equal by id, not name"
-    (not (Ty.equal (Ty.Param t) (Ty.Param { t with Ty.id = t.Ty.id + 1000 })));
+  check "same tells primitives apart" (not (Ty.same int float));
+  check "Error agrees with anything" (Ty.agrees Ty.Error (named "Point") && Ty.agrees (named "Point") Ty.Error);
+  check "Error agrees inside a type"
+    (Ty.agrees (named "Pair" ~args:[ Ty.Type Ty.Error; Ty.Type int ]) (named "Pair" ~args:[ Ty.Type float; Ty.Type int ]));
+  check "a veiled type agrees with anything" (Ty.agrees (Ty.Veiled t) int);
+  check "Error is the same only as Error"
+    (Ty.same Ty.Error Ty.Error && not (Ty.same Ty.Error (named "Point")) && not (Ty.same (named "Point") Ty.Error));
+  check "Error inside a type is the same only as Error"
+    (not (Ty.same (named "Pair" ~args:[ Ty.Type Ty.Error; Ty.Type int ]) (named "Pair" ~args:[ Ty.Type float; Ty.Type int ])));
+  check "a veiled type is the same only as itself"
+    (Ty.same (Ty.Veiled t) (Ty.Veiled t) && not (Ty.same (Ty.Veiled t) (Ty.Veiled u)) && not (Ty.same (Ty.Veiled t) int));
+  check "parameters are the same by id, not name"
+    (not (Ty.same (Ty.Param t) (Ty.Param { t with Ty.id = t.Ty.id + 1000 })));
   check "strip_mode" (Ty.strip_mode (Ty.Reference int) = int);
   check "is_ref" (Ty.is_ref (Ty.Reference int) && not (Ty.is_ref int));
   let pair = named "Pair" ~args:[ Ty.Type (Ty.Param t); Ty.Type (Ty.Param u) ] in
   check "subst replaces every parameter"
-    (Ty.equal
+    (Ty.same
        (Ty.subst [ (t.Ty.id, Ty.Type int); (u.Ty.id, Ty.Type float) ] pair)
        (named "Pair" ~args:[ Ty.Type int; Ty.Type float ]));
   check "subst leaves other parameters"
-    (Ty.equal (Ty.subst [ (t.Ty.id, Ty.Type int) ] (Ty.Param u)) (Ty.Param u));
+    (Ty.same (Ty.subst [ (t.Ty.id, Ty.Type int) ] (Ty.Param u)) (Ty.Param u));
   check "bindings pairs parameters with arguments in order"
     (Ty.bindings [ t; u ] [ Ty.Type int; Ty.Type float ]
     = [ (t.Ty.id, Ty.Type int); (u.Ty.id, Ty.Type float) ]);
   check "instantiate"
-    (Ty.equal (Ty.instantiate [ t ] [ Ty.Type int ] (Ty.Reference (Ty.Param t))) (Ty.Reference int));
+    (Ty.same (Ty.instantiate [ t ] [ Ty.Type int ] (Ty.Reference (Ty.Param t))) (Ty.Reference int));
   raises_bug "instantiate with too few arguments is a bug" (fun () ->
       Ty.instantiate [ t; u ] [ Ty.Type int ] (Ty.Param t));
   raises_bug "instantiate with too many arguments is a bug" (fun () ->
@@ -188,7 +197,7 @@ let string_constructors () =
     (fun (name, scalar) ->
       check
         ("String has a constructor from " ^ name)
-        (List.exists (Ty.equal scalar) params))
+        (List.exists (Ty.same scalar) params))
     [ ("I32", prim "I32"); ("I64", prim "I64"); ("F32", prim "F32"); ("F64", prim "F64") ]
 
 (* Every name a program writes in an intrinsic namespace, and every
@@ -250,7 +259,7 @@ let type_layout () =
   check "array_of" (Type_layout.array_of array = Some (int, 3));
   check "a struct's members are instantiated"
     (match Type_layout.definition st box with
-    | Some (T.Decl.Struct [ ("item", item); ("count", _) ], false) -> Ty.equal item float
+    | Some (T.Decl.Struct [ ("item", item); ("count", _) ], false) -> Ty.same item float
     | _ -> false);
   check "a struct is a struct of its members" (Type_layout.ty st span box = N.Struct [ N.F64; N.I64 ]);
   check "a value type is not a reference" (not (Type_layout.reference st box));

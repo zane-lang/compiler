@@ -421,7 +421,12 @@ let promote env tables =
 
 let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   let intro = { found = []; explicit = []; marks = []; met = []; numbers = numbers_of tables d v; file = d.file } in
+  (* A result and an abort type are storage (syntax.md §2.8), and the
+     signature keeps the type [Type_decls.check_storage] hands back, so a
+     call of a verb whose result was rejected draws no second diagnostic.
+     A result may be a roaming owner (syntax.md §2.3). *)
   let make ?(is_mut = false) ?(abort = None) ~kind ~name params ret_ty =
+    let stored what = Type_decls.check_storage env ~roaming:true ~of_:name d.span what in
     Some
       {
         S.owner = S.Declared d.id;
@@ -430,8 +435,8 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         kind;
         generics = List.map snd intro.found;
         params;
-        ret = ret_ty;
-        abort;
+        ret = (match kind with S.Subscript -> ret_ty | _ -> stored "a result" ret_ty);
+        abort = Option.map (stored "an abort type") abort;
         is_mut;
       }
   in
@@ -719,7 +724,8 @@ let check_modes env (d : decl) (s : S.t) =
       Option.iter
         (Type_decls.check_result env d.span (Printf.sprintf "%s aborts with" (quote s.name)))
         s.abort;
-      Type_decls.check_function_types env d.span s.ret
+      Type_decls.check_function_types env d.span s.ret;
+      Option.iter (Type_decls.check_function_types env d.span) s.abort
 
 (* A concept type is never storage (syntax.md §2.8). A parameter's own
    type may be one, and so may an entry type of a concept type it has, as
@@ -728,9 +734,9 @@ let check_modes env (d : decl) (s : S.t) =
    a function-typed parameter returns or in a storage type its own
    parameter has, is an element of a storage type
    (Type_decls.param_concepts). A result and an abort type are storage
-   themselves. A
-   type parameter that a concept type fills is checked where an instance
-   is made (Instances.check_result). *)
+   themselves, and [build] checks them as it makes the signature. A type
+   parameter that a concept type fills is checked where an instance is made
+   (Instances.check_result). *)
 let check_concepts env (d : decl) (s : S.t) =
   List.iter
     (fun (p : S.param) ->
@@ -742,18 +748,7 @@ let check_concepts env (d : decl) (s : S.t) =
                 storage"
                (quote p.S.name) (quote (Ty.to_string c)) (quote (Ty.to_string t)))
       | [] -> ())
-    s.params;
-  let stored what t =
-    if Type_decls.mentions_concept t then
-      error env d.span
-        (Printf.sprintf "%s, which is never storage, so it cannot be %s of %s"
-           (Type_decls.describe_concept t) what (quote s.name))
-  in
-  match s.kind with
-  | S.Subscript -> ()
-  | _ ->
-      stored "a result" s.ret;
-      Option.iter (stored "an abort type") s.abort
+    s.params
 
 (* Every member of the enum has exactly one entry. *)
 let check_enum_entries env (d : decl) (tid : Ty.type_id) members entries =
@@ -791,8 +786,7 @@ let enum_map env (tables : verbs) (d : decl) =
   | Enum_map { enum; property; type_; entries } -> (
       let sc = Type_decls.scope d.file in
       let enum_ty = Type_decls.resolve env sc enum in
-      let ty = Type_decls.resolve env sc type_ in
-      Type_decls.check_storage env type_.N.Type_expr.span "the type of an enum map" ty;
+      let ty = Type_decls.check_storage env type_.N.Type_expr.span "the type of an enum map" (Type_decls.resolve env sc type_) in
       Hashtbl.replace tables.constant_types d.id ty;
       match enum_ty with
       | Ty.Error -> ()
@@ -913,7 +907,7 @@ let run env (tables : verbs) =
             | Some ({ kind = S.Function; name = "main"; params = _ :: _; _ }) ->
                 error env d.span "`main` takes no parameters: the root package reaches the console and runtime through `@program$`"
             | Some ({ kind = S.Function; name = "main"; abort = Some a; _ })
-              when not (Ty.equal (Ty.strip_mode a) Ty.string_primitive) ->
+              when not (Ty.agrees (Ty.strip_mode a) Ty.string_primitive) ->
                 error env d.span
                   "`main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts"
             | _ -> ())

@@ -71,3 +71,22 @@ Unit roam() {
 	hamper ^Hamper(Int(10));
 	return Unit();
 }
+
+/// A function type that returns a reference type bare is rejected at any
+/// depth: in another function type's abort type, in a verb's own abort
+/// type, and in the entry types of an array or map concept type.
+alias KiteMaker = Kite[Int];
+Unit launchOr(make Int?KiteMaker[Int]) => Unit();
+Unit?KiteMaker refuseMaker() => Unit();
+Unit launchAll(makes @concepts$Array<Kite[Int], 2>) => Unit();
+Unit launchKeyed(makes @concepts$Map<Int, Kite[Int]>) => Unit();
+Unit launchEach(body @concepts$Block<Kite[Int]>) => Unit();
+
+/// A misplaced `^` is reported where it is written, and the storage takes
+/// the error type, so no value read from it is reported again.
+kiteConstant ^Kite = Kite(Int(1));
+type Loose = ^Kite;
+Unit readTether(line Tether) {
+	span Int = line.kite;
+	return Unit();
+}
