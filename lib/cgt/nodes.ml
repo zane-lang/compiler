@@ -23,7 +23,13 @@
    with no padding and alignment 1, a sum's tag one byte and its payload
    right after it: the experimental packed node of a pooled variant
    (docs/experiments/goose-comparison). Its members keep their own
-   layouts. *)
+   layouts.
+
+   The questions a pass asks about a layout are answered here, under
+   "Predicates over a layout", and nowhere else: whether a value names
+   memory ([holds_address]), may name a slot ([holds_pointer]) or holds a
+   list's handle ([holds_handle]), and whether it is scalars only
+   ([scalars], [count_scalars]). *)
 module Ty = struct
   type t =
     | Void

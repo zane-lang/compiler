@@ -11,7 +11,13 @@
    package, since the namespace is also where their operators and methods are
    found (functions.md §6.1). The concept types of `@concepts$` and the `Type`
    parameter concept are [Concept]: they type literals, blocks and explicit
-   type arguments, and are never storage (syntax.md §2.8). *)
+   type arguments, and are never storage (syntax.md §2.8).
+
+   [components] lists what a type holds, in written order, and every walk
+   over types goes through it: [children], [map], [exists], [iter], [fold]
+   and [zip]. A walk that leaves a child out matches that constructor
+   itself and states why. [to_string] and [canonical] spell each
+   constructor their own way, so they keep their own recursion. *)
 
 type kind = Type_kind | Number_kind
 
@@ -157,8 +163,8 @@ let literal (t : t) =
    abort type. A function type's `mut` is part of its head, not a
    component ([zip]). This is the one list of what a type holds: every
    walk over types reaches the inner types through it, through [children],
-   [numbers], [map_parts] or [zip], and names only the constructors it
-   decides something at. *)
+   [numbers], [map_parts] or [zip], and names only the constructors where
+   it acts differently. *)
 let components (t : t) : arg list =
   match t with
   | Named (_, args) | Intrinsic { args; _ } -> args
@@ -244,8 +250,8 @@ let same_concept_head (x : concept) (y : concept) =
    intrinsic's namespace and name, a type or a number at each argument, a
    parameter's identifier, and a function type's parameter count, `mut`,
    and whether it has a subject and an abort type). [None] when the heads
-   differ. A comparison of two types, and a match of a pattern against a
-   type, decide what they do at the head and pair the rest through this. *)
+   differ. [compare_with] and [unify] check the heads of two types and
+   pair the components through [zip]. *)
 let zip (a : t) (b : t) =
   let args_alike xs ys =
     List.compare_lengths xs ys = 0

@@ -89,8 +89,8 @@ let carries env (t : Ty.t) =
        `ArrayRef` it builds. *)
     | Ty.Roaming _ | Ty.Intrinsic _ | Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _) -> List.exists carries (Ty.children t)
     (* A mixed literal holds references to its element type
-       (generics.md §8.4). The analysis never asks about one: it takes a
-       literal's taint from its entries, and asks [carries] of a
+       (generics.md §8.4). No call of [carries] reaches one: the analysis
+       takes a literal's taint from its entries, and calls [carries] on a
        parameter's, a field's or a result's type, which no program writes
        as a mixed literal. *)
     | Ty.Concept (Ty.Mixed_lit _) -> true
