@@ -8,7 +8,7 @@
    tables the passes before it wrote. The tables are grouped by the pass that
    fills them: [names], [types], [verbs] and [instances], with the counters
    kept separately. A pass is given empty tables for its group, fills them,
-   and hands on a read-only view of them ([Names], [Types], [Verbs]); [t]
+   and hands on a read-only view of them ([Names], [Type_table], [Verbs]); [t]
    holds one slot per group, so a pass's type lists which groups it reads
    and shows that the passes before it have run. The tables are mutable because a pass fills
    them as it runs, revising some entries on the way (a subscript's result is
@@ -149,23 +149,25 @@ let is_function d =
 (* Tables the later passes fill in                                        *)
 (* ---------------------------------------------------------------------- *)
 
-type definition =
+(* A declared type's definition and its entry in pass 3's table live in
+   [Types], which lowering reads too; these re-export them with their
+   constructors and fields. *)
+type definition = Types.definition =
   | Struct of (string * Ty.t) list
   | Variant of (string * Ty.t) list
   | Enum of string list
   | Distinct of Ty.t
-  (* A foreign handle (ffi.md §4.1): the C type of its objects, and the C
-     functions that replace and release an object, when Zane owns the
-     objects. *)
-  | Handle of Nodes.Handle.t
+  | Handle of Handle.t
 
-type type_info = {
+type 'decl info = 'decl Types.info = {
   tid : Ty.type_id;
-  decl : decl;
+  decl : 'decl;
   params : Ty.param list;
   mutable definition : definition option;
   mutable reference : bool option;
 }
+
+type type_info = decl info
 
 type alias_info = {
   alias_decl : decl;
@@ -222,6 +224,9 @@ type types = {
   type_infos : (int, type_info) Hashtbl.t;
   type_infos_by_id : (Ty.type_id, type_info) Hashtbl.t;
   alias_infos : (int, alias_info) Hashtbl.t;
+  (* [type_infos_by_id] as [Types] reads it, with what it keeps about each
+     type once pass 3 is done. *)
+  table : Types.t;
 }
 
 (* The checks pass 3 holds back while it runs, in the order they were
@@ -339,12 +344,13 @@ end
 (* Pass 3 has run exactly when the view no longer holds the checks pass 3
    defers: [defining] makes the view pass 3 reads while it runs, and [view]
    makes the view pass 3 hands on. *)
-module Types : sig
+module Type_table : sig
   type t
 
   val defining : types -> deferred -> t
   val view : types -> t
   val deferred : t -> deferred option
+  val table : t -> Types.t
   val type_info : t -> int -> type_info option
   val type_info_of_id : t -> Ty.type_id -> type_info option
   val alias_info : t -> int -> alias_info option
@@ -356,6 +362,7 @@ end = struct
   let defining tables deferred = { tables; deferred = Some deferred }
   let view tables = { tables; deferred = None }
   let deferred t = t.deferred
+  let table t = t.tables.table
   let type_info t id = Hashtbl.find_opt t.tables.type_infos id
   let type_info_of_id t tid = Hashtbl.find_opt t.tables.type_infos_by_id tid
   let alias_info t id = Hashtbl.find_opt t.tables.alias_infos id
@@ -488,7 +495,8 @@ let start ?uses () =
 let names () = { packages = Hashtbl.create 16; package_order = ref []; decls = Hashtbl.create 256 }
 
 let types () =
-  { type_infos = Hashtbl.create 64; type_infos_by_id = Hashtbl.create 64; alias_infos = Hashtbl.create 16 }
+  let type_infos_by_id = Hashtbl.create 64 in
+  { type_infos = Hashtbl.create 64; type_infos_by_id; alias_infos = Hashtbl.create 16; table = Types.create type_infos_by_id }
 
 let verbs () =
   let verbs =
@@ -538,7 +546,7 @@ let create () =
   {
     (start ()) with
     names = Names.view (names ());
-    types = Types.view (types ());
+    types = Type_table.view (types ());
     verbs = Verbs.view (verbs ());
     instances = { (instances ()) with requests = Some (requests ()) };
   }

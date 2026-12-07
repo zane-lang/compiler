@@ -317,7 +317,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       match args with
       | [ T.Arg.Value list; T.Arg.Value value ] ->
           let t =
-            match element (Tty.strip_mode list.T.Expr.ty) with
+            match Types.element (Tty.strip_mode list.T.Expr.ty) with
             | Some t -> t
             | None -> Diagnostic.bug ~span "lowering: `push` onto something not a list"
           in
@@ -380,7 +380,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
   | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$text"; _ }; args = [ T.Arg.Value bytes ]; handler = None } ->
       (* The runtime copies the list's storage as the text's bytes, so its
          elements must each be one byte: `U8`, or a struct of one `U8`. *)
-      (match element (Tty.strip_mode bytes.T.Expr.ty) with
+      (match Types.element (Tty.strip_mode bytes.T.Expr.ty) with
       | Some t when one_byte (ty st span t) -> ()
       | _ -> refuse span "`@primitives$text` makes a string only from a list of bytes");
       { Expr.node = Expr.Runtime { fn = Runtime.Text_bytes; args = [ w.borrow st ctx span bytes ] }; ty = Nodes.Ty.Handle }
@@ -397,7 +397,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       in
       let append ?at list from start count =
         let t =
-          match element (Tty.strip_mode list.T.Expr.ty) with
+          match Types.element (Tty.strip_mode list.T.Expr.ty) with
           | Some t when plain (ty st span t) -> t
           | _ -> refuse span (Printf.sprintf "`%s` copies only elements that own no blocks" name)
         in
@@ -449,7 +449,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
         | _ -> false
       in
       let stride_of list =
-        match element (Tty.strip_mode list.T.Expr.ty) with
+        match Types.element (Tty.strip_mode list.T.Expr.ty) with
         | Some t when plain (ty st span t) -> stride st span t
         | _ -> refuse span (Printf.sprintf "`%s` reads only lists of integers" name)
       in
@@ -479,7 +479,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
   | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$byteSet"; _ }; args = [ T.Arg.Value members ]; handler = None } ->
       (* The runtime reads each of the 256 flags as a byte. *)
-      (match array_of (Tty.strip_mode members.T.Expr.ty) with
+      (match Types.array_of (Tty.strip_mode members.T.Expr.ty) with
       | Some (t, 256) when one_byte ~flags:true (ty st span t) -> ()
       | _ -> refuse span "`@primitives$byteSet` makes a set from 256 one-byte flags");
       { Expr.node = Expr.Runtime { fn = Runtime.Byte_set; args = [ w.lend st ctx span members ] }; ty = Nodes.Ty.list_handle () }
@@ -514,7 +514,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
         | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> width t
         | _ -> None
       in
-      let of_list (l : T.Expr.t) = Option.bind (element (Tty.strip_mode l.T.Expr.ty)) (fun t -> width (ty st span t)) in
+      let of_list (l : T.Expr.t) = Option.bind (Types.element (Tty.strip_mode l.T.Expr.ty)) (fun t -> width (ty st span t)) in
       if of_list list <> Some 32 || of_list keys <> Some 64 then
         refuse span "`@primitives$sortBy` sorts a list of `I32` by a list of `I64` keys";
       (* Both lists in written order, each located after the other's
@@ -537,7 +537,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
         | _ -> None
       in
       let k =
-        match Option.bind (element (Tty.strip_mode list.T.Expr.ty)) (fun t -> kind (ty st span t)) with
+        match Option.bind (Types.element (Tty.strip_mode list.T.Expr.ty)) (fun t -> kind (ty st span t)) with
         | Some k -> k
         | None -> refuse span "`@primitives$sort` sorts only a list of integers"
       in
@@ -578,7 +578,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
             if element_of then Lower_calls.pinned w st ctx span list else ([], list)
           in
           let t =
-            match element (Tty.strip_mode list.T.Expr.ty) with
+            match Types.element (Tty.strip_mode list.T.Expr.ty) with
             | Some t -> t
             | None -> Diagnostic.bug ~span "lowering: a removal from something not a list"
           in

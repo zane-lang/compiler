@@ -21,7 +21,7 @@ let rec laid_out (t : Tty.t) =
   match t with
   | Tty.Roaming t -> laid_out t
   | Tty.Named _ -> true
-  | _ -> is_text t || is_list t
+  | _ -> Types.is_text t || Types.is_list t
 
 let func st (v : verb) : Func.t =
   let span = v.body.T.Block.span in
@@ -340,7 +340,7 @@ let c_held_written st shared =
   List.concat_map
     (fun t ->
       List.filter_map
-        (fun u -> if reference st u then Some { of_type = u; place = Some (owner_type st u, []) } else None)
+        (fun u -> if Types.is_reference st.types u then Some { of_type = u; place = Some (owner_type st u, []) } else None)
         (held_types st t))
     shared
 
@@ -372,7 +372,7 @@ let written_back st calls =
           let w = written_into st s in
           let generic = function Some (o, _) -> Tty.free_params o <> [] | None -> false in
           if Tty.free_params w.of_type = [] && (not (generic w.place)) && through_owner st s
-             && not (reference st w.of_type)
+             && not (Types.is_reference st.types w.of_type)
           then Some w
           else None
       | None -> None)
@@ -490,6 +490,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
   let exclusive = (not library) && (not plugin) && calls = [] && p.T.Program.exports = [] in
   let st = create ~region:fixed_region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped in
   st.places <- Some (Tst.States.of_program p);
+  st.types <- p.T.Program.types;
   st.computes <- p.T.Program.comptime;
   (match p.T.Program.packages with r :: _ -> st.package <- st.stamp r.T.Package.name ^ r.T.Package.name | [] -> ());
   let add decl instance signature params body =
@@ -502,8 +503,9 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
       List.iter
         (fun (d : T.Decl.t) ->
           match d.T.Decl.node with
-          | T.Decl.Type { name; params; reference; definition } ->
-              Hashtbl.replace st.types (pkg.T.Package.name, name) (params, definition, reference)
+          | T.Decl.Type { definition = T.Decl.Handle (_, kind); name; _ } ->
+              Hashtbl.replace st.handle_kinds { Tty.package = pkg.T.Package.name; name } kind
+          | T.Decl.Type _ -> ()
           | T.Decl.Enum_map { enum; property; entries; _ } ->
               Hashtbl.replace st.maps d.T.Decl.id (enum, entries);
               let stat (_, (e : T.Expr.t)) = { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } in

@@ -68,33 +68,13 @@ let describe p =
   in
   "`" ^ p.local.T.Local.name ^ String.concat "" (List.map step p.path) ^ "`"
 
-(* The types a type holds through owning edges: its members, the type a
-   distinct type wraps, and a list's or fixed array's elements. A reference
-   member holds no type this way. *)
-let members env (t : Ty.t) =
-  match t with
-  | Ty.Named (tid, args) -> (
-      match Type_decls.type_info_of_id env tid with
-      | Some info -> (
-          let sub = Ty.instantiate info.Env.params args in
-          match info.Env.definition with
-          | Some (Env.Struct fs | Env.Variant fs) -> List.map (fun (_, m) -> sub m) fs
-          | Some (Env.Distinct u) -> [ sub u ]
-          | _ -> [])
-      | _ -> [])
-  | Ty.Intrinsic { name = "List" | "ListRef"; args = [ Ty.Type e ]; _ } -> [ e ]
-  | Ty.Intrinsic { name = "ArrayRef"; args = Ty.Type e :: _; _ } -> [ e ]
-  | _ -> []
-
-(* Whether a value of type [outer] may hold a value of type [inner]. *)
-let rec contains env ?(seen = []) outer inner =
-  Ty.same outer inner
-  || (not (List.exists (Ty.same outer) seen))
-     && List.exists
-          (fun m ->
-            (match m with Ty.Reference _ -> false | _ -> true)
-            && contains env ~seen:(outer :: seen) m inner)
-          (members env outer)
+(* Whether a value of type [outer] may hold a value of type [inner]: [outer]
+   is [inner], or holds it through its owning members ([Types.owning]): its
+   fields and payloads, the type a distinct type wraps, and a list's or an
+   array's elements, at any depth. A reference member holds an address, not
+   the owner it names, so it is not followed. *)
+let contains env outer inner =
+  Types.exists (Type_decls.types env) ~follow:(fun _ -> Types.owning) (Ty.same inner) outer
 
 (* The types a place passes through, from the place itself to its root. *)
 let rec chain (e : T.Expr.t) =
@@ -119,37 +99,27 @@ let rec through_reference (e : T.Expr.t) =
       | _ -> through_reference target)
   | _ -> false
 
-(* The types a value of type [t] reaches through `&` fields, at any depth,
-   where [members] gives a type's members. Type_decls rejects a type that
-   holds itself at a growing argument (generics.md §2.4), which is the only
-   kind of type whose members lead to ever new types. A walk that keeps
-   growing (Ty.Growth) therefore shows Type_decls missed such a type: an
-   internal error, not a hang. *)
-let reached_through_references ~members t =
-  let seen = Hashtbl.create 16 in
-  let rec go path acc t =
-    if Hashtbl.mem seen t then acc
-    else
-      let path =
-        match Ty.Growth.step path t with
-        | Some path -> path
-        | None ->
-            Diagnostic.bug
-              (Printf.sprintf "spawns: the members of `%s` grow without end" (Ty.to_string t))
-      in
-      Hashtbl.replace seen t ();
-      List.fold_left
-        (fun acc m ->
-          match m with
-          | Ty.Reference r ->
-              let acc = if List.exists (Ty.same r) acc then acc else r :: acc in
-              go path acc r
-          | m -> go path acc m)
-        acc (members t)
+(* The types a value of type [t] reaches through `&` fields, at any depth:
+   the walk follows the owning members ([Types.owning]) and, unlike
+   [contains], a reference member's owner too. Type_decls rejects a type
+   that holds itself at a growing argument (generics.md §2.4), which is the
+   only kind of type whose members lead to ever new types. A walk that keeps
+   growing therefore shows Type_decls missed such a type: an internal
+   error, not a hang. *)
+let behind_references env t =
+  let follow _ (m : Types.member) =
+    match m.held with
+    | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Referent -> true
+    | Types.Pool_element | Types.Pool_state | Types.Pool_events | Types.Argument | Types.Type_argument | Types.Owned
+    | Types.Entry | Types.Block_value ->
+        false
   in
-  go Ty.Growth.start [] (Ty.strip_mode t)
-
-let behind_references env t = reached_through_references ~members:(members env) t
+  let cut t = Diagnostic.bug (Printf.sprintf "spawns: the members of `%s` grow without end" (Ty.to_string t)) in
+  List.fold_left
+    (fun acc (t : Ty.t) ->
+      match t with Ty.Reference r when not (List.exists (Ty.same r) acc) -> r :: acc | _ -> acc)
+    []
+    (Types.reached (Type_decls.types env) ~follow ~cut (Ty.strip_mode t))
 
 (* The places a reference or a write may be: the places the checker can
    locate, and whether it may also be a place the checker cannot locate. *)

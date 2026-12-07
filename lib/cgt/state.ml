@@ -130,9 +130,12 @@ type state = {
   (* Each verb by its [key]: a declaration's id, and an instance's with its
      arguments. *)
   verbs : (string, verb) Hashtbl.t;
-  (* Each declared type's parameters, definition, and whether it is a
-     reference type. *)
-  types : (string * string, Tty.param list * T.Decl.definition * bool) Hashtbl.t;
+  (* The declared types and their classification, as the checker
+     classified them ([Tst.Nodes.Program.types]), which [Program] sets. *)
+  mutable types : Tst.Types.t;
+  (* Whether each foreign handle type is a capability, outside state or data
+     ([T.Decl.handle_kind], ffi.md §4.2), which pass 4 decides. *)
+  handle_kinds : (Tty.type_id, T.Decl.handle_kind) Hashtbl.t;
   (* Each layout the program names, by the type it describes (L9). *)
   layouts : (string, Layout.position list) Hashtbl.t;
   mutable named : string list;
@@ -236,9 +239,6 @@ type state = {
      checked against it (Type_layout.ty). *)
   region : int;
   sized : (Nodes.Ty.t, unit) Hashtbl.t;
-  (* Whether a member is boxed in the type that holds it, by holder and
-     member (Type_layout.boxed). *)
-  boxes : (Tty.t * Tty.t, bool) Hashtbl.t;
   (* Where each declared member of a struct goes in its layout, by the
      struct's type (Type_layout.member_index). *)
   orders : (Tty.t, int array) Hashtbl.t;
@@ -284,7 +284,8 @@ type walk = {
 let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
   {
     verbs = Hashtbl.create 64;
-    types = Hashtbl.create 64;
+    types = Tst.Types.create (Hashtbl.create 1);
+    handle_kinds = Hashtbl.create 4;
     maps = Hashtbl.create 16;
     constants = Hashtbl.create 16;
     made = Queue.create ();
@@ -324,7 +325,6 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     imported = Hashtbl.create 8;
     region;
     sized = Hashtbl.create 64;
-    boxes = Hashtbl.create 64;
     orders = Hashtbl.create 64;
     sizes = Hashtbl.create 64;
     walks = Hashtbl.create 64;

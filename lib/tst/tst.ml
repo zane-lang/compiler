@@ -1,5 +1,7 @@
 module Assembly = Assembly
 module Ty = Ty
+module Handle = Handle
+module Types = Types
 module Signature = Signature
 module Nodes = Nodes
 module Decimal = Decimal

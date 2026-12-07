@@ -17,7 +17,7 @@ open Build
    there, and placed in a block of its own when the member is boxed. *)
 let member w st ctx span holder t (e : T.Expr.t) =
   let value = w.moved st ctx span t e in
-  if boxed st holder t && not (pooled st t) then boxed_value (ptr (Expr.Box { value; layout = layout st span t }))
+  if Types.boxed st.types holder t && not (Types.pooled st.types t) then boxed_value (ptr (Expr.Box { value; layout = layout st span t }))
   else stored_ref ~slot:(ref_slot t) value
 
 (* A new list held in a slot of its own, as a local of type [t], for a
@@ -143,7 +143,7 @@ let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t
    (Supplied.fill_index). A [make] that is neither a variable nor a lambda
    written in place is run once, before the first element. *)
 let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t =
-  match (array_of (Tty.strip_mode t), make.T.Expr.ty) with
+  match (Types.array_of (Tty.strip_mode t), make.T.Expr.ty) with
   | Some (e, n), Tty.Verb fv ->
       let arr = ty st span t in
       let int k = { Expr.node = Expr.Int (Int64.of_int k); ty = Nodes.Ty.I64 } in
@@ -279,7 +279,7 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
   | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
       let lit = literal_of ctx v in
-      match (lit.T.Expr.node, array_of (Tty.strip_mode t)) with
+      match (lit.T.Expr.node, Types.array_of (Tty.strip_mode t)) with
       | T.Expr.Array_lit _, Some (e, n) when List.length (Tst.Entries.entries lit) = n ->
           let values = List.map snd (Tst.Entries.entries lit) in
           let element i v = (i, stored_ref ~slot:(ref_slot e) (w.moved st ctx span e v)) in
@@ -300,7 +300,7 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       | _ -> Diagnostic.bug ~span "lowering expected an array literal of the array's length here")
   (* A scalar formatted as text. The runtime returns a String handle that
      owns the bytes it formats. *)
-  | "String", [ T.Arg.Value v ] when scalar v.T.Expr.ty ->
+  | "String", [ T.Arg.Value v ] when Types.scalar v.T.Expr.ty ->
       let value = w.expr st ctx v in
       let fn =
         match value.Expr.ty with
@@ -313,7 +313,7 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       { Expr.node = Expr.Runtime { fn; args = [ value ] }; ty = Nodes.Ty.Handle }
   (* A scalar from another scalar (types.md §2.7): the plain constructors
      widen, and the named constructors wrap, truncate or round. *)
-  | _, [ T.Arg.Value v ] when scalar v.T.Expr.ty ->
+  | _, [ T.Arg.Value v ] when Types.scalar v.T.Expr.ty ->
       { Expr.node = Expr.Convert (w.expr st ctx v); ty = ty st span t }
   | "String", [ T.Arg.Value v ] when interpolates (literal_of ctx v) -> text w st ctx span (literal_of ctx v)
   | "String.escaped", [ T.Arg.Value v ] when interpolates (literal_of ctx v) -> (
@@ -340,7 +340,7 @@ let record w st ctx span t (fields : T.Field_value.t list) =
   | Nodes.Ty.Void, [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
   | (Nodes.Ty.Struct ms | Nodes.Ty.Packed (Nodes.Ty.Struct ms)), _ when List.length ms = List.length fields ->
       { Expr.node = Expr.Record (members fields); ty = lowered }
-  | _, [ f ] when collapsed st t -> { (value f) with ty = lowered }
+  | _, [ f ] when Types.collapsed st.types t -> { (value f) with ty = lowered }
   | _ -> Diagnostic.bug ~span "lowering expected a value for every member here"
 
 (* The local a stored entry is passed through when the constructor is

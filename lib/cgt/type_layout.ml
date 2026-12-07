@@ -1,131 +1,31 @@
-(* How a TST type becomes a CGT layout (docs/design/lowering.md L5): a
-   declared type's definition, its members and payloads, its machine layout,
-   and where its owned blocks are. *)
+(* How a TST type becomes a CGT layout (docs/design/lowering.md L5): its
+   machine layout, the order and offsets of its members, and where its owned
+   blocks are. What a type is -- its definition, whether it is a reference
+   type, which storage primitive it is, whether a member is boxed, a variant
+   pooled or a struct collapsed -- is [Tst.Types]' classification, over the
+   table the checker filled ([st.types]), and nothing here classifies a
+   type. *)
 
 module T = Tst.Nodes
 module Tty = Tst.Ty
+module Types = Tst.Types
 open Nodes
 open State
 
 let unhandled span t =
   Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` has no layout" (Tty.to_string t))
 
-(* A declared type's definition, with its parameters replaced by the
-   arguments it was given, and whether it is a reference type. *)
-let definition st (t : Tty.t) =
-  match t with
-  | Tty.Named ({ package; name }, args) -> (
-      match Hashtbl.find_opt st.types (package, name) with
-      | Some (params, definition, reference) -> (
-          let sub = Tty.instantiate params args in
-          let members = List.map (fun (n, m) -> (n, sub m)) in
-          match definition with
-          | T.Decl.Struct ms -> Some (T.Decl.Struct (members ms), reference)
-          | T.Decl.Variant cs -> Some (T.Decl.Variant (members cs), reference)
-          | T.Decl.Enum cs -> Some (T.Decl.Enum cs, reference)
-          | T.Decl.Distinct u -> Some (T.Decl.Distinct (sub u), reference)
-          | T.Decl.Handle _ -> Some (definition, reference))
-      | _ -> None)
-  | _ -> None
+(* Whether a foreign handle type is a capability, outside state or data
+   ([T.Decl.handle_kind], ffi.md §4.2). Pass 4 decides it, [Program]
+   records it from each declaration, and [handle_thunks] reads it: an
+   outside handle's thunks reach outside state. *)
+let handle_kind st (t : Tty.t) =
+  match t with Tty.Named (tid, _) -> Hashtbl.find_opt st.handle_kinds tid | _ -> None
 
-(* The type a distinct type stands for: [t] with each distinct type it
-   names replaced by its instantiated right-hand side, as the checker reads
-   a distinct type's members and cases through it (types.md §5.1). A
-   distinct type keeps its own layout, which is its underlying type's
-   (L5), so only the lookups of members, cases and the reference flag go
-   through [underlying]. *)
-let rec underlying st (t : Tty.t) =
-  match definition st t with Some (T.Decl.Distinct u, _) -> underlying st u | _ -> t
-
-(* `@primitives$String`, a value type, and `@primitives$List<T>` and
-   `@primitives$ListRef<T>`, a value and a reference type: the storage
-   primitives that are each a handle. *)
-let is_text = function
-  | Tty.Intrinsic { namespace = "primitives"; name = "String"; args = [] } -> true
-  | _ -> false
-
-(* `@primitives$I32`, `I64`, `F32` or `F64`. *)
-let scalar t =
-  match Tty.strip_mode t with
-  | Tty.Intrinsic { namespace = "primitives"; name; args = [] } -> List.mem name ("U8" :: Tst.Intrinsics.scalars)
-  | _ -> false
-
-let element = function
-  | Tty.Intrinsic { namespace = "primitives"; name = "List" | "ListRef"; args = [ Tty.Type e ] } -> Some e
-  (* A byte set is laid out as a list of bytes, which the runtime fills
-     (types.md §2.12). *)
-  | Tty.Intrinsic { namespace = "primitives"; name = "ByteSet"; args = [] } -> Some (Tst.Intrinsics.prim "U8")
-  | _ -> None
-
-let is_list t = Option.is_some (element t)
-
-let is_list_ref = function
-  | Tty.Intrinsic { namespace = "primitives"; name = "ListRef"; _ } -> true
-  | _ -> false
-
-(* `@primitives$Array<T, n>`, a value type, and `@primitives$ArrayRef<T, n>`,
-   a reference type with the same layout (generics.md §8.4): the element
-   type and length. *)
-let array_of = function
-  | Tty.Intrinsic
-      {
-        namespace = "primitives";
-        name = "Array" | "ArrayRef";
-        args = [ Tty.Type e; Tty.Number (Tty.Known n) ];
-      } ->
-      Some (e, n)
-  | _ -> None
-
-let is_array_ref = function
-  | Tty.Intrinsic { namespace = "primitives"; name = "ArrayRef"; _ } -> true
-  | _ -> false
-
-(* `@primitives$WorkerPool<T, S, E>` (concurrency.md §6.1): a handle, its
-   runtime object's address and a stamp, which the scope that holds it
-   ends as it ends a foreign handle, through the runtime's free thunk
-   (runtime/workers.c). *)
-let is_pool = function
-  | Tty.Intrinsic { namespace = "primitives"; name = "WorkerPool"; _ } -> true
-  | _ -> false
-
-let pool_args = function
-  | Tty.Intrinsic { namespace = "primitives"; name = "WorkerPool"; args = [ Tty.Type t; Tty.Type s; Tty.Type e ] } ->
-      Some (t, s, e)
-  | _ -> None
-
+(* The runtime's thunk that ends a worker pool's runtime object
+   (runtime/workers.c): the scope that holds a pool calls it as it calls a
+   foreign handle's free thunk. *)
 let pool_free = Runtime.workers_free
-
-(* `@runtime$Console`, `@runtime$Runtime` and `@filesystem$Filesystem`,
-   the types of the program's console, runtime and filesystem (effects.md
-   §6.6, §6.7). Their only instances are `@program$console`,
-   `@program$runtime` and `@program$filesystem`, which hold nothing a program
-   reads (lower.ml), so [shape] gives each one word. *)
-let is_runtime = function
-  | Tty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
-  | Tty.Intrinsic { namespace = "filesystem"; name = "Filesystem"; _ } -> true
-  | _ -> false
-
-(* A reference type, whose instances are owned (memory.md §2.1): a `#` type,
-   or an intrinsic type that the intrinsics table marks as a reference type,
-   such as `ListRef`, a worker pool or the console's type. A roaming owner
-   has the reference type it owns. *)
-let reference st t =
-  match underlying st (match t with Tty.Roaming t -> t | t -> t) with
-  | Tty.Intrinsic { namespace; name; _ } -> (
-      match Tst.Intrinsics.find_type namespace name with Some i -> i.reference | None -> false)
-  | t -> ( match definition st t with Some (_, true) -> true | _ -> false)
-
-(* The types a type holds inline: its members and payloads, the type a
-   distinct type wraps, and an array's elements. A reference holds an
-   address, a list's elements are in its block, and an array of no elements
-   holds nothing, so no cycle passes through any of these. *)
-let inline st t =
-  match (definition st t, array_of t) with
-  | Some ((T.Decl.Struct ms | T.Decl.Variant ms), _), _ ->
-      List.filter (fun m -> not (Tty.is_ref m)) (List.map snd ms)
-  | Some (T.Decl.Distinct u, _), _ -> [ u ]
-  | None, Some (e, n) when n > 0 && not (Tty.is_ref e) -> [ e ]
-  | _ -> []
 
 (* A walk down a type's members, gone down to [t] (Tty.Growth). Semantics
    rejects a type that holds itself at a growing argument (generics.md §2.4),
@@ -138,89 +38,6 @@ let down ?span path t =
   | None ->
       Diagnostic.bug ?span
         (Printf.sprintf "lowering: the members of `%s` grow without end" (Tty.to_string t))
-
-(* adt.md §4: a member is boxed when its type leads back to the type that
-   holds it along owning edges, since no finite inline layout exists for it.
-   A boxed member is a pointer to its payload's block. Each result is kept,
-   so a long chain of types is walked once per member, not once per use. *)
-let leads_back st ?(through = fun _ -> inline st) holder member =
-  let seen = Hashtbl.create 16 in
-  let rec reaches path t =
-    (not (Tty.is_ref t))
-    && (Tty.same t holder
-       || (not (Hashtbl.mem seen t))
-          &&
-          (Hashtbl.replace seen t ();
-           List.exists (reaches (down path t)) (through path t)))
-  in
-  reaches Tty.Growth.start member
-
-(* Experimental (docs/experiments/goose-comparison): unless ZANE_ONE_BOX=0
-   in the environment, a cycle is broken by one box, not one per member on it.
-   A variant's payload that leads back to it is boxed as before; a struct's
-   member is boxed only when it leads back without passing through such a
-   payload, since that payload's box already breaks the cycle. *)
-let one_box () = Sys.getenv_opt "ZANE_ONE_BOX" <> Some "0" && Sys.getenv_opt "ZANE_POOLED_VARIANTS" <> Some "1"
-
-(* The types a struct's member leads through on its way back to the struct
-   under [one_box]: through a variant, only through the payloads that are not
-   already boxed for leading back to that variant. *)
-let unboxed_through st _ t =
-  match definition st t with
-  | Some (T.Decl.Variant cs, _) ->
-      List.filter_map (fun (_, c) -> if Tty.is_ref c || leads_back st t c then None else Some c) cs
-  | _ -> inline st t
-
-let boxed st holder member =
-  let holder = underlying st holder in
-  match Hashtbl.find_opt st.boxes (holder, member) with
-  | Some boxed -> boxed
-  | None ->
-      let boxed =
-        match definition st holder with
-        | Some (T.Decl.Struct _, _) when one_box () ->
-            leads_back st ~through:(unboxed_through st) holder member
-        | _ -> leads_back st holder member
-      in
-      Hashtbl.replace st.boxes (holder, member) boxed;
-      boxed
-
-(* Experimental (docs/experiments/goose-comparison): with
-   ZANE_POOLED_VARIANTS=1 in the environment, a variant whose payload leads
-   back to it is pooled. Where the variant is owned it is a root, a list of
-   bytes whose block holds the root node's offset and then every node of the
-   value; inside its pool each node is the variant's sum with its payload
-   inline, and each member of the variant's own type in the node is a 32-bit
-   link, the offset from the link to the node it names. *)
-let pooling = Sys.getenv_opt "ZANE_POOLED_VARIANTS" = Some "1"
-
-let unroamed = function Tty.Roaming t -> t | t -> t
-
-let pooled st t =
-  pooling
-  &&
-  let t = underlying st (unroamed t) in
-  match definition st t with
-  | Some (T.Decl.Variant cs, _) -> List.exists (fun (_, c) -> boxed st t c) cs
-  | _ -> false
-
-(* A struct that is a pooled variant's payload, inline in its node: a struct
-   with a member of a pooled variant that leads back to the struct. *)
-let cycle_struct st t =
-  pooling
-  &&
-  let t = underlying st (unroamed t) in
-  match definition st t with
-  | Some (T.Decl.Struct ms, _) -> List.exists (fun (_, m) -> pooled st m && boxed st t m) ms
-  | _ -> false
-
-(* A value struct with one member is laid out as that member (L5), so reading
-   or storing the member is reading or storing the struct. *)
-let collapsed st t =
-  let t = underlying st t in
-  match definition st t with
-  | Some (T.Decl.Struct [ (_, m) ], false) -> not (boxed st t m)
-  | _ -> false
 
 (* L5: a storage primitive has a machine layout, a string or a list is a
    handle, and an array is its elements inline. A value struct has its
@@ -246,9 +63,9 @@ let ref_slot (t : Tty.t) = Ref32.frames () && Tty.is_ref t
 let rec shape st span (t : Tty.t) : Nodes.Ty.t =
   match t with
   | Tty.Roaming t -> shape st span t
-  | _ when is_text t -> Nodes.Ty.Handle
-  | _ when is_list t -> Nodes.Ty.list_handle ()
-  | Tty.Named _ when pooled st t -> Nodes.Ty.list_handle ()
+  | _ when Types.is_text t -> Nodes.Ty.Handle
+  | _ when Types.is_list t -> Nodes.Ty.list_handle ()
+  | Tty.Named _ when Types.pooled st.types t -> Nodes.Ty.list_handle ()
   | Tty.Intrinsic { namespace = "primitives"; name; args = [] } -> (
       match name with
       | "Unit" -> Nodes.Ty.Void
@@ -261,14 +78,14 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
       (* A timer's interval in nanoseconds (concurrency.md §6.3). *)
       | "EventSource" -> Nodes.Ty.I64
       | _ -> unhandled span t)
-  | _ when is_pool t -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
+  | _ when Types.is_pool t -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
   (* The console or the runtime: the word of the variable the program's
      instance lives in, which holds nothing a program reads (lower.ml). *)
-  | _ when is_runtime t -> Nodes.Ty.I64
+  | _ when Types.is_runtime t -> Nodes.Ty.I64
   | Tty.Reference _ -> Nodes.Ty.Ptr
   | Tty.Verb _ -> Nodes.Ty.Ptr
-  | Tty.Intrinsic _ when Option.is_some (array_of t) -> (
-      match array_of t with
+  | Tty.Intrinsic _ when Option.is_some (Types.array_of t) -> (
+      match Types.array_of t with
       (* An array of no elements holds nothing of its element type, which
          may be the type that holds the array ([inline]). *)
       | Some (_, 0) -> Nodes.Ty.Array (Nodes.Ty.Void, 0)
@@ -281,29 +98,29 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
         let ts = List.map (fun (_, m) -> member m) ms in
         Nodes.Ty.tight (Nodes.Ty.Struct (Nodes.Ty.placed ts ts))
       in
-      match definition st t with
-      | Some (T.Decl.Struct [], false) -> Nodes.Ty.Void
-      | Some (T.Decl.Struct [ (_, m) ], false) when collapsed st t -> member m
-      | Some (T.Decl.Struct ms, false) -> fields ms
-      | Some (T.Decl.Variant cs, false) -> sum (List.map (fun (_, c) -> member c) cs)
-      | Some (T.Decl.Enum cs, false) -> sum (List.map (fun _ -> Nodes.Ty.Void) cs)
-      | Some (T.Decl.Struct ms, true) -> fields ms
-      | Some (T.Decl.Variant cs, true) -> sum (List.map (fun (_, c) -> member c) cs)
-      | Some (T.Decl.Enum cs, true) -> sum (List.map (fun _ -> Nodes.Ty.Void) cs)
+      (* A reference type's instance has the same shape as a value's, except
+         that an empty value struct has no layout and a value struct of one
+         member is laid out as that member. *)
+      match Types.definition st.types t with
+      | Some (Types.Struct []) when not (Types.is_reference st.types t) -> Nodes.Ty.Void
+      | Some (Types.Struct [ (_, m) ]) when Types.collapsed st.types t -> member m
+      | Some (Types.Struct ms) -> fields ms
+      | Some (Types.Variant cs) -> sum (List.map (fun (_, c) -> member c) cs)
+      | Some (Types.Enum cs) -> sum (List.map (fun _ -> Nodes.Ty.Void) cs)
       (* The type a distinct type wraps is never boxed in it: a cycle back
          to the distinct type runs through a member of the wrapped type,
          which [boxed] boxes, since it compares members with [underlying].
          [positions] walks the wrapped type inline to match. *)
-      | Some (T.Decl.Distinct u, _) -> if ref_slot u then Nodes.Ty.Ref else shape st span u
-      | Some (T.Decl.Handle _, _) -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
-      | _ -> unhandled span t)
+      | Some (Types.Distinct u) -> if ref_slot u then Nodes.Ty.Ref else shape st span u
+      | Some (Types.Handle _) -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
+      | None -> unhandled span t)
   | _ -> unhandled span t
 
 (* The layout of the member [m] of [holder]: a pointer when the member is
    boxed, a reference's 32-bit form in a member (experimental), else the
    layout of the member's type. *)
 and member_shape st span holder m =
-  if boxed st holder m then if pooled st m then Nodes.Ty.list_handle () else box_type ()
+  if Types.boxed st.types holder m then if Types.pooled st.types m then Nodes.Ty.list_handle () else box_type ()
   else if ref_slot m then Nodes.Ty.Ref
   else shape st span m
 
@@ -312,13 +129,13 @@ and member_shape st span holder m =
    type. A pooled variant's node lays out a struct it holds in the same
    order, so one index names a member in both layouts. *)
 let member_order st t =
-  let t = underlying st (unroamed (Tty.strip_mode t)) in
+  let t = Types.underlying st.types (Types.unroamed (Tty.strip_mode t)) in
   match Hashtbl.find_opt st.orders t with
   | Some o -> o
   | None ->
       let o =
-        match definition st t with
-        | Some (T.Decl.Struct ms, _) -> Nodes.Ty.order (List.map (fun (_, m) -> member_shape st Source.Span.none t m) ms)
+        match Types.definition st.types t with
+        | Some (Types.Struct ms) -> Nodes.Ty.order (List.map (fun (_, m) -> member_shape st Source.Span.none t m) ms)
         | _ -> [||]
       in
       Hashtbl.replace st.orders t o;
@@ -433,17 +250,17 @@ let rec positions ?(path = Tty.Growth.start) st span (t : Tty.t) base tags : Lay
   let at kind size = { Layout.kind; offset = base; size; tags } in
   let handle = fst (Nodes.Ty.size_align Nodes.Ty.Handle) in
   let list_handle = fst (Nodes.Ty.size_align (Nodes.Ty.list_handle ())) in
-  match (t, element t) with
+  match (t, Types.element t) with
   | Tty.Reference _, _ -> []
   | Tty.Roaming t, _ -> positions st span t base tags
   | _, Some e ->
       let elements = layout st span e in
       [ at (Layout.List { stride = stride st span e; elements }) list_handle ]
-  | _ when is_text t -> [ at Layout.Text handle ]
-  | _ when is_pool t -> [ at (Layout.Foreign { free = pool_free; set = None }) 16 ]
-  | _ when pooled st t -> [ at (Layout.List { stride = 1; elements = pool_bytes st }) list_handle ]
-  | Tty.Intrinsic _, _ when Option.is_some (array_of t) -> (
-      let e, n = Option.get (array_of t) in
+  | _ when Types.is_text t -> [ at Layout.Text handle ]
+  | _ when Types.is_pool t -> [ at (Layout.Foreign { free = pool_free; set = None }) 16 ]
+  | _ when Types.pooled st.types t -> [ at (Layout.List { stride = 1; elements = pool_bytes st }) list_handle ]
+  | Tty.Intrinsic _, _ when Option.is_some (Types.array_of t) -> (
+      let e, n = Option.get (Types.array_of t) in
       match if n = 0 then [] else positions st span e 0 [] with
       | [] -> []
       | ps ->
@@ -457,19 +274,19 @@ let rec positions ?(path = Tty.Growth.start) st span (t : Tty.t) base tags : Lay
           end;
           [ at (Layout.Array { count = n; stride = s; elements }) (Nodes.Ty.times s n) ])
   | _ -> (
-      match definition st t with
-      | Some (T.Decl.Distinct u, _) -> positions st span u base tags
-      | Some (T.Decl.Struct [ (_, m) ], false) when collapsed st t -> positions st span m base tags
-      | Some (T.Decl.Handle (h, kind), _) -> (
-          match handle_thunks st t (h, kind) with
+      match Types.definition st.types t with
+      | Some (Types.Distinct u) -> positions st span u base tags
+      | Some (Types.Struct [ (_, m) ]) when Types.collapsed st.types t -> positions st span m base tags
+      | Some (Types.Handle h) -> (
+          match Option.bind (handle_kind st t) (fun kind -> handle_thunks st t (h, kind)) with
           | Some (free, set) ->
               [ at (Layout.Foreign { free; set }) (fst (Nodes.Ty.size_align (ty st span t))) ]
           | None -> [])
-      | Some (definition, _) -> (
+      | Some ((Types.Struct _ | Types.Variant _ | Types.Enum _) as definition) -> (
           let lowered = ty st span t in
           let member m base tags =
-            if boxed st t m && pooled st m then positions st span m base tags
-            else if boxed st t m then
+            if Types.boxed st.types t m && Types.pooled st.types m then positions st span m base tags
+            else if Types.boxed st.types t m then
               let size = fst (Nodes.Ty.size_align (ty st span m)) in
               let payload = layout st span m in
               [ { Layout.kind = Layout.Box { size; payload }; offset = base; size = fst (Nodes.Ty.size_align (box_type ())); tags } ]
@@ -483,10 +300,10 @@ let rec positions ?(path = Tty.Growth.start) st span (t : Tty.t) base tags : Lay
                  cs)
           in
           match (definition, lowered) with
-          | T.Decl.Struct ms, ((Nodes.Ty.Struct _ | Nodes.Ty.Packed (Nodes.Ty.Struct _)) as l) ->
+          | Types.Struct ms, ((Nodes.Ty.Struct _ | Nodes.Ty.Packed (Nodes.Ty.Struct _)) as l) ->
               List.concat
                 (List.map2 (fun (_, m) at -> member m (base + at) tags) (placed_members st t ms) (Nodes.Ty.member_offsets l))
-          | T.Decl.Variant cs, (Nodes.Ty.Sum _ | Nodes.Ty.Packed (Nodes.Ty.Sum _)) -> variant cs base
+          | Types.Variant cs, (Nodes.Ty.Sum _ | Nodes.Ty.Packed (Nodes.Ty.Sum _)) -> variant cs base
           | _ -> [])
       | None -> [])
 
@@ -522,7 +339,7 @@ let packing t = if packed_nodes () then Nodes.Ty.Packed t else t
    [p] itself, a struct whose members of a pooled type are [p], or a type
    that owns no block, so a node owns nothing outside its pool. *)
 let node_shape st span p =
-  let p = underlying st (unroamed p) in
+  let p = Types.underlying st.types (Types.unroamed p) in
   let plain m =
     if positions st span m 0 [] <> [] then
       refuse span
@@ -530,33 +347,33 @@ let node_shape st span p =
     shape st span m
   in
   let link m =
-    if not (Tty.same (underlying st (unroamed m)) p) then
+    if not (Tty.same (Types.underlying st.types (Types.unroamed m)) p) then
       refuse span (Printf.sprintf "pooled variants: `%s` links to another pooled type" (Tty.to_string p));
     Nodes.Ty.I32
   in
   let payload c =
-    if pooled st c then link c
-    else if cycle_struct st c then
-      match definition st (underlying st (unroamed c)) with
-      | Some (T.Decl.Struct ms, _) ->
-          packing (Nodes.Ty.Struct (List.map (fun (_, m) -> if pooled st m then link m else plain m) (placed_members st c ms)))
+    if Types.pooled st.types c then link c
+    else if Types.cycle_struct st.types c then
+      match Types.definition st.types (Types.underlying st.types (Types.unroamed c)) with
+      | Some (Types.Struct ms) ->
+          packing (Nodes.Ty.Struct (List.map (fun (_, m) -> if Types.pooled st.types m then link m else plain m) (placed_members st c ms)))
       | _ -> unhandled span c
     else plain c
   in
-  match definition st p with
-  | Some (T.Decl.Variant cs, _) -> packing (Nodes.Ty.Sum (List.map (fun (_, c) -> payload c) cs))
+  match Types.definition st.types p with
+  | Some (Types.Variant cs) -> packing (Nodes.Ty.Sum (List.map (fun (_, c) -> payload c) cs))
   | _ -> unhandled span p
 
 (* The node form of a payload or member type: a pooled variant's own node,
    a cycle struct's members with its links, or the type's own shape. *)
 let node_ty st span t =
-  if pooled st t then node_shape st span t
-  else if cycle_struct st t then
-    match definition st (underlying st (unroamed t)) with
-    | Some (T.Decl.Struct ms, _) ->
+  if Types.pooled st.types t then node_shape st span t
+  else if Types.cycle_struct st.types t then
+    match Types.definition st.types (Types.underlying st.types (Types.unroamed t)) with
+    | Some (Types.Struct ms) ->
         packing
           (Nodes.Ty.Struct
-             (List.map (fun (_, m) -> if pooled st m then Nodes.Ty.I32 else shape st span m) (placed_members st t ms)))
+             (List.map (fun (_, m) -> if Types.pooled st.types m then Nodes.Ty.I32 else shape st span m) (placed_members st t ms)))
     | _ -> unhandled span t
   else ty st span t
 
@@ -564,24 +381,24 @@ let node_ty st span t =
    copy of a subtree: for each of the first four cases, a mask with a bit
    set for each byte of the node at which a link starts. *)
 let node_masks st span p =
-  let p = underlying st (unroamed p) in
+  let p = Types.underlying st.types (Types.unroamed p) in
   let node = node_shape st span p in
   let size = fst (Nodes.Ty.size_align node) in
   if size > 64 then refuse span "pooled variants: a node past 64 bytes";
   let word off = Int64.shift_left 1L (Nodes.Ty.payload_at node + off) in
   let mask c =
-    if pooled st c then word 0
-    else if cycle_struct st c then
-      match (definition st (underlying st (unroamed c)), node_ty st span c) with
-      | Some (T.Decl.Struct ms, _), inner ->
+    if Types.pooled st.types c then word 0
+    else if Types.cycle_struct st.types c then
+      match (Types.definition st.types (Types.underlying st.types (Types.unroamed c)), node_ty st span c) with
+      | Some (Types.Struct ms), inner ->
           List.fold_left2
-            (fun acc (_, m) off -> if pooled st m then Int64.logor acc (word off) else acc)
+            (fun acc (_, m) off -> if Types.pooled st.types m then Int64.logor acc (word off) else acc)
             0L (placed_members st c ms) (Nodes.Ty.member_offsets inner)
       | _ -> 0L
     else 0L
   in
-  match definition st p with
-  | Some (T.Decl.Variant cs, _) ->
+  match Types.definition st.types p with
+  | Some (Types.Variant cs) ->
       let masks = List.map (fun (_, c) -> mask c) cs in
       List.iteri (fun i m -> if i >= 4 && m <> 0L then refuse span "pooled variants: links past the fourth case") masks;
       List.init 4 (fun i -> match List.nth_opt masks i with Some m -> m | None -> 0L)
@@ -590,17 +407,17 @@ let node_masks st span p =
 (* Whether a local of this type is an owner: a reference type's instance
    lives in its scope's arena (memory.md §3.3). A reference is an address,
    not an owner. *)
-let owned st t = (not (Tty.is_ref t)) && reference st t
+let owned st t = (not (Tty.is_ref t)) && Types.is_reference st.types t
 
 (* A slot for a local of this type, recorded in [Func.values] when the type
    is a value type. *)
 let slot st t id =
-  if not (Tty.is_ref t || reference st t) then st.values <- id :: st.values;
+  if not (Tty.is_ref t || Types.is_reference st.types t) then st.values <- id :: st.values;
   Slot id
 
 (* Whether a local of this type is a roaming owner: an owner the body may
    move on, or that dies with the body (lifetimes.md §1.5). *)
-let roaming st t = Tty.is_roaming t && reference st t
+let roaming st t = Tty.is_roaming t && Types.is_reference st.types t
 
 (* Whether a place is reached through an owner: a member or a case of a
    reference-type instance, or of an instance a reference names, an element
@@ -611,31 +428,23 @@ let roaming st t = Tty.is_roaming t && reference st t
 let rec through_owner st (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Field { target; _ } | T.Expr.Case_read { target; _ } ->
-      Tty.is_ref target.T.Expr.ty || reference st (Tty.strip_mode target.T.Expr.ty) || through_owner st target
+      Tty.is_ref target.T.Expr.ty || Types.is_reference st.types (Tty.strip_mode target.T.Expr.ty) || through_owner st target
   | T.Expr.Subscript { target; _ }
     when (let t = Tty.strip_mode target.T.Expr.ty in
-          (Option.is_some (array_of t) || is_list t) && not (reference st t)) ->
+          (Option.is_some (Types.array_of t) || Types.is_list t) && not (Types.is_reference st.types t)) ->
       through_owner st target
   | T.Expr.Subscript _ -> true
   | _ -> false
 
 (* Whether a value of type [outer] holds a value of type [inner]: [outer] is
-   [inner], or has [inner] among the members it holds inline or boxed,
-   however deep. *)
+   [inner], or has [inner] among the members laid out inline in it
+   ([Types.inline]), however deep. *)
 let holds st outer inner =
-  let seen = Hashtbl.create 8 in
-  let rec go t =
-    Tty.same t inner
-    || (not (Hashtbl.mem seen t))
-       &&
-       (Hashtbl.replace seen t ();
-        List.exists go (inline st t))
-  in
-  go (Tty.strip_mode outer)
+  Types.exists st.types ~follow:Types.inline ~cut:Types.grows (Tty.same inner) (Tty.strip_mode outer)
 
 (* An owner's type, with a distinct type looked through to the type it
    wraps. *)
-let owner_type = underlying
+let owner_type st t = Types.underlying st.types t
 
 (* The location of a place reached through an owner: the type of the
    innermost owner, and the steps from it down to the place, or [None] when a
@@ -644,7 +453,7 @@ let owner_type = underlying
    value inside an owner is reached from that owner alone, by one path. *)
 let rec owned_place st (e : T.Expr.t) =
   let owner (target : T.Expr.t) =
-    Tty.is_ref target.T.Expr.ty || reference st (Tty.strip_mode target.T.Expr.ty)
+    Tty.is_ref target.T.Expr.ty || Types.is_reference st.types (Tty.strip_mode target.T.Expr.ty)
   in
   let down (target : T.Expr.t) step =
     if owner target then Some (owner_type st (Tty.strip_mode target.T.Expr.ty), [ step ])
@@ -714,16 +523,7 @@ and program_overlaps st t at =
 (* Every type a value of type [t] holds, [t] itself first: the types [holds]
    walks, each with its mode looked through, which can only add types. *)
 and held_types st t =
-  let seen = Hashtbl.create 8 in
-  let rec go acc t =
-    let t = Tty.strip_mode t in
-    if Hashtbl.mem seen t then acc
-    else begin
-      Hashtbl.replace seen t ();
-      List.fold_left go (t :: acc) (inline st t)
-    end
-  in
-  List.rev (go [] t)
+  List.map Tty.strip_mode (Types.reached st.types ~follow:Types.inline ~cut:Types.grows (Tty.strip_mode t))
 
 (* Whether a value of this type owns a dynamic block (memory.md §3.6), which
    the value returns when it dies and copies when it is copied. *)
@@ -747,10 +547,10 @@ let case_of st span t index (payload : Expr.t) =
 
 (* The cases of a variant or enum, in declaration order. *)
 let cases st span t =
-  let t = underlying st (Tty.strip_mode t) in
-  match definition st t with
-  | Some (T.Decl.Variant cs, _) -> List.map fst cs
-  | Some (T.Decl.Enum cs, _) -> cs
+  let t = Types.underlying st.types (Tty.strip_mode t) in
+  match Types.definition st.types t with
+  | Some (Types.Variant cs) -> List.map fst cs
+  | Some (Types.Enum cs) -> cs
   | _ -> unhandled span t
 
 let case_index st span t case =
@@ -763,12 +563,12 @@ let case_index st span t case =
 
 (* The type a variant case carries, and a struct field. *)
 let payload_type st span t case =
-  match definition st (underlying st (Tty.strip_mode t)) with
-  | Some (T.Decl.Variant cs, _) -> (
+  match Types.definition st.types (Types.underlying st.types (Tty.strip_mode t)) with
+  | Some (Types.Variant cs) -> (
       match List.assoc_opt case cs with Some c -> c | None -> unhandled span t)
   | _ -> unhandled span t
 
 let field_type st span t slot =
-  match definition st (underlying st (Tty.strip_mode t)) with
-  | Some (T.Decl.Struct ms, _) when slot < List.length ms -> snd (List.nth ms slot)
+  match Types.definition st.types (Types.underlying st.types (Tty.strip_mode t)) with
+  | Some (Types.Struct ms) when slot < List.length ms -> snd (List.nth ms slot)
   | _ -> unhandled span t

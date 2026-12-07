@@ -89,10 +89,8 @@ INTRINSIC_SPELLINGS = {
     "lib/tst/analyses/exits.ml": (1, "finds `@controlflow$exitFromCall`"),
     "lib/tst/analyses/literal_ranges.ml": (1, "reads a scalar constructor's type from its spelling"),
     "lib/tst/analyses/pool_elements.ml": (4, "finds the four `@primitives$start` verbs"),
-    "lib/tst/analyses/references.ml": (1, "steps into an `Array` or `ArrayRef` element"),
     "lib/tst/analyses/repeats.ml": (7, "holds which argument of each control-flow verb runs more than once"),
     "lib/tst/analyses/scopes.ml": (1, "holds the effect of `@primitives$push` on rests"),
-    "lib/tst/analyses/spawns.ml": (2, "steps into a `List`, `ListRef` or `ArrayRef` element"),
     "lib/tst/analyses/states.ml": (1, "`is_intrinsic` compares a primitive type's name"),
 }
 

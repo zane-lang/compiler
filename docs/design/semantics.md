@@ -29,6 +29,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `passes/verb_signatures.ml` | Pass 4 |
 | `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
+| `model/types.ml` | The type table pass 3 fills, the members a value of each type holds and the walk over those members, and each type's classification, which the checker and lowering both read (§4) |
 | `model/intrinsics.ml` | The intrinsic namespaces (D3), and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
 | `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by; the four flow analyses (`moves`, `references`, `read_only`, `scopes`) keep a walk of their own until one shared walk replaces them (audit F06) |
@@ -169,7 +170,7 @@ table holds beyond the spec's names.
 Each pass reads the SST and the tables of the passes before it, and nothing
 else. Its entry point enforces this: it is given empty tables for its own group,
 fills them, and returns a view of them that has no way to write
-(`Env.Names`, `Env.Types`, `Env.Verbs`). `Semantics.check` hands that view to
+(`Env.Names`, `Env.Type_table`, `Env.Verbs`). `Semantics.check` hands that view to
 the next pass, so no pass can run before the passes it reads. Pass 3 holds back
 the checks that depend on whether each type is a reference type until every type is defined; while it
 runs they wait, as the type and span each check needs, in queues its view
@@ -604,8 +605,8 @@ numbers. `Ty.map`, `Ty.exists`, `Ty.iter` and `Ty.fold` walk a type through
 same head, the constructor and everything else that is not a part, and
 returns `None` for two different heads. `Ty.literal` holds the shape of an
 array or map concept type, which `Ty.components` and `Tst.Entries` both
-read. A walk that also follows a declared type's members looks the
-members up in the type table itself. A walk that leaves a child out names
+read. A walk that follows a declared type's members goes through
+`Types` instead (below). A walk that leaves a child out names
 that child's constructor in its own match and states why in a comment: `Ty.wildcard` keeps a block's type,
 because a block is never converted (`generics.md` §5.5), and the growing
 check does not look inside a function type. `Ty.to_string` and
@@ -635,6 +636,43 @@ keeps, for each `Type_id`:
 - value or reference (`types.md` §2.1);
 - its definition: struct fields, variant cases, enum members, or a distinct
   type's right-hand side.
+
+The table is `Types`' (`model/types.ml`), which owns two questions about a
+type, so that the checker and lowering ask each in one place. Pass 3 calls
+`Types.freeze` once every type is defined; from then on no answer changes,
+and `Types` keeps the answers it computes. The typed program carries the
+table (`Program.types`), and lowering reads that same value, so a type
+lowering lays out is classified by the code, and with the answers, the
+checker used (`tests/unit/type_members.ml` checks that the two are one
+value).
+
+- **What a value holds.** `Types.members` lists the types a value of a type
+  holds directly, each tagged with how it holds it: a struct's field, a
+  variant case's payload, the type a distinct type wraps, a container's
+  elements, a worker pool's element, state and event types, the owner an
+  `&` names, the type a `^` holds, a named type's arguments, and a concept's
+  entries or a block's value. A function value holds nothing. Boxing is no
+  tag: it is computed from these members. `Types.find_map`, `exists` and
+  `reached` walk the members with one stopping rule: each type is expanded
+  once, a path stops where a declaration grows past `Ty.Growth`'s limit,
+  and a walk stops after 100,000 types. Each walk passes a filter of the
+  tags it follows and states its reason where it is called:
+  `Read_only.carries`, `References.unsettable_handle`,
+  `Type_decls.stray_reference` and `wrong_kind`, `Exports.reaches`,
+  `Comptime_check.reaches_capability`, `Spawns.contains` and
+  `behind_references`, and lowering's `holds`, `held_types` and boxing. A
+  reference member is listed like any other, so the filter of a walk that
+  must not count it leaves it out: `Types.owning` (the members a value owns,
+  inline or in a block) and `Types.inline` (those laid out in its own
+  bytes) leave it out, and `behind_references` follows it.
+- **A type's classification.** A declared type's definition with its arguments in
+  place (`Types.definition`) and the type a distinct type stands for
+  (`underlying`); a reference type or a value (`is_reference`, `is_value`,
+  `holds_reference`); a capability; which storage primitive it is
+  (`is_text`, `element`, `array_of`, `is_pool` and the others); and whether
+  a member is boxed in its holder, a variant pooled, or a struct laid out as
+  its one member (`boxed`, `pooled`, `collapsed`). Lowering's `Type_layout`
+  turns these answers into sizes, offsets and owned-block positions.
 
 Once every definition is resolved, pass 3 holds them to the growing-argument
 rule ([`generics.md`](https://github.com/zane-lang/spec/blob/8298a3a/spec/generics.md)
@@ -667,20 +705,22 @@ such a member usually cannot be filled: an `&` is never empty, so a
 `Node<Int>` would need a `Node<Array<Int, 2>>` to exist first, which would
 need a larger instance in turn, without end.
 
-Boxing is unchanged. Whether a member is boxed is still decided per instance
-in lowering (`Type_layout.boxed`, [`adt.md`](https://github.com/zane-lang/spec/blob/8298a3a/spec/adt.md)
-§4); the rule only guarantees that the instances it meets are finitely many.
-The walks over a type's members, `Type_layout.boxed` and `positions` in
-lowering and `Spawns.behind_references` here, count along their path how
-often each declaration reappears at a larger argument than it had where it
-last appeared on that path (`Ty.Growth`). Under the rule a declaration grows
-only through an argument that names no parameter, which it can do a bounded
-number of times, and a chain of distinct declarations never grows however
-long it is. A walk on which one declaration grows more than 32 times stops
-with an internal error, so a type the rule ever missed is a reported bug
-rather than a hang. Each walk marks the types it has met in a table, and
-`boxed` keeps each answer, so a long chain costs time in proportion to its
-length for each member.
+Whether a member is boxed is decided per instance (`Types.boxed`,
+[`adt.md`](https://github.com/zane-lang/spec/blob/8298a3a/spec/adt.md)
+§4), which lowering reads; the rule only guarantees that the instances it
+meets are finitely many. Every walk over a type's members, `Types`' own and
+lowering's `positions`, counts along its path how often each declaration
+reappears at a larger argument than it had where it last appeared on that
+path (`Ty.Growth`). Under the rule a declaration grows only through an
+argument that names no parameter, which it can do a bounded number of
+times, and a chain of distinct declarations never grows however long it is.
+A path on which one declaration grows more than 32 times is cut. Lowering's
+walks and `Spawns.behind_references` stop there with an internal error, so a
+type the rule ever missed is a reported bug rather than a hang; the
+checker's other walks stop quietly, since the growing check reports such a
+type itself. Each walk marks the types it has expanded, and `boxed` keeps
+each answer, so a long chain costs time in proportion to its length for each
+member.
 
 ---
 

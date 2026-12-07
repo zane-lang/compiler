@@ -22,7 +22,7 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
   match (impl.owner, args) with
   | S.Intrinsic "@primitives$[]", [ index ] -> (
       let target_ty = Tty.strip_mode target.T.Expr.ty in
-      match (element target_ty, array_of target_ty) with
+      match (Types.element target_ty, Types.array_of target_ty) with
       | Some t, _ ->
           let at list =
             ptr (Expr.Runtime { fn = Runtime.List_at; args = [ list; w.borrow st ctx span index; int (stride st span t) ] })
@@ -92,7 +92,7 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
    abort or exit, returns its result as a plain value. *)
 let pours st span (v : verb) =
   v.decl >= 0
-  && pooled st (Tty.strip_mode v.signature.S.ret)
+  && Types.pooled st.types (Tty.strip_mode v.signature.S.ret)
   && (not (expands v))
   && Option.is_none (size st v)
   && plain (outcome st span v)
@@ -119,8 +119,8 @@ let passed (v : verb) args =
 let plain_value st t =
   (not (Tty.is_ref t))
   && (not (Tty.is_roaming t))
-  && (not (reference st t))
-  && (not (pooled st t))
+  && (not (Types.is_reference st.types t))
+  && (not (Types.pooled st.types t))
   && match t with Tty.Concept _ -> false | _ -> true
 
 (* A verb whose body returns a member path of one of its parameters, as
@@ -242,7 +242,7 @@ and place_path st ctx (e : T.Expr.t) =
    the call runs; a place that a spawned call may write back ([snapshots]) is
    still copied. *)
 and owner_path st ctx (e : T.Expr.t) =
-  if Tty.is_ref e.T.Expr.ty || Tty.is_roaming e.T.Expr.ty || pooled st e.T.Expr.ty then None
+  if Tty.is_ref e.T.Expr.ty || Tty.is_roaming e.T.Expr.ty || Types.pooled st.types e.T.Expr.ty then None
   else
     match e.T.Expr.node with
     | T.Expr.Var (T.Name_ref.Local l) -> if settled ctx l then Some e else None

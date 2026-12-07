@@ -220,9 +220,7 @@ end =
 (* A foreign handle's declaration (ffi.md §4.1): the C type of the objects
    it refers to, by the name an interface header gives it, and its setter
    and free function. *)
-module Handle = struct
-  type t = { c_type : string; set : string option; free : string option }
-end
+module Handle = Handle
 
 (* A declaration, with everything pass 3 and pass 4 resolved about it and the
    body pass 5 typed. *)
@@ -322,5 +320,8 @@ module Program = struct
        depends on (Comptime_locals). Lowering runs them before the call,
        in the function the call is lifted into. *)
     comptime : (Expr.t * Stat.t list) list;
+    (* The declared types and their classification ([Types]), as the
+       checker classified them: lowering reads the same table. *)
+    types : Types.t;
   }
 end

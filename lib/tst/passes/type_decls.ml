@@ -54,28 +54,13 @@ let is_integer_concept_type (te : N.Type_expr.t) =
 (* Kind                                                                   *)
 (* ---------------------------------------------------------------------- *)
 
-let rec is_reference env ?(seen = []) (t : Ty.t) =
-  match t with
-  | Ty.Named (tid, args) -> (
-      match Types.type_info_of_id env.types tid with
-      | None -> false
-      | Some info -> (
-          match info.reference with
-          | Some r -> r
-          | None -> (
-              match info.definition with
-              | Some (Distinct rhs) when not (List.mem tid seen) ->
-                  is_reference env ~seen:(tid :: seen) (Ty.instantiate info.params args rhs)
-              | _ -> false)))
-  | Ty.Intrinsic { namespace; name; _ } -> (
-      match Intrinsics.find_type namespace name with
-      | Some t -> t.reference
-      | None -> false)
-  | Ty.Reference _ -> true
-  | Ty.Roaming t -> is_reference env ~seen t
-  | _ -> false
+(* What each type is has one owner, [Types], over the table pass 3 fills;
+   these read it through the environment. *)
+let types env = Type_table.table env.types
 
-let type_info_of_id env tid = Types.type_info_of_id env.types tid
+let is_reference env t = Types.is_reference (types env) t
+
+let type_info_of_id env tid = Type_table.type_info_of_id env.types tid
 
 (* A concept type is never storage (syntax.md §2.8): not a field, not a
    local, not a result, not an element of a stored type. It may still type
@@ -162,7 +147,7 @@ let check_storage env ?(roaming = false) ?of_ span what (t : Ty.t) =
    it is filled. Kinds are known only once every type is defined, so a
    marker found before then is checked afterwards. *)
 let check_marker env span (marked : Ty.t) =
-  match Types.deferred env.types with
+  match Type_table.deferred env.types with
   | Some deferred -> Queue.push (marked, span) deferred.marks
   | None -> (
       match marked with
@@ -226,10 +211,7 @@ type slot = Value_slot | Under_reference | Bare_result | Pool_value
 type wrong_kind = { path : string list; bad : Ty.t; slot : slot }
 
 (* A value type under `&`, which `&` cannot mark (memory.md §2.4). *)
-let is_value env (t : Ty.t) =
-  match t with
-  | Ty.Param _ | Ty.Veiled _ | Ty.Error | Ty.Concept _ | Ty.Reference _ | Ty.Roaming _ -> false
-  | t -> not (is_reference env t)
+let is_value env t = Types.is_value (types env) t
 
 (* The value types [inst] puts where [raw] writes `&` over a type parameter,
    each with the slot that rejects it. An `&` type that fills `^` is that
@@ -304,25 +286,12 @@ let rec bare_results env ~top (raw : Ty.t) (inst : Ty.t) =
       match Ty.zip raw inst with Some (pairs, _) -> List.concat_map inside pairs | None -> [])
 
 (* Whether a value slot of type [ft] holds a reference. *)
-let holds_reference env (ft : Ty.t) =
-  match ft with
-  | Ty.Reference _ -> true
-  | Ty.Param _ | Ty.Error | Ty.Roaming _ -> false
-  | ft -> is_reference env ft
+let holds_reference env ft = Types.holds_reference (types env) ft
 
 (* Whether [t] is a capability (effects.md §2.2): a foreign handle type of
    [handle_kind] [Capability], or the program's console, runtime or
    filesystem. *)
-let is_capability env (t : Ty.t) =
-  match Ty.strip_mode t with
-  | Ty.Named (tid, _) -> (
-      (* A handle with no free function (ffi.md §4.1). *)
-      match type_info_of_id env tid with
-      | Some { definition = Some (Handle h); _ } -> h.Nodes.Handle.free = None
-      | _ -> false)
-  | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
-  | Ty.Intrinsic { namespace = "filesystem"; name = "Filesystem"; _ } -> true
-  | _ -> false
+let is_capability env t = Types.is_capability (types env) t
 
 (* The first `&` a value of [t] reaches, through the fields and elements it
    owns at any depth, that names no capability; [t] itself when it is an
@@ -330,85 +299,93 @@ let is_capability env (t : Ty.t) =
    pool's element may hold such an `&` only to a package constant
    (concurrency.md §6.4, Pool_elements). *)
 let stray_reference env (t : Ty.t) =
-  (* Each instance of a type is examined once: a generic type may hold
-     another instance of itself, whose arguments differ. The growing-argument
-     rule keeps the instances finite; [budget] ends the walk of a program
-     that breaks it, which is reported elsewhere. *)
-  let seen = Hashtbl.create 16 in
-  let budget = ref 100_000 in
-  let rec walk (t : Ty.t) =
-    match t with
-    | Ty.Reference target -> if is_capability env target then None else Some t
-    | Ty.Roaming t -> walk t
-    | Ty.Named (tid, args) when not (Hashtbl.mem seen t) && !budget > 0 -> (
-        Hashtbl.add seen t ();
-        decr budget;
-        match type_info_of_id env tid with
-        | Some ({ definition = Some (Struct fs | Variant fs); _ } as info) ->
-            List.find_map (fun (_, ft) -> walk (Ty.instantiate info.params args ft)) fs
-        | Some ({ definition = Some (Distinct u); _ } as info) -> walk (Ty.instantiate info.params args u)
-        | _ -> None)
-    (* An instance already examined, or a walk past its budget. *)
-    | Ty.Named _ -> None
-    (* An intrinsic container owns its elements, and a literal its
-       entries. *)
-    | Ty.Intrinsic _ | Ty.Concept _ -> List.find_map walk (Ty.children t)
-    (* A function value captures nothing, so it reaches nothing. *)
-    | Ty.Verb _ -> None
-    | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None
+  (* An `&` is examined, never followed: the owner it names is not what the
+     value owns. A named type's arguments are held only through its
+     members. *)
+  let follow _ (m : Types.member) =
+    match m.held with
+    | Types.Referent | Types.Type_argument -> false
+    | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Pool_element | Types.Pool_state
+    | Types.Pool_events | Types.Argument | Types.Owned | Types.Entry | Types.Block_value ->
+        true
   in
-  walk t
+  Types.find_map (types env) ~follow
+    (fun ~path:_ (t : Ty.t) ->
+      match t with
+      | Ty.Reference target -> if is_capability env target then None else Some t
+      | Ty.Named _ | Ty.Intrinsic _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None)
+    t
 
-(* A misplaced type argument found inside a part of a type, reached
-   through [step]. *)
-let through step = Option.map (fun found -> { found with path = step :: found.path })
-
-let rec wrong_kind env ?(seen = []) (t : Ty.t) : wrong_kind option =
-  let elements () = Printf.sprintf "the elements of %s" (quote (Ty.to_string t)) in
+(* The first misplaced type argument a value of [t] holds, through the
+   members [Types.members] lists: each field and payload, the type a
+   distinct type wraps, a worker pool's three types, a container's elements
+   and a block's value, through any `&` or `^` on them. A literal's entries
+   and another intrinsic's arguments were checked where they were written.
+   [t] itself, when it is an `&` or a `^`, holds no misplaced argument of its
+   own: the marker was checked where it was written. *)
+let wrong_kind env (t : Ty.t) : wrong_kind option =
+  let quoted t = quote (Ty.to_string t) in
+  (* The words for one step down, from [parent] by [m]. *)
+  let step parent (m : Types.member) =
+    match m.held with
+    | Types.Field n | Types.Case n -> Some (Printf.sprintf "%s's field %s" (quoted parent) (quote n))
+    | Types.Element _ | Types.Pool_element -> Some (Printf.sprintf "the elements of %s" (quoted parent))
+    | Types.Pool_state -> Some (Printf.sprintf "the state of %s" (quoted parent))
+    | Types.Pool_events -> Some (Printf.sprintf "the events of %s" (quoted parent))
+    | Types.Block_value -> Some "the value each run of the block receives"
+    | Types.Wrapped | Types.Referent | Types.Owned | Types.Argument | Types.Type_argument | Types.Entry -> None
+  in
+  let steps path = List.rev (List.filter_map (fun (parent, m) -> step parent m) path) in
+  let follow _ (m : Types.member) =
+    match m.held with
+    | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Pool_element | Types.Pool_state
+    | Types.Pool_events | Types.Referent | Types.Owned | Types.Block_value ->
+        true
+    | Types.Argument | Types.Type_argument | Types.Entry -> false
+  in
+  (* A worker pool's state and events are values (concurrency.md §6.1),
+     checked before anything inside the pool. The places its element's `&`s
+     name are a property of each element, not of its type
+     (Pool_elements). *)
+  let pool path (t : Ty.t) =
+    match Types.pool_args t with
+    | Some (_, st, ev) ->
+        List.find_map
+          (fun (held, x) ->
+            if holds_reference env x then
+              Some { path = steps ((t, { Types.held; ty = x; written = x }) :: path); bad = x; slot = Pool_value }
+            else None)
+          [ (Types.Pool_state, st); (Types.Pool_events, ev) ]
+    | None -> None
+  in
+  (* What arriving at [x] by [m] from [parent] rejects. *)
+  let arrive path parent (m : Types.member) (x : Ty.t) =
+    match (m.held, parent) with
+    | (Types.Field _ | Types.Case _), Ty.Named (tid, _) -> (
+        let value_holder =
+          match Types.declared (types env) tid with Some { reference = Some false; _ } -> true | _ -> false
+        in
+        if value_holder && holds_reference env x then Some { path = steps path; bad = x; slot = Value_slot }
+        else
+          match (filled_references env m.written x, bare_results env ~top:false m.written x) with
+          | (bad, slot) :: _, _ -> Some { path = steps path; bad; slot }
+          | [], bad :: _ -> Some { path = steps path; bad; slot = Bare_result }
+          | [], [] -> None)
+    (* An array or a list is a value type, which holds only values. *)
+    | Types.Element (Types.Array | Types.List), _ when holds_reference env x ->
+        Some { path = steps path; bad = x; slot = Value_slot }
+    | _ -> None
+  in
   match t with
-  | Ty.Named (tid, args) when not (List.mem tid seen) -> (
-      let seen = tid :: seen in
-      match Types.type_info_of_id env.types tid with
-      | Some ({ definition = Some (Struct fs | Variant fs); _ } as info) ->
-          List.find_map (wrong_kind_in_field env ~seen t info args) fs
-      | Some ({ definition = Some (Distinct u); _ } as info) ->
-          wrong_kind env ~seen (Ty.instantiate info.params args u)
-      | _ -> None)
-  (* A worker pool's state and events are values (concurrency.md §6.1).
-     The places its element's `&`s name are a property of each element, not of its
-     type (Pool_elements). *)
-  | Ty.Intrinsic { namespace = "primitives"; name = "WorkerPool"; args = [ Ty.Type el; Ty.Type st; Ty.Type ev ] } -> (
-      let part what x = Printf.sprintf "the %s of %s" what (quote (Ty.to_string t)) |> fun p -> (p, x) in
-      let not_value (p, x) = if holds_reference env x then Some { path = [ p ]; bad = x; slot = Pool_value } else None in
-      match List.find_map not_value [ part "state" st; part "events" ev ] with
-      | Some found -> Some found
-      | None ->
-          List.find_map
-            (fun (p, x) -> through p (wrong_kind env ~seen (Ty.strip_mode x)))
-            [ (elements (), el); part "state" st; part "events" ev ])
-  | Ty.Intrinsic { namespace = "primitives"; name = "Array" | "List"; args = Ty.Type e :: _ }
-    when holds_reference env e ->
-      Some { path = [ elements () ]; bad = e; slot = Value_slot }
-  | Ty.Intrinsic
-      { namespace = "primitives"; name = "Array" | "ArrayRef" | "List" | "ListRef"; args = Ty.Type e :: _ }
-    ->
-      through (elements ()) (wrong_kind env ~seen (Ty.strip_mode e))
-  | Ty.Concept (Ty.Block e) ->
-      through "the value each run of the block receives" (wrong_kind env ~seen (Ty.strip_mode e))
-  | _ -> None
-
-(* The first misplaced type argument that field [n] of [t] holds,
-   in the field itself or inside its type. *)
-and wrong_kind_in_field env ~seen t (info : type_info) args (n, raw) =
-  let step = Printf.sprintf "%s's field %s" (quote (Ty.to_string t)) (quote n) in
-  let ft = Ty.instantiate info.params args raw in
-  if info.reference = Some false && holds_reference env ft then
-    Some { path = [ step ]; bad = ft; slot = Value_slot }
-  else
-    match (filled_references env raw ft, bare_results env ~top:false raw ft) with
-    | (x, slot) :: _, _ -> Some { path = [ step ]; bad = x; slot }
-    | [], x :: _ -> Some { path = [ step ]; bad = x; slot = Bare_result }
-    | [], [] -> through step (wrong_kind env ~seen (Ty.strip_mode ft))
+  | Ty.Reference _ | Ty.Roaming _ -> None
+  | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
+      Types.find_map (types env) ~follow
+        (fun ~path x ->
+          match path with
+          | (parent, m) :: _ -> (
+              match arrive path parent m x with Some _ as found -> found | None -> pool path x)
+          | [] -> pool path x)
+        t
 
 let describe_wrong_kind { path; bad; slot } =
   (* An `&` type is a reference, not a reference type (memory.md §2.4). *)
@@ -463,7 +440,7 @@ let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
 (* Kinds are known only once every type is defined, so a type found before
    then is checked afterwards. *)
 let check_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
-  match Types.deferred env.types with
+  match Type_table.deferred env.types with
   | Some deferred -> Queue.push (t, args, span) deferred.kinds
   | None -> report_kinds env span t args
 
@@ -691,7 +668,7 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
       | None -> Ty.Error)
   | Concept_type c -> concept ~param env scope span c generics
   | Declared d -> (
-      match Types.type_info env.types d.id with
+      match Type_table.type_info env.types d.id with
       | Some info -> (
           let kinds = List.map (fun (p : Ty.param) -> p.kind) info.params in
           match apply_args env scope span (quote info.tid.name) kinds generics with
@@ -701,7 +678,7 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
               t
           | None -> Ty.Error)
       | None -> (
-          match Types.alias_info env.types d.id with
+          match Type_table.alias_info env.types d.id with
           | Some alias -> (
               let kinds = List.map (fun (p : Ty.param) -> p.kind) alias.alias_params in
               match apply_args env scope span (quote (decl_name d)) kinds generics with
@@ -1098,7 +1075,7 @@ let define env (info : type_info) =
 (* Declarations in source order, so the reports of a whole-table check do not
    depend on how a hash table happens to iterate. *)
 let infos_in_order env () =
-  Types.fold_type_infos (fun _ info acc -> info :: acc) env.types []
+  Type_table.fold_type_infos (fun _ info acc -> info :: acc) env.types []
   |> List.sort (fun (a : type_info) b -> compare a.decl.id b.decl.id)
 
 let check_distinct_cycles env () =
@@ -1363,14 +1340,16 @@ let check_value_downstream env () =
    and the view handed on holds no deferred check. *)
 let run env (tables : types) =
   let deferred = { marks = Queue.create (); kinds = Queue.create () } in
-  let env = { env with types = Types.defining tables deferred } in
+  let env = { env with types = Type_table.defining tables deferred } in
   register env tables;
   List.iter (define env) (infos_in_order env ());
-  let aliases = Types.fold_alias_infos (fun _ a acc -> a :: acc) env.types [] in
+  let aliases = Type_table.fold_alias_infos (fun _ a acc -> a :: acc) env.types [] in
   List.iter (fun a -> ignore (alias_target env a)) (List.sort (fun a b -> compare a.alias_decl.id b.alias_decl.id) aliases);
   check_distinct_cycles env ();
   check_growing_arguments env ();
-  let env = { env with types = Types.view tables } in
+  (* Every type is defined, so no type's classification changes any more. *)
+  Types.freeze tables.table;
+  let env = { env with types = Type_table.view tables } in
   Queue.iter (fun (t, span) -> check_marker env span t) deferred.marks;
   Queue.iter (fun (t, args, span) -> report_kinds env span t args) deferred.kinds;
   check_value_downstream env ();

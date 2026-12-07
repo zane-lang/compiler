@@ -112,7 +112,7 @@ struct of one member has that member's layout, so a struct around one
 `@primitives$I64` is an `i64`, and an empty one has none. A distinct
 type has its underlying type's layout, and lowering reads its members and
 their order, its cases, whether it is a reference type and which of its
-members are boxed from that underlying type (`Type_layout.underlying`), so a `Count` that
+members are boxed from that underlying type (`Tst.Types.underlying`), so a `Count` that
 wraps a variant `Countdown` boxes the payload that leads back to
 `Countdown`. The underlying type itself is never boxed inside the
 distinct type: a cycle back to the distinct type runs through a member of
@@ -131,9 +131,16 @@ slot (L11) is read back element by element there (`Literals.element_reads`),
 so each element still runs once, where the literal is written. Lowering turns
 `@primitives$I64(3)` into the constant `i64 3`.
 
-Which members are boxed is lowering's decision too, and only members on a
+Which members are boxed is decided per instance, and only members on a
 cycle of owning edges are
 ([`adt.md`](https://github.com/zane-lang/spec/blob/4e80082/spec/adt.md) §4).
+`Tst.Types.boxed` decides it, over the type table the checker filled and the
+typed program carries, as `Tst.Types` answers every other question that
+lowering asks about a type: its definition, whether it is a reference type,
+which storage primitive it is, and whether a variant is pooled or a struct
+collapsed into its one member ([`semantics.md`](semantics.md) §4).
+`Type_layout` turns those answers into layouts, offsets and owned-block
+positions.
 One box per cycle is enough: a variant's payload that leads back to the
 variant is boxed, and a struct's member only when it leads back without
 passing through such a payload, whose box already breaks the cycle
@@ -152,9 +159,10 @@ flip forms are gone. What each argument passes follows its parameter's mode
 | `&T` (a reference) | the address of the settled owner it names |
 | `this` | the address of the subject's place, taken once at the call |
 
-Lowering takes whether an intrinsic type is a reference type from the
-`reference` flag of its entry in `lib/tst/model/intrinsics.ml`, the table the
-type checker reads, so no intrinsic type needs a rule of its own. The
+Lowering takes whether an intrinsic type is a reference type from
+`Tst.Types.is_reference`, which reads the `reference` flag of its entry in
+`lib/tst/model/intrinsics.ml`, as the type checker does, so no intrinsic type
+needs a rule of its own. The
 program's console and runtime have reference types, `@runtime$Console`
 and `@runtime$Runtime` ([`types.md`](https://github.com/zane-lang/spec/blob/911d749/spec/types.md) §2.1,
 [`effects.md`](https://github.com/zane-lang/spec/blob/911d749/spec/effects.md) §6.6), so a parameter of
@@ -913,7 +921,7 @@ test passing.
     ([`concurrency.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/concurrency.md)
     §6) adds no node to the CGT. A pool is a 16-byte handle, the runtime
     object's address and a stamp, laid out as a foreign handle whose free
-    thunk is the runtime's `zane_workers_free` (`Type_layout.is_pool`). So
+    thunk is the runtime's `zane_workers_free` (`Tst.Types.is_pool`). So
     the scope that holds a pool lists it as it lists a foreign handle, and
     its drain ends the pool, which waits until every element's step has
     returned false and the funnel has applied every event (§6.7), running

@@ -121,14 +121,14 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       Lower_calls.call walk st ctx span (verb_of st id instance) [ T.Arg.Value value ] handler
         e.T.Expr.ty
   | T.Expr.Field _ when Option.is_some (node_place st ctx span e) ->
-      if pooled st e.T.Expr.ty then refuse span "pooled variants: a subtree read as a value";
+      if Types.pooled st.types e.T.Expr.ty then refuse span "pooled variants: a subtree read as a value";
       { Expr.node = Expr.Deref (Option.get (node_place st ctx span e)); ty = ty st span e.T.Expr.ty }
   | T.Expr.Field { target; slot = member; _ } ->
       let t = ty st span e.T.Expr.ty in
       let owner = Tty.strip_mode target.T.Expr.ty in
       let index = member_index st owner member in
       let slot = ref_slot (field_type st span owner member) in
-      if boxed st owner (field_type st span owner member) then
+      if Types.boxed st.types owner (field_type st span owner member) then
         (* A boxed member's payload is in its block. A fresh value is held
            in this scope first (storage), so its block is returned at the
            drain. *)
@@ -142,13 +142,13 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
         let within = ty st span owner in
         loaded_ref ~slot
           { Expr.node = Expr.Deref (ptr (Expr.Offset { base; within; path = [ index ] })); ty = t }
-      else if collapsed st owner then loaded_ref ~slot { (borrow st ctx span target) with ty = t }
+      else if Types.collapsed st.types owner then loaded_ref ~slot { (borrow st ctx span target) with ty = t }
       else loaded_ref ~slot { Expr.node = Expr.Member { value = borrow st ctx span target; index }; ty = t }
   | T.Expr.Init fields -> Lower_data.record walk st ctx span e.T.Expr.ty fields
   | T.Expr.Construct_fields { ctor = { owner = S.Declared id; instance; _ }; fields; handler } ->
       Lower_data.construct_fields walk st ctx span (verb_of st id instance) fields handler
         e.T.Expr.ty
-  | T.Expr.Case _ when pooled st e.T.Expr.ty -> pool_value st ctx span e
+  | T.Expr.Case _ when Types.pooled st.types e.T.Expr.ty -> pool_value st ctx span e
   | T.Expr.Case { case; payload } ->
       let index = case_index st span e.T.Expr.ty case in
       let t = payload_type st span e.T.Expr.ty case in
@@ -251,7 +251,7 @@ and value_of st ctx (e : T.Expr.t) =
    write back a value that it holds or that holds it. *)
 and read st ctx (e : T.Expr.t) =
   let span = e.T.Expr.span in
-  if through_owner st e && not (reference st e.T.Expr.ty) then
+  if through_owner st e && not (owned st e.T.Expr.ty) then
     match addr st ctx span e with
     | Some p ->
         let node = if snapshots st e then Expr.Snapshot p else Expr.Deref p in
@@ -281,17 +281,17 @@ and storage st ctx span (e : T.Expr.t) : Expr.t option =
       let base =
         match addr st ctx span target with
         | Some base -> Some base
-        | None when boxed st owner (field_type st span owner slot) -> Some (lend st ctx span target)
+        | None when Types.boxed st.types owner (field_type st span owner slot) -> Some (lend st ctx span target)
         | None -> None
       in
       Option.map
         (fun base ->
-          if collapsed st owner then base
+          if Types.collapsed st.types owner then base
           else
             let within = ty st span owner in
             let at = ptr (Expr.Offset { base; within; path = [ member_index st owner slot ] }) in
             (* A boxed member's place is its payload, in its block. *)
-            if boxed st owner (field_type st span owner slot) then box_block at else at)
+            if Types.boxed st.types owner (field_type st span owner slot) then box_block at else at)
         base
   | T.Expr.Var (T.Name_ref.Global { decl; _ }) -> (
       match Hashtbl.find_opt st.constants decl with
@@ -326,7 +326,7 @@ and reference_to st ctx span (e : T.Expr.t) =
    minted or copied, and a reference-type owner read from a place moves,
    which spends the place (lifetimes.md §1.6). *)
 and moved st ctx span dst (e : T.Expr.t) =
-  if pooled st dst && Option.is_some (node_place st ctx span e) then begin
+  if Types.pooled st.types dst && Option.is_some (node_place st ctx span e) then begin
     (* A subtree leaves its pool as a copy in a pool of its own; a subtree
        moved out leaves its nodes behind, unused (docs/experiments). *)
     let int k = { Expr.node = Expr.Int k; ty = Nodes.Ty.I64 } in
@@ -423,7 +423,7 @@ and node_place st ctx span (e : T.Expr.t) : Expr.t option =
           let owner = Tty.strip_mode target.T.Expr.ty in
           let within = node_ty st span owner in
           let at = ptr (Expr.Offset { base; within; path = [ member_index st owner slot ] }) in
-          if pooled st e.T.Expr.ty then Some (ptr (Expr.Runtime { fn = Runtime.Link; args = [ at ] }))
+          if Types.pooled st.types e.T.Expr.ty then Some (ptr (Expr.Runtime { fn = Runtime.Link; args = [ at ] }))
           else Some at)
   | _ -> None
 
@@ -552,18 +552,18 @@ and pool_into st ctx span dest t case payload =
   let zero = { Expr.node = Expr.Int 0L; ty = Nodes.Ty.I32 } in
   let link_at path = Nodes.Ty.payload_at node + path in
   let lets, children, inline =
-    if pooled st c then
+    if Types.pooled st.types c then
       let o = fresh st in
       ([ Stat.Let { id = o; value = into st ctx span dest payload } ], [ (i64 o, link_at 0) ], zero)
-    else if cycle_struct st c then begin
+    else if Types.cycle_struct st.types c then begin
       let outer = ty st span c and inner = node_ty st span c in
       let ms = Nodes.Ty.members inner in
       let offsets = Nodes.Ty.member_offsets inner in
       (* In the layout's order, in which [member_index] gives each member's
          position. *)
       let members =
-        match definition st (underlying st (Tty.strip_mode c)) with
-        | Some (T.Decl.Struct ms, _) -> List.map snd (placed_members st c ms)
+        match Types.definition st.types (Types.underlying st.types (Tty.strip_mode c)) with
+        | Some (Types.Struct ms) -> List.map snd (placed_members st c ms)
         | _ -> []
       in
       match payload_pieces st payload with
@@ -573,7 +573,7 @@ and pool_into st ctx span dest t case payload =
             List.map
               (fun (i, e, id) ->
                 let m = List.nth members i in
-                Stat.Let { id; value = (if pooled st m then into st ctx span dest e else moved st ctx span m e) })
+                Stat.Let { id; value = (if Types.pooled st.types m then into st ctx span dest e else moved st ctx span m e) })
               made
           in
           let local_of i = List.find_map (fun (j, _, id) -> if i = j then Some id else None) made in
@@ -582,7 +582,7 @@ and pool_into st ctx span dest t case payload =
             List.mapi
               (fun i m ->
                 let id = Option.get (local_of i) in
-                if pooled st m then begin
+                if Types.pooled st.types m then begin
                   children := (i64 id, link_at (List.nth offsets i)) :: !children;
                   (i, zero)
                 end
@@ -598,7 +598,7 @@ and pool_into st ctx span dest t case payload =
           let record =
             List.mapi
               (fun i m ->
-                if pooled st m then begin
+                if Types.pooled st.types m then begin
                   let o = fresh st in
                   let at = ptr (Expr.Offset { base = ptr (Expr.Address held); within = outer; path = [ i ] }) in
                   let msize = fst (Nodes.Ty.size_align (node_shape st span (Tty.strip_mode m))) in
@@ -852,7 +852,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
                 { T.Local.id = -1; name = "_"; ty; span = value.T.Expr.span }
           in
           let t = l.T.Local.ty in
-          let viewed () = (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && pooled st t in
+          let viewed () = (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && Types.pooled st.types t in
           let bind (p : T.Local.t) b = Hashtbl.replace env p.T.Local.id b in
           (* The binder is bound before the block is lowered, which reads it.
              A literal given to a concept-typed binder, as in `run(1, ...)`,
@@ -897,7 +897,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
   | T.Stat.Expr e -> [ Stat.Eval (expr st ctx e) ]
   | T.Stat.Return e -> (
       match ctx.exit with
-      | Function when Option.is_some st.dest && pooled st (Tty.strip_mode st.ret) ->
+      | Function when Option.is_some st.dest && Types.pooled st.types (Tty.strip_mode st.ret) ->
           [ Stat.Return (st.returns (into st ctx span (local_ptr (Option.get st.dest)) e)) ]
       | Function ->
           [ Stat.Return (st.returns (escape st span st.ret None (moved st ctx span st.ret e))) ]
@@ -980,7 +980,7 @@ and place st ctx span (target : T.Expr.t) : Expr.place option =
   | T.Expr.Field { target = inner; slot; _ } ->
       Option.map
         (fun (p : Expr.place) ->
-          if collapsed st inner.T.Expr.ty then p
+          if Types.collapsed st.types inner.T.Expr.ty then p
           else { p with path = p.path @ [ member_index st inner.T.Expr.ty slot ] })
         (place st ctx span inner)
   | _ -> None

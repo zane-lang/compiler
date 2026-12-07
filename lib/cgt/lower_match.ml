@@ -50,9 +50,9 @@ let match_ w st ctx span scrutinees (arms : T.Arm.t list) handler ret =
     List.map
       (fun (e : T.Expr.t) ->
         let tsty = Tty.strip_mode e.T.Expr.ty in
-        let within = if pooled st tsty then node_shape st span tsty else ty st span tsty in
+        let within = if Types.pooled st.types tsty then node_shape st span tsty else ty st span tsty in
         let lets, pointer =
-          match (if pooled st tsty then Some (w.view st ctx span e) else w.addr st ctx span e) with
+          match (if Types.pooled st.types tsty then Some (w.view st ctx span e) else w.addr st ctx span e) with
           | Some p ->
               let pointer = fresh st in
               ([ Stat.Let { id = pointer; value = p } ], pointer)
@@ -83,23 +83,23 @@ let match_ w st ctx span scrutinees (arms : T.Arm.t list) handler ret =
         let path = [ index ] in
         let c = payload_type st span tsty p.case in
         let bound = fresh st in
-        if pooled st tsty then begin
+        if Types.pooled st.types tsty then begin
           (* A pooled variant's payload is inline in its node,
              and a payload of the variant's own type is a link. *)
           let within = node_shape st span tsty in
           let at = ptr (Expr.Offset { base = local_ptr pointer; within; path }) in
           let value =
-            if pooled st c then ptr (Expr.Runtime { fn = Runtime.Link; args = [ at ] }) else at
+            if Types.pooled st.types c then ptr (Expr.Runtime { fn = Runtime.Link; args = [ at ] }) else at
           in
           Hashtbl.replace ctx.env l.T.Local.id
-            (if pooled st c || cycle_struct st c then Node bound else Pointer bound);
+            (if Types.pooled st.types c || Types.cycle_struct st.types c then Node bound else Pointer bound);
           [ Stat.Let { id = bound; value } ]
         end
         else
         let within = ty st span tsty in
         let at = ptr (Expr.Offset { base = local_ptr pointer; within; path }) in
         (* A boxed payload is in its block. *)
-        let boxed = boxed st tsty c in
+        let boxed = Types.boxed st.types tsty c in
         if ref_slot c then begin
           (* A reference payload is in its 32-bit form (Ref32):
              its binder is the payload's slot, read decoded and
@@ -178,7 +178,7 @@ let map_read w st ctx span target map ret =
    fills. Either way the value the read gives has one owner, and a copy of
    that value owns blocks of its own. *)
 let case_place w st ctx span (target : T.Expr.t) case handler ret =
-  if pooled st (Tty.strip_mode target.T.Expr.ty) then refuse span "pooled variants: a case read";
+  if Types.pooled st.types (Tty.strip_mode target.T.Expr.ty) then refuse span "pooled variants: a case read";
   let t = ty st span ret in
   let tsty = Tty.strip_mode target.T.Expr.ty in
   let within = ty st span tsty in
@@ -192,7 +192,7 @@ let case_place w st ctx span (target : T.Expr.t) case handler ret =
   let payload =
     let path = [ live ] in
     let at = ptr (Expr.Offset { base = local_ptr base; within; path }) in
-    if boxed st tsty ret then box_block at else at
+    if Types.boxed st.types tsty ret then box_block at else at
   in
   let cases =
     List.mapi
@@ -221,7 +221,7 @@ let case_place w st ctx span (target : T.Expr.t) case handler ret =
    when another case is live (adt.md §5.2). The other cases fall through to
    the handler. *)
 let case_read w st ctx span (target : T.Expr.t) case handler ret =
-  if pooled st (Tty.strip_mode target.T.Expr.ty) then refuse span "pooled variants: a case read";
+  if Types.pooled st.types (Tty.strip_mode target.T.Expr.ty) then refuse span "pooled variants: a case read";
   let t = ty st span ret in
   if held st span ret then
     { Expr.node = Expr.Deref (case_place w st ctx span target case handler ret); ty = t }

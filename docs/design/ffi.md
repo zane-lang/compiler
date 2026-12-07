@@ -1373,7 +1373,7 @@ type:
   reclaimed by the same code (`zane_epochs`, `runtime/snapshot.c`).
 
 A shared type that owns a foreign handle, inline or in a block it owns,
-is *serialized* instead (`Lower_foreign.owns_handle`). A copy would share
+is *serialized* instead (`Layout.holds_handle`). A copy would share
 each handle's C object, so a foreign `mut` call or a replaced handle in
 the writer's copy would reach the C object that readers use. Reads and
 writes of an outside handle's state are serialized (`concurrency.md`

@@ -22,14 +22,26 @@ let named ?(args = []) name = Ty.Named ({ Ty.package = "app"; name }, args)
 let layouts () =
   let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
   let t = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
-  Hashtbl.replace st.State.types ("app", "Box")
-    ([ t ], T.Decl.Struct [ ("item", Ty.Param t); ("count", int) ], false);
+  st.State.types <-
+    types_table
+      [
+        ("Box", [ t ], Tst.Types.Struct [ ("item", Ty.Param t); ("count", int) ], Some false);
+        ( "Mixed",
+          [],
+          Tst.Types.Struct
+            [ ("flag", prim "Bool"); ("n", int); ("small", prim "I32"); ("s", prim "String"); ("other", prim "I32") ],
+          Some false );
+        ( "Gap",
+          [],
+          Tst.Types.Struct
+            [
+              ("a", prim "I32");
+              ("empty", Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type int; Ty.Number (Ty.Known 0) ] });
+              ("b", int);
+            ],
+          Some false );
+      ];
   let box = named "Box" ~args:[ Ty.Type (prim "F64") ] in
-  Hashtbl.replace st.State.types ("app", "Mixed")
-    ( [],
-      T.Decl.Struct
-        [ ("flag", prim "Bool"); ("n", int); ("small", prim "I32"); ("s", prim "String"); ("other", prim "I32") ],
-      false );
   let mixed = named "Mixed" in
   check "a struct's members are ordered by alignment, and packed when C would pad them"
     (Type_layout.ty st span mixed = N.Packed (N.Struct [ N.I64; N.Handle; N.I32; N.I32; N.I1 ]));
@@ -79,15 +91,7 @@ let layouts () =
     (N.order [ N.I64; N.I32; N.I32; N.I1 ] = [| 0; 1; 2; 3 |] && not (N.reordered [ N.I64; N.I32; N.I1 ]));
   (* The C conversion lays a C-compatible type out from its shape alone,
      so its layout must match lowering's, an array of none included. *)
-  Hashtbl.replace st.State.types ("app", "Gap")
-    ( [],
-      T.Decl.Struct
-        [
-          ("a", prim "I32");
-          ("empty", Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type int; Ty.Number (Ty.Known 0) ] });
-          ("b", int);
-        ],
-      false );
+  (* [Gap] is in the table made above. *)
   let module Cb = Cgt.Nodes.Callback in
   let gap = Cb.Record [ (Cb.Scalar N.I32, None); (Cb.Scalar N.I64, Some 0); (Cb.Scalar N.I64, None) ] in
   check "the C conversion's Zane layout is lowering's, an empty array included"

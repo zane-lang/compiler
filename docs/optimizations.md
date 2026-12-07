@@ -346,7 +346,7 @@ a C-compatible type in its own layout, converted as it crosses.
 
 - **Builds:** every build; `ZANE_ONE_BOX=0` turns it off, and so does
   `ZANE_POOLED_VARIANTS=1`
-- **Where:** `lib/cgt/type_layout.ml` (`boxed`)
+- **Where:** `lib/tst/model/types.ml` (`boxed`, `one_box`)
 - **Design:** [`experiments/goose-comparison/README.md`](experiments/goose-comparison/README.md),
   "One box per cycle"
 - **Effect:** binarytrees at depth 14 runs 123.3 M instructions instead of
