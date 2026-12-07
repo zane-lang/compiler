@@ -100,18 +100,28 @@ let definition t (ty : Ty.t) =
   | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
       None
 
+(* One step along a chain of distinct types, from [ty] to the type its
+   right-hand side instantiates: [None] where the chain ends, at a type that
+   is no distinct type or at one that leads back to itself. One declaration
+   may appear on a chain several times, as `Wrap<Wrap<Pair>>` does, so the
+   chain ends where an instantiated type repeats, or where a declaration
+   reappears with ever larger arguments past [Ty.Growth]'s limit. Pass 3
+   reports both kinds of chain that never ends. *)
+let distinct_step t (seen, growth) ty =
+  match (ty, definition t ty) with
+  | Ty.Named _, Some (Distinct u) when not (List.exists (Ty.same ty) seen) ->
+      Option.map (fun growth -> ((ty :: seen, growth), u)) (Ty.Growth.step growth ty)
+  | _ -> None
+
+let distinct_start = ([], Ty.Growth.start)
+
 (* The type a distinct type stands for, through every distinct type in
    turn: [ty] with each distinct type it names replaced by its instantiated
    right-hand side, as a distinct type's members and cases are read through
-   it (types.md §5.1). A distinct type that leads back to itself, which pass
-   3 reports, stops where it repeats. *)
+   it (types.md §5.1). *)
 let underlying t (ty : Ty.t) =
-  let rec go seen ty =
-    match (ty, definition t ty) with
-    | Ty.Named (tid, _), Some (Distinct u) when not (List.mem tid seen) -> go (tid :: seen) u
-    | _ -> ty
-  in
-  go [] ty
+  let rec go chain ty = match distinct_step t chain ty with Some (chain, u) -> go chain u | None -> ty in
+  go distinct_start ty
 
 (* ---------------------------------------------------------------------- *)
 (* Reference types and values                                             *)
@@ -123,22 +133,21 @@ let underlying t (ty : Ty.t) =
    console's type; and an `&` or a `^` over any type, which is a reference or
    an owner. *)
 let is_reference t (ty : Ty.t) =
-  let rec go seen (ty : Ty.t) =
+  let rec go chain (ty : Ty.t) =
     match ty with
-    | Ty.Named (tid, args) -> (
+    | Ty.Named (tid, _) -> (
         match t.find tid with
         | None -> false
         | Some { reference = Some r; _ } -> r
-        | Some { params; definition = Some (Distinct rhs); reference = None } when not (List.mem tid seen) ->
-            go (tid :: seen) (Ty.instantiate params args rhs)
-        | Some _ -> false)
+        | Some { reference = None; _ } -> (
+            match distinct_step t chain ty with Some (chain, u) -> go chain u | None -> false))
     | Ty.Intrinsic { namespace; name; _ } -> (
         match Intrinsics.find_type namespace name with Some i -> i.Intrinsics.reference | None -> false)
     | Ty.Reference _ -> true
-    | Ty.Roaming ty -> go seen ty
+    | Ty.Roaming ty -> go chain ty
     | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
   in
-  memo t t.references ty (fun () -> go [] ty)
+  memo t t.references ty (fun () -> go distinct_start ty)
 
 (* A value type, which `&` cannot mark (memory.md §2.4): a type that is
    known, and no reference type. A type parameter, a mode and a concept are

@@ -150,6 +150,14 @@ let definitions check =
   check "a handle with no free function is a capability" (Types.is_capability types (Ty.Named (id "H", [])));
   check "a distinct type's underlying type"
     (Ty.same (Types.underlying types (Ty.Named (id "D", [ Ty.Type s ]))) s);
+  (* One declaration may appear on a chain of distinct types more than once,
+     with different arguments: the chain ends where an instantiated type
+     repeats, not where a declaration does. *)
+  let twice x = Ty.Named (id "D", [ Ty.Type (Ty.Named (id "D", [ Ty.Type x ])) ]) in
+  check "a distinct type of a distinct type of one declaration reaches the type both wrap"
+    (Ty.same (Types.underlying types (twice s)) s);
+  check "a distinct type of a distinct type of a reference type is a reference type"
+    (Types.is_reference types (twice (Ty.Named (id "R", []))) && not (Types.is_reference types (twice i64)));
   (* The owning members of S: x, but not the `&` member r. *)
   check "a reference member is not an owning member"
     (List.map (fun (m : Types.member) -> Types.owning m) (Types.members types s) = [ false; true; false ])

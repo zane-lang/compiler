@@ -8181,6 +8181,128 @@
   (diff golden/namedGeneric.out namedGeneric.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/nestedDistinct))
+ (targets nestedDistinct.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build nestedDistinct.exe --package fixtures/nestedDistinct)))
+
+(rule
+ (deps (source_tree fixtures/nestedDistinct))
+ (targets nestedDistinct.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build nestedDistinct.optimized.exe --optimize --package fixtures/nestedDistinct)))
+
+(rule
+ (deps (source_tree fixtures/nestedDistinct))
+ (targets nestedDistinct.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build nestedDistinct.tiered.exe --tiered --package fixtures/nestedDistinct)))
+
+(rule
+ (deps (source_tree fixtures/nestedDistinct))
+ (targets nestedDistinct.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up nestedDistinct.tier1 --package fixtures/nestedDistinct)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    nestedDistinct.checked.out.actual
+    (run ./nestedDistinct.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/nestedDistinct.out nestedDistinct.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    nestedDistinct.unchecked.out.actual
+    (run ./nestedDistinct.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/nestedDistinct.out nestedDistinct.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    nestedDistinct.optimized.checked.out.actual
+    (run ./nestedDistinct.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/nestedDistinct.out nestedDistinct.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    nestedDistinct.optimized.unchecked.out.actual
+    (run ./nestedDistinct.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/nestedDistinct.out nestedDistinct.optimized.unchecked.out.actual)))
+
+(rule
+ (deps nestedDistinct.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./nestedDistinct.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    nestedDistinct.tiered.checked.out.actual
+    (run ./nestedDistinct.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/nestedDistinct.out nestedDistinct.tiered.checked.out.actual)))
+
+(rule
+ (deps nestedDistinct.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./nestedDistinct.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    nestedDistinct.tiered.unchecked.out.actual
+    (run ./nestedDistinct.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/nestedDistinct.out nestedDistinct.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/operators))
  (targets operators.exe)
  (action

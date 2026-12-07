@@ -1,0 +1,57 @@
+/// Nested generic distinct types (types.md §5.1): `Wrap<Wrap<Pair>>` stands for `Pair`
+/// through two wrappers, so its fields and constructor are `Pair`'s, and
+/// `Wrap<Wrap<Obj>>` is a reference type, as `Obj` is, so `&` marks it. A
+/// chain of distinct types ends where an instantiated type repeats, not
+/// where a declaration does. Each check prints `yes` when it holds and `no`
+/// when it does not.
+package nestedDistinct;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+Unit check(holds Bool) {
+	@controlflow$branch(holds, {
+		@program$console!print(String.escaped("yes\n"));
+	});
+	@controlflow$branch(@operators$not(holds), {
+		@program$console!print(String.escaped("no\n"));
+	});
+	return Unit();
+}
+
+type Pair = struct {
+	a Int;
+	b Int;
+}
+
+type Wrap<T Type> = T;
+
+alias Twice = Wrap<Wrap<Pair>>;
+
+Twice(a Int, b Int) => init{ a; b; }
+
+Int sum(this Twice) => @operators$add(this.a, this.b);
+
+type Obj = #struct {
+	n Int;
+}
+
+alias Owned = Wrap<Wrap<Obj>>;
+
+Owned(n Int) => init{ n; }
+
+Int got(this Owned) => this.n;
+
+Int peek(r &Owned) => r.n;
+
+Unit main() {
+	t Twice(Int(3), Int(8));
+	check(@operators$equal(t:sum(), Int(11)));
+	check(@operators$equal(t.a, Int(3)));
+	o Owned(Int(5));
+	check(@operators$equal(o:got(), Int(5)));
+	check(@operators$equal(peek(o), Int(5)));
+	return Unit();
+}
