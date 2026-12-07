@@ -144,6 +144,35 @@ let run check =
             check (Printf.sprintf "%s: zip refuses constructor %d" name (tag u)) (Ty.zip t u = None))
         samples)
     samples;
+  (* Two types of one constructor whose heads differ in one field: [zip]
+     refuses each pair, and accepts the base type with itself. *)
+  let x = leaf () and y = leaf () in
+  let box = { Ty.package = "p"; name = "Box" } and bag = { Ty.package = "p"; name = "Bag" } in
+  let other_package = { Ty.package = "q"; name = "Box" } in
+  let intrinsic ?(namespace = "primitives") ?(name = "List") args = Ty.Intrinsic { namespace; name; args } in
+  let verb ?this_ ?abort ?(is_mut = false) params = Ty.Verb { this_; params; ret = y; abort; is_mut } in
+  let p1 = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind and p2 = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let n1 = Ty.Known 1 in
+  List.iter
+    (fun (what, a, b) ->
+      check ("Ty.zip accepts the base of: " ^ what) (Ty.zip a a <> None);
+      check ("Ty.zip refuses " ^ what) (Ty.zip a b = None))
+    [
+      ("Named types with different identifiers", Ty.Named (box, [ Ty.Type x ]), Ty.Named (bag, [ Ty.Type x ]));
+      ("Named types from different packages", Ty.Named (box, [ Ty.Type x ]), Ty.Named (other_package, [ Ty.Type x ]));
+      ("Named types with different argument counts", Ty.Named (box, [ Ty.Type x ]), Ty.Named (box, [ Ty.Type x; Ty.Type y ]));
+      ("a type argument against a number argument", Ty.Named (box, [ Ty.Type x ]), Ty.Named (box, [ Ty.Number n1 ]));
+      ("Intrinsic types with different names", intrinsic [ Ty.Type x ], intrinsic ~name:"ListRef" [ Ty.Type x ]);
+      ("Intrinsic types with different namespaces", intrinsic [ Ty.Type x ], intrinsic ~namespace:"runtime" [ Ty.Type x ]);
+      ("Intrinsic types with different argument counts", intrinsic [ Ty.Type x ], intrinsic [ Ty.Type x; Ty.Type y ]);
+      ("Intrinsic types with a type against a number", intrinsic [ Ty.Type x ], intrinsic [ Ty.Number n1 ]);
+      ("function types with different parameter counts", verb [ x ], verb [ x; x ]);
+      ("a function type with a subject against one without", verb [ x ], verb ~this_:x [ x ]);
+      ("a function type with an abort type against one without", verb [ x ], verb ~abort:x [ x ]);
+      ("a mut function type against one that is not", verb [ x ], verb ~is_mut:true [ x ]);
+      ("different parameters", Ty.Param p1, Ty.Param p2);
+      ("different veiled parameters", Ty.Veiled p1, Ty.Veiled p2);
+    ];
   (* The deep walks visit a type before its children, children in written
      order. *)
   let a = leaf () and b = leaf () and c = leaf () in
