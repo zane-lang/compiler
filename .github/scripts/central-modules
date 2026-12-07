@@ -104,7 +104,15 @@ OWN_WALKS = {
 
 NAMESPACES = "primitives|concepts|operators|math|controlflow|runtime|filesystem|program"
 
-LITERAL = re.compile(r"\b(?:Array_lit|Map_lit|Mixed_lit)\b[ \t]*(?!of\b)(?:\(|\[|\{|[a-z][A-Za-z0-9_']*)")
+# A payload is a parenthesis, bracket or brace, a lowercase name, or a name
+# that starts with `_` but is longer than the wildcard, possibly on the next
+# line. A keyword after a constructor that takes no payload here is no name.
+KEYWORDS = "of|as|let|in|when|with|then|else|and|or|match|fun|function|if|begin|end|mod|land|lor"
+LITERAL = re.compile(
+    r"\b(?:Array_lit|Map_lit|Mixed_lit)\b\s*"
+    rf"(?!(?:{KEYWORDS})\b)"
+    r"(?:\(|\[|\{|[a-z][A-Za-z0-9_']*|_[A-Za-z0-9_']+)"
+)
 SPELLING = re.compile(
     r'"@[a-z]+\$'
     rf'|"(?:{NAMESPACES})"'

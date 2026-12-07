@@ -52,6 +52,18 @@ fresh
 add lib/cgt/extra.ml 'let f = function Ty.Concept (Ty.Map_lit (k, _)) -> Some k | _ -> None'
 check "lib/cgt/extra.ml:1: a literal's payload is bound outside Tst.Entries"
 
+# A payload on the next line, or bound to a name that starts with `_`.
+fresh
+add lib/cgt/extra.ml 'let f e = match e with
+  | T.Expr.Array_lit
+      items -> items
+  | _ -> []'
+check "lib/cgt/extra.ml:2: a literal's payload is bound outside Tst.Entries"
+
+fresh
+add lib/cgt/extra.ml 'let f = function T.Expr.Map_lit _entries -> 1 | _ -> 0'
+check "lib/cgt/extra.ml:1: a literal's payload is bound outside Tst.Entries"
+
 # One more in a file that is listed fails too.
 fresh
 printf '%s\n' 'let extra = function Ty.Concept (Ty.Array_lit (e, _)) -> Some e | _ -> None' \
