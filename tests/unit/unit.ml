@@ -1474,6 +1474,7 @@ let () =
   Traversals.run check;
   signatures ();
   overloads ();
+  Quiet_checks.run ();
   entries ();
   markings ();
   string_constructors ();

@@ -22,7 +22,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | Module | Holds |
 |---|---|
 | `passes/assembly.ml` | The packages, read from their directories (§2) |
-| `model/env.ml` | The declaration tables, each file's import map, and the diagnostics: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views a pass hands on, and `uses`, the record of resolved names |
+| `model/env.ml` | The declaration tables, each file's import map, and what a check produces: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views a pass hands on, the `per_check` group (the diagnostics and `uses`, the record of resolved names, among them), and `Env.quietly`, the one way to run a check speculatively (§3) |
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
 | `passes/introductions.ml` | The introductions a verb's signature writes, which pass 4 resolves, and from which pass 2 determines whether a method's subject is a type parameter |
@@ -169,6 +169,38 @@ runs they wait, as the type and span each check needs, in queues its view
 carries, and it drains them before it returns a view that has none.
 Pass 5 asks for generic instances through a queue that it closes before it
 checks the generic verbs nothing instantiates, which need none.
+
+Some checks run speculatively: the caller reads only the check's result, and
+no diagnostic, use or deferred block the check produces may reach the caller. Pass 4 looks
+identifiers up ahead of pass 5 to find which parameters to promote to number
+parameters, pass 5 resolves a declaration's type name before the declaration
+resolves it for real, and pass 5 checks an instantiated generic body where it
+is declared. Each runs through `Env.quietly`, which gives the check a fork of
+`Env.t` with a fresh `per_check` group. That group holds everything a check
+produces: its diagnostics, the errors it relocated to an instance's origin,
+its uses of veiled values, the block arguments waiting for their call, and
+the uses it recorded, which a fork never records. A field added to the group
+is reset by every speculative check. The fork shares the rest of `Env.t`, each
+part for its own reason:
+
+- the origin an error is reported at and the note it carries describe where
+  the check runs, not what it produces, and the functions that set them
+  restore them however the check ends;
+- the counters keep every declaration, parameter, local and deferred block a
+  fork numbers distinct from those numbered outside it;
+- the tables and the pass groups hold facts about the program, the same
+  whichever check computes them, so a fork requests instances unless the
+  caller has closed the request queue.
+
+The fork never writes the caller's `per_check`, so the caller's state is the
+same afterwards even when the check raises, and a fork inside a fork leaves
+the outer fork's `per_check` as it was. Two forks of one check on two domains
+at once each keep their own `per_check`, but they share the origin and the
+note, so two such forks must not set either one at the same time. The check of an instantiated body at its declaration passes its uses of
+veiled values on to the caller, since only those are its own to report
+(§8). An analysis that walks a body repeatedly until its places stop growing
+silences the rounds before its last with `Fixpoint.without_reports`, a flag of
+its own walk, rather than with a fork.
 
 1. **Collect.** Walk every declaration of every package. Give each one a
    `Decl_id` and file it under its package:

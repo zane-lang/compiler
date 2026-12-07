@@ -97,7 +97,7 @@ let declare env ctx role (name : N.Name.t) ty =
   bind ctx role local;
   (* A block's binder receives its value as a parameter receives its argument
      (control-flow.md §2.5), so the language server reports it as one. *)
-  Uses.local env.uses ~declaration:true ~parameter:(role = Block_binder) local;
+  Uses.local env.per_check.uses ~declaration:true ~parameter:(role = Block_binder) local;
   local
 
 (* Every local in scope, innermost first: what a completion of a bare name
@@ -122,9 +122,9 @@ let note_field env seen (name : Sst.Nodes.Name.t) =
    spelled `<value>` and `<case>`, are no name a program wrote. *)
 let record_callee env at (s : S.t) =
   match s.S.owner with
-  | S.Declared id -> Uses.add env.uses at (Uses.Decl id)
+  | S.Declared id -> Uses.add env.per_check.uses at (Uses.Decl id)
   | S.Intrinsic spelling when String.length spelling > 0 && spelling.[0] <> '<' ->
-      Uses.add env.uses at (Uses.Intrinsic spelling)
+      Uses.add env.per_check.uses at (Uses.Intrinsic spelling)
   | S.Intrinsic _ -> ()
 
 (* `^` marks how a place holds its owner, not what type the value has (memory.md

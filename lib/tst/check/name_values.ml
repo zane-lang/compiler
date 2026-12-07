@@ -25,8 +25,8 @@ let call_only env span name =
 (* The placeholder a completion wrote, met as a bare identifier: the
    declarations in scope there. *)
 let probe_name env ctx (id : N.Name.t) =
-  if Uses.is_placeholder env.uses id.N.Name.text then
-    Uses.probe env.uses id.N.Name.span
+  if Uses.is_placeholder env.per_check.uses id.N.Name.text then
+    Uses.probe env.per_check.uses id.N.Name.span
       (Uses.Name_in { locals = locals_in_scope ctx; package = ctx.package; path = ctx.file.path })
 
 let name_value env ctx (n : N.Name_expr.t) =
@@ -37,24 +37,24 @@ let name_value env ctx (n : N.Name_expr.t) =
       probe_name env ctx id;
       match find_local ctx text with
       | Some b ->
-          Uses.local env.uses ~span:id.N.Name.span b.local;
+          Uses.local env.per_check.uses ~span:id.N.Name.span b.local;
           mk (T.Expr.Var (T.Name_ref.Local b.local)) b.local.T.Local.ty span
       | None -> (
           match List.assoc_opt text ctx.params with
           | Some (Ty.Number value) ->
               (match (List.assoc_opt text ctx.generics, value) with
-              | Some p, _ | None, Ty.Number_param p -> Uses.param env.uses id.N.Name.span p
+              | Some p, _ | None, Ty.Number_param p -> Uses.param env.per_check.uses id.N.Name.span p
               | None, Ty.Known _ -> ());
               mk (T.Expr.Var (T.Name_ref.Number_param { name = text; value })) (Ty.Concept Ty.Integer_lit) span
           | Some (Ty.Type t) ->
               (match (List.assoc_opt text ctx.generics, t) with
-              | Some p, _ | None, Ty.Param p -> Uses.param env.uses id.N.Name.span p
+              | Some p, _ | None, Ty.Param p -> Uses.param env.per_check.uses id.N.Name.span p
               | None, _ -> ());
               mk (T.Expr.Type_arg t) (Ty.Concept Ty.Type_value) span
           | None -> (
               match lookup_values env ctx.file text with
               | d :: _ when not (is_function d) ->
-                  Uses.add env.uses id.N.Name.span (Uses.Decl d.id);
+                  Uses.add env.per_check.uses id.N.Name.span (Uses.Decl d.id);
                   constant_ref env ctx d span
               | _ :: _ -> call_only env span text
               | [] ->
@@ -68,10 +68,10 @@ let name_value env ctx (n : N.Name_expr.t) =
           error env q.N.Name.span message;
           invalid span
       | Ok (pkg, found, reachable) -> (
-          Uses.add env.uses q.N.Name.span (Uses.Package pkg);
+          Uses.add env.per_check.uses q.N.Name.span (Uses.Package pkg);
           match reachable with
           | d :: _ when not (is_function d) ->
-              Uses.add env.uses ident.N.Name.span (Uses.Decl d.id);
+              Uses.add env.per_check.uses ident.N.Name.span (Uses.Decl d.id);
               constant_ref env ctx d span
           | _ :: _ -> call_only env span (pkg ^ "$" ^ ident.N.Name.text)
           | [] ->
@@ -94,7 +94,7 @@ let name_value env ctx (n : N.Name_expr.t) =
       else
         match Intrinsics.find_value ns text with
         | Some ty ->
-            Uses.add env.uses span (Uses.Intrinsic spelling);
+            Uses.add env.per_check.uses span (Uses.Intrinsic spelling);
             mk (T.Expr.Var (T.Name_ref.Intrinsic spelling)) ty span
         | None ->
             if Intrinsics.find_functions ns text <> [] then

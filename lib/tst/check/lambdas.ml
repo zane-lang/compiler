@@ -60,7 +60,7 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
         else Env.report_shadowing env ctx.file ~what:"a parameter" name;
         let local = fresh_local env p.N.Param.name.N.Name.text t p.N.Param.span in
         Hashtbl.replace inner_scope local.T.Local.name { local; role = Parameter };
-        Uses.local env.uses ~declaration:true ~parameter:true ~span:p.N.Param.name.N.Name.span local;
+        Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span:p.N.Param.name.N.Name.span local;
         (t, local))
       params
   in

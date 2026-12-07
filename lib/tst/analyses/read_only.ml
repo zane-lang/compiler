@@ -168,7 +168,7 @@ type binding = { name : string; read_only : bool }
 
 type walk = {
   (* Report, or only gather summaries. *)
-  mutable report : bool;
+  report : bool ref;
   summaries : summary Fixpoint.t;
   (* The block parameters each verb runs more than once. *)
   multi : (int * int, unit) Hashtbl.t;
@@ -199,7 +199,7 @@ let blame w s =
   | [ n ] -> Env.quote n ^ ", a read-only parameter"
   | ns -> String.concat " and " (List.map Env.quote ns) ^ ", read-only parameters"
 
-let error env w span message = if w.report then Env.error env span message
+let error env w span message = if !(w.report) then Env.error env span message
 
 (* A place: the local it is reached through, and the path from there. *)
 let rec place (e : T.Expr.t) =
@@ -404,13 +404,11 @@ and arg env w ~often = function
             not (Taint.subset now old))
           w.taints false
       in
-      let report = w.report in
-      w.report <- false;
-      while once () do
-        ()
-      done;
-      w.report <- report;
-      if report then ignore (once ());
+      Fixpoint.without_reports w.report (fun () ->
+          while once () do
+            ()
+          done);
+      if !(w.report) then ignore (once ());
       Taint.empty
 
 and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
@@ -577,7 +575,7 @@ type body = { decl : int; signature : S.t; params : T.Local.t list; run : walk -
 let walk_body summaries multi ~report (b : body) =
   let w =
     {
-      report;
+      report = ref report;
       summaries;
       multi;
       taints = Hashtbl.create 32;

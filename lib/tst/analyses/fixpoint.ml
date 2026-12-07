@@ -83,6 +83,17 @@ let add t id s =
     | None -> ()
   end
 
+(* Runs [f] with [report] off and restores the flag's earlier value however
+   [f] ends: a walk inside one body repeats itself quietly until its own places
+   stop growing, then reports once ([Spawns], [Read_only]). The flag also
+   keeps those quiet rounds out of whatever the walk notes about what it
+   reported, so this is the walk's own flag, not a fork of the check
+   ([Env.quietly]). *)
+let without_reports report f =
+  let was = !report in
+  report := false;
+  Fun.protect ~finally:(fun () -> report := was) f
+
 (* Runs [walk ~report:false] on each body, and again on each body that read
    a summary after it grew, until none grows; then [walk ~report:true] on
    every body once, in order. *)

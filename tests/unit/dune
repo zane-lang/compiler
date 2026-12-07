@@ -7,7 +7,9 @@
 ; how a build keeps its compiled runtime and links. The golden suites test the
 ; same code end to end; these show which helper broke, rather than where in a
 ; golden file the difference surfaced. They also check that semantics run twice in one process gives the
-; same tree (it keeps no numbering from one check to the next), that the
+; same tree (it keeps no numbering from one check to the next), that a
+; speculative check (Env.quietly, quiet_checks.ml) leaves its caller's
+; per-check state as it was (the fork shares the counters and tables), that the
 ; test rules' generator pairs every fixture with a golden file, and that the
 ; driver checks a stamp and keeps a file its rewrite did not create, and the
 ; C interface's front half (foreign_c.ml): `c.coda`'s patterns and paths,

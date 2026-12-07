@@ -399,18 +399,14 @@ end = struct
   let foreign_verb t id = Hashtbl.find_opt t.foreign_verbs id
 end
 
-(* The environment a pass is given: the diagnostics, the note an error
-   carries (set while a generic instance is being checked, so an error inside
-   the instance's body names the instantiation that exposed it, D12), the
-   counters, and one slot per group. A pass reads the groups of earlier
-   passes through their views and fills its own group; a group not yet filled
-   is [()]. *)
-type ('names, 'types, 'verbs, 'instances) t = {
+(* What one check produces for its caller, as opposed to the context it runs
+   in: the diagnostics, the errors relocated to an origin, the uses of veiled
+   values, the block arguments still waiting for their call, and the names
+   the check resolved. A speculative check ([quietly]) gets a fresh one, so a
+   field added here is reset by every speculative check without any caller
+   naming it. *)
+type per_check = {
   diagnostics : Diagnostic.t list ref;
-  (* Set while a generic instance's body is typed: the origin of its type
-     arguments, where its errors are reported, each naming the path from
-     there to the place in the body it is about (generics.md §3.8). *)
-  origin : Span.t option ref;
   (* Each error reported at an origin, with the place in the body it is
      about. *)
   relocated : (Diagnostic.t * Span.t) list ref;
@@ -420,11 +416,30 @@ type ('names, 'types, 'verbs, 'instances) t = {
      instances report every other error, and an instance's error at the
      span of one of these is the same mistake (Program). *)
   veiled_diagnostics : Diagnostic.t list ref;
-  note : string option ref;
-  counters : counters;
   (* The block arguments deferred by calls still being checked, newest
      first ([Overloads.defer_block]). *)
   pending_blocks : deferred_block list ref;
+  (* The names this check resolved, when the caller asked for them
+     (docs/design/language-server.md). *)
+  uses : Uses.t;
+}
+
+(* The environment a pass is given: what the check produces ([per_check]),
+   the place an error is reported at and the note it carries, the counters,
+   the tables every pass shares, and one slot per group. A pass reads the
+   groups of earlier passes through their views and fills its own group; a
+   group not yet filled is [()]. *)
+type ('names, 'types, 'verbs, 'instances) t = {
+  per_check : per_check;
+  (* Set while a generic instance's body is typed: the origin of its type
+     arguments, where its errors are reported, each naming the path from
+     there to the place in the body it is about (generics.md §3.8). *)
+  origin : Span.t option ref;
+  (* The note an error carries: set while a generic instance is being
+     checked, so an error inside the instance's body names the
+     instantiation that exposed it (D12). *)
+  note : string option ref;
+  counters : counters;
   (* The declarations and definitions in each package's C code, by package
      identity (docs/design/ffi.md F6), which foreign verbs are checked
      against. *)
@@ -438,9 +453,6 @@ type ('names, 'types, 'verbs, 'instances) t = {
      comes from its value is not typed forever when its value names it
      ([Constants]). *)
   constant_values : (int, Nodes.Expr.t option) Hashtbl.t;
-  (* The names this check resolved, when the caller asked for them
-     (docs/design/language-server.md). *)
-  uses : Uses.t;
   names : 'names;
   types : 'types;
   verbs : 'verbs;
@@ -450,17 +462,18 @@ type ('names, 'types, 'verbs, 'instances) t = {
 (* The parameters [Intrinsics] made when it loaded. *)
 let intrinsic_params = !Ty.next_param
 
+(* What a check produces, before it has produced anything. It records the
+   names it resolves only when given a recording [uses]. *)
+let per_check ?(uses = Uses.create false) () =
+  { diagnostics = ref []; relocated = ref []; veiled_diagnostics = ref []; pending_blocks = ref []; uses }
+
 (* A check before any pass has run. *)
-let start ?(uses = Uses.create false) () =
+let start ?uses () =
   {
-    uses;
-    diagnostics = ref [];
+    per_check = per_check ?uses ();
     origin = ref None;
-    relocated = ref [];
-    veiled_diagnostics = ref [];
     note = ref None;
     counters = { next_decl = ref 0; next_param = ref intrinsic_params; next_local = ref 0; next_block = ref 0 };
-    pending_blocks = ref [];
     interfaces = Hashtbl.create 4;
     foreign_locals = Hashtbl.create 4;
     constant_values = Hashtbl.create 16;
@@ -530,6 +543,33 @@ let create () =
     instances = { (instances ()) with requests = Some (requests ()) };
   }
 
+(* Runs [f] on a fork of [env] whose [per_check] is fresh, so nothing [f]
+   produces reaches the caller: its diagnostics, relocated errors, uses of
+   veiled values and deferred blocks stay in the fork, and it records no
+   names. The fork writes nothing the caller's [per_check] holds, so the
+   caller's [per_check] is the same afterwards however [f] ends, and a
+   fork inside a fork leaves the outer fork's [per_check] as it was. Two
+   forks of one [env] on two domains at once keep their own [per_check]
+   too, but they share [origin] and [note] (below), so they must not set
+   either one at the same time. A caller that keeps part of the fork's [per_check] reads it from the
+   fork [f] is given (Program passes on the uses of veiled values).
+
+   The fork shares the rest of [env], each for its own reason:
+   - [origin] and [note] are where [f] runs, not what it produces: an error
+     [f] reports names the instance [f] is checked in, and every function
+     that sets one ([at_origin], [error_here], [with_note]) restores it with
+     [Fun.protect].
+   - [counters]: a declaration, parameter, local or deferred block numbered
+     inside [f] stays distinct from every one numbered outside it, so an id
+     [f] makes can never stand for another; [Overloads.flush_blocks], for
+     one, tells the blocks of the calls around [f] apart by their ids.
+   - [interfaces], [foreign_locals], [constant_values] and the groups are
+     facts about the program, the same whichever check computes them: a
+     constant [f] types keeps its type. In particular a fork requests
+     instances when [env] does; a check that must request none runs with
+     [instances.requests = None]. *)
+let quietly env f = f { env with per_check = per_check () }
+
 (* ---------------------------------------------------------------------- *)
 (* Reading and writing them                                               *)
 (* ---------------------------------------------------------------------- *)
@@ -546,14 +586,15 @@ let in_instance env (i : Nodes.Instance.t) f =
   match i.Nodes.Instance.note with Some n -> with_note env n f | None -> f ()
 
 let error env span message =
+  let c = env.per_check in
   match (!(env.origin), !(env.note)) with
   | Some origin, Some n ->
       let d = Diagnostic.error origin (message ^ " (" ^ n ^ ", at " ^ where span ^ ")") in
-      env.relocated := (d, span) :: !(env.relocated);
-      env.diagnostics := d :: !(env.diagnostics)
+      c.relocated := (d, span) :: !(c.relocated);
+      c.diagnostics := d :: !(c.diagnostics)
   | _ ->
       let message = match !(env.note) with None -> message | Some n -> message ^ " (" ^ n ^ ")" in
-      env.diagnostics := Diagnostic.error span message :: !(env.diagnostics)
+      c.diagnostics := Diagnostic.error span message :: !(c.diagnostics)
 
 (* An error reported where [span] is even inside an instance: one about
    the chain of instantiations itself (D12). *)
@@ -585,7 +626,7 @@ let veiled_error env span message =
   let message =
     match !(env.note) with None -> message | Some n -> message ^ " (" ^ n ^ ")"
   in
-  env.veiled_diagnostics := Diagnostic.error span message :: !(env.veiled_diagnostics)
+  env.per_check.veiled_diagnostics := Diagnostic.error span message :: !(env.per_check.veiled_diagnostics)
 
 (* A new type or number parameter of this check. *)
 let fresh_param env ~name ~kind =
