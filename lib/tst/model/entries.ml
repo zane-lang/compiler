@@ -127,7 +127,7 @@ let parts (t : Ty.t) = List.map fst (entry_types t)
 (* The entries of the literal [e], each with its part, in written order, a
    map entry's key before its value; none when [e] is not an array or map
    literal. *)
-let entries (e : T.Expr.t) = match rows e with Some (_, rows, _) -> List.concat rows | None -> []
+let entries (e : T.Expr.t) = match rows e with Some (_, rows, _) -> List.concat_map Fun.id rows | None -> []
 
 (* The entries of the literal [e] grouped by written row: each array element
    alone, and each map entry's key and value together; none when [e] is not

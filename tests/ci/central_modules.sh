@@ -80,6 +80,22 @@ add lib/tst/analyses/extra.ml '(* An Array_lit items list. *)
 let f e = match e with T.Expr.Array_lit _ | T.Expr.Map_lit _ -> "Map_lit (k, v)" | _ -> ""'
 check pass
 
+# A comment between the constructor and its payload still separates them.
+fresh
+add lib/cgt/extra.ml 'let f = function T.Expr.Array_lit(* entries *)items -> items | _ -> []'
+check "lib/cgt/extra.ml:1: a literal's payload is bound outside Tst.Entries"
+
+# A comment that holds a quoted `(*` closes once, so the code after it is read.
+fresh
+add lib/cgt/extra.ml '(* The opener is "(*". *)
+let f = function T.Expr.Array_lit items -> items | _ -> []'
+check "lib/cgt/extra.ml:2: a literal's payload is bound outside Tst.Entries"
+
+# A quoted string names the constructor without binding its payload.
+fresh
+add lib/cgt/extra.ml 'let message = {|Array_lit items|} and other = {id|Map_lit (k, v)|id}'
+check pass
+
 # An analysis that writes an intrinsic spelling.
 fresh
 add lib/tst/analyses/extra.ml 'let f = function S.Intrinsic "@primitives$push" -> true | _ -> false'
