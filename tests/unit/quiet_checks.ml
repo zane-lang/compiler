@@ -104,7 +104,8 @@ let run () =
   check "a fork that raises leaves origin and note restored"
     (Option.is_none !(env.Env.origin) && Option.is_none !(env.Env.note));
   (* Forks of one check taken side by side, on two domains at once, each
-     keep their own diagnostics, and the check keeps none of them. *)
+     keep their own diagnostics, and the check keeps none of them. Neither
+     fork sets the origin or the note, which forks share. *)
   let env = recording () in
   let errors n quiet =
     for _ = 1 to n do

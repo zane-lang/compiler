@@ -193,8 +193,10 @@ part for its own reason:
   caller has closed the request queue.
 
 The fork never writes the caller's `per_check`, so the caller's state is the
-same afterwards even when the check raises, and forks nest and run side by
-side. The check of an instantiated body at its declaration passes its uses of
+same afterwards even when the check raises, and a fork inside a fork leaves
+the outer fork's `per_check` as it was. Two forks of one check on two domains
+at once each keep their own `per_check`, but they share the origin and the
+note, so two such forks must not set either one at the same time. The check of an instantiated body at its declaration passes its uses of
 veiled values on to the caller, since only those are its own to report
 (§8). An analysis that walks a body repeatedly until its places stop growing
 silences the rounds before its last with `Fixpoint.without_reports`, a flag of

@@ -547,9 +547,11 @@ let create () =
    produces reaches the caller: its diagnostics, relocated errors, uses of
    veiled values and deferred blocks stay in the fork, and it records no
    names. The fork writes nothing the caller's [per_check] holds, so the
-   caller's state is the same afterwards however [f] ends, and a fork inside
-   a fork, or two checks forked side by side, each leave their caller as it
-   was. A caller that keeps part of the fork's [per_check] reads it from the
+   caller's [per_check] is the same afterwards however [f] ends, and a
+   fork inside a fork leaves the outer fork's [per_check] as it was. Two
+   forks of one [env] on two domains at once keep their own [per_check]
+   too, but they share [origin] and [note] (below), so they must not set
+   either one at the same time. A caller that keeps part of the fork's [per_check] reads it from the
    fork [f] is given (Program passes on the uses of veiled values).
 
    The fork shares the rest of [env], each for its own reason:
