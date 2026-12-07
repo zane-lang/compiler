@@ -1505,6 +1505,7 @@ let () =
   ty ();
   Traversals.run check;
   Type_children.run check;
+  Layout_predicates.run check;
   signatures ();
   overloads ();
   Quiet_checks.run ();

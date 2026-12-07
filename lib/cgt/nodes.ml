@@ -277,15 +277,77 @@ module Ty = struct
     | Sum ts when niche ts || Option.is_some (byte_niche ts) -> 0
     | _ -> payload_offset
 
+  (* ------------------------------------------------------------------ *)
+  (* Predicates over a layout                                             *)
+  (* ------------------------------------------------------------------ *)
+
+  (* The layouts a value of the type holds among its bytes: a struct's
+     members, a sum's cases, an array's element, a packed node's layout. *)
+  let children = function
+    | Struct ts | Sum ts -> ts
+    | Array (t, _) | Packed t -> [ t ]
+    | Void | I1 | I8 | I32 | I64 | F32 | F64 | Handle | Handle16 | Ptr | Ref | Box32 -> []
+
+  (* Whether [p] holds for the type or for a layout among its bytes. *)
+  let rec exists p t = p t || List.exists (exists p) (children t)
+
+  (* What one layout is, apart from the layouts it holds. *)
+  type leaf =
+    | Scalar  (* a number, a flag or nothing *)
+    | List_handle  (* a list's handle: its items' block, count and room *)
+    | Pointer  (* the address of a place, as a [Ptr] or a 32-bit [Ref] *)
+    | Box  (* a boxed member's block, as a 32-bit offset *)
+    | Aggregate  (* a struct, a sum, an array or a packed node *)
+
+  let leaf = function
+    | Void | I1 | I8 | I32 | I64 | F32 | F64 -> Scalar
+    | Handle | Handle16 -> List_handle
+    | Ptr | Ref -> Pointer
+    | Box32 -> Box
+    | Struct _ | Sum _ | Array _ | Packed _ -> Aggregate
+
+  let has leaves t = exists (fun t -> List.mem (leaf t) leaves) t
+
+  (* Whether a value of the type names memory outside its own bytes: a
+     list's handle, a place's address, or a box. A value that holds none is
+     only numbers, so a function given only such values computes rather than
+     walks, a constant can describe it whole, and a callee given it can take
+     no owner from it. [holds_address t] is false exactly when [t] is made
+     of scalars at any depth. *)
+  let holds_address = has [ List_handle; Pointer; Box ]
+
+  (* Whether a value of the type may hold the address of a place itself: a
+     local's or a member's slot. Only a [Ptr] or a [Ref] does. A list's
+     handle names its items' block and a box names its payload's block,
+     which the runtime allocates, so neither ever names a slot; what such
+     a block holds is a question for [holds_address]. *)
+  let holds_pointer = has [ Pointer ]
+
   (* Whether a value of the type has a handle among its bytes: the value is a
      handle, or has a handle as a member, a case's payload or an element. A
      boxed member's payload and a reference's owner are in storage of their
      own, which a [Ptr] names. *)
-  let rec holds_handle = function
-    | Handle | Handle16 -> true
-    | Struct ts | Sum ts -> List.exists holds_handle ts
-    | Array (t, _) | Packed t -> holds_handle t
-    | Void | I1 | I8 | I32 | I64 | F32 | F64 | Ptr | Ref | Box32 -> false
+  let holds_handle = has [ List_handle ]
+
+  (* Whether a value of the type is scalars only, directly or as a struct's
+     members at any depth, so that it is taken apart into one word for each
+     scalar. A sum, an array and anything that names memory are not. *)
+  let rec scalars = function
+    | Void | I1 | I8 | I32 | I64 | F32 | F64 -> true
+    | Struct ts | Packed (Struct ts) -> List.for_all scalars ts
+    | Packed (Void | I1 | I8 | I32 | I64 | F32 | F64 | Handle | Handle16 | Ptr | Ref | Box32 | Sum _ | Array _ | Packed _)
+    | Sum _ | Array _ | Handle | Handle16 | Ptr | Ref | Box32 ->
+        false
+
+  (* The number of scalars a type that is [scalars] holds, one word each:
+     none for [Void]. *)
+  let rec count_scalars = function
+    | Void -> 0
+    | I1 | I8 | I32 | I64 | F32 | F64 -> 1
+    | Struct ts | Packed (Struct ts) -> List.fold_left (fun n t -> n + count_scalars t) 0 ts
+    | Packed (Void | I1 | I8 | I32 | I64 | F32 | F64 | Handle | Handle16 | Ptr | Ref | Box32 | Sum _ | Array _ | Packed _)
+    | Sum _ | Array _ | Handle | Handle16 | Ptr | Ref | Box32 ->
+        invalid_arg "Ty.count_scalars: a type that is not scalars"
 
   let rec to_string = function
     | Void -> "void"
