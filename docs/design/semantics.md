@@ -601,8 +601,9 @@ numbers. `Ty.map`, `Ty.exists`, `Ty.iter` and `Ty.fold` walk a type through
 same head, the constructor and everything else that is not a part, and
 returns `None` for two different heads. `Ty.literal` holds the shape of an
 array or map concept type, which `Ty.components` and `Tst.Entries` both
-read. A walk that leaves a child out names that child's constructor in its
-own match and states why in a comment: `Ty.wildcard` keeps a block's type,
+read. A walk that also follows a declared type's members looks the
+members up in the type table itself. A walk that leaves a child out names
+that child's constructor in its own match and states why in a comment: `Ty.wildcard` keeps a block's type,
 because a block is never converted (`generics.md` §5.5), and the growing
 check does not look inside a function type. `Ty.to_string` and
 `Ty.canonical` keep their own recursion, because each constructor has its

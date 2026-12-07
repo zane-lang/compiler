@@ -318,8 +318,10 @@ module Ty = struct
      list's handle, a place's address, or a box. A value that holds none is
      only numbers, so a function given only such values computes rather than
      walks, a constant can describe it whole, and a callee given it can take
-     no owner from it. [holds_address t] is false exactly when [t] is made
-     of scalars at any depth. *)
+     no owner from it. [holds_address t] is false exactly when every leaf
+     of [t], inside any struct, sum, array or packed node, is a scalar,
+     which is wider than [scalars]: a sum of numbers holds no address but
+     is not [scalars]. *)
   let holds_address = has [ List_handle; Pointer; Box ]
 
   (* Whether a value of the type may hold the address of a place itself: a

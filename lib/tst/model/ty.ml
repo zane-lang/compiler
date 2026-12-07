@@ -14,9 +14,11 @@
    type arguments, and are never storage (syntax.md §2.8).
 
    [components] lists what a type holds, in written order, and every walk
-   over types goes through it: [children], [map], [exists], [iter], [fold]
-   and [zip]. A walk that leaves a child out matches that constructor
-   itself and states why. [to_string] and [canonical] spell each
+   over a type's own structure goes through it: [children], [map],
+   [exists], [iter], [fold] and [zip]. A walk that leaves a child out
+   matches that constructor itself and states why. A walk that also
+   follows a declared type's members looks the members up in the type
+   table itself; remediation step 5 gives those walks one function. [to_string] and [canonical] spell each
    constructor their own way, so they keep their own recursion. *)
 
 type kind = Type_kind | Number_kind
