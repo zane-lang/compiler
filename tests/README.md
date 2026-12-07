@@ -7,6 +7,9 @@ the ambiguity tools does not wait on them (`.github/scripts/ci-suites` selects
 which suites run from the files a pull request or a queued commit changes).
 `ci/scripts.sh` tests that selection, and the merge queue's reuse of a pull
 request run (`.github/scripts/tested-tree`), against real Git repositories.
+`ci/central_modules.sh` tests `.github/scripts/central-modules`, the check
+behind `just check-central-modules`, against a copy of `lib/`: each kind of
+change the check exists to catch makes it fail, and the forms it allows pass.
 
 ## `just test-compiler`
 

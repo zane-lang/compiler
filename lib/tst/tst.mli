@@ -11,8 +11,9 @@ module Nodes = Nodes
 (** A decimal literal's single, which lowering embeds as checked here. *)
 module Decimal = Decimal
 
-(** The parts of each expression and statement of the tree, for every pass
-    over it. *)
+(** The parts of each expression and statement of the tree, which the
+    collecting analyses and lowering's searches walk it by; the four flow
+    analyses keep a walk of their own (the module's header lists them). *)
 module Traverse = Traverse
 
 (** The entries of an array or map literal, by the part each falls in, and

@@ -296,13 +296,7 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Invalid | T.Expr.Var _ | T.Expr.Foreign_global _ ->
       ()
   | T.Expr.Text_lit pieces -> List.iter (expr env w) (Traverse.interpolations pieces)
-  | T.Expr.Array_lit items -> List.iter (expr env w) items
-  | T.Expr.Map_lit entries ->
-      List.iter
-        (fun (k, v) ->
-          expr env w k;
-          expr env w v)
-        entries
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, entry) -> expr env w entry) (Entries.entries e)
   | T.Expr.Case { payload = inner; _ } | T.Expr.Field { target = inner; _ }
   | T.Expr.Map_read { target = inner; _ } | T.Expr.Spawn inner | T.Expr.Comptime inner ->
       expr env w inner
