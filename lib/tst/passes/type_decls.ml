@@ -140,8 +140,9 @@ let misplaced_roaming env span what (t : Ty.t) =
    [Ty.Error] once [t] is reported, so a rejected type draws no second
    diagnostic (D4). [what] names the storage, such as "a field", and [of_]
    the declaration it belongs to, when the message names one. [roaming] is
-   true when the storage may be a roaming owner: a local may, and a field, a
-   constant, a result or a type's definition may not (syntax.md §2.3). *)
+   true when the storage may be a roaming owner: a local and a verb's result
+   or abort type may, and a field, a constant or a type's definition may not
+   (syntax.md §2.3). *)
 let check_storage env ?(roaming = false) ?of_ span what (t : Ty.t) =
   let what = match of_ with Some name -> Printf.sprintf "%s of %s" what (quote name) | None -> what in
   if mentions_concept t then begin
