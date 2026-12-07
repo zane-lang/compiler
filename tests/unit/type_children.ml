@@ -144,8 +144,9 @@ let run check =
             check (Printf.sprintf "%s: zip refuses constructor %d" name (tag u)) (Ty.zip t u = None))
         samples)
     samples;
-  (* Two types of one constructor whose heads differ in one field: [zip]
-     refuses each pair, and accepts the base type with itself. *)
+  (* For two types of one constructor whose heads differ in one field,
+     [zip] returns [None]; for the base type with itself, it pairs the
+     parts. *)
   let x = leaf () and y = leaf () in
   let box = { Ty.package = "p"; name = "Box" } and bag = { Ty.package = "p"; name = "Bag" } in
   let other_package = { Ty.package = "q"; name = "Box" } in
