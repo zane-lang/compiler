@@ -741,6 +741,10 @@ let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
   if not root then
     fail
       "only the root package and the body of an exported lambda declare a foreign variable; every other package reaches a foreign capability through one passed to it (ffi.md §5.1)"
+  (* A declared type already reported, as one that failed to resolve or a
+     misplaced `^` ([Type_decls.check_storage]), draws no second
+     diagnostic (D4). *)
+  else if Ty.unknown declared then { Nodes.Expr.node = Nodes.Expr.Invalid; ty = Ty.Error; span }
   else
     match handle_of env declared with
     | None ->
