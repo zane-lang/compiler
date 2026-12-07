@@ -15,8 +15,33 @@
    The spec names the intrinsics its examples need and leaves the rest of each
    namespace open. The intrinsics here beyond those are this compiler's
    choice, made so that `core` can be written over them: the element access on
-   the container primitives and the runtime types' methods. Nothing in the
-   checker names any of these intrinsics; they are data. *)
+   the container primitives and the runtime types' methods.
+
+   This module owns what the namespaces hold as data: each primitive type
+   with its parameters and reference flag ([types]), each intrinsic's
+   signature, and the catalogue of spellings. The checker types a call to
+   an intrinsic by the signature this module gives for its spelling.
+
+   An intrinsic's behaviour is not data yet: a pass that needs it finds the
+   intrinsic by its spelling. Step 8 of the remediation plan of the December
+   2026 audit (audit F16) keeps each intrinsic's behaviour on its row here
+   and removes these spellings. Until then they are compared in:
+   - the analyses in `lib/tst/analyses/`, each listed with its reason in
+     `.github/scripts/central-modules`, which `just check-central-modules`
+     holds to that list (exits, comptime_locals, repeats, pool_elements,
+     scopes, literal_ranges, references, spawns, states);
+   - the checker: `type_decls.ml` (the integer concept, the capability
+     types, the element of a container or a worker pool), `foreign_decls.ml`
+     (the scalars a foreign function passes), `overloads.ml` (the stored
+     elements of `ArrayRef` and `ListRef`), `supplied.ml` (the elements
+     argument the checker supplies) and `introductions.ml` (`Block`);
+   - lowering, which dispatches each intrinsic call on its spelling
+     (`lower.ml`, `lower_intrinsics.ml`, `lower_workers.ml`,
+     `lower_data.ml`, `lower_calls.ml`, `lower_spawn.ml`, `type_layout.ml`,
+     `lower_foreign.ml`) and which step 8 moves to a variant generated from
+     the rows here.
+   [Ty.to_string] and [Cgt.Symbol] spell intrinsic types by design: they
+   write a type the way a program or a symbol spells it. *)
 
 module S = Signature
 

@@ -45,8 +45,10 @@ let new_list w st ctx span name (t : Tty.t) =
    in written order, each passed in the mode its constructor's parameter
    writes; then the list moves out into wherever the call's value goes. *)
 let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
-  match (literal_of ctx v).T.Expr.node with
-  | T.Expr.Array_lit values ->
+  let lit = literal_of ctx v in
+  match lit.T.Expr.node with
+  | T.Expr.Array_lit _ ->
+      let values = List.map snd (Tst.Entries.entries lit) in
       let label = fresh st and result = fresh st in
       let made, push = new_list w st ctx span "elements" t in
       let lowered = ty st span t in
@@ -60,9 +62,8 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
      where it was written (Lower_calls.held_argument): each element is read
      out of that array in turn, as a local, and pushed. *)
   | T.Expr.Var (T.Name_ref.Local held) -> (
-      let lit = literal_of ctx v in
-      match lit.T.Expr.ty with
-      | Tty.Concept (Tty.Array_lit (e, Tty.Known n) | Tty.Mixed_lit (e, Tty.Known n)) ->
+      match (Tst.Entries.ty T.Part.Elements lit.T.Expr.ty, Tst.Entries.count lit.T.Expr.ty) with
+      | Some e, Some (Tty.Known n) ->
           let label = fresh st and result = fresh st in
           let made, push = new_list w st ctx span "elements" t in
           let lowered = ty st span t in
@@ -277,8 +278,10 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
   | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
   | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
-      match ((literal_of ctx v).T.Expr.node, array_of (Tty.strip_mode t)) with
-      | T.Expr.Array_lit values, Some (e, n) when List.length values = n ->
+      let lit = literal_of ctx v in
+      let values = List.map snd (Tst.Entries.entries lit) in
+      match (lit.T.Expr.node, array_of (Tty.strip_mode t)) with
+      | T.Expr.Array_lit _, Some (e, n) when List.length values = n ->
           let element i v = (i, stored_ref ~slot:(ref_slot e) (w.moved st ctx span e v)) in
           { Expr.node = Expr.Record (List.mapi element values); ty = ty st span t }
       (* A spawned call's literal, made into its array where it was spawned

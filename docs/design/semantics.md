@@ -31,12 +31,19 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
 | `model/intrinsics.ml` | The intrinsic namespaces (D3), and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
-| `model/traverse.ml` | The children of each expression and statement, which every analysis walks the tree by |
-| `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which every pass that steps into a literal goes through (D9) |
+| `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by; the four flow analyses (`moves`, `references`, `read_only`, `scopes`) keep a walk of their own until one shared walk replaces them (audit F06) |
+| `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (D9); the module's header names the passes that still bind a literal's payload themselves, and why |
 | `analyses/` | The analyses over the finished tree (D1) |
 | `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` D5) |
 | `index.ml` | What the language server reads of a check: the recorded uses, and a description of each declaration |
 | `semantics.ml` | The passes, run in order |
+
+`just check-central-modules` holds the claims of `model/entries.ml`,
+`model/intrinsics.ml` and `model/traverse.ml`: it fails when a pass binds a
+literal's payload outside `model/entries.ml`, when an analysis writes an
+intrinsic's spelling, or when an analysis names every expression constructor,
+except in the files `.github/scripts/central-modules` lists, each with its
+reason.
 
 Rules are cited against spec commit
 [`e0b4249`](https://github.com/zane-lang/spec/tree/e0b4249), the current

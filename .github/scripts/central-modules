@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Hold the claims that three central modules of the checker make in their headers.
+
+Each check reads the OCaml source as text, with comments removed, so it sees
+only what the code writes, not what it means. A text check is no proof: it
+catches the usual way to go around a module, and a determined author can
+still write the same thing another way. Each check is therefore kept to an
+invariant that a reviewer can state in one sentence, and each list of
+exceptions below names, per file, how many matches the file holds today, why
+it holds them, and the step of the remediation plan of the December 2026
+audit (docs/audit/2026-12-07-remediation-plan.md) that removes them, if one
+does. A file with more matches than its count fails, and so does a file with
+fewer, so that the count follows the code down and a removed exception does
+not stay listed.
+
+1. Tst.Entries (lib/tst/model/entries.ml). Outside the files listed in
+   LITERAL_PAYLOADS, the constructors of a literal, `Array_lit`, `Map_lit`
+   and `Mixed_lit`, as a typed expression or as a concept type, are written
+   only with a wildcard payload (`T.Expr.Array_lit _`), which tells the
+   kinds apart. A pass that needs a literal's entries or entry types asks
+   Tst.Entries for them.
+
+2. Tst.Intrinsics (lib/tst/model/intrinsics.ml). Outside the files listed in
+   INTRINSIC_SPELLINGS, no analysis in lib/tst/analyses/ writes an intrinsic
+   spelling: a string literal that starts with `@namespace$`, a string literal
+   that is an intrinsic namespace's name, or a `name = "..."` field in a
+   pattern over `Intrinsic`. A spelling compared in a helper that takes the
+   name as a parameter is counted where the helper compares it.
+
+3. Tst.Traverse (lib/tst/model/traverse.ml). Outside the files listed in
+   OWN_WALKS, no analysis in lib/tst/analyses/ names every constructor of
+   `Expr.node` (lib/tst/model/nodes.ml). An analysis that names them all
+   keeps a full walk of its own; one that walks the tree by Traverse.parts
+   names only the constructors it acts on.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# File: (matches, why the file binds a literal's payload, and the step that
+# removes it, if one does).
+LITERAL_PAYLOADS = {
+    "lib/tst/model/entries.ml": (10, "the module itself: the one place that knows each literal's shape"),
+    "lib/tst/check/literals.ml": (6, "the literal checker builds each literal and its concept type"),
+    "lib/tst/model/intrinsics.ml": (3, "builds the concept types that intrinsic signatures take"),
+    "lib/tst/passes/type_decls.ml": (
+        4,
+        "resolves a written `@concepts$Array<T, n>` or `@concepts$Map<K, V>` into its type (two), "
+        "and `filled_references` compares a pattern's literal type with an instance's, "
+        "a walk over Ty.t that step 4 (Ty.children) ports",
+    ),
+    "lib/tst/model/ty.ml": (
+        42,
+        "the type's own operations: the walks (contains, subst, unify and the others) that step 4 "
+        "(Ty.children) ports, and to_string and canonical, which spell a concept type",
+    ),
+    "lib/tst/check/overloads.ml": (
+        8,
+        "held_literal retypes a mixed array literal as `&T` elements, and literal_length and "
+        "entry_parts compare two literal types' kinds and lengths, where a mixed array differs "
+        "from an array; they read the payload for what it is, not for its entries",
+    ),
+    "lib/tst/analyses/read_only.ml": (1, "`carries`, a walk over Ty.t that step 4 (Ty.children) ports"),
+    "lib/cgt/lower_calls.ml": (
+        2,
+        "held_argument and bind_argument classify a concept-typed argument; step 10 (audit F19) "
+        "replaces them with one capture plan",
+    ),
+    "lib/cgt/lower_spawn.ml": (2, "specialized classifies a concept-typed argument; step 10 (audit F19)"),
+    "lib/cgt/literals.ml": (
+        2,
+        "element_reads rebuilds a held array literal from reads of its slot; step 10 (audit F19)",
+    ),
+    "lib/cgt/symbol.ml": (2, "spells a concept type in a symbol name, as Ty.to_string spells it"),
+    "lib/tst/render/to_span_text.ml": (2, "renders each node as it is"),
+    "lib/tst/render/to_tree_graph.ml": (2, "renders each node as it is"),
+}
+
+# File: (matches, reason). Step 8 (audit F16) keeps each intrinsic's
+# behaviour on its row in intrinsics.ml, which removes every entry here.
+INTRINSIC_SPELLINGS = {
+    "lib/tst/analyses/comptime_locals.ml": (2, "finds `@controlflow$exitFromCall` and names it in a message"),
+    "lib/tst/analyses/exits.ml": (1, "finds `@controlflow$exitFromCall`"),
+    "lib/tst/analyses/literal_ranges.ml": (1, "reads a scalar constructor's type from its spelling"),
+    "lib/tst/analyses/pool_elements.ml": (4, "finds the four `@primitives$start` verbs"),
+    "lib/tst/analyses/references.ml": (1, "steps into an `Array` or `ArrayRef` element"),
+    "lib/tst/analyses/repeats.ml": (7, "holds which argument of each control-flow verb runs more than once"),
+    "lib/tst/analyses/scopes.ml": (1, "holds the effect of `@primitives$push` on rests"),
+    "lib/tst/analyses/spawns.ml": (2, "steps into a `List`, `ListRef` or `ArrayRef` element"),
+    "lib/tst/analyses/states.ml": (1, "`is_intrinsic` compares a primitive type's name"),
+}
+
+# File: reason. Step 11 (audit F06) replaces these walks with one shared walk
+# with per-analysis hooks, which removes every entry here.
+OWN_WALKS = {
+    "lib/tst/analyses/moves.ml": "the flow analysis of moves",
+    "lib/tst/analyses/references.ml": "the flow analysis of references",
+    "lib/tst/analyses/read_only.ml": "the flow analysis of read-only places",
+    "lib/tst/analyses/scopes.ml": "the flow analysis of scopes",
+}
+
+NAMESPACES = "primitives|concepts|operators|math|controlflow|runtime|filesystem|program"
+
+LITERAL = re.compile(r"\b(?:Array_lit|Map_lit|Mixed_lit)\b[ \t]*(?!of\b)(?:\(|\[|\{|[a-z][A-Za-z0-9_']*)")
+SPELLING = re.compile(
+    r'"@[a-z]+\$'
+    rf'|"(?:{NAMESPACES})"'
+    r'|\bIntrinsic\s*\{[^}]*\bname\s*=\s*"'
+)
+CHAR = re.compile(r"'(?:\\[^']{1,3}|[^\\'])'")
+
+
+def code(text, strings):
+    """[text] with its comments removed, and its string literals emptied unless [strings]."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        if text.startswith("(*", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if text.startswith("(*", i):
+                    depth, i = depth + 1, i + 2
+                elif text.startswith("*)", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    if text[i] == "\n":
+                        out.append("\n")
+                    i += 1
+            continue
+        if text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i : j + 1] if strings else '""')
+            i = j + 1
+            continue
+        char = CHAR.match(text, i)
+        if char:
+            out.append("' '")
+            i = char.end()
+            continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def tracked(*patterns):
+    listed = subprocess.run(["git", "ls-files", "--", *patterns], check=True, capture_output=True, text=True)
+    return [f for f in listed.stdout.split("\n") if f and Path(f).is_file()]
+
+
+def lines(source, pattern):
+    return [source.count("\n", 0, m.start()) + 1 for m in pattern.finditer(source)]
+
+
+def counted(name, files, pattern, strings, allowed):
+    failed = False
+    found = {}
+    for f in files:
+        hits = lines(code(Path(f).read_text(), strings), pattern)
+        if hits:
+            found[f] = hits
+    for f, hits in sorted(found.items()):
+        if f not in allowed:
+            for line in hits:
+                print(f"::error file={f},line={line}::{f}:{line}: {name}")
+            failed = True
+        elif len(hits) > allowed[f][0]:
+            print(
+                f"::error file={f}::{f} has {len(hits)} matches (lines {', '.join(map(str, hits))}), "
+                f"more than the {allowed[f][0]} listed in .github/scripts/central-modules: {name}"
+            )
+            failed = True
+        elif len(hits) < allowed[f][0]:
+            print(
+                f"::error file={f}::{f} has {len(hits)} matches, fewer than the {allowed[f][0]} listed; "
+                "lower its count in .github/scripts/central-modules"
+            )
+            failed = True
+    for f in sorted(set(allowed) - set(found)):
+        print(f"::error file={f}::{f} has no matches left; remove it from .github/scripts/central-modules")
+        failed = True
+    return failed
+
+
+def expression_constructors():
+    nodes = Path("lib/tst/model/nodes.ml").read_text()
+    start = nodes.index("module rec Expr : sig")
+    body = code(nodes[start : nodes.index("\nend", start)], strings=False)
+    node = body[body.index("and node =") :]
+    node = node[: re.search(r"\n  and ", node).start()]
+    return set(re.findall(r"^\s*\|\s*([A-Z][A-Za-z_]*)", node, re.M))
+
+
+def own_walks():
+    constructors = expression_constructors()
+    if len(constructors) < 20:
+        print(f"::error::read only {len(constructors)} constructors of Expr.node from lib/tst/model/nodes.ml")
+        return True
+    failed = False
+    for f in tracked("lib/tst/analyses/*.ml"):
+        named = set(re.findall(r"\bExpr\.([A-Z][A-Za-z_]*)", code(Path(f).read_text(), strings=False)))
+        walks = constructors <= named
+        if walks and f not in OWN_WALKS:
+            print(
+                f"::error file={f}::{f} names every constructor of Expr.node, so it keeps a walk of its "
+                "own; walk the tree by Tst.Traverse.parts instead"
+            )
+            failed = True
+        elif not walks and f in OWN_WALKS:
+            print(
+                f"::error file={f}::{f} no longer names every constructor of Expr.node; "
+                "remove it from OWN_WALKS in .github/scripts/central-modules"
+            )
+            failed = True
+    return failed
+
+
+def main():
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True)
+    os.chdir(root.stdout.strip())
+    failed = counted(
+        "a literal's payload is bound outside Tst.Entries; ask Tst.Entries for the entries or entry types",
+        tracked("lib/*.ml", "bin/*.ml", "tools/*.ml"),
+        LITERAL,
+        False,
+        LITERAL_PAYLOADS,
+    )
+    failed |= counted(
+        "an analysis writes an intrinsic spelling; read the intrinsic's behaviour from Tst.Intrinsics",
+        tracked("lib/tst/analyses/*.ml"),
+        SPELLING,
+        True,
+        INTRINSIC_SPELLINGS,
+    )
+    failed |= own_walks()
+    if failed:
+        sys.exit(1)
+    print("The central modules' claims hold.")
+
+
+if __name__ == "__main__":
+    main()

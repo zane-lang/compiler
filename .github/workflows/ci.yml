@@ -216,7 +216,7 @@ jobs:
   # as passed when it skipped itself because the merge queue reuses a pull
   # request run's result, and only then.
   linux-checks:
-    needs: [suites, linux-native, ci-scripts]
+    needs: [suites, linux-native, ci-scripts, central-modules]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -244,6 +244,27 @@ jobs:
 
       - name: Check file sizes
         run: .github/scripts/file-sizes
+
+  # Three central modules of the checker state in their headers which passes
+  # go through them: Tst.Entries, Tst.Intrinsics and Tst.Traverse. The check
+  # fails when a pass goes around one of them outside the exceptions it lists
+  # (`.github/scripts/central-modules`). It reads the source as text and needs
+  # only git and Python.
+  central-modules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the check
+        run: bash tests/ci/central_modules.sh
+
+      - name: Check the central modules' claims
+        run: .github/scripts/central-modules
 
   # The scripts above that choose what runs, against real Git repositories
   # and offline GitHub responses (tests/ci/scripts.sh).

@@ -513,8 +513,7 @@ let request_coercions env (o : outcome) =
     (* A map literal passed on whose keys and values both convert. *)
     | T.Expr.Coerce_elements { value; _ } -> requested value
     (* A literal whose entries were each converted. *)
-    | T.Expr.Array_lit items -> List.iter requested items
-    | T.Expr.Map_lit entries -> List.iter (fun (k, v) -> requested k; requested v) entries
+    | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, entry) -> requested entry) (Entries.entries e)
     | _ -> ()
   in
   List.iter (function Some (T.Arg.Value e) -> requested e | _ -> ()) o.converted

@@ -564,7 +564,7 @@ let params_key erase (s : S.t) = Ty.canonical (List.map (fun (p : S.param) -> er
 let check_overload_set env what (sigs : (decl * S.t) list) =
   let passing t =
     match Ty.strip_mode t with
-    | Ty.Concept (Ty.Array_lit (e, n)) -> Ty.Concept (Ty.Array_lit (Ty.strip_mode e, n))
+    | Ty.Concept (Ty.Array_lit _) as t -> Entries.map_ty Nodes.Part.Elements Ty.strip_mode t
     | t -> t
   in
   let modes t = Ty.without_mut (passing t) in

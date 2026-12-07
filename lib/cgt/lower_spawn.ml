@@ -103,9 +103,11 @@ let specialized st ctx span (v : verb) args =
   in
   let rec text (_, (e : T.Expr.t)) =
     match e.T.Expr.node with
-    (* An array literal of literals, each element as its own literal is. *)
-    | T.Expr.Array_lit items ->
-        "[" ^ String.concat ", " (List.map entry_text items) ^ "]"
+    (* An array or map literal of literals, each entry as its own literal
+       is: the rows in written order, a map entry's key and value in one
+       row. *)
+    | T.Expr.Array_lit _ -> rows_text "[" ", " "]" e
+    | T.Expr.Map_lit _ -> rows_text "{" "; " "}" e
     | T.Expr.Integer_lit s | T.Expr.Decimal_lit s -> s
     | T.Expr.Text_lit pieces ->
         (* Each fragment quoted, so a `\%` the text holds never reads as a
@@ -113,9 +115,10 @@ let specialized st ctx span (v : verb) args =
            never share a key. *)
         String.concat " "
           (List.map (function T.Expr.Fragment s -> Printf.sprintf "%S" s | T.Expr.Interpolation _ -> "\\%") pieces)
-    | T.Expr.Map_lit pairs ->
-        "{" ^ String.concat "; " (List.map (fun (k, v) -> entry_text k ^ ", " ^ entry_text v) pairs) ^ "}"
     | _ -> Diagnostic.bug ~span "lowering expected a literal here"
+  and rows_text opening between closing e =
+    let row entries = String.concat ", " (List.map entry_text entries) in
+    opening ^ String.concat between (List.map row (Tst.Entries.entry_rows e)) ^ closing
   (* An entry the function takes as a parameter shapes it only by being
      there; one that is a literal itself is written into it. *)
   and entry_text (e : T.Expr.t) =

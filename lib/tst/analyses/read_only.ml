@@ -246,12 +246,10 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
   | T.Expr.Map_read { target; _ } ->
       ignore (expr env w target);
       Taint.empty
-  | T.Expr.Array_lit items ->
-      List.fold_left (fun acc i -> Taint.union acc (under [ Elem ] (expr env w i))) Taint.empty items
-  | T.Expr.Map_lit entries ->
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
       List.fold_left
-        (fun acc (k, v) -> Taint.union acc (under [ Elem ] (Taint.union (expr env w k) (expr env w v))))
-        Taint.empty entries
+        (fun acc (_, entry) -> Taint.union acc (under [ Elem ] (expr env w entry)))
+        Taint.empty (Entries.entries e)
   | T.Expr.Case { case; payload } -> under [ Case case ] (expr env w payload)
   | T.Expr.Field { target; field; _ } -> navigate (expr env w target) [ Field field ]
   | T.Expr.Case_read { target; case; handler } ->

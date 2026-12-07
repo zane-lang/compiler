@@ -1,6 +1,22 @@
-(* Walking the typed syntax tree, for every analysis over it: the parts of
-   each expression and statement. An analysis keeps only its own decisions,
-   such as which parts it walks into and its work at each node. *)
+(* Walking the typed syntax tree: the parts of each expression and statement,
+   each tagged with the context it runs in. An analysis that walks the tree
+   by [parts] keeps only its own decisions, such as which parts it walks
+   into and its work at each node. The analyses that collect facts walk this
+   way (borrows, comptime_locals, exits, expansions, literal_ranges,
+   pool_elements, repeats, spawns, states), and so do the checker's
+   comptime check (`comptime_check.ml`) and lowering's searches of a body:
+   its size when a call expands (`Cgt.Verbs`), and its lambdas and worker
+   pools (`Cgt.Program`).
+
+   The four flow analyses (moves, references, read_only, scopes) keep a full
+   walk of their own, because each fixes for itself the order a call's
+   arguments run in, which locals a construct binds and which parameter
+   type each argument meets; the module exposes none of these. Step 11 of
+   the remediation plan of the December 2026 audit (audit F06) replaces the
+   four walks with one shared walk with per-analysis hooks.
+   `just check-central-modules` fails when any other analysis in
+   `lib/tst/analyses/` names every expression constructor, the mark of a
+   walk of its own (`.github/scripts/central-modules`). *)
 
 module T = Nodes
 
@@ -31,8 +47,7 @@ let parts (e : T.Expr.t) =
   | T.Expr.Call_value { callee; args = a; handler = h } -> (Same callee :: args a) @ handler h
   | T.Expr.Construct_fields { fields = fs; handler = h; _ } -> fields fs @ handler h
   | T.Expr.Init fs -> fields fs
-  | T.Expr.Array_lit es -> same es
-  | T.Expr.Map_lit kvs -> List.concat_map (fun (k, v) -> same [ k; v ]) kvs
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> same (List.map snd (Entries.entries e))
   | T.Expr.Case { payload = v; _ }
   | T.Expr.Field { target = v; _ }
   | T.Expr.Map_read { target = v; _ }

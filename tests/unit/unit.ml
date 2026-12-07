@@ -153,7 +153,30 @@ let entries () =
     | _ -> false);
   check "map of a part the literal lacks" (E.map T.Part.Elements Fun.id m = None);
   check "map_opt fails when an entry fails"
-    (E.map_opt (fun part e -> if part = T.Part.Values && text e = "4" then None else Some e) m = None)
+    (E.map_opt (fun part e -> if part = T.Part.Values && text e = "4" then None else Some e) m = None);
+  let seen = ref [] in
+  let failing_key part e =
+    seen := text e :: !seen;
+    if part = T.Part.Keys && text e = "1" then None else Some e
+  in
+  check "map_opt skips the value of a failed key and still runs the rows after it"
+    (E.map_opt failing_key m = None && List.rev !seen = [ "1"; "3"; "4" ]);
+  check "entry_rows groups a map entry's key and value"
+    (List.map (List.map text) (E.entry_rows m) = [ [ "1"; "2" ]; [ "3"; "4" ] ]);
+  let a = lit (T.Expr.Array_lit [ num "5"; num "6" ]) inner in
+  check "an array literal's entries are its elements"
+    (List.map (fun (part, e) -> (part, text e)) (E.entries a) = [ (T.Part.Elements, "5"); (T.Part.Elements, "6") ]
+    && List.map (List.map text) (E.entry_rows a) = [ [ "5" ]; [ "6" ] ]);
+  check "a value that is no literal has no entries"
+    (E.entries (num "7") = [] && E.fold_map (fun _ e -> ([], e)) (num "7") = None);
+  check "an empty array literal still has elements to map"
+    (E.map T.Part.Elements Fun.id (lit (T.Expr.Array_lit []) inner) <> None);
+  let mixed = c (Ty.Mixed_lit (c Ty.Integer_lit, n2)) in
+  check "entry types and counts by kind"
+    (E.entry_types map_ty = [ (T.Part.Keys, c Ty.Text_lit); (T.Part.Values, inner) ]
+    && E.count inner = Some n2 && E.count mixed = Some n2 && E.count map_ty = None && E.count int = None);
+  check "map_ty keeps a mixed array mixed"
+    (E.map_ty T.Part.Elements (fun _ -> int) mixed = c (Ty.Mixed_lit (int, n2)))
 
 (* [Signature.marking]: a parameter marks the type parameters it is given,
    and its pattern is a wildcard at every other type parameter. *)

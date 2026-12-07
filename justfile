@@ -207,6 +207,11 @@ check-file-sizes:
 	.github/scripts/file-sizes
 
 [group('check')]
+[doc('No pass goes around Tst.Entries, Tst.Intrinsics or Tst.Traverse outside the listed exceptions')]
+check-central-modules:
+	.github/scripts/central-modules
+
+[group('check')]
 [doc('Hand-written OCaml, C and Python nested at most five deep')]
 check-nesting: check-nesting-ocaml check-nesting-c-python
 

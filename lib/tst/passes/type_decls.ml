@@ -105,8 +105,8 @@ let rec concepts_in (t : Ty.t) =
    type inside a storage type is listed. *)
 and param_concepts (t : Ty.t) =
   match Ty.strip_mode t with
-  | Ty.Concept (Ty.Array_lit (e, _) | Ty.Mixed_lit (e, _)) -> param_concepts e
-  | Ty.Concept (Ty.Map_lit (k, v)) -> param_concepts k @ param_concepts v
+  | Ty.Concept (Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _) as t ->
+      List.concat_map (fun (_, e) -> param_concepts e) (Entries.entry_types t)
   (* A binder holds its value as a parameter does. *)
   | Ty.Concept (Ty.Block e) -> param_concepts e
   | Ty.Concept _ -> []
@@ -212,8 +212,9 @@ let rec check_function_types env span (t : Ty.t) =
   | Ty.Named (_, args) | Ty.Intrinsic { args; _ } ->
       List.iter (function Ty.Type t -> inside t | Ty.Number _ -> ()) args
   | Ty.Reference t | Ty.Roaming t -> inside t
-  | Ty.Concept (Ty.Array_lit (t, _) | Ty.Mixed_lit (t, _) | Ty.Block t) -> inside t
-  | Ty.Concept (Ty.Map_lit (k, v)) -> inside k; inside v
+  | Ty.Concept (Ty.Block t) -> inside t
+  | Ty.Concept (Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _) ->
+      List.iter (fun (_, e) -> inside e) (Entries.entry_types t)
   | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Block_arg | Ty.Type_value)
   | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
       ()
