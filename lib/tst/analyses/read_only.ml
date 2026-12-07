@@ -84,16 +84,23 @@ let carries env (t : Ty.t) =
   let rec carries (t : Ty.t) =
     match t with
     | Ty.Reference _ | Ty.Param _ -> true
-    | Ty.Roaming t -> carries t
-    (* An array literal carries a reference when its elements do: `[p, q]`
-       held as `&Port` elements carries both references into the `ArrayRef`
-       it builds. No container consumes a map literal yet, so no map literal
-       carries a reference. *)
-    | Ty.Concept (Ty.Array_lit (t, _)) -> carries t
-    | Ty.Error | Ty.Veiled _ | Ty.Verb _ | Ty.Concept _ -> false
-    | Ty.Intrinsic { args; _ } -> List.exists carries_arg args
+    (* An array or map literal carries a reference when its entries do:
+       `[p, q]` held as `&Port` elements carries both references into the
+       `ArrayRef` it builds. *)
+    | Ty.Roaming _ | Ty.Intrinsic _ | Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _) -> List.exists carries (Ty.children t)
+    (* A mixed literal holds references to its element type
+       (generics.md §8.4). The analysis never asks about one: it takes a
+       literal's taint from its entries, and asks [carries] of a
+       parameter's, a field's or a result's type, which no program writes
+       as a mixed literal. *)
+    | Ty.Concept (Ty.Mixed_lit _) -> true
+    (* A function value captures nothing, and a block, the other concept
+       types and a type that failed to type hold no value. *)
+    | Ty.Error | Ty.Veiled _ | Ty.Verb _
+    | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Block _ | Ty.Block_arg | Ty.Type_value) ->
+        false
     | Ty.Named (tid, args) -> (
-        List.exists carries_arg args
+        List.exists carries (Ty.children t)
         || (not (Hashtbl.mem seen tid))
            &&
            (Hashtbl.replace seen tid ();
@@ -106,7 +113,7 @@ let carries env (t : Ty.t) =
                     List.exists (fun (_, t) -> carries (Ty.subst s t)) fs
                 | Some (Env.Distinct t) -> carries (Ty.subst s t)
                 | _ -> false)))
-  and carries_arg = function Ty.Type t -> carries t | Ty.Number _ -> false in
+  in
   carries t
 
 (* The part of a value's taint that storing it as type [t] keeps: all of it

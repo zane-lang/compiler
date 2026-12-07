@@ -135,10 +135,9 @@ let to_string s =
 let block_params (s : t) =
   List.concat_map
     (fun (p : param) ->
-      let rec blocks = function
-        | Ty.Concept (Ty.Block t) -> List.map (fun (q : Ty.param) -> q.id) (Ty.free_params t)
-        | Ty.Reference t | Ty.Roaming t -> blocks t
-        | _ -> []
-      in
-      blocks p.ty)
+      match Ty.strip_mode p.ty with
+      | Ty.Concept (Ty.Block t) -> List.map (fun (q : Ty.param) -> q.id) (Ty.free_params t)
+      | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _ | Ty.Block_arg | Ty.Type_value)
+      | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
+          [])
     s.params

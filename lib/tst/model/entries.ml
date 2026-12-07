@@ -2,10 +2,12 @@
    literal's elements, or a map literal's keys or values, and the entry types
    of the literal's concept type (types.md §4.2). The module holds the shape
    of each literal kind in two functions: [rows] gives the parts a literal
-   expression has and its entries grouped into written rows, and [concept]
-   gives the entry types of a concept type and rebuilds it. Every other
-   function here is written over those two, so a new literal kind is one row
-   in each.
+   expression has and its entries grouped into written rows, and
+   [Ty.literal] gives the entry types of a concept type and rebuilds it.
+   [Ty.literal] lives in [Ty], below this module, because [Ty.components]
+   lists a literal concept's entry types among the types it holds. Every
+   other function here is written over those two, so a new literal kind is
+   one row in each.
 
    A pass that steps from a literal, or from its concept type, to its
    entries calls this module. Elsewhere, a pass writes a literal's
@@ -53,42 +55,14 @@ let rows (e : T.Expr.t) =
   | _ -> None
 
 (* The shape of an array or map concept type: its entry types, each with
-   its part, in written order, a map's key type before its value type; the
-   number of entries an array literal of the type has, which a map literal
-   type does not fix; and a function that rebuilds the type with each entry
-   type replaced by [f part] of it. *)
-type concept = {
-  types : (T.Part.t * Ty.t) list;
-  count : Ty.number option;
-  rebuild : (T.Part.t -> Ty.t -> Ty.t) -> Ty.t;
-}
+   its part, its count, and a function that rebuilds it. [Ty.literal]
+   holds it, below this module, since [Ty.components] lists a literal
+   concept's entry types too. *)
+type concept = Ty.literal
 
 (* The shape of [t], or [None] when [t] is not an array or map concept
    type. *)
-let concept (t : Ty.t) =
-  match t with
-  | Ty.Concept (Ty.Array_lit (e, n)) ->
-      Some
-        {
-          types = [ (T.Part.Elements, e) ];
-          count = Some n;
-          rebuild = (fun f -> Ty.Concept (Ty.Array_lit (f T.Part.Elements e, n)));
-        }
-  | Ty.Concept (Ty.Mixed_lit (e, n)) ->
-      Some
-        {
-          types = [ (T.Part.Elements, e) ];
-          count = Some n;
-          rebuild = (fun f -> Ty.Concept (Ty.Mixed_lit (f T.Part.Elements e, n)));
-        }
-  | Ty.Concept (Ty.Map_lit (k, v)) ->
-      Some
-        {
-          types = [ (T.Part.Keys, k); (T.Part.Values, v) ];
-          count = None;
-          rebuild = (fun f -> Ty.Concept (Ty.Map_lit (f T.Part.Keys k, f T.Part.Values v)));
-        }
-  | _ -> None
+let concept (t : Ty.t) : concept option = Ty.literal t
 
 (* ---------------------------------------------------------------------- *)
 (* Concept types                                                          *)
@@ -96,11 +70,11 @@ let concept (t : Ty.t) =
 
 (* The entry types of the concept type [t], each with its part, in written
    order; none when [t] is not an array or map concept type. *)
-let entry_types (t : Ty.t) = match concept t with Some c -> c.types | None -> []
+let entry_types (t : Ty.t) = match concept t with Some c -> c.Ty.types | None -> []
 
 (* The number of entries an array literal of type [t] has, when [t] is an
    array concept type. *)
-let count (t : Ty.t) = Option.bind (concept t) (fun c -> c.count)
+let count (t : Ty.t) = Option.bind (concept t) (fun c -> c.Ty.count)
 
 (* The type of the entries [part] reaches in a literal of type [t], when [t]
    is an array or map concept type. *)
@@ -110,7 +84,7 @@ let ty part (t : Ty.t) = List.assoc_opt part (entry_types t)
    [t] itself when it has no such entries. *)
 let map_ty part f (t : Ty.t) =
   match concept t with
-  | Some c -> c.rebuild (fun p x -> if p = part then f x else x)
+  | Some c -> c.Ty.rebuild ~ty:(fun p x -> if p = part then f x else x) ~number:Fun.id
   | None -> t
 
 (* [t] with the entry type at the end of [path] replaced by [leaf]. *)

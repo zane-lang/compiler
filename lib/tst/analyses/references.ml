@@ -104,7 +104,13 @@ let unsettable_handle env (t : Ty.t) =
             | Some { Env.definition = Some (Env.Distinct u); params; _ } -> walk (Ty.instantiate params args u)
             | _ -> None)
         | Ty.Intrinsic { namespace = "primitives"; name = "Array" | "ArrayRef"; args = [ Ty.Type e; _ ] } -> walk e
-        | _ -> None)
+        (* A list's elements are replaced whole, as the header says, a
+           function value holds no handle, and a concept type is never
+           storage (syntax.md §2.8). *)
+        | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> None
+        (* [strip_mode] removed the mode, and a type parameter or a type
+           that failed to type names no handle. *)
+        | Ty.Reference _ | Ty.Roaming _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None)
   in
   walk t
 

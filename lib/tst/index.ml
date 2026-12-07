@@ -138,22 +138,24 @@ let index_name (d : decl) =
 (* Whether a method's subject takes a value of [a]: the same type, with
    the same arguments where the method fixes them. *)
 let rec fits (p : Ty.t) (a : Ty.t) =
-  match (Ty.strip_mode p, Ty.strip_mode a) with
-  | Ty.Param _, _ | Ty.Error, _ | _, Ty.Error -> true
-  | Ty.Named (x, ps), Ty.Named (y, args) -> x = y && args_fit ps args
-  | Ty.Intrinsic { namespace = n1; name = m1; args = ps }, Ty.Intrinsic { namespace = n2; name = m2; args } ->
-      n1 = n2 && m1 = m2 && args_fit ps args
-  | p, a -> p = a
-
-and args_fit ps args =
-  List.length ps = List.length args
-  && List.for_all2
-       (fun p a ->
-         match (p, a) with
-         | Ty.Type p, Ty.Type a -> fits p a
-         | Ty.Number (Ty.Number_param _), Ty.Number _ -> true
-         | p, a -> p = a)
-       ps args
+  let p = Ty.strip_mode p and a = Ty.strip_mode a in
+  let fixed = function
+    | Ty.Param _ | Ty.Error -> false
+    | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Veiled _ -> true
+  in
+  (* A parameter takes any type, and a type that failed to type fits any. *)
+  (not (fixed p)) || a = Ty.Error
+  ||
+  match (p, a) with
+  (* Below a declared or intrinsic type, each argument fits in turn; any
+     other type fits only itself. *)
+  | (Ty.Named _ | Ty.Intrinsic _), _ -> (
+      match Ty.zip p a with
+      | Some (types, numbers) ->
+          List.for_all (fun (p, a) -> fits p a) types
+          && List.for_all (fun (n, m) -> match n with Ty.Number_param _ -> true | Ty.Known _ -> n = m) numbers
+      | None -> false)
+  | (Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error), _ -> p = a
 
 (* Whether [s] is a method whose subject takes a value of [t]. *)
 let subject_fits (s : S.t) t = match s.S.params with { S.ty; _ } :: _ -> fits ty t | [] -> false

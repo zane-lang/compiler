@@ -27,14 +27,8 @@ module Verb_ref = struct
 end
 
 (* One step into a literal, toward the entries a [Coerce_elements]
-   converts: an array literal's elements, or a map literal's keys or
-   values. *)
-module Part = struct
-  type t = Elements | Keys | Values
-
-  let to_string = function Elements -> "elements" | Keys -> "keys" | Values -> "values"
-  let path_to_string path = String.concat "." (List.map to_string path)
-end
+   converts (lib/tst/model/part.ml). *)
+module Part = Part
 
 (* D7: an identifier read as a value. *)
 module Name_ref = struct

@@ -1,5 +1,5 @@
 ; Direct tests of the helpers the stages share: the traversals of the TST and
-; the CGT (traversals.ml), types and their substitution, signatures and what
+; the CGT (traversals.ml), the components of each type (type_children.ml), types and their substitution, signatures and what
 ; each parameter marks, the entries of a literal (Tst.Entries), overload
 ; ranking, lowering's type layouts, the runtime's ABI and what its structs
 ; measure (tests/runtime/abi), what stage 5's evaluator makes of the tree,

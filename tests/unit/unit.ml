@@ -1504,6 +1504,7 @@ let contexts_disposed_after_collection () =
 let () =
   ty ();
   Traversals.run check;
+  Type_children.run check;
   signatures ();
   overloads ();
   Quiet_checks.run ();
