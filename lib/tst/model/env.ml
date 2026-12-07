@@ -549,8 +549,8 @@ let create () =
    names. The fork writes nothing the caller's [per_check] holds, so the
    caller's state is the same afterwards however [f] ends, and a fork inside
    a fork, or two checks forked side by side, each leave their caller as it
-   was. A caller that wants something [f] produced reads it from the fork
-   [f] is given (Program passes on the uses of veiled values).
+   was. A caller that keeps part of the fork's [per_check] reads it from the
+   fork [f] is given (Program passes on the uses of veiled values).
 
    The fork shares the rest of [env], each for its own reason:
    - [origin] and [note] are where [f] runs, not what it produces: an error

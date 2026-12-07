@@ -22,7 +22,7 @@ let int = Ty.Intrinsic { namespace = "primitives"; name = "I64"; args = [] }
    span with no position. *)
 let written = Source.Span.of_loc ({ Lexing.dummy_pos with pos_cnum = 0 }, { Lexing.dummy_pos with pos_cnum = 1 })
 
-(* How much of each per-check field holds something. The pattern names every
+(* The number of entries each per-check field holds. The pattern names every
    field without a wildcard, and warning 9 is an error here, so a field added
    to [Env.per_check] stops this test from compiling until [dirty] fills it
    and this counts it. *)
@@ -41,7 +41,7 @@ let produced (c : Env.per_check) =
 let clean c = List.for_all (fun (_, n) -> n = 0) (produced c)
 let all_dirty c = List.for_all (fun (_, n) -> n > 0) (produced c)
 
-(* Puts something in every per-check field of [env]: an error inside an
+(* Puts an entry in every per-check field of [env]: an error inside an
    instance, which is also relocated to the instance's origin, a forbidden
    use of a veiled value, a deferred block argument, and a resolved name
    and a completion probe. *)

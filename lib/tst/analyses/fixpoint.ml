@@ -83,8 +83,8 @@ let add t id s =
     | None -> ()
   end
 
-(* Runs [f] with [report] off and turns it back to what it was however [f]
-   ends: a walk inside one body repeats itself quietly until its own places
+(* Runs [f] with [report] off and restores the flag's earlier value however
+   [f] ends: a walk inside one body repeats itself quietly until its own places
    stop growing, then reports once ([Spawns], [Read_only]). The flag also
    keeps those quiet rounds out of whatever the walk notes about what it
    reported, so this is the walk's own flag, not a fork of the check

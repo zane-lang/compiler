@@ -17,7 +17,7 @@ request has merged, so every step builds on the code the previous step left.
    C runtime (F22). Loops, scopes and lists become first-class CGT nodes, and
    every back-end pass reads those nodes instead of recognizing tree shapes
    (F23).
-3. **No spec change from Part 5, probe 10.** The report asked whether a
+3. **No spec change from Part 5, probe 10.** The audit's authors asked whether a
    function-typed member should count for the growing-argument rule
    (generics.md §2.4). It need not. A follow-up probe on the `v0.59` release
    built and ran a program with

@@ -170,8 +170,8 @@ carries, and it drains them before it returns a view that has none.
 Pass 5 asks for generic instances through a queue that it closes before it
 checks the generic verbs nothing instantiates, which need none.
 
-Some checks run speculatively: their result decides what the caller does
-next, and nothing else they produce may reach the caller. Pass 4 looks
+Some checks run speculatively: the caller reads only the check's result, and
+no diagnostic, use or deferred block the check produces may reach the caller. Pass 4 looks
 identifiers up ahead of pass 5 to find which parameters to promote to number
 parameters, pass 5 resolves a declaration's type name before the declaration
 resolves it for real, and pass 5 checks an instantiated generic body where it
