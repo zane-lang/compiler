@@ -718,9 +718,10 @@ times, and a chain of distinct declarations never grows however long it is.
 Each such argument comes from one member of the table, so no declaration
 grows along a path more often than the table has members
 (`Types.growth_limit`, at least 32). A walk on which a declaration grows
-more often, or one that expands more than 1,000,000 types, stops with an
-internal error, so a type the rule ever missed is a reported bug rather
-than a hang or a wrong answer. Each walk marks the types it has expanded,
+more often stops with an internal error, so a type the rule ever missed is
+a reported bug rather than a hang or a wrong answer. A walk that expands
+more than 1,000,000 types, which a legal but very wide graph of instances
+can also do, stops with an internal error too, never with an answer. Each walk marks the types it has expanded,
 and `boxed` keeps each answer, so a long chain costs time in proportion to
 its length for each member.
 

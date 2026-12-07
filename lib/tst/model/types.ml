@@ -401,9 +401,10 @@ let budget = 1_000_000
    that would hold ever larger instances of its type, as `N<T>` holding an
    `N<Box<T>>`, the type [Ty.Error] (generics.md §2.4), so a type has
    finitely many instances among its members. A walk never answers [None]
-   for a search it did not finish. A path on which one declaration grows
-   past [growth_limit], or a walk past [budget] types, shows that pass 3
-   missed such a member, and stops with an internal error. *)
+   for a search it did not finish: it stops with an internal error on a
+   path on which one declaration grows past [growth_limit], which shows that
+   pass 3 missed such a member, and after [budget] types, which a checked
+   program's graph of instances, legal but very wide, can also reach. *)
 let find_map t ~follow visit root =
   let seen = Hashtbl.create 16 in
   let left = ref budget in
