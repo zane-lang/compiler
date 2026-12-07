@@ -622,6 +622,10 @@ File "fixtures/typing/reject/bad/concepts.zn", line 113, characters 14-27:
 113 | Shade.weight @concepts$Int {
     |              ^^^^^^^^^^^^^
 Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be the type of an enum map
+File "fixtures/typing/reject/bad/concepts.zn", line 123, characters 8-21:
+123 | tacked @concepts$Int = 1;
+    |        ^^^^^^^^^^^^^
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a constant
 File "fixtures/typing/reject/bad/constants.zn", line 10, characters 1-10:
 10 | narcissus Tureen(narcissus.held);
    | ^^^^^^^^^

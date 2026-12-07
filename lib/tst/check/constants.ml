@@ -59,7 +59,14 @@ and constant_type env (d : decl) =
   | None, Constant { name; type_; _ } ->
       let ctx = package_context env d in
       let ty =
-        if not (Declarations.bare_generic env ctx type_) then Type_decls.resolve env (type_scope ctx) type_
+        (* The written type is checked as storage where it is first
+           resolved, so every reader of the constant, its own value
+           included, sees [Ty.Error] for a rejected type
+           ([Type_decls.check_storage]). [Declarations.symbol] checks the
+           type it is handed again, and finds nothing more to report. *)
+        if not (Declarations.bare_generic env ctx type_) then
+          Type_decls.check_storage env type_.N.Type_expr.span "a constant"
+            (Type_decls.resolve env (type_scope ctx) type_)
         else if Hashtbl.mem env.constant_values d.id then begin
           error env name.N.Name.span
             (Printf.sprintf

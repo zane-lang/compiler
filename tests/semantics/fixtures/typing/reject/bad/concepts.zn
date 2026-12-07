@@ -119,3 +119,10 @@ Unit openUrn(urn Urn, shade Shade) {
 	w Int = shade.weight;
 	return Unit();
 }
+/// So does a constant, read by another constant or by a body.
+tacked @concepts$Int = 1;
+alsoTacked Int = tacked;
+Unit readTacked() {
+	p Int = tacked;
+	return Unit();
+}
