@@ -195,18 +195,24 @@ def counted(name, files, pattern, strings, allowed):
 
 
 def expression_constructors():
-    nodes = Path("lib/tst/model/nodes.ml").read_text()
-    start = nodes.index("module rec Expr : sig")
-    body = code(nodes[start : nodes.index("\nend", start)], strings=False)
-    node = body[body.index("and node =") :]
-    node = node[: re.search(r"\n  and ", node).start()]
-    return set(re.findall(r"^\s*\|\s*([A-Z][A-Za-z_]*)", node, re.M))
+    """The constructors of Expr.node, or an empty set when nodes.ml no longer has the shape read here."""
+    nodes = code(Path("lib/tst/model/nodes.ml").read_text(), strings=False)
+    start = re.search(r"\bmodule\s+rec\s+Expr\s*:\s*sig\b", nodes)
+    if not start:
+        return set()
+    node = re.search(r"\band\s+node\s*=(.*?)(?=^\s*and\s|^\s*end\b)", nodes[start.end() :], re.S | re.M)
+    if not node:
+        return set()
+    return set(re.findall(r"^\s*\|\s*([A-Z][A-Za-z_]*)", node.group(1), re.M))
 
 
 def own_walks():
     constructors = expression_constructors()
     if len(constructors) < 20:
-        print(f"::error::read only {len(constructors)} constructors of Expr.node from lib/tst/model/nodes.ml")
+        print(
+            f"::error::read only {len(constructors)} constructors of Expr.node from lib/tst/model/nodes.ml; "
+            "update expression_constructors in .github/scripts/central-modules to its layout"
+        )
         return True
     failed = False
     for f in tracked("lib/tst/analyses/*.ml"):

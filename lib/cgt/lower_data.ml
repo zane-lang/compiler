@@ -279,9 +279,9 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
   | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
   | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
       let lit = literal_of ctx v in
-      let values = List.map snd (Tst.Entries.entries lit) in
       match (lit.T.Expr.node, array_of (Tty.strip_mode t)) with
-      | T.Expr.Array_lit _, Some (e, n) when List.length values = n ->
+      | T.Expr.Array_lit _, Some (e, n) when List.length (Tst.Entries.entries lit) = n ->
+          let values = List.map snd (Tst.Entries.entries lit) in
           let element i v = (i, stored_ref ~slot:(ref_slot e) (w.moved st ctx span e v)) in
           { Expr.node = Expr.Record (List.mapi element values); ty = ty st span t }
       (* A spawned call's literal, made into its array where it was spawned

@@ -16,7 +16,10 @@ fail() {
 fresh() {
 	rm -rf "$scratch/repo"
 	mkdir -p "$scratch/repo"
-	git -C "$root" ls-files -z -- lib | (cd "$root" && xargs -0 cp --parents -t "$scratch/repo")
+	git -C "$root" ls-files -z -- lib | while IFS= read -r -d '' file; do
+		mkdir -p "$scratch/repo/$(dirname "$file")"
+		cp "$root/$file" "$scratch/repo/$file"
+	done
 	git -C "$scratch/repo" init --quiet
 	git -C "$scratch/repo" add .
 }
@@ -94,7 +97,9 @@ check pass
 
 # A removed exception must leave the list.
 fresh
-sed -i 's/"@primitives\$push"/spelling/' "$scratch/repo/lib/tst/analyses/scopes.ml"
+scopes="$scratch/repo/lib/tst/analyses/scopes.ml"
+sed 's/"@primitives\$push"/spelling/' "$scopes" >"$scopes.new"
+mv "$scopes.new" "$scopes"
 check "lib/tst/analyses/scopes.ml has no matches left"
 
 # An analysis that names every expression constructor keeps a walk of its own.

@@ -140,7 +140,8 @@ let entry_rows (e : T.Expr.t) =
    value; none when [e] is not an array or map literal. An entry whose
    part the type lacks has the type [Error]. *)
 let typed (e : T.Expr.t) =
-  List.map (fun (part, x) -> (part, Option.value ~default:Ty.Error (ty part e.T.Expr.ty), x)) (entries e)
+  let types = entry_types e.T.Expr.ty in
+  List.map (fun (part, x) -> (part, Option.value ~default:Ty.Error (List.assoc_opt part types), x)) (entries e)
 
 (* The literal [e] rebuilt from [f part entry] for each entry, in written
    order, a map entry's key before its value, together with the lists [f]
@@ -164,11 +165,14 @@ let map_opt (f : T.Part.t -> T.Expr.t -> T.Expr.t option) (e : T.Expr.t) =
     | [] -> Some []
     | (part, x) :: rest -> Option.bind (f part x) (fun y -> Option.map (fun ys -> y :: ys) (row rest))
   in
-  let all xs =
-    List.fold_right (fun x acc -> Option.bind acc (fun acc -> Option.map (fun x -> x :: acc) x)) xs (Some [])
+  (* Every row has run by now; this only gathers their results. *)
+  let rec all acc = function
+    | [] -> Some (List.rev acc)
+    | Some x :: rest -> all (x :: acc) rest
+    | None :: _ -> None
   in
   match rows e with
-  | Some (_, rows, rebuild) -> Option.map rebuild (all (List.map row rows))
+  | Some (_, rows, rebuild) -> Option.map rebuild (all [] (List.map row rows))
   | None -> None
 
 (* The literal [e] with each entry [part] reaches replaced by [f] of it, or
