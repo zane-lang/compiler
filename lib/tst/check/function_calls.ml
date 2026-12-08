@@ -55,16 +55,8 @@ let call_value env ~flow ?(as_method = false) ctx span (fn : T.Expr.t) actuals h
           is_mut = v.Ty.is_mut;
         }
       in
-      if any_failed actuals then (skip_handler env ctx handle; invalid span)
-      else
-        match
-          report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
-            ~what
-            ~args:(describe_args actuals) (resolve env [ s ] (positional actuals)) [ s ]
-        with
-        | None ->
-            skip_handler env ctx handle;
-            invalid span
+      match Call_sites.(resolve env ctx (site Value ~callee:what ~span ~handle actuals) [ [ s ] ]) with
+        | None -> invalid span
         | Some o ->
             let handler = owe_handler env ~flow ctx ~what ~span ~abort:v.Ty.abort ~ok:v.Ty.ret handle in
             let args = List.filter_map Fun.id o.converted in
@@ -76,41 +68,14 @@ let call_value env ~flow ?(as_method = false) ctx span (fn : T.Expr.t) actuals h
 
 (* A call to the intrinsic operation [name], resolved among its [cands]. *)
 let intrinsic_call env ~flow ctx ?at span name cands actuals handle =
-  if any_failed actuals then (
-    skip_handler env ctx handle;
-    invalid span)
-  else
-    match
-      report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
-        ~what:(quote name)
-        ~args:(describe_args actuals) (resolve env cands (positional actuals)) cands
-    with
-    | None ->
-        skip_handler env ctx handle;
-        invalid span
-    | Some o ->
-        finish_call env ~flow ctx ?at ~span ~what:(quote name) o handle (fun callee args handler ->
-            T.Expr.Call { callee; args; handler })
+  Call_sites.(call env ~flow ctx ?at (site Function ~callee:(quote name) ~span ~handle actuals) [ cands ])
+    (fun callee args handler -> T.Expr.Call { callee; args; handler })
 
 let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
   let call_decls ~at ~name cands =
     let cands = List.filter_map (fun (d : decl) -> Verbs.signature env.verbs d.id) cands in
-    if any_failed actuals then begin
-      skip_handler env ctx handle;
-      invalid span
-    end
-    else
-      match
-        report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
-          ~what:(quote name)
-          ~args:(describe_args actuals) (resolve env cands (positional actuals)) cands
-      with
-      | None ->
-          skip_handler env ctx handle;
-          invalid span
-      | Some o ->
-          finish_call env ~flow ctx ~at ~span ~what:(quote name) o handle (fun callee args handler ->
-              T.Expr.Call { callee; args; handler })
+    Call_sites.(call env ~flow ctx ~at (site Function ~callee:(quote name) ~span ~handle actuals) [ cands ])
+      (fun callee args handler -> T.Expr.Call { callee; args; handler })
   in
   let value_call (fn : T.Expr.t) = call_value env ~flow ctx span fn actuals handle in
   match callee.N.Expr.node with
@@ -181,15 +146,9 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
    value's result rather than to a value. *)
 let worker_call env ~flow ctx span name cands actuals handle =
   let written (s : S.t) = { s with S.params = List.filteri (fun i _ -> i < List.length s.S.params - 1) s.S.params } in
-  let views = List.map written cands in
-  match
-    report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
-      ~what:(quote name)
-      ~args:(describe_args actuals) (resolve env views (positional actuals)) views
-  with
-  | None ->
-      skip_handler env ctx handle;
-      invalid span
+  let site = Call_sites.site Call_sites.Function ~callee:(quote name) ~span ~handle actuals in
+  match Call_sites.resolve env ctx site [ List.map written cands ] with
+  | None -> invalid span
   | Some o ->
       write_subject env ctx (List.hd actuals);
       let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) cands in
@@ -199,5 +158,4 @@ let worker_call env ~flow ctx span name cands actuals handle =
       in
       let test = worker_test env span result in
       let o = { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value test) ] } in
-      finish_call env ~flow ctx ~span ~what:(quote name) o handle (fun callee args handler ->
-          T.Expr.Call { callee; args; handler })
+      Call_sites.finish env ~flow ctx site o (fun callee args handler -> T.Expr.Call { callee; args; handler })

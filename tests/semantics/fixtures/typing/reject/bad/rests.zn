@@ -83,3 +83,20 @@ Unit throughValue() {
 	});
 	return Unit();
 }
+
+/// A type argument takes a parameter of its own, so `port` is the third
+/// argument a call passes, and the call compares that argument.
+Unit wireAt(this Plug, T Type, port &Port) mut {
+	this.port = port;
+	return Unit();
+}
+
+Unit restAt() {
+	far Port(Int(6));
+	plug Plug(far);
+	nest({
+		near Port(Int(7));
+		plug!wireAt(Int, near);
+	});
+	return Unit();
+}

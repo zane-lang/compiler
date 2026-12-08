@@ -402,13 +402,13 @@ let finish_blocks env (o : outcome) =
   let binder (p : S.param) =
     match Ty.strip_mode (Ty.subst o.subst p.ty) with Ty.Concept (Ty.Block t) -> t | _ -> Ty.Error
   in
+  (* [converted] holds one entry for each of the signature's parameters
+     ([try_candidate]). *)
   let converted =
-    if List.length o.converted <> List.length o.sig_.params then o.converted
-    else
-      List.map2
-        (fun (p : S.param) a ->
-          match a with Some (T.Arg.Block b) -> Some (T.Arg.Block (typed_block env b (binder p))) | a -> a)
-        o.sig_.params o.converted
+    List.map2
+      (fun (p : S.param) a ->
+        match a with Some (T.Arg.Block b) -> Some (T.Arg.Block (typed_block env b (binder p))) | a -> a)
+      o.sig_.params o.converted
   in
   { o with converted }
 

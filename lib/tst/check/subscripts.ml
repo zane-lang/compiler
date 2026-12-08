@@ -83,18 +83,11 @@ let subscript env ctx span target args =
   (* A subscript of a veiled value, or with a veiled argument, resolves in
      each instance (generics.md §3.8); here it resolves only to a candidate
      generic over the parameter. *)
-  if any_failed actuals || (cands = [] && any_veiled actuals) then invalid span
-  else
-    if cands = [] then begin
-      error env span (Printf.sprintf "%s declares no subscript" (quote (Ty.to_string target.T.Expr.ty)));
-      invalid span
-    end
-    else
-      match
-        report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
-          ~what:"subscript" ~args:(describe_args actuals)
-          (resolve env cands (positional actuals)) cands
-      with
+  let missing () =
+    if not (any_veiled actuals) then
+      error env span (Printf.sprintf "%s declares no subscript" (quote (Ty.to_string target.T.Expr.ty)))
+  in
+  match Call_sites.(resolve env ctx ~missing (site Subscript ~callee:"" ~span ~handle:None actuals) [ cands ]) with
       | None -> invalid span
       | Some o ->
           let ty =

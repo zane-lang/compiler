@@ -1430,6 +1430,10 @@ File "fixtures/typing/reject/bad/rests.zn", line 82, characters 20-24:
 82 |         own!attach(near);
    |                    ^^^^
 Error: this stores a reference to `near`, whose block ends before `own`'s does (a call through a function value is taken to keep every argument in its subject)
+File "fixtures/typing/reject/bad/rests.zn", line 99, characters 26-30:
+99 |         plug!wireAt(Int, near);
+   |                          ^^^^
+Error: this stores a reference to `near`, whose block ends before `plug`'s does (`wireAt` keeps `port` in `this`)
 File "fixtures/typing/reject/bad/scopes.zn", line 22, characters 13-23:
 22 |         r = inner.leaf;
    |             ^^^^^^^^^^

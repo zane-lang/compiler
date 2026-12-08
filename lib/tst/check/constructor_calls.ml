@@ -50,8 +50,6 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
   match args.N.Constructor_args.node with
   | N.Constructor_args.Positional [ a ] -> (
       let actual = actual_of env ctx a in
-      if any_failed [ actual ] then invalid span
-      else
         let s =
           {
             S.owner = S.Intrinsic "<case>";
@@ -65,11 +63,7 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
             is_mut = false;
           }
         in
-        match
-          report_resolution env ~veiled:(any_veiled [ actual ]) ~slots_for:(positional [ actual ])
-            ~span ~what:(quote s.S.name) ~args:(describe_args [ actual ])
-            (resolve env [ s ] (positional [ actual ])) [ s ]
-        with
+        match Call_sites.(resolve env ctx (site Case ~callee:(quote s.S.name) ~span ~handle:None [ actual ]) [ [ s ] ]) with
         | None -> invalid span
         | Some o -> (
             match o.converted with
@@ -103,21 +97,17 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
    resolves and tests a bare literal against its own candidates only. [form]
    names the set in an error, and [slots_for] places the call's arguments in a
    candidate's parameters. *)
-let resolve_form env ?at span what ~form ~args cands actuals slots_for =
-  if any_failed actuals then None
-  else if cands = [] then begin
-    error env span (Printf.sprintf "%s has no %s constructor" what form);
-    None
-  end
-  else
-    match
-      report_resolution env ~veiled:(any_veiled actuals) ~slots_for
-        ~span ~what ~args (resolve env cands slots_for) cands
-    with
-    | None -> None
-    | Some o ->
-        Option.iter (fun at -> record_callee env at o.sig_) at;
-        Some o
+let resolve_form env ctx ?at span what ~form ?args cands actuals slots_for =
+  let missing () =
+    error env span
+      (Printf.sprintf "%s has no %s constructor" what
+         (match form with Call_sites.Fields -> "field" | _ -> "positional"))
+  in
+  match Call_sites.(resolve env ctx ~missing (site form ~slots_for ?args ~callee:what ~span ~handle:None actuals) [ cands ]) with
+  | None -> None
+  | Some o ->
+      Option.iter (fun at -> record_callee env at o.sig_) at;
+      Some o
 
 (* `Type{ a = x; b = y; }` against the field constructors: each entry fills
    the slot of the same name and is a coercion site; an entry left out must
@@ -150,7 +140,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
     "{" ^ String.concat "; " (List.map (fun (n, _, a) -> n ^ " = " ^ Ty.to_string a.aty) entries) ^ "}"
   in
   match
-    resolve_form env ?at span what ~form:"field" ~args field_cands
+    resolve_form env ctx ?at span what ~form:Call_sites.Fields ~args field_cands
       (List.map (fun (_, _, a) -> a) entries)
       slots_for
   with
@@ -222,8 +212,8 @@ let positional_constructor_call env ctx ?at span what cands ps =
   in
   let positional_cands = List.filter is_positional_constructor cands in
   match
-    resolve_form env ?at span what ~form:"positional" ~args:(describe_args actuals)
-      (List.map written positional_cands) actuals (positional actuals)
+    resolve_form env ctx ?at span what ~form:Call_sites.Constructor (List.map written positional_cands) actuals
+      (positional actuals)
   with
   | None -> invalid span
   | Some o ->
