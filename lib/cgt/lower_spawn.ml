@@ -218,7 +218,7 @@ let spawn_call w st ctx span v fn ~writes passed handler =
     match (v.params, passed) with
     | this :: _, T.Arg.Value subject :: _
       when by_address st v this && this.T.Local.name = "this"
-           && (not (reference st this.T.Local.ty))
+           && (not (owned st this.T.Local.ty))
            && (through_owner st subject || not writes) ->
         Some (this.T.Local.ty, through_owner st subject && snapshots st subject)
     | _ -> None
@@ -255,7 +255,7 @@ let spawn_call w st ctx span v fn ~writes passed handler =
       | Some (t, _), _, _ when owns st span t -> Some { (sized t) with Expr.field = copied + 1; copy = Some copied }
       | None, this :: _, T.Arg.Value _ :: _
         when by_address st v this && this.T.Local.name = "this"
-             && (not (reference st this.T.Local.ty))
+             && (not (owned st this.T.Local.ty))
              && owns st span this.T.Local.ty ->
           Some { (sized this.T.Local.ty) with Expr.field = 1 + shift }
       | _ -> None

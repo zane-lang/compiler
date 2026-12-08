@@ -39,3 +39,18 @@ let with_zig_cc f =
          else "#!/bin/sh\nexec \"${ZIG:-zig}\" cc \"$@\"\n"));
   Unix.chmod zig 0o755;
   Fun.protect ~finally:(fun () -> Sys.remove zig) (fun () -> f zig)
+
+(* A table of declared types, as pass 3 would leave it ([Tst.Types]), for
+   the tests that lay out or walk types without checking a program: each
+   entry is a type of package `app`, its parameters, its definition, and
+   whether it is a reference type ([None] for a distinct type). *)
+let types_table (entries : (string * Tst.Ty.param list * Tst.Types.definition * bool option) list) =
+  let infos = Hashtbl.create 8 in
+  List.iter
+    (fun (name, params, definition, reference) ->
+      let tid = { Tst.Ty.package = "app"; name } in
+      Hashtbl.replace infos tid { Tst.Types.tid; decl = (); params; definition = Some definition; reference })
+    entries;
+  let t = Tst.Types.create infos in
+  Tst.Types.freeze t;
+  t

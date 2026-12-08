@@ -86,13 +86,13 @@ let describe env (d : decl) : (kind * string) option =
   let name = decl_name d in
   match d.kind with
   | Type_decl { alias = true; _ } -> (
-      match Types.alias_info env.types d.id with
+      match Type_table.alias_info env.types d.id with
       | Some a ->
           let target = match a.target with Some t -> Ty.to_string t | None -> "?" in
           Some (Alias, Printf.sprintf "alias %s%s = %s" name (params_to_string a.alias_params) target)
       | None -> (
           (* An alias of a mould is registered as a type. *)
-          match Types.type_info env.types d.id with
+          match Type_table.type_info env.types d.id with
           | Some _ -> None
           | None -> Some (Alias, "alias " ^ name)))
   | Type_decl _ -> None
@@ -168,7 +168,7 @@ let build env (uses : Uses.t) : t =
       let add kind detail =
         Hashtbl.replace decls id { name = index_name d; kind; package = d.package; path = d.file.path; span = d.span; detail }
       in
-      match Types.type_info env.types id with
+      match Type_table.type_info env.types id with
       | Some info ->
           let kind, detail = type_entry info in
           add kind detail;

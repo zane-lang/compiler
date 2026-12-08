@@ -5,6 +5,15 @@
 module Assembly = Assembly
 
 module Ty = Ty
+
+(** A foreign handle's declaration (ffi.md §4.1). *)
+module Handle = Handle
+
+(** The declared types of a build: the table pass 3 fills, the members a
+    value of a type holds, and the classification of each type, which the
+    checker and lowering both read ([Nodes.Program.types]). *)
+module Types = Types
+
 module Signature = Signature
 module Nodes = Nodes
 

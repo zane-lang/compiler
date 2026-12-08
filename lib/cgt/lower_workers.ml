@@ -48,7 +48,7 @@ let kept st span t (value : Expr.t) use =
    (§6.6), so its step works on a copy it publishes whole and a read never
    waits for it. The pool alone owns a reference-typed element, which no
    read reaches, so its step writes the element in place, with no copy. *)
-let readable st t = not (reference st (Tty.strip_mode t))
+let readable st t = not (Types.is_reference st.types (Tty.strip_mode t))
 
 (* A thunk the runtime calls with the address of a frame it fills: a
    function of the program's, named `zane.<kind>.N`, whose body [body] is
@@ -112,7 +112,7 @@ let verb_result span (t : Tty.t) =
   | _ -> Diagnostic.bug ~span "lowering expected a function value here"
 
 let parts span t =
-  match pool_args (Tty.strip_mode t) with
+  match Types.pool_args (Tty.strip_mode t) with
   | Some parts -> parts
   | None -> Diagnostic.bug ~span "lowering expected a worker pool here"
 

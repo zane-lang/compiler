@@ -134,7 +134,7 @@ let on_capability env v =
    are. A type made both by methods on a foreign capability and by other
    foreign verbs would be both, and is rejected. *)
 let kinds env (tables : verbs) verbs =
-  Types.fold_type_infos
+  Type_table.fold_type_infos
     (fun _ (info : type_info) () ->
       match info.definition with
       | Some (Handle h) when is_capability h -> Hashtbl.replace tables.handle_kinds info.tid Nodes.Decl.Capability
@@ -253,12 +253,10 @@ let scalar_name = function
 let rec value_struct env ?(path = []) ?(budget = ref 100_000) ?(checked = Hashtbl.create 16) (t : Ty.t) =
   match t with
   | Ty.Named _ when Hashtbl.mem checked t -> Hashtbl.find checked t
-  | Ty.Named (tid, args) when (not (List.mem t path)) && !budget > 0 -> (
+  | Ty.Named (tid, _) when (not (List.mem t path)) && !budget > 0 -> (
       decr budget;
-      match Type_decls.type_info_of_id env tid with
-      | Some ({ definition = Some (Struct fields); reference = Some false; _ } as info) ->
-          let s = Ty.bindings info.params args in
-          let fields = List.map (fun (n, f) -> (n, Ty.subst s f)) fields in
+      match (Type_decls.type_info_of_id env tid, Types.definition (Type_decls.types env) t) with
+      | Some { reference = Some false; _ }, Some (Struct fields) ->
           let path = t :: path in
           let found =
             if List.for_all (fun (_, f) -> field_compatible env ~path ~budget ~checked f) fields then Some (tid, fields)
@@ -708,7 +706,7 @@ let run env (tables : verbs) =
   check_constructors env;
   let verbs = foreign_verbs env in
   kinds env tables verbs;
-  Types.fold_type_infos
+  Type_table.fold_type_infos
     (fun _ (info : type_info) () -> match info.definition with Some (Handle h) -> check_handle env info h | _ -> ())
     env.types ();
   List.iter

@@ -22,28 +22,8 @@ let result env span (t : Ty.t) =
 (* Whether a value of [t] reaches a capability: is one, or holds an `&` to
    one through the fields or elements it owns at any depth. *)
 let reaches_capability env (t : Ty.t) =
-  let seen = Hashtbl.create 8 in
-  let rec walk (t : Ty.t) =
-    Type_decls.is_capability env t
-    ||
-    match t with
-    | Ty.Reference _ | Ty.Roaming _ | Ty.Intrinsic _ -> List.exists walk (Ty.children t)
-    | Ty.Named (tid, args) when not (Hashtbl.mem seen t) -> (
-        Hashtbl.add seen t ();
-        match Type_decls.type_info_of_id env tid with
-        | Some ({ definition = Some (Struct fs | Variant fs); _ } as info) ->
-            List.exists (fun (_, ft) -> walk (Ty.instantiate info.params args ft)) fs
-        | Some ({ definition = Some (Distinct u); _ } as info) ->
-            walk (Ty.instantiate info.params args u)
-        | _ -> false)
-    (* An instance already examined. *)
-    | Ty.Named _ -> false
-    (* A function value captures nothing, and a concept type is never
-       storage (syntax.md §2.8), so neither holds a capability. *)
-    | Ty.Verb _ | Ty.Concept _ -> false
-    | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
-  in
-  walk t
+  (* A function value has no members: it captures nothing. *)
+  Types.exists (Type_decls.types env) ~follow:Types.stored (Type_decls.is_capability env) t
 
 (* The values a call in an expression is given: its arguments, an
    operator's operands, a subscript's target and indices, and the value an

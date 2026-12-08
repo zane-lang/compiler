@@ -9,7 +9,7 @@ module N = Sst.Nodes
 module T = Nodes
 open Context
 
-type env = (Names.t, Types.t, Verbs.t, instances) Env.t
+type env = (Names.t, Type_table.t, Verbs.t, instances) Env.t
 
 let expr_ref : (env -> ?flow:bool -> ctx -> N.Expr.t -> T.Expr.t) ref =
   ref (fun _ ?flow:_ _ _ -> failwith "Walk.expr called before Check installed it")

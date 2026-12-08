@@ -46,14 +46,8 @@ type walk = {
 (* The declared type of a struct field or a variant case, with the type's
    arguments substituted. *)
 let member_type env (t : Ty.t) name =
-  match Ty.strip_mode t with
-  | Ty.Named (tid, args) -> (
-      match Env.Types.type_info_of_id env.Env.types tid with
-      | Some { Env.definition = Some (Env.Struct ms | Env.Variant ms); params; _ } -> (
-          match List.assoc_opt name ms with
-          | Some mt -> Some (Ty.instantiate params args mt)
-          | None -> None)
-      | _ -> None)
+  match Types.definition (Type_decls.types env) (Ty.strip_mode t) with
+  | Some (Types.Struct ms | Types.Variant ms) -> List.assoc_opt name ms
   | _ -> None
 
 (* A call's parameter types, at the generic arguments the callee was
@@ -80,39 +74,29 @@ let entry_type env (r : T.Verb_ref.t) (f : T.Field_value.t) =
    wraps. A list's element and a variant's payload are replaced whole, and a
    reference holds no owner.
 
-   Each type is examined once, so a type that holds itself through those
-   edges ends the walk. Only a type whose arguments grow at each step, as
-   `N<T>` holding an `N<Box<T>>`, never repeats; no value of such a type can
-   be made, since each value must hold a deeper one, and the walk gives up on
-   it after [budget] types. *)
+   The walk is [Types.find_map]'s, over the members a value holds in place:
+   a struct's fields, the type a distinct type wraps, an array's elements,
+   and the type a `^` owner holds. *)
 let unsettable_handle env (t : Ty.t) =
-  let seen = Hashtbl.create 16 in
-  let budget = ref 100_000 in
-  let rec walk (t : Ty.t) =
-    match t with
-    | Ty.Reference _ -> None
-    | _ when Hashtbl.mem seen t || !budget = 0 -> None
-    | _ -> (
-        Hashtbl.add seen t ();
-        decr budget;
-        match Ty.strip_mode t with
-        | Ty.Named (tid, args) -> (
-            match Env.Types.type_info_of_id env.Env.types tid with
-            | Some { Env.definition = Some (Env.Handle { Nodes.Handle.set = None; _ }); _ } -> Some tid.Ty.name
-            | Some { Env.definition = Some (Env.Struct ms); params; _ } ->
-                List.find_map (fun (_, mt) -> walk (Ty.instantiate params args mt)) ms
-            | Some { Env.definition = Some (Env.Distinct u); params; _ } -> walk (Ty.instantiate params args u)
-            | _ -> None)
-        | Ty.Intrinsic { namespace = "primitives"; name = "Array" | "ArrayRef"; args = [ Ty.Type e; _ ] } -> walk e
-        (* A list's elements are replaced whole, as the module header states, a
-           function value holds no handle, and a concept type is never
-           storage (syntax.md §2.8). *)
-        | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> None
-        (* [strip_mode] removed the mode, and a type parameter or a type
-           that failed to type names no handle. *)
-        | Ty.Reference _ | Ty.Roaming _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None)
+  let follow _ (m : Types.member) =
+    match m.held with
+    | Types.Field _ | Types.Wrapped | Types.Owned | Types.Element (Types.Array | Types.Array_ref) -> true
+    (* A list's element and a variant's payload are replaced whole, a
+       reference holds no owner, and a worker pool and a concept type are no
+       storage the overwrite reaches. *)
+    | Types.Case _ | Types.Element (Types.List | Types.List_ref) | Types.Referent | Types.Pool_element
+    | Types.Pool_state | Types.Pool_events | Types.Argument | Types.Type_argument | Types.Entry | Types.Block_value ->
+        false
   in
-  walk t
+  Types.find_map (Type_decls.types env) ~follow
+    (fun ~path:_ (t : Ty.t) ->
+      match t with
+      | Ty.Named (tid, _) -> (
+          match Types.declared (Type_decls.types env) tid with
+          | Some { definition = Some (Types.Handle { Handle.set = None; _ }); _ } -> Some tid.Ty.name
+          | _ -> None)
+      | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None)
+    t
 
 (* ffi.md §4.3: overwriting a settled place writes the replacement where
    the old value is, so a foreign handle that the old value holds is replaced

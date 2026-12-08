@@ -268,7 +268,7 @@ let written_out st ctx v = expands v || inlines st ctx v || walks st ctx v
 let rec by_address st (v : verb) (p : T.Local.t) =
   (v.signature.S.is_mut && p.T.Local.name = "this")
   || (owned st p.T.Local.ty && not (Tty.is_roaming p.T.Local.ty))
-  || (Hashtbl.mem st.foreign_verbs v.key && Option.is_some (array_of (Tty.strip_mode p.T.Local.ty)))
+  || (Hashtbl.mem st.foreign_verbs v.key && Option.is_some (Types.array_of (Tty.strip_mode p.T.Local.ty)))
   || viewed st v p
 
 (* Experimental: a borrowed parameter of a pooled variant is the address of
@@ -281,12 +281,12 @@ let rec by_address st (v : verb) (p : T.Local.t) =
    new root into. *)
 and viewed st (v : verb) (p : T.Local.t) =
   let t = p.T.Local.ty in
-  if (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && cycle_struct st t then
+  if (not (Tty.is_ref t)) && (not (Tty.is_roaming t)) && Types.cycle_struct st.types t then
     refuse p.T.Local.span "pooled variants: a borrowed parameter of a pooled variant's payload";
   (not (v.signature.S.is_mut && p.T.Local.name = "this"))
   && (not (Tty.is_ref t))
   && (not (Tty.is_roaming t))
-  && pooled st t
+  && Types.pooled st.types t
   && not (stored v p)
 
 (* Whether [v]'s body returns [p] itself as a field of a value it makes. *)

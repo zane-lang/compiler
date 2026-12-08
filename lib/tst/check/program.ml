@@ -154,7 +154,7 @@ let declaration env (d : decl) : T.Decl.t option =
   let node : T.Decl.node option =
     match d.kind with
     | Type_decl { name; _ } -> (
-        match Types.type_info env.types d.id with
+        match Type_table.type_info env.types d.id with
         | Some info ->
             Some
               (T.Decl.Type
@@ -165,7 +165,7 @@ let declaration env (d : decl) : T.Decl.t option =
                    definition = type_definition env info;
                  })
         | None -> (
-            match Types.alias_info env.types d.id with
+            match Type_table.alias_info env.types d.id with
             | Some a ->
                 Some (T.Decl.Alias { name = name.N.Name.text; params = a.alias_params; target = Type_decls.alias_target env a })
             | None -> None))
@@ -351,4 +351,5 @@ let run env (instances : instances) : T.Program.t =
     exports = Exports.of_build env;
     export_lines = Exports.lines env;
     comptime = [];
+    types = Type_table.table env.types;
   }

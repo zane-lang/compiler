@@ -22,15 +22,15 @@ let rec c_shape ?(seen = []) st span (t : Tty.t) : Callback.shape option =
   let t = Tty.strip_mode t in
   match t with
   | Tty.Intrinsic { namespace = "primitives"; name = "Bool"; args = [] } -> Some Callback.Truth
-  | _ when scalar t -> Some (Callback.Scalar (ty st span t))
+  | _ when Types.scalar t -> Some (Callback.Scalar (ty st span t))
   | Tty.Named _ when List.mem t seen -> None
   | Tty.Named _ -> (
       let c_shape = c_shape ~seen:(t :: seen) in
-      match definition st t with
-      | Some (T.Decl.Struct ms, false) ->
+      match Types.definition st.types t with
+      | Some (Types.Struct ms) when not (Types.is_reference st.types t) ->
           let field (_, m) =
-            match (array_of m, c_shape st span m) with
-            | Some (e, n), _ when scalar e -> Some (Callback.Scalar (ty st span e), Some n)
+            match (Types.array_of m, c_shape st span m) with
+            | Some (e, n), _ when Types.scalar e -> Some (Callback.Scalar (ty st span e), Some n)
             | None, Some ((Callback.Scalar _ | Callback.Record _) as s) -> Some (s, None)
             | _ -> None
           in
@@ -44,19 +44,19 @@ let rec c_shape ?(seen = []) st span (t : Tty.t) : Callback.shape option =
    its view, an array as a pointer to its elements, and a data handle as its
    C object's pointer, which the lambda takes over for a roaming owner. *)
 let c_param st span (t : Tty.t) : Callback.shape option =
-  let handle t = match definition st t with Some (T.Decl.Handle _, _) -> true | _ -> false in
+  let handle t = match Types.definition st.types t with Some (Types.Handle _) -> true | _ -> false in
   match t with
   | Tty.Roaming inner when handle inner -> Some (Callback.Object { owned = true })
   | Tty.Roaming _ | Tty.Reference _ -> None
   | _ -> (
       match c_shape st span t with
       | Some s -> Some s
-      | None when (is_text t || is_list t) && not (is_list_ref t) ->
-          let stride = match element t with Some e -> stride st span e | None -> 1 in
-          Some (Callback.View { layout = layout st span t; text = is_text t; stride })
+      | None when (Types.is_text t || Types.is_list t) && not (Types.is_list_ref t) ->
+          let stride = match Types.element t with Some e -> stride st span e | None -> 1 in
+          Some (Callback.View { layout = layout st span t; text = Types.is_text t; stride })
       | None -> (
-          match array_of t with
-          | Some (e, n) when scalar e && not (is_array_ref t) -> Some (Callback.Elements (Callback.Scalar (ty st span e), n))
+          match Types.array_of t with
+          | Some (e, n) when Types.scalar e && not (Types.is_array_ref t) -> Some (Callback.Elements (Callback.Scalar (ty st span e), n))
           | _ -> if handle t then Some (Callback.Object { owned = false }) else None))
 
 (* The C signature of the function type [fv], when C can call a value of
@@ -80,30 +80,10 @@ let c_signature st span (fv : Tty.verb) =
    type of one, as Tst.Foreign_decls.c_held decides. *)
 let rec c_held st (t : Tty.t) =
   let t = Tty.strip_mode t in
-  match (t, definition st t) with
-  | Tty.Named _, Some (T.Decl.Distinct u, _) -> c_held st u
-  | Tty.Named _, Some ((T.Decl.Struct _ | T.Decl.Variant _), _) -> reference st t
+  match (t, Types.definition st.types t) with
+  | Tty.Named _, Some (Types.Distinct u) -> c_held st u
+  | Tty.Named _, Some (Types.Struct _ | Types.Variant _) -> Types.is_reference st.types t
   | _ -> false
-
-(* Whether a value of the layout [l] owns a foreign handle (docs/design/
-   ffi.md F12), inline or in a block it owns, however deep. *)
-let owns_handle st l =
-  let seen = Hashtbl.create 8 in
-  let rec go l =
-    (not (Hashtbl.mem seen l))
-    && begin
-         Hashtbl.replace seen l ();
-         List.exists
-           (fun (p : Layout.position) ->
-             match p.Layout.kind with
-             | Layout.Foreign _ -> true
-             | Layout.List { elements; _ } | Layout.Array { elements; _ } -> go elements
-             | Layout.Box { payload; _ } -> go payload
-             | Layout.Text -> false)
-           (Option.value ~default:[] (Hashtbl.find_opt st.layouts l))
-       end
-  in
-  go l
 
 (* The C signature of an exported lambda of the function type [fv]
    (packages.md §8.2, §8.5): what [c_signature] accepts, and C-held objects
@@ -121,7 +101,7 @@ let export_signature st span (fv : Tty.verb) =
         match st.c_held_shared with None -> true | Some ts -> List.exists (Tty.same t) ts
       in
       let layout = layout st span t in
-      Callback.Held { role; ty = ty st span t; layout; shared; serialized = shared && owns_handle st layout }
+      Callback.Held { role; ty = ty st span t; layout; shared; serialized = shared && Layout.holds_handle (Hashtbl.find_opt st.layouts) layout }
     in
     let param (t : Tty.t) =
       match t with
@@ -139,7 +119,7 @@ let export_signature st span (fv : Tty.verb) =
       | r -> (
           match Tty.strip_mode r with
           | Tty.Intrinsic { namespace = "primitives"; name = "Unit"; args = [] } -> Some Callback.Nothing
-          | r when is_list r && fv.Tty.is_mut && Option.is_some fv.Tty.this_ ->
+          | r when Types.is_list r && fv.Tty.is_mut && Option.is_some fv.Tty.this_ ->
               Some (Callback.Lent { layout = layout st span r })
           | r -> c_shape st span r)
     in
@@ -154,15 +134,15 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
   match t with
   | Tty.Intrinsic { namespace = "primitives"; name = "Bool"; args = [] } -> Foreign.Bool
   | Tty.Intrinsic { namespace = "primitives"; name = "Unit"; args = [] } -> Foreign.Unit
-  | _ when scalar t -> Foreign.Scalar (ty st span t)
-  | _ when is_text t || is_list t -> Foreign.View
-  | _ when Option.is_some (array_of t) -> Foreign.Address
+  | _ when Types.scalar t -> Foreign.Scalar (ty st span t)
+  | _ when Types.is_text t || Types.is_list t -> Foreign.View
+  | _ when Option.is_some (Types.array_of t) -> Foreign.Address
   (* A function value hands C its lambda's C entry (F11), which only a
      lambda of a type that [c_signature] accepts has. *)
   | Tty.Verb fv when Option.is_some (c_signature st span fv) -> Foreign.Function
   | Tty.Verb _ -> Diagnostic.bug ~span ("lowering: C cannot call `" ^ Tty.to_string t ^ "`, which semantics let cross")
   | Tty.Named _ -> (
-      match definition st t with Some (T.Decl.Handle _, _) -> Foreign.Handle | _ -> Foreign.Value)
+      match Types.definition st.types t with Some (Types.Handle _) -> Foreign.Handle | _ -> Foreign.Value)
   | _ -> Diagnostic.bug ~span ("lowering: `" ^ Tty.to_string t ^ "` crosses into C as nothing it lays out")
 
 (* The value [v] of the Zane type [t], in the layout C gives [t]: a

@@ -138,22 +138,22 @@ let invalid span = mk T.Expr.Invalid Ty.Error span
 
 (* A declared type's definition with its arguments applied. A distinct type
    reads through to the type it was defined as, since it is "structurally
-   equal to its right-hand side" (types.md §5.1). *)
-let rec definition env ?(depth = 0) (t : Ty.t) : (Ty.type_id * definition) option =
-  match Ty.strip_mode t with
-  | Ty.Named (tid, args) -> (
-      match Type_decls.type_info_of_id env tid with
-      | Some ({ definition = Some def; _ } as info) -> (
-          let s = Ty.bindings info.params args in
-          let apply = List.map (fun (n, t) -> (n, Ty.subst s t)) in
-          match def with
-          | Struct fs -> Some (tid, Struct (apply fs))
-          | Variant cs -> Some (tid, Variant (apply cs))
-          | Enum ms -> Some (tid, Enum ms)
-          | Handle h -> Some (tid, Handle h)
-          | Distinct rhs -> if depth > 16 then None else definition env ~depth:(depth + 1) (Ty.subst s rhs))
-      | _ -> None)
-  | _ -> None
+   equal to its right-hand side" (types.md §5.1); one that leads back to
+   itself has none. *)
+let definition env (t : Ty.t) : (Ty.type_id * definition) option =
+  let types = Type_decls.types env in
+  (* A distinct type's right-hand side may put a mode on the type it
+     stands for, as `Wrap<&Obj>` does, so each step looks through it. *)
+  let rec go chain (t : Ty.t) =
+    let t = Ty.strip_mode t in
+    match Types.distinct_step types chain t with
+    | Some (chain, u) -> go chain u
+    | None -> (
+        match (t, Types.definition types t) with
+        | Ty.Named (tid, _), Some ((Struct _ | Variant _ | Enum _ | Handle _) as d) -> Some (tid, d)
+        | _ -> None)
+  in
+  go Types.distinct_start t
 
 let accessible_sig ctx (s : S.t) =
   match s.home with

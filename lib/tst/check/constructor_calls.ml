@@ -271,10 +271,10 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
     match head with
     | Type_decls.Unknown -> `None
     | Type_decls.Declared d -> (
-        match Types.type_info env.types d.id with
+        match Type_table.type_info env.types d.id with
         | Some info -> `Type (Ty.Named (info.tid, List.map Type_decls.param_arg info.params), info.params)
         | None -> (
-            match Types.alias_info env.types d.id with
+            match Type_table.alias_info env.types d.id with
             | Some a when a.alias_params = [] -> `Type (Type_decls.alias_target env a, [])
             | Some _ ->
                 error env span "a generic alias cannot name a constructor; name the type it stands for";

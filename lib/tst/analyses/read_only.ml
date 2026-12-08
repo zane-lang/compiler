@@ -75,46 +75,27 @@ let whole s = Taint.map (fun e -> elem e.origin e.src []) s
 (* Types                                                                  *)
 (* ---------------------------------------------------------------------- *)
 
-(* Whether storage of type [t] can hold a reference. Each declaration's
-   members are examined once per call: the type arguments are examined where
-   the type is named, so whether the members carry a reference beyond those
-   arguments does not depend on the arguments. *)
+(* Whether storage of type [t] can hold a reference: an `&`, a type
+   parameter, or a mixed literal anywhere among the members a value of [t]
+   holds. A named type's type arguments count as held even where its
+   members do not use them. A block, and the other concept types, hold no
+   value, so a block's value is not followed. *)
 let carries env (t : Ty.t) =
-  let seen = Hashtbl.create 8 in
-  let rec carries (t : Ty.t) =
-    match t with
-    | Ty.Reference _ | Ty.Param _ -> true
-    (* An array or map literal carries a reference when its entries do:
-       `[p, q]` held as `&Port` elements carries both references into the
-       `ArrayRef` it builds. *)
-    | Ty.Roaming _ | Ty.Intrinsic _ | Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _) -> List.exists carries (Ty.children t)
-    (* A mixed literal holds references to its element type
-       (generics.md §8.4). No call of [carries] reaches one: the analysis
-       takes a literal's taint from its entries, and calls [carries] on a
-       parameter's, a field's or a result's type, which no program writes
-       as a mixed literal. *)
-    | Ty.Concept (Ty.Mixed_lit _) -> true
-    (* A function value captures nothing, and a block, the other concept
-       types and a type that failed to type hold no value. *)
-    | Ty.Error | Ty.Veiled _ | Ty.Verb _
-    | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Block _ | Ty.Block_arg | Ty.Type_value) ->
-        false
-    | Ty.Named (tid, args) -> (
-        List.exists carries (Ty.children t)
-        || (not (Hashtbl.mem seen tid))
-           &&
-           (Hashtbl.replace seen tid ();
-            match Env.Types.type_info_of_id env.Env.types tid with
-            | None -> false
-            | Some info -> (
-                let s = Ty.bindings info.Env.params args in
-                match info.Env.definition with
-                | Some (Env.Struct fs) | Some (Env.Variant fs) ->
-                    List.exists (fun (_, t) -> carries (Ty.subst s t)) fs
-                | Some (Env.Distinct t) -> carries (Ty.subst s t)
-                | _ -> false)))
-  in
-  carries t
+  let follow _ (m : Types.member) = m.held <> Types.Block_value in
+  Types.exists (Type_decls.types env) ~follow
+    (fun (t : Ty.t) ->
+      match t with
+      | Ty.Reference _ | Ty.Param _ -> true
+      (* A mixed literal holds references to its element type
+         (generics.md §8.4). No call of [carries] reaches one: the analysis
+         takes a literal's taint from its entries, and calls [carries] on a
+         parameter's, a field's or a result's type, which no program writes
+         as a mixed literal. *)
+      | Ty.Concept (Ty.Mixed_lit _) -> true
+      (* A function value captures nothing, and a type that failed to type
+         holds no value. The members of the rest are followed. *)
+      | Ty.Named _ | Ty.Roaming _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Error | Ty.Veiled _ | Ty.Verb _ -> false)
+    t
 
 (* The part of a value's taint that storing it as type [t] keeps: all of it
    when [t] can hold a reference, and none otherwise. *)
@@ -124,14 +105,8 @@ let store env t s = if carries env t then s else Taint.empty
    hold a reference: the value written into the field may be a place that a
    reference is minted from, and that value's own type does not show it. *)
 let field_type env (t : Ty.t) name =
-  match t with
-  | Ty.Named (tid, args) -> (
-      match Env.Types.type_info_of_id env.Env.types tid with
-      | Some { Env.definition = Some (Env.Struct fs); params; _ } -> (
-          match List.assoc_opt name fs with
-          | Some ft -> Some (Ty.instantiate params args ft)
-          | None -> None)
-      | _ -> None)
+  match Types.definition (Type_decls.types env) t with
+  | Some (Types.Struct fs) -> List.assoc_opt name fs
   | _ -> None
 
 let store_field env t name s = match field_type env t name with Some ft -> store env ft s | None -> s

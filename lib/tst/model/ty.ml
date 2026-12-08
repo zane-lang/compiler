@@ -17,8 +17,8 @@
    over a type's own structure goes through it: [children], [map],
    [exists], [iter], [fold] and [zip]. A walk that leaves a child out
    matches that constructor itself and states why. A walk that also
-   follows a declared type's members looks the members up in the type
-   table itself; remediation step 5 gives those walks one function. [to_string] and [canonical] spell each
+   follows a declared type's members walks [Types.members] instead, with
+   [Types]' one stopping rule. [to_string] and [canonical] spell each
    constructor their own way, so they keep their own recursion. *)
 
 type kind = Type_kind | Number_kind
@@ -475,7 +475,7 @@ module Growth = struct
   let limit = 32
 
   (* The path gone down to [t], or [None] when it grew past [limit]. *)
-  let step (path : t) t =
+  let step ?(limit = limit) (path : t) t =
     match t with
     | Named (id, args) | Reference (Named (id, args)) | Roaming (Named (id, args)) ->
         let now = args_size args in

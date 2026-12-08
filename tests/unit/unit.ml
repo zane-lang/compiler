@@ -268,8 +268,7 @@ let intrinsic_descriptions () =
 let type_layout () =
   let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
   let t = param "T" in
-  Hashtbl.replace st.State.types ("app", "Box")
-    ([ t ], T.Decl.Struct [ ("item", Ty.Param t); ("count", int) ], false);
+  st.State.types <- types_table [ ("Box", [ t ], Tst.Types.Struct [ ("item", Ty.Param t); ("count", int) ], Some false) ];
   let box = named "Box" ~args:[ Ty.Type float ] in
   let array =
     Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type int; Ty.Number (Ty.Known 3) ] }
@@ -279,15 +278,15 @@ let type_layout () =
   check "Float is an f64" (Type_layout.ty st span float = N.F64);
   check "Unit is void" (Type_layout.ty st span (prim "Unit") = N.Void);
   check "an array is an LLVM array" (Type_layout.ty st span array = N.Array (N.I64, 3));
-  check "array_of" (Type_layout.array_of array = Some (int, 3));
+  check "array_of" (Tst.Types.array_of array = Some (int, 3));
   check "a struct's members are instantiated"
-    (match Type_layout.definition st box with
-    | Some (T.Decl.Struct [ ("item", item); ("count", _) ], false) -> Ty.same item float
+    (match Tst.Types.definition st.State.types box with
+    | Some (Tst.Types.Struct [ ("item", item); ("count", _) ]) -> Ty.same item float
     | _ -> false);
   check "a struct is a struct of its members" (Type_layout.ty st span box = N.Struct [ N.F64; N.I64 ]);
-  check "a value type is not a reference" (not (Type_layout.reference st box));
+  check "a value type is not a reference" (not (Tst.Types.is_reference st.State.types box));
   raises_bug "a declared type with the wrong number of arguments is a bug" (fun () ->
-      Type_layout.definition st (named "Box"));
+      Tst.Types.definition st.State.types (named "Box"));
   (* An array of owning elements is one position, which names its
      element's layout, however long it is. *)
   let strings n =
@@ -317,18 +316,23 @@ let growing_types () =
   let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
   let t = param "T" in
   let pair e = Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type e; Ty.Number (Ty.Known 2) ] } in
-  Hashtbl.replace st.State.types ("app", "Grow")
-    ([ t ], T.Decl.Variant [ ("done", prim "Unit"); ("more", named "Grow" ~args:[ Ty.Type (pair (Ty.Param t)) ]) ], false);
+  st.State.types <-
+    types_table
+      [
+        ("Grow", [ t ], Tst.Types.Variant [ ("done", prim "Unit"); ("more", named "Grow" ~args:[ Ty.Type (pair (Ty.Param t)) ]) ], Some false);
+        ("Node", [ t ], Tst.Types.Struct [ ("next", Ty.Reference (named "Node" ~args:[ Ty.Type (pair (Ty.Param t)) ])) ], Some true);
+      ];
   let grow = named "Grow" ~args:[ Ty.Type int ] in
   let more = named "Grow" ~args:[ Ty.Type (pair int) ] in
-  raises_bug "boxing a growing type stops once it keeps growing" (fun () -> Type_layout.boxed st grow more);
+  raises_bug "boxing a growing type stops once it keeps growing" (fun () -> Tst.Types.boxed st.State.types grow more);
   raises_bug "laying out a growing type stops once it keeps growing" (fun () -> Type_layout.layout st span grow);
-  let deeper = function
-    | Ty.Named (_, [ Ty.Type e ]) -> [ Ty.Reference (named "Node" ~args:[ Ty.Type (pair e) ]) ]
-    | _ -> []
+  (* The walk [Spawns.behind_references] makes: owning members and a
+     reference's owner. *)
+  let follow _ (m : Tst.Types.member) =
+    match m.held with Tst.Types.Field _ | Tst.Types.Referent -> true | _ -> false
   in
   raises_bug "following references through a growing type stops once it keeps growing" (fun () ->
-      Spawns.reached_through_references ~members:deeper (named "Node" ~args:[ Ty.Type int ]))
+      Tst.Types.reached st.State.types ~follow (named "Node" ~args:[ Ty.Type int ]))
 
 (* A chain of 2,000 verbs, each calling the next, listed caller first, so
    that the fact the last verb starts gets back to the first verb link by link.
@@ -1505,6 +1509,7 @@ let () =
   ty ();
   Traversals.run check;
   Type_children.run check;
+  Type_members.run check;
   Layout_predicates.run check;
   signatures ();
   overloads ();
