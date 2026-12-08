@@ -1238,6 +1238,30 @@ File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 1-18:
 44 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^
 Error: `main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts
+File "fixtures/typing/reject/bad/pairing.zn", line 46, characters 5-10:
+46 |     other!wipe();
+   |     ^^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `mug`, a read-only parameter
+File "fixtures/typing/reject/bad/pairing.zn", line 55, characters 10-11:
+55 |     look(a);
+   |          ^
+Error: `a` was moved on line 54, and is spent until a store refills it
+File "fixtures/typing/reject/bad/pairing.zn", line 58, characters 10-11:
+58 |     look(b);
+   |          ^
+Error: `b` was moved on line 57, and is spent until a store refills it
+File "fixtures/typing/reject/bad/pairing.zn", line 61, characters 10-11:
+61 |     look(c);
+   |          ^
+Error: `c` was moved on line 60, and is spent until a store refills it
+File "fixtures/typing/reject/bad/pairing.zn", line 69, characters 5-8:
+69 |     peg!wipe();
+   |     ^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `mug`, a read-only parameter
+File "fixtures/typing/reject/bad/pairing.zn", line 78, characters 9-12:
+78 |         own = @primitives$ListRef(Mug);
+   |         ^^^
+Error: this writes `own`, which overlaps `own[]`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/pools.zn", line 37, characters 21-28:
 37 |     owned Pool<Int, PoolBox, Int> = @primitives$WorkerPool(Int, PoolBox(), Unit(this PoolBox, event Int) mut => Unit());
    |                     ^^^^^^^
