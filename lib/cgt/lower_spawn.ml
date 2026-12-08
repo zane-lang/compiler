@@ -27,7 +27,7 @@ open Build
    is given reads that parameter. *)
 let specialized st ctx span (v : verb) args =
   let concept (p : T.Local.t) = match p.T.Local.ty with Tty.Concept c -> Some c | _ -> None in
-  let pairs = List.combine (locals v) args in
+  let pairs = List.map (fun ((p : T.Parameter.t), a) -> (p.T.Parameter.local, a)) (bound span v args) in
   (* A literal given to the spawned call, rewritten to read parameters of
      the function, which run where the call is spawned: each value
      interpolated into a string literal (types.md §2.8), and each key and
@@ -151,21 +151,13 @@ let specialized st ctx span (v : verb) args =
    (L6), so the call writes the caller's place. *)
 let wrapped st span (callee : T.Verb_ref.t) args ret =
   let spelling = match callee.owner with S.Intrinsic s -> s | S.Declared _ -> "" in
-  (* A worker is a `mut` method in the function table, called by name
-     (Intrinsics.worker). *)
-  let found =
-    List.find_opt (fun (_, (s : S.t)) -> s.S.owner = callee.owner)
-      (Tst.Intrinsics.methods @ List.map (fun ((_, n), s) -> (n, s)) Tst.Intrinsics.functions)
-  in
-  let abort =
-    Option.bind found (fun (_, (s : S.t)) -> s.S.abort)
-    |> Option.map (Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.Tty.id, a)) callee.instance))
-  in
+  let s = callee.T.Verb_ref.signature in
+  let abort = Option.map (Tty.subst (Tst.Call.instance callee)) s.S.abort in
   let is_mut =
-    match (found, args) with
-    | _, T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } :: _ -> false
-    | Some (_, (s : S.t)), _ :: _ -> s.S.is_mut
-    | _ -> false
+    match args with
+    | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } :: _ -> false
+    | _ :: _ -> s.S.is_mut
+    | [] -> false
   in
   let parts =
     List.mapi
@@ -201,7 +193,7 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
   let n = numbered st.intrinsics in
   let key = Printf.sprintf "intrinsic %d" n in
   let v =
-    { decl = -1; key; instance = []; signature; params = rows (List.map fst taken); body; literals = [] }
+    { decl = -1; key; instance = []; signature; params = rows ~subject:is_mut (List.map fst taken); body; literals = [] }
   in
   Hashtbl.replace st.symbols key (Printf.sprintf "zane.intrinsic.%d" n);
   Queue.add v st.pending;
@@ -221,9 +213,9 @@ let spawn_call w st ctx span v fn ~writes passed handler =
      frame here, where the spawn is written, as a subject passed by value
      is. *)
   let subject =
-    match ((locals v), passed) with
-    | this :: _, T.Arg.Value subject :: _
-      when by_address st v this && this.T.Local.name = "this"
+    match bound span v passed with
+    | ({ T.Parameter.local = this; subject = true; _ }, T.Arg.Value subject) :: _
+      when by_address st v this
            && (not (owned st this.T.Local.ty))
            && (through_owner st subject || not writes) ->
         Some (this.T.Local.ty, through_owner st subject && snapshots st subject)
@@ -257,10 +249,10 @@ let spawn_call w st ctx span v fn ~writes passed handler =
       let sized t =
         { Expr.field = 0; copy = None; size = fst (Nodes.Ty.size_align (ty st span t)); value_layout = layout st span t }
       in
-      match (subject, (locals v), passed) with
-      | Some (t, _), _, _ when owns st span t -> Some { (sized t) with Expr.field = copied + 1; copy = Some copied }
-      | None, this :: _, T.Arg.Value _ :: _
-        when by_address st v this && this.T.Local.name = "this"
+      match (subject, bound span v passed) with
+      | Some (t, _), _ when owns st span t -> Some { (sized t) with Expr.field = copied + 1; copy = Some copied }
+      | None, ({ T.Parameter.local = this; subject = true; _ }, T.Arg.Value _) :: _
+        when by_address st v this
              && (not (owned st this.T.Local.ty))
              && owns st span this.T.Local.ty ->
           Some { (sized this.T.Local.ty) with Expr.field = 1 + shift }

@@ -360,7 +360,7 @@ let named_store st ctx v (p : T.Local.t) (e : T.Expr.t) id =
    literal for a constructor expanded where it is called (L11) is passed
    unchanged, with the values interpolated into it captured in its turn. *)
 let store_entry w st ctx span v ~out (slot, (e : T.Expr.t)) =
-  let p = List.nth (locals v) slot in
+  let p = param_at span v slot in
   match p.T.Local.ty with
   | Tty.Concept _ when expands v ->
       let lets, lit = Lower_calls.captured w st ctx span ~into:ctx.env (literal_of ctx e) in
@@ -431,7 +431,7 @@ let construct_fields w st ctx span verb (fields : T.Field_value.t list) handler 
         List.map (fun (f : T.Field_value.t) -> (f.T.Field_value.slot, f.value)) fields
       in
       let given = written @ left_out in
-      if List.length given <> List.length (locals v) then
+      if List.length given <> List.length v.params then
         Diagnostic.bug ~span "lowering expected every entry of a field constructor to be given or defaulted";
       if List.map fst given = List.init (List.length given) Fun.id then
         Lower_calls.call w st ctx span verb

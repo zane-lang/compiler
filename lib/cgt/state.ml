@@ -119,6 +119,13 @@ let rows ?(subject = false) (ls : T.Local.t list) =
       { T.Parameter.param = S.param local.T.Local.name local.T.Local.ty; index; local; subject = subject && index = 0 })
     ls
 
+(* [v]'s parameter at index [i] of its signature, which a call's pass and a
+   field constructor's slot both name (Tst.Call). *)
+let param_at span (v : verb) i =
+  match List.find_opt (fun (p : T.Parameter.t) -> p.T.Parameter.index = i) v.params with
+  | Some p -> p.T.Parameter.local
+  | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: %s has no parameter %d" v.signature.S.name i)
+
 (* The locals [v]'s body reads its parameters through, in order. *)
 let locals (v : verb) = List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) v.params
 
@@ -131,7 +138,7 @@ let bound span (v : verb) args =
     Diagnostic.bug ~span
       (Printf.sprintf "lowering: a call to %s passes %d arguments to %d parameters" v.signature.S.name
          (List.length args) (List.length v.params));
-  List.combine (locals v) args
+  List.combine v.params args
 
 let dropping = ""
 

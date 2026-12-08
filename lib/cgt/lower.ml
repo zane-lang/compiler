@@ -97,7 +97,8 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       | S.Declared id -> (
           let passed = if swapped then [ T.Arg.Value right; T.Arg.Value left ] else [ T.Arg.Value left; T.Arg.Value right ] in
           match Option.map (fun v -> (v, bound span v passed)) (verb_of st id instance) with
-          | Some (v, [ (pl, _); (pr, _) ]) when not (Lower_calls.writes_out walk st ctx span v passed) ->
+          | Some (v, [ ({ T.Parameter.local = pl; _ }, _); ({ T.Parameter.local = pr; _ }, _) ])
+            when not (Lower_calls.writes_out walk st ctx span v passed) ->
               let for_left, for_right = if swapped then (pr, pl) else (pl, pr) in
               operands
                 (fun () -> Lower_calls.argument walk st ctx span v for_left left)
@@ -107,7 +108,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
              expression, is expanded where it is called (L11). Its operands
              still run in written order: when the desugaring swapped them,
              the written left operand is held first. *)
-          | Some (v, [ _; (pr, _) ]) ->
+          | Some (v, [ _; ({ T.Parameter.local = pr; _ }, _) ]) ->
               let call args = Lower_calls.call walk st ctx span (Some v) args handler e.T.Expr.ty in
               if swapped then
                 let lets, held = Lower_calls.held_argument walk st ctx span v pr (T.Arg.Value left) in
@@ -510,7 +511,7 @@ and payload_pieces st (payload : T.Expr.t) : (int * T.Expr.t) list option =
     | Some v -> (
         match v.body.T.Block.stats with
         | [ { T.Stat.node = T.Stat.Return { T.Expr.node = T.Expr.Init fields; _ }; _ } ]
-          when List.length fields = List.length (locals v) && List.length given = List.length (locals v) ->
+          when List.length fields = List.length v.params && List.length given = List.length v.params ->
             let slot_of (p : T.Local.t) =
               List.find_map
                 (fun (f : T.Field_value.t) ->
@@ -519,20 +520,27 @@ and payload_pieces st (payload : T.Expr.t) : (int * T.Expr.t) list option =
                   | _ -> None)
                 fields
             in
-            let pieces = List.map (fun (i, a) -> Option.map (fun slot -> (slot, a)) (slot_of (List.nth (locals v) i))) given in
+            let pieces = List.map (fun (i, a) -> Option.map (fun slot -> (slot, a)) (slot_of (param_at payload.T.Expr.span v i))) given in
             if List.for_all Option.is_some pieces then Some (List.map Option.get pieces) else None
         | _ -> None)
     | None -> None
   in
-  let values args =
-    let given = List.mapi (fun i a -> match a with T.Arg.Value a -> Some (i, a) | T.Arg.Block _ -> None) args in
+  (* Each argument that passes a value, by the index of the parameter it
+     fills. *)
+  let values r args =
+    let given =
+      List.map
+        (fun (p : Tst.Call.pass) ->
+          match p.Tst.Call.arg with T.Arg.Value a -> Some (p.Tst.Call.index, a) | T.Arg.Block _ -> None)
+        (Tst.Call.passed (Tst.Call.of_ref r args))
+    in
     if List.for_all Option.is_some given then Some (List.map Option.get given) else None
   in
   match payload.T.Expr.node with
   | T.Expr.Init fields -> Some (List.map (fun (f : T.Field_value.t) -> (f.T.Field_value.slot, f.T.Field_value.value)) fields)
-  | T.Expr.Call { callee = { owner = S.Declared id; instance; _ }; args; handler = None }
-  | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ }; args; handler = None } ->
-      Option.bind (values args) (through id instance)
+  | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler = None }
+  | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ } as r; args; handler = None } ->
+      Option.bind (values r args) (through id instance)
   | T.Expr.Construct_fields { ctor = { owner = S.Declared id; instance; _ }; fields; handler = None } ->
       through id instance (List.map (fun (f : T.Field_value.t) -> (f.T.Field_value.slot, f.T.Field_value.value)) fields)
   | _ -> None
