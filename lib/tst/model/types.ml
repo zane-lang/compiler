@@ -53,8 +53,10 @@ type declared = { params : Ty.param list; definition : definition option; refere
 type t = {
   find : Ty.type_id -> declared option;
   (* How often one declaration may grow along a walk's path
-     ([growth_limit]). *)
-  growth : int Lazy.t;
+     ([growth_limit]): [count_growth] counts it from the table, and
+     [freeze] keeps the count once every type is defined. *)
+  count_growth : unit -> int;
+  mutable growth : int option;
   (* Set by [freeze], once pass 3 has defined every type: from then on no
      answer changes, so each is kept. *)
   mutable frozen : bool;
@@ -74,8 +76,7 @@ let create (infos : (Ty.type_id, 'decl info) Hashtbl.t) =
      §2.4), and each such member can add one growth to a path, so a path
      over a checked table grows no declaration more often than the table has
      members. *)
-  let growth =
-    lazy
+  let count_growth () =
       (Hashtbl.fold
          (fun _ (i : 'decl info) n ->
            n
@@ -86,15 +87,19 @@ let create (infos : (Ty.type_id, 'decl info) Hashtbl.t) =
            | Some (Enum _ | Handle _) | None -> 0)
          infos Ty.Growth.limit)
   in
-  { find; growth; frozen = false; references = Hashtbl.create 64; boxes = Hashtbl.create 64 }
+  { find; count_growth; growth = None; frozen = false; references = Hashtbl.create 64; boxes = Hashtbl.create 64 }
 
-let freeze t = t.frozen <- true
+let freeze t =
+  t.frozen <- true;
+  t.growth <- Some (t.count_growth ())
 
 (* The most often one declaration may grow along a path of members in a
    checked program (Ty.Growth): one growth for each member of the table,
    and at least [Ty.Growth.limit]. A path that grows more shows that pass 3
-   missed a type whose members lead to ever new types. *)
-let growth_limit t = Lazy.force t.growth
+   missed a type whose members lead to ever new types. Pass 3 may ask
+   before every type is defined, so the count is taken afresh until
+   [freeze]. *)
+let growth_limit t = match t.growth with Some g -> g | None -> t.count_growth ()
 let declared t tid = t.find tid
 
 (* An answer kept once the table is frozen. *)

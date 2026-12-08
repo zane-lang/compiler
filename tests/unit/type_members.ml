@@ -194,6 +194,17 @@ let traversal check =
     (List.exists (fun (t, depth) -> Ty.same t i64 && depth = 2) !arrivals);
   check "a type that holds itself ends the walk"
     (Types.reached types ~follow:all (Ty.Named (id "Loop", [])) |> List.length = 2);
+  (* Pass 3 may ask for the growth bound before it has defined every type;
+     the bound [freeze] keeps counts every member defined by then. *)
+  let infos = Hashtbl.create 2 in
+  let info : unit Types.info = { tid = id "Late"; decl = (); params = []; definition = None; reference = Some false } in
+  Hashtbl.replace infos info.tid info;
+  let late = Types.create infos in
+  let early = Types.growth_limit late in
+  info.definition <- Some (Types.Struct (List.init 50 (fun k -> (Printf.sprintf "f%d" k, i64))));
+  Types.freeze late;
+  check "the growth bound counts the members defined before freeze, not when it was first asked for"
+    (early = Ty.Growth.limit && Types.growth_limit late = Ty.Growth.limit + 50);
   check "a growing type stops the walk with an internal error"
     (match Types.exists types ~follow:all (fun _ -> false) (Ty.Named (id "Grow", [ Ty.Type i64 ])) with
     | _ -> false
