@@ -33,7 +33,7 @@ let pool_free = Runtime.workers_free
    keeps growing shows semantics missed such a type: an internal error, not a
    hang or a stack overflow. *)
 let down ?span st path t =
-  match Tty.Growth.step ~limit:(Types.growth_limit st.types) path t with
+  match Types.grow st.types path t with
   | Some path -> path
   | None ->
       Diagnostic.bug ?span

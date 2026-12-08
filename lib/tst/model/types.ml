@@ -100,6 +100,14 @@ let freeze t =
    before every type is defined, so the count is taken afresh until
    [freeze]. *)
 let growth_limit t = match t.growth with Some g -> g | None -> t.count_growth ()
+
+(* [Ty.Growth.step] bounded by [growth_limit]. The bound is never below
+   [Ty.Growth.limit], so a path that has not grown past that limit needs no
+   count, and pass 3 counts the table only for a path that has. *)
+let grow t growth ty =
+  match Ty.Growth.step growth ty with
+  | Some _ as stepped -> stepped
+  | None -> Ty.Growth.step ~limit:(growth_limit t) growth ty
 let declared t tid = t.find tid
 
 (* An answer kept once the table is frozen. *)
@@ -141,7 +149,7 @@ let definition t (ty : Ty.t) =
 let distinct_step t (seen, growth) ty =
   match (ty, definition t ty) with
   | Ty.Named _, Some (Distinct u) when not (List.exists (Ty.same ty) seen) ->
-      Option.map (fun growth -> ((ty :: seen, growth), u)) (Ty.Growth.step ~limit:(growth_limit t) growth ty)
+      Option.map (fun growth -> ((ty :: seen, growth), u)) (grow t growth ty)
   | _ -> None
 
 let distinct_start = ([], Ty.Growth.start)
@@ -413,7 +421,6 @@ let budget = 1_000_000
 let find_map t ~follow visit root =
   let seen = Hashtbl.create 16 in
   let left = ref budget in
-  let limit = growth_limit t in
   let rec go path growth ty =
     match visit ~path ty with
     | Some _ as found -> found
@@ -421,7 +428,7 @@ let find_map t ~follow visit root =
     | None -> (
         if !left <= 0 then
           Diagnostic.bug (Printf.sprintf "the members of `%s` lead to more than %d types" (Ty.to_string root) budget);
-        match Ty.Growth.step ~limit growth ty with
+        match grow t growth ty with
         | None -> Diagnostic.bug (Printf.sprintf "the members of `%s` grow without end" (Ty.to_string ty))
         | Some growth ->
             Hashtbl.replace seen ty ();
