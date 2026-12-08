@@ -112,10 +112,15 @@ and element_reads ctx (lit : T.Expr.t) =
           let i64 = Tst.Intrinsics.prim "I64" in
           let array = at lit.T.Expr.node (Tst.Intrinsics.prim "Array" ~args:[ Tst.Ty.Type t; Tst.Ty.Number (Tst.Ty.Known n) ]) in
           let index i =
-            let ctor = { T.Verb_ref.owner = Tst.Signature.Intrinsic "@primitives$I64"; name = "@primitives$I64"; instance = [] } in
+            let ctor =
+              Tst.Call.intrinsic_ref "@primitives$I64" ~where:(fun s -> Tst.Call.takes s = Some (Tst.Ty.Concept Tst.Ty.Integer_lit))
+            in
             at (T.Expr.Construct { ctor; args = [ T.Arg.Value (at (T.Expr.Integer_lit (string_of_int (i + 1))) (Tst.Ty.Concept Tst.Ty.Integer_lit)) ]; handler = None }) i64
           in
-          let impl = { T.Verb_ref.owner = Tst.Signature.Intrinsic "@primitives$[]"; name = "[]"; instance = [] } in
+          let impl =
+            Tst.Call.intrinsic_ref "@primitives$[]" ~name:"[]" ~where:(fun s ->
+                match Tst.Call.takes s with Some (Tst.Ty.Intrinsic { name = "Array"; _ }) -> true | _ -> false)
+          in
           at (T.Expr.Array_lit (List.init n (fun i -> at (T.Expr.Subscript { target = array; impl; args = [ index i ] }) t))) lit.T.Expr.ty
       | _ -> lit)
   | _ -> lit

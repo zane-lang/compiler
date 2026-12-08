@@ -29,7 +29,10 @@ let new_list w st ctx span name (t : Tty.t) =
   Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st t made);
   let list = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t; span } in
   let push item =
-    let callee = { T.Verb_ref.owner = S.Intrinsic "@primitives$push"; name = "push"; instance = [] } in
+    let callee =
+      Tst.Call.intrinsic_ref "@primitives$push" ~name:"push" ~where:(fun s ->
+          match Tst.Call.takes s with Some (Tst.Ty.Intrinsic { name = "List"; _ }) -> true | _ -> false)
+    in
     Stat.Eval
       (w.expr st ctx
          {
@@ -357,7 +360,7 @@ let named_store st ctx v (p : T.Local.t) (e : T.Expr.t) id =
    literal for a constructor expanded where it is called (L11) is passed
    unchanged, with the values interpolated into it captured in its turn. *)
 let store_entry w st ctx span v ~out (slot, (e : T.Expr.t)) =
-  let p = List.nth v.params slot in
+  let p = List.nth (locals v) slot in
   match p.T.Local.ty with
   | Tty.Concept _ when expands v ->
       let lets, lit = Lower_calls.captured w st ctx span ~into:ctx.env (literal_of ctx e) in
@@ -428,7 +431,7 @@ let construct_fields w st ctx span verb (fields : T.Field_value.t list) handler 
         List.map (fun (f : T.Field_value.t) -> (f.T.Field_value.slot, f.value)) fields
       in
       let given = written @ left_out in
-      if List.length given <> List.length v.params then
+      if List.length given <> List.length (locals v) then
         Diagnostic.bug ~span "lowering expected every entry of a field constructor to be given or defaulted";
       if List.map fst given = List.init (List.length given) Fun.id then
         Lower_calls.call w st ctx span verb

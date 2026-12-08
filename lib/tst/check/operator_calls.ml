@@ -96,7 +96,13 @@ let negated_literal span concept (value : T.Expr.t) =
     | _ ->
         T.Expr.Call
           {
-            callee = { T.Verb_ref.owner = S.Intrinsic Intrinsics.negate_literal; name = "~"; instance = [] };
+            callee =
+              {
+                T.Verb_ref.owner = S.Intrinsic Intrinsics.negate_literal;
+                name = "~";
+                signature = Intrinsics.negate_signature;
+                instance = [];
+              };
             args = [ T.Arg.Value value ];
             handler = None;
           }

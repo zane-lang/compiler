@@ -1238,6 +1238,10 @@ File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 1-18:
 44 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^
 Error: `main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts
+File "fixtures/typing/reject/bad/pairing.zn", line 43, characters 5-8:
+43 |     peg!wipe();
+   |     ^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `mug`, a read-only parameter
 File "fixtures/typing/reject/bad/pairing.zn", line 46, characters 5-10:
 46 |     other!wipe();
    |     ^^^^^

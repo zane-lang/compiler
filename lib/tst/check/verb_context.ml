@@ -70,20 +70,21 @@ let verb_context env (d : decl) (s : S.t) subst =
   | _ -> ());
   let params = List.map (fun ((p : Ty.param), a) -> (p.name, a)) (binding_args s subst) in
   let scope = Hashtbl.create 8 in
-  let locals =
-    List.filter_map
-      (fun (p : S.param) ->
-        match p.binds with
-        | Some _ -> None
-        | None ->
-            let local = fresh_local env p.name (Ty.subst subst p.ty) (span_of p.name) in
-            let role = if p.name = "this" && S.is_method s then This else Parameter in
-            Hashtbl.replace scope p.name { local; role };
-            Option.iter
-              (fun span -> Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span local)
-              (List.assoc_opt p.name name_spans);
-            Some local)
-      s.params
+  let parameters =
+    List.concat
+      (List.mapi
+         (fun index (p : S.param) ->
+           match p.binds with
+           | Some _ -> []
+           | None ->
+               let local = fresh_local env p.name (Ty.subst subst p.ty) (span_of p.name) in
+               let subject = Call.is_subject s index in
+               Hashtbl.replace scope p.name { local; role = (if subject then This else Parameter) };
+               Option.iter
+                 (fun span -> Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span local)
+                 (List.assoc_opt p.name name_spans);
+               [ { T.Parameter.param = p; index; local; subject } ])
+         s.params)
   in
   let ctx =
     {
@@ -99,4 +100,4 @@ let verb_context env (d : decl) (s : S.t) subst =
       building = (match s.kind with S.Constructor _ -> Some (Ty.subst subst s.ret) | _ -> None);
     }
   in
-  (ctx, locals)
+  (ctx, parameters)

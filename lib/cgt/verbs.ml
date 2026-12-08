@@ -52,10 +52,7 @@ let verb_of st id instance = Hashtbl.find_opt st.verbs (key id instance)
 
 (* L11: a verb with a concept parameter -- a block, or a literal it embeds --
    has no function. Each call to it is replaced by its body. *)
-let expands (v : verb) =
-  List.exists
-    (fun (p : T.Local.t) -> match p.T.Local.ty with Tty.Concept _ -> true | _ -> false)
-    v.params
+let expands (v : verb) = Tst.Call.expands_with (List.map (fun (p : T.Local.t) -> p.T.Local.ty) (locals v))
 
 (* L11: an expression verb, one whose body is a single expression it
    returns, is written out where it is called too, though it keeps its
@@ -226,12 +223,12 @@ let recursive st (v : verb) =
 let reads_through st (v : verb) =
   (* A walk takes no owner: a callee given an owner it may drop keeps its
      function, whose arena Regions settles (lowering.md §9). *)
-  (not (List.exists (fun (p : T.Local.t) -> roaming st p.T.Local.ty) v.params))
+  (not (List.exists (fun (p : T.Local.t) -> roaming st p.T.Local.ty) (locals v)))
   && List.exists
     (fun (p : T.Local.t) ->
       owned st p.T.Local.ty || Tty.is_ref p.T.Local.ty
       || Nodes.Ty.holds_address (ty st p.T.Local.span p.T.Local.ty))
-    v.params
+    (locals v)
 
 (* [v]'s size where a loop's body writes it out as a walk, or [None]. *)
 let walk_size st (v : verb) =
@@ -326,7 +323,7 @@ let value_verb key (fv : Tty.verb) params body =
       is_mut = true;
     }
   in
-  { decl = -1; key; instance = []; signature; params; body; literals = [] }
+  { decl = -1; key; instance = []; signature; params = rows ~subject:(Option.is_some fv.Tty.this_) params; body; literals = [] }
 
 let value_params span (fv : Tty.verb) =
   let local name ty = { T.Local.id = -1; name; ty; span } in

@@ -200,8 +200,7 @@ let rebinds (b : T.Block.t) =
 
 let is_mut_call env (e : T.Expr.t) =
   match e.T.Expr.node with
-  | T.Expr.Call { callee; args = T.Arg.Value _ :: _; _ } -> (
-      match Env.signature_of env callee with Some sg -> sg.S.is_mut | None -> false)
+  | T.Expr.Call { callee; args = T.Arg.Value _ :: _; _ } -> callee.T.Verb_ref.signature.S.is_mut
   | T.Expr.Call_value { callee = { T.Expr.ty = Ty.Verb v; _ }; args = T.Arg.Value _ :: _; _ } ->
       Option.is_some v.Ty.this_ && v.Ty.is_mut
   | _ -> false
@@ -212,8 +211,8 @@ let depth = 8
 (* Each pair of parameter positions whose arguments a verb's callers must
    keep from naming one owner: the body lends what one of them reaches to a
    spawned call and touches what the other reaches while the loan lasts, and
-   only the caller knows whether the two are one owner. Positions count the
-   parameters that take an argument, the subject first. *)
+   only the caller knows whether the two are one owner. A position is the
+   parameter's index in the signature (Call.pass.index). *)
 module Needs = Set.Make (struct
   type t = int * int
 
@@ -225,59 +224,34 @@ let summary_of summaries (r : T.Verb_ref.t) =
   | S.Declared id -> Fixpoint.read summaries id
   | S.Intrinsic _ -> Needs.empty
 
-(* Whether an argument fills a parameter of the instance called, rather than
-   a binding parameter's type or number. *)
-let takes_a_parameter ((p : S.param), a) =
-  Option.is_none p.S.binds
-  && match a with T.Arg.Value { T.Expr.node = T.Expr.Type_arg _; _ } -> false | _ -> true
-
-(* The arguments of a call to a declared verb, by the positions its summary
-   counts, with the verb's summary. *)
-let passed env summaries (e : T.Expr.t) =
+(* The arguments of a call to a declared verb, each by the index of the
+   parameter it fills, with the verb's summary. A type or a number that picks
+   the instance passes nothing (Call.passed), and a block is no value. A field
+   constructor's entry the call omits is filled by its default, a value of its
+   own. *)
+let passed summaries (e : T.Expr.t) =
+  let values passes =
+    List.map
+      (fun (p : Call.pass) ->
+        (p.Call.index, match p.Call.arg with T.Arg.Value v -> Some v | T.Arg.Block _ -> None))
+      (Call.passed passes)
+  in
   match e.T.Expr.node with
-  | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> (
-      match Env.signature_of env callee with
-      | Some sg when List.length sg.S.params = List.length args ->
-          let values =
-            List.filter_map
-              (fun (p, a) ->
-                if takes_a_parameter (p, a) then
-                  Some (match a with T.Arg.Value v -> Some v | T.Arg.Block _ -> None)
-                else None)
-              (List.combine sg.S.params args)
-          in
-          Some (callee, values, summary_of summaries callee)
-      | _ -> None)
-  | T.Expr.Construct_fields { ctor; fields; _ } -> (
-      match Env.signature_of env ctor with
-      | Some sg ->
-          (* An entry the call omits is filled by its default, a value of its
-             own. *)
-          let declared = List.filter (fun (p : S.param) -> Option.is_none p.S.binds) sg.S.params in
-          let values =
-            List.map
-              (fun (p : S.param) ->
-                Option.map
-                  (fun (f : T.Field_value.t) -> f.T.Field_value.value)
-                  (List.find_opt (fun (f : T.Field_value.t) -> f.T.Field_value.name = p.S.name) fields))
-              declared
-          in
-          Some (ctor, values, summary_of summaries ctor)
-      | None -> None)
+  | T.Expr.Call { callee; _ } | T.Expr.Construct { ctor = callee; _ }
   (* An operator's parameters take its operands in declared order, which a
      swapped operator writes the other way round. *)
-  | T.Expr.Op { impl = { T.Verb_ref.owner = S.Declared _; _ } as impl; left; right; swapped; _ } ->
-      let values = if swapped then [ Some right; Some left ] else [ Some left; Some right ] in
-      Some (impl, values, summary_of summaries impl)
+  | T.Expr.Op { impl = { T.Verb_ref.owner = S.Declared _; _ } as callee; _ }
+  | T.Expr.Construct_fields { ctor = callee; _ } ->
+      Option.map (fun passes -> (callee, values passes, summary_of summaries callee)) (Call.of_expr e)
   | _ -> None
 
-let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (body : T.Block.t) =
+let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t list) (body : T.Block.t) =
   let report = ref reporting in
   (* The position of each of the verb's parameters, and the pairs of them
      the body needs its callers to keep apart. A lambda's parameter has no
      position: no summary reaches the callers of a function value. *)
   let position = Hashtbl.create 8 in
-  List.iteri (fun i (l : T.Local.t) -> Hashtbl.replace position l.T.Local.id i) params;
+  List.iter (fun (p : T.Parameter.t) -> Hashtbl.replace position p.T.Parameter.local.T.Local.id p.T.Parameter.index) params;
   let needs = ref Needs.empty in
   (* A handler is walked at every point where it may run, so one error may
      be found more than once. *)
@@ -294,7 +268,7 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Local.t list) (
   let from_outside (l : T.Local.t) =
     if not (Ty.is_roaming l.T.Local.ty) then Hashtbl.replace outside l.T.Local.id ()
   in
-  List.iter from_outside params;
+  List.iter (fun (p : T.Parameter.t) -> from_outside p.T.Parameter.local) params;
   (* The `&` locals bound again anywhere, and those bound again in a spawn's
      handler. The handler runs where the spawn settles, a point the walk
      cannot place, so such a local may name any place it is ever bound to. *)
@@ -639,9 +613,9 @@ escape_value e
      The check runs once the arguments are walked, against the places each
      named where it was evaluated. *)
   and apart (e : T.Expr.t) =
-    match passed env summaries e with
+    match passed summaries e with
     | Some (callee, values, wanted) when not (Needs.is_empty wanted) ->
-        let given = List.filter_map Fun.id values in
+        let given = List.filter_map snd values in
         watched := given @ !watched;
         let before = List.map (fun v -> (v, origin v)) given in
         fun () ->
@@ -657,7 +631,7 @@ escape_value e
           captured := List.filter (fun (v, _) -> not (List.memq v given)) !captured
     | _ -> ignore
   and separate callee values wanted named_at =
-    let argument i = Option.join (List.nth_opt values i) in
+    let argument i = Option.join (List.assoc_opt i values) in
     (* An argument that is neither a place nor a reference is a value of its
        own, which no other argument names. *)
     let named (v : T.Expr.t) =
@@ -679,6 +653,17 @@ escape_value e
                    (name a) (name b) callee.T.Verb_ref.name)
         | _ -> ())
       wanted
+  (* An owner passed to a `^T` parameter whose type is a reference type at
+     the call's instance moves. *)
+  and moves frames passes =
+    List.iter
+      (fun (p : Call.pass) ->
+        match p.Call.arg with
+        | T.Arg.Value v
+          when Ty.is_roaming p.Call.param.S.ty && Type_decls.is_reference env (Ty.strip_mode p.Call.ty) ->
+            moved frames v
+        | _ -> ())
+      passes
   and calls frames (e : T.Expr.t) =
     (* A `!` call writes its subject, and every place the subject reaches
        through `&` fields, and an owner passed to a `^T` parameter moves; a
@@ -687,29 +672,14 @@ escape_value e
     escapes e;
     match e.T.Expr.node with
     | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> (
-        match Env.signature_of env callee with
-        | Some sg ->
-            (match args with
-            | T.Arg.Value subject :: _ when sg.S.is_mut ->
-                write frames subject;
-                write_behind frames subject
-            | _ -> ());
-            (match callee.T.Verb_ref.owner with
-            | S.Declared _ when List.length sg.S.params = List.length args ->
-                let filled =
-                  List.map (fun ((q : Ty.param), a) -> (q.Ty.id, a)) callee.T.Verb_ref.instance
-                in
-                List.iter2
-                  (fun (p : S.param) a ->
-                    match a with
-                    | T.Arg.Value v
-                      when Ty.is_roaming p.S.ty
-                           && Type_decls.is_reference env (Ty.strip_mode (Ty.subst filled p.S.ty)) ->
-                        moved frames v
-                    | _ -> ())
-                  sg.S.params args
-            | _ -> ())
-        | None -> ())
+        (match args with
+        | T.Arg.Value subject :: _ when callee.T.Verb_ref.signature.S.is_mut ->
+            write frames subject;
+            write_behind frames subject
+        | _ -> ());
+        match callee.T.Verb_ref.owner with
+        | S.Declared _ -> moves frames (Call.of_ref callee args)
+        | S.Intrinsic _ -> ())
     (* A call through a function value: its type marks a `mut` subject and
        each `^T` parameter. *)
     | T.Expr.Call_value { callee = { T.Expr.ty = Ty.Verb v; _ }; args; _ } ->
@@ -718,16 +688,7 @@ escape_value e
             write frames subject;
             write_behind frames subject
         | _ -> ());
-        let tys = Option.to_list v.Ty.this_ @ v.Ty.params in
-        if List.length tys = List.length args then
-          List.iter2
-            (fun t a ->
-              match a with
-              | T.Arg.Value v
-                when Ty.is_roaming t && Type_decls.is_reference env (Ty.strip_mode t) ->
-                  moved frames v
-              | _ -> ())
-            tys args
+        moves frames (Call.of_value v args)
     | _ -> ()
   and expr frames (e : T.Expr.t) =
     reads frames e;
@@ -806,8 +767,9 @@ escape_value e
   and parts (e : T.Expr.t) =
     (* A block argument runs more than once when its callee runs it more
        than once. *)
-    match Repeats.call_parts env e with
-    | Some (callee, args) ->
+    match Repeats.call_parts e with
+    | Some (callee, passes) ->
+        let args = List.map (fun (p : Call.pass) -> p.Call.arg) passes in
         (* A block's binder holds a value its callee passes, which may be
            any place the call's arguments name: what an `&` argument names,
            the place an argument is, and, for a binder that holds a
@@ -837,13 +799,12 @@ escape_value e
             | _ -> ())
           args;
         let often =
-          List.concat
-            (List.mapi
-               (fun i a ->
-                 match a with
-                 | T.Arg.Block b -> [ (b, Repeats.runs_often multi callee i) ]
-                 | _ -> [])
-               args)
+          List.filter_map
+            (fun (p : Call.pass) ->
+              match p.Call.arg with
+              | T.Arg.Block b -> Some (b, Repeats.runs_often multi callee p.Call.index)
+              | T.Arg.Value _ -> None)
+            passes
         in
         List.map
           (function
@@ -879,7 +840,7 @@ escape_value e
     in
     match inner.T.Expr.node with
     | T.Expr.Call { callee; args = T.Arg.Value subject :: rest; handler }
-      when (match Env.signature_of env callee with Some sg -> sg.S.is_mut | None -> false) ->
+      when callee.T.Verb_ref.signature.S.is_mut ->
         escapes inner;
         let check = apart inner in
         let owner = match subject.T.Expr.ty with Ty.Reference t -> t | t -> t in

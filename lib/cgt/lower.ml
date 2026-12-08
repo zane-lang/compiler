@@ -56,9 +56,9 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       Lower_data.primitive walk st ctx span spelling args e.T.Expr.ty
   | T.Expr.Coerce { ctor = { owner = S.Intrinsic spelling; _ }; value } ->
       Lower_data.primitive walk st ctx span spelling [ T.Arg.Value value ] e.T.Expr.ty
-  | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ }; args; handler }
-  | T.Expr.Call { callee = { owner = S.Declared id; instance; _ }; args; handler } ->
-      Lower_calls.call walk st ctx span (verb_of st id instance) args handler e.T.Expr.ty
+  | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ } as r; args; handler }
+  | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler } ->
+      Lower_calls.call walk st ctx span (verb_of st id instance) (passed r args) handler e.T.Expr.ty
   | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ }; value } ->
       Lower_calls.call walk st ctx span (verb_of st id instance) [ T.Arg.Value value ] None
         e.T.Expr.ty
@@ -95,12 +95,9 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       match owner with
       | S.Intrinsic _ -> Diagnostic.bug ~span "lowering: an operator no package declared"
       | S.Declared id -> (
-          match verb_of st id instance with
-          | Some ({ params = [ pl; pr ]; _ } as v)
-            when not
-                   (Lower_calls.writes_out walk st ctx span v
-                      (if swapped then [ T.Arg.Value right; T.Arg.Value left ]
-                       else [ T.Arg.Value left; T.Arg.Value right ])) ->
+          let passed = if swapped then [ T.Arg.Value right; T.Arg.Value left ] else [ T.Arg.Value left; T.Arg.Value right ] in
+          match Option.map (fun v -> (v, bound span v passed)) (verb_of st id instance) with
+          | Some (v, [ (pl, _); (pr, _) ]) when not (Lower_calls.writes_out walk st ctx span v passed) ->
               let for_left, for_right = if swapped then (pr, pl) else (pl, pr) in
               operands
                 (fun () -> Lower_calls.argument walk st ctx span v for_left left)
@@ -110,7 +107,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
              expression, is expanded where it is called (L11). Its operands
              still run in written order: when the desugaring swapped them,
              the written left operand is held first. *)
-          | Some ({ params = [ _; pr ]; _ } as v) ->
+          | Some (v, [ _; (pr, _) ]) ->
               let call args = Lower_calls.call walk st ctx span (Some v) args handler e.T.Expr.ty in
               if swapped then
                 let lets, held = Lower_calls.held_argument walk st ctx span v pr (T.Arg.Value left) in
@@ -463,20 +460,22 @@ and pool_value st ctx span (e : T.Expr.t) =
    over. *)
 and into st ctx span dest (e : T.Expr.t) : Expr.t =
   let t = Tty.strip_mode e.T.Expr.ty in
-  let pouring id instance args =
-    match verb_of st id instance with Some v when Lower_calls.pours st span v -> Some (v, args) | _ -> None
+  let pouring id instance r args =
+    match verb_of st id instance with
+    | Some v when Lower_calls.pours st span v -> Some (v, passed r args)
+    | _ -> None
   in
   let poured =
     match e.T.Expr.node with
-    | T.Expr.Call { callee = { owner = S.Declared id; instance; _ }; args; handler = None }
-    | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ }; args; handler = None } ->
-        pouring id instance args
+    | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler = None }
+    | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ } as r; args; handler = None } ->
+        pouring id instance r args
     | _ -> None
   in
   match (e.T.Expr.node, poured) with
   | T.Expr.Case { case; payload }, _ -> pool_into st ctx span dest t case payload
   | _, Some (v, args) ->
-      let args = Lower_calls.arguments walk st ctx span v (Lower_calls.passed v args) in
+      let args = Lower_calls.arguments walk st ctx span v args in
       { Expr.node = Expr.Call { fn = symbol st v; args = args @ [ dest ] }; ty = Nodes.Ty.I64 }
   | _ ->
       let h = fresh st and label = fresh st and result = fresh st in
@@ -511,7 +510,7 @@ and payload_pieces st (payload : T.Expr.t) : (int * T.Expr.t) list option =
     | Some v -> (
         match v.body.T.Block.stats with
         | [ { T.Stat.node = T.Stat.Return { T.Expr.node = T.Expr.Init fields; _ }; _ } ]
-          when List.length fields = List.length v.params && List.length given = List.length v.params ->
+          when List.length fields = List.length (locals v) && List.length given = List.length (locals v) ->
             let slot_of (p : T.Local.t) =
               List.find_map
                 (fun (f : T.Field_value.t) ->
@@ -520,7 +519,7 @@ and payload_pieces st (payload : T.Expr.t) : (int * T.Expr.t) list option =
                   | _ -> None)
                 fields
             in
-            let pieces = List.map (fun (i, a) -> Option.map (fun slot -> (slot, a)) (slot_of (List.nth v.params i))) given in
+            let pieces = List.map (fun (i, a) -> Option.map (fun slot -> (slot, a)) (slot_of (List.nth (locals v) i))) given in
             if List.for_all Option.is_some pieces then Some (List.map Option.get pieces) else None
         | _ -> None)
     | None -> None

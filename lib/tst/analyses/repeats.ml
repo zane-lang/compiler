@@ -7,26 +7,10 @@
 module T = Nodes
 module S = Signature
 
-(* The arguments a call passes, by position: a type written where a value
-   goes, or a number given to an explicit number parameter, picks the
-   instance and passes nothing (generics.md §5.3), so the remaining arguments
-   line up with the instance's parameters. *)
-let passed env callee args =
-  let bound =
-    match Env.signature_of env callee with
-    | Some sg when List.length sg.S.params = List.length args ->
-        List.map (fun (p : S.param) -> Option.is_some p.S.binds) sg.S.params
-    | _ -> List.map (fun _ -> false) args
-  in
-  List.combine bound args
-  |> List.filter_map (fun (bound, arg) ->
-         match arg with
-         | T.Arg.Value { T.Expr.node = T.Expr.Type_arg _; _ } -> None
-         | _ -> if bound then None else Some arg)
-
-(* Whether the argument at [i] of a call to [r] is run more than once: it is
-   when it is `@controlflow$repeat`'s body, or a block parameter that
-   [declared] reports the verb runs more than once. *)
+(* Whether the argument at parameter [i] of a call to [r] is run more than
+   once: it is when it is `@controlflow$repeat`'s body, or a block parameter
+   that [declared] reports the verb runs more than once. [i] is the
+   parameter's index in the signature (Call.pass.index). *)
 let runs_often_by declared (r : T.Verb_ref.t) i =
   match r.T.Verb_ref.owner with
   | S.Intrinsic "@controlflow$repeat" -> i = 1
@@ -44,26 +28,27 @@ let runs_often_by declared (r : T.Verb_ref.t) i =
 
 let runs_often multi = runs_often_by (fun id i -> Hashtbl.mem multi (id, i))
 
-let call_parts env (e : T.Expr.t) =
+(* A call to a verb, with the arguments that pass a value or a block
+   (Call.passed). *)
+let call_parts (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } ->
-      Some (callee, passed env callee args)
+      Some (callee, Call.passed (Call.of_ref callee args))
   | _ -> None
 
 (* One body's walk in the fixed point. A verb's summary is the indices of the
    block parameters it runs more than once: a verb runs a block parameter more
    than once when it passes the parameter to a position that runs more than
    once, passes it anywhere from inside a block that runs more than once, or
-   passes it at more than one call. *)
-let find_multi env summaries (id, (params : T.Local.t list), (body : T.Block.t)) =
+   passes it at more than one call. A block parameter is counted by its
+   index in the signature. *)
+let find_multi summaries (id, (params : T.Parameter.t list), (body : T.Block.t)) =
   let mark id i = Fixpoint.add summaries id [ i ] in
   let runs_often = runs_often_by (fun id i -> List.mem i (Fixpoint.read summaries id)) in
   let param l =
-    let rec find i = function
-      | [] -> None
-      | (p : T.Local.t) :: rest -> if p.T.Local.id = l then Some i else find (i + 1) rest
-    in
-    find 0 params
+    Option.map
+      (fun (p : T.Parameter.t) -> p.T.Parameter.index)
+      (List.find_opt (fun (p : T.Parameter.t) -> p.T.Parameter.local.T.Local.id = l) params)
   in
   let passes = Hashtbl.create 4 in
   let rec block often (b : T.Block.t) =
@@ -80,11 +65,12 @@ let find_multi env summaries (id, (params : T.Local.t list), (body : T.Block.t))
             | _ -> ())
           args
     | _ -> ());
-    (match call_parts env e with
+    (match call_parts e with
     | Some (callee, args) ->
-        List.iteri
-          (fun i a ->
-            match a with
+        List.iter
+          (fun (pass : Call.pass) ->
+            let i = pass.Call.index in
+            match pass.Call.arg with
             | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
                 match param l.T.Local.id with
                 | Some p ->
@@ -98,13 +84,14 @@ let find_multi env summaries (id, (params : T.Local.t list), (body : T.Block.t))
           args
     | None -> ());
     let blocks =
-      match call_parts env e with
+      match call_parts e with
       | Some (callee, args) ->
-          List.concat
-            (List.mapi
-               (fun i a ->
-                 match a with T.Arg.Block b -> [ (b, often || runs_often callee i) ] | _ -> [])
-               args)
+          List.filter_map
+            (fun (pass : Call.pass) ->
+              match pass.Call.arg with
+              | T.Arg.Block b -> Some (b, often || runs_often callee pass.Call.index)
+              | T.Arg.Value _ -> None)
+            args
       | None -> (
           match e.T.Expr.node with
           | T.Expr.Call_value { args; _ } ->
@@ -142,10 +129,10 @@ let bodies (p : T.Program.t) =
 
 (* Each block parameter, by verb and index, that its verb runs more than
    once. *)
-let compute env (p : T.Program.t) =
+let compute (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:[] ~union:(fun a b -> List.sort_uniq compare (a @ b)) ~equal:( = ) in
   let bodies = bodies p in
-  Fixpoint.settle summaries bodies (fun ~report body -> if not report then find_multi env summaries body);
+  Fixpoint.settle summaries bodies (fun ~report body -> if not report then find_multi summaries body);
   let multi : (int * int, unit) Hashtbl.t = Hashtbl.create 16 in
   List.iter
     (fun (id, _, _) -> List.iter (fun i -> Hashtbl.replace multi (id, i) ()) (Fixpoint.read summaries id))
@@ -155,21 +142,15 @@ let compute env (p : T.Program.t) =
 (* For each of a call's arguments, whether it is a block run more than once.
    The checker cannot see into a call through a function value, so every
    block passed to such a call is taken to run more than once. *)
-let often env multi (e : T.Expr.t) =
+let often multi (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } ->
-      let kept = passed env callee args in
       List.map
-        (fun a ->
-          match a with
-          | T.Arg.Block _ -> (
-              let rec index i = function
-                | [] -> None
-                | x :: rest -> if x == a then Some i else index (i + 1) rest
-              in
-              match index 0 kept with Some i -> runs_often multi callee i | None -> false)
+        (fun (pass : Call.pass) ->
+          match pass.Call.arg with
+          | T.Arg.Block _ -> runs_often multi callee pass.Call.index
           | T.Arg.Value _ -> false)
-        args
+        (Call.of_ref callee args)
   | T.Expr.Call_value { args; _ } ->
       List.map (function T.Arg.Block _ -> true | T.Arg.Value _ -> false) args
   | _ -> []

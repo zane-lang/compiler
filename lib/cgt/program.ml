@@ -50,7 +50,7 @@ let func st (v : verb) : Func.t =
           Hashtbl.replace env p.T.Local.id (slot st p.T.Local.ty id);
           (id, ty st p.T.Local.span p.T.Local.ty)
         end)
-      v.params
+      (locals v)
   in
   let places = List.rev !places in
   (* Experimental: a function that pours its pooled result is given the
@@ -79,7 +79,7 @@ let func st (v : verb) : Func.t =
              [ bind_local st scope p kept { Expr.node = Expr.Local id; ty = t } ]
            end
            else [])
-         v.params params)
+         (locals v) params)
   in
   List.iter (fun (id, lit) -> Hashtbl.replace env id (Literal lit)) v.literals;
   let o = outcome st span v in
@@ -353,10 +353,10 @@ let c_held_written st shared =
 let written_back st calls =
   let subject (e : T.Expr.t) =
     match e.T.Expr.node with
-    | T.Expr.Call { callee = { owner = S.Declared id; instance; _ }; args; _ } -> (
+    | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; _ } -> (
         match verb_of st id instance with
         | Some v when v.signature.S.is_mut -> (
-            match Lower_calls.passed v args with T.Arg.Value s :: _ -> Some s | _ -> None)
+            match passed r args with T.Arg.Value s :: _ -> Some s | _ -> None)
         | Some _ -> None
         | None -> ( match args with T.Arg.Value s :: _ -> Some s | _ -> None))
     | T.Expr.Call_value { callee; args = T.Arg.Value s :: _; _ } -> (
@@ -533,7 +533,13 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
               let span = d.T.Decl.span in
               let params =
                 List.mapi
-                  (fun i (p : S.param) -> { T.Local.id = -(i + 1); name = p.S.name; ty = p.S.ty; span })
+                  (fun index (p : S.param) ->
+                    {
+                      T.Parameter.param = p;
+                      index;
+                      local = { T.Local.id = -(index + 1); name = p.S.name; ty = p.S.ty; span };
+                      subject = Tst.Call.is_subject signature index;
+                    })
                   signature.S.params
               in
               Hashtbl.replace st.foreign_verbs (key d.T.Decl.id []) f;

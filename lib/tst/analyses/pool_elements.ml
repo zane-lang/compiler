@@ -81,22 +81,6 @@ let bind w (l : T.Local.t) p =
     w.changed <- true
   end
 
-(* The parameter types of a call, subject included, at the callee's generic
-   arguments. *)
-let slots env (r : T.Verb_ref.t) =
-  match Env.signature_of env r with
-  | None -> []
-  | Some sg ->
-      let s = List.map (fun ((p : Ty.param), a) -> (p.Ty.id, a)) r.T.Verb_ref.instance in
-      List.map (fun (p : S.param) -> Ty.subst s p.S.ty) sg.S.params
-
-(* The parameter types of a call through the function value [f], its
-   subject first, as Function_calls.call_value passes the arguments. *)
-let value_slots (f : T.Expr.t) =
-  match Ty.strip_mode f.T.Expr.ty with
-  | Ty.Verb { Ty.this_; params; _ } -> Option.to_list this_ @ params
-  | _ -> []
-
 (* The local a place is reached through, without passing a reference. *)
 let rec root (e : T.Expr.t) =
   match e.T.Expr.node with
@@ -153,35 +137,13 @@ and value w (e : T.Expr.t) =
   if reaches w.env e.T.Expr.ty then p else constant
 
 and node w (e : T.Expr.t) =
-  let args slots a =
-    let rec go slots a =
-      match (slots, a) with
-      | s :: slots, T.Arg.Value v :: a -> into w s v :: go slots a
-      | _ :: slots, T.Arg.Block _ :: a -> go slots a
-      | [], T.Arg.Value v :: a -> value w v :: go [] a
-      | [], T.Arg.Block _ :: a -> go [] a
-      | _, [] -> []
-    in
-    go slots a
-  in
   let given = List.concat_map (function Traverse.Arm b | Traverse.Handler b -> results b | _ -> []) in
   let resolved = meets (List.map (value w) (given (Traverse.parts e))) in
   match e.T.Expr.node with
   | T.Expr.Var (T.Name_ref.Local l) -> local w l
   | T.Expr.Var _ | T.Expr.Foreign_global _ | T.Expr.Lambda _ -> constant
-  | T.Expr.Call { callee; args = a; _ } | T.Expr.Construct { ctor = callee; args = a; _ } ->
-      meet resolved (meets (args (slots w.env callee) a))
-  | T.Expr.Call_value { callee; args = a; _ } -> meet resolved (meets (args (value_slots callee) a))
-  | T.Expr.Construct_fields { ctor; fields; _ } ->
-      let ss = slots w.env ctor in
-      meet resolved
-        (meets
-           (List.map
-              (fun (f : T.Field_value.t) ->
-                match List.nth_opt ss f.T.Field_value.slot with
-                | Some s -> into w s f.T.Field_value.value
-                | None -> value w f.T.Field_value.value)
-              fields))
+  | T.Expr.Call _ | T.Expr.Construct _ | T.Expr.Call_value _ | T.Expr.Construct_fields _ ->
+      meet resolved (meets (List.map (fun (_, _, p) -> p) (arguments w (Option.value ~default:[] (Call.of_expr e)))))
   | T.Expr.Init fields ->
       meets
         (List.map
@@ -200,6 +162,17 @@ and node w (e : T.Expr.t) =
         (meets
            (List.filter_map (function Traverse.Same x -> Some (value w x) | _ -> None) (Traverse.parts e)))
 
+(* A call's value arguments, each by the index of the parameter it fills,
+   with its provenance as stored into that parameter at the call's
+   instance. *)
+and arguments w passes =
+  List.filter_map
+    (fun (p : Call.pass) ->
+      match p.Call.arg with
+      | T.Arg.Value v -> Some (p.Call.index, v, into w p.Call.ty v)
+      | T.Arg.Block _ -> None)
+    passes
+
 (* A requirement on the value [p] describes: met, added to the enclosing
    verb's requirements, or reported with [say]. *)
 let require w p say =
@@ -213,57 +186,26 @@ let pool_start (r : T.Verb_ref.t) =
       true
   | _ -> false
 
-(* A call's value arguments, by position, each with its provenance in the
-   slot [ss] gives it. *)
-let given w ss (a : T.Arg.t list) =
-  let prov i (v : T.Expr.t) = match List.nth_opt ss i with Some s -> into w s v | None -> value w v in
-  List.filter_map (function i, T.Arg.Value v -> Some (i, v, prov i v) | _ -> None) (List.mapi (fun i x -> (i, x)) a)
-
 (* What a call may store: the arguments other than the [i]th, into the
    subject's local when the call is [mutating], and into the local of each
    place an `&` is taken of. *)
-let stores w ss ~mutating given =
+let stores w passes ~mutating given =
   let others i = meets (List.filter_map (fun (j, _, p) -> if j = i then None else Some p) given) in
   let writes = match given with (0, subject, _) :: _ when mutating -> [ (0, subject) ] | _ -> [] in
   let lent =
     List.filter_map
-      (fun (i, v, _) ->
-        match List.nth_opt ss i with
-        | Some s when Ty.is_ref s && not (Ty.is_ref v.T.Expr.ty) -> Some (i, v)
+      (fun (p : Call.pass) ->
+        match p.Call.arg with
+        | T.Arg.Value v when Ty.is_ref p.Call.ty && not (Ty.is_ref v.T.Expr.ty) -> Some (p.Call.index, v)
         | _ -> None)
-      given
+      passes
   in
   List.iter (fun (i, v) -> Option.iter (fun l -> bind w l (others i)) (root v)) (writes @ lent)
 
-(* The index among a verb's parameter locals of the argument at each
-   position: a type or a number that picks the instance passes nothing and
-   has no local (Repeats.passed). *)
-let locals w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
-  let bound =
-    match Env.signature_of w.env callee with
-    | Some sg when List.length sg.S.params = List.length a ->
-        List.map (fun (p : S.param) -> Option.is_some p.S.binds) sg.S.params
-    | _ -> List.map (fun _ -> false) a
-  in
-  let next = ref 0 in
-  List.map2
-    (fun bound arg ->
-      match arg with
-      | T.Arg.Value { T.Expr.node = T.Expr.Type_arg _; _ } -> None
-      | _ when bound -> None
-      | _ ->
-          let i = !next in
-          incr next;
-          Some i)
-    bound a
-
-(* A call's effects: the requirements it checks of its arguments, and the
-   references it may store in the places it may write. *)
 let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
-  let ss = slots w.env callee in
-  let given = given w ss a in
-  let mutating = match Env.signature_of w.env callee with Some sg -> sg.S.is_mut | None -> false in
-  stores w ss ~mutating given;
+  let passes = Call.of_ref callee a in
+  let given = arguments w passes in
+  stores w passes ~mutating:callee.T.Verb_ref.signature.S.is_mut given;
   if pool_start callee then begin
     List.iter
       (function
@@ -285,12 +227,11 @@ let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
   end;
   match callee.T.Verb_ref.owner with
   | S.Declared id ->
+      (* A summary names each parameter by its index in the signature. *)
       let needs = Fixpoint.read w.summaries id in
-      let locals = Array.of_list (locals w callee a) in
       List.iter
         (fun (i, (v : T.Expr.t), p) ->
-          let needed = match locals.(i) with Some j -> Ints.mem j needs | None -> false in
-          if needed then
+          if Ints.mem i needs then
             require w p (fun why ->
                 Env.error w.env v.T.Expr.span
                   (Printf.sprintf
@@ -313,14 +254,14 @@ and stat w (s : T.Stat.t) =
 and expr w (e : T.Expr.t) =
   (match e.T.Expr.node with
   | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> call w callee args
-  | T.Expr.Call_value { callee; args; _ } ->
-      let ss = value_slots callee in
+  | T.Expr.Call_value { callee; _ } ->
+      let passes = Option.value ~default:[] (Call.of_expr e) in
       let mutating =
         match Ty.strip_mode callee.T.Expr.ty with
         | Ty.Verb { Ty.this_ = Some _; is_mut; _ } -> is_mut
         | _ -> false
       in
-      stores w ss ~mutating (given w ss args)
+      stores w passes ~mutating (arguments w passes)
   | T.Expr.Match { scrutinees; arms; _ } ->
       let p = meets (List.map (value w) scrutinees) in
       List.iter
@@ -380,7 +321,10 @@ let walk env summaries ~report decl params (body : [ `Block of T.Block.t | `Expr
   let w =
     { env; summaries; report = false; decl; provs = Hashtbl.create 16; steps = []; changed = true; needs = Ints.empty }
   in
-  List.iteri (fun i (l : T.Local.t) -> Hashtbl.replace w.provs l.T.Local.id (Needs (Ints.singleton i))) params;
+  List.iter
+    (fun (p : T.Parameter.t) ->
+      Hashtbl.replace w.provs p.T.Parameter.local.T.Local.id (Needs (Ints.singleton p.T.Parameter.index)))
+    params;
   let once w = match body with `Block b -> block w b | `Expr e -> expr w e in
   while w.changed do
     w.changed <- false;

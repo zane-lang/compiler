@@ -17,6 +17,11 @@ module Types = Types
 module Signature = Signature
 module Nodes = Nodes
 
+(** The view of a call that every analysis and lowering reads: each argument
+    with the parameter it fills, its type at the call's instance and its
+    role, from the signature the checker recorded on the call. *)
+module Call = Call
+
 (** A decimal literal's single, which lowering embeds as checked here. *)
 module Decimal = Decimal
 

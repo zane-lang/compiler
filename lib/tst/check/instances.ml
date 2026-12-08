@@ -116,7 +116,7 @@ let in_instance env ?(args = []) (s : S.t) subst at f =
       at_origin env origin @@ fun () -> with_note env (describe_path path) f
 
 let verb_ref (s : S.t) subst =
-  { T.Verb_ref.owner = s.owner; name = s.name; instance = binding_args s subst }
+  { T.Verb_ref.owner = s.owner; name = s.name; signature = s; instance = binding_args s subst }
 
 
 (* A concept type is never storage (syntax.md §2.8), and a concept type may

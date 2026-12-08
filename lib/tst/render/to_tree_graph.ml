@@ -217,7 +217,7 @@ let decl ~bodies (d : Decl.t) =
                             (C_interface.to_string foreign.Foreign.c_function)) );
                    ]
                | Decl.Checked { params = ps; body } ->
-                   [ ("params", map_seq (fun p -> Leaf (local p)) ps); ("body", block body) ])))
+                   [ ("params", map_seq (fun (p : Parameter.t) -> Leaf (local p.Parameter.local)) ps); ("body", block body) ])))
   | Decl.Subscript { signature; params = ps; value } ->
       group "subscript"
         (fields
@@ -225,7 +225,7 @@ let decl ~bodies (d : Decl.t) =
            @ with_body
                (match value with
                | None -> [ ("body", Leaf "checked per instance") ]
-               | Some v -> [ ("params", map_seq (fun p -> Leaf (local p)) ps); ("value", expr v) ])))
+               | Some v -> [ ("params", map_seq (fun (p : Parameter.t) -> Leaf (local p.Parameter.local)) ps); ("value", expr v) ])))
 
 let instance (i : Instance.t) =
   group "instance"
@@ -236,7 +236,7 @@ let instance (i : Instance.t) =
              (Printf.sprintf "%s #%d with %s" i.signature.name i.decl
                 (String.concat ", "
                    (List.map (fun ((p : Ty.param), a) -> p.name ^ " = " ^ Ty.arg_to_string a) i.args))) );
-         ("params", map_seq (fun p -> Leaf (local p)) i.params);
+         ("params", map_seq (fun (p : Parameter.t) -> Leaf (local p.Parameter.local)) i.params);
          ("body", block i.body);
        ])
 

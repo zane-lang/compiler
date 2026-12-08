@@ -16,12 +16,24 @@ module Local = struct
   type t = { id : int; name : string; ty : Ty.t; span : Span.t }
 end
 
-(* D8: a call names its callee, and the generic arguments it was instantiated
-   at. *)
+(* A parameter of a body, as the body reads it: the signature's parameter,
+   its position among the signature's parameters, and the local that holds
+   its argument. A parameter that binds a type or a number (generics.md
+   §5.3) passes no value, so it has no local and no row. [subject] marks a
+   method's or a subscript's `this` (Call.is_subject). *)
+module Parameter = struct
+  type t = { param : Signature.param; index : int; local : Local.t; subject : bool }
+end
+
+(* D8: a call names its callee, the signature the overload resolved to
+   (before the instance is applied), and the generic arguments it was
+   instantiated at. [Call] reads the two together for the parameter each
+   argument fills. *)
 module Verb_ref = struct
   type t = {
     owner : Signature.owner;
     name : string;
+    signature : Signature.t;
     instance : (Ty.param * Ty.arg) list;
   }
 end
@@ -226,7 +238,7 @@ module Handle = Handle
    body pass 5 typed. *)
 module Decl = struct
   type body =
-    | Checked of { params : Local.t list; body : Block.t }
+    | Checked of { params : Parameter.t list; body : Block.t }
     (* A generic verb's body is checked once per instantiation (D12), so the
        declaration itself carries no body; its instances do. *)
     | Per_instance
@@ -259,7 +271,7 @@ module Decl = struct
        lambdas this build gives C symbols. *)
     | Constant of { name : string; ty : Ty.t; value : Expr.t; export : string option }
     | Verb of { signature : Signature.t; body : body }
-    | Subscript of { signature : Signature.t; params : Local.t list; value : Expr.t option }
+    | Subscript of { signature : Signature.t; params : Parameter.t list; value : Expr.t option }
     | Enum_map of {
         enum : Ty.t;
         property : string;
@@ -277,7 +289,7 @@ module Instance = struct
     decl : int;
     signature : Signature.t;
     args : (Ty.param * Ty.arg) list;
-    params : Local.t list;
+    params : Parameter.t list;
     body : Block.t;
     (* The origin of the instance, for a diagnostic inside it: the generic,
        its arguments, and the call that required the instance. *)

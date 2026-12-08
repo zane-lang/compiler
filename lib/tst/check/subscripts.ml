@@ -20,7 +20,7 @@ open Members
 let subscript_body env (d : decl) (s : S.t) subst =
   match d.kind with
   | Verb { N.Verb_decl.node = N.Verb_decl.Subscript { value; _ }; _ } ->
-      let ctx, locals = verb_context env d s subst in
+      let ctx, params = verb_context env d s subst in
       let v = expr env ctx value in
       let rec is_place (e : T.Expr.t) =
         match e.T.Expr.node with
@@ -33,7 +33,7 @@ let subscript_body env (d : decl) (s : S.t) subst =
         error env v.T.Expr.span
           "a subscript's body is a place expression: a symbol, a field of one, or a \
            subscript of one (syntax.md §3.6)";
-      Some (locals, v)
+      Some (params, v)
   | _ -> None
 
 (* A subscript declares no result type: its result type is the type of the

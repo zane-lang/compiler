@@ -205,7 +205,7 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
     | Foreign.View, Some p when C_interface.is_c_string p -> (Foreign.Terminated, value)
     | _ -> (c, value)
   in
-  let args = List.mapi terminated (List.map arg v.params) in
+  let args = List.mapi terminated (List.map arg (locals v)) in
   let ret = v.signature.S.ret in
   let result = crossing st span ret in
   let shape = match result with Foreign.Value -> c_shape st span ret | _ -> None in

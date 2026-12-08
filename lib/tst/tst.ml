@@ -4,6 +4,7 @@ module Handle = Handle
 module Types = Types
 module Signature = Signature
 module Nodes = Nodes
+module Call = Call
 module Decimal = Decimal
 module Exits = Exits
 module States = States

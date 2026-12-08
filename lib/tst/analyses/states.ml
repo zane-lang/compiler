@@ -44,6 +44,12 @@ let subject s (l : T.Local.t) = Hashtbl.replace s.subjects l.T.Local.id ()
 let param s (l : T.Local.t) = Hashtbl.replace s.params l.T.Local.id ()
 let binder s (l : T.Local.t) = Hashtbl.replace s.binders l.T.Local.id ()
 
+(* A body's parameters: its subject, and each other parameter. *)
+let parameters s (ps : T.Parameter.t list) =
+  List.iter
+    (fun (p : T.Parameter.t) -> if p.T.Parameter.subject then subject s p.T.Parameter.local else param s p.T.Parameter.local)
+    ps
+
 (* The place each declared subscript's body projects, read from the
    declaration, or from any instance of a generic subscript: the projected
    place does not depend on the type arguments. *)
@@ -55,7 +61,7 @@ let projections (p : T.Program.t) =
         (fun (d : T.Decl.t) ->
           match d.T.Decl.node with
           | T.Decl.Subscript { params = this :: _; value = Some v; _ } ->
-              Hashtbl.replace table d.T.Decl.id (this.T.Local.id, v)
+              Hashtbl.replace table d.T.Decl.id (this.T.Parameter.local.T.Local.id, v)
           | _ -> ())
         pkg.T.Package.decls)
     p.T.Program.packages;
@@ -65,7 +71,7 @@ let projections (p : T.Program.t) =
       | this :: _, [ { T.Stat.node = T.Stat.Return v; _ } ]
         when i.T.Instance.signature.S.kind = S.Subscript
              && not (Hashtbl.mem table i.T.Instance.decl) ->
-          Hashtbl.replace table i.T.Instance.decl (this.T.Local.id, v)
+          Hashtbl.replace table i.T.Instance.decl (this.T.Parameter.local.T.Local.id, v)
       | _ -> ())
     p.T.Program.instances;
   table
@@ -153,7 +159,7 @@ let of_program (p : T.Program.t) =
   let params has_this ps =
     List.iteri (fun i (l : T.Local.t) -> if i = 0 && has_this then subject s l else param s l) ps
   in
-  let verb (sg : S.t) = params (S.is_method sg || sg.S.kind = S.Subscript) in
+  let verb (_ : S.t) = parameters s in
   let rec block (b : T.Block.t) =
     Option.iter (param s) b.T.Block.binder;
     List.iter (fun st -> List.iter expr (Traverse.stat_exprs st)) b.T.Block.stats
