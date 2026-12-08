@@ -1,6 +1,8 @@
 (* Expansions: an analysis over the finished TST (docs/design/semantics.md
-   D1). A verb that takes a block or a literal -- any parameter of a concept
-   type -- has no function of its own: each call to such a verb is replaced
+   D1). A verb that takes a block or a literal -- a parameter of a concept
+   type at the instance a call names, other than a `T Type` parameter, which
+   binds a type and passes nothing (Call.expands) -- has no function of its
+   own: each call to such a verb is replaced
    by its body (docs/design/lowering.md L11). So such a verb must not reach a
    call to itself through the bodies it is written out into, or writing it
    out would never end. A declared subscript's body is also written out where

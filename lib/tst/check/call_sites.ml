@@ -64,8 +64,8 @@ let coerces site = match site.form with Operator | Flip -> false | _ -> true
 
 let skip env ctx site = skip_handler env ctx site.handle
 
-(* The candidate the site resolves to, tried stage by stage: a stage is
-   reached only when no candidate of the earlier stages matches
+(* The candidate the site resolves to. [resolve] tries [stages] in order and
+   reaches a stage only when no candidate of the earlier stages matches
    (functions.md §6.1). [missing] runs when no stage holds a candidate, and
    reports why. A site with an argument that failed to type reports
    nothing more. *)

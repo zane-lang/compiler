@@ -52,7 +52,7 @@ let mismatch name params args =
     (Printf.sprintf "a call to %s gives %d arguments for %d parameters" name (List.length args) (List.length params))
 
 (* The type of each of [r]'s parameters at [r]'s instance, in order: what a
-   field constructor's entries are passed to, the omitted ones included. *)
+   field constructor's entries are passed to, the omitted entries included. *)
 let param_types (r : T.Verb_ref.t) =
   let subst = instance r in
   List.map (fun (p : S.param) -> Ty.subst subst p.S.ty) r.T.Verb_ref.signature.S.params

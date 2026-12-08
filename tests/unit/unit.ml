@@ -1515,6 +1515,7 @@ let () =
   Type_members.run check;
   Layout_predicates.run check;
   signatures ();
+  Call_view.run ();
   overloads ();
   Quiet_checks.run ();
   entries ();

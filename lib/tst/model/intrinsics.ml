@@ -184,8 +184,8 @@ let operator_token : Sst.Nodes.Operator.node -> string = function
    name and lowering folds once it has the literal. *)
 let negate_literal = "@concepts$negate"
 
-(* The signature a call to [negate_literal] records: it takes the literal
-   and gives one of the same kind. *)
+(* The signature a call to [negate_literal] records: it takes an integer
+   literal and gives an integer literal. *)
 let negate_signature =
   verb ~namespace:"concepts" ~kind:S.Function ~name:"~" ~spelling:negate_literal
     [ param "value" (Ty.Concept Ty.Integer_lit) ]
