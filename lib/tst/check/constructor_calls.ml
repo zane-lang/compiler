@@ -130,7 +130,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
         let name = f.N.Field_arg.name.N.Name.text in
         note_field env seen f.N.Field_arg.name;
         let v = expr env ctx f.N.Field_arg.value in
-        (name, f, { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span; subject = false }))
+        (name, f, { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span }))
       fs
   in
   let field_cands =

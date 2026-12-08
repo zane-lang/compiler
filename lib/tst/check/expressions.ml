@@ -51,7 +51,7 @@ let expr env ?(flow = false) ctx (e : N.Expr.t) : T.Expr.t =
   | N.Expr.Spawn call -> spawn env ctx call
   | N.Expr.Comptime call -> comptime env ctx span call
   | N.Expr.Match m -> match_ env ~flow ctx m
-  | N.Expr.VerbCall call -> fst (verb_call env ~flow ctx call)
+  | N.Expr.VerbCall call -> verb_call env ~flow ctx call
   | N.Expr.FuncLambda l ->
       lambda env ctx span ~this_type:None ~params:l.N.Func_lambda.params ~ret_type:l.N.Func_lambda.ret_type
         ~is_mut:false ~body:l.N.Func_lambda.body

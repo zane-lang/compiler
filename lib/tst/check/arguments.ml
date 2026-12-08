@@ -22,10 +22,10 @@ let actual_of env ctx (a : N.Call_arg.t) =
   match a.N.Call_arg.node with
   | N.Call_arg.Value e ->
       let v = expr env ctx e in
-      { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span; subject = false }
+      { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span }
   | N.Call_arg.Block b ->
       let typed, ty = block_argument env ctx b in
-      { arg = T.Arg.Block typed; aty = ty; aspan = a.N.Call_arg.span; subject = false }
+      { arg = T.Arg.Block typed; aty = ty; aspan = a.N.Call_arg.span }
 
 let any_error actuals = List.exists (fun a -> Ty.contains_error a.aty) actuals
 

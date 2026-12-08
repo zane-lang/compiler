@@ -18,15 +18,15 @@ open Subscripts
 
 (* Calling a function value. A function value is one value with one type, so
    there is one candidate; the call's arguments are still coercion sites. *)
-let call_value env ~flow ctx span (fn : T.Expr.t) actuals handle =
+let call_value env ~flow ?(as_method = false) ctx span (fn : T.Expr.t) actuals handle =
   match Ty.strip_mode fn.T.Expr.ty with
   | Ty.Veiled p ->
       Veiled.call env span p;
       skip_handler env ctx handle;
-      (invalid span, None)
+      invalid span
   | Ty.Error ->
       skip_handler env ctx handle;
-      (invalid span, None)
+      invalid span
   | Ty.Verb v -> (
       let params =
         (match v.Ty.this_ with Some t -> [ t ] | None -> []) @ v.Ty.params
@@ -45,7 +45,9 @@ let call_value env ~flow ctx span (fn : T.Expr.t) actuals handle =
           S.owner = S.Intrinsic "<value>";
           name;
           home = S.Package ctx.package;
-          kind = S.Function;
+          (* Written as a method, the call passes its subject first, which is
+             never converted (Call.is_subject). *)
+          kind = (if as_method && Option.is_some v.Ty.this_ then S.Method else S.Function);
           generics = [];
           params = List.mapi (fun i t -> S.param (string_of_int i) t) params;
           ret = v.Ty.ret;
@@ -53,7 +55,7 @@ let call_value env ~flow ctx span (fn : T.Expr.t) actuals handle =
           is_mut = v.Ty.is_mut;
         }
       in
-      if any_failed actuals then (skip_handler env ctx handle; (invalid span, None))
+      if any_failed actuals then (skip_handler env ctx handle; invalid span)
       else
         match
           report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
@@ -62,21 +64,21 @@ let call_value env ~flow ctx span (fn : T.Expr.t) actuals handle =
         with
         | None ->
             skip_handler env ctx handle;
-            (invalid span, None)
+            invalid span
         | Some o ->
             let handler = owe_handler env ~flow ctx ~what ~span ~abort:v.Ty.abort ~ok:v.Ty.ret handle in
             let args = List.filter_map Fun.id o.converted in
-            (mk (T.Expr.Call_value { callee = fn; args; handler }) v.Ty.ret span, None))
+            mk (T.Expr.Call_value { callee = fn; args; handler }) v.Ty.ret span)
   | other ->
       error env fn.T.Expr.span (Printf.sprintf "%s is not a function value, so it cannot be called" (quote (Ty.to_string other)));
       skip_handler env ctx handle;
-      (invalid span, None)
+      invalid span
 
 (* A call to the intrinsic operation [name], resolved among its [cands]. *)
 let intrinsic_call env ~flow ctx ?at span name cands actuals handle =
   if any_failed actuals then (
     skip_handler env ctx handle;
-    (invalid span, None))
+    invalid span)
   else
     match
       report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
@@ -85,7 +87,7 @@ let intrinsic_call env ~flow ctx ?at span name cands actuals handle =
     with
     | None ->
         skip_handler env ctx handle;
-        (invalid span, None)
+        invalid span
     | Some o ->
         finish_call env ~flow ctx ?at ~span ~what:(quote name) o handle (fun callee args handler ->
             T.Expr.Call { callee; args; handler })
@@ -95,7 +97,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
     let cands = List.filter_map (fun (d : decl) -> Verbs.signature env.verbs d.id) cands in
     if any_failed actuals then begin
       skip_handler env ctx handle;
-      (invalid span, None)
+      invalid span
     end
     else
       match
@@ -105,7 +107,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
       with
       | None ->
           skip_handler env ctx handle;
-          (invalid span, None)
+          invalid span
       | Some o ->
           finish_call env ~flow ctx ~at ~span ~what:(quote name) o handle (fun callee args handler ->
               T.Expr.Call { callee; args; handler })
@@ -128,14 +130,14 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
               let hint = missing_import_hint env ctx.file text ~members:(package_values env) in
               error env at (Printf.sprintf "no function named %s is in scope%s" (quote text) hint);
               skip_handler env ctx handle;
-              (invalid span, None)
+              invalid span
           | fns -> call_decls ~at:id.N.Name.span ~name:text fns))
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package = q; ident }; span = at } -> (
       match qualified env ctx.file q.N.Name.text ident.N.Name.text ~members:(package_values env) with
       | Error message ->
           error env q.N.Name.span message;
           skip_handler env ctx handle;
-          (invalid span, None)
+          invalid span
       | Ok (pkg, found, reachable) -> (
           Uses.add env.per_check.uses q.N.Name.span (Uses.Package pkg);
           let name = pkg ^ "$" ^ ident.N.Name.text in
@@ -148,7 +150,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
                 (if found <> [] then Printf.sprintf "%s is private to the package %s" (quote ident.N.Name.text) (quote pkg)
                  else Printf.sprintf "the package %s has no function %s" (quote pkg) (quote ident.N.Name.text));
               skip_handler env ctx handle;
-              (invalid span, None)
+              invalid span
           | fns -> call_decls ~at:ident.N.Name.span ~name fns))
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Intrinsic { package = ns; ident }; span = at } -> (
       let ns = ns.N.Name.text and text = ident.N.Name.text in
@@ -156,7 +158,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
       | [] ->
           error env at (Printf.sprintf "no intrinsic operation named %s" (quote ("@" ^ ns ^ "$" ^ text)));
           skip_handler env ctx handle;
-          (invalid span, None)
+          invalid span
       | _ when Intrinsics.is_worker ("@" ^ ns ^ "$" ^ text) ->
           (* A worker intrinsic is a method of its subject (control-flow.md
              §4.1), so no function of that name exists. *)
@@ -165,7 +167,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
                "%s is a `mut` method of its subject, called as `subject!%s(...)` (control-flow.md §4.1)"
                (quote ("@" ^ ns ^ "$" ^ text)) ("@" ^ ns ^ "$" ^ text));
           skip_handler env ctx handle;
-          (invalid span, None)
+          invalid span
       | cands -> intrinsic_call env ~flow ctx ~at span ("@" ^ ns ^ "$" ^ text) cands actuals handle)
   | _ -> value_call (expr env ctx callee)
 
@@ -178,7 +180,6 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
    write that conversion itself, since the conversion applies to a function
    value's result rather than to a value. *)
 let worker_call env ~flow ctx span name cands actuals handle =
-  let actuals = match actuals with a :: rest -> { a with subject = true } :: rest | [] -> [] in
   let written (s : S.t) = { s with S.params = List.filteri (fun i _ -> i < List.length s.S.params - 1) s.S.params } in
   let views = List.map written cands in
   match
@@ -188,7 +189,7 @@ let worker_call env ~flow ctx span name cands actuals handle =
   with
   | None ->
       skip_handler env ctx handle;
-      (invalid span, None)
+      invalid span
   | Some o ->
       write_subject env ctx (List.hd actuals);
       let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) cands in

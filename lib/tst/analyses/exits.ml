@@ -29,8 +29,9 @@ and expr_exits (e : T.Expr.t) =
 (* Whether `@controlflow$exitFromCall` is in a block's own frame. *)
 let block b = exits b <> []
 
-(* The verb a call names, when the call names a declared verb. *)
-let callee (e : T.Expr.t) =
+(* The reference of a call that names a declared verb, and its
+   declaration. *)
+let declared (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Call { callee = r; _ }
   | T.Expr.Construct { ctor = r; _ }
@@ -40,8 +41,11 @@ let callee (e : T.Expr.t) =
   | T.Expr.Coerce { ctor = r; _ }
   | T.Expr.Coerce_elements { ctor = r; _ }
   | T.Expr.Subscript { impl = r; _ } -> (
-      match r.T.Verb_ref.owner with S.Declared id -> Some (id, r.T.Verb_ref.name) | _ -> None)
+      match r.T.Verb_ref.owner with S.Declared id -> Some (id, r) | _ -> None)
   | _ -> None
+
+(* The verb a call names, when the call names a declared verb. *)
+let callee e = Option.map (fun (id, (r : T.Verb_ref.t)) -> (id, r.T.Verb_ref.name)) (declared e)
 
 
 (* Reports each call to an exiting verb written in no block, and gives the

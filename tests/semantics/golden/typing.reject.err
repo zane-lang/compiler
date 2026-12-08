@@ -778,6 +778,10 @@ File "fixtures/typing/reject/bad/expansions.zn", line 39, characters 45-58:
 39 | Int around(stand Stand, n @concepts$Int) => stand[Int(n)];
    |                                             ^^^^^^^^^^^^^
 Error: `around` expands into itself: it takes a block or a literal, so each call to it is written out in place of the call, and this call is reached again
+File "fixtures/typing/reject/bad/expansions.zn", line 45, characters 5-12:
+45 |     spin(x);
+   |     ^^^^^^^
+Error: `spin` expands into itself: it takes a block or a literal, so each call to it is written out in place of the call, and this call is reached again
 File "fixtures/typing/reject/bad/growing.zn", line 5, characters 47-64:
 5 | type Grow<T Type> = variant { done Unit; more Grow<Array<T, 2>>; }
   |                                               ^^^^^^^^^^^^^^^^^

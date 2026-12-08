@@ -77,8 +77,8 @@ let subscript env ctx span target args =
     List.filter (fun (s : S.t) -> List.mem s.home homes && accessible_sig ctx s) (Verbs.subscripts env.verbs)
   in
   let actuals =
-    { arg = T.Arg.Value target; aty = target.T.Expr.ty; aspan = target.T.Expr.span; subject = true }
-    :: List.map (fun (a : T.Expr.t) -> { arg = T.Arg.Value a; aty = a.T.Expr.ty; aspan = a.T.Expr.span; subject = false }) args
+    { arg = T.Arg.Value target; aty = target.T.Expr.ty; aspan = target.T.Expr.span }
+    :: List.map (fun (a : T.Expr.t) -> { arg = T.Arg.Value a; aty = a.T.Expr.ty; aspan = a.T.Expr.span }) args
   in
   (* A subscript of a veiled value, or with a veiled argument, resolves in
      each instance (generics.md §3.8); here it resolves only to a candidate

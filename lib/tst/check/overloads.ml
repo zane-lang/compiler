@@ -9,14 +9,10 @@ module S = Signature
 open Context
 open Instances
 
-(* An argument as the call site wrote it, already typed. *)
-type actual = {
-  arg : T.Arg.t;
-  aty : Ty.t;
-  aspan : Span.t;
-  (* A method's subject is never converted (types.md §4.6). *)
-  subject : bool;
-}
+(* An argument as the call site wrote it, already typed. Whether it is a
+   subject is a property of the parameter it lands at (Call.is_subject), not
+   of the argument. *)
+type actual = { arg : T.Arg.t; aty : Ty.t; aspan : Span.t }
 
 type phase = Direct | Generic | Implicit
 
@@ -308,11 +304,13 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
     let pairs = List.combine s.params slots in
     let kept = block_params s in
     (* An argument the implicit phase converts, through the single implicit
-       constructor that takes the argument to its parameter's type. *)
-    let convert site_errors subst (p : S.param) a =
+       constructor that takes the argument to its parameter's type. A
+       subject is never converted (types.md §4.6). *)
+    let convert site_errors subst i (p : S.param) a =
       let dst = Ty.subst subst p.ty in
+      let subject = Call.is_subject s i in
       match arg_expr a.arg with
-      | Some e when (not a.subject) && Ty.free_params dst = [] -> (
+      | Some e when (not subject) && Ty.free_params dst = [] -> (
           match implicit_constructors env ~src:a.aty ~dst with
           | [ found ] -> Some (Some (T.Arg.Value (coerce_value e found)))
           | [] -> convert_elements env site_errors a e dst
@@ -329,7 +327,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
       (* A literal's length may still be a parameter of the verb being
          checked, when its body is checked once for every instance; its
          element type is what the conversion needs fixed. *)
-      | Some e when not a.subject -> convert_elements env site_errors a e dst
+      | Some e when not subject -> convert_elements env site_errors a e dst
       | _ -> None
     in
     let subst, marks =
@@ -363,14 +361,14 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
         else begin
           let site_errors = ref (stored_elements env s subst slots) in
           let converted =
-            List.map2
-              (fun ((p : S.param), slot) mark ->
+            List.mapi
+              (fun i (((p : S.param), slot), mark) ->
                 match (slot, mark) with
                 | None, _ -> Some None
                 | Some a, Some `Exact -> Some (Some (held_literal (Ty.subst subst p.ty) a.arg))
-                | Some a, Some `Convert -> convert site_errors subst p a
+                | Some a, Some `Convert -> convert site_errors subst i p a
                 | _ -> None)
-              pairs marks
+              (List.combine pairs marks)
           in
           match all_some converted with
           | None -> None
