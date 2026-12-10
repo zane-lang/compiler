@@ -92,17 +92,6 @@ and param_concepts (t : Ty.t) =
 (* The first concept type [t] holds as storage, in written order. *)
 let concept_in t = List.nth_opt (concepts_in t) 0
 
-let mentions_concept t = Option.is_some (concept_in t)
-
-(* How a message names the concept a type holds: the type itself, or the
-   type argument that is a concept. *)
-let describe_concept (t : Ty.t) =
-  match concept_in t with
-  | Some c when Ty.same c t -> Printf.sprintf "%s is a concept type" (quote (Ty.to_string t))
-  | Some c ->
-      Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string t)) (quote (Ty.to_string c))
-  | None -> quote (Ty.to_string t)
-
 (* A roaming owner `^T` stands only on a local, a parameter or a return type
    (syntax.md §2.3): [what] names the place [t] was written, such as a field
    or a type argument. *)
@@ -113,26 +102,55 @@ let misplaced_roaming env span what (t : Ty.t) =
         type, so it cannot be %s"
        (quote (Ty.to_string t)) what)
 
-(* The type later checks see for storage written [t]: [t] itself, or
-   [Ty.Error] once [t] is reported, so a rejected type draws no second
-   diagnostic (D4). [what] names the storage, such as "a field", and [of_]
-   the declaration it belongs to, when the message names one. [roaming] is
-   true when the storage may be a roaming owner: a local and a verb's result
-   or abort type may, and a field, a constant or a type's definition may not
-   (syntax.md §2.3). *)
-let check_storage env ?(roaming = false) ?of_ span what (t : Ty.t) =
-  let what = match of_ with Some name -> Printf.sprintf "%s of %s" what (quote name) | None -> what in
-  if mentions_concept t then begin
-    error env span
-      (Printf.sprintf "%s, which is never storage, so it cannot be %s"
-         (describe_concept t) what);
-    Ty.Error
-  end
-  else if Ty.is_roaming t && not roaming then begin
-    misplaced_roaming env span what t;
-    Ty.Error
-  end
-  else t
+(* Where a type is written, for the storage rule (syntax.md §2.8). At a
+   [Stored] place the type is storage itself, as a field's, a local's or a
+   result's is; [what] names the place, such as "a field". A [Parameter]'s
+   type may be a concept type, and so may an entry type of a concept type
+   it has, as the element of `@concepts$Array<@concepts$Array<@concepts$Int,
+   2>, n>` is; only a concept type inside a storage type in it is storage
+   ([param_concepts]). *)
+type place = Stored of string | Parameter of string
+
+(* The concept type that [storage] rejects in [t] at [place], with the type
+   that holds it, or [None]. *)
+let rejected place (t : Ty.t) =
+  match place with
+  | Stored _ -> Option.map (fun c -> (t, c)) (concept_in t)
+  | Parameter _ -> List.nth_opt (param_concepts t) 0
+
+(* The type later checks see for a type [t] written at [place]: [t] itself,
+   or [Ty.Error] once [t] is reported, so a rejected type draws no second
+   diagnostic (D4). Every place that holds storage checks its type here, so
+   the rule has one message: it names the concept type, the type that holds
+   it, and the place. [of_] names the declaration the place belongs to, and
+   [note] how the place came about, such as the instance that made it.
+   [roaming] is true when the storage may be a roaming owner: a local and a
+   verb's result or abort type may, and a field, a constant or a type's
+   definition may not (syntax.md §2.3). *)
+let storage env ?(roaming = false) ?of_ ?note span place (t : Ty.t) =
+  let of_ = match of_ with Some name -> Printf.sprintf " of %s" (quote name) | None -> "" in
+  let where =
+    match place with
+    | Stored what -> what ^ of_
+    | Parameter name -> Printf.sprintf "in the type of the parameter %s%s" (quote name) of_
+  in
+  match rejected place t with
+  | Some (holder, c) ->
+      let held =
+        if Ty.same holder c then Printf.sprintf "%s is a concept type" (quote (Ty.to_string c))
+        else
+          Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string holder)) (quote (Ty.to_string c))
+      in
+      error env span
+        (Printf.sprintf "%s, which is never storage, so it cannot be %s%s" held where
+           (match note with Some n -> Printf.sprintf " (%s)" n | None -> ""));
+      Ty.Error
+  | None -> (
+      match place with
+      | Stored _ when Ty.is_roaming t && not roaming ->
+          misplaced_roaming env span where t;
+          Ty.Error
+      | _ -> t)
 
 (* `&` and `^` mark only a reference type (memory.md §2.1, §2.4). A type
    parameter may be a reference type or a value type, and is checked where
@@ -980,12 +998,12 @@ let define env (info : type_info) =
       let params = List.map (fun (p : Ty.param) -> (p.name, param_arg p)) info.params in
       let sc = scope ~params info.decl.file in
       let field (f : N.Body_field.t) =
-        check_storage env f.N.Body_field.type_.N.Type_expr.span "a field" (resolve env sc f.N.Body_field.type_)
+        storage env f.N.Body_field.type_.N.Type_expr.span (Stored "a field") (resolve env sc f.N.Body_field.type_)
       in
       let definition, reference =
         match value.N.Type_or_moulded.node with
         | N.Type_or_moulded.Raw te ->
-            (Distinct (check_storage env te.N.Type_expr.span "the definition of a type" (resolve env sc te)), None)
+            (Distinct (storage env te.N.Type_expr.span (Stored "the definition of a type") (resolve env sc te)), None)
         | N.Type_or_moulded.Moulded { N.Moulded.mould; axis; _ } ->
             let reference = axis.N.Type_axis.node = N.Type_axis.Reference in
             let declare make (n : N.Name.t) = Uses.add env.per_check.uses ~declaration:true n.N.Name.span (make info.tid n.N.Name.text) in

@@ -95,9 +95,14 @@ let signature_scope (d : decl) (intro : Introductions.bound) =
     ~params:(List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.params)
     d.file
 
-(* A value parameter of type [ty], which marks the type parameters its own
-   type introduced (generics.md §5.2). *)
-let value_param intro ~name ?has_default ty =
+(* A value parameter of type [ty], written at [span], which marks the type
+   parameters its own type introduced (generics.md §5.2). A concept type
+   inside a storage type in [ty] is storage (syntax.md §2.8), so the
+   signature keeps the type [Type_decls.storage] hands back. A type
+   parameter that a concept type fills is checked where an instance is made
+   (Instances.check_result). *)
+let value_param env intro ~span ~name ?has_default ty =
+  let ty = Type_decls.storage env span (Type_decls.Parameter name) ty in
   S.marking ?has_default ~marked:(Introductions.marked_params intro name) name ty
 
 let param env sc intro (p : N.Param.t) : S.param =
@@ -110,7 +115,7 @@ let param env sc intro (p : N.Param.t) : S.param =
         | Ty.Number_kind -> Ty.Concept Ty.Integer_lit
       in
       S.param ~binds name ty
-  | None -> value_param intro ~name (Type_decls.param_type env sc p.N.Param.type_)
+  | None -> value_param env intro ~span:p.N.Param.span ~name (Type_decls.param_type env sc p.N.Param.type_)
 
 let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
 
@@ -372,11 +377,11 @@ let promote env tables =
 let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   let intro = introduce env d.file (Introductions.of_verb ~numbers:(numbers_of tables d v) v) in
   (* A result and an abort type are storage (syntax.md §2.8), and the
-     signature keeps the type [Type_decls.check_storage] hands back, so a
+     signature keeps the type [Type_decls.storage] hands back, so a
      call of a verb whose result was rejected draws no second diagnostic.
      A result may be a roaming owner (syntax.md §2.3). *)
   let make ?(is_mut = false) ?(abort = None) ~kind ~name params ret_ty =
-    let stored what = Type_decls.check_storage env ~roaming:true ~of_:name d.span what in
+    let stored what = Type_decls.storage env ~roaming:true ~of_:name d.span (Type_decls.Stored what) in
     Some
       {
         S.owner = S.Declared d.id;
@@ -399,7 +404,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   | N.Verb_decl.Meth { name; this_type; params; ret_type; is_mut; _ } ->
       check_params_unique env d intro params;
       let sc = signature_scope d intro in
-      let this_ = value_param intro ~name:"this" (Type_decls.resolve env sc this_type) in
+      let this_ = value_param env intro ~span:this_type.N.Type_expr.span ~name:"this" (Type_decls.resolve env sc this_type) in
       let r, abort = ret env sc ret_type in
       make ~is_mut ~abort ~kind:S.Method ~name:name.N.Name.text
         (this_ :: List.map (param env sc intro) params)
@@ -446,7 +451,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         | N.Constructor_params.Fields fs ->
             List.map
               (fun (f : N.Constructor_field.t) ->
-                value_param intro ~name:f.N.Constructor_field.name.N.Name.text
+                value_param env intro ~span:f.N.Constructor_field.span ~name:f.N.Constructor_field.name.N.Name.text
                   ~has_default:(Option.is_some f.N.Constructor_field.default)
                   (Type_decls.param_type env sc f.N.Constructor_field.type_))
               fs
@@ -466,7 +471,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   | N.Verb_decl.Subscript { this_type; params; _ } ->
       check_params_unique env d intro params;
       let sc = signature_scope d intro in
-      let this_ = value_param intro ~name:"this" (Type_decls.resolve env sc this_type) in
+      let this_ = value_param env intro ~span:this_type.N.Type_expr.span ~name:"this" (Type_decls.resolve env sc this_type) in
       (* A subscript's result is "inferred from the projected place"
          (functions.md §2.9), which pass 5 types; [Subscripts] fills the result
          in. *)
@@ -648,29 +653,6 @@ let check_modes env (d : decl) (s : S.t) =
       Type_decls.check_function_types env d.span s.ret;
       Option.iter (Type_decls.check_function_types env d.span) s.abort
 
-(* A concept type is never storage (syntax.md §2.8). A parameter's own
-   type may be one, and so may an entry type of a concept type it has, as
-   the element of `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
-   is; a concept type anywhere else in a parameter's type, such as in what
-   a function-typed parameter returns or in a storage type its own
-   parameter has, is an element of a storage type
-   (Type_decls.param_concepts). A result and an abort type are storage
-   themselves, and [build] checks them as it makes the signature. A type
-   parameter that a concept type fills is checked where an instance is made
-   (Instances.check_result). *)
-let check_concepts env (d : decl) (s : S.t) =
-  List.iter
-    (fun (p : S.param) ->
-      match Type_decls.param_concepts p.S.ty with
-      | (t, c) :: _ ->
-          error env d.span
-            (Printf.sprintf
-               "the parameter %s holds %s inside %s, a storage type, and a concept type is never \
-                storage"
-               (quote p.S.name) (quote (Ty.to_string c)) (quote (Ty.to_string t)))
-      | [] -> ())
-    s.params
-
 (* Every member of the enum has exactly one entry. *)
 let check_enum_entries env (d : decl) (tid : Ty.type_id) members entries =
   let seen = Hashtbl.create 8 in
@@ -707,7 +689,7 @@ let enum_map env (tables : verbs) (d : decl) =
   | Enum_map { enum; property; type_; entries } -> (
       let sc = Type_decls.scope d.file in
       let enum_ty = Type_decls.resolve env sc enum in
-      let ty = Type_decls.check_storage env type_.N.Type_expr.span "the type of an enum map" (Type_decls.resolve env sc type_) in
+      let ty = Type_decls.storage env type_.N.Type_expr.span (Type_decls.Stored "the type of an enum map") (Type_decls.resolve env sc type_) in
       Hashtbl.replace tables.constant_types d.id ty;
       match enum_ty with
       | Ty.Error -> ()
@@ -812,8 +794,7 @@ let run env (tables : verbs) =
       | _ -> ());
       check_implicit env d s;
       check_constructor_target env d s;
-      check_modes env d s;
-      check_concepts env d s)
+      check_modes env d s)
     built;
   (* `main` takes no parameters, may return any type, and declares no abort
      type or `@primitives$String`, which the program reports when `main`

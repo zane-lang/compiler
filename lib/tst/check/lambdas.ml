@@ -43,7 +43,10 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
                     (generics.md §9)"
                    (quote (Ty.to_string c)));
               Ty.Error
-          | t -> t
+          (* A lambda is a function value, which is storage, so a concept
+             type inside a storage type in a parameter's type is storage
+             too (syntax.md §2.8). *)
+          | t -> Type_decls.storage env p.N.Param.span (Type_decls.Parameter p.N.Param.name.N.Name.text) t
         in
         (* A lambda captures nothing, so only its file's package members and
            imported names, and the generic parameters of the verb it is

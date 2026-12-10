@@ -126,10 +126,10 @@ File "fixtures/typing/reject/bad/binders.zn", line 204, characters 37-52:
 204 | Unit countedIn(body @concepts$Block<n @concepts$Int>) => Unit();
     |                                     ^^^^^^^^^^^^^^^
 Error: `n @concepts$Int` introduces a parameter, and a block's type argument introduces none: introduce it at a value parameter (generics.md §4.4, §5.5)
-File "fixtures/typing/reject/bad/binders.zn", line 205, characters 1-84:
+File "fixtures/typing/reject/bad/binders.zn", line 205, characters 20-73:
 205 | Unit storesConcept(body @concepts$Block<@primitives$List<@concepts$Int>>) => Unit();
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: the parameter `body` holds `@concepts$Int` inside `@primitives$List<@concepts$Int>`, a storage type, and a concept type is never storage
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `body`
 File "fixtures/typing/reject/bad/binders.zn", line 209, characters 15-21:
 209 |     walkedRef(Int(1)) {
     |               ^^^^^^
@@ -329,7 +329,7 @@ Error: the call to `tallied` is ambiguous: `@primitives$I64 tallied(bad$Score, b
 File "fixtures/typing/reject/bad/calls.zn", line 82, characters 18-19:
 82 |     c Int = echo(4);
    |                  ^
-Error: the result of `echo` is the concept type `@concepts$Int`, which is never storage (in `echo` with T = @concepts$Int)
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be the result of `echo` (in `echo` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/calls.zn", line 83, characters 13-23:
 83 |     l Int = echo(4, 5);
    |             ^^^^^^^^^^
@@ -337,7 +337,7 @@ Error: no `echo` accepts (@concepts$Int, @concepts$Int); the candidate is `T ech
 File "fixtures/typing/reject/bad/calls.zn", line 84, characters 26-32:
 84 |     arrayEcho Int = echo([1, 2]);
    |                          ^^^^^^
-Error: the result of `echo` is the concept type `@concepts$Array<@concepts$Int, 2>`, which is never storage (in `echo` with T = @concepts$Array<@concepts$Int, 2>)
+Error: `@concepts$Array<@concepts$Int, 2>` is a concept type, which is never storage, so it cannot be the result of `echo` (in `echo` with T = @concepts$Array<@concepts$Int, 2>)
 File "fixtures/typing/reject/bad/calls.zn", line 85, characters 13-31:
 85 |     d Int = parse(String("1"));
    |             ^^^^^^^^^^^^^^^^^^
@@ -369,11 +369,11 @@ Error: reading the case `yes` of `Pick` fails when another case is live, so it t
 File "fixtures/typing/reject/bad/calls.zn", line 95, characters 40-41:
 95 |     crockByPosition Crock<Int> = Crock(4);
    |                                        ^
-Error: the result of `Crock` is `bad$Crock<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `Crock` with T = @concepts$Int)
+Error: `bad$Crock<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `Crock` (in `Crock` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/calls.zn", line 96, characters 44-45:
 96 |     crockByField Crock<Int> = Crock{ lid = 4; }
    |                                            ^
-Error: the result of `Crock` is `bad$Crock<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `Crock` with T = @concepts$Int)
+Error: `bad$Crock<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `Crock` (in `Crock` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/calls.zn", line 97, characters 21-35:
 97 |     larder Larder = Larder(Int(1));
    |                     ^^^^^^^^^^^^^^
@@ -385,7 +385,7 @@ Error: `Count` has no field constructor
 File "fixtures/typing/reject/bad/calls.zn", line 99, characters 38-39:
 99 |     valise Valise<Int> = Valise.full(4);
    |                                      ^
-Error: the result of `Valise.full` is `bad$Valise<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `Valise.full` with T = @concepts$Int)
+Error: `bad$Valise<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `Valise.full` (in `Valise.full` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/calls.zn", line 100, characters 19-28:
 100 |     shelved Int = larder[4];
     |                   ^^^^^^^^^
@@ -393,7 +393,7 @@ Error: `shelved` is declared `@primitives$I64`, and its value is `@concepts$Int`
 File "fixtures/typing/reject/bad/calls.zn", line 101, characters 28-29:
 101 |     stocked Int = larder * 4;
     |                            ^
-Error: the result of `*` is the concept type `@concepts$Int`, which is never storage (in `*` with T = @concepts$Int)
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be the result of `*` (in `*` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/calls.zn", line 102, characters 47-52:
 102 |     repeated Larder = Larder{ shelf = Int(1); shelf = Int(2); }
     |                                               ^^^^^
@@ -522,10 +522,10 @@ File "fixtures/typing/reject/bad/comptime.zn", line 147, characters 26-33:
 147 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
-File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 1-46:
+File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 13-35:
 16 | Unit shelve(tin Tin<@concepts$Int>) => Unit();
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: the parameter `tin` holds `@concepts$Int` inside `bad$Tin<@concepts$Int>`, a storage type, and a concept type is never storage
+   |             ^^^^^^^^^^^^^^^^^^^^^^
+Error: `bad$Tin<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `tin`
 File "fixtures/typing/reject/bad/concepts.zn", line 17, characters 1-27:
 17 | @concepts$Int seven() => 7;
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -534,18 +534,18 @@ File "fixtures/typing/reject/bad/concepts.zn", line 36, characters 1-63:
 36 | implicit Cork(name @concepts$String) => init{ size = Int(2); }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this constructor takes the same parameter types as the one at fixtures/typing/reject/bad/concepts.zn:35, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
-File "fixtures/typing/reject/bad/concepts.zn", line 45, characters 1-43:
+File "fixtures/typing/reject/bad/concepts.zn", line 45, characters 15-32:
 45 | Unit callback(f @concepts$Int[]) => Unit();
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: the parameter `f` holds `@concepts$Int` inside `@concepts$Int[]`, a storage type, and a concept type is never storage
-File "fixtures/typing/reject/bad/concepts.zn", line 46, characters 1-61:
+   |               ^^^^^^^^^^^^^^^^^
+Error: `@concepts$Int[]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `f`
+File "fixtures/typing/reject/bad/concepts.zn", line 46, characters 11-50:
 46 | Unit hook(f Unit[@primitives$List<@concepts$Int>]) => Unit();
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: the parameter `f` holds `@concepts$Int` inside `@primitives$Unit[@primitives$List<@concepts$Int>]`, a storage type, and a concept type is never storage
-File "fixtures/typing/reject/bad/concepts.zn", line 47, characters 1-72:
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$Unit[@primitives$List<@concepts$Int>]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `f`
+File "fixtures/typing/reject/bad/concepts.zn", line 47, characters 17-61:
 47 | Unit methodHook(f Unit[this @primitives$List<@concepts$Int>]) => Unit();
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: the parameter `f` holds `@concepts$Int` inside `@primitives$Unit[this @primitives$List<@concepts$Int>]`, a storage type, and a concept type is never storage
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$Unit[this @primitives$List<@concepts$Int>]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `f`
 File "fixtures/typing/reject/bad/concepts.zn", line 78, characters 15-26:
 78 |     b Count = alike(a, 1);
    |               ^^^^^^^^^^^
@@ -565,7 +565,7 @@ Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, 
 File "fixtures/typing/reject/bad/concepts.zn", line 83, characters 12-25:
 83 |     listOf(@concepts$Int);
    |            ^^^^^^^^^^^^^
-Error: the result of `@primitives$List` is `@primitives$List<@concepts$Int>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `@primitives$List` with T = @concepts$Int) (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:28)
+Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `@primitives$List` (in `@primitives$List` with T = @concepts$Int) (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:28)
 File "fixtures/typing/reject/bad/concepts.zn", line 84, characters 12-23:
 84 |     corked({ "a", 1; });
    |            ^^^^^^^^^^^
@@ -585,27 +585,27 @@ Error: `@primitives$List<@concepts$Int[]>` holds `@concepts$Int`, a concept type
 File "fixtures/typing/reject/bad/concepts.zn", line 88, characters 21-34:
 88 |     listOfFunctions(@concepts$Int);
    |                     ^^^^^^^^^^^^^
-Error: the result of `@primitives$List` is `@primitives$List<@concepts$Int[]>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `@primitives$List` with T = @concepts$Int[]) (in `listOfFunctions` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:49)
+Error: `@primitives$List<@concepts$Int[]>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `@primitives$List` (in `@primitives$List` with T = @concepts$Int[]) (in `listOfFunctions` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:49)
 File "fixtures/typing/reject/bad/concepts.zn", line 89, characters 20-21:
 89 |     choose("text", 1);
    |                    ^
-Error: the result of `choose` is the concept type `@concepts$Int`, which is never storage (in `choose` with U = @concepts$String, T = @concepts$Int)
+Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be the result of `choose` (in `choose` with U = @concepts$String, T = @concepts$Int)
 File "fixtures/typing/reject/bad/concepts.zn", line 90, characters 21-22:
 90 |     pairing("text", 1);
    |                     ^
-Error: the result of `pairing` is `bad$Duo<@concepts$Int, @concepts$String>`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `pairing` with U = @concepts$String, T = @concepts$Int)
+Error: `bad$Duo<@concepts$Int, @concepts$String>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `pairing` (in `pairing` with U = @concepts$String, T = @concepts$Int)
 File "fixtures/typing/reject/bad/concepts.zn", line 91, characters 13-14:
 91 |     consume(1, @concepts$Int() => 1);
    |             ^
-Error: the parameter `make` holds `@concepts$Int[]`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `consume` with T = @concepts$Int)
+Error: `@concepts$Int[]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `make` (in `consume` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/concepts.zn", line 92, characters 10-11:
 92 |     sink(1);
    |          ^
-Error: the result of `sink` is `@primitives$Unit[@primitives$List<@concepts$Int>]`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `sink` with T = @concepts$Int)
+Error: `@primitives$Unit[@primitives$List<@concepts$Int>]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `sink` (in `sink` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/concepts.zn", line 93, characters 16-17:
 93 |     methodSink(1);
    |                ^
-Error: the result of `methodSink` is `@primitives$Unit[this @primitives$List<@concepts$Int>]`, which holds the concept type `@concepts$Int`, and a concept type is never storage (in `methodSink` with T = @concepts$Int)
+Error: `@primitives$Unit[this @primitives$List<@concepts$Int>]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `methodSink` (in `methodSink` with T = @concepts$Int)
 File "fixtures/typing/reject/bad/concepts.zn", line 94, characters 5-17:
 94 |     pick(Int, 1);
    |     ^^^^^^^^^^^^
@@ -634,6 +634,10 @@ File "fixtures/typing/reject/bad/concepts.zn", line 123, characters 8-21:
 123 | tacked @concepts$Int = 1;
     |        ^^^^^^^^^^^^^
 Error: `@concepts$Int` is a concept type, which is never storage, so it cannot be a constant
+File "fixtures/typing/reject/bad/concepts.zn", line 135, characters 18-52:
+135 |     runList(Unit(xs @primitives$List<@concepts$Int>) => Unit());
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `xs`
 File "fixtures/typing/reject/bad/constants.zn", line 10, characters 1-10:
 10 | narcissus Tureen(narcissus.held);
    | ^^^^^^^^^
@@ -1602,10 +1606,10 @@ File "fixtures/typing/reject/bad/sources.zn", line 129, characters 39-46:
 129 | Unit carried(row @primitives$ArrayRef<^T Type, 1>) {
     |                                       ^^^^^^^
 Error: a marked introduction is written only on a parameter's own type, or as the element of a parameter's `@concepts$Array`, where it is the mode each element is passed in
-File "fixtures/typing/reject/bad/sources.zn", line 133, characters 1-87:
+File "fixtures/typing/reject/bad/sources.zn", line 133, characters 14-84:
 133 | Unit wrapped(row @primitives$ArrayRef<@concepts$Array<&T Type, n @concepts$Int>, 1>) {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: the parameter `row` holds `@concepts$Array<T, n>` inside `@primitives$ArrayRef<@concepts$Array<T, n>, 1>`, a storage type, and a concept type is never storage
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$ArrayRef<@concepts$Array<T, n>, 1>` holds `@concepts$Array<T, n>`, a concept type, which is never storage, so it cannot be in the type of the parameter `row`
 File "fixtures/typing/reject/bad/sources.zn", line 133, characters 55-62:
 133 | Unit wrapped(row @primitives$ArrayRef<@concepts$Array<&T Type, n @concepts$Int>, 1>) {
     |                                                       ^^^^^^^

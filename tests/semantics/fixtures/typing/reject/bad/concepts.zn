@@ -126,3 +126,12 @@ Unit readTacked() {
 	p Int = tacked;
 	return Unit();
 }
+
+/// A lambda is a function value, which is storage, so its parameter may
+/// not hold a concept type inside a storage type, as a named verb's
+/// parameter may not.
+Unit runList(f Unit[@primitives$List<Int>]) => Unit();
+Unit lambdaHolds() {
+	runList(Unit(xs @primitives$List<@concepts$Int>) => Unit());
+	return Unit();
+}
