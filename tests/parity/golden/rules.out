@@ -19,6 +19,7 @@ storage.zn
   verb parameter at 1:12
   lambda parameter at 1:29
   instance result at 1:23 (in `wrap` with T = @concepts$Int)
+  instance abort at 1:33 (in `fails` with T = @concepts$Int)
   abort at 1:1
   enum map at 2:14
 twice.zn

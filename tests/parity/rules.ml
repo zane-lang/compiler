@@ -1,22 +1,23 @@
 (* Rule parity: one rule of the language, broken by every kind of
    declaration it covers, must draw one diagnostic with one wording. The
-   checker reaches the kinds from different passes, so this test holds
-   them to one message: no declaration reuses an identifier in scope
+   checker reaches locals, parameters, type parameters, fields and imports
+   from different passes, so this test holds them to one message: no declaration reuses an identifier in scope
    (lexical.md §4.5), a list declares each identifier once, and a concept
    type is never storage (syntax.md §2.8).
 
    Each fixture in rules/ holds a prelude, then cases. A case starts with a
    line `// --- case: KIND | ROLE`, or `// --- case: KIND | ROLE | NAME`,
-   where KIND names the declaration kind, ROLE is the phrase the message
+   where KIND names the declaration, such as "local" or "type header", ROLE is the phrase the message
    uses for it, such as "a local" or "the result of `wrap`", and NAME is
    the identifier the case declares when it differs between cases, such as
-   a type parameter `Clash` beside a local `clash`. The runner checks the prelude followed by each
-   case, alone, as a package of its own, and fails when a case reports
-   anything but exactly one diagnostic, or when two cases' messages differ
-   once each case's ROLE reads "<role>", its NAME reads "<name>", every position reads "<where>"
-   and a closing note "(in ...)", which names the instance a diagnostic
-   came from, is left out. For each fixture it prints the shared message,
-   then each case's kind and the line and column of its diagnostic,
+   a type parameter `Clash` beside a local `clash`. The runner checks the
+   prelude followed by each case, alone, as a package of its own, and fails
+   when a case reports anything but exactly one diagnostic, or when two
+   cases' messages differ once each case's ROLE reads "<role>", its NAME
+   reads "<name>", every position reads "<where>" and a closing note
+   "(in ...)", which names the instance a diagnostic came from, is left
+   out. For each fixture it prints the shared message, then each case's
+   KIND and the line and column of its diagnostic,
    counted from the case's first line, and its note when it has one. *)
 
 let package = "rules"

@@ -1399,8 +1399,8 @@ slot may introduce a type parameter, `^T Type[Int]` (spec generics.md §3.2).
 The grammar takes one only in a parameter's or field's own type
 (`field_type`) and in a function type's parameter slots (`verb_type_param`);
 the return slot's introduction is `Ret_type.Introduced`. Both are found with
-the signature's other introductions (`Verb_signatures.scan_ret`,
-`scan_param_type`), and belong to the verb, so a lambda that writes one is
+the signature's other introductions (`Introductions.ret`,
+`Introductions.param_type`), and belong to the verb, so a lambda that writes one is
 refused as any lambda introduction is.
 
 **`main`** is not required, since a library built on its own is also a root,
