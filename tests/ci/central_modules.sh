@@ -96,14 +96,23 @@ fresh
 add lib/cgt/extra.ml 'let message = {|Array_lit items|} and other = {id|Map_lit (k, v)|id}'
 check pass
 
-# An analysis that writes an intrinsic spelling.
+# An analysis, a checker module or a pass that writes an intrinsic spelling.
 fresh
 add lib/tst/analyses/extra.ml 'let f = function S.Intrinsic "@primitives$push" -> true | _ -> false'
-check "lib/tst/analyses/extra.ml:1: an analysis writes an intrinsic spelling"
+check "lib/tst/analyses/extra.ml:1: a pass writes an intrinsic spelling"
 
 fresh
 add lib/tst/analyses/extra.ml 'let f = function Ty.Intrinsic { name = "List"; _ } -> true | _ -> false'
-check "lib/tst/analyses/extra.ml:1: an analysis writes an intrinsic spelling"
+check "lib/tst/analyses/extra.ml:1: a pass writes an intrinsic spelling"
+
+fresh
+add lib/tst/check/extra.ml 'let f ns = ns = "controlflow"'
+check "lib/tst/check/extra.ml:1: a pass writes an intrinsic spelling"
+
+# Lowering that writes an intrinsic spelling.
+fresh
+add lib/cgt/extra.ml 'let f s = s = "@primitives$push"'
+check "lib/cgt/extra.ml:1: lowering writes an intrinsic spelling"
 
 # A spelling in a comment is not compared.
 fresh
@@ -113,10 +122,10 @@ check pass
 
 # A removed exception must leave the list.
 fresh
-scopes="$scratch/repo/lib/tst/analyses/scopes.ml"
-sed 's/"@primitives\$push"/spelling/' "$scopes" >"$scopes.new"
-mv "$scopes.new" "$scopes"
-check "lib/tst/analyses/scopes.ml has no matches left"
+values="$scratch/repo/lib/tst/check/name_values.ml"
+sed 's/ns = "program"/ns = program/' "$values" >"$values.new"
+mv "$values.new" "$values"
+check "lib/tst/check/name_values.ml has no matches left"
 
 # An analysis that names every expression constructor keeps a walk of its own.
 fresh

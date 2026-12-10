@@ -1863,9 +1863,10 @@ test passing.
     address up to find its region but keep no pointer to it
     (`captures(address)`), so a handle in a slot of the caller's own does
     not escape to them: a fresh list is still empty at its first push after
-    another call, and that push needs no check for room. One table holds
-    them (`lib/codegen/runtime_facts.ml`), and the C notes the push's beside
-    it. A body linked in from the runtime's bitcode replaces its declaration,
+    another call, and that push needs no check for room. Each function's
+    row of `Cgt.Runtime.facts` holds its attributes in its `attributes`
+    field, `lib/codegen/runtime_facts.ml` puts them on the declarations, and
+    the C notes the push's beside it. A body linked in from the runtime's bitcode replaces its declaration,
     attributes included, so they are added again once the bodies are linked
     (`Runtime_bodies`). Further attributes the C would justify were
     measured and left out, gaining nothing
