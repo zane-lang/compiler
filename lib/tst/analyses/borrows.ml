@@ -466,11 +466,13 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
       lent
   in
   (* Argument [j], written after the argument borrowed as [b], runs while [b] is
-     already lent. A take of the borrowed place itself is reported by the
-     moves analysis instead (lifetimes.md §1.5). *)
-  let check_later_argument (i, b) (j, ty, a) =
+     already lent. [later j i] compares the written positions of the
+     arguments for parameters [j] and [i]: the entries of a field constructor
+     name their fields in any order. A take of the borrowed place itself is
+     reported by the moves analysis instead (lifetimes.md §1.5). *)
+  let check_later_argument ~later (i, b) (j, ty, a) =
     match a with
-    | T.Arg.Value v when j > i ->
+    | T.Arg.Value v when later j i ->
         let ws = writes_expr [] v in
         let ws =
           match ty with
@@ -546,7 +548,9 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         (* A block argument runs during the call. *)
         List.iter (report_block_writes (Option.to_list subject @ borrowed)) indexed;
         (* An argument written later runs while the borrow is already lent. *)
-        List.iter (fun borrow -> List.iter (check_later_argument borrow) indexed) borrowed;
+        let position i = List.find_index (fun (j, _, _) -> j = i) indexed in
+        let later j i = Option.compare Int.compare (position j) (position i) > 0 in
+        List.iter (fun borrow -> List.iter (check_later_argument ~later borrow) indexed) borrowed;
         (* The pairs the callee needs kept apart: an `&T` argument and the
            subject the callee writes, or an `&T` argument and a block the
            callee runs. *)

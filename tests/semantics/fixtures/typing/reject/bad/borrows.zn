@@ -228,6 +228,7 @@ Int weighBale(cargo Cargo, bale Bale) => cargo.weight;
 Unit coffers() {
 	ints ListRef<Int> = @primitives$ListRef(Int);
 	c Coffer{ first = ints[Int(1)]; second = ints!swell(); }
+	d Coffer{ second = ints[Int(1)]; first = ints!swell(); }
 	spare ^ListRef<Cargo> = @primitives$ListRef(Cargo);
 	n Int = weighBale(spare[Int(1)], Bale{ cargos = spare; });
 	other ^ListRef<Cargo> = @primitives$ListRef(Cargo);

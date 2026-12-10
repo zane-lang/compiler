@@ -282,12 +282,16 @@ File "fixtures/typing/reject/bad/borrows.zn", line 230, characters 46-50:
 230 |     c Coffer{ first = ints[Int(1)]; second = ints!swell(); }
     |                                              ^^^^
 Error: this writes `ints`, which overlaps `ints[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
-File "fixtures/typing/reject/bad/borrows.zn", line 232, characters 53-58:
-232 |     n Int = weighBale(spare[Int(1)], Bale{ cargos = spare; });
+File "fixtures/typing/reject/bad/borrows.zn", line 231, characters 46-50:
+231 |     d Coffer{ second = ints[Int(1)]; first = ints!swell(); }
+    |                                              ^^^^
+Error: this writes `ints`, which overlaps `ints[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 233, characters 53-58:
+233 |     n Int = weighBale(spare[Int(1)], Bale{ cargos = spare; });
     |                                                     ^^^^^
 Error: this writes `spare`, which overlaps `spare[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
-File "fixtures/typing/reject/bad/borrows.zn", line 234, characters 43-48:
-234 |     m Int = weighBale(other[Int(1)], Bale(other));
+File "fixtures/typing/reject/bad/borrows.zn", line 235, characters 43-48:
+235 |     m Int = weighBale(other[Int(1)], Bale(other));
     |                                           ^^^^^
 Error: this writes `other`, which overlaps `other[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/calls.zn", line 42, characters 43-48:
