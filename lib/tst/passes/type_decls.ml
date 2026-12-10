@@ -845,21 +845,18 @@ and param_arg (p : Ty.param) =
 (* Pass 3                                                                 *)
 (* ---------------------------------------------------------------------- *)
 
+(* A type's `< >` header declares its parameters in one scope, which
+   reports a duplicate, dropped from the type, and a parameter that reuses
+   a package member or an imported name of the type's file (lexical.md
+   §4.5). *)
 let header_params env file (params : N.Generic_param.t list) =
-  let seen = Hashtbl.create 4 in
+  let scope : unit Scope.t = Scope.create file in
   List.filter_map
     (fun (g : N.Generic_param.t) ->
       let name = g.N.Generic_param.name.N.Name.text in
-      if Hashtbl.mem seen name then begin
-        error env g.N.Generic_param.span
-          (Printf.sprintf "the parameter %s is declared twice" (quote name));
-        None
-      end
+      let types = g.N.Generic_param.type_.N.Concept.node = N.Concept.Type in
+      if not (Scope.declare_generic env scope ~types g.N.Generic_param.name) then None
       else begin
-        Hashtbl.add seen name ();
-        Env.report_shadowing env file ~what:"a type or number parameter"
-          ~types:(g.N.Generic_param.type_.N.Concept.node = N.Concept.Type)
-          g.N.Generic_param.name;
         let kind =
           match g.N.Generic_param.type_.N.Concept.node with
           | N.Concept.Type -> Ty.Type_kind
@@ -923,8 +920,7 @@ let members env what (entries : N.Body_field.t list) resolve_field =
       let name = f.N.Body_field.name.N.Name.text in
       match Hashtbl.find_opt seen name with
       | Some (first : Span.t) ->
-          error env f.N.Body_field.name.N.Name.span
-            (Printf.sprintf "the %s %s is already declared at %s" what (quote name) (where first));
+          Scope.report_duplicate env f.N.Body_field.name.N.Name.span ~what name ~first;
           None
       | None ->
           Hashtbl.add seen name f.N.Body_field.span;
@@ -935,14 +931,13 @@ let members env what (entries : N.Body_field.t list) resolve_field =
 let enum_members env names =
   let seen = Hashtbl.create 8 in
   let member (n : N.Name.t) =
-    if Hashtbl.mem seen n.N.Name.text then begin
-      error env n.N.Name.span (Printf.sprintf "the member %s is listed twice" (quote n.N.Name.text));
-      None
-    end
-    else begin
-      Hashtbl.add seen n.N.Name.text ();
-      Some n.N.Name.text
-    end
+    match Hashtbl.find_opt seen n.N.Name.text with
+    | Some first ->
+        Scope.report_duplicate env n.N.Name.span ~what:"member" n.N.Name.text ~first;
+        None
+    | None ->
+        Hashtbl.add seen n.N.Name.text n.N.Name.span;
+        Some n.N.Name.text
   in
   List.filter_map member names
 

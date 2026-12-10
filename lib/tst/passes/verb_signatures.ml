@@ -21,9 +21,10 @@ module S = Signature
 (* Pass 4's work at each item [Introductions.of_verb] found, in written
    order: the first introduction of an identifier makes its parameter, a
    later one names it (generics.md §3.2), and a malformed one is reported.
-   [file] is the verb's file, whose package members and imported names no
-   introduction may reuse (lexical.md §4.5). *)
-let introduce env (file : Env.file) (scan : Introductions.t) : Introductions.bound =
+   Each first introduction declares its parameter in [scope], the
+   signature's scope, which reports one that reuses a package member or an
+   imported name of the verb's file (lexical.md §4.5). *)
+let introduce env (scope : unit Scope.t) (scan : Introductions.t) : Introductions.bound =
   let params =
     List.fold_left
       (fun found (item : Introductions.item) ->
@@ -36,8 +37,9 @@ let introduce env (file : Env.file) (scan : Introductions.t) : Introductions.bou
                   error env i.span (Printf.sprintf "%s is introduced as both a type and a number" (quote i.name));
                 found
             | None ->
-                Env.report_shadowing env file ~what:"a type or number parameter"
-                  ~types:(i.kind = Ty.Type_kind) { N.Name.text = i.name; span = i.at };
+                ignore
+                  (Scope.declare_generic env scope ~types:(i.kind = Ty.Type_kind)
+                     { N.Name.text = i.name; span = i.at });
                 let p = Env.fresh_param env ~name:i.name ~kind:i.kind in
                 Uses.param env.per_check.uses ~declaration:true i.at p;
                 found @ [ (i.name, p) ])
@@ -119,35 +121,17 @@ let param env sc intro (p : N.Param.t) : S.param =
 
 let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
 
-(* A verb's parameters name distinct identifiers, and none reuses a package
-   member or an imported name of the verb's file (lexical.md §4.5). [names]
-   are the parameters' identifiers. A field constructor's entries are
-   parameters of its body too, so the same rule covers them. *)
-let check_names_unique env (d : decl) (intro : Introductions.bound) (names : N.Name.t list) =
-  let seen = Hashtbl.create 4 in
-  List.iter
-    (fun (n : N.Name.t) ->
-      let name = n.N.Name.text in
-      if Hashtbl.mem seen name then
-        error env n.N.Name.span (Printf.sprintf "the parameter %s is declared twice" (quote name))
-      else begin
-        Hashtbl.add seen name ();
-        (* An explicit `T Type` or `n @concepts$Int` parameter is reported
-           where it is introduced. Any other parameter may not reuse a type
-           or number parameter that a type in the signature introduces. *)
-        if Introductions.exempt intro.Introductions.scan name then ()
-        else if Option.is_some (Introductions.parameter intro name) then
-          error env n.N.Name.span
-            (Printf.sprintf
-               "%s is a type or number parameter of this verb, and a parameter may not reuse it \
-                (lexical.md §4.5)"
-               (quote name))
-        else Env.report_shadowing env d.file ~what:"a parameter" n
-      end)
-    names
+(* A verb's parameters, and a field constructor's entries, which are
+   parameters of its body too: one list in the signature's [scope], so
+   each names a distinct identifier, and none reuses a type or number
+   parameter of the signature or a package member or imported name of the
+   verb's file (lexical.md §4.5). [names] are the parameters'
+   identifiers. *)
+let declare_params env (scope : unit Scope.t) (names : N.Name.t list) =
+  let scope = Scope.push ~kind:Scope.List scope in
+  List.iter (fun n -> Scope.declare env scope ~what:"parameter" n ()) names
 
-let check_params_unique env d intro (params : N.Param.t list) =
-  check_names_unique env d intro (List.map (fun (p : N.Param.t) -> p.N.Param.name) params)
+let param_names (params : N.Param.t list) = List.map (fun (p : N.Param.t) -> p.N.Param.name) params
 
 let type_key (t : Ty.t) =
   match t with
@@ -375,7 +359,8 @@ let promote env tables =
   done
 
 let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
-  let intro = introduce env d.file (Introductions.of_verb ~numbers:(numbers_of tables d v) v) in
+  let scope = Scope.create d.file in
+  let intro = introduce env scope (Introductions.of_verb ~numbers:(numbers_of tables d v) v) in
   (* A result and an abort type are storage (syntax.md §2.8), and the
      signature keeps the type [Type_decls.storage] hands back, so a
      call of a verb whose result was rejected draws no second diagnostic.
@@ -397,12 +382,12 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   in
   match v.N.Verb_decl.node with
   | N.Verb_decl.Func { name; params; ret_type; _ } ->
-      check_params_unique env d intro params;
+      declare_params env scope (param_names params);
       let sc = signature_scope d intro in
       let r, abort = ret env sc ret_type in
       make ~abort ~kind:S.Function ~name:name.N.Name.text (List.map (param env sc intro) params) r
   | N.Verb_decl.Meth { name; this_type; params; ret_type; is_mut; _ } ->
-      check_params_unique env d intro params;
+      declare_params env scope (param_names params);
       let sc = signature_scope d intro in
       let this_ = value_param env intro ~span:this_type.N.Type_expr.span ~name:"this" (Type_decls.resolve env sc this_type) in
       let r, abort = ret env sc ret_type in
@@ -410,7 +395,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         (this_ :: List.map (param env sc intro) params)
         r
   | N.Verb_decl.Op { op; params; ret_type; _ } ->
-      check_params_unique env d intro params;
+      declare_params env scope (param_names params);
       let token = Intrinsics.operator_token op.N.Operator.node in
       if List.length params <> 2 then begin
         error env d.span
@@ -423,7 +408,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         let r, abort = ret env sc ret_type in
         make ~abort ~kind:S.Operator ~name:token (List.map (param env sc intro) params) r
   | N.Verb_decl.Flip { params; ret_type; _ } ->
-      check_params_unique env d intro params;
+      declare_params env scope (param_names params);
       if List.length params <> 1 then begin
         error env d.span
           (Printf.sprintf "the operator `~` takes one operand, and %d are declared"
@@ -438,9 +423,9 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       let fields = match params.N.Constructor_params.node with N.Constructor_params.Fields _ -> true | _ -> false in
       (match params.N.Constructor_params.node with
       | N.Constructor_params.Positional ps ->
-          check_params_unique env d intro ps
+          declare_params env scope (param_names ps)
       | N.Constructor_params.Fields fs ->
-          check_names_unique env d intro
+          declare_params env scope
             (List.map (fun (f : N.Constructor_field.t) -> f.N.Constructor_field.name) fs));
       let sc = signature_scope d intro in
       let built = Type_decls.resolve env sc type_ in
@@ -469,7 +454,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
                (quote (Ty.to_string other)));
           None)
   | N.Verb_decl.Subscript { this_type; params; _ } ->
-      check_params_unique env d intro params;
+      declare_params env scope (param_names params);
       let sc = signature_scope d intro in
       let this_ = value_param env intro ~span:this_type.N.Type_expr.span ~name:"this" (Type_decls.resolve env sc this_type) in
       (* A subscript's result is "inferred from the projected place"

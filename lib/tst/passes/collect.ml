@@ -48,26 +48,24 @@ let declaration env (tables : names) pkg file (d : N.Decl.t) =
    whether two functions may overload each other. *)
 let file_under_names env (pkg : package) (decl : decl) =
   let report_twice (first : decl) at what =
-    error env at
-      (Printf.sprintf "%s %s is already declared at %s" what
-         (quote (decl_name decl)) (where first.span))
+    Scope.report_duplicate env at ~what (decl_name decl) ~first:first.span
   in
   match decl.kind with
   | Type_decl { name; alias; _ } -> (
       match Hashtbl.find_opt pkg.types (name_of name) with
       | Some first ->
-          report_twice first name.N.Name.span (if alias then "the alias" else "the type")
+          report_twice first name.N.Name.span (if alias then "alias" else "type")
       | None -> Hashtbl.replace pkg.types (name_of name) decl)
   | Constant { name; _ } -> (
       match Hashtbl.find_opt pkg.values (name_of name) with
-      | Some (first :: _) -> report_twice first name.N.Name.span "the name"
+      | Some (first :: _) -> report_twice first name.N.Name.span "name"
       | _ -> Hashtbl.replace pkg.values (name_of name) [ decl ])
   | Verb { N.Verb_decl.node = N.Verb_decl.Func { name; _ }; _ } -> (
       let existing =
         Option.value ~default:[] (Hashtbl.find_opt pkg.values (name_of name))
       in
       match List.find_opt (fun d -> not (is_function d)) existing with
-      | Some constant -> report_twice constant name.N.Name.span "the name"
+      | Some constant -> report_twice constant name.N.Name.span "name"
       | None -> Hashtbl.replace pkg.values (name_of name) (existing @ [ decl ]))
   | Verb ({ N.Verb_decl.node = N.Verb_decl.Meth { name; _ }; _ } as v) ->
       Hashtbl.replace pkg.method_names (name_of name) ();
@@ -274,14 +272,12 @@ let report_collision env name b (d : decl) seen =
   in
   match clashes with
   | (other, other_at) :: _ ->
-      let where_other =
-        match other_at with
-        | None -> "is declared in this package, at " ^ where other.span
-        | Some at -> "is already imported at " ^ where at
-      in
-      error env b.at
-        (Printf.sprintf "this import brings %s from %s, but %s %s; an import never shadows"
-           (quote name) (quote b.from) (quote name) where_other)
+      (* The import reuses an identifier the file's package declares, or
+         that an earlier import brought (lexical.md §4.5, packages.md
+         §3.8). *)
+      Scope.report_reuse env b.at
+        ~what:(Printf.sprintf "import from %s" (quote b.from))
+        name ~first:(Option.value ~default:other.span other_at)
   | [] -> ()
 
 (* A bare identifier that two imports bring, or that an import and the file's

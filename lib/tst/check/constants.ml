@@ -28,7 +28,7 @@ let package_context env (d : decl) =
     is_root = (package env d.package).is_root || (match d.kind with Constant { export = Some _; _ } -> true | _ -> false);
     params = [];
     generics = [];
-    scopes = [ Hashtbl.create 1 ];
+    scope = Scope.push (Scope.create d.file);
     ret_target = No_return;
     resolve_target = No_resolve;
     is_mut = false;

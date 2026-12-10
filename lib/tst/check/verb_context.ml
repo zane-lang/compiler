@@ -54,6 +54,20 @@ let param_spans (d : decl) =
             fs)
   | _ -> []
 
+(* Where each generic parameter of [s] is introduced in [d]'s signature
+   ([Introductions]), which a declaration in the body that reuses one
+   names. An `@concepts$Int` parameter introduces a number parameter when
+   its identifier is one of [s]'s generic parameters. *)
+let generic_spans (d : decl) (s : S.t) =
+  let names = List.map (fun (p : Ty.param) -> p.Ty.name) s.S.generics in
+  match d.kind with
+  | Verb v ->
+      let scan = Introductions.of_verb ~numbers:names v in
+      List.filter_map
+        (fun name -> Option.map (fun (i : Introductions.introduction) -> (name, i.at)) (Introductions.first scan name))
+        names
+  | _ -> []
+
 (* The context a verb's body is checked in, at one set of generic arguments:
    its parameters as locals, and the explicit `T Type` / `n @concepts$Int`
    parameters bound to the types and numbers they were given. *)
@@ -61,7 +75,8 @@ let verb_context env (d : decl) (s : S.t) subst =
   let pkg = package env d.package in
   let spans = param_spans d in
   let span_of name = Option.value ~default:d.span (List.assoc_opt name spans) in
-  let name_spans = if env.per_check.uses.Uses.recording then param_name_spans d else [] in
+  let identifier_spans = param_name_spans d in
+  let name_spans = if env.per_check.uses.Uses.recording then identifier_spans else [] in
   (* A field constructor's own fields are what its callers' labels name
      (Constructor_calls.field_constructor_call). *)
   (match d.kind with
@@ -69,7 +84,7 @@ let verb_context env (d : decl) (s : S.t) subst =
       List.iter (fun (name, span) -> Uses.add env.per_check.uses ~declaration:true span (Uses.Label (d.id, name))) name_spans
   | _ -> ());
   let params = List.map (fun ((p : Ty.param), a) -> (p.name, a)) (binding_args s subst) in
-  let scope = Hashtbl.create 8 in
+  let scope = Scope.push ~kind:Scope.List (Scope.create ~generics:(generic_spans d s) d.file) in
   let parameters =
     List.concat
       (List.mapi
@@ -79,7 +94,10 @@ let verb_context env (d : decl) (s : S.t) subst =
            | None ->
                let local = fresh_local env p.name (Ty.subst subst p.ty) (span_of p.name) in
                let subject = Call.is_subject s index in
-               Hashtbl.replace scope p.name { local; role = (if subject then This else Parameter) };
+               (* Pass 4 declared the parameters ([Verb_signatures.declare_params]),
+                  so they are bound here without a second check. *)
+               let at = Option.value ~default:local.T.Local.span (List.assoc_opt p.name identifier_spans) in
+               Scope.bind scope p.name at { local; role = (if subject then This else Parameter) };
                Option.iter
                  (fun span -> Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span local)
                  (List.assoc_opt p.name name_spans);
@@ -93,7 +111,9 @@ let verb_context env (d : decl) (s : S.t) subst =
       is_root = pkg.is_root;
       params;
       generics = List.map (fun (p : Ty.param) -> (p.Ty.name, p)) s.S.generics;
-      scopes = [ scope ];
+      (* The body's locals are declared in a block of their own, so a local
+         that reuses a parameter is a reuse, not a duplicate parameter. *)
+      scope = Scope.push scope;
       ret_target = To_verb { ret = Ty.subst subst s.ret; abort = Option.map (Ty.subst subst) s.abort };
       resolve_target = No_resolve;
       is_mut = s.is_mut;

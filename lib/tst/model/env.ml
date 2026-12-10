@@ -713,16 +713,10 @@ let bare_entries (file : file) name ~members =
 let lookup_types env file name = bare_entries file name ~members:(package_types env)
 let lookup_values env file name = bare_entries file name ~members:(package_values env)
 
-(* No declaration reuses an identifier that names a visible declaration
-   (lexical.md §4.5). A parameter, a type or number parameter and a binder
-   appear where every package member and imported name of their file is
-   visible, so each is reported here, at the declaration that reuses the
-   identifier: [what] names the declaration's role, such as "a parameter",
-   and [types] holds for a type parameter, which a type of that name would
-   collide with. *)
 (* The value declarations a file writes by a bare identifier: functions and
    package constants. A method is reached only after `:` or `!`, so a
-   symbol may share a method's identifier (lexical.md §4.5). *)
+   symbol may share a method's identifier (lexical.md §4.5). [Scope] checks
+   every declaration against these. *)
 let bare_values env file name =
   List.filter
     (fun d ->
@@ -730,15 +724,6 @@ let bare_values env file name =
       | Constant _ | Verb { N.Verb_decl.node = N.Verb_decl.Func _; _ } -> true
       | _ -> false)
     (lookup_values env file name)
-
-let report_shadowing env file ~what ?(types = false) (name : Sst.Nodes.Name.t) =
-  let text = name.Sst.Nodes.Name.text in
-  match if types then bare_entries file text ~members:(package_types env) else bare_values env file text with
-  | d :: _ ->
-      error env name.Sst.Nodes.Name.span
-        (Printf.sprintf "%s names the declaration at %s, and %s may not reuse an identifier in scope (lexical.md §4.5)"
-           (quote text) (where d.span) what)
-  | [] -> ()
 
 (* `q$name`: the package the file spells `q`, and its members named
    [name]. [Error] carries the diagnostic's text. *)

@@ -5,11 +5,11 @@ Error: `step` is a block's binder, and a binder is read-only
 File "fixtures/typing/reject/bad/binders.zn", line 20, characters 10-14:
 20 |         (spot);
    |          ^^^^
-Error: `spot` is already declared at fixtures/typing/reject/bad/binders.zn:14, and a block's binder may not reuse an identifier in scope (lexical.md §4.5)
+Error: `spot` names the declaration at fixtures/typing/reject/bad/binders.zn:14, and a block's binder may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/binders.zn", line 23, characters 10-15:
 23 |         (start);
    |          ^^^^^
-Error: `start` is already declared at fixtures/typing/reject/bad/binders.zn:13, and a block's binder may not reuse an identifier in scope (lexical.md §4.5)
+Error: `start` names the declaration at fixtures/typing/reject/bad/binders.zn:13, and a block's binder may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/binders.zn", line 26, characters 10-15:
 26 |         (ticks);
    |          ^^^^^
@@ -49,15 +49,15 @@ Error: `spend` names the declaration at fixtures/typing/reject/bad/binders.zn:36
 File "fixtures/typing/reject/bad/binders.zn", line 67, characters 9-13:
 67 |         near Int(2);
    |         ^^^^
-Error: `near` is already declared at fixtures/typing/reject/bad/binders.zn:64, and a local may not reuse an identifier in scope (lexical.md §4.5) (in `shaded`, which nothing instantiates)
+Error: `near` names the declaration at fixtures/typing/reject/bad/binders.zn:64, and a local may not reuse an identifier in scope (lexical.md §4.5) (in `shaded`, which nothing instantiates)
 File "fixtures/typing/reject/bad/binders.zn", line 74, characters 66-67:
 74 | Unit numbered(values @primitives$Array<T Type, n @concepts$Int>, n @primitives$I64) {
    |                                                                  ^
-Error: `n` is a type or number parameter of this verb, and a parameter may not reuse it (lexical.md §4.5)
+Error: `n` names the declaration at fixtures/typing/reject/bad/binders.zn:74, and a parameter may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/binders.zn", line 75, characters 44-49:
 75 |     twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
    |                                            ^^^^^
-Error: the parameter `slots` is declared twice (in `numbered`, which nothing instantiates)
+Error: the parameter `slots` is already declared at fixtures/typing/reject/bad/binders.zn:75 (in `numbered`, which nothing instantiates)
 File "fixtures/typing/reject/bad/binders.zn", line 95, characters 16-21:
 95 |         return token;
    |                ^^^^^
@@ -177,7 +177,7 @@ Error: a package constant is immutable: package scope holds no mutable state
 File "fixtures/typing/reject/bad/bodies.zn", line 21, characters 5-6:
 21 |     y Int = Int(2);
    |     ^
-Error: `y` is already declared at fixtures/typing/reject/bad/bodies.zn:20, and a local may not reuse an identifier in scope (lexical.md §4.5)
+Error: `y` names the declaration at fixtures/typing/reject/bad/bodies.zn:20, and a local may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/bodies.zn", line 22, characters 5-13:
 22 |     noReturn Int = Int(3);
    |     ^^^^^^^^

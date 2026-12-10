@@ -40,7 +40,10 @@ type ctx = {
   params : (string * Ty.arg) list;
   (* The generic parameters the signature declares, by identifier. *)
   generics : (string * Ty.param) list;
-  mutable scopes : (string, binding) Hashtbl.t list;
+  (* The identifiers in scope ([Scope]): the file's package members and
+     imported names, the signature's generic parameters, and the frames of
+     parameters and locals, each bound to its local. *)
+  scope : binding Scope.t;
   ret_target : ret_target;
   resolve_target : resolve_target;
   is_mut : bool;
@@ -51,50 +54,22 @@ type ctx = {
 
 let type_scope ctx = Type_decls.scope ~params:ctx.params ~generics:ctx.generics ctx.file
 
-let find_local ctx name = List.find_map (fun tbl -> Hashtbl.find_opt tbl name) ctx.scopes
+let find_local ctx name = Scope.find ctx.scope name
 
-let push ctx = { ctx with scopes = Hashtbl.create 8 :: ctx.scopes }
+let push ctx = { ctx with scope = Scope.push ctx.scope }
 
 let fresh_local env name ty span =
   incr env.counters.next_local;
   { T.Local.id = !(env.counters.next_local); name; ty; span }
 
-let bind ctx role (local : T.Local.t) =
-  match ctx.scopes with
-  | top :: _ -> Hashtbl.replace top local.T.Local.name { local; role }
-  | [] -> ()
-
-(* lexical.md §4.5: a local may not reuse an identifier already in scope -- an enclosing
-   local or parameter, a parameter of the generic signature, or a
-   package-scope identifier the file can write. *)
+(* lexical.md §4.5: a local, a binder or a block's binder may not reuse an
+   identifier in scope -- an enclosing local or parameter, a type or number
+   parameter of the signature, or a package member or imported name of the
+   file ([Scope.declare]). *)
 let declare env ctx role (name : N.Name.t) ty =
-  let text = name.N.Name.text and span = name.N.Name.span in
-  let what =
-    match role with Block_binder -> "a block's binder" | Binder -> "a binder" | _ -> "a local"
-  in
-  (match find_local ctx text with
-  | Some b ->
-      error env span
-        (Printf.sprintf
-           "%s is already declared at %s, and %s may not reuse an identifier in scope \
-            (lexical.md §4.5)"
-           (quote text) (where b.local.T.Local.span) what)
-  | None -> (
-      if List.mem_assoc text ctx.params then
-        error env span
-          (Printf.sprintf "%s is a parameter of this verb, and %s may not reuse it (lexical.md §4.5)"
-             (quote text) what)
-      else
-        match bare_values env ctx.file text with
-        | d :: _ ->
-            error env span
-              (Printf.sprintf
-                 "%s names the declaration at %s, and %s may not reuse an identifier in \
-                  scope (lexical.md §4.5)"
-                 (quote text) (where d.span) what)
-        | [] -> ()));
-  let local = fresh_local env text ty span in
-  bind ctx role local;
+  let what = match role with Block_binder -> "block's binder" | Binder -> "binder" | _ -> "local" in
+  let local = fresh_local env name.N.Name.text ty name.N.Name.span in
+  Scope.declare env ctx.scope ~what name { local; role };
   (* A block's binder receives its value as a parameter receives its argument
      (control-flow.md §2.5), so the language server reports it as one. *)
   Uses.local env.per_check.uses ~declaration:true ~parameter:(role = Block_binder) local;
@@ -102,12 +77,7 @@ let declare env ctx role (name : N.Name.t) ty =
 
 (* Every local in scope, innermost first: what a completion of a bare name
    offers. *)
-let locals_in_scope ctx =
-  let seen = Hashtbl.create 16 in
-  List.concat_map
-    (fun tbl ->
-      Hashtbl.fold (fun name b acc -> if Hashtbl.mem seen name then acc else (Hashtbl.add seen name (); b.local :: acc)) tbl [])
-    ctx.scopes
+let locals_in_scope ctx = List.map (fun b -> b.local) (Scope.values ctx.scope)
 
 (* A list of field entries, in a field-constructor call `Type{ f = x; }` or in
    an `init{ f = x; }`, gives each field once. [seen] holds the fields the
