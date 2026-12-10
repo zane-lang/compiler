@@ -30,6 +30,11 @@ module Decimal = Decimal
     analyses keep a walk of their own (the module's header lists them). *)
 module Traverse = Traverse
 
+(** The bodies of the tree, each with its declaration, signature,
+    parameters, code and instance: the one list of the code an analysis
+    walks and lowering lowers. *)
+module Bodies = Bodies
+
 (** The entries of an array or map literal, by the part each falls in, and
     the entry types of its concept type. *)
 module Entries = Entries

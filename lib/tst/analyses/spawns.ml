@@ -245,7 +245,8 @@ let passed summaries (e : T.Expr.t) =
       Option.map (fun passes -> (callee, values passes, summary_of summaries callee)) (Call.of_expr e)
   | _ -> None
 
-let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t list) (body : T.Block.t) =
+let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t list) (code : Bodies.code) =
+  let values = match code with Bodies.Value v -> [ v ] | Bodies.Entries es -> List.map snd es | Bodies.Block _ -> [] in
   let report = ref reporting in
   (* The position of each of the verb's parameters, and the pairs of them
      the body needs its callers to keep apart. A lambda's parameter has no
@@ -285,7 +286,12 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
          ~expr:ignore)
       (handlers inner)
   in
-  scan_block
+  let scan ~stat ~expr =
+    match code with
+    | Bodies.Block body -> scan_block ~stat ~expr body
+    | Bodies.Value _ | Bodies.Entries _ -> List.iter (scan_expr ~stat ~expr) values
+  in
+  scan
     ~stat:(fun s ->
       Option.iter (fun (l : T.Local.t) -> Hashtbl.replace rebound l.T.Local.id l) (rebinding s);
       match s.T.Stat.node with T.Stat.Spawn e -> spawned e | _ -> ())
@@ -293,8 +299,7 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
       match e.T.Expr.node with
       | T.Expr.Lambda { params; _ } -> List.iter from_outside params
       | T.Expr.Spawn _ -> spawned e
-      | _ -> ())
-    body;
+      | _ -> ());
   (* Where each `&` local may point at the current point of the walk, and the
      payload each `match` binder is. *)
   let origins : (int, at) Hashtbl.t = Hashtbl.create 8 in
@@ -927,6 +932,13 @@ escape_value e
   (* The first walks gather every place that escapes, which a reference the
      checker cannot follow may name anywhere in the body, and every place
      each `&` local is bound to, until neither grows; the last reports. *)
+  (* A value has no block of its own; a lambda in it is walked as the body
+     of its own frame. *)
+  let walk () =
+    match code with
+    | Bodies.Block body -> block [] false body
+    | Bodies.Value _ | Bodies.Entries _ -> List.iter (expr []) values
+  in
   let fresh () =
     Hashtbl.reset origins;
     Hashtbl.reset aliases;
@@ -935,7 +947,7 @@ escape_value e
   let rec gather () =
     let escaped_before = List.length !escaped and ever_before = Hashtbl.copy ever in
     fresh ();
-    Fixpoint.without_reports report (fun () -> block [] false body);
+    Fixpoint.without_reports report (fun () -> walk ());
     let grew =
       List.length !escaped <> escaped_before
       || Hashtbl.length ever <> Hashtbl.length ever_before
@@ -951,31 +963,25 @@ escape_value e
   fresh ();
   report := reporting;
   needs := Needs.empty;
-  block [] false body;
+  walk ();
   !needs
 
 (* Every verb's needs first, to a fixed point, since verbs may call each
    other in a cycle; then every body once more to report. *)
 let run env ~multi (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
-  let plain f = f () in
+  (* Every body. A value has no summary, but the lambdas in it are bodies
+     of their own. *)
   let verbs =
     List.concat_map
-      (fun (pkg : T.Package.t) ->
-        List.filter_map
-          (fun (d : T.Decl.t) ->
-            match d.T.Decl.node with
-            | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } ->
-                Some (d.T.Decl.id, params, body, plain)
-            | _ -> None)
-          pkg.T.Package.decls)
-      p.T.Program.packages
-    @ List.map
-        (fun (i : T.Instance.t) ->
-          (i.T.Instance.decl, i.T.Instance.params, i.T.Instance.body, fun f -> Env.in_instance env i f))
-        p.T.Program.instances
+      (fun (b : Bodies.t) ->
+        let within f = Bodies.within env b f in
+        match Bodies.code b with
+        | Bodies.Block _ as code -> [ (Some b.Bodies.decl, Bodies.params b, code, within) ]
+        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, Bodies.params b, Bodies.Value v, within)) (Bodies.values b))
+      (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, body, within) ->
       within (fun () ->
           let needs = walk_body env multi summaries ~report ~params body in
-          Fixpoint.add summaries decl needs))
+          Option.iter (fun d -> Fixpoint.add summaries d needs) decl))

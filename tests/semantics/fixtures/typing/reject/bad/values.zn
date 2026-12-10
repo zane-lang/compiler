@@ -1,0 +1,61 @@
+package bad;
+
+/// Every body is checked, not only a verb's: a lambda in a constant is a
+/// body of its own, so the read-only, lifetime and spawn rules hold in it.
+penLambda Unit(pen &Pen) {
+	k &Pen = pen;
+	k!fill();
+	return Unit();
+}
+
+raiseLambda Unit() {
+	outer Branch(Leaf(Int(1)));
+	r &Leaf = outer.leaf;
+	inside({
+		inner Branch(Leaf(Int(2)));
+		r = inner.leaf;
+	});
+	return Unit();
+}
+
+spawnLambda Unit() {
+	g Gauge(Int(1));
+	spawn g!nudge();
+	spawn g!nudge();
+	return Unit();
+}
+
+/// A call to an exiting verb is written in no block in a declared
+/// subscript's place too, as in a generic subscript's instance. A field
+/// constructor's default runs in the call that omits its entry, so the
+/// error marks that call when it stands in no block.
+Int leaving() {
+	@controlflow$exitFromCall();
+	return Int(1);
+}
+
+type Kiosk = struct { slots Array<Int, 2>; }
+(this Kiosk)[index Int] => this.slots[leaving()];
+
+type Ballot = struct { count Int; }
+Ballot{ count Int = leaving(); } => init{ count; }
+
+Unit castBallots() {
+	written Ballot = Ballot{ count = Int(1); }
+	omitted Ballot = Ballot{ }
+	return Unit();
+}
+
+/// A default runs only in a call that omits its entry, so only such a call
+/// exits through it: a call that writes the entry may stand in no block.
+type Bushel = struct { u Unit; n Int; }
+Bushel{ u Unit = @controlflow$exitFromCall(); n Int; } => init{ u; n; }
+
+Unit fillBins() {
+	written Bushel = Bushel{ u = Unit(); n = Int(1); }
+	inside({
+		omittedInBlock Bushel = Bushel{ n = Int(2); }
+	});
+	omitted Bushel = Bushel{ n = Int(3); }
+	return Unit();
+}

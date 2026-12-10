@@ -50,3 +50,19 @@ Unit spun() {
 	spin(3);
 	return Unit();
 }
+
+/// A default is written out in the call that omits its entry, so a call in
+/// it reaches the verb that omits the entry; a call that writes the entry
+/// does not.
+type Kettle = struct { tag Int; n Unit; }
+Kettle{ tag Int; n Unit = boil({ }); } => init{ tag; n; }
+
+Unit boil(body @concepts$Block<@primitives$Unit>) {
+	k Kettle = Kettle{ tag = Int(0); }
+	return Unit();
+}
+
+Unit steep(body @concepts$Block<@primitives$Unit>) {
+	k Kettle = Kettle{ tag = Int(0); n = Unit(); }
+	return Unit();
+}

@@ -296,7 +296,8 @@ its own walk, rather than with a fork.
      from the foreign verbs that make it, and each foreign verb against its
      C function's declaration in its package's interface headers, with what
      it reads and writes outside the program.
-5. **Bodies.** Type every verb body, constant, and enum-map entry against the
+5. **Bodies.** Type every verb body, declared subscript's value,
+   field-constructor default, constant, and enum-map entry against the
    signatures. Every signature is known before this pass starts, so bodies
    check in any order, which is what "order-independent" asks for (§2.3).
    A local and a package constant follow one rule for a declaration
@@ -312,6 +313,14 @@ its own walk, rather than with a fork.
    directly or through other such constants, is an error.
 
 Then the analyses of D1's right-hand column run over the finished tree.
+`lib/tst/model/bodies.ml` lists the code they walk: each verb's body, each
+declared subscript's value, each constant's value, each enum map's entries,
+each field constructor's default, and each instance of a generic verb or
+subscript. `Bodies.of_decl` holds the one match over a declaration's form,
+and that match determines which declarations hold code. `Bodies.all` lists
+a program's bodies. An analysis that walks fewer bodies filters that list by name, for
+example `Bodies.verbs` for the verbs alone, and a comment at the filter
+states why the analysis skips the rest.
 Several summarise each verb for its callers, and verbs may call each other in a
 cycle, so their summaries are computed to a fixed point
 (`lib/tst/analyses/fixpoint.ml`) before any body reports. Every body is walked
@@ -419,7 +428,10 @@ summaries are computed to a fixed point over every body before any reports.
 **Exits** (`lib/tst/analyses/exits.ml`, [`control-flow.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/control-flow.md#23-a-block-is-transparent-to-return-and-abort-and-an-exit-ends-its-run)
 §2.3). A verb exits when `@controlflow$exitFromCall` is in its own frame: its
 body, or a block written there. A call to one ends the run of the block it is
-written in, so it is an error in no block. A lambda's own frame holds no
+written in, so it is an error in no block. A field constructor's default
+runs in a call that omits its entry, so a default that exits, or that calls
+a verb that exits, makes only such a call exit: a call that writes the entry
+may stand in no block. A lambda's own frame holds no
 `@controlflow$exitFromCall` at all
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b1fcaba/spec/control-flow.md)
 §4.2): it is called through a function value, whose type does not show that it
@@ -431,7 +443,9 @@ The root's `main` cannot exit either: the runtime calls it from no block
 or a literal has no function of its own: each call to it is written out in
 place of the call ([`lowering.md`](lowering.md) L11). So such a verb is an
 error when its body reaches a call to itself, directly or through other such
-verbs. A call written in a lambda does not count, since a lambda is a
+verbs. A call in the default of an entry that a field-constructor call
+omits counts as written at that call, since lowering writes the default out
+there. A call written in a lambda does not count, since a lambda is a
 function of its own. The graph's nodes are a declaration at one instance,
 since an instance of a generic verb may take a concept where another takes
 none: `spin(x T Type)` called as `spin(3)` takes a literal and expands, and

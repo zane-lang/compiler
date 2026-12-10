@@ -1,5 +1,5 @@
 (* The shared traversals, Tst.Traverse and Cgt.Traverse, on one node of each
-   constructor: the parts they report for the node are exactly its children, in
+   constructor, and Tst.Bodies on one declaration of each form: the parts they report for the node are exactly its children, in
    the order they run. Every child is a node of its own, compared by identity,
    so a child left out, given twice or given in the wrong context fails here
    rather than in an analysis. [tag] numbers the constructors; it matches
@@ -370,6 +370,107 @@ let cgt check =
   check "Cgt.Traverse.walk_stats visits every node outermost first"
     (List.rev !order = [ `S 6; `E 0; `S 4; `E 7; `E 0 ])
 
+(* ---------------------------------------------------------------------- *)
+(* The bodies of a program                                                *)
+(* ---------------------------------------------------------------------- *)
+
+(* [decl_tag] numbers the declaration forms, each body form of a verb and a
+   subscript apart, so a new form of [Decl.node] or [Decl.body] does not
+   compile here until it has a number, and [bodies] then fails until it has
+   a sample that states whether Tst.Bodies gives it a body. *)
+let decl_tag : T.Decl.node -> int = function
+  | T.Decl.Type _ -> 0
+  | T.Decl.Alias _ -> 1
+  | T.Decl.Constant _ -> 2
+  | T.Decl.Verb { body = T.Decl.Checked _; _ } -> 3
+  | T.Decl.Verb { body = T.Decl.Per_instance; _ } -> 4
+  | T.Decl.Verb { body = T.Decl.Foreign _; _ } -> 5
+  | T.Decl.Subscript { value = Some _; _ } -> 6
+  | T.Decl.Subscript { value = None; _ } -> 7
+  | T.Decl.Enum_map _ -> 8
+
+let decl_count = 9
+
+module B = Tst.Bodies
+
+(* Whether two codes are the same nodes, by identity. *)
+let same_code a b =
+  match (a, b) with
+  | B.Block x, B.Block y -> x == y
+  | B.Value x, B.Value y -> x == y
+  | B.Entries xs, B.Entries ys -> List.length xs = List.length ys && List.for_all2 (fun (_, x) (_, y) -> x == y) xs ys
+  | _ -> false
+
+(* One declaration of each form, with the code Tst.Bodies gives it: none for
+   a form that holds no code of its own. *)
+let decl_samples () =
+  let signature = Tst.Intrinsics.negate_signature in
+  let body = block () and place = leaf () and value = leaf () in
+  let entries = [ ("a", leaf ()); ("b", leaf ()) ] in
+  let foreign =
+    { T.Foreign.symbol = "zane_f"; package = "p"; access = T.Foreign.Pure; c_function = C_interface.Void }
+  in
+  [
+    (T.Decl.Type { name = "T"; params = []; reference = false; definition = T.Decl.Struct [] }, None);
+    (T.Decl.Alias { name = "A"; params = []; target = Tst.Ty.Error }, None);
+    (T.Decl.Constant { name = "c"; ty = Tst.Ty.Error; value; export = None }, Some (B.Value value));
+    (T.Decl.Verb { signature; body = T.Decl.Checked { params = []; body } }, Some (B.Block body));
+    (T.Decl.Verb { signature; body = T.Decl.Per_instance }, None);
+    (T.Decl.Verb { signature; body = T.Decl.Foreign foreign }, None);
+    (T.Decl.Subscript { signature; params = []; value = Some place }, Some (B.Value place));
+    (T.Decl.Subscript { signature; params = []; value = None }, None);
+    ( T.Decl.Enum_map { enum = Tst.Ty.Error; property = "p"; ty = Tst.Ty.Error; entries },
+      Some (B.Entries entries) );
+  ]
+
+let bodies check =
+  let samples = decl_samples () in
+  check "every declaration form has a sample" (tags (fun (n, _) -> decl_tag n) decl_count samples);
+  let decls = List.mapi (fun id (node, _) -> { T.Decl.id; span; node }) samples in
+  List.iter2
+    (fun (d : T.Decl.t) (_, expected) ->
+      let got = Option.map B.code (B.of_decl d) in
+      check
+        (Printf.sprintf "Tst.Bodies.of_decl on declaration form %d" (decl_tag d.T.Decl.node))
+        (match (got, expected) with Some g, Some e -> same_code g e | None, None -> true | _ -> false))
+    decls samples;
+  (* The declarations' bodies come first, in the order declared, then each
+     instance with its wrapper, then each default. *)
+  let instance_body = block () and default = leaf () in
+  let instance =
+    {
+      T.Instance.decl = 4;
+      signature = Tst.Intrinsics.negate_signature;
+      args = [];
+      params = [];
+      body = instance_body;
+      note = None;
+    }
+  in
+  let program =
+    {
+      T.Program.packages = [ { T.Package.name = "p"; decls } ];
+      instances = [ instance ];
+      defaults = [ { T.Defaults.decl = 3; args = []; values = [ (0, default) ] } ];
+      exports = [];
+      export_lines = [];
+      comptime = [];
+      types = Tst.Types.create (Hashtbl.create 1);
+    }
+  in
+  let all = B.all program in
+  check "Tst.Bodies.all lists the declarations' bodies, then the instances, then the defaults"
+    (List.map (fun (b : B.t) -> b.B.decl) all = [ 2; 3; 6; 8; 4; 3 ]);
+  check "Tst.Bodies.all gives an instance its wrapper"
+    (List.exists (fun (b : B.t) -> match b.B.instance with Some i -> i == instance | None -> false) all);
+  check "Tst.Bodies.all gives a default its value"
+    (List.exists (fun (b : B.t) -> same_code (B.code b) (B.Value default)) all);
+  check "Tst.Bodies.verbs keeps the verbs' bodies"
+    (List.map (fun (b : B.t) -> b.B.decl) (B.verbs all) = [ 3; 4 ]);
+  check "Tst.Bodies.signed keeps the verbs' and subscripts' bodies"
+    (List.map (fun (b : B.t) -> b.B.decl) (B.signed all) = [ 3; 6; 4 ])
+
 let run check =
   tst check;
+  bodies check;
   cgt check

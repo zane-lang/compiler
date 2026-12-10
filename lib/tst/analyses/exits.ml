@@ -7,7 +7,9 @@
    body cannot end without the `return` it ends in. A lambda is called through
    a function value, and a function value's type does not record whether the
    function exits, so a lambda's own frame may hold no
-   `@controlflow$exitFromCall` at all. *)
+   `@controlflow$exitFromCall` at all. A field constructor's default runs
+   only in a call that omits its entry, so a default that exits, or that
+   calls a verb that exits, makes only such a call exit. *)
 
 module T = Nodes
 module S = Signature
@@ -52,60 +54,110 @@ let callee e = Option.map (fun (id, (r : T.Verb_ref.t)) -> (id, r.T.Verb_ref.nam
    exiting verbs, by declaration. *)
 let run env (p : T.Program.t) =
   let exiting = Hashtbl.create 8 in
-  let bodies =
-    List.concat_map
-      (fun (pkg : T.Package.t) ->
-        List.filter_map
-          (fun (d : T.Decl.t) ->
-            match d.T.Decl.node with
-            | T.Decl.Verb { body = T.Decl.Checked { body; _ }; _ } -> Some (d.T.Decl.id, body)
-            (* A constant's value, and an enum map's entries, are walked for
-               the lambdas in them. *)
-            | T.Decl.Constant { value; _ } ->
-                let stat = { T.Stat.node = T.Stat.Expr value; span = value.T.Expr.span } in
-                Some (d.T.Decl.id, { T.Block.binder = None; stats = [ stat ]; span = value.T.Expr.span })
-            | T.Decl.Enum_map { entries; _ } ->
-                let stat (_, (e : T.Expr.t)) = { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } in
-                Some (d.T.Decl.id, { T.Block.binder = None; stats = List.map stat entries; span = d.T.Decl.span })
-            | _ -> None)
-          pkg.T.Package.decls)
-      p.T.Program.packages
-    @ List.map
-        (fun (i : T.Instance.t) -> (i.T.Instance.decl, i.T.Instance.body))
-        p.T.Program.instances
+  (* The entry slots whose default exits, by constructor: a default runs
+     only in a call that omits its entry, so only such a call exits. *)
+  let exiting_defaults = Hashtbl.create 8 in
+  (* Every body: a call written in a subscript's place is written out where
+     the subscript is used, and a lambda in a constant's value, an enum
+     map's entry or a default has a frame of its own, which may not exit
+     either. *)
+  let bodies = Bodies.all p in
+  List.iter
+    (fun (b : Bodies.t) ->
+      match (b.Bodies.form, Bodies.code b) with
+      | Bodies.Default _, _ -> ()
+      | _, Bodies.Block body -> if block body then Hashtbl.replace exiting b.Bodies.decl ()
+      | _, (Bodies.Value _ | Bodies.Entries _) ->
+          if List.exists (fun v -> expr_exits v <> []) (Bodies.values b) then
+            Hashtbl.replace exiting b.Bodies.decl ())
+    bodies;
+  (* The slots of [ctor] whose default exits and that a call writing the
+     entries [fields] omits. *)
+  let omitted_exits id (fields : T.Field_value.t list) =
+    Hashtbl.fold
+      (fun (d, slot) () acc ->
+        if d = id && not (List.exists (fun (f : T.Field_value.t) -> f.T.Field_value.slot = slot) fields) then
+          slot :: acc
+        else acc)
+      exiting_defaults []
   in
-  List.iter (fun (id, b) -> if block b then Hashtbl.replace exiting id ()) bodies;
-  (* [in_block]: whether the call is written in a block argument. *)
-  let rec walk_block in_block (b : T.Block.t) =
-    List.iter (fun s -> List.iter (walk in_block) (stat_exprs s)) b.T.Block.stats
-  and walk in_block (e : T.Expr.t) =
+  let report (e : T.Expr.t) message = Env.error env e.T.Expr.span message in
+  (* [in_block]: whether the call is written in a block argument.
+     [escape] receives each call in no block that can exit, with the error
+     that names it. [lambdas]: whether to enter a lambda, whose frame is its
+     own, so its calls are reported whatever [escape] does. *)
+  let rec walk_block ~escape ~lambdas in_block (b : T.Block.t) =
+    List.iter (fun s -> List.iter (walk ~escape ~lambdas in_block) (stat_exprs s)) b.T.Block.stats
+  and walk ~escape ~lambdas in_block (e : T.Expr.t) =
     (match callee e with
     | Some (id, name) when Hashtbl.mem exiting id && not in_block ->
-        Env.error env e.T.Expr.span
+        escape e
           (Printf.sprintf
              "`%s` can exit, which ends the block its call is written in, and this call is in \
               no block"
              name)
     | _ -> ());
+    (match e.T.Expr.node with
+    | T.Expr.Construct_fields { ctor = { owner = S.Declared id; name; _ }; fields; _ }
+      when (not in_block) && omitted_exits id fields <> [] ->
+        escape e
+          (Printf.sprintf
+             "`%s` can exit through the default of an entry this call omits, which ends the \
+              block its call is written in, and this call is in no block"
+             name)
+    | _ -> ());
     List.iter
       (function
-        | Same x -> walk in_block x
-        | Arm b | Handler b -> walk_block in_block b
-        | Block b -> walk_block true b
+        | Same x -> walk ~escape ~lambdas in_block x
+        | Arm b | Handler b -> walk_block ~escape ~lambdas in_block b
+        | Block b -> walk_block ~escape ~lambdas true b
         (* A lambda has a frame of its own, so its body is in no block. A
            call through a function value cannot record that the function
            exits, so the lambda's body may not exit (control-flow.md §4.2). *)
         | Lambda b ->
-            List.iter
-              (fun (x : T.Expr.t) ->
-                Env.error env x.T.Expr.span
-                  "`@controlflow$exitFromCall` cannot be written in a lambda's body: a call \
-                   through a function value cannot say that it exits (control-flow.md §4.2)")
-              (exits b);
-            walk_block false b)
+            if lambdas then begin
+              List.iter
+                (fun x ->
+                  report x
+                    "`@controlflow$exitFromCall` cannot be written in a lambda's body: a call \
+                     through a function value cannot say that it exits (control-flow.md §4.2)")
+                (exits b);
+              walk_block ~escape:report ~lambdas false b
+            end)
       (parts e)
   in
-  List.iter (fun (_, b) -> walk_block false b) bodies;
+  (* A default exits when its own frame does, or when it holds a call in no
+     block that can exit: the call is written out in the constructor call
+     that omits the entry, so it ends the block that call is in. One
+     default can omit another's entry, so the slots are found to a fixed
+     point. *)
+  let defaults =
+    List.filter_map
+      (fun (b : Bodies.t) ->
+        match b.Bodies.form with Bodies.Default { slot; value; _ } -> Some (b.Bodies.decl, slot, value) | _ -> None)
+      bodies
+  in
+  let rec settle () =
+    let grew = ref false in
+    List.iter
+      (fun (decl, slot, value) ->
+        if not (Hashtbl.mem exiting_defaults (decl, slot)) then begin
+          let found = ref (expr_exits value <> []) in
+          walk ~escape:(fun _ _ -> found := true) ~lambdas:false false value;
+          if !found then begin
+            Hashtbl.replace exiting_defaults (decl, slot) ();
+            grew := true
+          end
+        end)
+      defaults;
+    if !grew then settle ()
+  in
+  settle ();
+  List.iter
+    (fun (b : Bodies.t) ->
+      let escape = match b.Bodies.form with Bodies.Default _ -> fun _ _ -> () | _ -> report in
+      Bodies.walk ~block:(walk_block ~escape ~lambdas:true false) ~value:(walk ~escape ~lambdas:true false) b)
+    bodies;
   (* The runtime calls the root's `main`, from no block (packages.md §6.2). *)
   (match p.T.Program.packages with
   | root :: _ ->

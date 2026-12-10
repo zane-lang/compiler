@@ -7,8 +7,9 @@
    call to itself through the bodies it is written out into, or writing it
    out would never end. A declared subscript's body is also written out where
    the subscript is used, so a call reached through a subscript counts as
-   well. A call written in a lambda is not written out with the body around
-   it: the lambda is a function of its own. *)
+   well, and so does a call in the default of an entry that a
+   field-constructor call omits. A call written in a lambda is not written
+   out with the body around it: the lambda is a function of its own. *)
 
 module T = Nodes
 module S = Signature
@@ -23,78 +24,91 @@ let node id (args : (Ty.param * Ty.arg) list) =
 let substitution (args : (Ty.param * Ty.arg) list) = List.map (fun ((p : Ty.param), a) -> (p.Ty.id, a)) args
 
 (* Each call to a declared verb in a block, outside its lambdas, with the
-   declaration and instance it names. *)
-let rec calls (b : T.Block.t) =
-  List.concat_map (fun s -> List.concat_map expr_calls (Traverse.stat_exprs s)) b.T.Block.stats
+   declaration and instance it names. A field-constructor call that omits an
+   entry also makes the calls in that entry's default, which lowering writes
+   out in its place: [defaults] gives the default of each omitted entry, and
+   [seen] holds the defaults already followed, since a default may omit its
+   own entry. *)
+let rec calls ~defaults ~seen (b : T.Block.t) =
+  List.concat_map (fun s -> List.concat_map (expr_calls ~defaults ~seen) (Traverse.stat_exprs s)) b.T.Block.stats
 
-and expr_calls (e : T.Expr.t) =
+and expr_calls ~defaults ~seen (e : T.Expr.t) =
   (match Exits.declared e with Some (id, r) -> [ (node id r.T.Verb_ref.instance, e) ] | None -> [])
+  @ (match e.T.Expr.node with
+    | T.Expr.Construct_fields { ctor = { owner = S.Declared id; instance; _ }; fields; _ } ->
+        let ctor = node id instance in
+        List.concat_map
+          (fun (slot, v) ->
+            if
+              List.exists (fun (f : T.Field_value.t) -> f.T.Field_value.slot = slot) fields
+              || Hashtbl.mem seen (ctor, slot)
+            then []
+            else begin
+              Hashtbl.replace seen (ctor, slot) ();
+              expr_calls ~defaults ~seen v
+            end)
+          (defaults ctor)
+    | _ -> [])
   @ List.concat_map
       (function
-        | Traverse.Same x -> expr_calls x
-        | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> calls b
+        | Traverse.Same x -> expr_calls ~defaults ~seen x
+        | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> calls ~defaults ~seen b
         | Traverse.Lambda _ -> [])
       (Traverse.parts e)
 
 let run env (p : T.Program.t) =
-  (* The verbs written out at each call, by declaration and instance: each
-     that takes a concept at its instance (Call.expands), as lowering
-     decides. *)
+  (* Only the bodies of verbs and subscripts are written out where they are
+     used. A constant and an enum map are values, which no call writes out,
+     and a default is written out with the constructor call that omits its
+     entry, so [expr_calls] follows it from that call. A foreign verb's body
+     is C, so writing it out reaches no call. *)
+  let all = Bodies.all p in
+  let bodies = Bodies.signed all in
+  (* Each field constructor's defaults, by declaration and instance. *)
+  let table = Hashtbl.create 16 in
+  List.iter
+    (fun (b : Bodies.t) ->
+      match b.Bodies.form with
+      | Bodies.Default { args; slot; value; _ } -> Hashtbl.add table (node b.Bodies.decl args) (slot, value)
+      | Bodies.Verb _ | Bodies.Subscript _ | Bodies.Constant _ | Bodies.Enum_map _ -> ())
+    all;
+  let defaults ctor = Hashtbl.find_all table ctor in
+  let args (b : Bodies.t) = match b.Bodies.instance with Some i -> i.T.Instance.args | None -> [] in
+  (* The verbs and subscripts written out at each call, by declaration and
+     instance: each that takes a concept at its instance (Call.expands), as
+     lowering decides. *)
   let names = Hashtbl.create 16 in
-  List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { signature; body = T.Decl.Checked _ | T.Decl.Foreign _ } when Call.expands signature [] ->
-              Hashtbl.replace names (node d.T.Decl.id []) signature.S.name
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) ->
-      if Call.expands i.T.Instance.signature (substitution i.T.Instance.args) then
-        Hashtbl.replace names (node i.T.Instance.decl i.T.Instance.args) i.T.Instance.signature.S.name)
-    p.T.Program.instances;
   (* The declared subscripts, which are written out where they are used and
      so pass the calls in their bodies on to each body that uses them. *)
   let through = Hashtbl.create 16 in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Subscript _ -> Hashtbl.replace through d.T.Decl.id ()
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
+    (fun (b : Bodies.t) ->
+      (match Bodies.signature b with
+      | Some signature when Call.expands signature (substitution (args b)) ->
+          Hashtbl.replace names (node b.Bodies.decl (args b)) signature.S.name
+      | _ -> ());
+      match b.Bodies.form with
+      | Bodies.Subscript _ -> Hashtbl.replace through b.Bodies.decl ()
+      | Bodies.Verb _ | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ -> ())
+    bodies;
   let written_out ((id, _) as n) = Hashtbl.mem names n || Hashtbl.mem through id in
   (* The verbs and subscripts that the bodies of each expanding verb and
      subscript call: the body of its declaration, or the bodies of its
      instances when it is generic. Only calls to expanding verbs and
      subscripts count. *)
   let edges = Hashtbl.create 16 in
-  let add id body =
-    if written_out id then
-      List.iter
-        (fun (callee, e) -> if written_out callee then Hashtbl.add edges id (callee, e))
-        (calls body)
-  in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { body = T.Decl.Checked { body; _ }; _ } -> add (node d.T.Decl.id []) body
-          | T.Decl.Subscript { value = Some v; _ } ->
-              let stat = { T.Stat.node = T.Stat.Expr v; span = v.T.Expr.span } in
-              add (node d.T.Decl.id []) { T.Block.binder = None; stats = [ stat ]; span = v.T.Expr.span }
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) -> add (node i.T.Instance.decl i.T.Instance.args) i.T.Instance.body)
-    p.T.Program.instances;
+    (fun (b : Bodies.t) ->
+      let id = node b.Bodies.decl (args b) in
+      if written_out id then
+        let seen = Hashtbl.create 8 in
+        let found =
+          match Bodies.code b with
+          | Bodies.Block body -> calls ~defaults ~seen body
+          | _ -> List.concat_map (expr_calls ~defaults ~seen) (Bodies.values b)
+        in
+        List.iter (fun (callee, e) -> if written_out callee then Hashtbl.add edges id (callee, e)) found)
+    bodies;
   (* Whether writing out [from] reaches a call to [target]. *)
   let reaches from target =
     let seen = Hashtbl.create 16 in

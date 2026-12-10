@@ -90,24 +90,15 @@ and expr_all (e : T.Expr.t) =
          | Tst.Traverse.Arm b | Tst.Traverse.Handler b | Tst.Traverse.Block b | Tst.Traverse.Lambda b -> block_exprs b)
        (Tst.Traverse.parts e)
 
-(* The checked bodies of [p], each with the name of its verb and, for an
-   instance, its parameter rows. *)
+(* The checked bodies of [p]'s verbs, instances included, each with the
+   name of its verb and its parameter rows. *)
 let bodies (p : T.Program.t) =
-  let decls =
-    List.concat_map
-      (fun (pkg : T.Package.t) ->
-        List.filter_map
-          (fun (d : T.Decl.t) ->
-            match d.T.Decl.node with
-            | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } -> Some (signature.S.name, params, body)
-            | _ -> None)
-          pkg.T.Package.decls)
-      p.T.Program.packages
-  in
-  decls
-  @ List.map
-      (fun (i : T.Instance.t) -> (i.T.Instance.signature.S.name, i.T.Instance.params, i.T.Instance.body))
-      p.T.Program.instances
+  List.filter_map
+    (fun (b : Tst.Bodies.t) ->
+      match b.Tst.Bodies.form with
+      | Tst.Bodies.Verb { signature; params; body } -> Some (signature.S.name, params, body)
+      | _ -> None)
+    (Tst.Bodies.verbs (Tst.Bodies.all p))
 
 let callee (e : T.Expr.t) =
   match e.T.Expr.node with

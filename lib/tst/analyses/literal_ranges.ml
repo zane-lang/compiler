@@ -58,24 +58,10 @@ and expr env (e : T.Expr.t) =
       | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b -> block env b)
     (Traverse.parts e)
 
+(* Every body, defaults included: a call that leaves an entry out uses the
+   entry's default. *)
 let run env (p : T.Program.t) =
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { body = T.Decl.Checked { body; _ }; _ } -> block env body
-          | T.Decl.Constant { value; _ } -> expr env value
-          | T.Decl.Subscript { value = Some v; _ } -> expr env v
-          | T.Decl.Enum_map { entries; _ } -> List.iter (fun (_, e) -> expr env e) entries
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) -> Env.in_instance env i (fun () -> block env i.T.Instance.body))
-    p.T.Program.instances;
-  (* A field constructor's defaults, which a call that leaves an entry out
-     uses for that entry. *)
-  List.iter
-    (fun (d : T.Defaults.t) -> List.iter (fun (_, e) -> expr env e) d.T.Defaults.values)
-    p.T.Program.defaults
+    (fun (b : Bodies.t) ->
+      Bodies.within env b (fun () -> Bodies.walk ~block:(block env) ~value:(expr env) b))
+    (Bodies.all p)

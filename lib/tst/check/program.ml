@@ -1,7 +1,8 @@
-(* Pass 5's driver (docs/design/semantics.md §3): the walk [Check] assembles, run over
-   every verb body, field-constructor default, constant and enum-map entry of
-   the build, and every generic instance a call asked for, into the program's
-   declarations. *)
+(* Pass 5's driver (docs/design/semantics.md §3): the walk [Check] assembles,
+   run over every verb body, declared subscript's value, field-constructor
+   default, constant and enum-map entry of the build, and every generic
+   instance a call asked for, into the program's declarations. The analyses
+   and lowering read the bodies this pass builds through [Bodies]. *)
 
 open Env
 module N = Sst.Nodes

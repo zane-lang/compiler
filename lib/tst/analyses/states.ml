@@ -56,24 +56,17 @@ let parameters s (ps : T.Parameter.t list) =
 let projections (p : T.Program.t) =
   let table = Hashtbl.create 8 in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Subscript { params = this :: _; value = Some v; _ } ->
-              Hashtbl.replace table d.T.Decl.id (this.T.Parameter.local.T.Local.id, v)
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) ->
-      match (i.T.Instance.params, i.T.Instance.body.T.Block.stats) with
-      | this :: _, [ { T.Stat.node = T.Stat.Return v; _ } ]
-        when i.T.Instance.signature.S.kind = S.Subscript
-             && not (Hashtbl.mem table i.T.Instance.decl) ->
-          Hashtbl.replace table i.T.Instance.decl (this.T.Parameter.local.T.Local.id, v)
+    (fun (b : Bodies.t) ->
+      match b.Bodies.form with
+      | Bodies.Subscript { params = this :: _; body; _ } when not (Hashtbl.mem table b.Bodies.decl) -> (
+          let add v = Hashtbl.replace table b.Bodies.decl (this.T.Parameter.local.T.Local.id, v) in
+          match body with
+          | Bodies.Place v -> add v
+          (* Pass 5 builds an instance's body as one `return` of the place. *)
+          | Bodies.Returning { T.Block.stats = [ { T.Stat.node = T.Stat.Return v; _ } ]; _ } -> add v
+          | Bodies.Returning _ -> ())
       | _ -> ())
-    p.T.Program.instances;
+    (Bodies.all p);
   table
 
 let is_intrinsic name = function
@@ -159,7 +152,6 @@ let of_program (p : T.Program.t) =
   let params has_this ps =
     List.iteri (fun i (l : T.Local.t) -> if i = 0 && has_this then subject s l else param s l) ps
   in
-  let verb (_ : S.t) = parameters s in
   let rec block (b : T.Block.t) =
     Option.iter (param s) b.T.Block.binder;
     List.iter (fun st -> List.iter expr (Traverse.stat_exprs st)) b.T.Block.stats
@@ -180,24 +172,8 @@ let of_program (p : T.Program.t) =
       (Traverse.parts e)
   in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-              verb signature params;
-              block body
-          | T.Decl.Subscript { signature; params; value = Some v } ->
-              verb signature params;
-              expr v
-          | T.Decl.Constant { value; _ } -> expr value
-          | T.Decl.Enum_map { entries; _ } -> List.iter (fun (_, v) -> expr v) entries
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) ->
-      verb i.T.Instance.signature i.T.Instance.params;
-      block i.T.Instance.body)
-    p.T.Program.instances;
+    (fun (b : Bodies.t) ->
+      parameters s (Bodies.params b);
+      Bodies.walk ~block ~value:expr b)
+    (Bodies.all p);
   s

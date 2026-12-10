@@ -1,5 +1,6 @@
-(* Pass 5 (docs/design/semantics.md §3): every verb body, constant and enum-map entry,
-   typed against the signatures pass 4 settled.
+(* Pass 5 (docs/design/semantics.md §3): every verb body, subscript value,
+   field-constructor default, constant and enum-map entry, typed against the
+   signatures pass 4 settled.
 
    Typing is bottom-up (D6): an expression's type comes from its parts, and
    the only place a destination type matters is a coercion site, where the
