@@ -166,7 +166,7 @@ and size st (v : verb) =
       n
 
 let inlines st ctx (v : verb) =
-  (not (expands v)) && (not (List.mem v.decl ctx.expanding)) && Option.is_some (size st v)
+  (not (expands v)) && (not (List.mem_assoc v.decl ctx.expanding)) && Option.is_some (size st v)
 
 (* L11: a function called in a loop's body is written out there too when
    it is small and calls itself nowhere, so the loop's analyses see the code
@@ -251,7 +251,7 @@ let walk_size st (v : verb) =
 
 (* Whether a direct call to [v] here writes it out as a walk. *)
 let walks st ctx (v : verb) =
-  ctx.loop = Inside && (not (List.mem v.decl ctx.expanding)) && Option.is_some (walk_size st v)
+  ctx.loop = Inside && (not (List.mem_assoc v.decl ctx.expanding)) && Option.is_some (walk_size st v)
 
 (* Whether a direct call to [v] is replaced by its body (L11). *)
 let written_out st ctx v = expands v || inlines st ctx v || walks st ctx v

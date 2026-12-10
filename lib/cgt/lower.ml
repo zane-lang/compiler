@@ -59,8 +59,8 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
   | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ } as r; args; handler }
   | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler } ->
       Lower_calls.call walk st ctx span (verb_of st id instance) (passed r args) handler e.T.Expr.ty
-  | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ }; value } ->
-      Lower_calls.call walk st ctx span (verb_of st id instance) [ T.Arg.Value value ] None
+  | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ } as r; value } ->
+      Lower_calls.call walk st ctx span (verb_of st id instance) (passed r [ T.Arg.Value value ]) None
         e.T.Expr.ty
   | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler = None }
     when String.starts_with ~prefix:"@operators$" spelling ->

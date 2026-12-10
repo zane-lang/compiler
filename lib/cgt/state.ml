@@ -59,9 +59,12 @@ and ctx = {
   (* Where a `return` goes: out of the function, or out of the expansion
      that is being lowered, storing its result. *)
   exit : exit;
-  (* The verbs being expanded around this point, so a verb that would expand
-     into itself is refused rather than expanded forever. *)
-  expanding : int list;
+  (* The verbs being written out around this point, each as its declaration
+     and its instance's key. An instance that would expand into itself is
+     refused rather than expanded forever; another instance of the same
+     declaration expands, as the checker's Expansions allows. A small
+     function is not inlined or walked inside its own declaration. *)
+  expanding : (int * string) list;
   (* Whether this point runs in a loop's body, so a small function called
      here is written out where it is called (L11, Verbs.walks). *)
   loop : loop;

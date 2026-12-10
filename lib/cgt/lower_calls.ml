@@ -74,7 +74,7 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
                    Stat.Let { id; value = w.borrow st ctx span a })
                  rest
           in
-          let inner = { ctx with env; expanding = v.decl :: ctx.expanding } in
+          let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding } in
           let label = fresh st in
           let result = fresh st in
           (* The body's own storage: a subscript names where its element
@@ -185,8 +185,8 @@ and lent st ctx (e : T.Expr.t) : T.Expr.t option =
   let ( let* ) = Option.bind in
   let* id, instance, args =
     match e.T.Expr.node with
-    | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ }; value } ->
-        Some (id, instance, [ T.Arg.Value value ])
+    | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ } as r; value } ->
+        Some (id, instance, passed r [ T.Arg.Value value ])
     | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler = None } ->
         Some (id, instance, passed r args)
     | _ -> None
@@ -698,7 +698,7 @@ and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t)
    the moved value in, and any other argument to a new slot holding its
    value (L6). *)
 and expand w st ctx span v args handler ret =
-  if List.mem v.decl ctx.expanding then
+  if List.exists (fun (_, key) -> String.equal key v.key) ctx.expanding then
     Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` expands into itself" v.signature.S.name);
   let pairs = bound span v args in
   let env = Hashtbl.create 8 in
@@ -728,7 +728,7 @@ and expand w st ctx span v args handler ret =
     {
       env;
       exit = Leave { label; result; ret };
-      expanding = v.decl :: ctx.expanding;
+      expanding = (v.decl, v.key) :: ctx.expanding;
       (* A verb written out that neither always expands nor is an
          expression verb is a walk. *)
       loop = (if (not (expands v)) && Option.is_none (size st v) then Walked else ctx.loop);

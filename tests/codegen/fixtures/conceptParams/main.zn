@@ -101,8 +101,29 @@ Int stored(row @concepts$Array<Int, 2>) {
 }
 Unit onlyValues(values @concepts$Map<Word, @concepts$Int>) => lookup(values);
 
+/// A verb that takes a literal is written out at each call, once per
+/// instance: `hop` on an `Int` hands its literal to the `Int`'s `step`,
+/// which calls `hop` on a `Num`, whose `step` ends the chain. The two
+/// instances of `hop` are written out one inside the other.
+Unit hop(x T Type, n @concepts$Int) {
+	x:step(n);
+	return Unit();
+}
+
+Unit step(this Int, n @concepts$Int) => hop(Num(5), n);
+
+Unit step(this Num, n @concepts$Int) => sayInt(Int(n));
+
+// An implicit constructor whose one parameter binds the size: the checker
+// converts `3` with it, and the instance takes no value argument.
+type Sized<n @concepts$Int> = struct { k Int; }
+implicit Sized<n>(n @concepts$Int) => init{ k = Int(n); }
+Int sizedK(t Sized<3>) => t.k;
+
 Unit main() {
 	sayInt(sum([1, 2, 3]));
+	hop(Int(1), 8);
+	sayInt(sizedK(3));
 	sayInt(pass(7));
 	sayInt(rowsOf([[1, 2], [3, 4], [5, 6]]));
 	sayInt(numRows([[1, 2], [3, 4]]));
