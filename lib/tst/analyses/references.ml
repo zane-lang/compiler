@@ -333,8 +333,10 @@ let run env (p : T.Program.t) =
               expr env w v;
               store env w ty v)
             entries
-      (* A default is stored where a call that leaves its entry out passes
-         it, and that store is checked there; here its value is read, so
-         the lambdas in it are checked. *)
-      | Bodies.Default { value; _ } -> expr env (fresh projections value.T.Expr.ty) value)
+      (* A default is stored in its slot by each call that leaves its entry
+         out, so it is checked once here as that store. *)
+      | Bodies.Default { ty; value; _ } ->
+          let w = fresh projections ty in
+          expr env w value;
+          store env w ty value)
     (Bodies.all p)

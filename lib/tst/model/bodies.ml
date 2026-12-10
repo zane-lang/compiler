@@ -41,8 +41,10 @@ type form =
   | Constant of { name : string; ty : Ty.t; export : string option; value : T.Expr.t }
   | Enum_map of { enum : Ty.t; property : string; ty : Ty.t; entries : (string * T.Expr.t) list }
   (* The default of entry slot [slot] of a field constructor, at the
-     constructor's instance [args]; [args] is empty for a declaration. *)
-  | Default of { args : (Ty.param * Ty.arg) list; slot : int; value : T.Expr.t }
+     constructor's instance [args]; [args] is empty for a declaration. [ty]
+     is the slot's parameter type at that instance, where a call that omits
+     the entry stores the value. *)
+  | Default of { args : (Ty.param * Ty.arg) list; slot : int; ty : Ty.t; value : T.Expr.t }
 
 type t = {
   (* The declaration the body belongs to: the generic declaration for an
@@ -78,9 +80,13 @@ let of_instance (i : T.Instance.t) =
   in
   { decl = i.T.Instance.decl; form; instance = Some i }
 
-let of_defaults (d : T.Defaults.t) =
+(* [signature] is the field constructor's signature. *)
+let of_defaults (signature : S.t) (d : T.Defaults.t) =
+  let subst = List.map (fun ((p : Ty.param), a) -> (p.Ty.id, a)) d.T.Defaults.args in
   List.map
-    (fun (slot, value) -> declared d.T.Defaults.decl (Default { args = d.T.Defaults.args; slot; value }))
+    (fun (slot, value) ->
+      let ty = Ty.subst subst (List.nth signature.S.params slot).S.ty in
+      declared d.T.Defaults.decl (Default { args = d.T.Defaults.args; slot; ty; value }))
     d.T.Defaults.values
 
 (* Every body of the program: the declarations' bodies, package by package
@@ -89,7 +95,23 @@ let of_defaults (d : T.Defaults.t) =
 let all (p : T.Program.t) =
   List.concat_map (fun (pkg : T.Package.t) -> List.filter_map of_decl pkg.T.Package.decls) p.T.Program.packages
   @ List.map of_instance p.T.Program.instances
-  @ List.concat_map of_defaults p.T.Program.defaults
+  @
+  let signatures = Hashtbl.create 16 in
+  List.iter
+    (fun (pkg : T.Package.t) ->
+      List.iter
+        (fun (d : T.Decl.t) ->
+          match d.T.Decl.node with
+          | T.Decl.Verb { signature; _ } -> Hashtbl.replace signatures d.T.Decl.id signature
+          | _ -> ())
+        pkg.T.Package.decls)
+    p.T.Program.packages;
+  List.concat_map
+    (fun (d : T.Defaults.t) ->
+      match Hashtbl.find_opt signatures d.T.Defaults.decl with
+      | Some signature -> of_defaults signature d
+      | None -> Diagnostic.bug "Bodies: a field constructor's defaults name no verb")
+    p.T.Program.defaults
 
 let code b =
   match b.form with

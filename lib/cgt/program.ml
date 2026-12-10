@@ -570,7 +570,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
             { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort }
           in
           add i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
-      | Tst.Bodies.Default { args; slot; value }, _ -> (
+      | Tst.Bodies.Default { args; slot; value; _ }, _ -> (
           match Hashtbl.find_opt st.verbs (key b.Tst.Bodies.decl args) with
           | Some v ->
               let owner = Symbol.verb ~stamp:st.stamp v.signature v.instance in

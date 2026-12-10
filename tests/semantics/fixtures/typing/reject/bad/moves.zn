@@ -105,3 +105,15 @@ Unit arms(order Order) {
 	drink(kept);
 	return Unit();
 }
+
+/// A default is moved into its slot by each call that omits its entry, so it
+/// is a move-source as a written entry is: a fresh owner, not a package
+/// constant.
+houseCup Cup = Cup(Int(5));
+type Platter = #struct { cup Cup; spare Cup; }
+Platter{ cup ^Cup = houseCup; spare ^Cup = Cup(Int(6)); } => init{ cup; spare; }
+
+/// A default stored in a reference slot names an owner, as a written entry
+/// does: a temporary is no reference source.
+type Peek = #struct { size Int; }
+Peek{ mug &Cup = Cup(Int(7)); size Int; } => init{ size; }

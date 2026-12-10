@@ -429,8 +429,9 @@ summaries are computed to a fixed point over every body before any reports.
 §2.3). A verb exits when `@controlflow$exitFromCall` is in its own frame: its
 body, or a block written there. A call to one ends the run of the block it is
 written in, so it is an error in no block. A field constructor's default
-runs in a call that omits its entry, so a default that exits makes only such
-a call exit: a call that writes the entry may stand in no block. A lambda's own frame holds no
+runs in a call that omits its entry, so a default that exits, or that calls
+a verb that exits, makes only such a call exit: a call that writes the entry
+may stand in no block. A lambda's own frame holds no
 `@controlflow$exitFromCall` at all
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b1fcaba/spec/control-flow.md)
 §4.2): it is called through a function value, whose type does not show that it
@@ -442,7 +443,9 @@ The root's `main` cannot exit either: the runtime calls it from no block
 or a literal has no function of its own: each call to it is written out in
 place of the call ([`lowering.md`](lowering.md) L11). So such a verb is an
 error when its body reaches a call to itself, directly or through other such
-verbs. A call written in a lambda does not count, since a lambda is a
+verbs. A call in the default of an entry that a field-constructor call
+omits counts as written at that call, since lowering writes the default out
+there. A call written in a lambda does not count, since a lambda is a
 function of its own. The graph's nodes are a declaration at one instance,
 since an instance of a generic verb may take a concept where another takes
 none: `spin(x T Type)` called as `spin(3)` takes a literal and expands, and

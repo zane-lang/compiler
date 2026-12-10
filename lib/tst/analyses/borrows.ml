@@ -623,8 +623,12 @@ let roles (params : T.Parameter.t list) =
 let run env (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
   (* Every body: a verb's, a subscript's and an instance's with its
-     parameters, and each value of a constant, an enum map or a default.
-     Only a verb's summary is read by its callers. *)
+     parameters, and each value of a constant, an enum map, a default or a
+     declared subscript. Only a block's summary is read by its callers. A
+     value has no summary, so its parameters take no role: a parameter's
+     role lets a clash become a requirement on the callers (Apart_if), and
+     a value would drop that requirement, so the clash is reported in the
+     value instead. *)
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
@@ -632,7 +636,7 @@ let run env (p : T.Program.t) =
         match Bodies.code b with
         | Bodies.Block body ->
             [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, within) ]
-        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, roles (Bodies.params b), `Expr v, within)) (Bodies.values b))
+        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, [], `Expr v, within)) (Bodies.values b))
       (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, start, within) ->

@@ -790,6 +790,10 @@ File "fixtures/typing/reject/bad/expansions.zn", line 45, characters 5-12:
 45 |     spin(x);
    |     ^^^^^^^
 Error: `spin` expands into itself: it takes a block or a literal, so each call to it is written out in place of the call, and this call is reached again
+File "fixtures/typing/reject/bad/expansions.zn", line 58, characters 27-36:
+58 | Kettle{ tag Int; n Unit = boil({ }); } => init{ tag; n; }
+   |                           ^^^^^^^^^
+Error: `boil` expands into itself: it takes a block or a literal, so each call to it is written out in place of the call, and this call is reached again
 File "fixtures/typing/reject/bad/growing.zn", line 5, characters 47-64:
 5 | type Grow<T Type> = variant { done Unit; more Grow<Array<T, 2>>; }
   |                                               ^^^^^^^^^^^^^^^^^
@@ -1158,6 +1162,14 @@ File "fixtures/typing/reject/bad/moves.zn", line 91, characters 9-12:
 91 |     see(cup);
    |         ^^^
 Error: `cup` was moved on line 90, and is spent until a store refills it
+File "fixtures/typing/reject/bad/moves.zn", line 114, characters 21-29:
+114 | Platter{ cup ^Cup = houseCup; spare ^Cup = Cup(Int(6)); } => init{ cup; spare; }
+    |                     ^^^^^^^^
+Error: a package constant is not a move-source: an owner is moved only from a roaming symbol (one declared `^T`), a field of one, a verb's result or a case form
+File "fixtures/typing/reject/bad/moves.zn", line 119, characters 18-29:
+119 | Peek{ mug &Cup = Cup(Int(7)); size Int; } => init{ size; }
+    |                  ^^^^^^^^^^^
+Error: a new reference names a place, and this is a temporary value
 File "fixtures/typing/reject/bad/names.zn", line 4, characters 6-11:
 4 | type Twice = struct { b Int; }
   |      ^^^^^
@@ -1886,16 +1898,16 @@ File "fixtures/typing/reject/bad/values.zn", line 24, characters 11-12:
 24 |     spawn g!nudge();
    |           ^
 Error: `g` overlaps `g`, which a spawned `mut` call in this block or around it already borrows
-File "fixtures/typing/reject/bad/values.zn", line 37, characters 39-48:
-37 | (this Kiosk)[index Int] => this.slots[leaving()];
+File "fixtures/typing/reject/bad/values.zn", line 38, characters 39-48:
+38 | (this Kiosk)[index Int] => this.slots[leaving()];
    |                                       ^^^^^^^^^
 Error: `leaving` can exit, which ends the block its call is written in, and this call is in no block
-File "fixtures/typing/reject/bad/values.zn", line 40, characters 21-30:
-40 | Ballot{ count Int = leaving(); } => init{ count; }
-   |                     ^^^^^^^^^
-Error: `leaving` can exit, which ends the block its call is written in, and this call is in no block
-File "fixtures/typing/reject/bad/values.zn", line 52, characters 22-43:
-52 |     omitted Bushel = Bushel{ n = Int(3); }
+File "fixtures/typing/reject/bad/values.zn", line 45, characters 22-31:
+45 |     omitted Ballot = Ballot{ }
+   |                      ^^^^^^^^^
+Error: `Ballot` can exit through the default of an entry this call omits, which ends the block its call is written in, and this call is in no block
+File "fixtures/typing/reject/bad/values.zn", line 59, characters 22-43:
+59 |     omitted Bushel = Bushel{ n = Int(3); }
    |                      ^^^^^^^^^^^^^^^^^^^^^
 Error: `Bushel` can exit through the default of an entry this call omits, which ends the block its call is written in, and this call is in no block
 File "fixtures/typing/reject/bad/veiled.zn", line 37, characters 27-32:

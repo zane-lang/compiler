@@ -26,8 +26,9 @@ spawnLambda Unit() {
 }
 
 /// A call to an exiting verb is written in no block in a declared
-/// subscript's place and in a field constructor's default too, as in a
-/// generic subscript's instance.
+/// subscript's place too, as in a generic subscript's instance. A field
+/// constructor's default runs in the call that omits its entry, so the
+/// error marks that call when it stands in no block.
 Int leaving() {
 	@controlflow$exitFromCall();
 	return Int(1);
@@ -38,6 +39,12 @@ type Kiosk = struct { slots Array<Int, 2>; }
 
 type Ballot = struct { count Int; }
 Ballot{ count Int = leaving(); } => init{ count; }
+
+Unit castBallots() {
+	written Ballot = Ballot{ count = Int(1); }
+	omitted Ballot = Ballot{ }
+	return Unit();
+}
 
 /// A default runs only in a call that omits its entry, so only such a call
 /// exits through it: a call that writes the entry may stand in no block.
