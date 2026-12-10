@@ -106,28 +106,32 @@ let package_member env t ~types name =
   | [] -> None
 
 (* Reports [name], declared at [span], when it reuses a visible
-   declaration. An explicit `T Type` parameter is the introduction of its
-   type parameter, so a generic parameter introduced at [span] itself is
-   the same declaration, not a reuse. *)
-let check env t ~types ~what name span =
+   declaration. An explicit `T Type` parameter introduces its type
+   parameter ([introduces]): [declare_generic] already checked that
+   identifier against the file and the signature's other parameters, and a
+   later introduction of the same identifier names the same type parameter
+   (generics.md §3.2), as in `(x T Type, T Type)`. Only a duplicate in its
+   parameter list is reported then. *)
+let check env t ?(introduces = false) ~types ~what name span =
   let reuse first = report_reuse env span ~what name ~first in
   match t.frames with
   | { kind = List; names } :: _ when Hashtbl.mem names name ->
       report_duplicate env span ~what name ~first:(Hashtbl.find names name).span
+  | _ when introduces -> ()
   | _ -> (
       match List.find_map (fun f -> Hashtbl.find_opt f.names name) t.frames with
       | Some e -> reuse e.span
       | None -> (
           match Hashtbl.find_opt t.generics name with
-          | Some first when first <> span -> reuse first
-          | Some _ -> ()
+          | Some first -> reuse first
           | None -> Option.iter reuse (package_member env t ~types name)))
 
 (* Declares [name] in the innermost frame, bound to [value], after
    reporting a duplicate or a reuse. [what] names the declaration, such as
-   "local" or "parameter"; [types] holds for a type parameter. *)
-let declare env t ?(types = false) ~what (name : N.Name.t) value =
-  check env t ~types ~what name.N.Name.text name.N.Name.span;
+   "local" or "parameter"; [types] holds for a type parameter, and
+   [introduces] for an explicit `T Type` or `n Int` parameter. *)
+let declare env t ?introduces ?(types = false) ~what (name : N.Name.t) value =
+  check env t ?introduces ~types ~what name.N.Name.text name.N.Name.span;
   bind t name.N.Name.text name.N.Name.span value
 
 (* Declares a type or number parameter that a type's header or a verb's

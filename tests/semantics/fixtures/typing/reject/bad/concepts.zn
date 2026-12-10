@@ -135,3 +135,8 @@ Unit lambdaHolds() {
 	runList(Unit(xs @primitives$List<@concepts$Int>) => Unit());
 	return Unit();
 }
+
+/// Two overloads whose parameter types are both rejected draw one storage
+/// error each, and no claim that they take the same parameter types.
+Unit stored(xs @primitives$List<@concepts$Int>) => Unit();
+Unit stored(xs @primitives$List<@concepts$String>) => Unit();

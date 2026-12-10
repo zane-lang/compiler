@@ -127,10 +127,15 @@ let ret env sc (r : N.Ret_type.t) = Type_decls.ret_type_of env sc r
    each names a distinct identifier, and none reuses a type or number
    parameter of the signature or a package member or imported name of the
    verb's file (lexical.md §4.5). [names] are the parameters'
-   identifiers. *)
-let declare_params env (scope : unit Scope.t) (names : N.Name.t list) =
+   identifiers. An explicit `T Type` parameter introduces its type
+   parameter, which [introduce] has declared already. *)
+let declare_params env (scope : unit Scope.t) (intro : Introductions.bound) (names : N.Name.t list) =
   let scope = Scope.push ~kind:Scope.List scope in
-  List.iter (fun n -> Scope.declare env scope ~what:"parameter" n ()) names
+  List.iter
+    (fun (n : N.Name.t) ->
+      let introduces = Introductions.exempt intro.Introductions.scan n.N.Name.text in
+      Scope.declare env scope ~introduces ~what:"parameter" n ())
+    names
 
 let param_names (params : N.Param.t list) = List.map (fun (p : N.Param.t) -> p.N.Param.name) params
 
@@ -383,12 +388,12 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
   in
   match v.N.Verb_decl.node with
   | N.Verb_decl.Func { name; params; ret_type; _ } ->
-      declare_params env scope (param_names params);
+      declare_params env scope intro (param_names params);
       let sc = signature_scope d intro in
       let r, abort = ret env sc ret_type in
       make ~abort ~kind:S.Function ~name:name.N.Name.text (List.map (param env sc intro) params) r
   | N.Verb_decl.Meth { name; this_type; params; ret_type; is_mut; _ } ->
-      declare_params env scope (param_names params);
+      declare_params env scope intro (param_names params);
       let sc = signature_scope d intro in
       let this_ = value_param env intro ~span:this_type.N.Type_expr.span ~name:"this" (Type_decls.resolve env sc this_type) in
       let r, abort = ret env sc ret_type in
@@ -396,7 +401,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         (this_ :: List.map (param env sc intro) params)
         r
   | N.Verb_decl.Op { op; params; ret_type; _ } ->
-      declare_params env scope (param_names params);
+      declare_params env scope intro (param_names params);
       let token = Intrinsics.operator_token op.N.Operator.node in
       if List.length params <> 2 then begin
         error env d.span
@@ -409,7 +414,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         let r, abort = ret env sc ret_type in
         make ~abort ~kind:S.Operator ~name:token (List.map (param env sc intro) params) r
   | N.Verb_decl.Flip { params; ret_type; _ } ->
-      declare_params env scope (param_names params);
+      declare_params env scope intro (param_names params);
       if List.length params <> 1 then begin
         error env d.span
           (Printf.sprintf "the operator `~` takes one operand, and %d are declared"
@@ -424,9 +429,9 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       let fields = match params.N.Constructor_params.node with N.Constructor_params.Fields _ -> true | _ -> false in
       (match params.N.Constructor_params.node with
       | N.Constructor_params.Positional ps ->
-          declare_params env scope (param_names ps)
+          declare_params env scope intro (param_names ps)
       | N.Constructor_params.Fields fs ->
-          declare_params env scope
+          declare_params env scope intro
             (List.map (fun (f : N.Constructor_field.t) -> f.N.Constructor_field.name) fs));
       let sc = signature_scope d intro in
       let built = Type_decls.resolve env sc type_ in
@@ -455,7 +460,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
                (quote (Ty.to_string other)));
           None)
   | N.Verb_decl.Subscript { this_type; params; _ } ->
-      declare_params env scope (param_names params);
+      declare_params env scope intro (param_names params);
       let sc = signature_scope d intro in
       let this_ = value_param env intro ~span:this_type.N.Type_expr.span ~name:"this" (Type_decls.resolve env sc this_type) in
       (* A subscript's result is "inferred from the projected place"
@@ -472,8 +477,11 @@ let params_key erase (s : S.t) = Ty.canonical (List.map (fun (p : S.param) -> er
 (* functions.md §4.1: one overload set, no two members with the same ordered
    parameter types, and none that differ only in a passing mode, a literal
    parameter's element mode included, or in the `mut` of a function-type
-   parameter. *)
+   parameter. A signature with a rejected parameter type, which
+   [Type_decls.storage] replaced by [Ty.Error], takes no part: its error
+   was reported, and its parameter types are unknown. *)
 let check_overload_set env what (sigs : (decl * S.t) list) =
+  let sigs = List.filter (fun (_, (s : S.t)) -> not (List.exists (fun (p : S.param) -> Ty.contains_error p.ty) s.params)) sigs in
   let passing t =
     match Ty.strip_mode t with
     | Ty.Concept (Ty.Array_lit _) as t -> Entries.map_ty Nodes.Part.Elements Ty.strip_mode t

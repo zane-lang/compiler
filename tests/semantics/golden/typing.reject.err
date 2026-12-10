@@ -642,6 +642,14 @@ File "fixtures/typing/reject/bad/concepts.zn", line 135, characters 18-52:
 135 |     runList(Unit(xs @primitives$List<@concepts$Int>) => Unit());
     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `xs`
+File "fixtures/typing/reject/bad/concepts.zn", line 141, characters 13-47:
+141 | Unit stored(xs @primitives$List<@concepts$Int>) => Unit();
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be in the type of the parameter `xs`
+File "fixtures/typing/reject/bad/concepts.zn", line 142, characters 13-50:
+142 | Unit stored(xs @primitives$List<@concepts$String>) => Unit();
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$List<@concepts$String>` holds `@concepts$String`, a concept type, which is never storage, so it cannot be in the type of the parameter `xs`
 File "fixtures/typing/reject/bad/constants.zn", line 10, characters 1-10:
 10 | narcissus Tureen(narcissus.held);
    | ^^^^^^^^^

@@ -224,3 +224,7 @@ Pole ~(handsOn Pole) => handsOn;
 type Coin = struct { spend Int; }
 
 Coin{ spend Int; } => init{ spend; }
+
+/// Accepted: a later explicit `T Type` names the type parameter that
+/// `x T Type` introduced (generics.md §3.2), so it reuses no identifier.
+Unit twiceIntroduced(x T Type, T Type) => Unit();
