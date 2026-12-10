@@ -22,6 +22,7 @@
 
 let package = "rules"
 let case_marker = "// --- case:"
+let case_file = "main.zn"
 
 let read path = In_channel.with_open_bin path In_channel.input_all
 let lines text = String.split_on_char '\n' text
@@ -86,25 +87,29 @@ let swap ~from ~into s =
     Buffer.contents b
   end
 
-(* [message] with every `PATH:LINE` position written as "<where>". *)
-let unwhere path message =
-  let b = Buffer.create (String.length message) in
-  let n = String.length path in
-  let i = ref 0 in
-  while !i < String.length message do
-    if !i + n <= String.length message && String.equal (String.sub message !i n) path then begin
+(* [message] with every position in a case's file, `.../main.zn:LINE`,
+   written as "<where>". The position is matched by the file's name and
+   the digits after it, back to the space before it, rather than by the
+   whole path: Windows spells the temporary directory differently in a
+   diagnostic, with a short name and mixed separators. *)
+let unwhere message =
+  let marker = Filename.basename case_file ^ ":" in
+  let m = String.length marker and n = String.length message in
+  let b = Buffer.create n in
+  let rec go from i =
+    if i + m > n then Buffer.add_string b (String.sub message from (n - from))
+    else if String.equal (String.sub message i m) marker then begin
+      let start = match String.rindex_from_opt message (max 0 (i - 1)) ' ' with Some s -> s + 1 | None -> 0 in
+      let start = max start from in
+      let stop = ref (i + m) in
+      while !stop < n && message.[!stop] >= '0' && message.[!stop] <= '9' do incr stop done;
+      Buffer.add_string b (String.sub message from (start - from));
       Buffer.add_string b "<where>";
-      i := !i + n;
-      if !i < String.length message && message.[!i] = ':' then begin
-        incr i;
-        while !i < String.length message && message.[!i] >= '0' && message.[!i] <= '9' do incr i done
-      end
+      go !stop !stop
     end
-    else begin
-      Buffer.add_char b message.[!i];
-      incr i
-    end
-  done;
+    else go from (i + 1)
+  in
+  go 0 0;
   Buffer.contents b
 
 (* [message] without a closing note "(in ...)", and the note. *)
@@ -126,7 +131,7 @@ type result = { case : case; reported : (int * int * string) list }
 let check_case ~work ~prelude index (c : case) =
   let dir = Filename.concat work (Printf.sprintf "case%d" index) in
   mkdir_p dir;
-  let file = Filename.concat dir "main.zn" in
+  let file = Filename.concat dir case_file in
   write file (String.concat "\n" (prelude @ c.body) ^ "\n");
   let request = { Tst.Assembly.manifest_name = Some package; directory = dir; stamp = None } in
   let reported =
@@ -147,7 +152,7 @@ let check_case ~work ~prelude index (c : case) =
                 (p.Lexing.pos_lnum - first + 1, p.Lexing.pos_cnum - p.Lexing.pos_bol + 1)
             | _ -> (0, 0)
           in
-          (line, col, unwhere file d.message))
+          (line, col, unwhere d.message))
         reported;
   }
 
