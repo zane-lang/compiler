@@ -111,8 +111,11 @@ reaches the CGT either as ordinary nodes (an operator as a `Binary`,
 `@controlflow$branch` as an `If`, a math function as a `Math`) or as a call
 into the runtime, so a class for each runtime function and each math
 function covers them all. A runtime function's class is the `fold` field of
-its row of `Cgt.Runtime.facts`, an exhaustive match, so a runtime function
-added later does not compile until it is classified:
+its row of `Cgt.Runtime.facts`. The match is exhaustive, so a runtime
+function added later does not compile until it has a row. The row's `fold`
+defaults to `Computed` unless the row sets `Output` or `Input`, so the author
+of a new function checks that default against what the C body reads and
+writes:
 
 | Intrinsic | In the CGT | Class |
 |---|---|---|
