@@ -268,6 +268,20 @@ let run () =
                    List.length written = List.length plan
                    && List.for_all2 (fun a (l : Capture.leaf) -> a = l.Capture.source) written plan
                    && List.rev !held = written);
+                check (label ^ ": each leaf of the literal reads the slot its own source is in")
+                  (let slots =
+                     List.filter_map
+                       (function
+                         | Cgt__Nodes.Stat.Hold { id; _ } | Cgt__Nodes.Stat.Let { id; _ } -> Some id | _ -> None)
+                       lets
+                   in
+                   List.length slots = List.length read
+                   && List.for_all2
+                        (fun id (l : Capture.leaf) ->
+                          match l.Capture.held with
+                          | Some h -> Hashtbl.find_opt into h.T.Local.id = Some (State.Slot id)
+                          | None -> false)
+                        slots read);
                 check (label ^ ": every slot read is held")
                   (List.for_all
                      (fun (l : Capture.leaf) ->
