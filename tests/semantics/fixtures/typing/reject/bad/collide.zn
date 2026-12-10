@@ -1,0 +1,9 @@
+/// An import may not reuse an identifier the file's package declares unless
+/// both declarations are functions (packages.md §3.8): the package constant
+/// `shout` meets the function `lib` brings, and the import draws the
+/// reuse message every other declaration draws (lexical.md §4.5).
+package bad;
+
+import lib$shout;
+
+shout @primitives$I64 = @primitives$I64(1);

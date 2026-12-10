@@ -25,7 +25,8 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/env.ml` | The declaration tables, each file's import map, and what a check produces: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views a pass hands on, the `per_check` group (the diagnostics and `uses`, the record of resolved names, among them), and `Env.quietly`, the one way to run a check speculatively (§3) |
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
-| `passes/introductions.ml` | The introductions a verb's signature writes, which pass 4 resolves, and from which pass 2 determines whether a method's subject is a type parameter |
+| `passes/introductions.ml` | The introductions a verb's signature writes, as a list that passes 2, 4 and 5 query: which parameter introduces each type parameter, which type parameters a parameter marks, and whether a method's subject is a type parameter |
+| `model/scope.ml` | The identifiers visible at a declaration, each with the span of its declaration, and `Scope.declare`, which reports a declaration that declares an identifier twice in one list or reuses one in scope (D14) |
 | `passes/verb_signatures.ml` | Pass 4 |
 | `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it the one resolution every form of call goes through (`call_sites.ml`), its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
@@ -275,7 +276,10 @@ its own walk, rather than with a fork.
    introductions, so `Intrinsics.mark_params` picks what each of its
    parameters marks, and passes that to `Signature.marking` too: a type
    parameter is marked at its explicit `T Type` parameter, or else at the
-   first parameter that writes it. Check here:
+   first parameter that writes it. `Intrinsics` sits in `model/`, below the
+   pass that holds `Introductions`, and an intrinsic has no syntax for
+   `Introductions` to scan, so the two choose the marked parameters apart
+   and meet at `Signature.marking`. Check here:
    - overload identity, including no overloads that differ only by passing mode
      (`T`, `^T` or `&T`, on a parameter or on its `@concepts$Array`
      element) or by the `mut` of a function-type parameter
@@ -297,9 +301,10 @@ its own walk, rather than with a fork.
      type, and so may an entry type of a concept type, such as
      `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
      ([`syntax.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/syntax.md) §2.8).
-     `Type_decls.check_storage` checks a result and an abort type, as it
-     checks a field, a type's definition, a local, a constant and an enum
-     map's type, and the signature keeps the type it hands back;
+     `Type_decls.storage` checks a parameter, a result and an abort type,
+     as it checks a field, a type's definition, a local, a constant, an enum
+     map's type and a lambda's parameter, with one message, and the
+     signature keeps the type it hands back;
    - the operator home-package rule ([`operators.md`](https://github.com/zane-lang/spec/blob/e0b4249/spec/operators.md) §2.2);
    - implicit-constructor source and destination kinds, and the orphan rule
      (`types.md` §4.4–§4.5);
@@ -586,8 +591,9 @@ it, though a file with any syntax error goes no further than the parse. A `{`
 that is never closed ends recovery: everything after it is read as its body. Each later pass collects diagnostics and keeps going. An expression that
 failed to type gets the type `Ty.Error`, which every check accepts silently.
 A check that rejects a written type hands back `Ty.Error` in its place:
-`Type_decls.check_storage` does for a field, a type's definition, a local, a
-constant, an enum map's type and a verb's result and abort type, so a value
+`Type_decls.storage` does for a field, a type's definition, a local, a
+constant, an enum map's type, a verb's parameter, result and abort type, a
+lambda's parameter and a generic instance's result, so a value
 is never compared with the rejected type a second time. One mistake then
 gives one error, not a cascade. The driver prints them all and
 exits non-zero if there is any.
@@ -831,8 +837,9 @@ flows down.** The spec supports this directly:
   that holds one. Each is reported at the argument the concept type was
   read from, a value or a block written at the call, the literal `2` here (for a result that holds two concept
   types, the argument that supplied the concept type the message names),
-  with the chain of instances from there (`Instances.concept_origin`), and
-  the call is then typed as an error, so a declaration it initializes
+  with the chain of instances from there (`Instances.concept_origin`).
+  `Type_decls.storage` writes the message, so the instance draws the
+  message a declaration of the same type draws, and the call is then typed as an error, so a declaration it initializes
   reports nothing more.
 
 So the only place a destination type matters is a coercion site, and there the
@@ -1089,20 +1096,36 @@ total read, the same rule it applies to calls.
 **D14. No declaration reuses an identifier visible where it appears.**
 `lexical.md` §4.5 forbids shadowing for every declaration a file reaches by a
 bare identifier, and the checker reports a collision at the declaration that
-reuses the identifier. Three places check it:
+reuses the identifier. One value, `Scope.t`, holds every identifier
+visible at a declaration: frames of locals and parameters, innermost first, the verb's
+type and number parameters, and the file, whose package members and
+imported names `Env.bare_values` and `Env.lookup_types` list. Each entry
+keeps the span of its declaration, and `Scope.declare` checks a new
+declaration against all of them and adds it. A frame is a `List`, such as
+a parameter list, or a `Block`; an identifier declared twice in the
+innermost `List` frame draws "the parameter `x` is already declared at
+...", and any other collision draws "`x` names the declaration at ...,
+and a local may not reuse an identifier in scope", where a parameter's
+message reads "a parameter" in place of "a local" and a binder's reads
+"a binder". `Collect` reports two package members and an
+import that collides through the same two functions,
+`Scope.report_duplicate` and `Scope.report_reuse`.
 
-- `Context.declare` checks a local, a `match` arm's or a `?` handler's binder,
-  and a block's binder against the enclosing locals, the generic parameters
-  of the verb, and the package members and imported names the file can write
-  (`Env.bare_values`).
-- `Verb_signatures` checks a verb's parameters, a field constructor's
-  entries included, and the type and number parameters its signature
-  introduces, and `Type_decls.header_params` checks a
-  type's `<>` header, through `Env.report_shadowing`.
-- `Lambdas.lambda` checks a lambda's parameters against the package members,
-  the imported names and the verb's generic parameters only, since a lambda
-  captures nothing (`functions.md` §7.4) and so no enclosing local is visible
-  in it.
+- `Context.declare` declares a local, a `match` arm's or a `?` handler's
+  binder, and a block's binder.
+- `Verb_signatures` declares a verb's parameters, a field constructor's
+  entries and the `~` operand included, and the type and number parameters
+  its signature introduces (`Scope.declare_generic`), and
+  `Type_decls.header_params` declares a type's `<>` header the same way.
+- `Lambdas.lambda` declares a lambda's parameters in a scope that
+  `Scope.lambda` cut down to the file and the verb's generic parameters,
+  since a lambda captures nothing (`functions.md` §7.4) and so no enclosing
+  local is visible in it.
+
+A method keeps its exemption: a method is reached only through its
+subject, so `Env.bare_values` leaves methods out and no declaration reuses
+a method's identifier. `tests/parity/rules` holds each kind of
+declaration to the same message.
 
 `Env.bare_values` counts verbs and package constants that a program calls or
 reads bare. A method is reached through `:` or `!`, which §4.5 exempts, so a
@@ -1376,8 +1399,8 @@ slot may introduce a type parameter, `^T Type[Int]` (spec generics.md §3.2).
 The grammar takes one only in a parameter's or field's own type
 (`field_type`) and in a function type's parameter slots (`verb_type_param`);
 the return slot's introduction is `Ret_type.Introduced`. Both are found with
-the signature's other introductions (`Verb_signatures.scan_ret`,
-`scan_param_type`), and belong to the verb, so a lambda that writes one is
+the signature's other introductions (`Introductions.ret`,
+`Introductions.param_type`), and belong to the verb, so a lambda that writes one is
 refused as any lambda introduction is.
 
 **`main`** is not required, since a library built on its own is also a root,

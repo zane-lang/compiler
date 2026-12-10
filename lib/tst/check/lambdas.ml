@@ -15,13 +15,16 @@ open Matches
    the verb it is written in. *)
 let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
   let sc = type_scope ctx in
-  let inner_scope = Hashtbl.create 8 in
+  (* A lambda captures nothing, so only its file's package members and
+     imported names, and the generic parameters of the verb it is written
+     in, are visible where its parameters are declared (lexical.md §4.5). *)
+  let inner_scope = Scope.push ~kind:Scope.List (Scope.lambda ctx.scope) in
   let this_ =
     Option.map
       (fun te ->
         let t = Type_decls.resolve env sc te in
         let local = fresh_local env "this" t te.N.Type_expr.span in
-        Hashtbl.replace inner_scope "this" { local; role = This };
+        Scope.bind inner_scope "this" local.T.Local.span { local; role = This };
         (t, local))
       this_type
   in
@@ -43,23 +46,13 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
                     (generics.md §9)"
                    (quote (Ty.to_string c)));
               Ty.Error
-          | t -> t
+          (* A lambda is a function value, which is storage, so a concept
+             type inside a storage type in a parameter's type is storage
+             too (syntax.md §2.8). *)
+          | t -> Type_decls.storage env p.N.Param.span (Type_decls.Parameter p.N.Param.name.N.Name.text) t
         in
-        (* A lambda captures nothing, so only its file's package members and
-           imported names, and the generic parameters of the verb it is
-           written in, are visible where its parameters are declared
-           (lexical.md §4.5). *)
-        let name = p.N.Param.name in
-        if Hashtbl.mem inner_scope name.N.Name.text then
-          error env name.N.Name.span
-            (Printf.sprintf "the parameter %s is declared twice" (quote name.N.Name.text))
-        else if List.mem_assoc name.N.Name.text ctx.params then
-          error env name.N.Name.span
-            (Printf.sprintf "%s is a type or number parameter of this verb, and a lambda's parameter may not reuse it (lexical.md §4.5)"
-               (quote name.N.Name.text))
-        else Env.report_shadowing env ctx.file ~what:"a parameter" name;
         let local = fresh_local env p.N.Param.name.N.Name.text t p.N.Param.span in
-        Hashtbl.replace inner_scope local.T.Local.name { local; role = Parameter };
+        Scope.declare env inner_scope ~what:"parameter" p.N.Param.name { local; role = Parameter };
         Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span:p.N.Param.name.N.Name.span local;
         (t, local))
       params
@@ -68,7 +61,7 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
   let inner =
     {
       ctx with
-      scopes = [ inner_scope ];
+      scope = Scope.push inner_scope;
       ret_target = To_verb { ret; abort };
       resolve_target = No_resolve;
       is_mut;

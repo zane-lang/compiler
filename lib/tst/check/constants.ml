@@ -28,7 +28,7 @@ let package_context env (d : decl) =
     is_root = (package env d.package).is_root || (match d.kind with Constant { export = Some _; _ } -> true | _ -> false);
     params = [];
     generics = [];
-    scopes = [ Hashtbl.create 1 ];
+    scope = Scope.push (Scope.create d.file);
     ret_target = No_return;
     resolve_target = No_resolve;
     is_mut = false;
@@ -62,10 +62,10 @@ and constant_type env (d : decl) =
         (* The written type is checked as storage where it is first
            resolved, so every reader of the constant, its own value
            included, sees [Ty.Error] for a rejected type
-           ([Type_decls.check_storage]). [Declarations.symbol] checks the
+           ([Type_decls.storage]). [Declarations.symbol] checks the
            type it is handed again, and finds nothing more to report. *)
         if not (Declarations.bare_generic env ctx type_) then
-          Type_decls.check_storage env type_.N.Type_expr.span "a constant"
+          Type_decls.storage env type_.N.Type_expr.span (Type_decls.Stored "a constant")
             (Type_decls.resolve env (type_scope ctx) type_)
         else if Hashtbl.mem env.constant_values d.id then begin
           error env name.N.Name.span

@@ -497,5 +497,6 @@ alone.
   every declaration a file reaches by a bare identifier
   ([`lexical.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/lexical.md#45-a-bare-identifier-names-one-declaration-wherever-it-is-visible)
   §4.5), and the compiler checks parameters, type and number parameters,
-  every binder and a type's `<>` header as well
+  every binder and a type's `<>` header as well, with one message for
+  every kind of declaration
   ([`design/semantics.md`](design/semantics.md) D14).

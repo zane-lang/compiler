@@ -122,7 +122,11 @@ let param ?binds name ty = S.param ?binds name ty
    marked: at its explicit `T Type` parameter when it has one, and
    otherwise at the first parameter whose type mentions it, such as the
    subject of `push(this @primitives$List<T Type>, value ^T)`. Every other
-   occurrence is bare, so its argument converts to the type fixed there. *)
+   occurrence is bare, so its argument converts to the type fixed there.
+   A declared verb finds the same parameters with [Introductions], which
+   scans written syntax and sits in passes/, above this module; an
+   intrinsic has no syntax, so it picks them here, and both hand the result
+   to [Signature.marking]. *)
 let mark_params (generics : Ty.param list) (params : S.param list) =
   let has (q : Ty.param) = List.exists (fun (r : Ty.param) -> r.id = q.id) in
   let explicit = List.filter_map (fun (p : S.param) -> p.S.binds) params in

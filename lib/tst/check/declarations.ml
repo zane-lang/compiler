@@ -76,7 +76,7 @@ let symbol env ctx ~what ~roaming ?declared (name : N.Name.t) (type_ : N.Type_ex
         let v = Walk.expr env ctx value in
         (settle (fun () -> declared_type env ctx type_ v.T.Expr.ty), v, false)
   in
-  let declared = Type_decls.check_storage env ~roaming type_.N.Type_expr.span what declared in
+  let declared = Type_decls.storage env ~roaming type_.N.Type_expr.span (Type_decls.Stored what) declared in
   Type_decls.check_function_types env type_.N.Type_expr.span declared;
   if (not foreign) && not (Ty.assignable ~dst:declared ~src:v.T.Expr.ty) then
     error env v.T.Expr.span

@@ -52,7 +52,7 @@ let typed_defaults env ?(report = true) (d : decl) (s : S.t) subst =
   match d.kind with
   | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields fs; _ }; _ }; _ } ->
       let ctx, _ = verb_context env d s subst in
-      let ctx = { ctx with scopes = [ Hashtbl.create 1 ]; building = None; ret_target = No_return } in
+      let ctx = { ctx with scope = Scope.push (Scope.lambda ctx.scope); building = None; ret_target = No_return } in
       List.concat
         (List.mapi
            (fun slot ((f : N.Constructor_field.t), (p : S.param)) ->

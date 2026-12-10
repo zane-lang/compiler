@@ -15,22 +15,22 @@ type scope = {
      p)] while a signature is being resolved, and the argument itself inside
      an instance. *)
   params : (string * Ty.arg) list;
-  (* A verb signature, where a `T Type` inside `< >` introduces a parameter
-     rather than being a mistake. The introductions were found before any type
-     was resolved, so each one is already in [params] by the time it is met. *)
-  signature : bool;
+  (* In a verb signature, its introductions, which pass 4 made into
+     parameters before any type was resolved: there a `T Type` inside
+     `< >` names the parameter it introduces rather than being a
+     mistake. *)
+  signature : Introductions.bound option;
   (* In a verb's body, the generic parameters its signature declares, by
      identifier: what a written parameter names however it is bound, for the
      language server's index (Uses). *)
   generics : (string * Ty.param) list;
 }
 
-let scope ?(params = []) ?(signature = false) ?(generics = []) file = { file; params; signature; generics }
+let scope ?(params = []) ?signature ?(generics = []) file = { file; params; signature; generics }
 
-(* The parameter a marked introduction named [name] introduces. The scan of
-   a verb's signature introduced it before any type was resolved, so it is
-   in [params]. *)
-let introduced scope name = List.assoc_opt name scope.params
+(* The parameter a marked introduction named [name] introduces, which the
+   signature's introductions name ([Introductions.parameter]). *)
+let introduced scope name = Option.bind scope.signature (fun b -> Introductions.parameter b name)
 
 (* How a type name was written, for a message about the type. *)
 let name_type_text (n : N.Name_type.t) =
@@ -39,19 +39,7 @@ let name_type_text (n : N.Name_type.t) =
   | N.Name_type.Qualified { package; ident } -> package.N.Name.text ^ "$" ^ ident.N.Name.text
   | N.Name_type.Intrinsic { package; ident } -> "@" ^ package.N.Name.text ^ "$" ^ ident.N.Name.text
 
-(* `@concepts$Int`, the concept a number parameter is declared with
-   (generics.md §3.3). An intrinsic namespace is spelled the same in every
-   file, so this needs no scope. *)
-let is_integer_concept (n : N.Name_type.t) =
-  match n.N.Name_type.node with
-  | N.Name_type.Intrinsic { package; ident } ->
-      Intrinsic.concept_of package.N.Name.text ident.N.Name.text = Some Intrinsic.Int_concept
-  | _ -> false
-
-let is_integer_concept_type (te : N.Type_expr.t) =
-  match te.N.Type_expr.node with
-  | N.Type_expr.Path { name; generics = [] } -> is_integer_concept name
-  | _ -> false
+let is_integer_concept = Introductions.is_integer_concept
 
 
 (* ---------------------------------------------------------------------- *)
@@ -104,17 +92,6 @@ and param_concepts (t : Ty.t) =
 (* The first concept type [t] holds as storage, in written order. *)
 let concept_in t = List.nth_opt (concepts_in t) 0
 
-let mentions_concept t = Option.is_some (concept_in t)
-
-(* How a message names the concept a type holds: the type itself, or the
-   type argument that is a concept. *)
-let describe_concept (t : Ty.t) =
-  match concept_in t with
-  | Some c when Ty.same c t -> Printf.sprintf "%s is a concept type" (quote (Ty.to_string t))
-  | Some c ->
-      Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string t)) (quote (Ty.to_string c))
-  | None -> quote (Ty.to_string t)
-
 (* A roaming owner `^T` stands only on a local, a parameter or a return type
    (syntax.md §2.3): [what] names the place [t] was written, such as a field
    or a type argument. *)
@@ -125,26 +102,55 @@ let misplaced_roaming env span what (t : Ty.t) =
         type, so it cannot be %s"
        (quote (Ty.to_string t)) what)
 
-(* The type later checks see for storage written [t]: [t] itself, or
-   [Ty.Error] once [t] is reported, so a rejected type draws no second
-   diagnostic (D4). [what] names the storage, such as "a field", and [of_]
-   the declaration it belongs to, when the message names one. [roaming] is
-   true when the storage may be a roaming owner: a local and a verb's result
-   or abort type may, and a field, a constant or a type's definition may not
-   (syntax.md §2.3). *)
-let check_storage env ?(roaming = false) ?of_ span what (t : Ty.t) =
-  let what = match of_ with Some name -> Printf.sprintf "%s of %s" what (quote name) | None -> what in
-  if mentions_concept t then begin
-    error env span
-      (Printf.sprintf "%s, which is never storage, so it cannot be %s"
-         (describe_concept t) what);
-    Ty.Error
-  end
-  else if Ty.is_roaming t && not roaming then begin
-    misplaced_roaming env span what t;
-    Ty.Error
-  end
-  else t
+(* Where a type is written, for the storage rule (syntax.md §2.8). At a
+   [Stored] place the type is storage itself, as a field's, a local's or a
+   result's is; [what] names the place, such as "a field". A [Parameter]'s
+   type may be a concept type, and so may an entry type of a concept type
+   it has, as the element of `@concepts$Array<@concepts$Array<@concepts$Int,
+   2>, n>` is; only a concept type inside a storage type in it is storage
+   ([param_concepts]). *)
+type place = Stored of string | Parameter of string
+
+(* The concept type that [storage] rejects in [t] at [place], with the type
+   that holds it, or [None]. *)
+let rejected place (t : Ty.t) =
+  match place with
+  | Stored _ -> Option.map (fun c -> (t, c)) (concept_in t)
+  | Parameter _ -> List.nth_opt (param_concepts t) 0
+
+(* The type later checks see for a type [t] written at [place]: [t] itself,
+   or [Ty.Error] once [t] is reported, so a rejected type draws no second
+   diagnostic (D4). Every place that holds storage checks its type here, so
+   the rule has one message: it names the concept type, the type that holds
+   it, and the place. [of_] names the declaration the place belongs to, and
+   [note] how the place came about, such as the instance that made it.
+   [roaming] is true when the storage may be a roaming owner: a local and a
+   verb's result or abort type may, and a field, a constant or a type's
+   definition may not (syntax.md §2.3). *)
+let storage env ?(roaming = false) ?of_ ?note span place (t : Ty.t) =
+  let of_ = match of_ with Some name -> Printf.sprintf " of %s" (quote name) | None -> "" in
+  let where =
+    match place with
+    | Stored what -> what ^ of_
+    | Parameter name -> Printf.sprintf "in the type of the parameter %s%s" (quote name) of_
+  in
+  match rejected place t with
+  | Some (holder, c) ->
+      let held =
+        if Ty.same holder c then Printf.sprintf "%s is a concept type" (quote (Ty.to_string c))
+        else
+          Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string holder)) (quote (Ty.to_string c))
+      in
+      error env span
+        (Printf.sprintf "%s, which is never storage, so it cannot be %s%s" held where
+           (match note with Some n -> Printf.sprintf " (%s)" n | None -> ""));
+      Ty.Error
+  | None -> (
+      match place with
+      | Stored _ when Ty.is_roaming t && not roaming ->
+          misplaced_roaming env span where t;
+          Ty.Error
+      | _ -> t)
 
 (* `&` and `^` mark only a reference type (memory.md §2.1, §2.4). A type
    parameter may be a reference type or a value type, and is checked where
@@ -600,7 +606,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
           Ty.Number (Ty.Known 0))
   | N.Generic_arg.Inferred p -> (
       let name = p.N.Param.name.N.Name.text in
-      if not scope.signature then begin
+      if Option.is_none scope.signature then begin
         error env span
           (Printf.sprintf
              "%s introduces a parameter, which only a verb signature may do; a \
@@ -609,7 +615,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
         Ty.Type Ty.Error
       end
       else
-        match introduced scope name with
+        match Option.map param_arg (introduced scope name) with
         | Some arg -> arg
         | None -> Ty.Type Ty.Error)
   | N.Generic_arg.Moded t ->
@@ -696,56 +702,6 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
 and arg_spans args (generics : N.Generic_arg.t list) =
   List.combine args (List.map (fun (g : N.Generic_arg.t) -> g.N.Generic_arg.span) generics)
 
-(* The first introduction written anywhere in [generics], with its text and
-   where it is written: `T Type`, `n @concepts$Int`, `^T Type` or `&T Type`. *)
-and introduction_in (generics : N.Generic_arg.t list) =
-  let rec in_type (t : N.Type_expr.t) =
-    match t.N.Type_expr.node with
-    | N.Type_expr.Path { generics; _ } -> introduction_in generics
-    | N.Type_expr.Reference t | N.Type_expr.Roaming t -> in_type t
-    | N.Type_expr.Verb v -> (
-        let ret (r : N.Ret_type.t) =
-          match r.N.Ret_type.node with
-          | N.Ret_type.Safe t -> in_type t
-          | N.Ret_type.Abort { ok; abort } -> first [ (fun () -> in_type ok); (fun () -> in_type abort) ]
-          | N.Ret_type.Introduced { name; _ } ->
-              Some (name.N.Name.text ^ " Type", r.N.Ret_type.span)
-        in
-        match v.N.Verb_type.node with
-        | N.Verb_type.Func { params; ret_type } ->
-            first (List.map (fun p () -> in_param p) params @ [ (fun () -> ret ret_type) ])
-        | N.Verb_type.Meth { this_type; params; ret_type; _ } ->
-            first
-              ((fun () -> in_type this_type)
-              :: List.map (fun p () -> in_param p) params
-              @ [ (fun () -> ret ret_type) ]))
-  and in_param (pt : N.Param_type.t) =
-    match pt.N.Param_type.node with
-    | N.Param_type.Concrete t -> in_type t
-    | N.Param_type.Concept _ -> None
-    | N.Param_type.InferredType { name; mode; _ } ->
-        let sigil = match mode with N.Mode.Plain -> "" | N.Mode.Roaming -> "^" | N.Mode.Reference -> "&" in
-        Some (sigil ^ name.N.Name.text ^ " Type", pt.N.Param_type.span)
-  and first = function
-    | [] -> None
-    | f :: rest -> ( match f () with Some _ as found -> found | None -> first rest)
-  in
-  first
-    (List.map
-       (fun (g : N.Generic_arg.t) () ->
-         match g.N.Generic_arg.node with
-         | N.Generic_arg.Inferred p ->
-             let concept =
-               match p.N.Param.type_.N.Param_type.node with
-               | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> "Type"
-               | _ -> Intrinsic.concept_spelling Intrinsic.Int_concept
-             in
-             Some (p.N.Param.name.N.Name.text ^ " " ^ concept, g.N.Generic_arg.span)
-         | N.Generic_arg.Moded pt -> in_param pt
-         | N.Generic_arg.Type t -> in_type t
-         | _ -> None)
-       generics)
-
 and concept ~param env scope span c generics : Ty.t =
   let args () = List.map (generic_arg env scope) generics in
   let expect n =
@@ -765,7 +721,7 @@ and concept ~param env scope span c generics : Ty.t =
      receives. It names a type that the rest of the signature fixes, and
      never introduces a parameter (syntax.md §2.12, generics.md §5.5). *)
   | Intrinsic.Block_concept -> (
-      match introduction_in generics with
+      match Introductions.first_in generics with
       | Some (text, at) ->
           error env at
             (Printf.sprintf
@@ -831,7 +787,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
      such an entry nowhere else. *)
   | N.Param_type.Concept { N.Concept.node = N.Concept.Named _; _ } -> Ty.Error
   | N.Param_type.InferredType { name; mode; _ } -> (
-      if not scope.signature then begin
+      if Option.is_none scope.signature then begin
         error env p.N.Param_type.span
           (Printf.sprintf
              "%s introduces a parameter, and only a named verb may: a generic \
@@ -840,7 +796,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
         Ty.Error
       end
       else
-        match introduced scope name.N.Name.text with
+        match Option.map param_arg (introduced scope name.N.Name.text) with
         | Some (Ty.Type t) -> (
             match mode with
             | N.Mode.Plain -> t
@@ -889,21 +845,18 @@ and param_arg (p : Ty.param) =
 (* Pass 3                                                                 *)
 (* ---------------------------------------------------------------------- *)
 
+(* A type's `< >` header declares its parameters in one scope, which
+   reports a duplicate, dropped from the type, and a parameter that reuses
+   a package member or an imported name of the type's file (lexical.md
+   §4.5). *)
 let header_params env file (params : N.Generic_param.t list) =
-  let seen = Hashtbl.create 4 in
+  let scope : unit Scope.t = Scope.create file in
   List.filter_map
     (fun (g : N.Generic_param.t) ->
       let name = g.N.Generic_param.name.N.Name.text in
-      if Hashtbl.mem seen name then begin
-        error env g.N.Generic_param.span
-          (Printf.sprintf "the parameter %s is declared twice" (quote name));
-        None
-      end
+      let types = g.N.Generic_param.type_.N.Concept.node = N.Concept.Type in
+      if not (Scope.declare_generic env scope ~types g.N.Generic_param.name) then None
       else begin
-        Hashtbl.add seen name ();
-        Env.report_shadowing env file ~what:"a type or number parameter"
-          ~types:(g.N.Generic_param.type_.N.Concept.node = N.Concept.Type)
-          g.N.Generic_param.name;
         let kind =
           match g.N.Generic_param.type_.N.Concept.node with
           | N.Concept.Type -> Ty.Type_kind
@@ -967,8 +920,7 @@ let members env what (entries : N.Body_field.t list) resolve_field =
       let name = f.N.Body_field.name.N.Name.text in
       match Hashtbl.find_opt seen name with
       | Some (first : Span.t) ->
-          error env f.N.Body_field.name.N.Name.span
-            (Printf.sprintf "the %s %s is already declared at %s" what (quote name) (where first));
+          Scope.report_duplicate env f.N.Body_field.name.N.Name.span ~what name ~first;
           None
       | None ->
           Hashtbl.add seen name f.N.Body_field.span;
@@ -979,14 +931,13 @@ let members env what (entries : N.Body_field.t list) resolve_field =
 let enum_members env names =
   let seen = Hashtbl.create 8 in
   let member (n : N.Name.t) =
-    if Hashtbl.mem seen n.N.Name.text then begin
-      error env n.N.Name.span (Printf.sprintf "the member %s is listed twice" (quote n.N.Name.text));
-      None
-    end
-    else begin
-      Hashtbl.add seen n.N.Name.text ();
-      Some n.N.Name.text
-    end
+    match Hashtbl.find_opt seen n.N.Name.text with
+    | Some first ->
+        Scope.report_duplicate env n.N.Name.span ~what:"member" n.N.Name.text ~first;
+        None
+    | None ->
+        Hashtbl.add seen n.N.Name.text n.N.Name.span;
+        Some n.N.Name.text
   in
   List.filter_map member names
 
@@ -1042,12 +993,12 @@ let define env (info : type_info) =
       let params = List.map (fun (p : Ty.param) -> (p.name, param_arg p)) info.params in
       let sc = scope ~params info.decl.file in
       let field (f : N.Body_field.t) =
-        check_storage env f.N.Body_field.type_.N.Type_expr.span "a field" (resolve env sc f.N.Body_field.type_)
+        storage env f.N.Body_field.type_.N.Type_expr.span (Stored "a field") (resolve env sc f.N.Body_field.type_)
       in
       let definition, reference =
         match value.N.Type_or_moulded.node with
         | N.Type_or_moulded.Raw te ->
-            (Distinct (check_storage env te.N.Type_expr.span "the definition of a type" (resolve env sc te)), None)
+            (Distinct (storage env te.N.Type_expr.span (Stored "the definition of a type") (resolve env sc te)), None)
         | N.Type_or_moulded.Moulded { N.Moulded.mould; axis; _ } ->
             let reference = axis.N.Type_axis.node = N.Type_axis.Reference in
             let declare make (n : N.Name.t) = Uses.add env.per_check.uses ~declaration:true n.N.Name.span (make info.tid n.N.Name.text) in

@@ -1,0 +1,23 @@
+package rules;
+alias Unit = @primitives$Unit;
+alias Int = @primitives$I64;
+/// Every case declares one identifier twice in one list.
+type Flag = struct { up Int; }
+// --- case: verb parameter | the parameter | x
+Unit twoParams(x Int, x Int) => Unit();
+// --- case: explicit type parameter | the parameter | T
+Unit twoTypes(T Type, T Type) => Unit();
+// --- case: lambda parameter | the parameter | x
+Unit twoLambda() { f Int[Int, Int] = Int(x Int, x Int) => x; return Unit(); }
+// --- case: field entry | the parameter | x
+Flag{ x Int; x Int; } => init{ up = x; }
+// --- case: type header | the type or number parameter | T
+type Box<T Type, T Type> = struct { held T; }
+// --- case: field | the field | x
+type Pair = struct { x Int; x Int; }
+// --- case: case | the case | x
+type Mark = variant { x Int; x Unit; }
+// --- case: enum member | the member | x
+type Tint = enum [ x, x ];
+// --- case: package type | the type | Flag
+type Flag = struct { down Int; }
