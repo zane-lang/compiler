@@ -1520,6 +1520,7 @@ let () =
   Layout_predicates.run check;
   signatures ();
   Call_view.run ();
+  Capture_plans.run ();
   overloads ();
   Quiet_checks.run ();
   entries ();

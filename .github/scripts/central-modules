@@ -49,9 +49,9 @@ from pathlib import Path
 # removes it, if one does).
 LITERAL_PAYLOADS = {
     "lib/tst/model/entries.ml": (
-        4,
+        5,
         "the module itself: the one place that knows a literal expression's entries "
-        "(the concept type's shape lives in Ty.literal)",
+        "and builds an array literal from them (the concept type's shape lives in Ty.literal)",
     ),
     "lib/tst/check/literals.ml": (6, "the literal checker builds each literal and its concept type"),
     "lib/tst/model/intrinsics.ml": (3, "builds the concept types that intrinsic signatures take"),
@@ -71,16 +71,6 @@ LITERAL_PAYLOADS = {
         "held_literal retypes a mixed array literal as `&T` elements, and literal_length and "
         "entry_parts compare two literal types' kinds and lengths, where a mixed array differs "
         "from an array; they read the payload for what it is, not for its entries",
-    ),
-    "lib/cgt/lower_calls.ml": (
-        2,
-        "held_argument and bind_argument classify a concept-typed argument; step 10 (audit F19) "
-        "replaces them with one capture plan",
-    ),
-    "lib/cgt/lower_spawn.ml": (2, "specialized classifies a concept-typed argument; step 10 (audit F19)"),
-    "lib/cgt/literals.ml": (
-        2,
-        "element_reads rebuilds a held array literal from reads of its slot; step 10 (audit F19)",
     ),
     "lib/cgt/symbol.ml": (2, "spells a concept type in a symbol name, as Ty.to_string spells it"),
     "lib/tst/render/to_span_text.ml": (2, "renders each node as it is"),

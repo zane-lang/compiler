@@ -21,10 +21,7 @@
    literal's payload themselves are listed there, each with its reason: the
    literal checker and the type resolution build literals and their types;
    [Ty]'s own walks, the checker's comparisons of two literal types, and the
-   renderers read the payload as a type or a node, not as entries; and
-   lowering's capture of a concept-typed argument's literal
-   (`lower_calls.ml`, `lower_spawn.ml`, `literals.ml`) waits on one capture
-   plan (audit F19, remediation step 10). *)
+   renderers read the payload as a type or a node, not as entries. *)
 
 module T = Nodes
 
@@ -151,6 +148,9 @@ let map_opt (f : T.Part.t -> T.Expr.t -> T.Expr.t option) (e : T.Expr.t) =
   match rows e with
   | Some (_, rows, rebuild) -> Option.map rebuild (all [] (List.map row rows))
   | None -> None
+
+(* An array literal of the elements [items], with [e]'s span and type. *)
+let array (e : T.Expr.t) items = { e with T.Expr.node = T.Expr.Array_lit items }
 
 (* The literal [e] with each entry [part] reaches replaced by [f] of it, or
    [None] when [e] is not a literal with entries in [part]. The result keeps

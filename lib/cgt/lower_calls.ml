@@ -348,14 +348,14 @@ and held_last w ?direct st ctx span v subject rest =
 (* One argument for parameter [p], run now and held in a slot of its own:
    returns the statement that holds the argument, and the argument that reads
    it back. A literal or a block that an expanded verb takes stands for
-   itself, so it is passed on unchanged. *)
+   itself, so it is passed on unchanged, with its leaves captured
+   (Capture.walk). *)
 and held_argument w ?direct st ctx span v (p : T.Local.t) a =
-  match (a, p.T.Local.ty) with
+  match Capture.classify ctx span p a with
   (* An array literal's elements are values, so the array is made now, as
      [expand] would make it where it binds the parameter. *)
-  | T.Arg.Value e, Tty.Concept (Tty.Array_lit (t, n))
-    when expands v && stored_elements t && is_array_lit (literal_of ctx e) ->
-      let arr = array_type t n in
+  | Capture.Array { elem; count; written } ->
+      let arr = array_type elem count in
       let value = w.primitive st ctx span (Lazy.force array_constructor) [ a ] arr in
       let id = fresh st in
       let l = { p with T.Local.id = -id } in
@@ -364,11 +364,12 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
         if held st span arr then Stat.Hold { id; scope = arena st ctx.scope; value; layout = layout st span arr }
         else Stat.Let { id; value }
       in
-      ([ hold ], T.Arg.Value { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) })
-  | T.Arg.Value e, Tty.Concept _ when expands v ->
-      let lets, lit = captured w st ctx span ~into:ctx.env (literal_of ctx e) in
-      if lets = [] then ([], T.Arg.Value e) else (lets, T.Arg.Value lit)
-  | T.Arg.Value e, _ ->
+      ([ hold ], T.Arg.Value { written with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) })
+  | Capture.Written lit ->
+      let lets, lit = captured w st ctx span ~into:ctx.env lit in
+      if lets = [] then ([], a) else (lets, T.Arg.Value lit)
+  | Capture.Block | Capture.Held _ -> ([], a)
+  | Capture.Value e ->
       let value = argument w ?direct st ctx span v p e in
       let id = fresh st in
       let l = { p with T.Local.id = -id } in
@@ -376,73 +377,34 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
         (if by_address st v p then pointer_binding st v p id else slot st p.T.Local.ty id);
       let read = { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) } in
       ([ Stat.Let { id; value } ], T.Arg.Value read)
-  | (T.Arg.Block _ as b), _ -> ([], b)
 
-(* A string literal given to a concept parameter, with each value
-   interpolated into it evaluated where the literal is written, in written
-   order, and a copy of each value held in a slot of this scope (types.md
-   §2.8): returns the statements that hold the copies, and the literal
-   rewritten to read the slots. The slots are also named in [into], where
-   the body reads the literal. A literal passed on from a parameter already
-   reads its slots, which are given to [into] unchanged. *)
-and captured w st ctx span ~into (lit : T.Expr.t) =
-  match lit.T.Expr.node with
-  | T.Expr.Text_lit pieces when interpolates lit ->
-      let prim = Tst.Intrinsics.prim Tst.Intrinsic.String in
-      let piece = function
-        | T.Expr.Interpolation { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } as p
-          when l.T.Local.name = interpolated_name ->
-            Hashtbl.replace into l.T.Local.id (lookup ctx span l);
-            ([], p)
-        | T.Expr.Interpolation v ->
-            let id = fresh st in
-            let l = { T.Local.id = -id; name = interpolated_name; ty = prim; span = v.T.Expr.span } in
-            let b = slot st prim id in
-            Hashtbl.replace ctx.env l.T.Local.id b;
-            Hashtbl.replace into l.T.Local.id b;
-            let hold = Build.bind st ctx.scope span prim id (w.moved st ctx span prim v) in
-            ([ hold ], T.Expr.Interpolation { v with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = prim })
-        | p -> ([], p)
-      in
-      let held = List.map piece pieces in
-      (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
-  (* An array or map literal's entries, each run once where the literal is
-     written, in written order, and held in a slot of this scope, so that a
-     body reading a map's keys and then its values runs no entry twice
-     (generics.md §8.7). An entry that is a literal itself is captured as
-     a lone literal is, so a string element's interpolated values, or the
-     stored elements of a map's value `[effect(), I64(2)]`, run where the
-     outer literal is written. *)
-  | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
-      let hold part e =
-        match Tst.Entries.ty part lit.T.Expr.ty with
-        | Some t -> held_entry w st ctx span ~into t e
-        | None -> ([], e)
-      in
-      Option.value ~default:([], lit) (Tst.Entries.fold_map hold lit)
-  | _ -> ([], lit)
+(* A literal given to a concept parameter, with each of its leaves (each
+   value interpolated into a string literal, each entry of an array or map
+   literal) evaluated where the literal is written, in written order, and a
+   copy of each held in a slot of this scope (types.md §2.8, generics.md
+   §8.7), so that a body reading a map's keys and then its values runs no
+   entry twice: returns the statements that hold the copies, and the
+   literal rewritten to read the slots. The slots are also named in [into],
+   where the body reads the literal. *)
+and captured w st ctx span ~into (lit : T.Expr.t) = Capture.walk ctx span ~store:(hold w st ctx span ~into) lit
 
-(* One entry of a literal of type [t], run where the literal is written and
-   held in a slot of this scope, which [into] names too: returns the
-   statement that holds it, and the entry rewritten to read the slot. An
-   entry already held is named in [into] unchanged, and an entry that is a
-   literal itself, such as `"a"` in a `@concepts$Map<@concepts$String, V>`,
-   has no storage: it is captured as a lone literal is, and converts where
-   the outer literal meets a fixed type (types.md §4.2). *)
-and held_entry w st ctx span ~into t (e : T.Expr.t) =
-  match (t, e.T.Expr.node) with
-  | Tty.Concept _, _ -> captured w st ctx span ~into (literal_of ctx e)
-  | _, T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name ->
+(* One leaf of a literal, held in a slot of this scope, which [into] names
+   too: returns the statement that holds it, and the local that reads the
+   slot. A leaf held already, by a literal passed on from a parameter, is
+   named in [into] unchanged. *)
+and hold w st ctx span ~into (leaf : Capture.leaf) =
+  match leaf.Capture.held with
+  | Some l ->
       Hashtbl.replace into l.T.Local.id (lookup ctx span l);
-      ([], e)
-  | _, _ ->
+      ([], l)
+  | None ->
+      let t = leaf.Capture.ty and e = leaf.Capture.source in
       let id = fresh st in
-      let l = { T.Local.id = -id; name = entry_name; ty = t; span = e.T.Expr.span } in
+      let l = { T.Local.id = -id; name = leaf.Capture.name; ty = t; span = e.T.Expr.span } in
       let b = slot st t id in
       Hashtbl.replace ctx.env l.T.Local.id b;
       Hashtbl.replace into l.T.Local.id b;
-      let held = Build.bind st ctx.scope span t id (w.moved st ctx span t e) in
-      ([ held ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
+      ([ Build.bind st ctx.scope span t id (w.moved st ctx span t e) ], l)
 
 (* [lets], then [value], as one expression. *)
 and held_in st lets (value : Expr.t) =
@@ -592,8 +554,8 @@ and invoked w ?fn st ctx span v args handler =
    given to a concept-typed parameter stand for themselves; any other value is
    bound by [bind_value]. *)
 and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : T.Expr.t) =
-  match p.T.Local.ty with
-  | Tty.Concept (Tty.Block _) -> (
+  match Capture.classify ctx span p (T.Arg.Value a) with
+  | Capture.Block -> (
       match a.T.Expr.node with
       | T.Expr.Var (T.Name_ref.Local l) -> (
           match lookup ctx span l with
@@ -605,9 +567,8 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
   (* An array literal's elements are values the caller's code
      names, so the array is made here, where the call is written,
      and the parameter names its slot. *)
-  | Tty.Concept (Tty.Array_lit (t, n))
-    when stored_elements t && is_array_lit (literal_of ctx a) ->
-      let arr = array_type t n in
+  | Capture.Array { elem; count; _ } ->
+      let arr = array_type elem count in
       let value = w.primitive st ctx span (Lazy.force array_constructor) [ T.Arg.Value a ] arr in
       let id = fresh st in
       bind p (slot st arr id);
@@ -615,26 +576,18 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
         let layout = layout st span arr in
         [ Stat.Hold { id; scope = arena st ctx.scope; value; layout } ]
       else [ Stat.Let { id; value } ]
-  (* A literal stands for itself. A spawned call's array literal is
-     a value in a slot by now (specialized), which the parameter
-     names too. *)
-  | Tty.Concept _ -> (
-      let lit = literal_of ctx a in
-      match lit.T.Expr.node with
-      | T.Expr.Var (T.Name_ref.Local l) -> (
-          match lookup ctx span l with
-          | (Slot _ | Pointer _) as b ->
-              bind p b;
-              []
-          | _ ->
-              bind p (Literal lit);
-              [])
-      | _ ->
-          let lets, lit = captured w st ctx span ~into lit in
-          bind p (Literal lit);
-          lets)
-  | _ ->
-      bind_value w st ctx span ~is_mut ~viewed:(viewed ()) bind p a
+  (* An array literal made into its array already, by a call that passed
+     it on or by a spawned call (specialized): the parameter names its
+     slot too. *)
+  | Capture.Held b ->
+      bind p b;
+      []
+  (* A literal stands for itself. *)
+  | Capture.Written lit ->
+      let lets, lit = captured w st ctx span ~into lit in
+      bind p (Literal lit);
+      lets
+  | Capture.Value _ -> bind_value w st ctx span ~is_mut ~viewed:(viewed ()) bind p a
 
 (* A value argument [a] bound to the parameter [p] of a verb being expanded
    (L11), or to a block's binder, which receives its value as a parameter

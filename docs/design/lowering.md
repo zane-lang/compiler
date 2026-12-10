@@ -316,6 +316,43 @@ such as `to` advances the caller's counter; every other argument is stored in
 a new slot first, in the order it was written. A `return` in the body itself
 stores the call's result and leaves the expansion.
 
+`Capture.classify` decides once how each argument reaches a concept-typed
+parameter, and the call sites match its result exhaustively: an ordinary
+call that holds its arguments first (`Lower_calls.held_argument`), the
+binding of an expanded verb's parameter (`Lower_calls.bind_argument`), a
+field constructor's entry (`Lower_data.store_entry`) and a spawned call
+(`Lower_spawn.specialized`). The argument is one of these:
+
+- a block, which is spliced in;
+- an array literal of stored elements, which is made into its array where
+  the call is written;
+- a literal held in a slot already, an array that an earlier call made,
+  which the parameter names in its place;
+- any other literal, which stands for itself.
+
+The values written inside a literal still run once, where the literal is
+written, in written order: each value interpolated into a string literal,
+and each entry of an array or map literal whose type has storage. An entry
+that is a literal itself is walked in its place. These values are the
+literal's leaves, and `Capture.walk` lists them once, each with its type and
+the expression that gives it, and rewrites the literal to read a local in
+each leaf's place. The callers differ only in how they store a leaf. An
+ordinary call holds each leaf in a slot of the caller's scope
+(`Lower_calls.captured`). A spawned call passes each leaf to the function
+it runs on another thread as a parameter. `List.keys` or `List.values` of a
+map literal written straight into the call runs the half it does not read
+and drops it (`Lower_data.entries`). Three edge cases have one rule each:
+
+- A leaf that an earlier capture holds already, because the literal was
+  passed on from a parameter, is a read of the local that holds it: an
+  ordinary call names that slot again, and a spawned call passes the
+  slot's value on.
+- An entry's type is the entry type of its literal's own type, which the
+  checker gives every array and map literal. An entry it gives no type
+  is a bug in the compiler.
+- A string literal without interpolation is walked too, and has no
+  leaves.
+
 An **expression verb**, one whose body is a single expression it returns, is
 expanded at each direct call as well, in every build, but it keeps its
 function for every use that needs one: a spawned call, a library's export,
@@ -603,7 +640,8 @@ the storage they read, and its blocks and statements), the `lower_*.ml`
 modules for the rest of that lowering, each taking the walk as an argument
 so that it stays outside the walk's recursion (`lower_intrinsics.ml`,
 `lower_data.ml`, `lower_calls.ml`, `lower_match.ml`, `lower_spawn.ml` and
-`lower_lambda.ml`), `program.ml` for a whole program built with it, `traverse.ml` for each node's children
+`lower_lambda.ml`), `capture.ml` for how an argument reaches a
+concept-typed parameter and the leaves of its literal, `program.ml` for a whole program built with it, `traverse.ml` for each node's children
 and the walks and rewrites every pass over the tree uses, and
 `to_tree_graph.ml` to render it. Codegen
 lives in `lib/codegen/`: `emit.ml` builds the module through the bindings,
@@ -1621,7 +1659,7 @@ test passing.
   only `@primitives$String.escaped` reads `\n`, `\t`, `\r`, `\0` and `\\`
   in the literal's fragments (`Literals.escaped`).
   - **An interpolated value is copied where the literal is written.** Where
-    a literal becomes a concept argument (`Lower_calls.captured`), each
+    a literal becomes a concept argument (`Capture.walk`), each
     value is evaluated in written order and held in a slot of the caller's
     scope, and the literal the parameter is bound to reads those slots, so
     the body may read it any number of times, or pass it on, and see the
@@ -1636,7 +1674,7 @@ test passing.
   `@primitives$List.keys`, `List.values` and `ListRef.values`
   ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.7).
   - **Each entry runs once, where the literal is written.** Where a map
-    literal becomes a concept argument (`Lower_calls.captured`), each key
+    literal becomes a concept argument (`Capture.walk`), each key
     and value is evaluated in written order, key before value, and held in
     a slot of the caller's scope, so a body that reads the keys and then
     the values runs no entry twice. A spawned call's function takes a
