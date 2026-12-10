@@ -38,3 +38,17 @@ type Kiosk = struct { slots Array<Int, 2>; }
 
 type Ballot = struct { count Int; }
 Ballot{ count Int = leaving(); } => init{ count; }
+
+/// A default runs only in a call that omits its entry, so only such a call
+/// exits through it: a call that writes the entry may stand in no block.
+type Bushel = struct { u Unit; n Int; }
+Bushel{ u Unit = @controlflow$exitFromCall(); n Int; } => init{ u; n; }
+
+Unit fillBins() {
+	written Bushel = Bushel{ u = Unit(); n = Int(1); }
+	inside({
+		omittedInBlock Bushel = Bushel{ n = Int(2); }
+	});
+	omitted Bushel = Bushel{ n = Int(3); }
+	return Unit();
+}

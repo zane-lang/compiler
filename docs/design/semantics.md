@@ -428,7 +428,9 @@ summaries are computed to a fixed point over every body before any reports.
 **Exits** (`lib/tst/analyses/exits.ml`, [`control-flow.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/control-flow.md#23-a-block-is-transparent-to-return-and-abort-and-an-exit-ends-its-run)
 §2.3). A verb exits when `@controlflow$exitFromCall` is in its own frame: its
 body, or a block written there. A call to one ends the run of the block it is
-written in, so it is an error in no block. A lambda's own frame holds no
+written in, so it is an error in no block. A field constructor's default
+runs in a call that omits its entry, so a default that exits makes only such
+a call exit: a call that writes the entry may stand in no block. A lambda's own frame holds no
 `@controlflow$exitFromCall` at all
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b1fcaba/spec/control-flow.md)
 §4.2): it is called through a function value, whose type does not show that it

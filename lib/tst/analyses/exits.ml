@@ -7,7 +7,9 @@
    body cannot end without the `return` it ends in. A lambda is called through
    a function value, and a function value's type does not record whether the
    function exits, so a lambda's own frame may hold no
-   `@controlflow$exitFromCall` at all. *)
+   `@controlflow$exitFromCall` at all. A field constructor's default runs
+   only in a call that omits its entry, so a default that exits makes only
+   such a call exit. *)
 
 module T = Nodes
 module S = Signature
@@ -52,6 +54,9 @@ let callee e = Option.map (fun (id, (r : T.Verb_ref.t)) -> (id, r.T.Verb_ref.nam
    exiting verbs, by declaration. *)
 let run env (p : T.Program.t) =
   let exiting = Hashtbl.create 8 in
+  (* The entry slots whose default exits, by constructor: a default runs
+     only in a call that omits its entry, so only such a call exits. *)
+  let exiting_defaults = Hashtbl.create 8 in
   (* Every body: a call written in a subscript's place or in a default is
      written out where the subscript or the constructor is used, and a
      lambda in a constant's value, an enum map's entry or a default has a
@@ -64,8 +69,20 @@ let run env (p : T.Program.t) =
         | Bodies.Block body -> block body
         | Bodies.Value _ | Bodies.Entries _ -> List.exists (fun v -> expr_exits v <> []) (Bodies.values b)
       in
-      if own then Hashtbl.replace exiting b.Bodies.decl ())
+      match b.Bodies.form with
+      | Bodies.Default { slot; _ } when own -> Hashtbl.replace exiting_defaults (b.Bodies.decl, slot) ()
+      | _ -> if own then Hashtbl.replace exiting b.Bodies.decl ())
     bodies;
+  (* The slots of [ctor] whose default exits and that a call writing the
+     entries [fields] omits. *)
+  let omitted_exits id (fields : T.Field_value.t list) =
+    Hashtbl.fold
+      (fun (d, slot) () acc ->
+        if d = id && not (List.exists (fun (f : T.Field_value.t) -> f.T.Field_value.slot = slot) fields) then
+          slot :: acc
+        else acc)
+      exiting_defaults []
+  in
   (* [in_block]: whether the call is written in a block argument. *)
   let rec walk_block in_block (b : T.Block.t) =
     List.iter (fun s -> List.iter (walk in_block) (stat_exprs s)) b.T.Block.stats
@@ -76,6 +93,15 @@ let run env (p : T.Program.t) =
           (Printf.sprintf
              "`%s` can exit, which ends the block its call is written in, and this call is in \
               no block"
+             name)
+    | _ -> ());
+    (match e.T.Expr.node with
+    | T.Expr.Construct_fields { ctor = { owner = S.Declared id; name; _ }; fields; _ }
+      when (not in_block) && omitted_exits id fields <> [] ->
+        Env.error env e.T.Expr.span
+          (Printf.sprintf
+             "`%s` can exit through the default of an entry this call omits, which ends the \
+              block its call is written in, and this call is in no block"
              name)
     | _ -> ());
     List.iter

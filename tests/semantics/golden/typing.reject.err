@@ -1894,6 +1894,10 @@ File "fixtures/typing/reject/bad/values.zn", line 40, characters 21-30:
 40 | Ballot{ count Int = leaving(); } => init{ count; }
    |                     ^^^^^^^^^
 Error: `leaving` can exit, which ends the block its call is written in, and this call is in no block
+File "fixtures/typing/reject/bad/values.zn", line 52, characters 22-43:
+52 |     omitted Bushel = Bushel{ n = Int(3); }
+   |                      ^^^^^^^^^^^^^^^^^^^^^
+Error: `Bushel` can exit through the default of an entry this call omits, which ends the block its call is written in, and this call is in no block
 File "fixtures/typing/reject/bad/veiled.zn", line 37, characters 27-32:
 37 | Int peeked(x T Type) => x.level;
    |                           ^^^^^
