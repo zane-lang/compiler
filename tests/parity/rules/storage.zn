@@ -1,0 +1,26 @@
+package rules;
+alias Unit = @primitives$Unit;
+alias Int = @primitives$I64;
+/// Every case puts `@primitives$List<@concepts$Int>`, which holds a concept
+/// type, where storage goes (syntax.md §2.8).
+@primitives$List<T> wrap(x T Type) => @primitives$List(T);
+Unit run(f Unit[@primitives$List<Int>]) => Unit();
+// --- case: local | a local
+Unit useLocal() { xs @primitives$List<@concepts$Int> = @primitives$List(Int); return Unit(); }
+// --- case: constant | a constant
+xs @primitives$List<@concepts$Int> = @primitives$List(Int);
+// --- case: field | a field
+type Box = struct { xs @primitives$List<@concepts$Int>; }
+// --- case: result | a result of `listed`
+@primitives$List<@concepts$Int> listed() => @primitives$List(Int);
+// --- case: verb parameter | in the type of the parameter `xs`
+Unit takes(xs @primitives$List<@concepts$Int>) => Unit();
+// --- case: lambda parameter | in the type of the parameter `xs`
+Unit useLambda() { run(Unit(xs @primitives$List<@concepts$Int>) => Unit()); return Unit(); }
+// --- case: instance result | the result of `wrap`
+Unit useWrap() { wrap(1); return Unit(); }
+// --- case: abort | an abort type of `aborts`
+Int?@primitives$List<@concepts$Int> aborts() => Int(1);
+// --- case: enum map | the type of an enum map
+type Shade = enum [ dim ];
+Shade.weight @primitives$List<@concepts$Int> { dim = @primitives$List(Int); }

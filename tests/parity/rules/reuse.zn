@@ -1,0 +1,30 @@
+package rules;
+alias Unit = @primitives$Unit;
+alias Int = @primitives$I64;
+/// Every case declares `clash`, which names this function (lexical.md §4.5).
+Unit clash() => Unit();
+type Clash = struct { held Int; }
+type Mark = variant { tick Int; none Unit; }
+Unit ticks(body @concepts$Block<@primitives$I64>) => Unit();
+Int?Int risky() => Int(1);
+type Flag = struct { up Int; }
+// --- case: local | a local | clash
+Unit useLocal() { clash Int = Int(1); return Unit(); }
+// --- case: binder | a binder | clash
+Int useBinder(m Mark) => match (m) { clash tick => clash; n none => Int(0); }
+// --- case: handler binder | a binder | clash
+Int useHandler() { n Int = risky() ? clash { resolve Int(0); } return n; }
+// --- case: block binder | a block's binder | clash
+Unit useBlock() { ticks() { (clash); } return Unit(); }
+// --- case: verb parameter | a parameter | clash
+Unit useParam(clash Int) => Unit();
+// --- case: verb type parameter | a type or number parameter | Clash
+Unit useTypeParam(x Clash Type) => Unit();
+// --- case: lambda parameter | a parameter | clash
+Unit useLambda() { f Int[Int] = Int(clash Int) => clash; return Unit(); }
+// --- case: type header | a type or number parameter | Clash
+type Box<Clash Type> = struct { held Clash; }
+// --- case: field entry | a parameter | clash
+Flag{ clash Int; } => init{ up = clash; }
+// --- case: flip operand | a parameter | clash
+Flag ~(clash Flag) => clash;

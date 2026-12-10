@@ -5,6 +5,7 @@
 
 (executable
  (name parity)
+ (modules parity)
  (libraries diagnostic source tst))
 
 (rule
@@ -18,3 +19,24 @@
  (alias runtest)
  (action
   (diff golden/parity.out parity.out.actual)))
+
+; Rule parity: rules.ml describes the fixture format. Each case breaks one
+; rule with one kind of declaration, and every case must draw the same
+; message.
+
+(executable
+ (name rules)
+ (modules rules)
+ (libraries diagnostic source tst))
+
+(rule
+ (deps (glob_files rules/*.zn))
+ (action
+  (with-stdout-to
+   rules.out.actual
+   (run ./rules.exe rules))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/rules.out rules.out.actual)))

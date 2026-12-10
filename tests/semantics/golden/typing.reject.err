@@ -450,6 +450,10 @@ File "fixtures/typing/reject/bad/calls.zn", line 123, characters 5-20:
 123 |     resolve Int(1);
     |     ^^^^^^^^^^^^^^^
 Error: `resolve` finishes a handler, and this is in none: a block yields nothing, so it is not one
+File "fixtures/typing/reject/bad/collide.zn", line 7, characters 1-17:
+7 | import lib$shout;
+  | ^^^^^^^^^^^^^^^^
+Error: `shout` names the declaration at fixtures/typing/reject/bad/collide.zn:9, and an import from `lib` may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/comptime.zn", line 67, characters 32-33:
 67 |     return comptime markedSame(n);
    |                                ^
