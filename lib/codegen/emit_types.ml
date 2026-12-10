@@ -47,6 +47,9 @@ type env = {
   (* Whether a loop over elements is emitted twice (see [versioned]), which
      only the passes of an optimized build use. *)
   version : bool;
+  (* The program's list facts (Cgt.List_pure), which the optimizer filled
+     in and the loop shapes read. *)
+  list_facts : Cgt.List_pure.t;
 }
 
 (* ---------------------------------------------------------------------- *)

@@ -1,6 +1,7 @@
 (* The runtime functions' behaviour, as LLVM attributes on their
-   declarations (docs/design/lowering.md §9, "What LLVM is told"). An
-   attribute is a contract on the C body, not a hint: one the body breaks is
+   declarations (docs/design/lowering.md §9, "What LLVM is told"). Each
+   function's attributes are the [attributes] field of its row of
+   [Cgt.Runtime.facts]. An attribute is a contract on the C body, not a hint: one the body breaks is
    a miscompile, so each below is one the body in runtime/*.c is known to
    keep. Only those that change what LLVM makes of a program are given;
    docs/experiments/runtime-attrs/ records the attributes measured and left out.
@@ -16,29 +17,6 @@
 
 module R = Cgt.Runtime
 
-(* The attributes of one function: of the function, of its result, and of
-   each parameter, in order; a shorter list leaves the rest bare. *)
-type facts = { fn : string; ret : string; params : string list }
-
-let none = { fn = ""; ret = ""; params = [] }
-
-let facts = function
-  (* An index out of range and a nest of scopes too deep stop the program
-     (list.c, region.c), and an abort of `main` ends it (main.c), so the
-     path to any of them is cold and nothing follows it. *)
-  | R.Out_of_range | R.Too_deep | R.Main_aborted -> { none with fn = "noreturn cold nounwind" }
-  (* Comparing two strings only reads them, and what their handles point
-     to (block.c). *)
-  | R.Text_equal ->
-      let reads = "readonly captures(none)" in
-      { fn = "memory(read) nounwind willreturn nosync nofree"; ret = ""; params = [ reads; reads ] }
-  (* A push, a reserve and a room look the handle's address up to find its
-     region (list.c, arena.c), which reveals part of the address to
-     the caller, but keep no pointer to the handle: a handle in a slot of the
-     caller's own stays the caller's across other calls. *)
-  | R.List_push | R.List_reserve | R.List_room -> { none with params = [ "captures(address)" ] }
-  | _ -> none
-
 let ir_type = function
   | R.Void -> "void"
   | R.I32 -> "i32"
@@ -49,12 +27,12 @@ let ir_type = function
 
 (* [fn]'s declaration as LLVM's text, with its attributes. *)
 let text fn =
-  let f = facts fn in
+  let f = (R.facts fn).R.attributes in
   let ret, params = R.signature fn in
-  let attr i = match List.nth_opt f.params i with Some a -> " " ^ a | None -> "" in
+  let attr i = match List.nth_opt f.R.on_params i with Some a -> " " ^ a | None -> "" in
   let params = List.mapi (fun i t -> ir_type t ^ attr i) params in
-  Printf.sprintf "declare %s%s @f(%s) %s" (if f.ret = "" then "" else f.ret ^ " ") (ir_type ret)
-    (String.concat ", " params) f.fn
+  Printf.sprintf "declare %s%s @f(%s) %s" (if f.R.on_ret = "" then "" else f.R.on_ret ^ " ") (ir_type ret)
+    (String.concat ", " params) f.R.on_fn
 
 (* The attributes [text] gives [fn], parsed in [ctx]: the function's, the
    result's and each parameter's. *)

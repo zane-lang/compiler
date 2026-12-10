@@ -298,6 +298,11 @@ let intrinsic_rows () =
                 (name ^ ": parameter " ^ string_of_int i ^ " runs often and is a block or a function")
                 (i >= 0 && i < n && match ty i with Ty.Concept (Ty.Block _) | Ty.Verb _ -> true | _ -> false))
             r.I.often;
+          Array.iteri
+            (fun i _ ->
+              if block i <> None then
+                check (name ^ ": block parameter " ^ string_of_int i ^ " has an entry") (List.mem_assoc i r.I.blocks))
+            params;
           let supplied = List.length r.I.supplied in
           check (name ^ ": the supplied parameters fit") (supplied <= n);
           List.iteri
@@ -306,6 +311,13 @@ let intrinsic_rows () =
               check
                 (name ^ ": supplied parameter " ^ string_of_int i ^ " is a function")
                 (i >= 0 && match ty i with Ty.Verb _ -> true | _ -> false))
+            r.I.supplied;
+          List.iteri
+            (fun k what ->
+              let i = n - supplied + k in
+              let expected = match what with I.Test -> "test" | I.Publish_value -> "publish" | I.Fill_index -> "index" in
+              check (name ^ ": supplied parameter " ^ string_of_int i ^ " is " ^ expected)
+                (i >= 0 && params.(i).S.name = expected))
             r.I.supplied;
           check (name ^ ": the supplied parameters and Intrinsics.supplied_count agree")
             (TIntrinsics.supplied_count s = supplied);
@@ -525,10 +537,13 @@ let runtime_abi () =
   let module R = Cgt.Runtime in
   let declared = prototypes () in
   check "the header declares functions" (List.length declared > 20);
+  (* A function with no C body ([Prefetch], made in line) is not in the
+     header. *)
   List.iter
     (fun fn ->
       let name = R.name fn in
       match List.find_opt (fun (n, _, _) -> n = name) declared with
+      | _ when not (R.facts fn).R.c_body -> ()
       | None -> check (name ^ " is declared in zane.h") false
       | Some (_, ret, params) ->
           let ret', params' = R.signature fn in
@@ -571,9 +586,9 @@ let runtime_facts () =
   in
   List.iter
     (fun fn ->
-      let f = F.facts fn in
+      let f = (R.facts fn).R.attributes in
       check (R.name fn ^ "'s facts name no parameter it lacks")
-        (List.length f.F.params <= List.length (snd (R.signature fn)));
+        (List.length f.R.on_params <= List.length (snd (R.signature fn)));
       check (R.name fn ^ "'s facts parse") (try ignore (F.parsed ctx fn); true with _ -> false))
     R.all;
   let has fn part = check (R.name fn ^ " says " ^ part) (contains (printed fn) part) in
@@ -583,6 +598,64 @@ let runtime_facts () =
   has R.Text_equal ("@f(" ^ read ^ ", " ^ read ^ ")");
   List.iter (fun fn -> has fn "noreturn") [ R.Out_of_range; R.Too_deep; R.Main_aborted ];
   Llvm.dispose_context ctx
+
+(* The runtime table (Cgt.Runtime): [all] names each constructor of
+   [type fn] once, each function's C name is its own, and the effects agree
+   with each other and with the checker. A function that writes
+   capability-backed state folds as [Output] or [Input], and every
+   [Output] function writes. An intrinsic method on a capability is `mut`
+   exactly when a runtime function it lowers to writes
+   (Lower_intrinsics.runtime_fns). *)
+let runtime_table () =
+  let module R = Cgt.Runtime in
+  let module I = Tst.Intrinsic in
+  let source = In_channel.with_open_text "../../lib/cgt/runtime.ml" In_channel.input_all in
+  let find ?(from = 0) part =
+    let n = String.length part in
+    let rec at i = if String.sub source i n = part then i else at (i + 1) in
+    at from
+  in
+  let start = find "type fn =" in
+  let stop = find ~from:(start + 1) "\ntype " in
+  (* The constructors are each `|` outside a comment followed by an
+     upper-case identifier. *)
+  let ctors = ref [] and depth = ref 0 and i = ref start in
+  while !i < stop do
+    let two = String.sub source !i 2 in
+    if two = "(*" then (incr depth; i := !i + 2)
+    else if two = "*)" then (decr depth; i := !i + 2)
+    else if source.[!i] = '|' && !depth = 0 then begin
+      let j = ref (!i + 1) in
+      while source.[!j] = ' ' || source.[!j] = '\n' do incr j done;
+      let k = ref !j in
+      while match source.[!k] with 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' -> true | _ -> false do incr k done;
+      if !k > !j then ctors := String.sub source !j (!k - !j) :: !ctors;
+      i := !k
+    end
+    else incr i
+  done;
+  let names = List.map R.name R.all in
+  check "runtime.ml's type fn has constructors" (List.length !ctors > 50);
+  check "Runtime.all names each constructor of type fn once" (List.length R.all = List.length !ctors);
+  check "each runtime function has its own C name" (List.length (List.sort_uniq compare names) = List.length names);
+  List.iter
+    (fun fn ->
+      let f = R.facts fn in
+      if f.R.writes <> None then
+        check (R.name fn ^ " writes, so a fold stops at it or replays it") (f.R.fold <> R.Computed);
+      if f.R.fold = R.Output then check (R.name fn ^ " folds as output, so it writes") (f.R.writes <> None))
+    R.all;
+  List.iter
+    (fun (s : S.t) ->
+      match (s.S.owner, s.S.params) with
+      | S.Intrinsic { I.lowering = I.Runtime_call rt; spelling; _ }, subject :: _
+        when match Ty.prim (Ty.strip_mode subject.S.ty) with
+             | Some (p, _) -> (TIntrinsics.type_info p).TIntrinsics.capability
+             | None -> false ->
+          let writes = List.exists (fun fn -> (R.facts fn).R.writes <> None) (Cgt__Lower_intrinsics.runtime_fns rt) in
+          check (spelling ^ " is mut exactly when it writes") (s.S.is_mut = writes)
+      | _ -> ())
+    TIntrinsics.every_verb
 
 (* What the runtime's structs measure, as tests/runtime/abi/probe.c prints
    it on this platform, against the numbers the compiler emits code with,
@@ -625,7 +698,7 @@ let repeated_builds () =
       body = [ C.Stat.Return { C.Expr.node = C.Expr.Record []; ty = C.Ty.Struct [] } ];
       values = [] }
   in
-  let p = { C.Program.funcs = empty :: List.init 2000 f; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false } in
+  let p = { C.Program.funcs = empty :: List.init 2000 f; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none } in
   let built = ref 0 in
   for _ = 1 to 60 do
     match Driver.ir ~optimize:false p with Ok _ -> incr built | Error _ -> ()
@@ -641,7 +714,7 @@ let disposed_modules () =
     { C.Func.symbol = "f"; linkage = C.Linkage.Exported; params = []; places = []; ret = C.Ty.I64;
       body = [ C.Stat.Return { C.Expr.node = C.Expr.Int 1L; ty = C.Ty.I64 } ]; values = [] }
   in
-  let p = { C.Program.funcs = [ f ]; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false } in
+  let p = { C.Program.funcs = [ f ]; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none } in
   let dir = Filename.temp_dir "zane-unit" "" in
   let none () = Codegen.live_contexts () = 0 in
   check "a built object leaves no context"
@@ -830,6 +903,7 @@ let emit_env ?(pack = false) ?(triple = "x86_64-unknown-linux-gnu") () =
     handle_tag = fst tags;
     value_tag = snd tags;
     version = false;
+    list_facts = Cgt.List_pure.none;
   }
 
 let dispose (env : Codegen__Emit.env) =
@@ -1605,6 +1679,7 @@ let () =
   fixpoint_chain ();
   runtime_abi ();
   runtime_facts ();
+  runtime_table ();
   probed_abi ();
   Evaluation.run ();
   twice ();

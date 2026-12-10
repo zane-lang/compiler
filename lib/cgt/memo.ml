@@ -44,22 +44,9 @@ let fits (f : Func.t) =
   | Some k, Some r -> k >= 1 && k <= most_key_words && r >= 1 && r <= most_result_words
   | _ -> false
 
-(* A runtime function a memoized body may call: one that computes or makes
-   a package constant, and neither outputs, reads the program's arguments,
-   the clock or its files, writes its files,
-   spawns, nor ends the program. A constant is made by its first read, so the
-   miss that computes a result has made every constant the result depends
-   on. *)
-let computes : Runtime.fn -> bool = function
-  | Runtime.Print | Runtime.Set_threads | Runtime.Set_threads_auto | Runtime.Tick_start | Runtime.Tick | Runtime.Arguments
-  | Runtime.Monotonic_ns | Runtime.File_read | Runtime.File_write | Runtime.File_kind | Runtime.File_remove
-  | Runtime.Dir_make | Runtime.Dir_list | Runtime.File_rename | Runtime.Writeback | Runtime.Spawn | Runtime.Island | Runtime.Join | Runtime.Defer | Runtime.Defer_return
-  | Runtime.Main_aborted | Runtime.Workers_new | Runtime.Workers_start | Runtime.Workers_publish
-  | Runtime.Workers_state | Runtime.Workers_elements | Runtime.C_held_new | Runtime.C_held_settle
-  | Runtime.C_held_lend | Runtime.C_held_renew | Runtime.C_held_enter | Runtime.C_held_leave
-  | Runtime.C_held_write | Runtime.C_held_lock | Runtime.C_held_unlock | Runtime.C_held_end ->
-      false
-  | _ -> true
+(* A runtime function a memoized body may call ([Runtime.facts]'s
+   [memoizable]). *)
+let computes (fn : Runtime.fn) = (Runtime.facts fn).Runtime.memoizable
 
 (* The program's own values, `@program$console` and `@program$runtime`, which
    only the root package reaches, and without an argument (lower.ml). *)

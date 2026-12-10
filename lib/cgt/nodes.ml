@@ -989,6 +989,30 @@ end
    build gives a C symbol (packages.md §8.3), as the symbol of its lifted
    function and the C name: a dynamic library has no entry, and a host
    calls these instead. *)
+(* Experimental (docs/experiments/goose-comparison): what the optimizer
+   determines about a program's functions and lists (Cgt.List_pure). Lowering
+   gives a program [none], Optimize.Loop_pushes fills them in, and codegen
+   reads them from the program it emits, so an unoptimized build has none. *)
+module List_facts = struct
+  module Symbols = Set.Make (String)
+
+  type t = {
+    (* The functions that cannot change any list's count, by symbol
+       (Cgt.List_pure). *)
+    functions : Symbols.t;
+    (* The functions that cannot change any list's handle outside their own
+       frame. *)
+    handles : Symbols.t;
+    (* The functions whose whole body is one push onto the list their first
+       argument names. *)
+    pushers : Symbols.t;
+    (* Whether C cannot call into Zane. *)
+    c_stays : bool;
+  }
+
+  let none = { functions = Symbols.empty; handles = Symbols.empty; pushers = Symbols.empty; c_stays = false }
+end
+
 module Program = struct
   type t = {
     funcs : Func.t list;
@@ -1003,5 +1027,6 @@ module Program = struct
     (* Whether the module is a plugin package's dynamic library, which has
        no entry and starts a runtime of its own (packages.md §8.1). *)
     plugin : bool;
+    list_facts : List_facts.t;
   }
 end

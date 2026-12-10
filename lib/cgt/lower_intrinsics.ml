@@ -137,6 +137,45 @@ let placed w st ctx span e =
     (id, pins, [], [ Stat.Let { id; value = w.lend st ctx span e } ])
   else (id, [], [ Stat.Let { id; value = w.lend st ctx span e } ], [])
 
+(* The runtime functions that [call] lowers a call of [rt] to, as [call]
+   writes them. The match is exhaustive, so a new intrinsic does not compile
+   until it has its list. A unit test reads it: an intrinsic method on a
+   capability is `mut` exactly when one of its functions writes
+   (Runtime.facts's [writes]). *)
+let runtime_fns : Ti.runtime -> Runtime.fn list = function
+  | Ti.Print -> [ Runtime.Print ]
+  | Ti.Set_threads -> [ Runtime.Set_threads ]
+  | Ti.Set_threads_auto -> [ Runtime.Set_threads_auto ]
+  | Ti.Arguments -> [ Runtime.Arguments ]
+  | Ti.Monotonic_nanoseconds -> [ Runtime.Monotonic_ns ]
+  | Ti.File Ti.Read_file -> [ Runtime.File_read ]
+  | Ti.File Ti.List_directory -> [ Runtime.Dir_list ]
+  | Ti.File (Ti.Write_file | Ti.Append_file) -> [ Runtime.File_write ]
+  | Ti.File (Ti.Remove_file | Ti.Remove_directory) -> [ Runtime.File_remove ]
+  | Ti.File Ti.Make_directory -> [ Runtime.Dir_make ]
+  | Ti.File Ti.Rename -> [ Runtime.File_rename ]
+  | Ti.File Ti.File_kind -> [ Runtime.File_kind ]
+  | Ti.Parse_i64 -> [ Runtime.Parse_i64 ]
+  | Ti.Parse_f64 -> [ Runtime.Parse_f64 ]
+  | Ti.Parse_f64_at -> [ Runtime.Parse_f64_at ]
+  | Ti.Byte_count | Ti.Size -> []
+  | Ti.Byte_at -> [ Runtime.Array_at ]
+  | Ti.Text -> [ Runtime.Text_bytes ]
+  | Ti.Byte_set_of -> [ Runtime.Byte_set ]
+  | Ti.Find_pair -> [ Runtime.Text_find_pair ]
+  | Ti.Find_any -> [ Runtime.Text_find_any ]
+  | Ti.Append_range | Ti.Append_own | Ti.Copy_range -> [ Runtime.List_append; Runtime.List_copy ]
+  | Ti.Same_range -> [ Runtime.List_same ]
+  | Ti.Hash_range -> [ Runtime.List_hash ]
+  | Ti.Hash_bytes -> [ Runtime.Text_hash ]
+  | Ti.Sort_by -> [ Runtime.List_sort_by ]
+  | Ti.Sort -> [ Runtime.List_sort ]
+  | Ti.Push -> [ Runtime.List_push ]
+  | Ti.Remove ->
+      [ Runtime.List_at; Runtime.List_remove { scalars = true }; Runtime.List_remove { scalars = false } ]
+  | Ti.Swap_remove ->
+      [ Runtime.List_at; Runtime.List_swap_remove { scalars = true }; Runtime.List_swap_remove { scalars = false } ]
+
 let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
   let spelling = r.Ti.spelling in
   match (rt, args, handler) with

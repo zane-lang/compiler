@@ -869,7 +869,7 @@ and stat env fr b (s : Stat.t) =
   | Stat.Repeat { count; body } ->
       (* The count is read once; a count below one runs the body no times. *)
       let n = value_of env fr b count in
-      let looped = looped_pushes body in
+      let looped = looped_pushes ~list_facts:env.list_facts body in
       List.iter
         (fun (id, stride) ->
           let list = value_of env fr b { Expr.node = Expr.Address id; ty = Ty.Ptr } in
@@ -894,7 +894,7 @@ and stat env fr b (s : Stat.t) =
             count)
         looped;
       Fun.protect ~finally:(fun () -> List.iter (fun (id, _) -> Hashtbl.remove fr.runs id; Hashtbl.remove fr.kept id) looped) @@ fun () ->
-      let lists, names = invariant_lists ~own:fr.own body in
+      let lists, names = invariant_lists ~list_facts:env.list_facts ~own:fr.own body in
       let ranges = ranged body lists names in
       let twice = unrolled ~listed:(listed env) body in
       (* Experimental (Lookahead): what an optimized build fetches ahead. *)
@@ -1148,7 +1148,7 @@ let func env (f : Func.t) =
       loops = 0;
       runs = Hashtbl.create 4;
       hoisted = [];
-      own = own_lists f.Func.params f.Func.body;
+      own = own_lists ~list_facts:env.list_facts f.Func.params f.Func.body;
       names = Hashtbl.create 8;
       unchecked = [];
       kept = Hashtbl.create 4;

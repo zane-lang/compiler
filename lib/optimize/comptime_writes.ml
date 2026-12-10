@@ -10,12 +10,12 @@
 open Cgt.Nodes
 
 (* A write of capability-backed state, as the code-generation tree makes one. *)
-type write = Prints | Sets_threads | Writes_files | Calls_mut of string
+type write = Writes of Cgt.Runtime.write | Calls_mut of string
 
 let describe = function
-  | Prints -> "prints to the console"
-  | Sets_threads -> "sets the runtime's threads"
-  | Writes_files -> "writes the program's files"
+  | Writes Cgt.Runtime.Prints -> "prints to the console"
+  | Writes Cgt.Runtime.Sets_threads -> "sets the runtime's threads"
+  | Writes Cgt.Runtime.Writes_files -> "writes the program's files"
   | Calls_mut c -> Printf.sprintf "writes outside state through the C function `%s`" c
 
 (* The C function [thunk] calls, when a call of it writes capability-backed
@@ -36,13 +36,7 @@ let own ~foreign stats =
   Cgt.Traverse.walk_stats
     (fun (e : Expr.t) ->
       match e.Expr.node with
-      | Expr.Runtime { fn = Cgt.Runtime.Print; _ } -> note Prints
-      | Expr.Runtime { fn = Cgt.Runtime.Set_threads | Cgt.Runtime.Set_threads_auto; _ } ->
-          note Sets_threads
-      | Expr.Runtime
-          { fn = Cgt.Runtime.File_write | Cgt.Runtime.File_remove | Cgt.Runtime.Dir_make | Cgt.Runtime.File_rename; _ }
-        ->
-          note Writes_files
+      | Expr.Runtime { fn; _ } -> Option.iter (fun w -> note (Writes w)) (Cgt.Runtime.facts fn).Cgt.Runtime.writes
       | Expr.Foreign_call { thunk; _ } ->
           Option.iter (fun c -> note (Calls_mut c)) (writes_capability ~foreign thunk)
       | _ -> ())
