@@ -21,10 +21,15 @@ not stay listed.
    Tst.Entries for them.
 
 2. Tst.Intrinsics (lib/tst/model/intrinsics.ml). Outside the files listed in
-   INTRINSIC_SPELLINGS, no analysis in lib/tst/analyses/ writes an intrinsic
-   spelling: a string literal that starts with `@namespace$`, a string literal
-   that is an intrinsic namespace's name, or a `name = "..."` field in a
-   pattern over `Intrinsic`. A spelling compared in a helper that takes the
+   INTRINSIC_SPELLINGS, no file in lib/tst/analyses/, lib/tst/check/ or
+   lib/tst/passes/ writes an intrinsic spelling: a string literal that starts
+   with `@namespace$`, a string literal that is an intrinsic namespace's name,
+   or a `name = "..."` field in a pattern over `Intrinsic`. No file in
+   lib/cgt/, lib/optimize/ or lib/codegen/ writes a string literal that
+   starts with `@namespace$` or such a `name = "..."` field. A pass finds an
+   intrinsic by the variants of its row (lib/tst/model/intrinsic.ml), and a
+   message spells one through Intrinsic.prim_text or
+   Intrinsic.concept_spelling. A spelling compared in a helper that takes the
    name as a parameter is counted where the helper compares it.
 
 3. Tst.Traverse (lib/tst/model/traverse.ml). Outside the files listed in
@@ -82,16 +87,18 @@ LITERAL_PAYLOADS = {
     "lib/tst/render/to_tree_graph.ml": (2, "renders each node as it is"),
 }
 
-# File: (matches, reason). Step 8 (audit F16) keeps each intrinsic's
-# behaviour on its row in intrinsics.ml, which removes every entry here.
+# File: (matches, reason). No pass compares an intrinsic spelling: each
+# reads the intrinsic's row (Tst.Intrinsic, audit F16, step 8). A file
+# listed here names a spelling for what it writes, not to find an intrinsic.
 INTRINSIC_SPELLINGS = {
-    "lib/tst/analyses/comptime_locals.ml": (2, "finds `@controlflow$exitFromCall` and names it in a message"),
-    "lib/tst/analyses/exits.ml": (1, "finds `@controlflow$exitFromCall`"),
-    "lib/tst/analyses/literal_ranges.ml": (1, "reads a scalar constructor's type from its spelling"),
-    "lib/tst/analyses/pool_elements.ml": (4, "finds the four `@primitives$start` verbs"),
-    "lib/tst/analyses/repeats.ml": (7, "holds which argument of each control-flow verb runs more than once"),
-    "lib/tst/analyses/scopes.ml": (1, "holds the effect of `@primitives$push` on rests"),
-    "lib/tst/analyses/states.ml": (1, "`is_intrinsic` compares a primitive type's name"),
+    "lib/tst/check/name_values.ml": (
+        1,
+        "only the root package reaches `@program$` (effects.md §6.6), a rule on the namespace a program writes",
+    ),
+    "lib/tst/passes/verb_signatures.ml": (
+        1,
+        "a concept-typed subject's home is the `@concepts$` namespace, for the home-package rules",
+    ),
 }
 
 # File: reason. Step 11 (audit F06) replaces these walks with one shared walk
@@ -102,6 +109,14 @@ OWN_WALKS = {
     "lib/tst/analyses/read_only.ml": "the flow analysis of read-only places",
     "lib/tst/analyses/scopes.ml": "the flow analysis of scopes",
 }
+
+# The passes that hold the claim. In the checker and the analyses, a string
+# that is an intrinsic namespace's name counts too. The back end (lowering,
+# the optimizer and codegen) names `runtime`, `program` and `math` for its own
+# things, a symbol's or a tree label's, so there only a `@namespace$` string
+# and a `name = "..."` pattern count.
+INTRINSIC_SCOPE = ("lib/tst/analyses/*.ml", "lib/tst/check/*.ml", "lib/tst/passes/*.ml")
+BACK_END_SCOPE = ("lib/cgt/*.ml", "lib/optimize/*.ml", "lib/codegen/*.ml")
 
 NAMESPACES = "primitives|concepts|operators|math|controlflow|runtime|filesystem|program"
 
@@ -114,6 +129,7 @@ LITERAL = re.compile(
     rf"(?!(?:{KEYWORDS})\b)"
     r"(?:\(|\[|\{|[a-z][A-Za-z0-9_']*|_[A-Za-z0-9_']+)"
 )
+BACK_END_SPELLING = re.compile(r'"@[a-z]+\$' r'|\bIntrinsic\s*\{[^}]*\bname\s*=\s*"')
 SPELLING = re.compile(
     r'"@[a-z]+\$'
     rf'|"(?:{NAMESPACES})"'
@@ -264,11 +280,18 @@ def main():
         LITERAL_PAYLOADS,
     )
     failed |= counted(
-        "an analysis writes an intrinsic spelling; read the intrinsic's behaviour from Tst.Intrinsics",
-        tracked("lib/tst/analyses/*.ml"),
+        "a pass writes an intrinsic spelling; read the intrinsic's row (Tst.Intrinsic) instead",
+        tracked(*INTRINSIC_SCOPE),
         SPELLING,
         True,
-        INTRINSIC_SPELLINGS,
+        {f: v for f, v in INTRINSIC_SPELLINGS.items() if not f.startswith(("lib/cgt/", "lib/optimize/", "lib/codegen/"))},
+    )
+    failed |= counted(
+        "lowering writes an intrinsic spelling; dispatch on the intrinsic's row (Tst.Intrinsic.lowering) instead",
+        tracked(*BACK_END_SCOPE),
+        BACK_END_SPELLING,
+        True,
+        {f: v for f, v in INTRINSIC_SPELLINGS.items() if f.startswith(("lib/cgt/", "lib/optimize/", "lib/codegen/"))},
     )
     failed |= own_walks()
     if failed:

@@ -23,7 +23,7 @@ let verb_ref (r : Verb_ref.t) =
   let owner =
     match r.owner with
     | S.Declared id -> Printf.sprintf "%s #%d" r.name id
-    | S.Intrinsic spelling -> spelling
+    | S.Intrinsic r -> r.Intrinsic.spelling
   in
   match r.instance with
   | [] -> owner

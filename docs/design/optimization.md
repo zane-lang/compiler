@@ -28,7 +28,7 @@ constants' makers and lifted lambdas.
 
 | Module | Holds |
 |---|---|
-| `intrinsics.ml` | The fold's class for each runtime function (O3) |
+| `intrinsics.ml` | The fold's class for each runtime function, which its row of `Cgt.Runtime.facts` gives, and for each math function (O3) |
 | `value.ml` | The values the evaluator computes with, and its memory (O5) |
 | `eval.ml` | The evaluator: CGT run at compile time (O5, O6, O8) |
 | `materialize.ml` | A computed value written back as CGT, and an output as the call that makes it (O4, O7) |
@@ -110,9 +110,12 @@ work stands:
 reaches the CGT either as ordinary nodes (an operator as a `Binary`,
 `@controlflow$branch` as an `If`, a math function as a `Math`) or as a call
 into the runtime, so a class for each runtime function and each math
-function covers them all. `intrinsics.ml` gives one to each in an exhaustive
-match, so a runtime function added later does not compile until it is
-classified:
+function covers them all. A runtime function's class is the `fold` field of
+its row of `Cgt.Runtime.facts`. The match is exhaustive, so a runtime
+function added later does not compile until it has a row. The row's `fold`
+defaults to `Computed` unless the row sets `Output` or `Input`, so the author
+of a new function checks that default against what the C body reads and
+writes:
 
 | Intrinsic | In the CGT | Class |
 |---|---|---|

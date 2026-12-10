@@ -276,7 +276,7 @@ let spawned (p : T.Program.t) =
      back. *)
   let pooled (e : T.Expr.t) =
     match e.T.Expr.node with
-    | T.Expr.Construct { ctor = { owner = S.Intrinsic "@primitives$WorkerPool"; _ }; _ } -> found := e :: !found
+    | T.Expr.Construct { ctor = { owner = S.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Construct Tst.Intrinsic.New_pool; _ }; _ }; _ } -> found := e :: !found
     | _ -> ()
   in
   let rec block (b : T.Block.t) = List.iter stat b.T.Block.stats
@@ -472,12 +472,6 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
      thread, so nothing writes back while the program reads (lowering.md
      §9). A library's code may run in a program that spawns. *)
   let calls = spawned p in
-  (* A table filled for a program built earlier in this process does not
-     apply to this program; only the optimizer refills it. *)
-  Hashtbl.reset List_pure.functions;
-  Hashtbl.reset List_pure.handles;
-  Hashtbl.reset List_pure.pushers;
-  List_pure.c_stays := false;
   (* A host may call a build's exports from several threads at once
      (concurrency.md §4.7): a dynamic library's host, or a test package's C
      playing one. *)
@@ -674,6 +668,7 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
              exclusive = st.exclusive;
              exports;
              plugin;
+             list_facts = List_pure.none;
            })
     in
     if foreign_roots then

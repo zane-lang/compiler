@@ -42,7 +42,11 @@ let name_type_text (n : N.Name_type.t) =
 (* `@concepts$Int`, the concept a number parameter is declared with
    (generics.md §3.3). An intrinsic namespace is spelled the same in every
    file, so this needs no scope. *)
-let is_integer_concept (n : N.Name_type.t) = name_type_text n = "@concepts$Int"
+let is_integer_concept (n : N.Name_type.t) =
+  match n.N.Name_type.node with
+  | N.Name_type.Intrinsic { package; ident } ->
+      Intrinsic.concept_of package.N.Name.text ident.N.Name.text = Some Intrinsic.Int_concept
+  | _ -> false
 
 let is_integer_concept_type (te : N.Type_expr.t) =
   match te.N.Type_expr.node with
@@ -453,7 +457,7 @@ let check_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
 type head =
   | Declared of decl
   | Intrinsic_type of Intrinsics.type_info
-  | Concept_type of string
+  | Concept_type of Intrinsic.concept
   (* A parameter, or the type a parameter stands for inside an instance. *)
   | Bound of Ty.arg
   | Unknown
@@ -507,18 +511,16 @@ let resolve_head env scope (name : N.Name_type.t) : head =
       if Uses.is_placeholder env.per_check.uses text then
         Uses.probe env.per_check.uses ident.N.Name.span
           (Uses.Type_in { params = List.map fst scope.params; package = scope.file.package; path = scope.file.path });
-      if ns = "concepts" && List.mem text Intrinsics.concept_names then begin
-        Uses.add env.per_check.uses span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
-        Concept_type text
-      end
-      else
-        match Intrinsics.find_type ns text with
-        | Some t ->
-            Uses.add env.per_check.uses span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
-            Intrinsic_type t
-        | None ->
-            error env span (Printf.sprintf "no intrinsic type %s" (quote ("@" ^ ns ^ "$" ^ text)));
-            Unknown)
+      match (Intrinsic.concept_of ns text, Intrinsics.find_type ns text) with
+      | Some c, _ ->
+          Uses.add env.per_check.uses span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
+          Concept_type c
+      | None, Some t ->
+          Uses.add env.per_check.uses span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
+          Intrinsic_type t
+      | None, None ->
+          error env span (Printf.sprintf "no intrinsic type %s" (quote ("@" ^ ns ^ "$" ^ text)));
+          Unknown)
 
 (* An integer literal's value. A `'` only separates groups of digits. *)
 let integer_value text =
@@ -736,7 +738,7 @@ and introduction_in (generics : N.Generic_arg.t list) =
              let concept =
                match p.N.Param.type_.N.Param_type.node with
                | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> "Type"
-               | _ -> "@concepts$Int"
+               | _ -> Intrinsic.concept_spelling Intrinsic.Int_concept
              in
              Some (p.N.Param.name.N.Name.text ^ " " ^ concept, g.N.Generic_arg.span)
          | N.Generic_arg.Moded pt -> in_param pt
@@ -749,20 +751,20 @@ and concept ~param env scope span c generics : Ty.t =
   let expect n =
     if List.length generics <> n then begin
       error env span
-        (Printf.sprintf "%s takes %d argument%s" (quote ("@concepts$" ^ c)) n
+        (Printf.sprintf "%s takes %d argument%s" (quote (Intrinsic.concept_spelling c)) n
            (if n = 1 then "" else "s"));
       false
     end
     else true
   in
   match c with
-  | "Int" -> if expect 0 then Ty.Concept Ty.Integer_lit else Ty.Error
-  | "Float" -> if expect 0 then Ty.Concept Ty.Decimal_lit else Ty.Error
-  | "String" -> if expect 0 then Ty.Concept Ty.Text_lit else Ty.Error
+  | Intrinsic.Int_concept -> if expect 0 then Ty.Concept Ty.Integer_lit else Ty.Error
+  | Intrinsic.Float_concept -> if expect 0 then Ty.Concept Ty.Decimal_lit else Ty.Error
+  | Intrinsic.String_concept -> if expect 0 then Ty.Concept Ty.Text_lit else Ty.Error
   (* The type argument names the type of the value each run of the block
      receives. It names a type that the rest of the signature fixes, and
      never introduces a parameter (syntax.md §2.12, generics.md §5.5). *)
-  | "Block" -> (
+  | Intrinsic.Block_concept -> (
       match introduction_in generics with
       | Some (text, at) ->
           error env at
@@ -780,7 +782,7 @@ and concept ~param env scope span c generics : Ty.t =
                  callee passes each run; a verb with none to pass declares \
                  `@concepts$Block<@primitives$Unit>` (control-flow.md §2.1)";
               Ty.Error))
-  | "Array" -> (
+  | Intrinsic.Array_concept -> (
       let args =
         List.mapi (fun i g -> generic_arg ~element:(param && i = 0) env scope g) generics
       in
@@ -789,13 +791,12 @@ and concept ~param env scope span c generics : Ty.t =
       | _ ->
           error env span "`@concepts$Array` takes a type and a number";
           Ty.Error)
-  | "Map" -> (
+  | Intrinsic.Map_concept -> (
       match args () with
       | [ Ty.Type k; Ty.Type v ] -> Ty.Concept (Ty.Map_lit (k, v))
       | _ ->
           error env span "`@concepts$Map` takes two types";
           Ty.Error)
-  | _ -> Ty.Error
 
 and verb_type env scope (v : N.Verb_type.t) : Ty.verb =
   match v.N.Verb_type.node with

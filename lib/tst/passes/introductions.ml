@@ -31,7 +31,7 @@ let rec type_ v (te : N.Type_expr.t) =
   (* A block's type argument introduces no parameter (generics.md §4.4,
      §5.5); [Type_decls] reports an introduction written there. *)
   | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Intrinsic { package; ident }; _ }; _ }
-    when package.N.Name.text = "concepts" && ident.N.Name.text = "Block" ->
+    when Intrinsic.concept_of package.N.Name.text ident.N.Name.text = Some Intrinsic.Block_concept ->
       ()
   | N.Type_expr.Path { generics; _ } ->
       List.iter

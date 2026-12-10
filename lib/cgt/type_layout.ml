@@ -8,6 +8,7 @@
 
 module T = Tst.Nodes
 module Tty = Tst.Ty
+module Ti = Tst.Intrinsic
 module Types = Tst.Types
 open Nodes
 open State
@@ -66,18 +67,28 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
   | _ when Types.is_text t -> Nodes.Ty.Handle
   | _ when Types.is_list t -> Nodes.Ty.list_handle ()
   | Tty.Named _ when Types.pooled st.types t -> Nodes.Ty.list_handle ()
-  | Tty.Intrinsic { namespace = "primitives"; name; args = [] } -> (
-      match name with
-      | "Unit" -> Nodes.Ty.Void
-      | "Bool" -> Nodes.Ty.I1
-      | "I64" -> Nodes.Ty.I64
-      | "I32" -> Nodes.Ty.I32
-      | "U8" -> Nodes.Ty.I8
-      | "F64" -> Nodes.Ty.F64
-      | "F32" -> Nodes.Ty.F32
+  (* A primitive of `@primitives$` with no arguments; the capabilities'
+     types are below. *)
+  | Tty.Intrinsic _
+    when match Tty.prim t with
+         | Some ((Ti.Console | Ti.Runtime | Ti.Filesystem), _) | None -> false
+         | Some (_, args) -> args = [] -> (
+      match Tty.prim t with
+      | Some (Ti.Unit, _) -> Nodes.Ty.Void
+      | Some (Ti.Bool, _) -> Nodes.Ty.I1
+      | Some (Ti.I64, _) -> Nodes.Ty.I64
+      | Some (Ti.I32, _) -> Nodes.Ty.I32
+      | Some (Ti.U8, _) -> Nodes.Ty.I8
+      | Some (Ti.F64, _) -> Nodes.Ty.F64
+      | Some (Ti.F32, _) -> Nodes.Ty.F32
       (* A timer's interval in nanoseconds (concurrency.md §6.3). *)
-      | "EventSource" -> Nodes.Ty.I64
-      | _ -> unhandled span t)
+      | Some (Ti.Event_source, _) -> Nodes.Ty.I64
+      | Some
+          ( ( Ti.String | Ti.Array | Ti.Array_ref | Ti.List | Ti.List_ref | Ti.Worker_pool | Ti.Byte_set | Ti.Console
+            | Ti.Runtime | Ti.Filesystem ),
+            _ )
+      | None ->
+          unhandled span t)
   | _ when Types.is_pool t -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
   (* The console or the runtime: the word of the variable the program's
      instance lives in, which holds nothing a program reads (lower.ml). *)
@@ -462,7 +473,7 @@ let rec owned_place st (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Field { target; field; _ } -> down target (Member field)
   | T.Expr.Case_read { target; _ } -> down target Case
-  | T.Expr.Subscript { target; impl = { owner = Tst.Signature.Intrinsic "@primitives$[]"; _ }; _ } ->
+  | T.Expr.Subscript { target; impl = { owner = Tst.Signature.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Subscript; _ }; _ }; _ } ->
       down target Elem
   | _ -> None
 

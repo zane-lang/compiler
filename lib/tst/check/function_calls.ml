@@ -42,7 +42,7 @@ let call_value env ~flow ?(as_method = false) ctx span (fn : T.Expr.t) actuals h
       in
       let s =
         {
-          S.owner = S.Intrinsic "<value>";
+          S.owner = S.Intrinsic (Intrinsic.stand_in "<value>");
           name;
           home = S.Package ctx.package;
           (* Written as a method, the call passes its subject first, which is
@@ -124,7 +124,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
           error env at (Printf.sprintf "no intrinsic operation named %s" (quote ("@" ^ ns ^ "$" ^ text)));
           skip_handler env ctx handle;
           invalid span
-      | _ when Intrinsics.is_worker ("@" ^ ns ^ "$" ^ text) ->
+      | cands when List.exists Intrinsics.is_worker cands ->
           (* A worker intrinsic is a method of its subject (control-flow.md
              §4.1), so no function of that name exists. *)
           error env at

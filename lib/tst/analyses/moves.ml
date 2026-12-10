@@ -196,7 +196,7 @@ let rec expr env ?(into = Ty.Error) w (e : T.Expr.t) =
       ()
   (* Each interpolated value is copied into the literal (types.md §2.8). *)
   | T.Expr.Text_lit pieces ->
-      List.iter (value env w (Intrinsics.prim "String")) (Traverse.interpolations pieces)
+      List.iter (value env w (Intrinsics.prim Intrinsic.String)) (Traverse.interpolations pieces)
   | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, t, entry) -> value env w t entry) (Entries.typed e)
   | T.Expr.Case { case; payload } ->
       value env w (Option.value ~default:Ty.Error (References.member_type env e.T.Expr.ty case)) payload

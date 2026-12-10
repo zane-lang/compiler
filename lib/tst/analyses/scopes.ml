@@ -49,13 +49,12 @@ module Rests = Set.Make (struct
   let compare = compare
 end)
 
-(* An intrinsic has no body to summarise, so its summary is written here:
-   `push` keeps its value argument in `this`. *)
+(* An intrinsic has no body to summarise, so its row gives its summary
+   (Intrinsic.rests): `push` keeps its value argument in `this`. *)
 let summary_of summaries (r : T.Verb_ref.t) =
   match r.T.Verb_ref.owner with
   | S.Declared id -> Fixpoint.read summaries id
-  | S.Intrinsic "@primitives$push" -> Rests.singleton (1, 0)
-  | S.Intrinsic _ -> Rests.empty
+  | S.Intrinsic row -> Rests.of_list row.Intrinsic.rests
 
 (* A scope, and the symbol it was found through, for the message. *)
 module Names = Set.Make (struct

@@ -11,6 +11,7 @@ module States = States
 module Traverse = Traverse
 module Bodies = Bodies
 module Entries = Entries
+module Intrinsic = Intrinsic
 module Intrinsics = Intrinsics
 module Intrinsic_docs = Intrinsic_docs
 module Semantics = Semantics

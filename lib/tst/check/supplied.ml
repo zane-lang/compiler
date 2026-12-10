@@ -43,11 +43,11 @@ let conversion_lambda env span ~name ~src ~dst ~missing =
    whose return converts its value by the single implicit constructor from
    `R`. *)
 let worker_test env span result =
-  conversion_lambda env span ~name:"result" ~src:result ~dst:(Intrinsics.prim "Bool") ~missing:(fun () ->
+  conversion_lambda env span ~name:"result" ~src:result ~dst:(Intrinsics.prim Intrinsic.Bool) ~missing:(fun () ->
       Printf.sprintf
         "a worker's step returns %s, and it must convert to %s, as a condition does, with no \
          implicit constructor between them (control-flow.md §4.1)"
-        (quote (Ty.to_string result)) (quote (Ty.to_string (Intrinsics.prim "Bool"))))
+        (quote (Ty.to_string result)) (quote (Ty.to_string (Intrinsics.prim Intrinsic.Bool))))
 
 (* A pool's `start` without the parameters the checker supplies, which is
    what a call resolves against. *)
@@ -63,7 +63,7 @@ let pool_view (s : S.t) =
 let pool_publish env span e p =
   let local = fresh_local env "event" e span in
   let read = mk (T.Expr.Var (T.Name_ref.Local local)) e span in
-  let unit = Intrinsics.prim "Unit" in
+  let unit = Intrinsics.prim Intrinsic.Unit in
   let f = Intrinsics.publish_function in
   let callee = verb_ref f (List.map (fun (q : Ty.param) -> (q.Ty.id, Ty.Type e)) f.S.generics) in
   let call = mk (T.Expr.Call { callee; args = [ T.Arg.Value read ]; handler = None }) unit span in
@@ -114,7 +114,7 @@ let pool_method env span (o : outcome) =
           in
           { o with sig_ = full; converted = o.converted @ (Some (T.Arg.Value test) :: publish) }
       | _ -> { o with sig_ = full })
-  | None, S.Intrinsic "@primitives$elements" ->
+  | None, S.Intrinsic { Intrinsic.lowering = Intrinsic.Pool Intrinsic.Elements; _ } ->
       (match Ty.subst o.subst (List.hd o.sig_.S.params).S.ty with
       | Ty.Intrinsic { args = Ty.Type t :: _; _ } when Type_decls.is_reference env t ->
           error env span
@@ -130,7 +130,7 @@ let pool_method env span (o : outcome) =
    position; }`, its return converting by the one implicit constructor to
    `I`, the type `make` takes its position as (generics.md §8.4). *)
 let fill_index env span index =
-  let src = Intrinsics.prim "I64" in
+  let src = Intrinsics.prim Intrinsic.I64 in
   conversion_lambda env span ~name:"position" ~src ~dst:index ~missing:(fun () ->
       Printf.sprintf
         "`fill`'s `make` takes its position as %s, and a position is %s, with no \

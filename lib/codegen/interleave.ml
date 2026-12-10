@@ -261,11 +261,13 @@ let rec root names (e : Expr.t) =
   | Expr.Offset { base; _ } -> root names base
   | _ -> refuse __LOC__
 
+(* Whether the copies may call [fn], on the path that retires an element
+   when [retire] ([Cgt.Runtime.facts]'s [interleave]). *)
 let fn_ok ~retire (fn : Cgt.Runtime.fn) =
-  match fn with
-  | Cgt.Runtime.List_at | Cgt.Runtime.Array_at -> true
-  | Cgt.Runtime.List_push | Cgt.Runtime.List_reserve | Cgt.Runtime.List_room | Cgt.Runtime.Out_of_range -> retire
-  | _ -> false
+  match (Cgt.Runtime.facts fn).Cgt.Runtime.interleave with
+  | Cgt.Runtime.Anywhere -> true
+  | Cgt.Runtime.Retiring -> retire
+  | Cgt.Runtime.Never -> false
 
 let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
   let w = ways () in

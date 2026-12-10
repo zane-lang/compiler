@@ -22,7 +22,7 @@ let budget = 48
 
 (* The runtime functions the kept part of a copy may call outside a returned
    value: reads, which change nothing. *)
-let reads = function Cgt.Runtime.Link | Cgt.Runtime.Pool_root -> true | _ -> false
+let reads fn = (Cgt.Runtime.facts fn).Cgt.Runtime.peel_read
 
 exception Unfit
 

@@ -312,7 +312,7 @@ let pointer_binding st v (p : T.Local.t) id = if viewed st v p then Node id else
 let value_verb key (fv : Tty.verb) params body =
   let signature =
     {
-      S.owner = S.Intrinsic "<lambda>";
+      S.owner = S.Intrinsic (Tst.Intrinsic.stand_in "<lambda>");
       name = "lambda";
       home = S.Namespace "lambda";
       kind = S.Function;

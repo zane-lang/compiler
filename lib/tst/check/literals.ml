@@ -37,7 +37,7 @@ let within_literal (span : Source.Span.t) written =
     { Source.Span.start_; end_ }
 
 let interpolated env (v : T.Expr.t) =
-  let dst = Intrinsics.prim "String" in
+  let dst = Intrinsics.prim Intrinsic.String in
   if Ty.unknown v.T.Expr.ty || Ty.assignable ~dst ~src:v.T.Expr.ty then v
   else
     match implicit_constructors env ~src:v.T.Expr.ty ~dst with

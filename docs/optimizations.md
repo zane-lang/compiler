@@ -1142,7 +1142,8 @@ frames.
 ### Runtime functions described to LLVM
 
 - **Builds:** every build
-- **Where:** `lib/codegen/runtime_facts.ml`
+- **Where:** `lib/cgt/runtime.ml` (each function's `attributes`),
+  `lib/codegen/runtime_facts.ml`
 - **Design:** [`design/lowering.md`](design/lowering.md) §9, "What LLVM is
   told"
 - **Effect:** `tests/perf/returns` −1.4% estimated cycles optimized and

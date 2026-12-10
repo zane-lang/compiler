@@ -563,6 +563,18 @@ value of it -- is the one part the compiler emits instead, for each type
 built by `clang`, which already links every program, and is tested in C on
 its own.
 
+`Cgt.Runtime` names each runtime function by a variant, and
+`Cgt.Runtime.facts` gives each function's row in one exhaustive match. The
+row holds the function's C name and signature, which a unit test checks
+against `runtime/zane.h`, and the facts the later passes read: whether the
+function may grow a list, its fold class, the capability-backed state it
+writes and its LLVM attributes ("What LLVM is told"). Each pass reads the field it
+needs. The match requires a row for each variant, so a function added to the
+runtime does not compile until it has a row. The row starts from defaults that
+`Cgt.Runtime.fn` sets: no list growth, fold class `Computed`, memoizable, no
+writes and no attributes. A row overrides only the facts that differ, so the
+author of a new function checks each default against the C body.
+
 C because it adds no toolchain beside the LLVM the compiler already uses, and
 because an arena is exactly the kind of code C states without ceremony.
 
@@ -1854,9 +1866,10 @@ test passing.
     address up to find its region but keep no pointer to it
     (`captures(address)`), so a handle in a slot of the caller's own does
     not escape to them: a fresh list is still empty at its first push after
-    another call, and that push needs no check for room. One table holds
-    them (`lib/codegen/runtime_facts.ml`), and the C notes the push's beside
-    it. A body linked in from the runtime's bitcode replaces its declaration,
+    another call, and that push needs no check for room. Each function's
+    row of `Cgt.Runtime.facts` holds its attributes in its `attributes`
+    field, `lib/codegen/runtime_facts.ml` puts them on the declarations, and
+    the C notes the push's beside it. A body linked in from the runtime's bitcode replaces its declaration,
     attributes included, so they are added again once the bodies are linked
     (`Runtime_bodies`). Further attributes the C would justify were
     measured and left out, gaining nothing

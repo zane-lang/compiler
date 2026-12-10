@@ -6,8 +6,9 @@
    [Intrinsics] builds the signatures of the intrinsics. *)
 
 (* The declaration a call resolved to. An intrinsic has no declaration, so
-   it is identified by its spelling, `@controlflow$branch`. *)
-type owner = Declared of int | Intrinsic of string
+   it is identified by its row (Intrinsic.t): its spelling, such as
+   `@controlflow$branch`, and its behaviour, which the passes read. *)
+type owner = Declared of int | Intrinsic of Intrinsic.t
 
 (* Where a verb was declared, which the home-package rules compare against:
    a package, or the intrinsic namespace that supplies the verb. *)

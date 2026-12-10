@@ -6,6 +6,7 @@
 module T = Tst.Nodes
 module S = Tst.Signature
 module Tty = Tst.Ty
+module Ti = Tst.Intrinsic
 open Nodes
 open State
 open Type_layout
@@ -30,14 +31,14 @@ let new_list w st ctx span name (t : Tty.t) =
   let list = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t; span } in
   let push item =
     let callee =
-      Tst.Call.intrinsic_ref "@primitives$push" ~name:"push" ~where:(fun s ->
-          match Tst.Call.takes s with Some (Tst.Ty.Intrinsic { name = "List"; _ }) -> true | _ -> false)
+      Tst.Call.intrinsic_ref (Tst.Intrinsic.Runtime_call Tst.Intrinsic.Push) ~name:"push" ~where:(fun s ->
+          match Tst.Call.takes s with Some t -> Tst.Ty.is_prim Tst.Intrinsic.List t | None -> false)
     in
     Stat.Eval
       (w.expr st ctx
          {
            T.Expr.node = T.Expr.Call { callee; args = [ T.Arg.Value list; T.Arg.Value item ]; handler = None };
-           ty = Tst.Intrinsics.prim "Unit";
+           ty = Tst.Intrinsics.prim Tst.Intrinsic.Unit;
            span;
          })
   in
@@ -223,7 +224,7 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
    §2.8): its fragments and values joined in written order, into a new
    string that owns its bytes. *)
 let text w st ctx span (lit : T.Expr.t) : Expr.t =
-  let prim = Tst.Intrinsics.prim "String" in
+  let prim = Tst.Intrinsics.prim Tst.Intrinsic.String in
   let handle node = { Expr.node; ty = Nodes.Ty.Handle } in
   match lit.T.Expr.node with
   | T.Expr.Text_lit pieces -> (
@@ -256,31 +257,46 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
    empty, and the other primitives embed their literal. An array's literal
    is its elements, each a value moved into its place, in the order
    written. *)
-let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
-  let prefix = "@primitives$" in
-  let n = String.length prefix in
-  let name =
-    if String.length spelling > n && String.sub spelling 0 n = prefix then
-      String.sub spelling n (String.length spelling - n)
-    else spelling
+let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
+  let r =
+    match s.S.owner with
+    | S.Intrinsic r -> r
+    | S.Declared _ -> Diagnostic.bug ~span "lowering: a declared verb built as a primitive"
   in
-  match (name, args) with
-  | ("WorkerPool" | "EventSource.every"), _ -> (
-      match Lower_workers.construct w st ctx span name args t with
+  let spelling = r.Ti.spelling in
+  (* `ListRef.refs`, `ArrayRef.roaming` and the other named constructors of
+     a literal. *)
+  let named = match s.S.kind with S.Constructor { member = Some _; _ } -> true | _ -> false in
+  let c =
+    match r.Ti.lowering with
+    | Ti.Construct c -> c
+    | Ti.Operation _ | Ti.Math _ | Ti.Control _ | Ti.Runtime_call _ | Ti.Pool _ | Ti.Subscript | Ti.Negate_literal
+    | Ti.Stand_in ->
+        Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` built as a primitive" spelling)
+  in
+  let literal_type (v : T.Expr.t) =
+    match v.T.Expr.ty with Tty.Concept (Tty.Array_lit _ | Tty.Mixed_lit _) -> true | _ -> false
+  in
+  match (c, args) with
+  | Ti.New_pool, _ -> (
+      match Lower_workers.construct w st ctx span `New_pool args t with
       | Some e -> e
       | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
-  | "Unit", [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
-  | ("List" | "ListRef"), [ T.Arg.Value v ]
-    when match v.T.Expr.ty with Tty.Concept (Tty.Array_lit _ | Tty.Mixed_lit _) -> true | _ -> false ->
-      listed w st ctx span spelling v t
-  | ("ListRef.refs" | "ListRef.roaming"), [ T.Arg.Value v ] -> listed w st ctx span spelling v t
-  (* A new list is empty, and owns no block until its first `push`. *)
-  | ("List" | "ListRef"), [ _ ] ->
+  | Ti.Every, _ -> (
+      match Lower_workers.construct w st ctx span `Every args t with
+      | Some e -> e
+      | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
+  | Ti.Unit_value, [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
+  | Ti.List_literal, [ T.Arg.Value v ] when named || literal_type v -> listed w st ctx span spelling v t
+  (* A new list is empty, and owns no block until its first `push`. A
+     literal's list whose argument is no longer a literal's type, which
+     lowering never builds, is one too. *)
+  | (Ti.New_list | Ti.List_literal), [ _ ] ->
       { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = Nodes.Ty.list_handle () }
-  | ("Array.fill" | "ArrayRef.fill"), [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
-  | "List.keys", [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
-  | ("List.values" | "ListRef.values"), [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
-  | ("Array" | "ArrayRef" | "ArrayRef.refs" | "ArrayRef.roaming"), [ T.Arg.Value v ] -> (
+  | Ti.Fill, [ _; T.Arg.Value make; T.Arg.Value index ] -> fill w st ctx span make index t
+  | Ti.Keys, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Keys t
+  | Ti.Values, [ T.Arg.Value v ] -> entries w st ctx span v ~read:T.Part.Values t
+  | Ti.Array_literal, [ T.Arg.Value v ] -> (
       let lit = literal_of ctx v in
       match (lit.T.Expr.node, Types.array_of (Tty.strip_mode t)) with
       | T.Expr.Array_lit _, Some (e, n) when List.length (Tst.Entries.entries lit) = n ->
@@ -303,7 +319,7 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       | _ -> Diagnostic.bug ~span "lowering expected an array literal of the array's length here")
   (* A scalar formatted as text. The runtime returns a String handle that
      owns the bytes it formats. *)
-  | "String", [ T.Arg.Value v ] when Types.scalar v.T.Expr.ty ->
+  | Ti.Text_of_scalar, [ T.Arg.Value v ] when Types.scalar v.T.Expr.ty ->
       let value = w.expr st ctx v in
       let fn =
         match value.Expr.ty with
@@ -316,17 +332,21 @@ let primitive w st ctx span spelling args (t : Tty.t) : Expr.t =
       { Expr.node = Expr.Runtime { fn; args = [ value ] }; ty = Nodes.Ty.Handle }
   (* A scalar from another scalar (types.md §2.7): the plain constructors
      widen, and the named constructors wrap, truncate or round. *)
-  | _, [ T.Arg.Value v ] when Types.scalar v.T.Expr.ty ->
+  | (Ti.Scalar _ | Ti.Convert | Ti.Text_literal _), [ T.Arg.Value v ] when Types.scalar v.T.Expr.ty ->
       { Expr.node = Expr.Convert (w.expr st ctx v); ty = ty st span t }
-  | "String", [ T.Arg.Value v ] when interpolates (literal_of ctx v) -> text w st ctx span (literal_of ctx v)
-  | "String.escaped", [ T.Arg.Value v ] when interpolates (literal_of ctx v) -> (
+  | Ti.Text_literal { escaped = false }, [ T.Arg.Value v ] when interpolates (literal_of ctx v) ->
+      text w st ctx span (literal_of ctx v)
+  | Ti.Text_literal { escaped = true }, [ T.Arg.Value v ] when interpolates (literal_of ctx v) -> (
       let lit = literal_of ctx v in
       match lit.T.Expr.node with
       | T.Expr.Text_lit pieces ->
           text w st ctx span { lit with T.Expr.node = T.Expr.Text_lit (escape_pieces pieces) }
       | _ -> Diagnostic.bug ~span "lowering expected a string literal here")
-  | _, [ T.Arg.Value v ] -> literal ctx span name v
-  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+  | (Ti.Scalar _ | Ti.Text_literal _), [ T.Arg.Value v ] -> literal ctx span r c v
+  | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Keys | Ti.Values | Ti.Array_literal
+      | Ti.Text_of_scalar | Ti.Scalar _ | Ti.Convert | Ti.Text_literal _ ),
+      _ ) ->
+      Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
 
 (* A struct built member by member, in the order the members were written. A
    struct with a single member is that member, and an empty struct is no

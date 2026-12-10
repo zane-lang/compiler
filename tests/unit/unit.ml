@@ -13,9 +13,9 @@ open Support
 open Cgt_terms
 
 let span = Source.Span.of_loc (Lexing.dummy_pos, Lexing.dummy_pos)
-let prim name = Ty.Intrinsic { namespace = "primitives"; name; args = [] }
-let int = prim "I64"
-let float = prim "F64"
+let prim p = Ty.prim_ty p
+let int = prim Tst.Intrinsic.I64
+let float = prim Tst.Intrinsic.F64
 let named ?(args = []) name = Ty.Named ({ Ty.package = "app"; name }, args)
 let param name = Ty.fresh_param ~name ~kind:Ty.Type_kind
 
@@ -77,7 +77,7 @@ let ty () =
 
 let signature ?(kind = S.Function) ?(generics = []) name params ret =
   {
-    S.owner = S.Intrinsic name;
+    S.owner = S.Intrinsic (Tst.Intrinsic.stand_in name);
     name;
     home = S.Package "app";
     kind;
@@ -213,8 +213,8 @@ let overloads () =
 let string_constructors () =
   let params =
     List.filter_map
-      (fun ((namespace, name), (signature : S.t)) ->
-        if namespace = "primitives" && name = "String" then
+      (fun (_, (signature : S.t)) ->
+        if Ty.is_prim Tst.Intrinsic.String signature.S.ret then
           match signature.S.params with [ p ] -> Some p.S.ty | _ -> None
         else None)
       TIntrinsics.constructors
@@ -224,7 +224,7 @@ let string_constructors () =
       check
         ("String has a constructor from " ^ name)
         (List.exists (Ty.same scalar) params))
-    [ ("I32", prim "I32"); ("I64", prim "I64"); ("F32", prim "F32"); ("F64", prim "F64") ]
+    [ ("I32", prim Tst.Intrinsic.I32); ("I64", prim Tst.Intrinsic.I64); ("F32", prim Tst.Intrinsic.F32); ("F64", prim Tst.Intrinsic.F64) ]
 
 (* Every name a program writes in an intrinsic namespace, and every
    spelling a call to an intrinsic resolves to, has a description for the
@@ -234,7 +234,7 @@ let intrinsic_descriptions () =
     List.map (fun ns -> "@" ^ ns ^ "$") TIntrinsics.namespaces
     @ List.map TIntrinsics.spelling_of TIntrinsics.entries
     @ List.filter_map
-        (fun (s : S.t) -> match s.S.owner with S.Intrinsic spelling -> Some spelling | S.Declared _ -> None)
+        (fun (s : S.t) -> match s.S.owner with S.Intrinsic r -> Some r.Tst.Intrinsic.spelling | S.Declared _ -> None)
         TIntrinsics.every_verb
   in
   List.iter
@@ -274,12 +274,12 @@ let type_layout () =
   st.State.types <- types_table [ ("Box", [ t ], Tst.Types.Struct [ ("item", Ty.Param t); ("count", int) ], Some false) ];
   let box = named "Box" ~args:[ Ty.Type float ] in
   let array =
-    Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type int; Ty.Number (Ty.Known 3) ] }
+    Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type int; Ty.Number (Ty.Known 3) ]
   in
   let module N = Cgt.Nodes.Ty in
   check "Int is an i64" (Type_layout.ty st span int = N.I64);
   check "Float is an f64" (Type_layout.ty st span float = N.F64);
-  check "Unit is void" (Type_layout.ty st span (prim "Unit") = N.Void);
+  check "Unit is void" (Type_layout.ty st span (prim Tst.Intrinsic.Unit) = N.Void);
   check "an array is an LLVM array" (Type_layout.ty st span array = N.Array (N.I64, 3));
   check "array_of" (Tst.Types.array_of array = Some (int, 3));
   check "a struct's members are instantiated"
@@ -293,7 +293,7 @@ let type_layout () =
   (* An array of owning elements is one position, which names its
      element's layout, however long it is. *)
   let strings n =
-    Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type (prim "String"); Ty.Number (Ty.Known n) ] }
+    Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type (prim Tst.Intrinsic.String); Ty.Number (Ty.Known n) ]
   in
   let module L = Cgt.Nodes.Layout in
   check "an array of 100,000 strings is one position"
@@ -304,7 +304,7 @@ let type_layout () =
         | _ -> false)
     | _ -> false);
   check "an array of arrays of strings is one position"
-    (match Type_layout.positions st span (Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type (strings 10); Ty.Number (Ty.Known 1000) ] }) 0 [] with
+    (match Type_layout.positions st span (Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type (strings 10); Ty.Number (Ty.Known 1000) ]) 0 [] with
     | [ { L.kind = L.Array { count = 1000; stride = 240; elements }; _ } ] -> (
         match Hashtbl.find st.State.layouts elements with
         | [ { L.kind = L.Array { count = 10; stride = 24; _ }; _ } ] -> true
@@ -318,11 +318,11 @@ let type_layout () =
 let growing_types () =
   let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
   let t = param "T" in
-  let pair e = Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type e; Ty.Number (Ty.Known 2) ] } in
+  let pair e = Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type e; Ty.Number (Ty.Known 2) ] in
   st.State.types <-
     types_table
       [
-        ("Grow", [ t ], Tst.Types.Variant [ ("done", prim "Unit"); ("more", named "Grow" ~args:[ Ty.Type (pair (Ty.Param t)) ]) ], Some false);
+        ("Grow", [ t ], Tst.Types.Variant [ ("done", prim Tst.Intrinsic.Unit); ("more", named "Grow" ~args:[ Ty.Type (pair (Ty.Param t)) ]) ], Some false);
         ("Node", [ t ], Tst.Types.Struct [ ("next", Ty.Reference (named "Node" ~args:[ Ty.Type (pair (Ty.Param t)) ])) ], Some true);
       ];
   let grow = named "Grow" ~args:[ Ty.Type int ] in
@@ -451,10 +451,13 @@ let runtime_abi () =
   let module R = Cgt.Runtime in
   let declared = prototypes () in
   check "the header declares functions" (List.length declared > 20);
+  (* A function with no C body ([Prefetch], made in line) is not in the
+     header. *)
   List.iter
     (fun fn ->
       let name = R.name fn in
       match List.find_opt (fun (n, _, _) -> n = name) declared with
+      | _ when not (R.facts fn).R.c_body -> ()
       | None -> check (name ^ " is declared in zane.h") false
       | Some (_, ret, params) ->
           let ret', params' = R.signature fn in
@@ -497,9 +500,9 @@ let runtime_facts () =
   in
   List.iter
     (fun fn ->
-      let f = F.facts fn in
+      let f = (R.facts fn).R.attributes in
       check (R.name fn ^ "'s facts name no parameter it lacks")
-        (List.length f.F.params <= List.length (snd (R.signature fn)));
+        (List.length f.R.on_params <= List.length (snd (R.signature fn)));
       check (R.name fn ^ "'s facts parse") (try ignore (F.parsed ctx fn); true with _ -> false))
     R.all;
   let has fn part = check (R.name fn ^ " says " ^ part) (contains (printed fn) part) in
@@ -551,7 +554,7 @@ let repeated_builds () =
       body = [ C.Stat.Return { C.Expr.node = C.Expr.Record []; ty = C.Ty.Struct [] } ];
       values = [] }
   in
-  let p = { C.Program.funcs = empty :: List.init 2000 f; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false } in
+  let p = { C.Program.funcs = empty :: List.init 2000 f; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none } in
   let built = ref 0 in
   for _ = 1 to 60 do
     match Driver.ir ~optimize:false p with Ok _ -> incr built | Error _ -> ()
@@ -567,7 +570,7 @@ let disposed_modules () =
     { C.Func.symbol = "f"; linkage = C.Linkage.Exported; params = []; places = []; ret = C.Ty.I64;
       body = [ C.Stat.Return { C.Expr.node = C.Expr.Int 1L; ty = C.Ty.I64 } ]; values = [] }
   in
-  let p = { C.Program.funcs = [ f ]; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false } in
+  let p = { C.Program.funcs = [ f ]; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none } in
   let dir = Filename.temp_dir "zane-unit" "" in
   let none () = Codegen.live_contexts () = 0 in
   check "a built object leaves no context"
@@ -756,6 +759,7 @@ let emit_env ?(pack = false) ?(triple = "x86_64-unknown-linux-gnu") () =
     handle_tag = fst tags;
     value_tag = snd tags;
     version = false;
+    list_facts = Cgt.List_pure.none;
   }
 
 let dispose (env : Codegen__Emit.env) =
@@ -1522,6 +1526,7 @@ let () =
   markings ();
   string_constructors ();
   intrinsic_descriptions ();
+  Intrinsic_tables.rows ();
   type_layout ();
   Member_order.run ();
   alignment ();
@@ -1530,6 +1535,7 @@ let () =
   fixpoint_chain ();
   runtime_abi ();
   runtime_facts ();
+  Intrinsic_tables.runtime ();
   probed_abi ();
   Evaluation.run ();
   twice ();

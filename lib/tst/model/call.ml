@@ -149,11 +149,11 @@ let expands (s : S.t) subst =
        s.S.params)
 
 (* A reference to an intrinsic for a call that lowering writes itself, such
-   as a `push` onto a list it builds, recording the overload of [spelling] for
-   which [where] holds (Intrinsics.signature). *)
-let intrinsic_ref ?name ~where spelling =
-  let s = Intrinsics.signature ~where spelling in
-  { T.Verb_ref.owner = S.Intrinsic spelling; name = Option.value ~default:s.S.name name; signature = s; instance = [] }
+   as a `push` onto a list it builds, recording the overload lowered as
+   [lowering] for which [where] holds (Intrinsics.signature). *)
+let intrinsic_ref ?name ~where lowering =
+  let s = Intrinsics.signature ~where lowering in
+  { T.Verb_ref.owner = s.S.owner; name = Option.value ~default:s.S.name name; signature = s; instance = [] }
 
 (* The first parameter's type of [s], with its arguments, for choosing an
    intrinsic overload by the type it takes. *)

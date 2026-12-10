@@ -227,17 +227,23 @@ type crossing =
   | Handle of Ty.type_id * Nodes.Handle.t
   | Function of Ty.verb
 
-let scalar_of = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "U8"; args = [] } -> Some U8
-  | Ty.Intrinsic { namespace = "primitives"; name = "I32"; args = [] } -> Some I32
-  | Ty.Intrinsic { namespace = "primitives"; name = "I64"; args = [] } -> Some I64
-  | Ty.Intrinsic { namespace = "primitives"; name = "F32"; args = [] } -> Some F32
-  | Ty.Intrinsic { namespace = "primitives"; name = "F64"; args = [] } -> Some F64
+let scalar_of t =
+  match Ty.prim t with
+  | Some (Intrinsic.U8, []) -> Some U8
+  | Some (Intrinsic.I32, []) -> Some I32
+  | Some (Intrinsic.I64, []) -> Some I64
+  | Some (Intrinsic.F32, []) -> Some F32
+  | Some (Intrinsic.F64, []) -> Some F64
   | _ -> None
 
-let scalar_name = function
-  | U8 -> "@primitives$U8"
-  | I32 -> "@primitives$I32" | I64 -> "@primitives$I64" | F32 -> "@primitives$F32" | F64 -> "@primitives$F64"
+let scalar_name s =
+  Intrinsic.prim_text
+    (match s with
+    | U8 -> Intrinsic.U8
+    | I32 -> Intrinsic.I32
+    | I64 -> Intrinsic.I64
+    | F32 -> Intrinsic.F32
+    | F64 -> Intrinsic.F64)
 
 (* A value type declared with `struct` whose fields are scalars, arrays of
    them, or such structs in turn: a C-compatible value type (§3.3), with its
@@ -272,22 +278,20 @@ and field_compatible env ~path ~budget ~checked t =
   || Option.is_some (array_of t)
   || Option.is_some (value_struct env ~path ~budget ~checked t)
 
-and array_of = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type e; Ty.Number (Ty.Known n) ] } ->
-      Option.map (fun s -> (s, n)) (scalar_of e)
+and array_of t =
+  match Ty.prim_args Intrinsic.Array t with
+  | Some [ Ty.Type e; Ty.Number (Ty.Known n) ] -> Option.map (fun s -> (s, n)) (scalar_of e)
   | _ -> None
 
-let list_of = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "List"; args = [ Ty.Type e ] } -> scalar_of e
-  | _ -> None
+let list_of t = match Ty.prim_args Intrinsic.List t with Some [ Ty.Type e ] -> scalar_of e | _ -> None
 
 let crossing env (t : Ty.t) =
-  match t with
-  | Ty.Intrinsic { namespace = "primitives"; name = "Bool"; args = [] } -> Some Bool
-  | Ty.Intrinsic { namespace = "primitives"; name = "Unit"; args = [] } -> Some Unit
-  | Ty.Intrinsic { namespace = "primitives"; name = "String"; args = [] } -> Some Bytes
-  | Ty.Verb v -> Some (Function v)
-  | t -> (
+  match (t, Ty.prim t) with
+  | _, Some (Intrinsic.Bool, []) -> Some Bool
+  | _, Some (Intrinsic.Unit, []) -> Some Unit
+  | _, Some (Intrinsic.String, []) -> Some Bytes
+  | Ty.Verb v, _ -> Some (Function v)
+  | t, _ -> (
       match (scalar_of t, array_of t, list_of t, value_struct env t, handle_of env t) with
       | Some s, _, _, _, _ -> Some (Scalar s)
       | _, Some (s, n), _, _, _ -> Some (Array (s, n))
@@ -610,7 +614,7 @@ let check_form env (v : verb) =
   | _ -> ());
   match s.S.abort with
   | None -> ()
-  | Some (Ty.Intrinsic { namespace = "primitives"; name = "Unit"; args = [] }) when handle_result -> ()
+  | Some t when handle_result && Ty.prim t = Some (Intrinsic.Unit, []) -> ()
   | Some _ when handle_result ->
       error env (ret_span v) "a foreign verb that returns a handle aborts with `@primitives$Unit`, when the C function returns a null pointer (ffi.md §3.5)"
   | Some _ ->

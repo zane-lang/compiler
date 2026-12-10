@@ -57,6 +57,7 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
       handle_tag = fst (tags ctx);
       value_tag = snd (tags ctx);
       version;
+      list_facts = p.Program.list_facts;
     }
   in
   env.walks <-

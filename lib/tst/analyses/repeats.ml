@@ -8,23 +8,17 @@ module T = Nodes
 module S = Signature
 
 (* Whether the argument at parameter [i] of a call to [r] is run more than
-   once: it is when it is `@controlflow$repeat`'s body, or a block parameter
-   that [declared] reports the verb runs more than once. [i] is the
-   parameter's index in the signature (Call.pass.index). *)
+   once: it is when the intrinsic's row lists the parameter (Intrinsic.often),
+   such as `@controlflow$repeat`'s body, or when it is a block parameter that
+   [declared] reports the verb runs more than once. [i] is the parameter's
+   index in the signature (Call.pass.index). A worker's step and a worker
+   pool's step run again and again too; each is a function value and never a
+   block (control-flow.md §4.1, concurrency.md §6.2), but the row lists it,
+   since a block there would run more than once. *)
 let runs_often_by declared (r : T.Verb_ref.t) i =
   match r.T.Verb_ref.owner with
-  | S.Intrinsic "@controlflow$repeat" -> i = 1
-  (* A worker's step runs again and again, but it is a function value and
-     never a block (control-flow.md §4.1); if it were a block, it would run
-     more than once. *)
-  | S.Intrinsic "@controlflow$work" -> i = 1
-  | S.Intrinsic "@controlflow$register" -> i = 2
-  (* So is a worker pool's (concurrency.md §6.2): it follows the pool and
-     the element, and the sources when there are any. *)
-  | S.Intrinsic ("@primitives$start" | "@primitives$startAlone") -> i = 2
-  | S.Intrinsic ("@primitives$startOn" | "@primitives$startAloneOn") -> i = 3
+  | S.Intrinsic row -> List.mem i row.Intrinsic.often
   | S.Declared id -> declared id i
-  | S.Intrinsic _ -> false
 
 let runs_often multi = runs_often_by (fun id i -> Hashtbl.mem multi (id, i))
 

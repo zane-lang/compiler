@@ -180,8 +180,8 @@ let is_reference t (ty : Ty.t) =
         | Some { reference = Some r; _ } -> r
         | Some { reference = None; _ } -> (
             match distinct_step t chain ty with Some (chain, u) -> go chain u | None -> false))
-    | Ty.Intrinsic { namespace; name; _ } -> (
-        match Intrinsics.find_type namespace name with Some i -> i.Intrinsics.reference | None -> false)
+    | Ty.Intrinsic _ -> (
+        match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.reference | None -> false)
     | Ty.Reference _ -> true
     | Ty.Roaming ty -> go chain ty
     | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
@@ -212,8 +212,8 @@ let is_capability t (ty : Ty.t) =
   match Ty.strip_mode ty with
   | Ty.Named (tid, _) -> (
       match t.find tid with Some { definition = Some (Handle h); _ } -> h.Handle.free = None | _ -> false)
-  | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
-  | Ty.Intrinsic { namespace = "filesystem"; name = "Filesystem"; _ } -> true
+  | Ty.Intrinsic _ as ty -> (
+      match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.capability | None -> false)
   | _ -> false
 
 (* ---------------------------------------------------------------------- *)
@@ -221,62 +221,51 @@ let is_capability t (ty : Ty.t) =
 (* ---------------------------------------------------------------------- *)
 
 (* `@primitives$String`, a value type whose value is a handle. *)
-let is_text = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "String"; args = [] } -> true
-  | _ -> false
+let is_text ty = match Ty.prim ty with Some (Intrinsic.String, []) -> true | _ -> false
 
 (* `@primitives$U8`, `I32`, `I64`, `F32` or `F64`, under any mode. *)
 let scalar ty =
-  match Ty.strip_mode ty with
-  | Ty.Intrinsic { namespace = "primitives"; name; args = [] } -> List.mem name ("U8" :: Intrinsics.scalars)
+  match Ty.prim (Ty.strip_mode ty) with
+  | Some (p, []) -> List.mem p (Intrinsic.U8 :: Intrinsics.scalars)
   | _ -> false
 
 (* The element type of `@primitives$List<T>` or `@primitives$ListRef<T>`, a
    value and a reference type that are each a handle, and of a byte set,
    which is laid out as a list of bytes that the runtime fills (types.md
    §2.12). *)
-let element = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "List" | "ListRef"; args = [ Ty.Type e ] } -> Some e
-  | Ty.Intrinsic { namespace = "primitives"; name = "ByteSet"; args = [] } -> Some (Intrinsics.prim "U8")
+let element ty =
+  match Ty.prim ty with
+  | Some ((Intrinsic.List | Intrinsic.List_ref), [ Ty.Type e ]) -> Some e
+  | Some (Intrinsic.Byte_set, []) -> Some (Intrinsics.prim Intrinsic.U8)
   | _ -> None
 
 let is_list ty = Option.is_some (element ty)
 
-let is_list_ref = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "ListRef"; _ } -> true
-  | _ -> false
+let is_list_ref ty = Ty.is_prim Intrinsic.List_ref ty
 
 (* `@primitives$Array<T, n>`, a value type, and `@primitives$ArrayRef<T, n>`,
    a reference type with the same layout (generics.md §8.4): the element
    type and length. *)
-let array_of = function
-  | Ty.Intrinsic
-      { namespace = "primitives"; name = "Array" | "ArrayRef"; args = [ Ty.Type e; Ty.Number (Ty.Known n) ] } ->
-      Some (e, n)
+let array_of ty =
+  match Ty.prim ty with
+  | Some ((Intrinsic.Array | Intrinsic.Array_ref), [ Ty.Type e; Ty.Number (Ty.Known n) ]) -> Some (e, n)
   | _ -> None
 
-let is_array_ref = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "ArrayRef"; _ } -> true
-  | _ -> false
+let is_array_ref ty = Ty.is_prim Intrinsic.Array_ref ty
 
 (* `@primitives$WorkerPool<T, S, E>` (concurrency.md §6.1), and its element,
    state and event types. *)
-let is_pool = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "WorkerPool"; _ } -> true
-  | _ -> false
+let is_pool ty = Ty.is_prim Intrinsic.Worker_pool ty
 
-let pool_args = function
-  | Ty.Intrinsic { namespace = "primitives"; name = "WorkerPool"; args = [ Ty.Type t; Ty.Type s; Ty.Type e ] } ->
-      Some (t, s, e)
-  | _ -> None
+let pool_args ty =
+  match Ty.prim_args Intrinsic.Worker_pool ty with Some [ Ty.Type t; Ty.Type s; Ty.Type e ] -> Some (t, s, e) | _ -> None
 
 (* `@runtime$Console`, `@runtime$Runtime` and `@filesystem$Filesystem`,
    the types of the program's console, runtime and filesystem (effects.md
-   §6.6, §6.7), whose only instances are `@program$`'s. *)
-let is_runtime = function
-  | Ty.Intrinsic { namespace = "runtime"; name = "Console" | "Runtime"; _ } -> true
-  | Ty.Intrinsic { namespace = "filesystem"; name = "Filesystem"; _ } -> true
-  | _ -> false
+   §6.6, §6.7), whose only instances are `@program$`'s: the intrinsic types
+   the table marks as capabilities. *)
+let is_runtime ty =
+  match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.capability | None -> false
 
 (* ---------------------------------------------------------------------- *)
 (* Members                                                                *)
@@ -344,14 +333,15 @@ let members t (ty : Ty.t) =
           | Distinct u -> [ { held = Wrapped; ty = sub u; written = u } ]
           | Enum _ | Handle _ -> [])
       | _ -> List.map (plain Type_argument) (Ty.children ty))
-  | Ty.Intrinsic { namespace = "primitives"; name = "List"; args = [ Ty.Type e ] } -> [ plain (Element List) e ]
-  | Ty.Intrinsic { namespace = "primitives"; name = "ListRef"; args = [ Ty.Type e ] } -> [ plain (Element List_ref) e ]
-  | Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type e; _ ] } -> [ plain (Element Array) e ]
-  | Ty.Intrinsic { namespace = "primitives"; name = "ArrayRef"; args = [ Ty.Type e; _ ] } ->
-      [ plain (Element Array_ref) e ]
-  | Ty.Intrinsic { namespace = "primitives"; name = "WorkerPool"; args = [ Ty.Type el; Ty.Type st; Ty.Type ev ] } ->
-      [ plain Pool_element el; plain Pool_state st; plain Pool_events ev ]
-  | Ty.Intrinsic _ -> List.map (plain Argument) (Ty.children ty)
+  | Ty.Intrinsic _ -> (
+      match Ty.prim ty with
+      | Some (Intrinsic.List, [ Ty.Type e ]) -> [ plain (Element List) e ]
+      | Some (Intrinsic.List_ref, [ Ty.Type e ]) -> [ plain (Element List_ref) e ]
+      | Some (Intrinsic.Array, [ Ty.Type e; _ ]) -> [ plain (Element Array) e ]
+      | Some (Intrinsic.Array_ref, [ Ty.Type e; _ ]) -> [ plain (Element Array_ref) e ]
+      | Some (Intrinsic.Worker_pool, [ Ty.Type el; Ty.Type st; Ty.Type ev ]) ->
+          [ plain Pool_element el; plain Pool_state st; plain Pool_events ev ]
+      | _ -> List.map (plain Argument) (Ty.children ty))
   | Ty.Reference x -> [ plain Referent x ]
   | Ty.Roaming x -> [ plain Owned x ]
   | Ty.Concept (Ty.Block _) -> List.map (plain Block_value) (Ty.children ty)

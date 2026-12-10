@@ -101,7 +101,7 @@ let unrolled ~listed body =
   let calls (e : Expr.t) =
     match e.Expr.node with
     | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Box _ | Expr.Snapshot _ | Expr.Escape _ -> true
-    | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at | Cgt.Runtime.Out_of_range; _ } -> false
+    | Expr.Runtime { fn; _ } when (Cgt.Runtime.facts fn).Cgt.Runtime.inert -> false
     | Expr.Runtime _ -> true
     | Expr.Math { fn; _ } -> library_math fn
     | Expr.Take { layout; _ } | Expr.Copy { layout; _ } -> listed layout

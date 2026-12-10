@@ -317,7 +317,7 @@ type walk = {
   view : state -> ctx -> Source.Span.t -> T.Expr.t -> Expr.t;
   is_place : T.Expr.t -> bool;
   block : ?enter:(scope -> Stat.t list) -> state -> ctx -> T.Block.t -> Stat.t list;
-  primitive : state -> ctx -> Source.Span.t -> string -> T.Arg.t list -> Tty.t -> Expr.t;
+  primitive : state -> ctx -> Source.Span.t -> Tst.Signature.t -> T.Arg.t list -> Tty.t -> Expr.t;
 }
 
 (* A state that has reached nothing yet. *)

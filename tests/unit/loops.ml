@@ -25,17 +25,17 @@ let looped_pushes () =
   let expand body = C.Stat.Eval (e (C.Expr.Expand { label = 20; body; result = None }) C.Ty.Void) in
   let on = Sys.getenv_opt "ZANE_LOOP_PUSHES" <> Some "0" in
   check "a loop's lone push has its room made ahead, unless switched off"
-    (Codegen__Loop_shapes.looped_pushes [ expand [ push ] ] = if on then [ (1, 8L) ] else []);
+    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push ] ] = if on then [ (1, 8L) ] else []);
   check "not when the pushed value's call may grow a list"
-    (Codegen__Loop_shapes.looped_pushes [ expand [ grow; push ] ] = []);
+    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ grow; push ] ] = []);
   (* A written-out push ends by leaving its own expansion (Loop_pushes),
      which leaves nothing around the loop. *)
   check "a push that leaves its own expansion has its room made ahead, unless switched off"
-    (Codegen__Loop_shapes.looped_pushes [ expand [ push; C.Stat.Leave 20 ] ] = if on then [ (1, 8L) ] else []);
+    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push; C.Stat.Leave 20 ] ] = if on then [ (1, 8L) ] else []);
   check "not when the loop leaves an expansion around it"
-    (Codegen__Loop_shapes.looped_pushes [ expand [ push; C.Stat.Leave 20 ]; C.Stat.Leave 30 ] = []);
+    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push; C.Stat.Leave 20 ]; C.Stat.Leave 30 ] = []);
   check "not when the loop may return"
-    (Codegen__Loop_shapes.looped_pushes [ expand [ push ]; C.Stat.Return (e C.Expr.Unit C.Ty.Void) ] = [])
+    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push ]; C.Stat.Return (e C.Expr.Unit C.Ty.Void) ] = [])
 
 (* A function cannot change a list's count when nothing it runs can
    (Loop_pushes.pure). An imported function's body is another object's, so
@@ -49,31 +49,29 @@ let list_pure () =
   in
   let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = [] }) C.Ty.Void) in
   let program funcs =
-    { C.Program.funcs; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false }
+    { C.Program.funcs; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none }
   in
-  Optimize__Loop_pushes.pure
-    (program
-       [
-         func "app$quiet" C.Linkage.Local [];
-         func "dep$grow" C.Linkage.Imported [];
-         func "app$caller" C.Linkage.Local [ call "dep$grow" ];
-         func "app$calm" C.Linkage.Local [ call "app$quiet" ];
-       ]);
-  let pure fn = Hashtbl.mem Cgt.List_pure.functions fn in
+  let facts =
+    Optimize__Loop_pushes.pure
+      (program
+         [
+           func "app$quiet" C.Linkage.Local [];
+           func "dep$grow" C.Linkage.Imported [];
+           func "app$caller" C.Linkage.Local [ call "dep$grow" ];
+           func "app$calm" C.Linkage.Local [ call "app$quiet" ];
+         ])
+  in
+  let pure fn = Cgt.List_pure.pure facts fn in
   check "a function that changes no list is list-pure" (pure "app$quiet" && pure "app$calm");
   check "an imported function is not list-pure" (not (pure "dep$grow"));
   check "nor is one that calls it" (not (pure "app$caller"));
   (* C cannot call back into a whole program that gives it no function
      value and holds every function's body (Cgt.List_pure.c_stays). *)
-  check "C may call back into a program that imports a function" (not !Cgt.List_pure.c_stays);
+  check "C may call back into a program that imports a function" (not facts.Cgt.List_pure.c_stays);
   let whole = func "app$quiet" C.Linkage.Local [] in
-  Optimize__Loop_pushes.pure { (program [ whole ]) with C.Program.entry = Some "app$main" };
-  check "but not into a whole program that gives it no function value" !Cgt.List_pure.c_stays;
-  Optimize__Loop_pushes.pure (program [ whole ]);
-  check "a library may be called back" (not !Cgt.List_pure.c_stays);
-  Cgt.List_pure.c_stays := false;
-  Hashtbl.reset Cgt.List_pure.functions;
-  Hashtbl.reset Cgt.List_pure.handles
+  check "but not into a whole program that gives it no function value"
+    (Optimize__Loop_pushes.pure { (program [ whole ]) with C.Program.entry = Some "app$main" }).Cgt.List_pure.c_stays;
+  check "a library may be called back" (not (Optimize__Loop_pushes.pure (program [ whole ])).Cgt.List_pure.c_stays)
 
 (* A loop's lists are read once before it when nothing in it can change
    their handles (Loop_shapes.invariant_lists): it may push onto a list
@@ -93,7 +91,9 @@ let invariant_lists () =
   in
   let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = [] }) C.Ty.Void) in
   let foreign = C.Stat.Eval (e (C.Expr.Foreign_call { thunk = "c$put"; args = [] }) C.Ty.Void) in
-  let lists ?(own = fun x -> x = 5) body = fst (Codegen__Loop_shapes.invariant_lists ~own body) in
+  let facts = ref Cgt.List_pure.none in
+  let lists ?(own = fun x -> x = 5) body = fst (Codegen__Loop_shapes.invariant_lists ~list_facts:!facts ~own body) in
+  let may_grow s = Codegen__Loop_shapes.may_grow ~list_facts:!facts s in
   let on = Sys.getenv_opt "ZANE_HOIST_HANDLES" <> Some "0" in
   let hoisted = if on then [ xs ] else [] in
   check "a loop that only reads a list reads it once before" (lists [ read xs ] = hoisted);
@@ -101,13 +101,13 @@ let invariant_lists () =
   check "not one that pushes onto a list another address may reach" (lists ~own:(fun _ -> false) [ read xs; push queue ] = []);
   check "nor the list it pushes onto" (lists [ read xs; read queue; push queue ] = hoisted);
   check "not one that calls a function that may change a handle" (lists [ read xs; call "app$grow" ] = []);
-  Hashtbl.replace Cgt.List_pure.handles "app$calm" ();
+  facts := { !facts with Cgt.List_pure.handles = Cgt.Nodes.List_facts.Symbols.singleton "app$calm" };
   check "but one that calls a function that cannot" (lists [ read xs; call "app$calm" ] = hoisted);
   check "not one that calls into C that may call back" (lists [ read xs; foreign ] = []);
-  check "and C that may call back may grow a list" (Codegen__Loop_shapes.may_grow foreign);
-  Cgt.List_pure.c_stays := true;
+  check "and C that may call back may grow a list" (may_grow foreign);
+  facts := { !facts with Cgt.List_pure.c_stays = true };
   check "but one that calls into C that cannot" (lists [ read xs; foreign ] = hoisted);
-  check "and C that cannot grows no list" (not (Codegen__Loop_shapes.may_grow foreign));
+  check "and C that cannot grows no list" (not (may_grow foreign));
   let row index = at xs index 16L in
   let rows = e (C.Expr.Local 43) C.Ty.I64 in
   check "in a loop that pushes, an element at an index the loop does not change is read after its list"
@@ -131,9 +131,7 @@ let invariant_lists () =
     = if on then [ xs; row rows ] else []);
   let payload = e (C.Expr.Offset { base = row rows; within = C.Ty.Sum [ C.Ty.I64; C.Ty.Struct [ C.Ty.Ptr ] ]; path = [ 1 ] }) C.Ty.Ptr in
   check "not a list in a variant's payload in an element, which may be another case's bytes"
-    (lists [ read payload; push queue ] = if on then [ xs ] else []);
-  Cgt.List_pure.c_stays := false;
-  Hashtbl.reset Cgt.List_pure.handles
+    (lists [ read payload; push queue ] = if on then [ xs ] else [])
 
 (* A loop is a search that IRCE is kept out of ([searches]) when it can
    leave early, holds no loop, and reads an element at an index that moves

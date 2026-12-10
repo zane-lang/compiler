@@ -4,7 +4,8 @@
 ; directory:
 ;
 ; - model/     the tree and its building blocks: [Nodes], [Ty], [Signature],
-;              [Env] and [Intrinsics], [Intrinsic_docs], which describes
+;              [Env], [Intrinsic], the closed variants of the intrinsics
+;              and their rows, and [Intrinsics], [Intrinsic_docs], which describes
 ;              each intrinsic for the language server, [Traverse], which lists the
 ;              children of each node, [Call], the view of one resolved call
 ;              that the analyses and lowering read, [Bodies], the one

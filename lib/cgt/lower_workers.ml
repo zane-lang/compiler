@@ -9,6 +9,7 @@
 
 module T = Tst.Nodes
 module Tty = Tst.Ty
+module Ti = Tst.Intrinsic
 open Nodes
 open State
 open Type_layout
@@ -177,35 +178,26 @@ let new_pool w st ctx span ?state ?funnel (t : Tty.t) =
 
 (* `@primitives$WorkerPool` and `@primitives$EventSource.every`, by the
    name a constructor is spelled with after `@primitives$`. *)
-let construct w st ctx span name args (t : Tty.t) =
-  match (name, args) with
-  | "WorkerPool", [ _ ] -> Some (new_pool w st ctx span t)
-  | "WorkerPool", [ _; T.Arg.Value state; T.Arg.Value funnel ] -> Some (new_pool w st ctx span ~state ~funnel t)
-  (* A timer is its interval (§6.3). *)
-  | "EventSource.every", [ T.Arg.Value interval ] -> Some (w.borrow st ctx span interval)
-  | _ -> None
+(* A new pool, or a timer, which is its interval (§6.3). *)
+let construct w st ctx span (c : [ `New_pool | `Every ]) args (t : Tty.t) =
+  match (c, args) with
+  | `New_pool, [ _ ] -> Some (new_pool w st ctx span t)
+  | `New_pool, [ _; T.Arg.Value state; T.Arg.Value funnel ] -> Some (new_pool w st ctx span ~state ~funnel t)
+  | `Every, [ T.Arg.Value interval ] -> Some (w.borrow st ctx span interval)
+  | (`New_pool | `Every), _ -> None
 
-let starts = [ "@primitives$start"; "@primitives$startOn"; "@primitives$startAlone"; "@primitives$startAloneOn" ]
-
-(* The calls [call] lowers. *)
-let runs spelling =
-  List.mem spelling starts
-  || List.mem spelling [ "@primitives$state"; "@primitives$elements"; "@primitives$publish" ]
-
-let call w st ctx span spelling args (ret : Tty.t) : Expr.t =
+let call w st ctx span spelling (p : Ti.pool) args (ret : Tty.t) : Expr.t =
   let value = function
     | T.Arg.Value v -> v
     | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block passed to a worker pool"
   in
   let args = List.map value args in
   let void label body = { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void } in
-  match (spelling, args) with
+  match (p, args) with
   (* §6.2: the element, the pool's own once it is moved or copied in, the
      sources, and the step with what the checker supplied. The arguments run
      in the order written. *)
-  | _, pool :: element :: rest when List.mem spelling starts ->
-      let stateful = spelling = "@primitives$start" || spelling = "@primitives$startOn" in
-      let with_sources = spelling = "@primitives$startOn" || spelling = "@primitives$startAloneOn" in
+  | Ti.Start { stateful; sources = with_sources }, pool :: element :: rest ->
       let el, s, _ = parts span pool.T.Expr.ty in
       let sources, rest = if with_sources then (Some (List.hd rest), List.tl rest) else (None, rest) in
       let step, test, publish =
@@ -248,20 +240,20 @@ let call w st ctx span spelling args (ret : Tty.t) : Expr.t =
       void (fresh st) [ pooled; held; Stat.Eval { Expr.node = started; ty = Nodes.Ty.Void } ]
   (* §6.6: a snapshot of the state, read from the runtime's buffer at
      once. *)
-  | "@primitives$state", [ pool ] ->
+  | Ti.State, [ pool ] ->
       let _, s, _ = parts span pool.T.Expr.ty in
       let read = ptr (Expr.Runtime { fn = Runtime.Workers_state; args = [ w.lend st ctx span pool ] }) in
       (* A `Unit` state has nothing to read, but the call is kept, so the
          read still looks the pool up as every other read does. *)
       if ty st span s = Nodes.Ty.Void then void (fresh st) [ Stat.Eval read ] else read_at st span s read
   (* §6.6: a new list of a snapshot of each element. *)
-  | "@primitives$elements", [ pool ] ->
+  | Ti.Elements, [ pool ] ->
       let el, _, _ = parts span pool.T.Expr.ty in
       let args = [ w.lend st ctx span pool; int (stride st span el); layout_table (layout st span el) ] in
       { Expr.node = Expr.Runtime { fn = Runtime.Workers_elements; args }; ty = Nodes.Ty.list_handle () }
   (* §6.5: the event copied into the funnel's queue of the pool whose work
      is running. *)
-  | "@primitives$publish", [ event ] ->
+  | Ti.Publish, [ event ] ->
       let e = event.T.Expr.ty in
       let held, at = addressed st (w.borrow st ctx span event) in
       let published =
@@ -270,4 +262,5 @@ let call w st ctx span spelling args (ret : Tty.t) : Expr.t =
       in
       ignore ret;
       void (fresh st) [ held; Stat.Eval { Expr.node = published; ty = Nodes.Ty.Void } ]
-  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+  | (Ti.Start _ | Ti.State | Ti.Elements | Ti.Publish), _ ->
+      Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)

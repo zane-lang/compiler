@@ -112,15 +112,18 @@ let stored_elements env (s : S.t) subst (slots : actual option list) =
   let element = match s.generics with e :: _ -> List.assoc_opt e.Ty.id subst | [] -> None in
   let at = match slots with Some a :: _ -> Some a.aspan | _ -> None in
   let problem =
-    match (s.kind, element) with
-    | S.Constructor { member = None; _ }, Some (Ty.Type t)
-      when s.home = S.Namespace "primitives"
-           && (s.name = "@primitives$ArrayRef" || s.name = "@primitives$ListRef")
-           && List.exists (fun (p : S.param) -> p.S.name = "values") s.params
-           && (not (Ty.contains_error t))
-           && Type_decls.is_reference env t
-           && not (Ty.is_ref t) ->
-        let c = if s.name = "@primitives$ArrayRef" then "ArrayRef" else "ListRef" in
+    (* `ArrayRef` and `ListRef` of a literal: the reference containers'
+       plain constructors from their elements. *)
+    let reference_literal =
+      match (s.owner, Ty.prim s.ret) with
+      | ( S.Intrinsic { Intrinsic.lowering = Intrinsic.Construct (Intrinsic.Array_literal | Intrinsic.List_literal); _ },
+          Some (((Intrinsic.Array_ref | Intrinsic.List_ref) as p), _) ) ->
+          Some (snd (Intrinsic.prim_spelling p))
+      | _ -> None
+    in
+    match (s.kind, element, reference_literal) with
+    | S.Constructor { member = None; _ }, Some (Ty.Type t), Some c
+      when (not (Ty.contains_error t)) && Type_decls.is_reference env t && not (Ty.is_ref t) ->
         Some
           (Printf.sprintf
              "`%s` borrows each element, and a borrowed %s cannot be stored: `%s.roaming` takes \

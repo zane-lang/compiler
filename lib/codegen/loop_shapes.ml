@@ -44,12 +44,7 @@ let light id body =
   Sys.getenv_opt "ZANE_LIGHT_SCOPES" <> Some "0"
   &&
   let scalar = Cgt.List_pure.scalar in
-  let quiet = function
-    | Cgt.Runtime.List_push | List_room | List_reserve | List_at | Array_at | Out_of_range | Text_equal
-    | Parse_i64 | Parse_f64 | Parse_f64_at | List_remove { scalars = true } | List_swap_remove { scalars = true } ->
-        true
-    | _ -> false
-  in
+  let quiet fn = (Cgt.Runtime.facts fn).Cgt.Runtime.quiet in
   (* With frame references, an address a call is given may be stored as a
      32-bit offset from the image (Build.stored_ref), which a slot on the
      machine stack is out of reach of, whether the call is given it alone
@@ -88,8 +83,9 @@ let rec slot_of (e : Expr.t) =
    converted, spawned or returned, only read through, indexed, or pushed
    to, made room in or removed from. So no address but one made from the
    local's own reaches its slot, and changing it changes no other list
-   (Loop_shapes.invariant_lists). *)
-let own_lists params body =
+   (Loop_shapes.invariant_lists). [list_facts] holds the program's list facts
+   (Cgt.List_pure). *)
+let own_lists ~(list_facts : Cgt.List_pure.t) params body =
   let escaped = Hashtbl.create 8 and seen = Hashtbl.create 8 and lists = Hashtbl.create 8 in
   List.iter (fun (id, _) -> Hashtbl.replace escaped id ()) params;
   (* Only a slot a scope holds a list's handle in itself: a reference
@@ -124,7 +120,7 @@ let own_lists params body =
         if not safe then Hashtbl.replace escaped x ()
     | Expr.Offset { base; _ } -> expr ~safe base
     | Expr.Deref a -> expr ~safe:true a
-    | Expr.Call { fn; args = list :: rest } when Hashtbl.mem Cgt.List_pure.pushers fn ->
+    | Expr.Call { fn; args = list :: rest } when Cgt.List_pure.pusher list_facts fn ->
         expr ~safe:true list;
         List.iter (expr ~safe:false) rest
     | Expr.Runtime
@@ -197,7 +193,7 @@ let rec members_only (a : Expr.t) =
    such a list at an index the loop does not change, so it can be computed,
    and the list's items and count read, before the loop: its checks then compare with a count the loop
    does not change, which IRCE needs. *)
-let invariant_lists ?(own = fun _ -> false) body =
+let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body =
   if Sys.getenv_opt "ZANE_HOIST_HANDLES" = Some "0" then ([], Hashtbl.create 1)
   else
     let bound = Hashtbl.create 16 in
@@ -296,7 +292,7 @@ let invariant_lists ?(own = fun _ -> false) body =
     in
     let pushes_own (e : Expr.t) =
       match e.Expr.node with
-      | Expr.Call { fn; args = list :: _ } when Hashtbl.mem Cgt.List_pure.pushers fn -> (
+      | Expr.Call { fn; args = list :: _ } when Cgt.List_pure.pusher list_facts fn -> (
           match slot_of list with
           | Some x when own x ->
               Hashtbl.replace changed x ();
@@ -306,7 +302,7 @@ let invariant_lists ?(own = fun _ -> false) body =
     in
     let changes =
       Cgt.Traverse.exists_in body
-        ~expr:(fun e -> (not (pushes_own e)) && Cgt.List_pure.changes_expr ~allowed e)
+        ~expr:(fun e -> (not (pushes_own e)) && Cgt.List_pure.changes_expr ~allowed list_facts e)
         ~stat:Cgt.List_pure.changes_stat
     in
     (* Whether the body pushes or calls at all: where it does not, LLVM sees
@@ -316,7 +312,7 @@ let invariant_lists ?(own = fun _ -> false) body =
         ~expr:(fun e ->
           match e.Expr.node with
           | Expr.Call _ | Expr.Foreign_call _ -> true
-          | Expr.Runtime { fn = Cgt.Runtime.List_at | Array_at | Out_of_range; _ } -> false
+          | Expr.Runtime { fn; _ } when (Cgt.Runtime.facts fn).Cgt.Runtime.inert -> false
           | Expr.Runtime _ -> true
           | _ -> false)
         ~stat:(fun _ -> false)
@@ -647,19 +643,14 @@ let runs body =
    a reference to it, a spawned call, or the runtime pushing, making room in
    or removing from a list, which may be the same list reached through a
    reference. Room made for a loop's pushes would be taken by any of them. *)
-let may_grow s =
+let may_grow ~(list_facts : Cgt.List_pure.t) s =
   Cgt.Traverse.exists_in [ s ]
     ~expr:(fun e ->
       match e.Expr.node with
-      | Expr.Call { fn; _ } -> not (Hashtbl.mem Cgt.List_pure.functions fn)
+      | Expr.Call { fn; _ } -> not (Cgt.List_pure.pure list_facts fn)
       | Expr.Call_value _ -> true
-      | Expr.Foreign_call _ -> not !Cgt.List_pure.c_stays
-      | Expr.Runtime { fn; _ } -> (
-          match fn with
-          | Cgt.Runtime.List_push | List_room | List_reserve | List_append | List_copy | List_remove _ | List_swap_remove _
-          | Overwrite | Copy | Promote | Arrive ->
-              true
-          | _ -> false)
+      | Expr.Foreign_call _ -> not list_facts.Cgt.List_pure.c_stays
+      | Expr.Runtime { fn; _ } -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows
       | _ -> false)
     ~stat:(function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false)
 
@@ -677,7 +668,7 @@ let around id (s : Stat.t) =
         body
   | _ -> []
 
-let looped_pushes body =
+let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
   if Sys.getenv_opt "ZANE_LOOP_PUSHES" = Some "0" then []
   else
     let lists =
@@ -709,7 +700,7 @@ let looped_pushes body =
         (* A loop that may leave early may push far fewer times than it
            could run, so room is made only for one that runs to the end. *)
         | [ s ], rest
-          when not (List.exists (names id) rest || List.exists may_grow (rest @ around id s) || leaving body) ->
+          when not (List.exists (names id) rest || List.exists (may_grow ~list_facts) (rest @ around id s) || leaving body) ->
             Option.map (fun stride -> (id, stride)) (push_of id s)
         | _ -> None)
       lists

@@ -137,68 +137,72 @@ let func pushes (f : Func.t) =
 
 (* Whether [e] or [s] changes a list's count itself, or calls a function
    through a value or into C that may call back into Zane, through a lambda
-   it was given (Cgt.List_pure.c_stays). *)
-let grows_expr (e : Expr.t) =
+   it was given (Cgt.List_pure's [c_stays]). *)
+let grows_expr ~c_stays (e : Expr.t) =
   match e.Expr.node with
   | Expr.Call_value _ -> true
-  | Expr.Foreign_call _ -> not !Cgt.List_pure.c_stays
-  | Expr.Runtime { fn; _ } -> (
-      match fn with
-      | Cgt.Runtime.List_push | List_room | List_reserve | List_append | List_copy | List_remove _ | List_swap_remove _
-      | Overwrite | Copy | Promote | Arrive ->
-          true
-      | _ -> false)
+  | Expr.Foreign_call _ -> not c_stays
+  | Expr.Runtime { fn; _ } -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows
   | _ -> false
 
 let grows_stat = function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false
 
-(* The functions with a body for which [bad] finds nothing, calling only
-   functions [table] keeps: every one is taken to be such a function, then
-   each that is not is dropped, until none changes. An imported function's
-   body is another object's, so an imported function is never kept. *)
-let settle table (p : Program.t) bad =
-  Hashtbl.reset table;
-  List.iter
-    (fun (f : Func.t) -> if f.Func.linkage <> Linkage.Imported then Hashtbl.replace table f.Func.symbol ())
-    p.Program.funcs;
-  let rec go () =
-    let dropped = List.filter (fun (f : Func.t) -> Hashtbl.mem table f.Func.symbol && bad f) p.Program.funcs in
-    if dropped <> [] then begin
-      List.iter (fun (f : Func.t) -> Hashtbl.remove table f.Func.symbol) dropped;
-      go ()
-    end
-  in
-  go ()
+module Symbols = List_facts.Symbols
 
-(* Cgt.List_pure's facts about [p]: whether C stays out of Zane, which
-   functions cannot change a list's count, and which cannot change a
-   list's handle. *)
-let pure (p : Program.t) =
-  Cgt.List_pure.c_stays :=
+(* The functions with a body for which [bad kept] finds nothing, calling
+   only functions [kept] holds: every one is taken to be such a function,
+   then each that is not is dropped, until none changes. An imported
+   function's body is another object's, so an imported function is never
+   kept. *)
+let settle (p : Program.t) bad =
+  let start =
+    List.fold_left
+      (fun kept (f : Func.t) -> if f.Func.linkage <> Linkage.Imported then Symbols.add f.Func.symbol kept else kept)
+      Symbols.empty p.Program.funcs
+  in
+  let rec go kept =
+    let dropped = List.filter (fun (f : Func.t) -> Symbols.mem f.Func.symbol kept && bad kept f) p.Program.funcs in
+    if dropped = [] then kept else go (List.fold_left (fun kept (f : Func.t) -> Symbols.remove f.Func.symbol kept) kept dropped)
+  in
+  go start
+
+(* Cgt.List_pure's facts about [p], without its pushers: whether C stays
+   out of Zane, which functions cannot change a list's count, and which
+   cannot change a list's handle. *)
+let pure (p : Program.t) : Cgt.List_pure.t =
+  let c_stays =
     p.Program.entry <> None
     && p.Program.callbacks = []
-    && List.for_all (fun (f : Func.t) -> f.Func.linkage <> Linkage.Imported) p.Program.funcs;
-  let functions = Cgt.List_pure.functions and handles = Cgt.List_pure.handles in
-  settle functions p (fun f ->
-      Cgt.Traverse.exists_in f.Func.body
-        ~expr:(fun e ->
-          grows_expr e || match e.Expr.node with Expr.Call { fn; _ } -> not (Hashtbl.mem functions fn) | _ -> false)
-        ~stat:grows_stat);
-  settle handles p (fun f -> Cgt.List_pure.changes f.Func.body)
+    && List.for_all (fun (f : Func.t) -> f.Func.linkage <> Linkage.Imported) p.Program.funcs
+  in
+  let functions =
+    settle p (fun kept f ->
+        Cgt.Traverse.exists_in f.Func.body
+          ~expr:(fun e ->
+            grows_expr ~c_stays e || match e.Expr.node with Expr.Call { fn; _ } -> not (Symbols.mem fn kept) | _ -> false)
+          ~stat:grows_stat)
+  in
+  let handles =
+    settle p (fun kept f ->
+        Cgt.List_pure.changes { List_facts.none with handles = kept; c_stays } f.Func.body)
+  in
+  { functions; handles; pushers = Symbols.empty; c_stays }
 
 (* [p] with its loops' calls of push verbs written out, unless switched
    off; Cgt.List_pure's facts about it either way, which codegen's other
    loop facts read too (Loop_shapes.invariant_lists). *)
 let program (p : Program.t) =
-  pure p;
-  Hashtbl.reset Cgt.List_pure.pushers;
+  let facts = pure p in
   let pushes = Hashtbl.create 8 in
-  List.iter
-    (fun (f : Func.t) ->
-      Option.iter
-        (fun push ->
-          Hashtbl.replace pushes f.Func.symbol push;
-          if f.Func.linkage <> Linkage.Imported then Hashtbl.replace Cgt.List_pure.pushers f.Func.symbol ())
-        (push_function f))
-    p.Program.funcs;
+  let pushers =
+    List.fold_left
+      (fun pushers (f : Func.t) ->
+        match push_function f with
+        | Some push ->
+            Hashtbl.replace pushes f.Func.symbol push;
+            if f.Func.linkage <> Linkage.Imported then Symbols.add f.Func.symbol pushers else pushers
+        | None -> pushers)
+      Symbols.empty p.Program.funcs
+  in
+  let p = { p with Program.list_facts = { facts with pushers } } in
   if not (on ()) then p else { p with Program.funcs = List.map (func pushes) p.Program.funcs }

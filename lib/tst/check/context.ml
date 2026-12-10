@@ -123,9 +123,8 @@ let note_field env seen (name : Sst.Nodes.Name.t) =
 let record_callee env at (s : S.t) =
   match s.S.owner with
   | S.Declared id -> Uses.add env.per_check.uses at (Uses.Decl id)
-  | S.Intrinsic spelling when String.length spelling > 0 && spelling.[0] <> '<' ->
-      Uses.add env.per_check.uses at (Uses.Intrinsic spelling)
-  | S.Intrinsic _ -> ()
+  | S.Intrinsic { Intrinsic.lowering = Intrinsic.Stand_in; _ } -> ()
+  | S.Intrinsic r -> Uses.add env.per_check.uses at (Uses.Intrinsic r.Intrinsic.spelling)
 
 (* `^` marks how a place holds its owner, not what type the value has (memory.md
    §2.1), so no expression's type carries it: a `^T` local read, and a call

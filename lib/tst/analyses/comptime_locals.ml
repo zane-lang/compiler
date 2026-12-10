@@ -230,8 +230,8 @@ let leaves (s : T.Stat.t) =
 let exiting_call exiting (s : T.Stat.t) =
   let rec expr (e : T.Expr.t) =
     match (e.T.Expr.node, Exits.callee e) with
-    | T.Expr.Call { callee = { owner = S.Intrinsic "@controlflow$exitFromCall"; _ }; _ }, _ ->
-        Some "@controlflow$exitFromCall"
+    | T.Expr.Call { callee = { owner = S.Intrinsic ({ Intrinsic.exits = true; _ } as r); _ }; _ }, _ ->
+        Some r.Intrinsic.spelling
     | _, Some (id, name) when Hashtbl.mem exiting id -> Some name
     | _ ->
         List.find_map

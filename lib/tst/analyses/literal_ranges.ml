@@ -13,18 +13,18 @@ module S = Signature
    them (lexical.md §7). *)
 let digits s = String.concat "" (String.split_on_char '\'' s)
 
-(* Whether the literal [text], written for the primitive [name], fits that
+(* Whether the literal [text], written for the scalar [p], fits that
    primitive. *)
-let fits name (literal : T.Expr.node) =
-  match (name, literal) with
-  | "I64", T.Expr.Integer_lit s -> Option.is_some (Int64.of_string_opt (digits s))
-  | "I32", T.Expr.Integer_lit s -> Option.is_some (Int32.of_string_opt (digits s))
-  | "I32", T.Expr.Var (T.Name_ref.Number_param { value = Ty.Known n; _ }) ->
+let fits (p : Intrinsic.prim) (literal : T.Expr.node) =
+  match (p, literal) with
+  | I64, T.Expr.Integer_lit s -> Option.is_some (Int64.of_string_opt (digits s))
+  | I32, T.Expr.Integer_lit s -> Option.is_some (Int32.of_string_opt (digits s))
+  | I32, T.Expr.Var (T.Name_ref.Number_param { value = Ty.Known n; _ }) ->
       Int64.of_int n >= Int64.of_int32 Int32.min_int && Int64.of_int n <= Int64.of_int32 Int32.max_int
-  | "U8", T.Expr.Integer_lit s -> (
+  | U8, T.Expr.Integer_lit s -> (
       match Int64.of_string_opt (digits s) with Some i -> i >= 0L && i <= 255L | None -> false)
-  | "F64", T.Expr.Decimal_lit s -> Float.is_finite (float_of_string (digits s))
-  | "F32", T.Expr.Decimal_lit s -> Float.is_finite (Decimal.to_single (digits s))
+  | F64, T.Expr.Decimal_lit s -> Float.is_finite (float_of_string (digits s))
+  | F32, T.Expr.Decimal_lit s -> Float.is_finite (Decimal.to_single (digits s))
   | _ -> true
 
 let text = function
@@ -32,25 +32,26 @@ let text = function
   | T.Expr.Var (T.Name_ref.Number_param { value = Ty.Known n; _ }) -> string_of_int n
   | _ -> ""
 
-let prefix = "@primitives$"
-
 let rec block env (b : T.Block.t) =
   List.iter (fun s -> List.iter (expr env) (Traverse.stat_exprs s)) b.T.Block.stats
 
 and expr env (e : T.Expr.t) =
-  let check spelling (v : T.Expr.t) =
-    if String.starts_with ~prefix spelling then
-      let name =
-        String.sub spelling (String.length prefix) (String.length spelling - String.length prefix)
-      in
-      if not (fits name v.T.Expr.node) then
-        Env.error env v.T.Expr.span
-          (Printf.sprintf "`%s` is out of range for `%s`" (text v.T.Expr.node) spelling)
+  (* A scalar's plain constructor, from its concept or from another scalar,
+     builds the scalar its signature returns. A named one, such as
+     `I32.wrap`, takes no literal. *)
+  let check (ctor : T.Verb_ref.t) (v : T.Expr.t) =
+    let s = ctor.T.Verb_ref.signature in
+    match (ctor.T.Verb_ref.owner, s.S.kind, Ty.prim s.S.ret) with
+    | ( S.Intrinsic ({ Intrinsic.lowering = Intrinsic.Construct (Intrinsic.Scalar _ | Intrinsic.Convert); _ } as r),
+        S.Constructor { member = None; _ },
+        Some (p, _) ) ->
+        if not (fits p v.T.Expr.node) then
+          Env.error env v.T.Expr.span
+            (Printf.sprintf "`%s` is out of range for `%s`" (text v.T.Expr.node) r.Intrinsic.spelling)
+    | _ -> ()
   in
   (match e.T.Expr.node with
-  | T.Expr.Construct { ctor = { T.Verb_ref.owner = S.Intrinsic spelling; _ }; args = [ T.Arg.Value v ]; _ }
-  | T.Expr.Coerce { ctor = { T.Verb_ref.owner = S.Intrinsic spelling; _ }; value = v } ->
-      check spelling v
+  | T.Expr.Construct { ctor; args = [ T.Arg.Value v ]; _ } | T.Expr.Coerce { ctor; value = v } -> check ctor v
   | _ -> ());
   List.iter
     (function
