@@ -50,8 +50,9 @@ let escape_pieces pieces =
    way. *)
 let interpolated_name = "\\%"
 
-(* The name of a slot that holds a map literal's key or value, run where
-   the literal is written (Capture.walk). *)
+(* The name of a slot that holds an array literal's element or a map
+   literal's key or value, run where the literal is written
+   (Capture.walk). *)
 let entry_name = "{}"
 
 let interpolates (e : T.Expr.t) =

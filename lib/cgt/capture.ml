@@ -35,9 +35,10 @@ type t =
      storage (Build.stored_elements): the array of [count] elements is
      made where the call is written, from the argument as [written]. *)
   | Array of { elem : Tty.t; count : Tty.number; written : T.Expr.t }
-  (* A literal held in a slot or a pointer already: an array literal of
-     stored elements that an earlier call made into its array, which the
-     parameter names in its place. *)
+  (* A literal read through a local bound to a slot or a pointer, which the
+     parameter names in its place. Lowering binds such a local only to an
+     array literal of stored elements that an earlier call made into its
+     array. *)
   | Held of binding
   (* Any other literal, as [literal_of] reads it through the parameters
      that passed it on: a string, map or array literal, or an integer or

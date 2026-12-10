@@ -318,9 +318,11 @@ stores the call's result and leaves the expansion.
 
 `Capture.classify` decides once how each argument reaches a concept-typed
 parameter, and the call sites match its result exhaustively: an ordinary
-call that holds its arguments first (`Lower_calls.held_argument`), the
-binding of an expanded verb's parameter (`Lower_calls.bind_argument`), a
-field constructor's entry (`Lower_data.store_entry`) and a spawned call
+call that holds its arguments first, the written left operand of a swapped
+operator among them (`Lower_calls.held_argument`), the binding of an
+expanded verb's parameter or of the binder of a block that
+`@controlflow$run` runs (`Lower_calls.bind_argument`), a field
+constructor's entry (`Lower_data.store_entry`) and a spawned call
 (`Lower_spawn.specialized`). The argument is one of these:
 
 - a block, which is spliced in;
@@ -640,8 +642,9 @@ the storage they read, and its blocks and statements), the `lower_*.ml`
 modules for the rest of that lowering, each taking the walk as an argument
 so that it stays outside the walk's recursion (`lower_intrinsics.ml`,
 `lower_data.ml`, `lower_calls.ml`, `lower_match.ml`, `lower_spawn.ml` and
-`lower_lambda.ml`), `capture.ml` for how an argument reaches a
-concept-typed parameter and the leaves of its literal, `program.ml` for a whole program built with it, `traverse.ml` for each node's children
+`lower_lambda.ml`), `capture.ml`, which needs no walk, for how an
+argument reaches a concept-typed parameter and the leaves of its literal,
+`program.ml` for a whole program built with it, `traverse.ml` for each node's children
 and the walks and rewrites every pass over the tree uses, and
 `to_tree_graph.ml` to render it. Codegen
 lives in `lib/codegen/`: `emit.ml` builds the module through the bindings,

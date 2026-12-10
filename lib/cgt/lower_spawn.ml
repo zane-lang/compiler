@@ -57,15 +57,17 @@ let specialized st ctx span (v : verb) args =
         | Capture.Value _ -> [ Either.Right (p, arg) ]
         | Capture.Block -> refuse span "a call that takes a block cannot be spawned (concurrency.md §3.1)"
         | Capture.Array { elem; count; _ } -> made p arg elem count
-        | Capture.Held _ -> (
-            match Capture.stored_array p.T.Local.ty with
-            | Some (elem, count) -> made p arg elem count
-            | None -> refuse span "lowering cannot spawn this call: a literal it is given is held in storage")
-        (* Any other literal is bound where the function's body reads it,
-           with each of its leaves a parameter of the function. *)
-        | Capture.Written lit ->
-            let params, lit = Capture.walk ctx span ~store:param lit in
-            Either.Left (p.T.Local.id, lit) :: params)
+        (* A parameter of stored elements takes the array, however the
+           argument holds it: written, or made into its array already. *)
+        | (Capture.Held _ | Capture.Written _) as c -> (
+            match (Capture.stored_array p.T.Local.ty, c) with
+            | Some (elem, count), _ -> made p arg elem count
+            (* Any other literal is bound where the function's body reads
+               it, with each of its leaves a parameter of the function. *)
+            | None, Capture.Written lit ->
+                let params, lit = Capture.walk ctx span ~store:param lit in
+                Either.Left (p.T.Local.id, lit) :: params
+            | None, _ -> refuse span "lowering cannot spawn this call: a literal it is given is held in storage"))
       pairs
   in
   let rec text (_, (e : T.Expr.t)) =
@@ -95,7 +97,7 @@ let specialized st ctx span (v : verb) args =
   in
   let key = Printf.sprintf "expanded %s(%s)" v.key (String.concat ", " (List.map text literals)) in
   (* A parameter the function still takes keeps its row, at its new
-     position and type; one lifted out of a literal is new. *)
+     position and type; one captured out of a literal (Capture.walk) is new. *)
   let params =
     List.mapi
       (fun index (l : T.Local.t) ->

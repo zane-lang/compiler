@@ -16,8 +16,10 @@
    constructors; [Lower_calls] subscripts, calls, their arguments and
    expansion; [Lower_match] `match`es, handlers and case reads;
    [Lower_spawn] spawned calls; [Lower_workers] worker pools; and
-   [Lower_lambda] lambdas. [Program]
-   lowers a whole program with the walk. *)
+   [Lower_lambda] lambdas. [Capture], which these modules read and which
+   needs no walk, determines how an argument reaches a concept-typed
+   parameter and lists a literal's leaves. [Program] lowers a whole program
+   with the walk. *)
 
 module T = Tst.Nodes
 module S = Tst.Signature

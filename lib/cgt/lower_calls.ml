@@ -345,11 +345,13 @@ and held_last w ?direct st ctx span v subject rest =
   in
   (pins @ List.concat_map fst held, T.Arg.Value subject :: List.map snd held)
 
-(* One argument for parameter [p], run now and held in a slot of its own:
-   returns the statement that holds the argument, and the argument that reads
-   it back. A literal or a block that an expanded verb takes stands for
-   itself, so it is passed on unchanged, with its leaves captured
-   (Capture.walk). *)
+(* One argument for parameter [p], run now: returns the statements that run
+   it, and the argument to pass in its place. A value is held in a slot of
+   its own, which the argument reads back. An array literal of stored
+   elements is made into its array, held the same way. Any other literal
+   stands for itself, with its leaves held in slots (Capture.walk), and a
+   block, a literal with no leaves, or one held already is passed on
+   unchanged. *)
 and held_argument w ?direct st ctx span v (p : T.Local.t) a =
   match Capture.classify ctx span p a with
   (* An array literal's elements are values, so the array is made now, as
@@ -360,11 +362,11 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
       let id = fresh st in
       let l = { p with T.Local.id = -id } in
       Hashtbl.replace ctx.env l.T.Local.id (slot st arr id);
-      let hold =
+      let made =
         if held st span arr then Stat.Hold { id; scope = arena st ctx.scope; value; layout = layout st span arr }
         else Stat.Let { id; value }
       in
-      ([ hold ], T.Arg.Value { written with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) })
+      ([ made ], T.Arg.Value { written with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) })
   | Capture.Written lit ->
       let lets, lit = captured w st ctx span ~into:ctx.env lit in
       if lets = [] then ([], a) else (lets, T.Arg.Value lit)
@@ -550,9 +552,11 @@ and invoked w ?fn st ctx span v args handler =
 
 (* Binds parameter [p] of an expanded verb, or the binder of a block that
    `@controlflow$run` runs, to the value argument [a], and returns the
-   statements that run first. A block, an array literal and any other literal
-   given to a concept-typed parameter stand for themselves; any other value is
-   bound by [bind_value]. *)
+   statements that run first. A block is spliced in where the body names
+   the parameter. An array literal of stored elements is made into its array
+   here, and one made already names its slot. Any other literal given to a
+   concept-typed parameter stands for itself, with its leaves held in slots
+   (Capture.walk). Any other value is bound by [bind_value]. *)
 and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : T.Expr.t) =
   match Capture.classify ctx span p (T.Arg.Value a) with
   | Capture.Block -> (
