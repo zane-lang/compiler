@@ -204,7 +204,8 @@ capability-backed state, judged from the bodies of the verbs it can reach
 (§5.6). `Comptime_writes` (`lib/optimize/comptime_writes.ml`) searches the
 functions the lifted function can reach (K3), before `Comptime.run`
 evaluates it, for a print, a change to the runtime's threads, a write of
-the program's files, or a call of a `mut` method on a foreign capability (`Cgt.Nodes.Foreign.writes`). A
+the program's files (each the `writes` field of the runtime function's row
+of `Cgt.Runtime.facts`), or a call of a `mut` method on a foreign capability (`Cgt.Nodes.Foreign.writes`). A
 function is reached when reachable code calls it, spawns it, or takes its
 value, since a call through a function value calls a function whose value
 reachable code took. A package constant's maker is reached by the call that

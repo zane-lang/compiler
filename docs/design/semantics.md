@@ -31,7 +31,8 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
 | `model/call.ml` | The view of one resolved call that every analysis and lowering reads: each argument with the parameter it fills, that parameter's type at the call's instance, and its role (D8) |
 | `model/types.ml` | The type table pass 3 fills, the members a value of each type holds and the walk over those members, and each type's classification, which the checker and lowering both read (§4) |
-| `model/intrinsics.ml` | The intrinsic namespaces (D3), and the catalogue of the names a program writes in them, which the language server offers |
+| `model/intrinsic.ml` | The closed variants of the intrinsics: the primitive types, each intrinsic's lowering, and the row of its behaviour (§2) |
+| `model/intrinsics.ml` | The intrinsic namespaces (D3): each primitive type, each intrinsic's signature with its row, and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
 | `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by; the four flow analyses (`moves`, `references`, `read_only`, `scopes`) keep a walk of their own until one shared walk replaces them (audit F06) |
 | `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (D9); the module's header names the passes that still bind a literal's payload themselves, and why |
@@ -42,10 +43,10 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 
 `just check-central-modules` holds the claims of `model/entries.ml`,
 `model/intrinsics.ml` and `model/traverse.ml`: it fails when a pass binds a
-literal's payload outside `model/entries.ml`, when an analysis writes an
-intrinsic's spelling, or when an analysis names every expression constructor,
-except in the files `.github/scripts/central-modules` lists, each with its
-reason.
+literal's payload outside `model/entries.ml`, when a checker module, pass,
+analysis or lowering module writes an intrinsic's spelling, or when an
+analysis names every expression constructor, except in the files
+`.github/scripts/central-modules` lists, each with its reason.
 
 Rules are cited against spec commit
 [`e0b4249`](https://github.com/zane-lang/spec/tree/e0b4249), the current
@@ -163,6 +164,19 @@ checker separates methods that share a verb name by the subject, found by its
 home, which for an intrinsic type is the namespace that holds it
 (`functions.md` §6.1). No intrinsic is an operator. §9 lists the entries the
 table holds beyond the spec's names.
+
+Each intrinsic's signature carries its row, a `Tst.Intrinsic.t`, as its
+owner, so every call the checker resolves to an intrinsic carries the row
+too. The row records the intrinsic's behaviour: which parameters are blocks
+and what each block's binder receives, which parameters may run more than
+once, which trailing parameters the checker supplies, whether a call exits
+its verb, which arguments rest in another for Scopes, and the lowering
+variant. The checker, the analyses and lowering read the row, and none
+compares a spelling: lowering dispatches over the variant with an
+exhaustive match, so a new intrinsic does not compile until lowering
+handles it. A primitive type is found by its variant (`Ty.prim`), not by
+its namespace and name. The unit test `intrinsic_rows`
+(`tests/unit/unit.ml`) checks each row against its signature.
 
 ---
 

@@ -63,7 +63,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
   | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ } as r; value } ->
       Lower_calls.call walk st ctx span (verb_of st id instance) (passed r [ T.Arg.Value value ]) None
         e.T.Expr.ty
-  (* A call to an intrinsic, by how its row says it is lowered
+  (* A call to an intrinsic, by the lowering variant on its row
      (Tst.Intrinsic.lowering). *)
   | T.Expr.Call { callee = { owner = S.Intrinsic r; _ }; args; handler } -> (
       let spelling = r.Ti.spelling in

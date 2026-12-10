@@ -563,6 +563,15 @@ value of it -- is the one part the compiler emits instead, for each type
 built by `clang`, which already links every program, and is tested in C on
 its own.
 
+`Cgt.Runtime` names each runtime function by a variant, and
+`Cgt.Runtime.facts` gives each function's row in one exhaustive match. The
+row holds the function's C name and signature, which a unit test checks
+against `runtime/zane.h`, and the facts the later passes read: whether the
+function may grow a list, its fold class, the capability-backed state it
+writes and its LLVM attributes ("What LLVM is told"). Each pass reads the field it
+needs, so a function added to the runtime does not compile until its row
+gives every fact.
+
 C because it adds no toolchain beside the LLVM the compiler already uses, and
 because an arena is exactly the kind of code C states without ceremony.
 

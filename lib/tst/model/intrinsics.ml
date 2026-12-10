@@ -20,7 +20,7 @@
    This module owns what the namespaces hold as data: each primitive type
    with its parameters, reference flag and capability flag ([types]), and
    each intrinsic's signature together with its row ([Intrinsic.t]). The
-   row records what the intrinsic does: which parameters are blocks, how
+   row records the intrinsic's behaviour: which parameters are blocks, how
    often each block runs and what it passes, which trailing parameters the
    checker supplies, whether the call exits, which arguments rest, and the
    lowering variant. The checker types a call to an intrinsic by the

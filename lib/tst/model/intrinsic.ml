@@ -1,5 +1,6 @@
-(* What each intrinsic is and does, as closed variants (syntax.md §2.7). A
-   row of [Intrinsics] pairs a signature with a [t] of this module, and a
+(* The intrinsics as closed variants (syntax.md §2.7): the primitive types,
+   each intrinsic's lowering and its row. A row of [Intrinsics] pairs a
+   signature with a [t] of this module, and a
    call's [Signature.owner] carries that [t], so every pass that needs an
    intrinsic's behaviour reads it from the row of the intrinsic the call
    resolved to. No pass compares a spelling: a new intrinsic gets a variant
@@ -333,8 +334,8 @@ type t = {
      block or a function value the intrinsic calls again and again
      (docs/design/semantics.md §9). *)
   often : int list;
-  (* The parameters the checker supplies, which are the last ones, in
-     order. *)
+  (* The parameters the checker supplies, in order: the signature's last
+     parameters. *)
   supplied : supplied list;
   (* Whether a call ends the verb whose body holds it
      (`@controlflow$exitFromCall`). *)

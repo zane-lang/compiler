@@ -47,7 +47,7 @@ module Exits = Exits
     F12). *)
 module States = States
 
-(** What each intrinsic is and does, as closed variants: the primitive
+(** The intrinsics as closed variants: the primitive
     types, how lowering compiles a call, and the row a call's owner carries,
     which the analyses and lowering read instead of a spelling. *)
 module Intrinsic = Intrinsic
