@@ -186,8 +186,8 @@ let made st decl : Func.t =
    and its position among that verb's lambdas, counted from 1 in source
    order, nested lambdas included, and a package lambda-variable's lambda is
    named after the variable. [owner] is the verb's symbol, the variable's, or
-   an enum map's. *)
-let name_lambdas st owner (b : T.Block.t) =
+   an enum map's or a default's. *)
+let name_lambdas st owner (code : Tst.Bodies.code) =
   let n = ref 0 in
   let rec block (b : T.Block.t) =
     List.iter (fun (s : T.Stat.t) -> List.iter expr (Tst.Traverse.stat_exprs s)) b.T.Block.stats
@@ -211,7 +211,10 @@ let name_lambdas st owner (b : T.Block.t) =
         st.lambdas <- (b, Printf.sprintf "%s$lambda%d" owner !n) :: st.lambdas;
         block b
   in
-  block b
+  match code with
+  | Tst.Bodies.Block b -> block b
+  | Tst.Bodies.Value e -> expr e
+  | Tst.Bodies.Entries es -> List.iter (fun (_, e) -> expr e) es
 
 (* The functions a library's object holds, besides the functions they call: every
    verb of each of its own packages that is not generic and has a function of its
@@ -289,16 +292,7 @@ let spawned (p : T.Program.t) =
             block b)
       (Tst.Traverse.parts e)
   in
-  let decl (d : T.Decl.t) =
-    match d.T.Decl.node with
-    | T.Decl.Verb { body = T.Decl.Checked { body; _ }; _ } -> block body
-    | T.Decl.Subscript { value = Some e; _ } | T.Decl.Constant { value = e; _ } -> expr e
-    | T.Decl.Enum_map { entries; _ } -> List.iter (fun (_, e) -> expr e) entries
-    | _ -> ()
-  in
-  List.iter (fun (pkg : T.Package.t) -> List.iter decl pkg.T.Package.decls) p.T.Program.packages;
-  List.iter (fun (i : T.Instance.t) -> block i.T.Instance.body) p.T.Program.instances;
-  List.iter (fun (d : T.Defaults.t) -> List.iter (fun (_, e) -> expr e) d.T.Defaults.values) p.T.Program.defaults;
+  List.iter (Tst.Bodies.walk ~block ~value:expr) (Tst.Bodies.all p);
   !found
 
 (* The C-held types whose objects an export of [p] may write while another
@@ -496,60 +490,65 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
   let add decl instance signature params body =
     let key = key decl instance in
     Hashtbl.replace st.verbs key { decl; key; instance; signature; params; body; literals = [] };
-    name_lambdas st (Symbol.verb ~stamp:st.stamp signature instance) body
+    name_lambdas st (Symbol.verb ~stamp:st.stamp signature instance) (Tst.Bodies.Block body)
   in
+  (* Each body of a declaration (Tst.Bodies), in the order declared. *)
+  let body (pkg : T.Package.t) (b : Tst.Bodies.t) =
+    let decl = b.Tst.Bodies.decl in
+    match b.Tst.Bodies.form with
+    | Tst.Bodies.Enum_map { enum; property; entries; _ } ->
+        Hashtbl.replace st.maps decl (enum, entries);
+        name_lambdas st (Symbol.ty ~stamp:st.stamp enum ^ "." ^ property) (Tst.Bodies.Entries entries)
+    | Tst.Bodies.Constant { name; value; ty; export = _ } -> (
+        let owner = st.stamp pkg.T.Package.name ^ pkg.T.Package.name ^ "$" ^ name in
+        Hashtbl.replace st.constants decl { symbol = owner; package = pkg.T.Package.name; ty; value };
+        match value.T.Expr.node with
+        | T.Expr.Lambda { body; _ } ->
+            if st.stamped pkg.T.Package.name then Hashtbl.replace st.imported ("lambda " ^ owner) ();
+            st.lambdas <- (body, owner) :: st.lambdas;
+            name_lambdas st owner (Tst.Bodies.Block body)
+        | _ -> name_lambdas st owner (Tst.Bodies.Value value))
+    | Tst.Bodies.Verb { signature; params; body } -> add decl [] signature params body
+    (* A subscript's body is the place it names (functions.md §2.9): its
+       function returns the place. *)
+    | Tst.Bodies.Subscript { signature; params; body = Tst.Bodies.Place e } ->
+        let return = { T.Stat.node = T.Stat.Return e; span = e.T.Expr.span } in
+        add decl [] signature params { T.Block.binder = None; stats = [ return ]; span = e.T.Expr.span }
+    | Tst.Bodies.Subscript { body = Tst.Bodies.Returning _; _ } | Tst.Bodies.Default _ ->
+        Diagnostic.bug "lowering: a declaration's body is an instance's or a default"
+  in
+  (* Lowering also reads two declarations that hold no body: a handle type,
+     for its kind, and a foreign verb, whose function calls into C. So this
+     loop goes over the declarations in order and asks Bodies.of_decl for
+     each one's body, instead of walking Bodies.all. *)
   List.iter
     (fun (pkg : T.Package.t) ->
       List.iter
         (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Type { definition = T.Decl.Handle (_, kind); name; _ } ->
-              Hashtbl.replace st.handle_kinds { Tty.package = pkg.T.Package.name; name } kind
-          | T.Decl.Type _ -> ()
-          | T.Decl.Enum_map { enum; property; entries; _ } ->
-              Hashtbl.replace st.maps d.T.Decl.id (enum, entries);
-              let stat (_, (e : T.Expr.t)) = { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } in
-              name_lambdas st
-                (Symbol.ty ~stamp:st.stamp enum ^ "." ^ property)
-                { T.Block.binder = None; stats = List.map stat entries; span = d.T.Decl.span }
-          | T.Decl.Constant { name; value; ty; export = _ } -> (
-              let owner = st.stamp pkg.T.Package.name ^ pkg.T.Package.name ^ "$" ^ name in
-              Hashtbl.replace st.constants d.T.Decl.id
-                { symbol = owner; package = pkg.T.Package.name; ty; value };
-              match value.T.Expr.node with
-              | T.Expr.Lambda { body; _ } ->
-                  if st.stamped pkg.T.Package.name then
-                    Hashtbl.replace st.imported ("lambda " ^ owner) ();
-                  st.lambdas <- (body, owner) :: st.lambdas;
-                  name_lambdas st owner body
-              | _ ->
-                  let stat = { T.Stat.node = T.Stat.Expr value; span = value.T.Expr.span } in
-                  name_lambdas st owner { T.Block.binder = None; stats = [ stat ]; span = value.T.Expr.span })
-          | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-              add d.T.Decl.id [] signature params body
-          (* A foreign verb's function takes the parameters its signature
-             names, and calls into C (Lower_foreign). *)
-          | T.Decl.Verb { signature; body = T.Decl.Foreign f } ->
-              let span = d.T.Decl.span in
-              let params =
-                List.mapi
-                  (fun index (p : S.param) ->
-                    {
-                      T.Parameter.param = p;
-                      index;
-                      local = { T.Local.id = -(index + 1); name = p.S.name; ty = p.S.ty; span };
-                      subject = Tst.Call.is_subject signature index;
-                    })
-                  signature.S.params
-              in
-              Hashtbl.replace st.foreign_verbs (key d.T.Decl.id []) f;
-              add d.T.Decl.id [] signature params { T.Block.binder = None; stats = []; span }
-          (* A subscript's body is the place it names (functions.md §2.9). *)
-          | T.Decl.Subscript { signature; params; value = Some e } ->
-              let return = { T.Stat.node = T.Stat.Return e; span = e.T.Expr.span } in
-              let body = { T.Block.binder = None; stats = [ return ]; span = e.T.Expr.span } in
-              add d.T.Decl.id [] signature params body
-          | _ -> ())
+          match Tst.Bodies.of_decl d with
+          | Some b -> body pkg b
+          | None -> (
+              match d.T.Decl.node with
+              | T.Decl.Type { definition = T.Decl.Handle (_, kind); name; _ } ->
+                  Hashtbl.replace st.handle_kinds { Tty.package = pkg.T.Package.name; name } kind
+              (* A foreign verb's function takes the parameters its signature
+                 names, and calls into C (Lower_foreign). *)
+              | T.Decl.Verb { signature; body = T.Decl.Foreign f } ->
+                  let span = d.T.Decl.span in
+                  let params =
+                    List.mapi
+                      (fun index (p : S.param) ->
+                        {
+                          T.Parameter.param = p;
+                          index;
+                          local = { T.Local.id = -(index + 1); name = p.S.name; ty = p.S.ty; span };
+                          subject = Tst.Call.is_subject signature index;
+                        })
+                      signature.S.params
+                  in
+                  Hashtbl.replace st.foreign_verbs (key d.T.Decl.id []) f;
+                  add d.T.Decl.id [] signature params { T.Block.binder = None; stats = []; span }
+              | _ -> ()))
         pkg.T.Package.decls)
     p.T.Program.packages;
   List.iter
@@ -557,33 +556,31 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
       Hashtbl.replace st.defaults (key d.T.Defaults.decl d.T.Defaults.args) d.T.Defaults.values)
     p.T.Program.defaults;
   (* An instance's signature still names its type parameters; its body
-     already has its type arguments. *)
+     already has its type arguments. A default is lowered where a call
+     leaves its entry out (Lower_data), so its lambdas and `comptime` calls
+     are named after its constructor's instance and its slot. *)
   List.iter
-    (fun (i : T.Instance.t) ->
-      let sub = Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.id, a)) i.T.Instance.args) in
-      let signature = i.T.Instance.signature in
-      let signature =
-        { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort }
-      in
-      add i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params i.T.Instance.body)
-    p.T.Program.instances;
-  (* A default is lowered where a call leaves its entry out (Lower_data), so
-     its lambdas and `comptime` calls are named after its constructor's
-     instance and its slot. *)
-  List.iter
-    (fun (d : T.Defaults.t) ->
-      match Hashtbl.find_opt st.verbs (key d.T.Defaults.decl d.T.Defaults.args) with
-      | Some v ->
-          let owner = Symbol.verb ~stamp:st.stamp v.signature v.instance in
-          List.iter
-            (fun (slot, (e : T.Expr.t)) ->
-              let stat = { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } in
-              name_lambdas st
-                (Printf.sprintf "%s$default%d" owner slot)
-                { T.Block.binder = None; stats = [ stat ]; span = e.T.Expr.span })
-            d.T.Defaults.values
-      | None -> ())
-    p.T.Program.defaults;
+    (fun (b : Tst.Bodies.t) ->
+      match (b.Tst.Bodies.form, b.Tst.Bodies.instance) with
+      | (Tst.Bodies.Verb { body; _ } | Tst.Bodies.Subscript { body = Tst.Bodies.Returning body; _ }), Some i ->
+          let sub = Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.id, a)) i.T.Instance.args) in
+          let signature = i.T.Instance.signature in
+          let signature =
+            { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort }
+          in
+          add i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
+      | Tst.Bodies.Default { args; slot; value }, _ -> (
+          match Hashtbl.find_opt st.verbs (key b.Tst.Bodies.decl args) with
+          | Some v ->
+              let owner = Symbol.verb ~stamp:st.stamp v.signature v.instance in
+              name_lambdas st (Printf.sprintf "%s$default%d" owner slot) (Tst.Bodies.Value value)
+          | None -> ())
+      (* A declaration's body was added above, in the order declared. *)
+      | ( ( Tst.Bodies.Verb _ | Tst.Bodies.Subscript _ | Tst.Bodies.Constant _
+          | Tst.Bodies.Enum_map _ ),
+          _ ) ->
+          ())
+    (Tst.Bodies.all p);
   if not library then begin
     let shared = c_held_shared st p in
     st.c_held_shared <- Some shared;

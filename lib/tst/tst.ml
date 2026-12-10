@@ -9,6 +9,7 @@ module Decimal = Decimal
 module Exits = Exits
 module States = States
 module Traverse = Traverse
+module Bodies = Bodies
 module Entries = Entries
 module Intrinsics = Intrinsics
 module Intrinsic_docs = Intrinsic_docs

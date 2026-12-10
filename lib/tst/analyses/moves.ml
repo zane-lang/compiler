@@ -441,42 +441,40 @@ let run env (p : T.Program.t) =
   let blocks = ref 0 in
   let fresh = fresh projections blocks in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-              verb env projections blocks signature params body
-          (* A subscript's body is a place, not a value the subscript hands
-             over (functions.md §2.9): the body is read, and moves nothing
-             out. *)
-          | T.Decl.Subscript { value = Some v; _ } -> expr env (fresh Ty.Error) v
-          | T.Decl.Constant { ty; value; export } ->
-              let w = fresh ty in
-              (match (export, value.T.Expr.node) with
-              | Some _, T.Expr.Lambda l ->
-                  List.iter
-                    (fun (p : T.Local.t) ->
-                      if Ty.is_roaming p.T.Local.ty && Foreign_decls.c_held env p.T.Local.ty then
-                        Hashtbl.replace w.kept p.T.Local.id ())
-                    l.T.Lambda.params
-              | _ -> ());
-              expr env w value;
-              store env w ty value
-          | T.Decl.Enum_map { ty; entries; _ } ->
-              let w = fresh ty in
+    (fun (b : Bodies.t) ->
+      match b.Bodies.form with
+      | Bodies.Verb { signature; params; body } ->
+          Bodies.within env b (fun () -> verb env projections blocks signature params body)
+      (* A generic subscript's instance is a block that returns its place,
+         and is checked as a verb whose result is no value it hands over. *)
+      | Bodies.Subscript { signature; params; body = Bodies.Returning body } ->
+          Bodies.within env b (fun () ->
+              verb env projections blocks { signature with S.ret = Ty.Error } params body)
+      (* A subscript's body is a place, not a value the subscript hands
+         over (functions.md §2.9): the body is read, and moves nothing
+         out. *)
+      | Bodies.Subscript { body = Bodies.Place v; _ } -> expr env (fresh Ty.Error) v
+      | Bodies.Constant { ty; export; value; _ } ->
+          let w = fresh ty in
+          (match (export, value.T.Expr.node) with
+          | Some _, T.Expr.Lambda l ->
               List.iter
-                (fun (_, v) ->
-                  expr env w v;
-                  store env w ty v)
-                entries
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) ->
-      let sg = i.T.Instance.signature in
-      let sg = if sg.S.kind = S.Subscript then { sg with S.ret = Ty.Error } else sg in
-      Env.in_instance env i (fun () ->
-          verb env projections blocks sg i.T.Instance.params i.T.Instance.body))
-    p.T.Program.instances
+                (fun (p : T.Local.t) ->
+                  if Ty.is_roaming p.T.Local.ty && Foreign_decls.c_held env p.T.Local.ty then
+                    Hashtbl.replace w.kept p.T.Local.id ())
+                l.T.Lambda.params
+          | _ -> ());
+          expr env w value;
+          store env w ty value
+      | Bodies.Enum_map { ty; entries; _ } ->
+          let w = fresh ty in
+          List.iter
+            (fun (_, v) ->
+              expr env w v;
+              store env w ty v)
+            entries
+      (* A default is stored where a call that leaves its entry out passes
+         it, and that store is checked there; here its value is read, so
+         the lambdas in it are checked. *)
+      | Bodies.Default { value; _ } -> expr env (fresh value.T.Expr.ty) value)
+    (Bodies.all p)

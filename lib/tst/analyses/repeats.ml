@@ -42,7 +42,8 @@ let call_parts (e : T.Expr.t) =
    once, passes it anywhere from inside a block that runs more than once, or
    passes it at more than one call. A block parameter is counted by its
    index in the signature. *)
-let find_multi summaries (id, (params : T.Parameter.t list), (body : T.Block.t)) =
+let find_multi summaries (b : Bodies.t) =
+  let id = b.Bodies.decl and params = Bodies.params b in
   let mark id i = Fixpoint.add summaries id [ i ] in
   let runs_often = runs_often_by (fun id i -> List.mem i (Fixpoint.read summaries id)) in
   let param l =
@@ -109,33 +110,19 @@ let find_multi summaries (id, (params : T.Parameter.t list), (body : T.Block.t))
         | Traverse.Lambda _ -> ())
       (Traverse.parts e)
   in
-  block false body
-
-(* Every verb body with its declaration and parameters, instances included. *)
-let bodies (p : T.Program.t) =
-  List.concat_map
-    (fun (pkg : T.Package.t) ->
-      List.filter_map
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } ->
-              Some (d.T.Decl.id, params, body)
-          | _ -> None)
-        pkg.T.Package.decls)
-    p.T.Program.packages
-  @ List.map
-      (fun (i : T.Instance.t) -> (i.T.Instance.decl, i.T.Instance.params, i.T.Instance.body))
-      p.T.Program.instances
+  Bodies.walk ~block:(block false) ~value:(expr false) b
 
 (* Each block parameter, by verb and index, that its verb runs more than
    once. *)
 let compute (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:[] ~union:(fun a b -> List.sort_uniq compare (a @ b)) ~equal:( = ) in
-  let bodies = bodies p in
+  (* Only a verb or a subscript has block parameters; a value has none. *)
+  let bodies = Bodies.signed (Bodies.all p) in
   Fixpoint.settle summaries bodies (fun ~report body -> if not report then find_multi summaries body);
   let multi : (int * int, unit) Hashtbl.t = Hashtbl.create 16 in
   List.iter
-    (fun (id, _, _) -> List.iter (fun i -> Hashtbl.replace multi (id, i) ()) (Fixpoint.read summaries id))
+    (fun (b : Bodies.t) ->
+      List.iter (fun i -> Hashtbl.replace multi (b.Bodies.decl, i) ()) (Fixpoint.read summaries b.Bodies.decl))
     bodies;
   multi
 

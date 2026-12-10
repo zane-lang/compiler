@@ -296,7 +296,8 @@ its own walk, rather than with a fork.
      from the foreign verbs that make it, and each foreign verb against its
      C function's declaration in its package's interface headers, with what
      it reads and writes outside the program.
-5. **Bodies.** Type every verb body, constant, and enum-map entry against the
+5. **Bodies.** Type every verb body, declared subscript's value,
+   field-constructor default, constant, and enum-map entry against the
    signatures. Every signature is known before this pass starts, so bodies
    check in any order, which is what "order-independent" asks for (§2.3).
    A local and a package constant follow one rule for a declaration
@@ -312,6 +313,14 @@ its own walk, rather than with a fork.
    directly or through other such constants, is an error.
 
 Then the analyses of D1's right-hand column run over the finished tree.
+`lib/tst/model/bodies.ml` lists the code they walk: each verb's body, each
+declared subscript's value, each constant's value, each enum map's entries,
+each field constructor's default, and each instance of a generic verb or
+subscript. `Bodies.of_decl` holds the one match over a declaration's form,
+and that match determines which declarations hold code. `Bodies.all` lists
+a program's bodies. An analysis that walks fewer bodies filters that list by name, for
+example `Bodies.verbs` for the verbs alone, and a comment at the filter
+states why the analysis skips the rest.
 Several summarise each verb for its callers, and verbs may call each other in a
 cycle, so their summaries are computed to a fixed point
 (`lib/tst/analyses/fixpoint.ml`) before any body reports. Every body is walked

@@ -460,32 +460,20 @@ let rec body env multi exiting ~params (root : T.Block.t) =
   stats root;
   List.rev !found
 
-(* Every body of the program: a verb's, an instance's, a subscript's, and the
-   values of constants, enum maps and defaults, which have no parameters. *)
+(* Every body of the program, defaults included. A value has no parameters.
+   The search for a marked call's path reads a body as levels of
+   statements, each with the statement that holds the next level (path), so
+   a value is read as a body whose one statement is the value. *)
 let run env ~multi ~exiting (p : T.Program.t) =
   let one ~params b = body env multi exiting ~params b in
-  let locals = List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) in
-  let value (e : T.Expr.t) =
+  let as_body (e : T.Expr.t) =
     let span = e.T.Expr.span in
     { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Expr e; span } ]; span }
   in
   List.concat_map
-    (fun (pkg : T.Package.t) ->
-      List.concat_map
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } -> one ~params:(locals params) body
-          | T.Decl.Subscript { params; value = Some e; _ } -> one ~params:(locals params) (value e)
-          | T.Decl.Constant { value = e; _ } -> one ~params:[] (value e)
-          | T.Decl.Enum_map { entries; _ } ->
-              List.concat_map (fun (_, e) -> one ~params:[] (value e)) entries
-          | _ -> [])
-        pkg.T.Package.decls)
-    p.T.Program.packages
-  @ List.concat_map
-      (fun (i : T.Instance.t) -> one ~params:(locals i.T.Instance.params) i.T.Instance.body)
-      p.T.Program.instances
-  @ List.concat_map
-      (fun (d : T.Defaults.t) ->
-        List.concat_map (fun (_, e) -> one ~params:[] (value e)) d.T.Defaults.values)
-      p.T.Program.defaults
+    (fun (b : Bodies.t) ->
+      let params = List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) (Bodies.params b) in
+      match Bodies.code b with
+      | Bodies.Block body -> one ~params body
+      | Bodies.Value _ | Bodies.Entries _ -> List.concat_map (fun v -> one ~params (as_body v)) (Bodies.values b))
+    (Bodies.all p)

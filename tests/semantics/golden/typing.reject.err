@@ -1874,6 +1874,26 @@ File "fixtures/typing/reject/bad/unimported.zn", line 5, characters 21-27:
 5 | Int unimported() => helper(Int(1));
   |                     ^^^^^^
 Error: no function named `helper` is in scope; the package `lib` declares one, and like every package it needs an import
+File "fixtures/typing/reject/bad/values.zn", line 7, characters 5-6:
+7 |     k!fill();
+  |     ^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/values.zn", line 16, characters 13-23:
+16 |         r = inner.leaf;
+   |             ^^^^^^^^^^
+Error: this stores a reference to `inner`, whose block ends before `r`'s does
+File "fixtures/typing/reject/bad/values.zn", line 24, characters 11-12:
+24 |     spawn g!nudge();
+   |           ^
+Error: `g` overlaps `g`, which a spawned `mut` call in this block or around it already borrows
+File "fixtures/typing/reject/bad/values.zn", line 37, characters 39-48:
+37 | (this Kiosk)[index Int] => this.slots[leaving()];
+   |                                       ^^^^^^^^^
+Error: `leaving` can exit, which ends the block its call is written in, and this call is in no block
+File "fixtures/typing/reject/bad/values.zn", line 40, characters 21-30:
+40 | Ballot{ count Int = leaving(); } => init{ count; }
+   |                     ^^^^^^^^^
+Error: `leaving` can exit, which ends the block its call is written in, and this call is in no block
 File "fixtures/typing/reject/bad/veiled.zn", line 37, characters 27-32:
 37 | Int peeked(x T Type) => x.level;
    |                           ^^^^^

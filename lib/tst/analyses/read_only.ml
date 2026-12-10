@@ -543,8 +543,9 @@ and stat env w (s : T.Stat.t) =
 (* ---------------------------------------------------------------------- *)
 
 (* A summary counts a body's parameters in order, as a call's arguments that
-   pass a value line up with them (Call.passed). *)
-type body = { decl : int; signature : S.t; params : T.Parameter.t list; run : walk -> unit }
+   pass a value line up with them (Call.passed). A value has no parameters
+   and no summary: [decl] and [signature] are a verb's or a subscript's. *)
+type body = { decl : int option; signature : S.t option; params : T.Parameter.t list; run : walk -> unit }
 
 let walk_body summaries multi ~report (b : body) =
   let w =
@@ -558,7 +559,9 @@ let walk_body summaries multi ~report (b : body) =
       resolved = [];
     }
   in
-  let writable_this = b.signature.S.is_mut && S.is_method b.signature in
+  let writable_this =
+    match b.signature with Some sg -> sg.S.is_mut && S.is_method sg | None -> false
+  in
   List.iter
     (fun (q : T.Parameter.t) ->
       let p = q.T.Parameter.local in
@@ -583,40 +586,30 @@ let walk_body summaries multi ~report (b : body) =
         Taint.remove (elem 0 [] []) (to_index (taint_of w this.T.Parameter.local))
     | _ -> Taint.empty
   in
-  Fixpoint.add w.summaries b.decl { result = to_index w.returned; into_this }
+  Option.iter (fun d -> Fixpoint.add w.summaries d { result = to_index w.returned; into_this }) b.decl
 
+(* Every body: a verb's, a subscript's, and each value of a constant, an
+   enum map or a default, so the lambdas in a value are checked too. *)
 let bodies env (p : T.Program.t) =
-  let of_decl (d : T.Decl.t) =
-    match d.T.Decl.node with
-    | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-        Some { decl = d.T.Decl.id; signature; params; run = (fun w -> block env w body) }
-    | T.Decl.Subscript { signature; params; value = Some v } ->
-        Some
-          {
-            decl = d.T.Decl.id;
-            signature;
-            params;
-            run = (fun w -> w.returned <- Taint.union w.returned (expr env w v));
-          }
-    | _ -> None
-  in
   List.concat_map
-    (fun (pkg : T.Package.t) -> List.filter_map of_decl pkg.T.Package.decls)
-    p.T.Program.packages
-  @ List.map
-      (fun (i : T.Instance.t) ->
-        {
-          decl = i.T.Instance.decl;
-          signature = i.T.Instance.signature;
-          params = i.T.Instance.params;
-          run = (fun w -> Env.in_instance env i (fun () -> block env w i.T.Instance.body));
-        })
-      p.T.Program.instances
+    (fun (b : Bodies.t) ->
+      let decl = Some b.Bodies.decl and signature = Bodies.signature b and params = Bodies.params b in
+      let within f = Bodies.within env b f in
+      match b.Bodies.form with
+      | Bodies.Verb { body; _ } | Bodies.Subscript { body = Bodies.Returning body; _ } ->
+          [ { decl; signature; params; run = (fun w -> within (fun () -> block env w body)) } ]
+      | Bodies.Subscript { body = Bodies.Place v; _ } ->
+          [ { decl; signature; params; run = (fun w -> w.returned <- Taint.union w.returned (expr env w v)) } ]
+      | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ ->
+          List.map
+            (fun v -> { decl = None; signature = None; params = []; run = (fun w -> ignore (expr env w v)) })
+            (Bodies.values b))
+    (Bodies.all p)
 
 let run env ~multi (p : T.Program.t) =
   let summaries = summaries () in
   let bodies = bodies env p in
   (* Every body's summary starts empty, so a callee not yet walked is not
      mistaken for a callee that has no body to walk. *)
-  List.iter (fun (b : body) -> Fixpoint.start summaries b.decl) bodies;
+  List.iter (fun (b : body) -> Option.iter (Fixpoint.start summaries) b.decl) bodies;
   Fixpoint.settle summaries bodies (walk_body summaries multi)

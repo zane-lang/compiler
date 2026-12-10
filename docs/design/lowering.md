@@ -476,7 +476,9 @@ settles and drains those scopes around the call
 
 **L15. One LLVM module per program.** Lowering reads every package the TST
 holds and writes one module: every instance, every non-generic verb, every
-lifted lambda. A package does not reach codegen as a unit of its own.
+lifted lambda. It takes the code to lower from the same list of bodies the
+analyses walk (`Tst.Bodies.all`, [`semantics.md`](semantics.md) §3). A
+package does not reach codegen as a unit of its own.
 [`separate-compilation.md`](separate-compilation.md) designs one object per
 package, which a library's prebuilt release needs.
 

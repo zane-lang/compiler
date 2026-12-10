@@ -1,0 +1,40 @@
+package bad;
+
+/// Every body is checked, not only a verb's: a lambda in a constant is a
+/// body of its own, so the read-only, lifetime and spawn rules hold in it.
+penLambda Unit(pen &Pen) {
+	k &Pen = pen;
+	k!fill();
+	return Unit();
+}
+
+raiseLambda Unit() {
+	outer Branch(Leaf(Int(1)));
+	r &Leaf = outer.leaf;
+	inside({
+		inner Branch(Leaf(Int(2)));
+		r = inner.leaf;
+	});
+	return Unit();
+}
+
+spawnLambda Unit() {
+	g Gauge(Int(1));
+	spawn g!nudge();
+	spawn g!nudge();
+	return Unit();
+}
+
+/// A call to an exiting verb is written in no block in a declared
+/// subscript's place and in a field constructor's default too, as in a
+/// generic subscript's instance.
+Int leaving() {
+	@controlflow$exitFromCall();
+	return Int(1);
+}
+
+type Kiosk = struct { slots Array<Int, 2>; }
+(this Kiosk)[index Int] => this.slots[leaving()];
+
+type Ballot = struct { count Int; }
+Ballot{ count Int = leaving(); } => init{ count; }

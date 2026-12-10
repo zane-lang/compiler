@@ -315,31 +315,26 @@ let verb env projections (sg : S.t) ps run =
 let run env (p : T.Program.t) =
   let projections = States.projections p in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-              verb env projections signature params (fun w -> block env w body)
-          | T.Decl.Subscript { signature; params; value = Some v } ->
-              verb env projections signature params (fun w -> expr env w v)
-          | T.Decl.Constant { ty; value; _ } ->
-              let w = fresh projections ty in
-              expr env w value;
-              store env w ty value
-          | T.Decl.Enum_map { ty; entries; _ } ->
-              let w = fresh projections ty in
-              List.iter
-                (fun (_, v) ->
-                  expr env w v;
-                  store env w ty v)
-                entries
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) ->
-      Env.in_instance env i (fun () ->
-          verb env projections i.T.Instance.signature i.T.Instance.params (fun w ->
-              block env w i.T.Instance.body)))
-    p.T.Program.instances
+    (fun (b : Bodies.t) ->
+      match b.Bodies.form with
+      | Bodies.Verb { signature; params; body } | Bodies.Subscript { signature; params; body = Bodies.Returning body }
+        ->
+          Bodies.within env b (fun () -> verb env projections signature params (fun w -> block env w body))
+      | Bodies.Subscript { signature; params; body = Bodies.Place v } ->
+          verb env projections signature params (fun w -> expr env w v)
+      | Bodies.Constant { ty; value; _ } ->
+          let w = fresh projections ty in
+          expr env w value;
+          store env w ty value
+      | Bodies.Enum_map { ty; entries; _ } ->
+          let w = fresh projections ty in
+          List.iter
+            (fun (_, v) ->
+              expr env w v;
+              store env w ty v)
+            entries
+      (* A default is stored where a call that leaves its entry out passes
+         it, and that store is checked there; here its value is read, so
+         the lambdas in it are checked. *)
+      | Bodies.Default { value; _ } -> expr env (fresh projections value.T.Expr.ty) value)
+    (Bodies.all p)

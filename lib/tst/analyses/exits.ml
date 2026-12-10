@@ -52,29 +52,20 @@ let callee e = Option.map (fun (id, (r : T.Verb_ref.t)) -> (id, r.T.Verb_ref.nam
    exiting verbs, by declaration. *)
 let run env (p : T.Program.t) =
   let exiting = Hashtbl.create 8 in
-  let bodies =
-    List.concat_map
-      (fun (pkg : T.Package.t) ->
-        List.filter_map
-          (fun (d : T.Decl.t) ->
-            match d.T.Decl.node with
-            | T.Decl.Verb { body = T.Decl.Checked { body; _ }; _ } -> Some (d.T.Decl.id, body)
-            (* A constant's value, and an enum map's entries, are walked for
-               the lambdas in them. *)
-            | T.Decl.Constant { value; _ } ->
-                let stat = { T.Stat.node = T.Stat.Expr value; span = value.T.Expr.span } in
-                Some (d.T.Decl.id, { T.Block.binder = None; stats = [ stat ]; span = value.T.Expr.span })
-            | T.Decl.Enum_map { entries; _ } ->
-                let stat (_, (e : T.Expr.t)) = { T.Stat.node = T.Stat.Expr e; span = e.T.Expr.span } in
-                Some (d.T.Decl.id, { T.Block.binder = None; stats = List.map stat entries; span = d.T.Decl.span })
-            | _ -> None)
-          pkg.T.Package.decls)
-      p.T.Program.packages
-    @ List.map
-        (fun (i : T.Instance.t) -> (i.T.Instance.decl, i.T.Instance.body))
-        p.T.Program.instances
-  in
-  List.iter (fun (id, b) -> if block b then Hashtbl.replace exiting id ()) bodies;
+  (* Every body: a call written in a subscript's place or in a default is
+     written out where the subscript or the constructor is used, and a
+     lambda in a constant's value, an enum map's entry or a default has a
+     frame of its own, which may not exit either. *)
+  let bodies = Bodies.all p in
+  List.iter
+    (fun (b : Bodies.t) ->
+      let own =
+        match Bodies.code b with
+        | Bodies.Block body -> block body
+        | Bodies.Value _ | Bodies.Entries _ -> List.exists (fun v -> expr_exits v <> []) (Bodies.values b)
+      in
+      if own then Hashtbl.replace exiting b.Bodies.decl ())
+    bodies;
   (* [in_block]: whether the call is written in a block argument. *)
   let rec walk_block in_block (b : T.Block.t) =
     List.iter (fun s -> List.iter (walk in_block) (stat_exprs s)) b.T.Block.stats
@@ -105,7 +96,7 @@ let run env (p : T.Program.t) =
             walk_block false b)
       (parts e)
   in
-  List.iter (fun (_, b) -> walk_block false b) bodies;
+  List.iter (Bodies.walk ~block:(walk_block false) ~value:(walk false)) bodies;
   (* The runtime calls the root's `main`, from no block (packages.md §6.2). *)
   (match p.T.Program.packages with
   | root :: _ ->

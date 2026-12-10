@@ -37,64 +37,42 @@ and expr_calls (e : T.Expr.t) =
       (Traverse.parts e)
 
 let run env (p : T.Program.t) =
-  (* The verbs written out at each call, by declaration and instance: each
-     that takes a concept at its instance (Call.expands), as lowering
-     decides. *)
+  (* Only the bodies of verbs and subscripts are written out where they are
+     used; a constant, an enum map and a default are values, which no call
+     writes out. A foreign verb's body is C, so writing it out reaches no
+     call. *)
+  let bodies = Bodies.signed (Bodies.all p) in
+  let args (b : Bodies.t) = match b.Bodies.instance with Some i -> i.T.Instance.args | None -> [] in
+  (* The verbs and subscripts written out at each call, by declaration and
+     instance: each that takes a concept at its instance (Call.expands), as
+     lowering decides. *)
   let names = Hashtbl.create 16 in
-  List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { signature; body = T.Decl.Checked _ | T.Decl.Foreign _ } when Call.expands signature [] ->
-              Hashtbl.replace names (node d.T.Decl.id []) signature.S.name
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) ->
-      if Call.expands i.T.Instance.signature (substitution i.T.Instance.args) then
-        Hashtbl.replace names (node i.T.Instance.decl i.T.Instance.args) i.T.Instance.signature.S.name)
-    p.T.Program.instances;
   (* The declared subscripts, which are written out where they are used and
      so pass the calls in their bodies on to each body that uses them. *)
   let through = Hashtbl.create 16 in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Subscript _ -> Hashtbl.replace through d.T.Decl.id ()
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
+    (fun (b : Bodies.t) ->
+      (match Bodies.signature b with
+      | Some signature when Call.expands signature (substitution (args b)) ->
+          Hashtbl.replace names (node b.Bodies.decl (args b)) signature.S.name
+      | _ -> ());
+      match b.Bodies.form with
+      | Bodies.Subscript _ -> Hashtbl.replace through b.Bodies.decl ()
+      | Bodies.Verb _ | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ -> ())
+    bodies;
   let written_out ((id, _) as n) = Hashtbl.mem names n || Hashtbl.mem through id in
   (* The verbs and subscripts that the bodies of each expanding verb and
      subscript call: the body of its declaration, or the bodies of its
      instances when it is generic. Only calls to expanding verbs and
      subscripts count. *)
   let edges = Hashtbl.create 16 in
-  let add id body =
-    if written_out id then
-      List.iter
-        (fun (callee, e) -> if written_out callee then Hashtbl.add edges id (callee, e))
-        (calls body)
-  in
   List.iter
-    (fun (pkg : T.Package.t) ->
-      List.iter
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { body = T.Decl.Checked { body; _ }; _ } -> add (node d.T.Decl.id []) body
-          | T.Decl.Subscript { value = Some v; _ } ->
-              let stat = { T.Stat.node = T.Stat.Expr v; span = v.T.Expr.span } in
-              add (node d.T.Decl.id []) { T.Block.binder = None; stats = [ stat ]; span = v.T.Expr.span }
-          | _ -> ())
-        pkg.T.Package.decls)
-    p.T.Program.packages;
-  List.iter
-    (fun (i : T.Instance.t) -> add (node i.T.Instance.decl i.T.Instance.args) i.T.Instance.body)
-    p.T.Program.instances;
+    (fun (b : Bodies.t) ->
+      let id = node b.Bodies.decl (args b) in
+      if written_out id then
+        let found = match Bodies.code b with Bodies.Block body -> calls body | _ -> List.concat_map expr_calls (Bodies.values b) in
+        List.iter (fun (callee, e) -> if written_out callee then Hashtbl.add edges id (callee, e)) found)
+    bodies;
   (* Whether writing out [from] reaches a call to [target]. *)
   let reaches from target =
     let seen = Hashtbl.create 16 in

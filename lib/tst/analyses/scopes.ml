@@ -638,29 +638,28 @@ let walk summaries ~report decl (ret, abort) (params : T.Parameter.t list) body 
     w.report <- true;
     once ()
   end;
-  Fixpoint.add summaries decl w.rests
+  Option.iter (fun d -> Fixpoint.add summaries d w.rests) decl
 
+(* Every body but a subscript's: a subscript's body names a place, which
+   it hands back without storing it anywhere (functions.md §2.9). A value of
+   a constant, an enum map or a default stores nothing either, but the
+   lambdas in it are bodies of their own, so each value is walked, with no
+   summary. *)
 let bodies env (p : T.Program.t) =
   List.concat_map
-    (fun (pkg : T.Package.t) ->
-      List.filter_map
-        (fun (d : T.Decl.t) ->
-          match d.T.Decl.node with
-          | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-              Some (d.T.Decl.id, (signature.S.ret, signature.S.abort), params, fun w -> block env w body)
-          | _ -> None)
-        pkg.T.Package.decls)
-    p.T.Program.packages
-  @ List.filter_map
-      (fun (i : T.Instance.t) ->
-        if i.T.Instance.signature.S.kind = S.Subscript then None
-        else
-          Some
-            ( i.T.Instance.decl,
-              (i.T.Instance.signature.S.ret, i.T.Instance.signature.S.abort),
-              i.T.Instance.params,
-              fun w -> Env.in_instance env i (fun () -> block env w i.T.Instance.body) ))
-      p.T.Program.instances
+    (fun (b : Bodies.t) ->
+      match b.Bodies.form with
+      | Bodies.Verb { signature; params; body } ->
+          [
+            ( Some b.Bodies.decl,
+              (signature.S.ret, signature.S.abort),
+              params,
+              fun w -> Bodies.within env b (fun () -> block env w body) );
+          ]
+      | Bodies.Subscript _ -> []
+      | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ ->
+          List.map (fun v -> (None, (Ty.Error, None), [], fun w -> ignore (expr env w v))) (Bodies.values b))
+    (Bodies.all p)
 
 (* Summaries first, to a fixed point, since verbs may call each other in a
    cycle; then each body once more to report. *)

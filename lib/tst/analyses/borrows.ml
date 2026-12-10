@@ -622,28 +622,18 @@ let roles (params : T.Parameter.t list) =
    other in a cycle; then every body once more to report. *)
 let run env (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
-  let plain f = f () in
+  (* Every body: a verb's, a subscript's and an instance's with its
+     parameters, and each value of a constant, an enum map or a default.
+     Only a verb's summary is read by its callers. *)
   let verbs =
     List.concat_map
-      (fun (pkg : T.Package.t) ->
-        List.concat_map
-          (fun (d : T.Decl.t) ->
-            match d.T.Decl.node with
-            | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-                [ (Some d.T.Decl.id, roles params, `Block body, plain) ]
-            | T.Decl.Subscript { value = Some v; _ } | T.Decl.Constant { value = v; _ } ->
-                [ (None, [], `Expr v, plain) ]
-            | T.Decl.Enum_map { entries; _ } -> List.map (fun (_, v) -> (None, [], `Expr v, plain)) entries
-            | _ -> [])
-          pkg.T.Package.decls)
-      p.T.Program.packages
-    @ List.map
-        (fun (i : T.Instance.t) ->
-          ( Some i.T.Instance.decl,
-            roles i.T.Instance.params,
-            `Block i.T.Instance.body,
-            fun f -> Env.in_instance env i f ))
-        p.T.Program.instances
+      (fun (b : Bodies.t) ->
+        let within f = Bodies.within env b f in
+        match Bodies.code b with
+        | Bodies.Block body ->
+            [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, within) ]
+        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, roles (Bodies.params b), `Expr v, within)) (Bodies.values b))
+      (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, start, within) ->
       within (fun overlaps ->
