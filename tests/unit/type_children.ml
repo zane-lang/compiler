@@ -58,7 +58,7 @@ let samples () =
   in
   let intrinsic =
     let a, b = (t (), n ()) in
-    (Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ a; b ] }, [ a; b ])
+    (Ty.prim_ty Tst.Intrinsic.Array ~args:[ a; b ], [ a; b ])
   in
   let one f =
     let a = t () in

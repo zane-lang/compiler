@@ -182,9 +182,8 @@ let require w p say =
 
 let pool_start (r : T.Verb_ref.t) =
   match r.T.Verb_ref.owner with
-  | S.Intrinsic ("@primitives$start" | "@primitives$startOn" | "@primitives$startAlone" | "@primitives$startAloneOn") ->
-      true
-  | _ -> false
+  | S.Intrinsic row -> Option.is_some (Intrinsic.pool_start row)
+  | S.Declared _ -> false
 
 (* What a call may store: the arguments other than the [i]th, into the
    subject's local when the call is [mutating], and into the local of each

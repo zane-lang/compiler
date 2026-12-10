@@ -76,8 +76,9 @@ let rec literal_of ctx (e : T.Expr.t) =
       | _ -> e)
   | T.Expr.Var (T.Name_ref.Number_param { value = Tst.Ty.Known n; _ }) ->
       { e with T.Expr.node = T.Expr.Integer_lit (string_of_int n) }
-  | T.Expr.Call { callee = { owner = Tst.Signature.Intrinsic spelling; _ }; args = [ T.Arg.Value v ]; _ }
-    when spelling = Tst.Intrinsics.negate_literal -> (
+  | T.Expr.Call
+      { callee = { owner = Tst.Signature.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Negate_literal; _ }; _ }; args = [ T.Arg.Value v ]; _ }
+    -> (
       let lit = literal_of ctx v in
       match lit.T.Expr.node with
       | T.Expr.Integer_lit s -> { e with T.Expr.node = T.Expr.Integer_lit (Tst.Intrinsics.negated_digits s) }
@@ -109,17 +110,17 @@ and element_reads ctx (lit : T.Expr.t) =
       match lookup ctx lit.T.Expr.span l with
       | Slot _ | Pointer _ ->
           let at node ty = { lit with T.Expr.node; ty } in
-          let i64 = Tst.Intrinsics.prim "I64" in
-          let array = at lit.T.Expr.node (Tst.Intrinsics.prim "Array" ~args:[ Tst.Ty.Type t; Tst.Ty.Number (Tst.Ty.Known n) ]) in
+          let i64 = Tst.Intrinsics.prim Tst.Intrinsic.I64 in
+          let array = at lit.T.Expr.node (Tst.Intrinsics.prim Tst.Intrinsic.Array ~args:[ Tst.Ty.Type t; Tst.Ty.Number (Tst.Ty.Known n) ]) in
           let index i =
             let ctor =
-              Tst.Call.intrinsic_ref "@primitives$I64" ~where:(fun s -> Tst.Call.takes s = Some (Tst.Ty.Concept Tst.Ty.Integer_lit))
+              Tst.Call.intrinsic_ref (Tst.Intrinsic.Construct (Tst.Intrinsic.Scalar Tst.Intrinsic.I64)) ~where:(fun _ -> true)
             in
             at (T.Expr.Construct { ctor; args = [ T.Arg.Value (at (T.Expr.Integer_lit (string_of_int (i + 1))) (Tst.Ty.Concept Tst.Ty.Integer_lit)) ]; handler = None }) i64
           in
           let impl =
-            Tst.Call.intrinsic_ref "@primitives$[]" ~name:"[]" ~where:(fun s ->
-                match Tst.Call.takes s with Some (Tst.Ty.Intrinsic { name = "Array"; _ }) -> true | _ -> false)
+            Tst.Call.intrinsic_ref Tst.Intrinsic.Subscript ~name:"[]" ~where:(fun s ->
+                match Tst.Call.takes s with Some t -> Tst.Ty.is_prim Tst.Intrinsic.Array t | None -> false)
           in
           at (T.Expr.Array_lit (List.init n (fun i -> at (T.Expr.Subscript { target = array; impl; args = [ index i ] }) t))) lit.T.Expr.ty
       | _ -> lit)
@@ -129,30 +130,33 @@ and element_reads ctx (lit : T.Expr.t) =
    them (lexical.md §7). *)
 let digits s = String.concat "" (String.split_on_char '\'' s)
 
-(* A storage primitive's constructor embeds its literal (types.md §2.7). *)
-let literal ctx span name (arg : T.Expr.t) : Expr.t =
-  match (name, (literal_of ctx arg).T.Expr.node) with
-  | "I64", T.Expr.Integer_lit s -> (
+(* A storage primitive's constructor embeds its literal (types.md §2.7):
+   [c] is the constructor's row (Tst.Intrinsic.construct), [r] its row for
+   the messages. *)
+let literal ctx span (r : Tst.Intrinsic.t) (c : Tst.Intrinsic.construct) (arg : T.Expr.t) : Expr.t =
+  let spelling = r.Tst.Intrinsic.spelling in
+  match (c, (literal_of ctx arg).T.Expr.node) with
+  | Tst.Intrinsic.Scalar Tst.Intrinsic.I64, T.Expr.Integer_lit s -> (
       match Int64.of_string_opt (digits s) with
       | Some i -> { Expr.node = Expr.Int i; ty = Nodes.Ty.I64 }
-      | None -> refuse span (Printf.sprintf "`%s` is out of range for `@primitives$I64`" s))
-  | "I32", T.Expr.Integer_lit s -> (
+      | None -> refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling))
+  | Tst.Intrinsic.Scalar Tst.Intrinsic.I32, T.Expr.Integer_lit s -> (
       match Int32.of_string_opt (digits s) with
       | Some i -> { Expr.node = Expr.Int (Int64.of_int32 i); ty = Nodes.Ty.I32 }
-      | None -> refuse span (Printf.sprintf "`%s` is out of range for `@primitives$I32`" s))
-  | "U8", T.Expr.Integer_lit s -> (
+      | None -> refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling))
+  | Tst.Intrinsic.Scalar Tst.Intrinsic.U8, T.Expr.Integer_lit s -> (
       match Int64.of_string_opt (digits s) with
       | Some i when i >= 0L && i <= 255L -> { Expr.node = Expr.Int i; ty = Nodes.Ty.I8 }
-      | _ -> refuse span (Printf.sprintf "`%s` is out of range for `@primitives$U8`" s))
-  | ("F64" | "F32"), T.Expr.Decimal_lit s ->
-      let ty = if name = "F32" then Nodes.Ty.F32 else Nodes.Ty.F64 in
+      | _ -> refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling))
+  | Tst.Intrinsic.Scalar ((Tst.Intrinsic.F64 | Tst.Intrinsic.F32) as p), T.Expr.Decimal_lit s ->
+      let ty = if p = Tst.Intrinsic.F32 then Nodes.Ty.F32 else Nodes.Ty.F64 in
       let value =
         if ty = Nodes.Ty.F32 then Tst.Decimal.to_single (digits s) else float_of_string (digits s)
       in
       if Float.is_finite value then { Expr.node = Expr.Float value; ty }
-      else refuse span (Printf.sprintf "`%s` is out of range for `@primitives$%s`" s name)
-  | "String", T.Expr.Text_lit pieces when Option.is_some (text_of pieces) ->
+      else refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling)
+  | Tst.Intrinsic.Text_literal { escaped = false }, T.Expr.Text_lit pieces when Option.is_some (text_of pieces) ->
       { Expr.node = Expr.Text (Option.get (text_of pieces)); ty = Nodes.Ty.Handle }
-  | "String.escaped", T.Expr.Text_lit pieces when Option.is_some (text_of pieces) ->
+  | Tst.Intrinsic.Text_literal { escaped = true }, T.Expr.Text_lit pieces when Option.is_some (text_of pieces) ->
       { Expr.node = Expr.Text (escaped (Option.get (text_of pieces))); ty = Nodes.Ty.Handle }
-  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `@primitives$%s` of something not its literal" name)
+  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not its literal" spelling)

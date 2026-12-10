@@ -69,10 +69,6 @@ let projections (p : T.Program.t) =
     (Bodies.all p);
   table
 
-let is_intrinsic name = function
-  | Ty.Intrinsic { namespace = "primitives"; name = n; _ } -> n = name
-  | _ -> false
-
 (* A step into fixed storage keeps its base's state. A member of a fresh
    value is part of a temporary, which, like a list element, is neither an
    owner a store may move from nor a place a reference may name. *)
@@ -105,7 +101,7 @@ let rec state ?(inside = []) s (e : T.Expr.t) =
       match impl.T.Verb_ref.owner with
       | S.Intrinsic _ ->
           let t = Ty.strip_mode target.T.Expr.ty in
-          if is_intrinsic "ListRef" t then Contingent else fixed (base ())
+          if Ty.is_prim Intrinsic.List_ref t then Contingent else fixed (base ())
       | S.Declared id -> (
           match Hashtbl.find_opt s.projections id with
           (* A projection that keeps reaching subscripts never finds a place

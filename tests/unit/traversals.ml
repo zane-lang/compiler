@@ -73,7 +73,7 @@ let leaf () =
 let block () = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Expr (leaf ()); span } ]; span }
 let verb =
   {
-    T.Verb_ref.owner = Tst.Signature.Intrinsic "@test$verb";
+    T.Verb_ref.owner = Tst.Signature.Intrinsic (Tst.Intrinsic.stand_in "@test$verb");
     name = "verb";
     signature = Tst.Intrinsics.negate_signature;
     instance = [];

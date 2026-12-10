@@ -22,6 +22,7 @@
 module T = Tst.Nodes
 module S = Tst.Signature
 module Tty = Tst.Ty
+module Ti = Tst.Intrinsic
 open Nodes
 
 open State
@@ -52,28 +53,35 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
           joined st (settle ()) value
       | Literal _ | Code _ -> Diagnostic.bug ~span "lowering: a block or literal parameter read as a value")
   | T.Expr.Bool_lit b -> { Expr.node = Expr.Bool b; ty = Nodes.Ty.I1 }
-  | T.Expr.Construct { ctor = { owner = S.Intrinsic spelling; _ }; args; handler = None } ->
-      Lower_data.primitive walk st ctx span spelling args e.T.Expr.ty
-  | T.Expr.Coerce { ctor = { owner = S.Intrinsic spelling; _ }; value } ->
-      Lower_data.primitive walk st ctx span spelling [ T.Arg.Value value ] e.T.Expr.ty
+  | T.Expr.Construct { ctor = { owner = S.Intrinsic _; signature; _ }; args; handler = None } ->
+      Lower_data.primitive walk st ctx span signature args e.T.Expr.ty
+  | T.Expr.Coerce { ctor = { owner = S.Intrinsic _; signature; _ }; value } ->
+      Lower_data.primitive walk st ctx span signature [ T.Arg.Value value ] e.T.Expr.ty
   | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ } as r; args; handler }
   | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler } ->
       Lower_calls.call walk st ctx span (verb_of st id instance) (passed r args) handler e.T.Expr.ty
   | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ } as r; value } ->
       Lower_calls.call walk st ctx span (verb_of st id instance) (passed r [ T.Arg.Value value ]) None
         e.T.Expr.ty
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler = None }
-    when String.starts_with ~prefix:"@operators$" spelling ->
-      Lower_intrinsics.operation walk st ctx span spelling args e.T.Expr.ty
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler = None }
-    when String.starts_with ~prefix:"@math$" spelling ->
-      Lower_intrinsics.math walk st ctx span spelling args e.T.Expr.ty
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler = None }
-    when Lower_workers.runs spelling ->
-      Lower_workers.call walk st ctx span spelling args e.T.Expr.ty
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; _ }
-    when Lower_intrinsics.runs spelling ->
-      Lower_intrinsics.call walk st ctx span e
+  (* A call to an intrinsic, by how its row says it is lowered
+     (Tst.Intrinsic.lowering). *)
+  | T.Expr.Call { callee = { owner = S.Intrinsic r; _ }; args; handler } -> (
+      let spelling = r.Ti.spelling in
+      match (r.Ti.lowering, handler) with
+      | Ti.Operation op, None -> Lower_intrinsics.operation walk st ctx span spelling op args e.T.Expr.ty
+      | Ti.Math fn, None -> Lower_intrinsics.math walk st ctx span fn args e.T.Expr.ty
+      | Ti.Pool p, None -> Lower_workers.call walk st ctx span spelling p args e.T.Expr.ty
+      | Ti.Runtime_call rt, handler -> Lower_intrinsics.call walk st ctx span r rt args handler
+      (* A worker's `Unit` as a value, as a spawned call's frame reads it: the
+         worker's loop, then no value. *)
+      | Ti.Control (Ti.Work | Ti.Register), _ ->
+          let body = stat st ctx { T.Stat.node = T.Stat.Expr e; span } in
+          { Expr.node = Expr.Expand { label = fresh st; body; result = None }; ty = Nodes.Ty.Void }
+      | Ti.Control (Ti.Branch | Ti.Repeat | Ti.Run | Ti.Exit_from_call), _ ->
+          refuse span (Printf.sprintf "lowering does not handle `%s` used as a value yet" spelling)
+      | (Ti.Operation _ | Ti.Math _ | Ti.Pool _), Some _
+      | (Ti.Construct _ | Ti.Subscript | Ti.Negate_literal | Ti.Stand_in), _ ->
+          Diagnostic.bug ~span "lowering: an expression of a form it has no case for")
   | T.Expr.Subscript _ -> (
       (* The element's own storage: an `&` element holds the reference, so
          this reads the reference directly rather than asking [addr] for it,
@@ -176,14 +184,6 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       | None -> Diagnostic.bug ~span "lowering found no package constant here")
   | T.Expr.Call_value { callee; args; handler } ->
       Lower_calls.call_value walk st ctx span callee args handler
-  (* A worker's `Unit` as a value, as a spawned call's frame reads it: the
-     worker's loop, then no value. *)
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; _ } when Tst.Intrinsics.is_worker spelling ->
-      let body = stat st ctx { T.Stat.node = T.Stat.Expr e; span } in
-      { Expr.node = Expr.Expand { label = fresh st; body; result = None }; ty = Nodes.Ty.Void }
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; _ }
-    when String.starts_with ~prefix:"@controlflow$" spelling ->
-      refuse span (Printf.sprintf "lowering does not handle `%s` used as a value yet" spelling)
   (* A foreign variable's capability is the address of its C global, under
      the name its package's renaming gives it (docs/design/ffi.md F9,
      F12), and a stamp that no drain reads, since nothing ends a
@@ -802,12 +802,12 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
   | T.Stat.Expr
       {
         T.Expr.node =
-          T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler = None };
+          T.Expr.Call
+            { callee = { owner = S.Intrinsic { Ti.lowering = Ti.Control control; spelling; _ }; _ }; args; handler = None };
         _;
-      }
-    when String.length spelling > 13 && String.sub spelling 0 13 = "@controlflow$" -> (
-      match (spelling, args) with
-      | "@controlflow$branch", [ T.Arg.Value cond; body ] ->
+      } -> (
+      match (control, args) with
+      | Ti.Branch, [ T.Arg.Value cond; body ] ->
           let cond = expr st ctx cond in
           (* The block receives `@primitives$Unit`. A binder gets a slot of
              its own holding it, so a call that borrows the binder in place,
@@ -818,7 +818,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
             [ Stat.Let { id; value = unit_ } ]
           in
           [ Stat.If { cond; body = code ~pass st ctx span body } ]
-      | "@controlflow$repeat", [ T.Arg.Value count; body ] ->
+      | Ti.Repeat, [ T.Arg.Value count; body ] ->
           let count = expr st ctx count in
           (* Each pass receives its number, `1` through `count`: a counter
              the block's binder reads in place, which the pass advances
@@ -840,7 +840,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
               in
               [ Stat.Let { id; value = int 1L }; Stat.Repeat { count; body = run @ [ Stat.assign id next ] } ]
           | None -> [ Stat.Repeat { count; body = run } ])
-      | "@controlflow$run", [ T.Arg.Value value; body ] ->
+      | Ti.Run, [ T.Arg.Value value; body ] ->
           (* The block runs once and receives [value] as a parameter of its
              type receives an argument (memory.md §2.9). A block without a
              binder still has the value computed, for what computing it
@@ -866,12 +866,12 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
              stands for itself, as it does for an expanded verb's parameter. *)
           let bound = Lower_calls.bind_argument walk st ctx span ~is_mut:false ~viewed ~into:env bind l value in
           bound @ code st ctx span body
-      | "@controlflow$exitFromCall", [] -> ctx.exit_call span
-      | "@controlflow$work", [ T.Arg.Value subject; T.Arg.Value step; T.Arg.Value test ] ->
+      | Ti.Exit_from_call, [] -> ctx.exit_call span
+      | Ti.Work, [ T.Arg.Value subject; T.Arg.Value step; T.Arg.Value test ] ->
           let pins, subject = worker_subject st ctx span subject in
           let held, step = worker_held st ctx span step in
           pins @ held @ [ Stat.While { cond = worker_step st ctx span subject step test; body = [] } ]
-      | "@controlflow$register", [ T.Arg.Value subject; T.Arg.Value source; T.Arg.Value step; T.Arg.Value test ] ->
+      | Ti.Register, [ T.Arg.Value subject; T.Arg.Value source; T.Arg.Value step; T.Arg.Value test ] ->
           (* The subject, the event source and the step, each once, before
              the first step, in written order. An event source is a timer's
              interval (Type_layout); the first deadline is taken just
@@ -895,7 +895,8 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
                   body = [ Stat.assign deadline (runtime Runtime.Tick [ local every; local deadline ]) ];
                 };
             ]
-      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
+      | (Ti.Branch | Ti.Repeat | Ti.Run | Ti.Exit_from_call | Ti.Work | Ti.Register), _ ->
+          Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
   (* A fresh value that nothing keeps is held here, so the drain ends it. A
      fresh value that owns no block has nothing to end, so nothing holds
      it: for example, the element a discarded `swapRemove` moves out. *)

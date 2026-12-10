@@ -97,10 +97,27 @@ let fresh_param ~name ~kind =
   incr next_param;
   { id = !next_param; name; kind }
 
-let unit_primitive = Intrinsic { namespace = "primitives"; name = "Unit"; args = [] }
-let bool_primitive = Intrinsic { namespace = "primitives"; name = "Bool"; args = [] }
-let i64_primitive = Intrinsic { namespace = "primitives"; name = "I64"; args = [] }
-let string_primitive = Intrinsic { namespace = "primitives"; name = "String"; args = [] }
+(* The primitive type [p] (Intrinsic.prim) with the arguments [args]. *)
+let prim_ty ?(args = []) p =
+  let namespace, name = Intrinsic.prim_spelling p in
+  Intrinsic { namespace; name; args }
+
+(* The primitive [t] is, with its arguments: every pass asks this instead
+   of comparing a type's namespace and name. *)
+let prim = function
+  | Intrinsic { namespace; name; args } -> Option.map (fun p -> (p, args)) (Intrinsic.prim_of namespace name)
+  | _ -> None
+
+(* Whether [t] is the primitive [p], with any arguments. *)
+let is_prim p t = match prim t with Some (q, _) -> q = p | None -> false
+
+(* The arguments of [t] when it is the primitive [p]. *)
+let prim_args p t = match prim t with Some (q, args) when q = p -> Some args | _ -> None
+
+let unit_primitive = prim_ty Intrinsic.Unit
+let bool_primitive = prim_ty Intrinsic.Bool
+let i64_primitive = prim_ty Intrinsic.I64
+let string_primitive = prim_ty Intrinsic.String
 
 (* Whether every check accepts a value of [t] silently: the type of an
    expression that failed to type, or of a veiled value where a generic body

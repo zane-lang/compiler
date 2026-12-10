@@ -14,13 +14,21 @@ open Verbs
 open Outcome
 open Build
 
+(* `@primitives$Array` of an array literal, which lowering calls to make a
+   literal's array. *)
+let array_constructor =
+  lazy
+    (Tst.Intrinsics.signature
+       ~where:(fun s -> Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret)
+       (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal))
+
 (* The address of an element (functions.md §2.9): a list's or an array's
    element, checked against its length, or the place a declared subscript's
    body names, with `this` bound to the target's place. *)
 let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
   let int n = { Expr.node = Expr.Int (Int64.of_int n); ty = Nodes.Ty.I64 } in
   match (impl.owner, args) with
-  | S.Intrinsic "@primitives$[]", [ index ] -> (
+  | S.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Subscript; _ }, [ index ] -> (
       let target_ty = Tty.strip_mode target.T.Expr.ty in
       match (Types.element target_ty, Types.array_of target_ty) with
       | Some t, _ ->
@@ -160,9 +168,9 @@ let rec inert st ctx (e : T.Expr.t) =
   | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Bool_lit _ | T.Expr.Type_arg _ -> true
   | T.Expr.Text_lit pieces ->
       List.for_all (function T.Expr.Fragment _ -> true | T.Expr.Interpolation _ -> false) pieces
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler = None }
-    when String.starts_with ~prefix:"@operators$" spelling
-         || String.starts_with ~prefix:"@math$" spelling ->
+  | T.Expr.Call
+      { callee = { owner = S.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Operation _ | Tst.Intrinsic.Math _; _ }; _ }; args; handler = None }
+    ->
       inert_args st ctx args
   | T.Expr.Construct { ctor = { owner = S.Intrinsic _; _ }; args; handler = None } ->
       inert_args st ctx args
@@ -348,7 +356,7 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
   | T.Arg.Value e, Tty.Concept (Tty.Array_lit (t, n))
     when expands v && stored_elements t && is_array_lit (literal_of ctx e) ->
       let arr = array_type t n in
-      let value = w.primitive st ctx span "@primitives$Array" [ a ] arr in
+      let value = w.primitive st ctx span (Lazy.force array_constructor) [ a ] arr in
       let id = fresh st in
       let l = { p with T.Local.id = -id } in
       Hashtbl.replace ctx.env l.T.Local.id (slot st arr id);
@@ -380,7 +388,7 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
 and captured w st ctx span ~into (lit : T.Expr.t) =
   match lit.T.Expr.node with
   | T.Expr.Text_lit pieces when interpolates lit ->
-      let prim = Tst.Intrinsics.prim "String" in
+      let prim = Tst.Intrinsics.prim Tst.Intrinsic.String in
       let piece = function
         | T.Expr.Interpolation { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } as p
           when l.T.Local.name = interpolated_name ->
@@ -600,7 +608,7 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
   | Tty.Concept (Tty.Array_lit (t, n))
     when stored_elements t && is_array_lit (literal_of ctx a) ->
       let arr = array_type t n in
-      let value = w.primitive st ctx span "@primitives$Array" [ T.Arg.Value a ] arr in
+      let value = w.primitive st ctx span (Lazy.force array_constructor) [ T.Arg.Value a ] arr in
       let id = fresh st in
       bind p (slot st arr id);
       if held st span arr then

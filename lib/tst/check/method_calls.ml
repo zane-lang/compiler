@@ -132,7 +132,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
         Uses.probe env.per_check.uses ident.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
       let spelling = "@" ^ ns.N.Name.text ^ "$" ^ ident.N.Name.text in
       match Intrinsics.find_functions ns.N.Name.text ident.N.Name.text with
-      | cands when Intrinsics.is_worker spelling ->
+      | cands when List.exists Intrinsics.is_worker cands ->
           (* The worker intrinsics are `mut` methods of a subject of any
              type, named with their namespace (control-flow.md §4.1). *)
           if not is_mut then

@@ -15,7 +15,7 @@ module Env = Tst__Env
 module Overloads = Tst__Overloads
 
 let span = Source.Span.of_loc (Lexing.dummy_pos, Lexing.dummy_pos)
-let int = Ty.Intrinsic { namespace = "primitives"; name = "I64"; args = [] }
+let int = Ty.prim_ty Tst.Intrinsic.I64
 
 
 (* A span the language server could ask about: [Uses] records nothing at a

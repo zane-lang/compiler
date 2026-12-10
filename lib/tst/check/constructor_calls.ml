@@ -52,7 +52,7 @@ let case_form env ctx span tid payload built open_ case (args : N.Constructor_ar
       let actual = actual_of env ctx a in
         let s =
           {
-            S.owner = S.Intrinsic "<case>";
+            S.owner = S.Intrinsic (Intrinsic.stand_in "<case>");
             name = tid.Ty.name ^ "." ^ case;
             home = S.Package tid.Ty.package;
             kind = S.Function;
@@ -285,7 +285,7 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
         error env span "a number parameter has no constructor";
         `None
     | Type_decls.Concept_type c ->
-        error env span (Printf.sprintf "%s is a concept type, which has no constructor" (quote ("@concepts$" ^ c)));
+        error env span (Printf.sprintf "%s is a concept type, which has no constructor" (quote (Intrinsic.concept_spelling c)));
         `None
   in
   match target with

@@ -15,8 +15,8 @@ module N = Cgt.Nodes.Ty
 module L = Cgt.Nodes.Layout
 
 let span = Source.Span.of_loc (Lexing.dummy_pos, Lexing.dummy_pos)
-let prim name = Ty.Intrinsic { namespace = "primitives"; name; args = [] }
-let int = prim "I64"
+let prim p = Ty.prim_ty p
+let int = prim Tst.Intrinsic.I64
 let named ?(args = []) name = Ty.Named ({ Ty.package = "app"; name }, args)
 
 let layouts () =
@@ -29,19 +29,19 @@ let layouts () =
         ( "Mixed",
           [],
           Tst.Types.Struct
-            [ ("flag", prim "Bool"); ("n", int); ("small", prim "I32"); ("s", prim "String"); ("other", prim "I32") ],
+            [ ("flag", prim Tst.Intrinsic.Bool); ("n", int); ("small", prim Tst.Intrinsic.I32); ("s", prim Tst.Intrinsic.String); ("other", prim Tst.Intrinsic.I32) ],
           Some false );
         ( "Gap",
           [],
           Tst.Types.Struct
             [
-              ("a", prim "I32");
-              ("empty", Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type int; Ty.Number (Ty.Known 0) ] });
+              ("a", prim Tst.Intrinsic.I32);
+              ("empty", Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type int; Ty.Number (Ty.Known 0) ]);
               ("b", int);
             ],
           Some false );
       ];
-  let box = named "Box" ~args:[ Ty.Type (prim "F64") ] in
+  let box = named "Box" ~args:[ Ty.Type (prim Tst.Intrinsic.F64) ] in
   let mixed = named "Mixed" in
   check "a struct's members are ordered by alignment, and packed when C would pad them"
     (Type_layout.ty st span mixed = N.Packed (N.Struct [ N.I64; N.Handle; N.I32; N.I32; N.I1 ]));
@@ -84,8 +84,8 @@ let layouts () =
   check "a member's positions are at its place in the layout"
     (match Type_layout.positions st span mixed 0 [] with [ { L.kind = L.Text; offset = 8; _ } ] -> true | _ -> false);
   check "an instance is ordered by its own members"
-    (Type_layout.ty st span (named "Box" ~args:[ Ty.Type (prim "I32") ]) = N.Packed (N.Struct [ N.I64; N.I32 ])
-    && Type_layout.member_index st (named "Box" ~args:[ Ty.Type (prim "I32") ]) 0 = 1
+    (Type_layout.ty st span (named "Box" ~args:[ Ty.Type (prim Tst.Intrinsic.I32) ]) = N.Packed (N.Struct [ N.I64; N.I32 ])
+    && Type_layout.member_index st (named "Box" ~args:[ Ty.Type (prim Tst.Intrinsic.I32) ]) 0 = 1
     && Type_layout.member_index st box 0 = 0);
   check "members already in order stay where they are"
     (N.order [ N.I64; N.I32; N.I32; N.I1 ] = [| 0; 1; 2; 3 |] && not (N.reordered [ N.I64; N.I32; N.I1 ]));

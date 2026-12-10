@@ -13,9 +13,9 @@ open Support
 open Cgt_terms
 
 let span = Source.Span.of_loc (Lexing.dummy_pos, Lexing.dummy_pos)
-let prim name = Ty.Intrinsic { namespace = "primitives"; name; args = [] }
-let int = prim "I64"
-let float = prim "F64"
+let prim p = Ty.prim_ty p
+let int = prim Tst.Intrinsic.I64
+let float = prim Tst.Intrinsic.F64
 let named ?(args = []) name = Ty.Named ({ Ty.package = "app"; name }, args)
 let param name = Ty.fresh_param ~name ~kind:Ty.Type_kind
 
@@ -77,7 +77,7 @@ let ty () =
 
 let signature ?(kind = S.Function) ?(generics = []) name params ret =
   {
-    S.owner = S.Intrinsic name;
+    S.owner = S.Intrinsic (Tst.Intrinsic.stand_in name);
     name;
     home = S.Package "app";
     kind;
@@ -213,8 +213,8 @@ let overloads () =
 let string_constructors () =
   let params =
     List.filter_map
-      (fun ((namespace, name), (signature : S.t)) ->
-        if namespace = "primitives" && name = "String" then
+      (fun (_, (signature : S.t)) ->
+        if Ty.is_prim Tst.Intrinsic.String signature.S.ret then
           match signature.S.params with [ p ] -> Some p.S.ty | _ -> None
         else None)
       TIntrinsics.constructors
@@ -224,7 +224,7 @@ let string_constructors () =
       check
         ("String has a constructor from " ^ name)
         (List.exists (Ty.same scalar) params))
-    [ ("I32", prim "I32"); ("I64", prim "I64"); ("F32", prim "F32"); ("F64", prim "F64") ]
+    [ ("I32", prim Tst.Intrinsic.I32); ("I64", prim Tst.Intrinsic.I64); ("F32", prim Tst.Intrinsic.F32); ("F64", prim Tst.Intrinsic.F64) ]
 
 (* Every name a program writes in an intrinsic namespace, and every
    spelling a call to an intrinsic resolves to, has a description for the
@@ -234,7 +234,7 @@ let intrinsic_descriptions () =
     List.map (fun ns -> "@" ^ ns ^ "$") TIntrinsics.namespaces
     @ List.map TIntrinsics.spelling_of TIntrinsics.entries
     @ List.filter_map
-        (fun (s : S.t) -> match s.S.owner with S.Intrinsic spelling -> Some spelling | S.Declared _ -> None)
+        (fun (s : S.t) -> match s.S.owner with S.Intrinsic r -> Some r.Tst.Intrinsic.spelling | S.Declared _ -> None)
         TIntrinsics.every_verb
   in
   List.iter
@@ -264,6 +264,80 @@ let intrinsic_descriptions () =
     ];
   check "fill shows make" (List.for_all (has_param "make") (texts "@primitives$ArrayRef.fill"))
 
+(* Each intrinsic's row agrees with its signature: the row's indices name
+   parameters of the kinds the row gives them, every math function and
+   machine operation has a row, and every primitive has one entry in
+   [Intrinsics.types]. *)
+let intrinsic_rows () =
+  let module I = Tst.Intrinsic in
+  List.iter
+    (fun (s : S.t) ->
+      match s.S.owner with
+      | S.Declared _ -> check (s.S.name ^ " is an intrinsic") false
+      | S.Intrinsic r ->
+          let name = r.I.spelling ^ " (" ^ s.S.name ^ ")" in
+          let params = Array.of_list s.S.params in
+          let n = Array.length params in
+          let ty i = params.(i).S.ty in
+          let block i = match ty i with Ty.Concept (Ty.Block t) -> Some t | _ -> None in
+          List.iter
+            (fun (i, passes) ->
+              check (name ^ ": block " ^ string_of_int i ^ " is a parameter") (i >= 0 && i < n);
+              if i >= 0 && i < n then
+                check
+                  (name ^ ": block " ^ string_of_int i ^ " takes what the row passes")
+                  (match (block i, passes) with
+                  | Some t, I.Passes_unit -> Ty.is_prim I.Unit t
+                  | Some t, I.Pass_number -> Ty.is_prim I.I64 t
+                  | Some t, I.Passes_argument j -> j >= 0 && j < n && j <> i && Ty.same t (ty j)
+                  | None, _ -> false))
+            r.I.blocks;
+          List.iter
+            (fun i ->
+              check
+                (name ^ ": parameter " ^ string_of_int i ^ " runs often and is a block or a function")
+                (i >= 0 && i < n && match ty i with Ty.Concept (Ty.Block _) | Ty.Verb _ -> true | _ -> false))
+            r.I.often;
+          let supplied = List.length r.I.supplied in
+          check (name ^ ": the supplied parameters fit") (supplied <= n);
+          List.iteri
+            (fun k _ ->
+              let i = n - supplied + k in
+              check
+                (name ^ ": supplied parameter " ^ string_of_int i ^ " is a function")
+                (i >= 0 && match ty i with Ty.Verb _ -> true | _ -> false))
+            r.I.supplied;
+          check (name ^ ": the supplied parameters and Intrinsics.supplied_count agree")
+            (TIntrinsics.supplied_count s = supplied);
+          check (name ^ ": an exit takes no parameters") ((not r.I.exits) || n = 0);
+          List.iter
+            (fun (a, b) ->
+              check (name ^ ": rests name parameters") (a >= 0 && a < n && b >= 0 && b < n && a <> b))
+            r.I.rests;
+          (match I.pool_start r with
+          | Some (stateful, sources) ->
+              let named x = Array.exists (fun (p : S.param) -> p.S.name = x) params in
+              check (name ^ ": a stateful start supplies publish")
+                (stateful = List.mem I.Publish_value r.I.supplied && stateful = named "publish");
+              check (name ^ ": a start with sources takes them") (sources = named "sources");
+              check (name ^ ": a start supplies test") (List.mem I.Test r.I.supplied)
+          | None -> ());
+          if I.is_worker r then check (name ^ ": a worker supplies test") (r.I.supplied = [ I.Test ]);
+          check (name ^ ": only fill supplies an index")
+            (List.mem I.Fill_index r.I.supplied = (r.I.lowering = I.Construct I.Fill)))
+    TIntrinsics.every_verb;
+  let lowered l = List.exists (fun (s : S.t) -> match s.S.owner with S.Intrinsic r -> r.I.lowering = l | _ -> false) TIntrinsics.every_verb in
+  List.iter (fun m -> check ("@math$" ^ I.math_name m ^ " has a row") (lowered (I.Math m))) I.maths;
+  List.iter (fun o -> check (I.operation_name o ^ " has a row") (lowered (I.Operation o))) I.operations;
+  List.iter
+    (fun p ->
+      let text = I.prim_text p in
+      check
+        (text ^ " has one entry in Intrinsics.types")
+        (List.length (List.filter (fun (t : TIntrinsics.type_info) -> t.TIntrinsics.prim = p) TIntrinsics.types) = 1);
+      check (text ^ " is its own type") (Ty.is_prim p (Ty.prim_ty p)))
+    I.prims
+
 (* ---------------------------------------------------------------------- *)
 (* Type layout                                                            *)
 (* ---------------------------------------------------------------------- *)
@@ -274,12 +348,12 @@ let type_layout () =
   st.State.types <- types_table [ ("Box", [ t ], Tst.Types.Struct [ ("item", Ty.Param t); ("count", int) ], Some false) ];
   let box = named "Box" ~args:[ Ty.Type float ] in
   let array =
-    Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type int; Ty.Number (Ty.Known 3) ] }
+    Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type int; Ty.Number (Ty.Known 3) ]
   in
   let module N = Cgt.Nodes.Ty in
   check "Int is an i64" (Type_layout.ty st span int = N.I64);
   check "Float is an f64" (Type_layout.ty st span float = N.F64);
-  check "Unit is void" (Type_layout.ty st span (prim "Unit") = N.Void);
+  check "Unit is void" (Type_layout.ty st span (prim Tst.Intrinsic.Unit) = N.Void);
   check "an array is an LLVM array" (Type_layout.ty st span array = N.Array (N.I64, 3));
   check "array_of" (Tst.Types.array_of array = Some (int, 3));
   check "a struct's members are instantiated"
@@ -293,7 +367,7 @@ let type_layout () =
   (* An array of owning elements is one position, which names its
      element's layout, however long it is. *)
   let strings n =
-    Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type (prim "String"); Ty.Number (Ty.Known n) ] }
+    Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type (prim Tst.Intrinsic.String); Ty.Number (Ty.Known n) ]
   in
   let module L = Cgt.Nodes.Layout in
   check "an array of 100,000 strings is one position"
@@ -304,7 +378,7 @@ let type_layout () =
         | _ -> false)
     | _ -> false);
   check "an array of arrays of strings is one position"
-    (match Type_layout.positions st span (Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type (strings 10); Ty.Number (Ty.Known 1000) ] }) 0 [] with
+    (match Type_layout.positions st span (Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type (strings 10); Ty.Number (Ty.Known 1000) ]) 0 [] with
     | [ { L.kind = L.Array { count = 1000; stride = 240; elements }; _ } ] -> (
         match Hashtbl.find st.State.layouts elements with
         | [ { L.kind = L.Array { count = 10; stride = 24; _ }; _ } ] -> true
@@ -318,11 +392,11 @@ let type_layout () =
 let growing_types () =
   let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
   let t = param "T" in
-  let pair e = Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type e; Ty.Number (Ty.Known 2) ] } in
+  let pair e = Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type e; Ty.Number (Ty.Known 2) ] in
   st.State.types <-
     types_table
       [
-        ("Grow", [ t ], Tst.Types.Variant [ ("done", prim "Unit"); ("more", named "Grow" ~args:[ Ty.Type (pair (Ty.Param t)) ]) ], Some false);
+        ("Grow", [ t ], Tst.Types.Variant [ ("done", prim Tst.Intrinsic.Unit); ("more", named "Grow" ~args:[ Ty.Type (pair (Ty.Param t)) ]) ], Some false);
         ("Node", [ t ], Tst.Types.Struct [ ("next", Ty.Reference (named "Node" ~args:[ Ty.Type (pair (Ty.Param t)) ])) ], Some true);
       ];
   let grow = named "Grow" ~args:[ Ty.Type int ] in
@@ -1522,6 +1596,7 @@ let () =
   markings ();
   string_constructors ();
   intrinsic_descriptions ();
+  intrinsic_rows ();
   type_layout ();
   Member_order.run ();
   alignment ();

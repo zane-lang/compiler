@@ -22,7 +22,7 @@ let rec exits (b : T.Block.t) =
 
 and expr_exits (e : T.Expr.t) =
   match e.T.Expr.node with
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@controlflow$exitFromCall"; _ }; _ } -> [ e ]
+  | T.Expr.Call { callee = { owner = S.Intrinsic { Intrinsic.exits = true; _ }; _ }; _ } -> [ e ]
   | _ ->
       List.concat_map
         (function Same x -> expr_exits x | Arm b | Handler b | Block b -> exits b | Lambda _ -> [])

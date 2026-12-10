@@ -5,6 +5,7 @@
 module T = Tst.Nodes
 module S = Tst.Signature
 module Tty = Tst.Ty
+module Ti = Tst.Intrinsic
 open Nodes
 open State
 open Type_layout
@@ -12,42 +13,37 @@ open Build
 
 (* An `@operators$` operation (syntax.md §2.7). Its operands run in the order
    written, and are read in place: an operation keeps none of them. *)
-let operation w st ctx span spelling args (t : Tty.t) : Expr.t =
+let operation w st ctx span spelling (op : Ti.operation) args (t : Tty.t) : Expr.t =
   let t = ty st span t in
   let value = function
     | T.Arg.Value v -> w.borrow st ctx span v
     | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block passed to an operation"
   in
-  let name = String.sub spelling 11 (String.length spelling - 11) in
-  match (name, args) with
-  | ("negate" | "not"), [ v ] -> { Expr.node = Expr.Flip (value v); ty = t }
-  | _, [ l; r ] -> (
-      let l = value l in
-      let r = value r in
-      let op : Sst.Nodes.Operator.node =
-        match name with
-        | "add" | "disjoin" | "concat" -> Add
-        | "multiply" | "conjoin" -> Mul
-        | "divide" -> Div
-        | "equal" -> Eq
-        | "lessThan" -> Less
-        | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: no operation `%s`" spelling)
-      in
-      primitive_op span op t l r)
-  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+  let binary (o : Sst.Nodes.Operator.node) =
+    match args with
+    | [ l; r ] ->
+        let l = value l in
+        let r = value r in
+        primitive_op span o t l r
+    | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+  in
+  match (op, args) with
+  | (Ti.Negate | Ti.Not), [ v ] -> { Expr.node = Expr.Flip (value v); ty = t }
+  | (Ti.Negate | Ti.Not), _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+  | (Ti.Add | Ti.Disjoin | Ti.Concat), _ -> binary Add
+  | (Ti.Multiply | Ti.Conjoin), _ -> binary Mul
+  | Ti.Divide, _ -> binary Div
+  | Ti.Equal, _ -> binary Eq
+  | Ti.Less_than, _ -> binary Less
 
 (* A math function of `@math$` (math.md §2). Its operands run in the order
    written, and are read in place, as an operation's operands are. *)
-let math w st ctx span spelling args (t : Tty.t) : Expr.t =
-  let name = String.sub spelling 6 (String.length spelling - 6) in
-  match Math.of_name name with
-  | Some fn ->
-      let value = function
-        | T.Arg.Value v -> w.borrow st ctx span v
-        | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block passed to a math function"
-      in
-      { Expr.node = Expr.Math { fn; args = List.map value args }; ty = ty st span t }
-  | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: no math function `%s`" spelling)
+let math w st ctx span (fn : Math.fn) args (t : Tty.t) : Expr.t =
+  let value = function
+    | T.Arg.Value v -> w.borrow st ctx span v
+    | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block passed to a math function"
+  in
+  { Expr.node = Expr.Math { fn; args = List.map value args }; ty = ty st span t }
 
 (* The program's filesystem (effects.md §6.7). The program has one
    filesystem, so the runtime needs nothing from the subject. The paths and the
@@ -56,7 +52,7 @@ let math w st ctx span spelling args (t : Tty.t) : Expr.t =
    call aborts with it: an operation with no result returns the code, and
    one with a string or a list writes the code to [status] and gives an
    empty string or list. *)
-let files w st ctx span spelling args handler : Expr.t =
+let files w st ctx span spelling (f : Ti.file) args handler : Expr.t =
   let operands =
     match args with
     | T.Arg.Value _files :: rest ->
@@ -103,64 +99,20 @@ let files w st ctx span spelling args handler : Expr.t =
     in
     { Expr.node = Expr.Expand { label; body; result = Some result }; ty = t }
   in
-  match (spelling, operands) with
-  | "@filesystem$readFile", [ path ] -> made Runtime.File_read Nodes.Ty.Handle [ path ]
-  | "@filesystem$listDirectory", [ path ] -> made Runtime.Dir_list (Nodes.Ty.list_handle ()) [ path ]
-  | "@filesystem$writeFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 0L ]
-  | "@filesystem$appendFile", [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 1L ]
-  | "@filesystem$removeFile", [ path ] -> checked Runtime.File_remove [ path; int 0L ]
-  | "@filesystem$removeDirectory", [ path ] -> checked Runtime.File_remove [ path; int 1L ]
-  | "@filesystem$makeDirectory", [ path ] -> checked Runtime.Dir_make [ path ]
-  | "@filesystem$rename", [ from; to_ ] -> checked Runtime.File_rename [ from; to_ ]
-  | "@filesystem$fileKind", [ path ] -> { Expr.node = Expr.Runtime { fn = Runtime.File_kind; args = [ path ] }; ty = Nodes.Ty.I64 }
-  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
-
-(* The filesystem's operations, which [files] lowers. *)
-let file_operations =
-  [
-    "@filesystem$readFile";
-    "@filesystem$writeFile";
-    "@filesystem$appendFile";
-    "@filesystem$fileKind";
-    "@filesystem$removeFile";
-    "@filesystem$makeDirectory";
-    "@filesystem$removeDirectory";
-    "@filesystem$listDirectory";
-    "@filesystem$rename";
-  ]
-
-(* The intrinsics [call] lowers. *)
-let runs spelling =
-  List.mem spelling file_operations
-  || List.mem spelling
-         [
-           "@runtime$print";
-           "@runtime$setThreads";
-           "@runtime$setThreadsAuto";
-           "@runtime$arguments";
-           "@runtime$monotonicNanoseconds";
-           "@primitives$parseI64";
-           "@primitives$parseF64";
-           "@primitives$parseF64At";
-           "@primitives$sameRange";
-           "@primitives$hashRange";
-           "@primitives$push";
-           "@primitives$size";
-           "@primitives$remove";
-           "@primitives$swapRemove";
-           "@primitives$byteCount";
-           "@primitives$byteAt";
-           "@primitives$text";
-           "@primitives$appendRange";
-           "@primitives$appendOwn";
-           "@primitives$copyRange";
-           "@primitives$sort";
-           "@primitives$sortBy";
-           "@primitives$byteSet";
-           "@primitives$findPair";
-           "@primitives$findAny";
-           "@primitives$hashBytes";
-         ]
+  match (f, operands) with
+  | Ti.Read_file, [ path ] -> made Runtime.File_read Nodes.Ty.Handle [ path ]
+  | Ti.List_directory, [ path ] -> made Runtime.Dir_list (Nodes.Ty.list_handle ()) [ path ]
+  | Ti.Write_file, [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 0L ]
+  | Ti.Append_file, [ path; bytes ] -> checked Runtime.File_write [ path; bytes; int 1L ]
+  | Ti.Remove_file, [ path ] -> checked Runtime.File_remove [ path; int 0L ]
+  | Ti.Remove_directory, [ path ] -> checked Runtime.File_remove [ path; int 1L ]
+  | Ti.Make_directory, [ path ] -> checked Runtime.Dir_make [ path ]
+  | Ti.Rename, [ from; to_ ] -> checked Runtime.File_rename [ from; to_ ]
+  | Ti.File_kind, [ path ] -> { Expr.node = Expr.Runtime { fn = Runtime.File_kind; args = [ path ] }; ty = Nodes.Ty.I64 }
+  | ( ( Ti.Read_file | Ti.List_directory | Ti.Write_file | Ti.Append_file | Ti.Remove_file | Ti.Remove_directory
+      | Ti.Make_directory | Ti.Rename | Ti.File_kind ),
+      _ ) ->
+      Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
 
 (* A call to an operation the runtime performs for the program, or to a
    list's own operation. *)
@@ -185,13 +137,11 @@ let placed w st ctx span e =
     (id, pins, [], [ Stat.Let { id; value = w.lend st ctx span e } ])
   else (id, [], [ Stat.Let { id; value = w.lend st ctx span e } ], [])
 
-let call w st ctx span (e : T.Expr.t) : Expr.t =
-  match e.T.Expr.node with
-  | T.Expr.Call { callee = { owner = S.Intrinsic spelling; _ }; args; handler }
-    when List.mem spelling file_operations ->
-      files w st ctx span spelling args handler
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@runtime$print"; _ }; args; handler = None }
-    -> (
+let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
+  let spelling = r.Ti.spelling in
+  match (rt, args, handler) with
+  | Ti.File f, args, handler -> files w st ctx span spelling f args handler
+  | Ti.Print, args, None -> (
       (* The program has one console (effects.md §6.6), so the runtime needs
          nothing from the subject. The text is a borrowed value, which the
          runtime reads in place (L6). *)
@@ -202,8 +152,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
             ty = Nodes.Ty.Void;
           }
       | _ -> Diagnostic.bug ~span "lowering: `print` with the wrong arguments")
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@runtime$setThreads"; _ }; args; handler }
-    -> (
+  | Ti.Set_threads, args, handler -> (
       (* The pool is resized (concurrency.md §2.4), or, for a count below
          one, left as it was, and the call aborts with `Unit`. The program
          has one runtime, so the runtime needs nothing from the subject. *)
@@ -228,44 +177,21 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
           in
           { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void }
       | _ -> Diagnostic.bug ~span "lowering: `setThreads` with the wrong arguments")
-  | T.Expr.Call
-      {
-        callee = { owner = S.Intrinsic "@runtime$setThreadsAuto"; _ };
-        args = [ _ ];
-        handler = None;
-      } ->
+  | Ti.Set_threads_auto, [ _ ], None ->
       { Expr.node = Expr.Runtime { fn = Runtime.Set_threads_auto; args = [] }; ty = Nodes.Ty.Void }
   (* A new list of the program's arguments, each a string that owns its
      bytes (effects.md §6.6). The program has one runtime, so the runtime
      needs nothing from the subject. *)
-  | T.Expr.Call
-      { callee = { owner = S.Intrinsic "@runtime$arguments"; _ }; args = [ _ ]; handler = None } ->
+  | Ti.Arguments, [ _ ], None ->
       { Expr.node = Expr.Runtime { fn = Runtime.Arguments; args = [] }; ty = Nodes.Ty.list_handle () }
   (* A reading of the monotonic clock, in nanoseconds. The program has one
      clock, so the runtime needs nothing from the subject. *)
-  | T.Expr.Call
-      {
-        callee = { owner = S.Intrinsic "@runtime$monotonicNanoseconds"; _ };
-        args = [ _ ];
-        handler = None;
-      } ->
+  | Ti.Monotonic_nanoseconds, [ _ ], None ->
       { Expr.node = Expr.Runtime { fn = Runtime.Monotonic_ns; args = [] }; ty = Nodes.Ty.I64 }
   (* A number read from a string's text (types.md §2.10). The runtime writes
      the number to [value]'s slot and returns whether the text spelled a
      number that fits; when it did not, the call aborts with `Unit`. *)
-  | T.Expr.Call
-      {
-        callee =
-          {
-            owner =
-              S.Intrinsic
-                (("@primitives$parseI64" | "@primitives$parseF64" | "@primitives$parseF64At") as
-                 spelling);
-            _;
-          };
-        args;
-        handler;
-      } -> (
+  | (Ti.Parse_i64 | Ti.Parse_f64 | Ti.Parse_f64_at), args, handler -> (
       let range =
         match args with
         | [] -> []
@@ -274,11 +200,11 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       match (args, range) with
       | T.Arg.Value text :: _, range
         when List.length range = List.length args - 1
-             && List.length range = if spelling = "@primitives$parseF64At" then 2 else 0 ->
+             && List.length range = if rt = Ti.Parse_f64_at then 2 else 0 ->
           let fn, t, zero =
-            match spelling with
-            | "@primitives$parseI64" -> (Runtime.Parse_i64, Nodes.Ty.I64, Expr.Int 0L)
-            | "@primitives$parseF64" -> (Runtime.Parse_f64, Nodes.Ty.F64, Expr.Float 0.)
+            match rt with
+            | Ti.Parse_i64 -> (Runtime.Parse_i64, Nodes.Ty.I64, Expr.Int 0L)
+            | Ti.Parse_f64 -> (Runtime.Parse_f64, Nodes.Ty.F64, Expr.Float 0.)
             | _ -> (Runtime.Parse_f64_at, Nodes.Ty.F64, Expr.Float 0.)
           in
           let text = w.borrow st ctx span text in
@@ -309,8 +235,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
           { Expr.node = Expr.Expand { label; body; result = Some result }; ty = t }
       | _ ->
           Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$push"; _ }; args; handler = None }
-    -> (
+  | Ti.Push, args, None -> (
       (* The value is taken first, then the list makes room for it, which may
          move its elements' bytes, and the value moves into the new last
          element. *)
@@ -347,12 +272,9 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       | _ -> Diagnostic.bug ~span "lowering: `push` with the wrong arguments")
   (* A string's length in bytes, and the byte at an index counted from 1
      (types.md §2.12). *)
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$byteCount"; _ }; args = [ T.Arg.Value text ]; handler = None }
-    ->
+  | Ti.Byte_count, [ T.Arg.Value text ], None ->
       { Expr.node = Expr.Member { value = w.borrow st ctx span text; index = 1 }; ty = Nodes.Ty.I64 }
-  | T.Expr.Call
-      { callee = { owner = S.Intrinsic "@primitives$byteAt"; _ }; args = [ T.Arg.Value text; T.Arg.Value index ]; handler = None }
-    ->
+  | Ti.Byte_at, [ T.Arg.Value text; T.Arg.Value index ], None ->
       let s = fresh st and i = fresh st and v = fresh st and label = fresh st in
       let the_text = { Expr.node = Expr.Local s; ty = Nodes.Ty.Handle } in
       let at =
@@ -377,15 +299,15 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
         ]
       in
       { Expr.node = Expr.Expand { label; body; result = Some v }; ty = Nodes.Ty.I8 }
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$text"; _ }; args = [ T.Arg.Value bytes ]; handler = None } ->
+  | Ti.Text, [ T.Arg.Value bytes ], None ->
       (* The runtime copies the list's storage as the text's bytes, so its
          elements must each be one byte: `U8`, or a struct of one `U8`. *)
       (match Types.element (Tty.strip_mode bytes.T.Expr.ty) with
       | Some t when one_byte (ty st span t) -> ()
       | _ -> refuse span "`@primitives$text` makes a string only from a list of bytes");
       { Expr.node = Expr.Runtime { fn = Runtime.Text_bytes; args = [ w.borrow st ctx span bytes ] }; ty = Nodes.Ty.Handle }
-  | T.Expr.Call { callee = { owner = S.Intrinsic ("@primitives$appendRange" | "@primitives$appendOwn" | "@primitives$copyRange" as name); _ }; args; handler = None }
-    -> (
+  | (Ti.Append_range | Ti.Append_own | Ti.Copy_range), args, None -> (
+      let name = spelling in
       (* The runtime copies the
          range's bytes, so the elements must own no blocks. *)
       let rec plain (t : Nodes.Ty.t) =
@@ -432,13 +354,13 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       in
       match args with
       | [ T.Arg.Value list; T.Arg.Value at; T.Arg.Value from; T.Arg.Value start; T.Arg.Value count ]
-        when name = "@primitives$copyRange" ->
+        when rt = Ti.Copy_range ->
           append ~at list (Some from) start count
       | [ T.Arg.Value list; T.Arg.Value from; T.Arg.Value start; T.Arg.Value count ] -> append list (Some from) start count
       | [ T.Arg.Value list; T.Arg.Value start; T.Arg.Value count ] -> append list None start count
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
-  | T.Expr.Call { callee = { owner = S.Intrinsic ("@primitives$sameRange" | "@primitives$hashRange" as name); _ }; args; handler = None }
-    -> (
+  | (Ti.Same_range | Ti.Hash_range), args, None -> (
+      let name = spelling in
       (* The runtime reads the
          ranges' bytes, so the elements must own no blocks, and equal
          elements must be equal bytes: no floats, whose zeros differ. *)
@@ -477,34 +399,30 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
             ty = Nodes.Ty.I64;
           }
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$byteSet"; _ }; args = [ T.Arg.Value members ]; handler = None } ->
+  | Ti.Byte_set_of, [ T.Arg.Value members ], None ->
       (* The runtime reads each of the 256 flags as a byte. *)
       (match Types.array_of (Tty.strip_mode members.T.Expr.ty) with
       | Some (t, 256) when one_byte ~flags:true (ty st span t) -> ()
       | _ -> refuse span "`@primitives$byteSet` makes a set from 256 one-byte flags");
       { Expr.node = Expr.Runtime { fn = Runtime.Byte_set; args = [ w.lend st ctx span members ] }; ty = Nodes.Ty.list_handle () }
-  | T.Expr.Call
-      {
-        callee = { owner = S.Intrinsic ("@primitives$findPair" | "@primitives$findAny" as name); _ };
-        args = T.Arg.Value text :: T.Arg.Value from :: T.Arg.Value count :: sets;
-        handler = None;
-      } -> (
+  | (Ti.Find_pair | Ti.Find_any), T.Arg.Value text :: T.Arg.Value from :: T.Arg.Value count :: sets, None -> (
+      let name = spelling in
       let b = w.borrow st ctx span in
       let set = w.lend st ctx span in
       match sets with
-      | [ T.Arg.Value first; T.Arg.Value gap; T.Arg.Value second ] when name = "@primitives$findPair" ->
+      | [ T.Arg.Value first; T.Arg.Value gap; T.Arg.Value second ] when rt = Ti.Find_pair ->
           let first = set first and second = set second in
           {
             Expr.node = Expr.Runtime { fn = Runtime.Text_find_pair; args = [ b text; b from; b count; first; b gap; second ] };
             ty = Nodes.Ty.I64;
           }
-      | [ T.Arg.Value one ] when name = "@primitives$findAny" ->
+      | [ T.Arg.Value one ] when rt = Ti.Find_any ->
           let one = set one in
           { Expr.node = Expr.Runtime { fn = Runtime.Text_find_any; args = [ b text; b from; b count; one ] }; ty = Nodes.Ty.I64 }
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$hashBytes"; _ }; args = [ T.Arg.Value text ]; handler = None } ->
+  | Ti.Hash_bytes, [ T.Arg.Value text ], None ->
       { Expr.node = Expr.Runtime { fn = Runtime.Text_hash; args = [ w.borrow st ctx span text ] }; ty = Nodes.Ty.I64 }
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$sortBy"; _ }; args = [ T.Arg.Value list; T.Arg.Value keys ]; handler = None } ->
+  | Ti.Sort_by, [ T.Arg.Value list; T.Arg.Value keys ], None ->
       (* The runtime sorts a list of
          `I32` indices stably by the `I64` keys they name. *)
       let rec width (t : Nodes.Ty.t) =
@@ -524,7 +442,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
       let sort = Expr.Runtime { fn = Runtime.List_sort_by; args = [ local_ptr l; local_ptr k ] } in
       let body = l_pins @ l_now @ k_pins @ k_now @ k_last @ l_last @ [ Stat.Eval { Expr.node = sort; ty = Nodes.Ty.Void } ] in
       { Expr.node = Expr.Expand { label = fresh st; body; result = None }; ty = Nodes.Ty.Void }
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$sort"; _ }; args = [ T.Arg.Value list ]; handler = None } ->
+  | Ti.Sort, [ T.Arg.Value list ], None ->
       (* The runtime sorts the
          elements as integers of their width: `I32`, `I64` and `U8`, or a
          struct of one such field. *)
@@ -545,8 +463,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
         Expr.node = Expr.Runtime { fn = Runtime.List_sort; args = [ w.lend st ctx span list; { Expr.node = Expr.Int k; ty = Nodes.Ty.I64 } ] };
         ty = Nodes.Ty.Void;
       }
-  | T.Expr.Call { callee = { owner = S.Intrinsic "@primitives$size"; _ }; args; handler = None }
-    -> (
+  | Ti.Size, args, None -> (
       match args with
       | [ T.Arg.Value list ] ->
           let value = w.borrow st ctx span list in
@@ -555,13 +472,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
             { Expr.node = Expr.Convert count; ty = Nodes.Ty.I64 }
           else { Expr.node = Expr.Member { value; index = 1 }; ty = Nodes.Ty.I64 }
       | _ -> Diagnostic.bug ~span "lowering: `size` with the wrong arguments")
-  | T.Expr.Call
-      {
-        callee =
-          { owner = S.Intrinsic (("@primitives$remove" | "@primitives$swapRemove") as spelling); _ };
-        args;
-        handler = None;
-      } -> (
+  | (Ti.Remove | Ti.Swap_remove), args, None -> (
       (* The list runs before the index, as a subject runs before its
          arguments. A list that is an element is the exception, as for any
          `!` call on an element ([located_last]): its own operands run first,
@@ -585,7 +496,7 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
           let lt = ty st span t in
           let scalars = not (Nodes.Ty.holds_handle lt) in
           let fn =
-            if spelling = "@primitives$remove" then Runtime.List_remove { scalars }
+            if rt = Ti.Remove then Runtime.List_remove { scalars }
             else Runtime.List_swap_remove { scalars }
           in
           let int n = { Expr.node = Expr.Int (Int64.of_int n); ty = Nodes.Ty.I64 } in
@@ -617,4 +528,11 @@ let call w st ctx span (e : T.Expr.t) : Expr.t =
           let body = operands @ moved @ [ Stat.Eval { Expr.node = closed; ty = Nodes.Ty.Void } ] in
           { Expr.node = Expr.Expand { label; body; result }; ty = lt }
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
-  | _ -> Diagnostic.bug ~span "lowering: an expression of a form it has no case for"
+  (* A call of the right intrinsic with the wrong arguments or a handler it
+     takes none of, which the checker never builds. *)
+  | ( ( Ti.Print | Ti.Set_threads_auto | Ti.Arguments | Ti.Monotonic_nanoseconds | Ti.Push | Ti.Byte_count | Ti.Byte_at
+      | Ti.Text | Ti.Append_range | Ti.Append_own | Ti.Copy_range | Ti.Same_range | Ti.Hash_range | Ti.Byte_set_of
+      | Ti.Find_pair | Ti.Find_any | Ti.Hash_bytes | Ti.Sort_by | Ti.Sort | Ti.Size | Ti.Remove | Ti.Swap_remove ),
+      _,
+      _ ) ->
+      Diagnostic.bug ~span "lowering: an expression of a form it has no case for"

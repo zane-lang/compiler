@@ -98,7 +98,7 @@ let stored_ref ~slot (value : Expr.t) =
 (* `@primitives$Array<T, n>`, and whether an expression is an array
    literal. *)
 let array_type t n =
-  Tty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Tty.Type t; Tty.Number n ] }
+  Tty.prim_ty Tst.Intrinsic.Array ~args:[ Tty.Type t; Tty.Number n ]
 
 let is_array_lit (e : T.Expr.t) = match e.T.Expr.node with T.Expr.Array_lit _ -> true | _ -> false
 

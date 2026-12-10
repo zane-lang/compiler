@@ -21,7 +21,7 @@ open Type_layout
 let rec c_shape ?(seen = []) st span (t : Tty.t) : Callback.shape option =
   let t = Tty.strip_mode t in
   match t with
-  | Tty.Intrinsic { namespace = "primitives"; name = "Bool"; args = [] } -> Some Callback.Truth
+  | _ when Tty.prim t = Some (Tst.Intrinsic.Bool, []) -> Some Callback.Truth
   | _ when Types.scalar t -> Some (Callback.Scalar (ty st span t))
   | Tty.Named _ when List.mem t seen -> None
   | Tty.Named _ -> (
@@ -68,7 +68,7 @@ let c_signature st span (fv : Tty.verb) =
     let takes = List.map (c_param st span) fv.Tty.params in
     let gives =
       match Tty.strip_mode fv.Tty.ret with
-      | Tty.Intrinsic { namespace = "primitives"; name = "Unit"; args = [] } -> Some Callback.Nothing
+      | r when Tty.prim r = Some (Tst.Intrinsic.Unit, []) -> Some Callback.Nothing
       | r -> c_shape st span r
     in
     match gives with
@@ -118,7 +118,7 @@ let export_signature st span (fv : Tty.verb) =
       | Tty.Roaming inner when c_held st inner -> Some (held Callback.Made inner)
       | r -> (
           match Tty.strip_mode r with
-          | Tty.Intrinsic { namespace = "primitives"; name = "Unit"; args = [] } -> Some Callback.Nothing
+          | r when Tty.prim r = Some (Tst.Intrinsic.Unit, []) -> Some Callback.Nothing
           | r when Types.is_list r && fv.Tty.is_mut && Option.is_some fv.Tty.this_ ->
               Some (Callback.Lent { layout = layout st span r })
           | r -> c_shape st span r)
@@ -132,8 +132,8 @@ let export_signature st span (fv : Tty.verb) =
 let crossing st span (t : Tty.t) : Foreign.crossing =
   let t = Tty.strip_mode t in
   match t with
-  | Tty.Intrinsic { namespace = "primitives"; name = "Bool"; args = [] } -> Foreign.Bool
-  | Tty.Intrinsic { namespace = "primitives"; name = "Unit"; args = [] } -> Foreign.Unit
+  | _ when Tty.prim t = Some (Tst.Intrinsic.Bool, []) -> Foreign.Bool
+  | _ when Tty.prim t = Some (Tst.Intrinsic.Unit, []) -> Foreign.Unit
   | _ when Types.scalar t -> Foreign.Scalar (ty st span t)
   | _ when Types.is_text t || Types.is_list t -> Foreign.View
   | _ when Option.is_some (Types.array_of t) -> Foreign.Address

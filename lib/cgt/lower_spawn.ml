@@ -37,7 +37,7 @@ let specialized st ctx span (v : verb) args =
   let rec lifted ty (lit : T.Expr.t) =
     match lit.T.Expr.node with
     | T.Expr.Text_lit pieces ->
-        let prim = Tst.Intrinsics.prim "String" in
+        let prim = Tst.Intrinsics.prim Tst.Intrinsic.String in
         let piece = function
           | T.Expr.Interpolation (v : T.Expr.t) ->
               let l = { T.Local.id = -fresh st; name = interpolated_name; ty = prim; span = v.T.Expr.span } in
@@ -86,8 +86,9 @@ let specialized st ctx span (v : verb) args =
         | Some (Tty.Array_lit (t, n)), T.Arg.Value a ->
             let arr = array_type t n in
             let ctor =
-              Tst.Call.intrinsic_ref "@primitives$Array" ~where:(fun s ->
-                  match Tst.Call.takes s with Some (Tty.Concept (Tty.Array_lit _)) -> true | _ -> false)
+              Tst.Call.intrinsic_ref (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal) ~where:(fun s ->
+                  Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret
+                  && match Tst.Call.takes s with Some (Tty.Concept (Tty.Array_lit _)) -> true | _ -> false)
             in
             let built = T.Expr.Construct { ctor; args = [ arg ]; handler = None } in
             let built = { a with T.Expr.node = built; ty = arr } in
@@ -150,7 +151,7 @@ let specialized st ctx span (v : verb) args =
    subject, `this`, lent by its address as a declared method's subject is
    (L6), so the call writes the caller's place. *)
 let wrapped st span (callee : T.Verb_ref.t) args ret =
-  let spelling = match callee.owner with S.Intrinsic s -> s | S.Declared _ -> "" in
+  let spelling = match callee.owner with S.Intrinsic r -> r.Tst.Intrinsic.spelling | S.Declared _ -> "" in
   let s = callee.T.Verb_ref.signature in
   let abort = Option.map (Tty.subst (Tst.Call.instance callee)) s.S.abort in
   let is_mut =

@@ -47,6 +47,11 @@ module Exits = Exits
     F12). *)
 module States = States
 
+(** What each intrinsic is and does, as closed variants: the primitive
+    types, how lowering compiles a call, and the row a call's owner carries,
+    which the analyses and lowering read instead of a spelling. *)
+module Intrinsic = Intrinsic
+
 (** The intrinsic namespaces' verbs, in which lowering looks up methods, and
     the catalogue of the names a program writes in them, which the language
     server offers. *)

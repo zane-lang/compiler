@@ -276,7 +276,7 @@ let spawned (p : T.Program.t) =
      back. *)
   let pooled (e : T.Expr.t) =
     match e.T.Expr.node with
-    | T.Expr.Construct { ctor = { owner = S.Intrinsic "@primitives$WorkerPool"; _ }; _ } -> found := e :: !found
+    | T.Expr.Construct { ctor = { owner = S.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Construct Tst.Intrinsic.New_pool; _ }; _ }; _ } -> found := e :: !found
     | _ -> ()
   in
   let rec block (b : T.Block.t) = List.iter stat b.T.Block.stats

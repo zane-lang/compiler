@@ -65,13 +65,13 @@ let is (members : Types.member list) (expected : (Types.held * Ty.t) list) =
 let constructors check =
   let types = table [] in
   let a = leaf () and b = leaf () and c = leaf () in
-  let prim name args = Ty.Intrinsic { namespace = "primitives"; name; args } in
+  let prim p args = Ty.prim_ty ~args p in
   let n = Ty.Number (Ty.Known 2) in
   let samples : (Ty.t * (Types.held * Ty.t) list) list =
     [
       (* A type nobody declared has only its arguments. *)
       (Ty.Named (id "Nowhere", [ Ty.Type a ]), [ (Types.Type_argument, a) ]);
-      (prim "List" [ Ty.Type a ], [ (Types.Element Types.List, a) ]);
+      (prim Tst.Intrinsic.List [ Ty.Type a ], [ (Types.Element Types.List, a) ]);
       (Ty.Reference a, [ (Types.Referent, a) ]);
       (Ty.Roaming a, [ (Types.Owned, a) ]);
       (Ty.Concept Ty.Integer_lit, []);
@@ -100,15 +100,16 @@ let constructors check =
   (* Each container's elements, and a worker pool's three types. *)
   List.iter
     (fun (name, args, expected) ->
-      check ("Types.members of @primitives$" ^ name) (is (Types.members types (prim name args)) expected))
+      let t = prim name args in
+      check ("Types.members of " ^ Ty.to_string t) (is (Types.members types t) expected))
     [
-      ("ListRef", [ Ty.Type a ], [ (Types.Element Types.List_ref, a) ]);
-      ("Array", [ Ty.Type a; n ], [ (Types.Element Types.Array, a) ]);
-      ("ArrayRef", [ Ty.Type a; n ], [ (Types.Element Types.Array_ref, a) ]);
-      ( "WorkerPool",
+      (Tst.Intrinsic.List_ref, [ Ty.Type a ], [ (Types.Element Types.List_ref, a) ]);
+      (Tst.Intrinsic.Array, [ Ty.Type a; n ], [ (Types.Element Types.Array, a) ]);
+      (Tst.Intrinsic.Array_ref, [ Ty.Type a; n ], [ (Types.Element Types.Array_ref, a) ]);
+      (Tst.Intrinsic.Worker_pool,
         [ Ty.Type a; Ty.Type b; Ty.Type c ],
         [ (Types.Pool_element, a); (Types.Pool_state, b); (Types.Pool_events, c) ] );
-      ("I64", [], []);
+      (Tst.Intrinsic.I64, [], []);
     ]
 
 let definitions check =
@@ -167,14 +168,14 @@ let definitions check =
 let traversal check =
   let p = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
   let i64 = Ty.i64_primitive in
-  let pair e = Ty.Intrinsic { namespace = "primitives"; name = "Array"; args = [ Ty.Type e; Ty.Number (Ty.Known 2) ] } in
+  let pair e = Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type e; Ty.Number (Ty.Known 2) ] in
   let types =
     table
       [
         (* Two fields of one type, and a type that holds itself. *)
         ("Two", [], Types.Struct [ ("a", Ty.Named (id "Leaf", [])); ("b", Ty.Named (id "Leaf", [])) ], Some false);
         ("Leaf", [], Types.Struct [ ("n", i64) ], Some false);
-        ("Loop", [], Types.Struct [ ("next", Ty.Intrinsic { namespace = "primitives"; name = "List"; args = [ Ty.Type (Ty.Named (id "Loop", [])) ] }) ], Some false);
+        ("Loop", [], Types.Struct [ ("next", Ty.prim_ty Tst.Intrinsic.List ~args:[ Ty.Type (Ty.Named (id "Loop", [])) ]) ], Some false);
         ("Grow", [ p ], Types.Struct [ ("more", Ty.Named (id "Grow", [ Ty.Type (pair (Ty.Param p)) ])) ], Some false);
       ]
   in
