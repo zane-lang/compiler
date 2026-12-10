@@ -202,7 +202,8 @@ let identifiers (t : t) =
        (fun acc i -> if List.exists (fun j -> String.equal j.name i.name) acc then acc else i :: acc)
        [] (introductions t))
 
-let first (t : t) name = List.find_opt (fun i -> String.equal i.name name) (identifiers t)
+(* The first introduction of [name], which makes its parameter. *)
+let first (t : t) name = List.find_opt (fun i -> String.equal i.name name) (introductions t)
 
 (* The identifiers of the type parameters the value parameter [param]
    marks: those its own type introduces, as `x T Type`, `Array<T Type, n>`
