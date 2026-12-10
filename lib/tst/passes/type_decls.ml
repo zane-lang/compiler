@@ -15,22 +15,22 @@ type scope = {
      p)] while a signature is being resolved, and the argument itself inside
      an instance. *)
   params : (string * Ty.arg) list;
-  (* A verb signature, where a `T Type` inside `< >` introduces a parameter
-     rather than being a mistake. The introductions were found before any type
-     was resolved, so each one is already in [params] by the time it is met. *)
-  signature : bool;
+  (* In a verb signature, its introductions, which pass 4 made into
+     parameters before any type was resolved: there a `T Type` inside
+     `< >` names the parameter it introduces rather than being a
+     mistake. *)
+  signature : Introductions.bound option;
   (* In a verb's body, the generic parameters its signature declares, by
      identifier: what a written parameter names however it is bound, for the
      language server's index (Uses). *)
   generics : (string * Ty.param) list;
 }
 
-let scope ?(params = []) ?(signature = false) ?(generics = []) file = { file; params; signature; generics }
+let scope ?(params = []) ?signature ?(generics = []) file = { file; params; signature; generics }
 
-(* The parameter a marked introduction named [name] introduces. The scan of
-   a verb's signature introduced it before any type was resolved, so it is
-   in [params]. *)
-let introduced scope name = List.assoc_opt name scope.params
+(* The parameter a marked introduction named [name] introduces, which the
+   signature's introductions name ([Introductions.parameter]). *)
+let introduced scope name = Option.bind scope.signature (fun b -> Introductions.parameter b name)
 
 (* How a type name was written, for a message about the type. *)
 let name_type_text (n : N.Name_type.t) =
@@ -39,19 +39,7 @@ let name_type_text (n : N.Name_type.t) =
   | N.Name_type.Qualified { package; ident } -> package.N.Name.text ^ "$" ^ ident.N.Name.text
   | N.Name_type.Intrinsic { package; ident } -> "@" ^ package.N.Name.text ^ "$" ^ ident.N.Name.text
 
-(* `@concepts$Int`, the concept a number parameter is declared with
-   (generics.md §3.3). An intrinsic namespace is spelled the same in every
-   file, so this needs no scope. *)
-let is_integer_concept (n : N.Name_type.t) =
-  match n.N.Name_type.node with
-  | N.Name_type.Intrinsic { package; ident } ->
-      Intrinsic.concept_of package.N.Name.text ident.N.Name.text = Some Intrinsic.Int_concept
-  | _ -> false
-
-let is_integer_concept_type (te : N.Type_expr.t) =
-  match te.N.Type_expr.node with
-  | N.Type_expr.Path { name; generics = [] } -> is_integer_concept name
-  | _ -> false
+let is_integer_concept = Introductions.is_integer_concept
 
 
 (* ---------------------------------------------------------------------- *)
@@ -600,7 +588,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
           Ty.Number (Ty.Known 0))
   | N.Generic_arg.Inferred p -> (
       let name = p.N.Param.name.N.Name.text in
-      if not scope.signature then begin
+      if Option.is_none scope.signature then begin
         error env span
           (Printf.sprintf
              "%s introduces a parameter, which only a verb signature may do; a \
@@ -609,7 +597,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
         Ty.Type Ty.Error
       end
       else
-        match introduced scope name with
+        match Option.map param_arg (introduced scope name) with
         | Some arg -> arg
         | None -> Ty.Type Ty.Error)
   | N.Generic_arg.Moded t ->
@@ -696,56 +684,6 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
 and arg_spans args (generics : N.Generic_arg.t list) =
   List.combine args (List.map (fun (g : N.Generic_arg.t) -> g.N.Generic_arg.span) generics)
 
-(* The first introduction written anywhere in [generics], with its text and
-   where it is written: `T Type`, `n @concepts$Int`, `^T Type` or `&T Type`. *)
-and introduction_in (generics : N.Generic_arg.t list) =
-  let rec in_type (t : N.Type_expr.t) =
-    match t.N.Type_expr.node with
-    | N.Type_expr.Path { generics; _ } -> introduction_in generics
-    | N.Type_expr.Reference t | N.Type_expr.Roaming t -> in_type t
-    | N.Type_expr.Verb v -> (
-        let ret (r : N.Ret_type.t) =
-          match r.N.Ret_type.node with
-          | N.Ret_type.Safe t -> in_type t
-          | N.Ret_type.Abort { ok; abort } -> first [ (fun () -> in_type ok); (fun () -> in_type abort) ]
-          | N.Ret_type.Introduced { name; _ } ->
-              Some (name.N.Name.text ^ " Type", r.N.Ret_type.span)
-        in
-        match v.N.Verb_type.node with
-        | N.Verb_type.Func { params; ret_type } ->
-            first (List.map (fun p () -> in_param p) params @ [ (fun () -> ret ret_type) ])
-        | N.Verb_type.Meth { this_type; params; ret_type; _ } ->
-            first
-              ((fun () -> in_type this_type)
-              :: List.map (fun p () -> in_param p) params
-              @ [ (fun () -> ret ret_type) ]))
-  and in_param (pt : N.Param_type.t) =
-    match pt.N.Param_type.node with
-    | N.Param_type.Concrete t -> in_type t
-    | N.Param_type.Concept _ -> None
-    | N.Param_type.InferredType { name; mode; _ } ->
-        let sigil = match mode with N.Mode.Plain -> "" | N.Mode.Roaming -> "^" | N.Mode.Reference -> "&" in
-        Some (sigil ^ name.N.Name.text ^ " Type", pt.N.Param_type.span)
-  and first = function
-    | [] -> None
-    | f :: rest -> ( match f () with Some _ as found -> found | None -> first rest)
-  in
-  first
-    (List.map
-       (fun (g : N.Generic_arg.t) () ->
-         match g.N.Generic_arg.node with
-         | N.Generic_arg.Inferred p ->
-             let concept =
-               match p.N.Param.type_.N.Param_type.node with
-               | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> "Type"
-               | _ -> Intrinsic.concept_spelling Intrinsic.Int_concept
-             in
-             Some (p.N.Param.name.N.Name.text ^ " " ^ concept, g.N.Generic_arg.span)
-         | N.Generic_arg.Moded pt -> in_param pt
-         | N.Generic_arg.Type t -> in_type t
-         | _ -> None)
-       generics)
-
 and concept ~param env scope span c generics : Ty.t =
   let args () = List.map (generic_arg env scope) generics in
   let expect n =
@@ -765,7 +703,7 @@ and concept ~param env scope span c generics : Ty.t =
      receives. It names a type that the rest of the signature fixes, and
      never introduces a parameter (syntax.md §2.12, generics.md §5.5). *)
   | Intrinsic.Block_concept -> (
-      match introduction_in generics with
+      match Introductions.first_in generics with
       | Some (text, at) ->
           error env at
             (Printf.sprintf
@@ -831,7 +769,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
      such an entry nowhere else. *)
   | N.Param_type.Concept { N.Concept.node = N.Concept.Named _; _ } -> Ty.Error
   | N.Param_type.InferredType { name; mode; _ } -> (
-      if not scope.signature then begin
+      if Option.is_none scope.signature then begin
         error env p.N.Param_type.span
           (Printf.sprintf
              "%s introduces a parameter, and only a named verb may: a generic \
@@ -840,7 +778,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
         Ty.Error
       end
       else
-        match introduced scope name.N.Name.text with
+        match Option.map param_arg (introduced scope name.N.Name.text) with
         | Some (Ty.Type t) -> (
             match mode with
             | N.Mode.Plain -> t

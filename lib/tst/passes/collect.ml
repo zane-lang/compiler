@@ -69,9 +69,9 @@ let file_under_names env (pkg : package) (decl : decl) =
       match List.find_opt (fun d -> not (is_function d)) existing with
       | Some constant -> report_twice constant name.N.Name.span "the name"
       | None -> Hashtbl.replace pkg.values (name_of name) (existing @ [ decl ]))
-  | Verb { N.Verb_decl.node = N.Verb_decl.Meth { name; this_type; this_introduces; params; ret_type; _ }; _ } ->
+  | Verb ({ N.Verb_decl.node = N.Verb_decl.Meth { name; _ }; _ } as v) ->
       Hashtbl.replace pkg.method_names (name_of name) ();
-      if Introductions.subject_is_type_param ~this_type ~this_introduces params ret_type then
+      if Introductions.subject_is_type_param v then
         Hashtbl.add pkg.any_methods (name_of name) decl
   | Verb _ | Enum_map _ -> ()
 
