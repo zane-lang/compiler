@@ -518,9 +518,10 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
         Diagnostic.bug "lowering: a declaration's body is an instance's or a default"
   in
   (* Lowering also reads two declarations that hold no body: a handle type,
-     for its kind, and a foreign verb, whose function calls into C. So this
-     loop goes over the declarations in order and asks Bodies.of_decl for
-     each one's body, instead of walking Bodies.all. *)
+     whose handle_kind it records, and a foreign verb, whose function calls
+     into C. So lowering goes over the declarations in order and takes each
+     declaration's body from Bodies.of_decl, instead of walking
+     Bodies.all. *)
   List.iter
     (fun (pkg : T.Package.t) ->
       List.iter
