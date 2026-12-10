@@ -20,7 +20,8 @@ module S = Signature
 
 (* Pass 4's work at each item [Introductions.of_verb] found, in written
    order: the first introduction of an identifier makes its parameter, a
-   later one names it (generics.md §3.2), and a malformed one is reported.
+   later introduction names that parameter (generics.md §3.2), and a
+   malformed introduction is reported.
    Each first introduction declares its parameter in [scope], the
    signature's scope, which reports one that reuses a package member or an
    imported name of the verb's file (lexical.md §4.5). *)

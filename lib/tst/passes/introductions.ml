@@ -195,7 +195,7 @@ let introductions (t : t) = List.filter_map (function Introduction i -> Some i |
 
 (* The identifiers the signature introduces, each by its first
    introduction. A later introduction of the same identifier names the
-   parameter the first one made (generics.md §3.2). *)
+   parameter that the first introduction made (generics.md §3.2). *)
 let identifiers (t : t) =
   List.rev
     (List.fold_left
