@@ -128,4 +128,5 @@ let values b = match code b with Value v -> [ v ] | Entries es -> List.map snd e
 let within env b f = match b.instance with Some i -> Env.in_instance env i f | None -> f ()
 
 (* Walks a body's code: [block] on a block, and [value] on each value. *)
-let walk ~block ~value b = match code b with Block body -> block body | Value _ | Entries _ -> List.iter value (values b)
+let walk ~block ~value b =
+  match code b with Block body -> block body | Value v -> value v | Entries es -> List.iter (fun (_, v) -> value v) es
