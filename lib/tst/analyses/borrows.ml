@@ -548,8 +548,13 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         (* A block argument runs during the call. *)
         List.iter (report_block_writes (Option.to_list subject @ borrowed)) indexed;
         (* An argument written later runs while the borrow is already lent. *)
-        let position i = List.find_index (fun (j, _, _) -> j = i) indexed in
-        let later j i = Option.compare Int.compare (position j) (position i) > 0 in
+        let positions = Hashtbl.create 8 in
+        List.iteri
+          (fun pos (j, _, _) -> if not (Hashtbl.mem positions j) then Hashtbl.add positions j pos)
+          indexed;
+        let later j i =
+          Option.compare Int.compare (Hashtbl.find_opt positions j) (Hashtbl.find_opt positions i) > 0
+        in
         List.iter (fun borrow -> List.iter (check_later_argument ~later borrow) indexed) borrowed;
         (* The pairs the callee needs kept apart: an `&T` argument and the
            subject the callee writes, or an `&T` argument and a block the
