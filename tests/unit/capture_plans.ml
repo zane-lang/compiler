@@ -75,18 +75,17 @@ let checked () =
   (try Unix.mkdir dir 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
   (try Unix.mkdir app 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
   write_all (Filename.concat app "main.zn") source;
-  let result =
-    match Tst.Assembly.assemble [ app ] with
-    | Error _ -> None
-    | Ok packages -> (
-        match Tst.check packages with
-        | { Tst.Semantics.diagnostics = []; program } -> Some program
-        | { Tst.Semantics.diagnostics; _ } ->
-            Printf.printf "the capture-plan source reports %d diagnostics\n" (List.length diagnostics);
-            None)
-  in
-  remove_tree dir;
-  result
+  Fun.protect
+    ~finally:(fun () -> remove_tree dir)
+    (fun () ->
+      match Tst.Assembly.assemble [ app ] with
+      | Error _ -> None
+      | Ok packages -> (
+          match Tst.check packages with
+          | { Tst.Semantics.diagnostics = []; program } -> Some program
+          | { Tst.Semantics.diagnostics; _ } ->
+              Printf.printf "the capture-plan source reports %d diagnostics\n" (List.length diagnostics);
+              None))
 
 (* Every expression under [e], [e] first. *)
 let rec exprs (e : T.Expr.t) =

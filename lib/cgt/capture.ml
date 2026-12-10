@@ -111,7 +111,8 @@ let rec walk ctx span ~store (lit : T.Expr.t) =
             (out, T.Expr.Interpolation { v with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = prim })
         | f -> ([], f)
       in
-      let held = List.map piece pieces in
+      (* A fold, so each piece runs [store] in written order. *)
+      let held = List.rev (List.fold_left (fun acc p -> piece p :: acc) [] pieces) in
       (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
   | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
       Option.value ~default:([], lit) (Tst.Entries.fold_map (entry ctx span ~store lit.T.Expr.ty) lit)

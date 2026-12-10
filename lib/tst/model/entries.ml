@@ -125,7 +125,10 @@ let typed (e : T.Expr.t) =
 let fold_map (f : T.Part.t -> T.Expr.t -> 'a list * T.Expr.t) (e : T.Expr.t) =
   match rows e with
   | Some (_, rows, rebuild) ->
-      let held = List.map (List.map (fun (part, x) -> f part x)) rows in
+      (* A fold, so [f] runs on the entries in written order: List.map
+         does not promise an order. *)
+      let in_order g l = List.rev (List.fold_left (fun acc x -> g x :: acc) [] l) in
+      let held = in_order (in_order (fun (part, x) -> f part x)) rows in
       Some (List.concat_map (List.concat_map fst) held, rebuild (List.map (List.map snd) held))
   | None -> None
 
