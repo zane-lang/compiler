@@ -874,6 +874,14 @@ package app
                 expr Var result | s!@controlflow$register(@p … (this Steps) mut => false)
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Verb spin | Int spin(T Type, n Int) { return spin(T, n); }
+  decl Verb spun | Int spun() => spin(Int, Int(3))
+    block | => spin(Int, Int(3))
+      stat Return | => spin(Int, Int(3))
+        expr Call spin | spin(Int, Int(3))
+          expr Type_arg @primitives$I64 | Int
+          expr Construct @primitives$I64 | Int(3)
+            expr Integer_lit | 3
   decl Type Level | type Level = struct { value Int; }
   decl Verb Level | Level(value Int) => init{ value; }
     param value | value Int
@@ -1799,6 +1807,13 @@ instances
             expr Integer_lit | 1
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  instance spin with T = @primitives$I64 | Int spin(T Type, n Int) { return spin(T, n); }
+    param n | n Int
+    block | { return spin(T, n); }
+      stat Return | return spin(T, n);
+        expr Call spin | spin(T, n)
+          expr Type_arg @primitives$I64 | T
+          expr Var n | n
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
     param step | step @primitives$Bool[this S] mut

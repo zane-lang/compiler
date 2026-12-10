@@ -209,8 +209,12 @@ let rec expr env ?(into = Ty.Error) w (e : T.Expr.t) =
       handler_block env w Ty.Error handler
   | T.Expr.Init fields ->
       fields_ env w (fun f -> References.member_type env e.T.Expr.ty f.T.Field_value.name) fields
-  | T.Expr.Construct_fields { ctor; fields; handler } ->
-      fields_ env w (References.entry_type env ctor) fields;
+  | T.Expr.Construct_fields { handler; _ } ->
+      (* Each entry is stored into its parameter as a field is into its
+         slot, in the order written (fields_). *)
+      List.iter
+        (fun (p : Call.pass) -> match p.Call.arg with T.Arg.Value v -> value env w p.Call.ty v | a -> arg env w a)
+        (Option.value ~default:[] (Call.of_expr e));
       opt_handler env w into handler
   | T.Expr.Match m ->
       List.iter (expr env w) m.T.Match.scrutinees;
@@ -228,45 +232,38 @@ let rec expr env ?(into = Ty.Error) w (e : T.Expr.t) =
           w.ret <- verb)
         m.T.Match.arms;
       opt_handler env w into m.T.Match.handler
-  | T.Expr.Call { callee; args; handler } | T.Expr.Construct { ctor = callee; args; handler } ->
-      let args =
-        match (Env.signature_of env callee, args) with
-        | Some sg, subject :: rest when S.is_method sg ->
-            arg env w subject;
-            (lent_by subject, rest)
-        | _ -> ([], args)
-      in
-      let lent, args = args in
-      pass env ~lent w (References.param_types env callee) args;
+  | T.Expr.Call { callee; args; handler } ->
+      pass env w (Call.of_ref callee args);
+      opt_handler env w into handler
+  | T.Expr.Construct { ctor; args; handler } ->
+      pass env w (read_by ctor (Call.of_ref ctor args));
       opt_handler env w into handler
   | T.Expr.Call_value { callee; args; handler } ->
       expr env w callee;
-      (match (callee.T.Expr.ty, args) with
-      | Ty.Verb { Ty.this_ = Some _; params; _ }, subject :: rest ->
-          arg env w subject;
-          pass env ~lent:(lent_by subject) w params rest
-      | Ty.Verb { Ty.params; _ }, _ -> pass env w params args
-      | _ -> List.iter (arg env w) args);
+      (match Call.of_expr e with Some passes -> pass env w passes | None -> List.iter (arg env w) args);
       opt_handler env w into handler
   | T.Expr.Subscript { target; impl; args } ->
+      (* A subscript's target is a place it projects, not a borrow it lends. *)
       expr env w target;
-      pass env w (References.param_types env impl) (List.map (fun a -> T.Arg.Value a) args)
-  | T.Expr.Op { left; right; impl; swapped; handler; _ } ->
-      let args = if swapped then [ right; left ] else [ left; right ] in
-      pass env w (References.param_types env ~subject:true impl) (List.map (fun a -> T.Arg.Value a) args);
+      pass env w (List.tl (Call.of_ref impl (List.map (fun a -> T.Arg.Value a) (target :: args))))
+  | T.Expr.Op { handler; _ } ->
+      pass env w (Option.value ~default:[] (Call.of_expr e));
       opt_handler env w into handler
   | T.Expr.Flip { impl; value; handler } ->
-      pass env w (read_by env impl) [ T.Arg.Value value ];
+      pass env w (read_by impl (Call.of_ref impl [ T.Arg.Value value ]));
       opt_handler env w into handler
   | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value; _ } ->
-      pass env w (read_by env ctor) [ T.Arg.Value value ]
+      pass env w (read_by ctor (Call.of_ref ctor [ T.Arg.Value value ]))
   | T.Expr.Lambda l -> lambda env w e l
   | T.Expr.Foreign_global _ -> ()
 
-(* An intrinsic constructor reads its arguments without moving them
-   (docs/design/semantics.md §9). *)
-and read_by env (r : T.Verb_ref.t) =
-  match r.T.Verb_ref.owner with S.Intrinsic _ -> [] | S.Declared _ -> References.param_types env r
+(* An intrinsic constructor or flip reads its arguments without moving them
+   (docs/design/semantics.md §9): each is passed as a type or a number is,
+   with nothing stored. *)
+and read_by (r : T.Verb_ref.t) passes =
+  match r.T.Verb_ref.owner with
+  | S.Intrinsic _ -> List.map (fun (p : Call.pass) -> { p with Call.role = Call.Picks }) passes
+  | S.Declared _ -> passes
 
 and value env w into v =
   expr env ~into w v;
@@ -277,25 +274,22 @@ and value env w into v =
    borrow is lent for the whole call (memory.md §2.9), so a later argument may
    not take the place it lends, or any place overlapping that place; [lent]
    starts with the subject's place. *)
-and pass env ?(lent = []) w tys args =
-  let lent = ref lent in
-  let rec go tys args =
-    match (tys, args) with
-    | ty :: tys, T.Arg.Value v :: args ->
-        let into = taken env ty in
-        if owning env into then not_lent env !lent v;
-        value env w into v;
-        if not (Ty.is_roaming ty || Ty.is_ref ty) then lent := lent_by (T.Arg.Value v) @ !lent;
-        go tys args
-    | _ :: tys, a :: args ->
-        arg env w a;
-        go tys args
-    | [], a :: args ->
-        arg env w a;
-        go [] args
-    | _, [] -> ()
-  in
-  go tys args
+and pass env w passes =
+  let lent = ref [] in
+  List.iter
+    (fun (p : Call.pass) ->
+      match (p.Call.role, p.Call.arg) with
+      | Call.Subject, a ->
+          arg env w a;
+          lent := lent_by a
+      | Call.Value, T.Arg.Value v ->
+          let ty = p.Call.ty in
+          let into = taken env ty in
+          if owning env into then not_lent env !lent v;
+          value env w into v;
+          if not (Ty.is_roaming ty || Ty.is_ref ty) then lent := lent_by (T.Arg.Value v) @ !lent
+      | (Call.Value | Call.Picks), a -> arg env w a)
+    passes
 
 and arg env w = function T.Arg.Value e -> expr env w e | T.Arg.Block b -> block env w b
 
@@ -436,10 +430,10 @@ let fresh ?(abort = Ty.Error) projections blocks ret =
     kept = Hashtbl.create 1;
   }
 
-let verb env projections blocks (sg : S.t) (ps : T.Local.t list) body =
+let verb env projections blocks (sg : S.t) (ps : T.Parameter.t list) body =
   let w = fresh ?abort:sg.S.abort projections blocks sg.S.ret in
-  params w (S.is_method sg || sg.S.kind = S.Subscript) ps;
-  block env ~bind:ps w body
+  States.parameters w.states ps;
+  block env ~bind:(List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) ps) w body
 
 let run env (p : T.Program.t) =
   let projections = States.projections p in

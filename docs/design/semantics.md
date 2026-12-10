@@ -27,8 +27,9 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
 | `passes/introductions.ml` | The introductions a verb's signature writes, which pass 4 resolves, and from which pass 2 determines whether a method's subject is a type parameter |
 | `passes/verb_signatures.ml` | Pass 4 |
-| `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
+| `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it the one resolution every form of call goes through (`call_sites.ml`), its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
+| `model/call.ml` | The view of one resolved call that every analysis and lowering reads: each argument with the parameter it fills, that parameter's type at the call's instance, and its role (D8) |
 | `model/types.ml` | The type table pass 3 fills, the members a value of each type holds and the walk over those members, and each type's classification, which the checker and lowering both read (§4) |
 | `model/intrinsics.ml` | The intrinsic namespaces (D3), and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
@@ -431,7 +432,12 @@ or a literal has no function of its own: each call to it is written out in
 place of the call ([`lowering.md`](lowering.md) L11). So such a verb is an
 error when its body reaches a call to itself, directly or through other such
 verbs. A call written in a lambda does not count, since a lambda is a
-function of its own.
+function of its own. The graph's nodes are a declaration at one instance,
+since an instance of a generic verb may take a concept where another takes
+none: `spin(x T Type)` called as `spin(3)` takes a literal and expands, and
+called with an `Int` it does not. `Call.expands` determines whether a node
+expands, and lowering reads the same function, so a `T Type` parameter,
+which binds a type and passes nothing, makes no verb expand.
 
 **Literal ranges** (`lib/tst/analyses/literal_ranges.ml`,
 [`types.md`](https://github.com/zane-lang/spec/blob/b1fcaba/spec/types.md) §2.7).
@@ -809,17 +815,26 @@ types its arguments first and then runs overload resolution. That is the three
 phases of `functions.md` §5 (direct, generic, implicit), each tried only if the
 phase before found nothing.
 
+Every form of call resolves through `Call_sites.resolve`. A call site holds
+its form, the callee's name, its typed arguments in the order they are
+passed, its abort handler and its span. `Call_sites.resolve` stops at an
+argument that failed to type, tries the candidates stage by stage, reports
+why none or several fit, and still types the handler of a call that does not
+resolve. The call's form determines whether the implicit phase runs (an
+operator's operands and a flip's value skip it) and how an error names the
+callee. Each entry point then builds its own node from the outcome.
+
 Where the typing rules need care:
 
 | Construct | Rule |
 |---|---|
 | Name | Looked up in local scopes, then the file's import map and own package (§2–§3 of `packages.md`). A lambda body sees no enclosing locals: "Lambdas do not capture" (`functions.md` §7.4). A block argument does (`control-flow.md` §2.2). |
-| Method call | Candidates from the subject type's home package, then the current package, then, when neither has one that applies, the methods for a subject of any type that the file writes bare: the current package's and those an import brings (`functions.md` §6.1, `generics.md` §3.7). A method for any type is in no type's home, so only that third stage and a qualified callee reach it; a qualified callee names its package. The subject is never coerced (`types.md` §4.6). `:` must call a non-`mut` method and `!` a `mut` one (§2.5). |
+| Method call | Candidates from the subject type's home package, then the current package, then, when neither has one that applies, the methods for a subject of any type that the file writes bare: the current package's and those an import brings (`functions.md` §6.1, `generics.md` §3.7). A method for any type is in no type's home, so only that third stage and a qualified callee reach it; a qualified callee names its package. The subject is never coerced (`types.md` §4.6): `Overloads.try_candidate` converts no argument at a method's first parameter (`Call.is_subject`). `:` must call a non-`mut` method and `!` a `mut` one (§2.5). |
 | Worker | `subject!@controlflow$work(step)` and `subject!@controlflow$register(source, step)` are `mut` methods over a generic subject `S` in the intrinsic table, named with their namespace (`functions.md` §6.2). `Method_calls.method_call` sends them to `Function_calls.worker_call`, and the function form is rejected. Every check and analysis that follows a `!` call's write follows theirs: the subject is never coerced and must be writable. The step is `R[this S] mut`; the checker reads `R` off it and appends a last argument, `test`, a lambda `@primitives$Bool(result R)` returning `result` through the implicit constructor to `@primitives$Bool`, so the conversion a condition gets at `branch` is made of the step's result (`control-flow.md` §4.1). |
 | Worker pool | `@primitives$WorkerPool<T, S, E>` is a reference primitive and `@primitives$EventSource` a value primitive, a timer's interval as an `I64` (`concurrency.md` §6). The constructor's funnel is `F[this S, E] mut`, so `E` is read off its parameter, and `F` is any type, so that `core` passes a funnel returning its own `Unit`. `start` has four overloads, with state or without and with sources or without, each spelled apart (`@primitives$start`, `startOn`, `startAlone`, `startAloneOn`). A call resolves against the overload without its last parameters, and `Supplied.pool_method` then appends what the checker supplies: `test`, as for a worker, and for a pool with state `publish`, a lambda `P(event E) { return @primitives$publish(event); }` whose return converts the `@primitives$Unit` to the `P` the step's publish function returns, through the implicit constructor. No program names `@primitives$publish`. The stateless overloads take a pool of any `S` and `E`, which `core` narrows. `elements` is rejected on a pool of reference-typed elements, since a copy of an owner would be a second owner. |
 | Operator | Candidates from the operand types' home packages only; imports add none (`operators.md` §2.2). An operand is passed as written, so resolution stops after the generic phase and a literal operand needs an overload declaring its concept type (§2.7). `~` on a numeric literal calls nothing: it is typed as the literal of the opposite sign, and on a literal parameter as an internal `@concepts$negate` call that lowering folds once the literal is known. A swapped `Op` is resolved as the primitive with operands in passed order (see D8). |
 | Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
-| `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. |
+| `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. A marked call, like a spawned one, takes no block: `Calls.takes_no_block` reads the checked call's view (`Call.takes_block`), so the rule sees the parameter types at the instance the call names, and holds for a constructor as for a verb. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
 | Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter of type `T`: it borrows the value, or holds the reference when `T` is an `&` type. `Block<&T>` and `Block<T>` are therefore different types, and a block parameter is handed on only where its type argument matches. A type parameter that a block parameter's type argument names is fixed by an `&` argument to that `&` type, the argument's own type (`generics.md` §5.2), so `run` given an `&T` value runs its block with `&T` (`Overloads.held`); a `^` argument fixes it without the `^`, so `run` borrows a roaming owner. A block is no value: it fixes no type parameter, no function type takes one, and no `return` or `abort` hands one on. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1). No introduction appears anywhere inside `Block<...>`, because the type argument introduces no parameter (`generics.md` §4.4, §5.5), and an instance's type argument is checked as a parameter's type is (`Type_decls.wrong_kind`). A block parameter that a body passes at two calls counts as running more than once (`Repeats`). |
 | Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements `T` is their concept type, which fixes a parameter at a marked occurrence like any other type (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type as a concrete type or a bare occurrence (`types.md` §4.2). A map literal's `@concepts$Map<K, V>` is read the same way, its keys and values each converting. Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
@@ -844,8 +859,23 @@ type Name_ref.t =
 
 **D8. Calls name their callee, and `Call_form` goes.**
 
-- `Call` holds `callee : Verb_ref.t`, the resolved declaration plus the
-  generic arguments it was instantiated at.
+- `Call` holds `callee : Verb_ref.t`, the resolved declaration, the
+  signature it resolved to, and the generic arguments it was instantiated
+  at. The checker records the signature it resolved, an intrinsic
+  constructor's included, so no later stage looks a callee up again.
+- A call's arguments fill its signature's parameters one to one, in order;
+  the arguments the checker supplies (`Supplied`) are in that list too. An
+  argument at a `T Type` or `n @concepts$Int` parameter picks the instance
+  and passes no value. `Tst.Call` reads this view off a call node: each
+  argument with its parameter's position, the parameter, its type at the
+  call's instance, and its role (`Subject`, `Value` or `Picks`). A call
+  whose counts differ is a bug in the compiler.
+- A checked body keeps its parameters as `Parameter.t` rows: the
+  signature's parameter, its position in the signature, the body's local,
+  and whether it is the subject. A parameter that picks the instance has no
+  row. A body's row and a call's argument at the same position belong
+  together (`Call.bind`), so an analysis's summary of a verb is keyed by
+  signature position, which a call reads without renumbering.
 - Calling a lambda-variable is a separate `Call_value` node, since there is no
   declaration to name.
 - The SST kept `Call_form` because a method and a function resolve differently

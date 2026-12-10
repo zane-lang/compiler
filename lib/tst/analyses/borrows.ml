@@ -285,91 +285,42 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     | Clash sure -> if report then on_clash (if sure then "overlaps" else "may overlap")
     | Apart_if ps -> List.iter (fun p -> needs := Needs.add p !needs) ps
   in
-  (* Whether an argument fills a parameter of the instance called, rather
-     than a binding parameter's type or number. *)
-  let takes_a_parameter ((p : S.param), a) =
-    Option.is_none p.S.binds
-    && match a with T.Arg.Value { T.Expr.node = T.Expr.Type_arg _; _ } -> false | _ -> true
-  in
-  (* The parameters of a call, by position, and the subject's parameter when
-     the call has a subject, with the parameter pairs the callee needs kept
-     apart. *)
+  (* The arguments of a call, each with the index of the parameter it fills
+     and that parameter's declared type, in the order they run, and the
+     parameter pairs the callee needs kept apart. A type or a number that
+     picks the instance passes nothing (Call.passed). A summary names a
+     parameter by its index in the signature (roles), as a call places its
+     arguments. *)
   let params_of (e : T.Expr.t) =
+    let item (p : Call.pass) = (p.Call.index, p.Call.param.S.ty, p.Call.arg) in
     match e.T.Expr.node with
-    | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> (
-        match Env.signature_of env callee with
-        | Some sg ->
-            (* A type or number given to a binding parameter picks the
-               instance, which takes no parameter for it (generics.md §5.3),
-               so the remaining arguments line up with the instance's
-               parameters, as summaries count them. *)
-            let pairs =
-              if List.length sg.S.params = List.length args then
-                List.filter takes_a_parameter (List.combine sg.S.params args)
-              else []
-            in
-            (* A type parameter that a block parameter's type argument
-               names is filled with an `&` argument's own type, so that
-               parameter takes the reference (Overloads.held). *)
-            let kept = S.block_params sg in
-            let ty_of ((p : S.param), a) =
-              match (p.S.ty, a) with
-              | Ty.Param q, T.Arg.Value { T.Expr.ty = Ty.Reference _ as r; _ } when List.mem q.Ty.id kept -> r
-              | t, _ -> t
-            in
-            Some
-              ( S.is_method sg,
-                sg.S.is_mut,
-                List.map ty_of pairs,
-                List.map snd pairs,
-                summary_of summaries callee )
-        | None -> None)
-    | T.Expr.Construct_fields { ctor; fields; _ } -> (
-        match Env.signature_of env ctor with
-        | Some sg ->
-            (* The entries run in written order, each passed to the field it
-               names. A summary counts the parameters in declared order,
-               binding ones left out, so its pairs are renumbered to match. *)
-            let declared =
-              List.filter (fun (p : S.param) -> Option.is_none p.S.binds) sg.S.params
-            in
-            let rec index i name = function
-              | [] -> None
-              | (p : S.param) :: rest -> if p.S.name = name then Some (i, p) else index (i + 1) name rest
-            in
-            let entries =
-              List.filter_map
-                (fun (f : T.Field_value.t) ->
-                  Option.map (fun (i, p) -> (i, p, f.T.Field_value.value)) (index 0 f.T.Field_value.name declared))
-                fields
-            in
-            let at i = List.find_index (fun (j, _, _) -> j = i) entries in
-            let needs =
-              Needs.fold
-                (fun (x, y) acc ->
-                  match (at x, at y) with Some x, Some y -> Needs.add (x, y) acc | _ -> acc)
-                (summary_of summaries ctor) Needs.empty
-            in
-            Some
-              ( false,
-                false,
-                List.map (fun (_, (p : S.param), _) -> p.S.ty) entries,
-                List.map (fun (_, _, v) -> T.Arg.Value v) entries,
-                needs )
-        | None -> None)
+    | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } ->
+        let sg = callee.T.Verb_ref.signature in
+        (* A type parameter that a block parameter's type argument names is
+           filled with an `&` argument's own type, so that parameter takes
+           the reference (Overloads.held). *)
+        let kept = S.block_params sg in
+        let ty_of (i, ty, a) =
+          match (ty, a) with
+          | Ty.Param q, T.Arg.Value { T.Expr.ty = Ty.Reference _ as r; _ } when List.mem q.Ty.id kept -> (i, r, a)
+          | _ -> (i, ty, a)
+        in
+        Some
+          ( S.is_method sg,
+            sg.S.is_mut,
+            List.map (fun p -> ty_of (item p)) (Call.passed (Call.of_ref callee args)),
+            summary_of summaries callee )
+    (* The entries run in written order, each passed to the field it names. *)
+    | T.Expr.Construct_fields { ctor; _ } ->
+        Some (false, false, List.map item (Option.value ~default:[] (Call.of_expr e)), summary_of summaries ctor)
     | T.Expr.Call_value { callee = { T.Expr.ty = Ty.Verb v; _ }; args; _ } ->
         (* A function type carries no summary, so a call through a value
            keeps every `&T` argument apart from the `mut` subject and every
            block argument. *)
-        let tys = Option.to_list v.Ty.this_ @ v.Ty.params in
-        let refs =
-          List.filter_map (fun (i, t) -> match t with Ty.Reference _ -> Some i | _ -> None)
-            (List.mapi (fun i t -> (i, t)) tys)
-        in
-        let blocks =
-          List.filter_map (fun (i, t) -> match t with Ty.Concept (Ty.Block _) -> Some i | _ -> None)
-            (List.mapi (fun i t -> (i, t)) tys)
-        in
+        let passes = Call.of_value v args in
+        let at f = List.filter_map (fun (p : Call.pass) -> if f p.Call.ty then Some p.Call.index else None) passes in
+        let refs = at (function Ty.Reference _ -> true | _ -> false) in
+        let blocks = at (function Ty.Concept (Ty.Block _) -> true | _ -> false) in
         let others =
           (if Option.is_some v.Ty.this_ && v.Ty.is_mut then [ 0 ] else []) @ blocks
         in
@@ -378,15 +329,13 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
             (fun acc p -> List.fold_left (fun acc o -> Needs.add (p, o) acc) acc others)
             Needs.empty refs
         in
-        Some (Option.is_some v.Ty.this_, v.Ty.is_mut, tys, args, needs)
-    | T.Expr.Op { impl = { owner = S.Declared _; _ } as impl; left; right; swapped; _ } -> (
-        match Env.signature_of env impl with
-        | Some sg ->
-            let tys = List.map (fun (p : S.param) -> p.S.ty) sg.S.params in
-            (* The operands in written order, each with its parameter. *)
-            let tys = if swapped then List.rev tys else tys in
-            Some (false, false, tys, [ T.Arg.Value left; T.Arg.Value right ], Needs.empty)
-        | None -> None)
+        Some (Option.is_some v.Ty.this_, v.Ty.is_mut, List.map item passes, needs)
+    | T.Expr.Op { impl = { owner = S.Declared _; _ } as impl; left; right; swapped; _ } ->
+        (* The operands in written order, each with its parameter, counted in
+           that order: an operator's summary keeps nothing apart. *)
+        let passes = Call.of_ref impl (List.map (fun a -> T.Arg.Value a) (if swapped then [ right; left ] else [ left; right ])) in
+        let written = if swapped then List.rev passes else passes in
+        Some (false, false, List.mapi (fun i (p : Call.pass) -> (i, p.Call.param.S.ty, p.Call.arg)) written, Needs.empty)
     | _ -> None
   in
   (* Tests whether an argument of type [arg] passed to a parameter of type
@@ -427,21 +376,20 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   let rec writes_expr acc (e : T.Expr.t) =
     let acc =
       match params_of e with
-      | Some (_, true, _, T.Arg.Value subject :: _, _) -> subject_writes subject @ acc
+      | Some (_, true, (_, _, T.Arg.Value subject) :: _, _) -> subject_writes subject @ acc
       | _ -> acc
     in
     let acc =
       match (e.T.Expr.node, params_of e) with
       | (T.Expr.Call _ | T.Expr.Construct _ | T.Expr.Construct_fields _ | T.Expr.Call_value _),
-          Some (_, _, tys, args, _)
-        when List.length tys = List.length args ->
-          List.fold_left2
-            (fun acc ty a ->
+          Some (_, _, items, _) ->
+          List.fold_left
+            (fun acc (_, ty, a) ->
               let acc = match runs_of a with Some r -> r :: acc | None -> acc in
               match (ty, a) with
               | Ty.Roaming _, T.Arg.Value v -> moved acc v
               | _ -> acc)
-            acc tys args
+            acc items
       | _ -> acc
     in
     List.fold_left writes_part acc (Traverse.parts e)
@@ -518,11 +466,13 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
       lent
   in
   (* Argument [j], written after the argument borrowed as [b], runs while [b] is
-     already lent. A take of the borrowed place itself is reported by the
-     moves analysis instead (lifetimes.md §1.5). *)
-  let check_later_argument (i, b) (j, ty, a) =
+     already lent. [later j i] compares the written positions of the
+     arguments for parameters [j] and [i]: the entries of a field constructor
+     name their fields in any order. A take of the borrowed place itself is
+     reported by the moves analysis instead (lifetimes.md §1.5). *)
+  let check_later_argument ~later (i, b) (j, ty, a) =
     match a with
-    | T.Arg.Value v when j > i ->
+    | T.Arg.Value v when later j i ->
         let ws = writes_expr [] v in
         let ws =
           match ty with
@@ -574,11 +524,10 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   in
   let check_call (e : T.Expr.t) =
     match params_of e with
-    | Some (is_method, is_mut, tys, args, apart) when List.length tys = List.length args ->
-        let indexed = List.mapi (fun i (ty, a) -> (i, ty, a)) (List.combine tys args) in
+    | Some (is_method, is_mut, indexed, apart) ->
         let subject =
-          match (is_method, args) with
-          | true, T.Arg.Value s :: _ -> Option.map (fun c -> (0, c)) (claim s)
+          match (is_method, indexed) with
+          | true, (0, _, T.Arg.Value s) :: _ -> Option.map (fun c -> (0, c)) (claim s)
           | _ -> None
         in
         let borrowed =
@@ -591,19 +540,26 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
             indexed
         in
         (* The `mut` subject writes its place for the whole call. *)
-        (match (subject, args) with
-        | Some _, T.Arg.Value s :: _ when is_mut ->
+        (match (subject, indexed) with
+        | Some _, (_, _, T.Arg.Value s) :: _ when is_mut ->
             let ws = subject_writes s in
             List.iter (fun (_, b) -> List.iter (report_subject_write b) ws) borrowed
         | _ -> ());
         (* A block argument runs during the call. *)
         List.iter (report_block_writes (Option.to_list subject @ borrowed)) indexed;
         (* An argument written later runs while the borrow is already lent. *)
-        List.iter (fun borrow -> List.iter (check_later_argument borrow) indexed) borrowed;
+        let positions = Hashtbl.create 8 in
+        List.iteri
+          (fun pos (j, _, _) -> if not (Hashtbl.mem positions j) then Hashtbl.add positions j pos)
+          indexed;
+        let later j i =
+          Option.compare Int.compare (Hashtbl.find_opt positions j) (Hashtbl.find_opt positions i) > 0
+        in
+        List.iter (fun borrow -> List.iter (check_later_argument ~later borrow) indexed) borrowed;
         (* The pairs the callee needs kept apart: an `&T` argument and the
            subject the callee writes, or an `&T` argument and a block the
            callee runs. *)
-        let arg i = match List.nth_opt args i with Some a -> a | None -> T.Arg.Value e in
+        let arg i = match List.find_opt (fun (j, _, _) -> j = i) indexed with Some (_, _, a) -> a | None -> T.Arg.Value e in
         Needs.iter (check_apart ~is_method ~arg) apart
     | _ -> ()
   in
@@ -649,12 +605,14 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   (match start with `Block b -> block b | `Expr e -> expr e);
   !needs
 
-let roles is_method (params : T.Local.t list) =
-  List.mapi
-    (fun i (p : T.Local.t) ->
+(* A body's parameters, each by its index in the signature. *)
+let roles (params : T.Parameter.t list) =
+  List.map
+    (fun (q : T.Parameter.t) ->
+      let p = q.T.Parameter.local and i = q.T.Parameter.index in
       ( p,
         match p.T.Local.ty with
-        | _ when i = 0 && is_method -> Subject
+        | _ when q.T.Parameter.subject -> Subject
         | Ty.Reference _ -> Ref i
         | Ty.Concept (Ty.Block _) -> Block_param i
         | _ -> Other ))
@@ -672,7 +630,7 @@ let run env (p : T.Program.t) =
           (fun (d : T.Decl.t) ->
             match d.T.Decl.node with
             | T.Decl.Verb { signature; body = T.Decl.Checked { params; body } } ->
-                [ (Some d.T.Decl.id, roles (S.is_method signature) params, `Block body, plain) ]
+                [ (Some d.T.Decl.id, roles params, `Block body, plain) ]
             | T.Decl.Subscript { value = Some v; _ } | T.Decl.Constant { value = v; _ } ->
                 [ (None, [], `Expr v, plain) ]
             | T.Decl.Enum_map { entries; _ } -> List.map (fun (_, v) -> (None, [], `Expr v, plain)) entries
@@ -682,7 +640,7 @@ let run env (p : T.Program.t) =
     @ List.map
         (fun (i : T.Instance.t) ->
           ( Some i.T.Instance.decl,
-            roles (S.is_method i.T.Instance.signature) i.T.Instance.params,
+            roles i.T.Instance.params,
             `Block i.T.Instance.body,
             fun f -> Env.in_instance env i f ))
         p.T.Program.instances

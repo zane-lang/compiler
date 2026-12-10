@@ -87,11 +87,6 @@ let is_method s = match s.kind with Method | Subscript -> true | _ -> false
 let is_implicit s =
   match s.kind with Constructor { implicit; _ } -> implicit | _ -> false
 
-let has_block_param s =
-  List.exists
-    (fun p -> match p.ty with Ty.Concept (Ty.Block _) -> true | _ -> false)
-    s.params
-
 let to_string s =
   let param (p : param) =
     match p.binds with

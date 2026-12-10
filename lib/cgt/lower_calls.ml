@@ -53,22 +53,28 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
       | None, None -> Diagnostic.bug ~span "lowering: an intrinsic subscript of something not a list or an array")
   | S.Declared id, _ -> (
       match verb_of st id impl.instance with
-      | Some ({ params = this :: rest; body = { stats = [ { node = T.Stat.Return e; _ } ]; _ }; _ }
-             as v)
-        when List.length rest = List.length args ->
+      | Some ({ body = { stats = [ { node = T.Stat.Return e; _ } ]; _ }; _ } as v)
+        when v.params <> [] ->
+          let this, rest =
+            match bound span v (List.map (fun a -> T.Arg.Value a) (target :: args)) with
+            | (this, _) :: rest -> (this.T.Parameter.local, rest)
+            | [] -> Diagnostic.bug ~span "lowering: a subscript with no subject"
+          in
           let env = Hashtbl.create 4 in
           let at = fresh st in
           Hashtbl.replace env this.T.Local.id (Pointer at);
           let binds =
             Stat.Let { id = at; value = w.lend st ctx span target }
-            :: List.map2
-                 (fun (p : T.Local.t) a ->
+            :: List.map
+                 (fun ((p : T.Parameter.t), a) ->
+                   let p = p.T.Parameter.local in
                    let id = fresh st in
                    Hashtbl.replace env p.T.Local.id (slot st p.T.Local.ty id);
+                   let a = match a with T.Arg.Value a -> a | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block given to a subscript" in
                    Stat.Let { id; value = w.borrow st ctx span a })
-                 rest args
+                 rest
           in
-          let inner = { ctx with env; expanding = v.decl :: ctx.expanding } in
+          let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding } in
           let label = fresh st in
           let result = fresh st in
           (* The body's own storage: a subscript names where its element
@@ -97,21 +103,6 @@ let pours st span (v : verb) =
   && Option.is_none (size st v)
   && plain (outcome st span v)
 
-(* A type written where a value goes, or a number given to an explicit
-   number parameter, picks the instance, and an instance takes no parameter
-   for that type or number (generics.md §5.3). *)
-let passed (v : verb) args =
-  let bound =
-    if List.length v.signature.S.params = List.length args then
-      List.map (fun (p : S.param) -> Option.is_some p.S.binds) v.signature.S.params
-    else List.map (fun _ -> false) args
-  in
-  List.combine bound args
-  |> List.filter_map (fun (bound, arg) ->
-         match arg with
-         | T.Arg.Value { T.Expr.node = T.Expr.Type_arg _; _ } -> None
-         | _ -> if bound then None else Some arg)
-
 (* Lent conversions (docs/design/lowering.md L11). Whether a value of a type
    is only looked at and owned by nothing that could write it: the type is
    not a reference, an owner, a `^T` or a pooled variant, and not a literal
@@ -135,7 +126,7 @@ let returns_path st (v : verb) =
       | T.Expr.Field { target; field; slot } -> path target ((e, field, slot) :: fields)
       | T.Expr.Var (T.Name_ref.Local l) ->
           Option.map (fun i -> (i, fields))
-            (List.find_index (fun (p : T.Local.t) -> p.T.Local.id = l.T.Local.id) v.params)
+            (List.find_index (fun (p : T.Local.t) -> p.T.Local.id = l.T.Local.id) (locals v))
       | _ -> None
   in
   match v.body.T.Block.stats with
@@ -144,7 +135,7 @@ let returns_path st (v : verb) =
          && (not v.signature.S.is_mut)
          && Option.is_none v.signature.S.abort
          && Tty.strip_mode e.T.Expr.ty = Tty.strip_mode v.signature.S.ret
-         && List.for_all (fun (p : T.Local.t) -> plain_value st p.T.Local.ty) v.params ->
+         && List.for_all (fun (p : T.Local.t) -> plain_value st p.T.Local.ty) (locals v) ->
       path e []
   | _ -> None
 
@@ -194,23 +185,21 @@ and lent st ctx (e : T.Expr.t) : T.Expr.t option =
   let ( let* ) = Option.bind in
   let* id, instance, args =
     match e.T.Expr.node with
-    | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ }; value } ->
-        Some (id, instance, [ T.Arg.Value value ])
-    | T.Expr.Call { callee = { owner = S.Declared id; instance; _ }; args; handler = None } ->
-        Some (id, instance, args)
+    | T.Expr.Coerce { ctor = { owner = S.Declared id; instance; _ } as r; value } ->
+        Some (id, instance, passed r [ T.Arg.Value value ])
+    | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler = None } ->
+        Some (id, instance, passed r args)
     | _ -> None
   in
   let* v = verb_of st id instance in
-  let args = passed v args in
-  let* index, fields =
-    if List.length args = List.length v.params then returns_path st v else None
-  in
+  let pairs = bound e.T.Expr.span v args in
+  let* index, fields = returns_path st v in
   let others = List.filteri (fun i _ -> i <> index) args in
   let* root =
-    match List.nth args index with
-    | T.Arg.Value a
+    match List.nth pairs index with
+    | p, T.Arg.Value a
       when plain_value st a.T.Expr.ty
-           && Tty.strip_mode a.T.Expr.ty = Tty.strip_mode (List.nth v.params index).T.Local.ty
+           && Tty.strip_mode a.T.Expr.ty = Tty.strip_mode p.T.Parameter.local.T.Local.ty
            && inert_args st ctx others -> (
         match place_path st ctx a with Some _ as p -> p | None -> lent st ctx a)
     | _ -> None
@@ -255,8 +244,10 @@ and owner_path st ctx (e : T.Expr.t) =
    and taking only value parameters, and every other argument is [inert],
    so nothing in the call writes the place while it is lent (memory.md
    §2.9.1). *)
-let lent_arguments st ctx (v : verb) args =
-  let lendable (p : T.Local.t) = plain_value st p.T.Local.ty && not (by_address st v p) in
+let lent_arguments st ctx span (v : verb) args =
+  let lendable ((p : T.Parameter.t), _) =
+    plain_value st p.T.Parameter.local.T.Local.ty && not (by_address st v p.T.Parameter.local)
+  in
   let lent_at i a =
     match a with
     | T.Arg.Value e -> (
@@ -266,25 +257,21 @@ let lent_arguments st ctx (v : verb) args =
         | _ -> a)
     | T.Arg.Block _ -> a
   in
-  if
-    v.signature.S.is_mut
-    || List.length args <> List.length v.params
-    || not (List.for_all lendable v.params)
-  then args
+  if v.signature.S.is_mut || not (List.for_all lendable (bound span v args)) then args
   else List.mapi lent_at args
 
 let rec call w st ctx span verb args handler ret : Expr.t =
   match verb with
   | None -> Diagnostic.bug ~span "lowering: a call to a verb it has no body for"
   | Some v -> (
-      match passed v args with
+      match args with
       | T.Arg.Value subject :: rest when v.signature.S.is_mut && subscripted subject ->
           located_last w st ctx span v subject rest handler ret
       | args -> plain_call w st ctx span v args handler ret)
 
 and plain_call w st ctx span v args handler ret =
   if writes_out w st ctx span v args then expand w st ctx span v args handler ret
-  else invoke w st ctx span v (arguments w st ctx span v (lent_arguments st ctx v args)) handler
+  else invoke w st ctx span v (arguments w st ctx span v (lent_arguments st ctx span v args)) handler
 
 (* Whether this call to [v] is replaced by its body (L11). A call to an
    expression verb is not replaced when it gives a fresh value to a value
@@ -294,20 +281,20 @@ and plain_call w st ctx span v args handler ret =
 and writes_out w st ctx span v args =
   expands v
   || (inlines st ctx v || walks st ctx v)
-     && List.length args = List.length v.params
      && not
-          (List.exists2
-             (fun (p : T.Local.t) a ->
+          (List.exists
+             (fun ((q : T.Parameter.t), a) ->
+               let p = q.T.Parameter.local in
                match a with
                | T.Arg.Value e ->
-                   p.T.Local.name <> "this"
+                   (not q.T.Parameter.subject)
                    && (not (owned st p.T.Local.ty))
                    && (not (Tty.is_ref p.T.Local.ty))
                    && (not (roaming st p.T.Local.ty))
                    && held st span p.T.Local.ty
                    && not (w.is_place e)
                | T.Arg.Block _ -> false)
-             v.params args)
+             (bound span v args))
 
 (* A call through a function value, which is read before its arguments. *)
 and call_value w st ctx span (callee : T.Expr.t) args handler =
@@ -341,12 +328,12 @@ and located_last w st ctx span v subject rest handler ret =
    needs them, for any call form that runs a `!` call on a subscripted
    subject: returns the statements, and the arguments to pass. *)
 and held_last w ?direct st ctx span v subject rest =
+  let pairs = bound span v (T.Arg.Value subject :: rest) in
   let pins, subject = pinned w st ctx span subject in
   let held =
-    match v.params with
-    | _ :: params when List.length params = List.length rest ->
-        List.map2 (held_argument w ?direct st ctx span v) params rest
-    | _ -> Diagnostic.bug ~span "lowering: a `!` call with the wrong arguments"
+    match pairs with
+    | _ :: pairs -> List.map (fun ((p : T.Parameter.t), a) -> held_argument w ?direct st ctx span v p.T.Parameter.local a) pairs
+    | [] -> Diagnostic.bug ~span "lowering: a `!` call with no subject"
   in
   (pins @ List.concat_map fst held, T.Arg.Value subject :: List.map snd held)
 
@@ -494,12 +481,12 @@ and pinned w st ctx span (e : T.Expr.t) : Stat.t list * T.Expr.t =
   | _ -> ([], e)
 
 and arguments w ?direct st ctx span v args =
-  List.map2
-    (fun (p : T.Local.t) arg ->
+  List.map
+    (fun ((p : T.Parameter.t), arg) ->
       match arg with
-      | T.Arg.Value a -> argument w ?direct st ctx span v p a
+      | T.Arg.Value a -> argument w ?direct st ctx span v p.T.Parameter.local a
       | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block argument to a verb it does not expand")
-    v.params args
+    (bound span v args)
 
 (* An argument as the callee takes it (L6): a place the callee may write, or
    a borrowed owner, is lent by its address, a reference is minted or copied,
@@ -525,7 +512,7 @@ and argument w ?(direct = true) st ctx span v (p : T.Local.t) a =
          ctx.scope.wants <- (dropping, -1) :: ctx.scope.wants
        else
          let same (q : T.Local.t) = q.T.Local.id = p.T.Local.id in
-         let index = Option.value ~default:(-1) (List.find_index same v.params) in
+         let index = Option.value ~default:(-1) (List.find_index same (locals v)) in
          ctx.scope.wants <- (symbol st v, index) :: ctx.scope.wants);
     w.moved st ctx span p.T.Local.ty a
   end
@@ -711,25 +698,25 @@ and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t)
    the moved value in, and any other argument to a new slot holding its
    value (L6). *)
 and expand w st ctx span v args handler ret =
-  if List.mem v.decl ctx.expanding then
+  if List.exists (fun (_, key) -> String.equal key v.key) ctx.expanding then
     Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` expands into itself" v.signature.S.name);
-  if List.length args <> List.length v.params then
-    Diagnostic.bug ~span "lowering expected an argument for every parameter";
+  let pairs = bound span v args in
   let env = Hashtbl.create 8 in
   let bind (p : T.Local.t) b = Hashtbl.replace env p.T.Local.id b in
 
   let binds =
     List.concat
-      (List.map2
-         (fun (p : T.Local.t) arg ->
-           match (arg, p.T.Local.ty) with
-           | T.Arg.Block block, _ ->
+      (List.map
+         (fun ((p : T.Parameter.t), arg) ->
+           let p = p.T.Parameter.local in
+           match arg with
+           | T.Arg.Block block ->
                bind p (Code { block; ctx });
                []
-           | T.Arg.Value a, _ ->
+           | T.Arg.Value a ->
                bind_argument w st ctx span ~is_mut:v.signature.S.is_mut
                  ~viewed:(fun () -> viewed st v p) ~into:env bind p a)
-         v.params args)
+         pairs)
   in
   let t = ty st span ret in
   let label = fresh st in
@@ -741,7 +728,7 @@ and expand w st ctx span v args handler ret =
     {
       env;
       exit = Leave { label; result; ret };
-      expanding = v.decl :: ctx.expanding;
+      expanding = (v.decl, v.key) :: ctx.expanding;
       (* A verb written out that neither always expands nor is an
          expression verb is a walk. *)
       loop = (if (not (expands v)) && Option.is_none (size st v) then Walked else ctx.loop);

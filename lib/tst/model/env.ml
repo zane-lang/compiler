@@ -291,7 +291,7 @@ type instances = {
   requests : requests option;
   checked : Nodes.Instance.t list ref;
   subscript_results : (string, Ty.t option) Hashtbl.t;
-  subscript_instances : (string, Signature.t * Ty.subst * Nodes.Local.t list * Nodes.Expr.t) Hashtbl.t;
+  subscript_instances : (string, Signature.t * Ty.subst * Nodes.Parameter.t list * Nodes.Expr.t) Hashtbl.t;
   defaults : Nodes.Defaults.t list ref;
 }
 
@@ -640,37 +640,6 @@ let veiled_error env span message =
 let fresh_param env ~name ~kind =
   incr env.counters.next_param;
   { Ty.id = !(env.counters.next_param); name; kind }
-
-(* The signature a call names: a declared verb's, or an intrinsic method's
-   or function's. The overloads of one `@operators$` spelling differ only in
-   the primitive they take, which no analysis that calls this function reads:
-   every parameter is a value, and none is a subject. A generic overload is
-   told apart by its own parameters, which the call's instance fills: a
-   list's methods are one overload on `List` and one on `ListRef`. *)
-let intrinsic_signatures =
-  Intrinsics.methods
-  @ List.map (fun ((_, n), sg) -> (n, sg)) Intrinsics.functions
-  @ [ ("publish", Intrinsics.publish_function) ]
-
-let signature_of env (r : Nodes.Verb_ref.t) =
-  match r.Nodes.Verb_ref.owner with
-  | Signature.Declared id -> Verbs.signature env.verbs id
-  | Signature.Intrinsic spelling -> (
-      let named =
-        List.filter_map
-          (fun (_, (sg : Signature.t)) ->
-            if sg.Signature.owner = Signature.Intrinsic spelling then Some sg else None)
-          intrinsic_signatures
-      in
-      let instantiated (sg : Signature.t) =
-        List.exists
-          (fun ((p : Ty.param), _) ->
-            List.exists (fun (g : Ty.param) -> g.id = p.id) sg.Signature.generics)
-          r.Nodes.Verb_ref.instance
-      in
-      match List.find_opt instantiated named with
-      | Some sg -> Some sg
-      | None -> List.nth_opt named 0)
 
 let package env name = Names.package env.names name
 

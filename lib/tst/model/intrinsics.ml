@@ -184,6 +184,13 @@ let operator_token : Sst.Nodes.Operator.node -> string = function
    name and lowering folds once it has the literal. *)
 let negate_literal = "@concepts$negate"
 
+(* The signature a call to [negate_literal] records: it takes an integer
+   literal and gives an integer literal. *)
+let negate_signature =
+  verb ~namespace:"concepts" ~kind:S.Function ~name:"~" ~spelling:negate_literal
+    [ param "value" (Ty.Concept Ty.Integer_lit) ]
+    (Ty.Concept Ty.Integer_lit)
+
 let negated_digits s =
   if String.length s > 0 && s.[0] = '-' then String.sub s 1 (String.length s - 1) else "-" ^ s
 
@@ -853,6 +860,14 @@ let signature_text (s : S.t) =
 (* Every verb whose calls resolve to [spelling], as a use's target names
    it. *)
 let signatures spelling = List.filter (fun (s : S.t) -> s.S.owner = S.Intrinsic spelling) every_verb
+
+(* The signature of a call that lowering writes itself, such as a `push` or
+   an `I64` built from an index: the first of [spelling]'s overloads for which
+   [where] holds. *)
+let signature ?(where = fun _ -> true) spelling =
+  match List.find_opt where (signatures spelling) with
+  | Some s -> s
+  | None -> Diagnostic.bug (Printf.sprintf "no intrinsic signature %s" spelling)
 
 (* What a program writes after `@namespace$`, and how. *)
 type entry_kind =

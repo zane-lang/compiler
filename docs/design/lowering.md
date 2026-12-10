@@ -255,6 +255,13 @@ the parameter, and so is every call that body passes the block on to
 still leaves the function it was written in, because after expansion that is
 the function it is in.
 
+Whether a verb is expanded is decided per instance: an instance expands
+when one of its parameters takes a concept type at that instance
+(`Tst.Call.expands`), a block or a literal. A `T Type` parameter binds a type
+and passes nothing, so it does not make a verb expand. The checker's
+`Expansions` analysis reads the same rule, so a verb it accepts never
+expands into itself here.
+
 A block's binder `(name);` is bound where the block is spliced in, before the
 block's first statement, to the value the intrinsic passes
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/control-flow.md) §2.5, §4.1). `@controlflow$branch` passes `@primitives$Unit`,
@@ -2119,7 +2126,11 @@ test passing.
   symbol of its own, and a type written where a value goes, or a number
   given to an explicit number parameter, has already picked the instance, so
   the call passes nothing for it. The body reads a number parameter as the
-  number its instance was given.
+  number its instance was given. Lowering pairs a call's arguments with a
+  body's parameters in one place, `State.bound`: the call's view
+  (`Tst.Call.passed`) drops each argument that picks the instance, and the
+  rest meet the body's parameter rows one to one. A call whose counts differ
+  there is a bug in the compiler.
 - **A spawned call with no function of its own.** A call is spawned by
   running a function on another thread (step 8), and two kinds of call have
   none. A verb expanded where it is called because it takes literals (L11)

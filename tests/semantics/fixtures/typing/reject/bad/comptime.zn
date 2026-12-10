@@ -33,6 +33,15 @@ Int markedEach(n Int, body @concepts$Block<@primitives$I64>) {
 
 Int markedCount(runtime &@runtime$Runtime) => runtime:arguments():size();
 
+/// A constructor that takes a block, which a `comptime` call marks no more
+/// than a verb that takes one.
+type MarkedRun = struct { n Int; }
+
+MarkedRun(n Int, body @concepts$Block<@primitives$I64>) {
+	@controlflow$repeat(n, body);
+	return init{ n; }
+}
+
 Int markedClock(runtime &@runtime$Runtime) => runtime:monotonicNanoseconds();
 
 Int markedApply(f Int[Int]) => f(Int(0));
@@ -67,6 +76,7 @@ Unit markedForms() {
 	a Int = comptime markedSame(single);
 	// A verb that takes a block is never marked.
 	b Int = comptime markedEach(Int(2), { });
+	bRun MarkedRun = comptime MarkedRun(Int(2), { });
 	// The result is built into the program, so it is a value type.
 	c ^MarkedSlot = comptime markedSlot();
 	// A read is made only inside a marked call, never in its arguments.

@@ -50,24 +50,6 @@ let member_type env (t : Ty.t) name =
   | Some (Types.Struct ms | Types.Variant ms) -> List.assoc_opt name ms
   | _ -> None
 
-(* A call's parameter types, at the generic arguments the callee was
-   instantiated with. The subject is left out unless [subject]: a method takes its subject
-   as a borrow, and never mints a reference for it (memory.md §2.9). *)
-let param_types env ?(subject = false) (r : T.Verb_ref.t) =
-  match Env.signature_of env r with
-  | None -> []
-  | Some sg ->
-      let ps =
-        match sg.S.params with _ :: r when S.is_method sg && not subject -> r | ps -> ps
-      in
-      let s = List.map (fun ((p : Ty.param), a) -> (p.Ty.id, a)) r.T.Verb_ref.instance in
-      List.map (fun (p : S.param) -> Ty.subst s p.S.ty) ps
-
-(* A field constructor's entry is its parameter in the entry's slot
-   (types.md §3.3). *)
-let entry_type env (r : T.Verb_ref.t) (f : T.Field_value.t) =
-  List.nth_opt (param_types env r) f.T.Field_value.slot
-
 (* A foreign handle without a setter that a value of [t] holds in place: the
    value itself, or a handle reached through the owning fields of the
    structs it holds, its arrays' elements, and the type a distinct type
@@ -206,9 +188,6 @@ let rec expr env w (e : T.Expr.t) =
   | T.Expr.Spawn inner | T.Expr.Comptime inner -> expr env w inner
   | T.Expr.Init fields ->
       fields_ env w (fun f -> member_type env e.T.Expr.ty f.T.Field_value.name) fields
-  | T.Expr.Construct_fields { ctor; fields; handler } ->
-      fields_ env w (entry_type env ctor) fields;
-      opt_handler env w e.T.Expr.ty handler
   | T.Expr.Match m ->
       List.iter (expr env w) m.T.Match.scrutinees;
       List.iter
@@ -224,59 +203,32 @@ let rec expr env w (e : T.Expr.t) =
           w.ret <- verb)
         m.T.Match.arms;
       opt_handler env w e.T.Expr.ty m.T.Match.handler
-  | T.Expr.Call { callee; args; handler } | T.Expr.Construct { ctor = callee; args; handler } ->
-      let args =
-        match (Env.signature_of env callee, args) with
-        | Some sg, subject :: rest when S.is_method sg ->
-            arg env w subject;
-            rest
-        | _ -> args
-      in
-      pass env w (param_types env callee) args;
+  (* Every call: a subscript's target, an operator's operands and a
+     function value's subject are its arguments too (Call.of_expr). *)
+  | T.Expr.Call { handler; _ }
+  | T.Expr.Construct { handler; _ }
+  | T.Expr.Construct_fields { handler; _ }
+  | T.Expr.Op { handler; _ }
+  | T.Expr.Flip { handler; _ } ->
+      pass env w (Option.value ~default:[] (Call.of_expr e));
       opt_handler env w e.T.Expr.ty handler
   | T.Expr.Call_value { callee; args; handler } ->
       expr env w callee;
-      (match callee.T.Expr.ty with
-      | Ty.Verb { Ty.this_ = Some _; params; _ } -> (
-          match args with
-          | subject :: rest ->
-              arg env w subject;
-              pass env w params rest
-          | [] -> ())
-      | Ty.Verb { Ty.params; _ } -> pass env w params args
-      | _ -> List.iter (arg env w) args);
+      (match Call.of_expr e with Some passes -> pass env w passes | None -> List.iter (arg env w) args);
       opt_handler env w e.T.Expr.ty handler
-  | T.Expr.Subscript { target; impl; args } ->
-      expr env w target;
-      pass env w (param_types env impl) (List.map (fun a -> T.Arg.Value a) args)
-  | T.Expr.Op { left; right; impl; swapped; handler; _ } ->
-      let args = if swapped then [ right; left ] else [ left; right ] in
-      pass env w (param_types env ~subject:true impl) (List.map (fun a -> T.Arg.Value a) args);
-      opt_handler env w e.T.Expr.ty handler
-  | T.Expr.Flip { impl; value; handler } ->
-      pass env w (param_types env impl) [ T.Arg.Value value ];
-      opt_handler env w e.T.Expr.ty handler
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value; _ } ->
-      pass env w (param_types env ctor) [ T.Arg.Value value ]
+  | T.Expr.Subscript _ | T.Expr.Coerce _ | T.Expr.Coerce_elements _ -> pass env w (Option.value ~default:[] (Call.of_expr e))
   | T.Expr.Lambda l -> lambda env w e l
 
-(* Arguments, each checked against the parameter it binds. *)
-and pass env w tys args =
-  let rec go tys args =
-    match (tys, args) with
-    | ty :: tys, (T.Arg.Value v as a) :: args ->
-        arg env w a;
-        store env w ty v;
-        go tys args
-    | _ :: tys, a :: args ->
-        arg env w a;
-        go tys args
-    | [], a :: args ->
-        arg env w a;
-        go [] args
-    | _, [] -> ()
-  in
-  go tys args
+(* A call's arguments, in order, each value stored into the parameter it
+   fills, at the call's instance. A method takes its subject as a borrow, and
+   never mints a reference for it (memory.md §2.9); a type or a number that
+   picks the instance passes nothing. *)
+and pass env w passes =
+  List.iter
+    (fun (p : Call.pass) ->
+      arg env w p.Call.arg;
+      match (p.Call.role, p.Call.arg) with Call.Value, T.Arg.Value v -> store env w p.Call.ty v | _ -> ())
+    passes
 
 and arg env w = function T.Arg.Value e -> expr env w e | T.Arg.Block b -> block env w b
 
@@ -357,7 +309,7 @@ let fresh ?(abort = Ty.Error) projections ret =
 
 let verb env projections (sg : S.t) ps run =
   let w = fresh ?abort:sg.S.abort projections sg.S.ret in
-  params w (S.is_method sg || sg.S.kind = S.Subscript) ps;
+  States.parameters w.states ps;
   run w
 
 let run env (p : T.Program.t) =

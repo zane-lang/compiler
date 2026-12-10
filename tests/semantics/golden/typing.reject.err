@@ -282,12 +282,16 @@ File "fixtures/typing/reject/bad/borrows.zn", line 230, characters 46-50:
 230 |     c Coffer{ first = ints[Int(1)]; second = ints!swell(); }
     |                                              ^^^^
 Error: this writes `ints`, which overlaps `ints[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
-File "fixtures/typing/reject/bad/borrows.zn", line 232, characters 53-58:
-232 |     n Int = weighBale(spare[Int(1)], Bale{ cargos = spare; });
+File "fixtures/typing/reject/bad/borrows.zn", line 231, characters 46-50:
+231 |     d Coffer{ second = ints[Int(1)]; first = ints!swell(); }
+    |                                              ^^^^
+Error: this writes `ints`, which overlaps `ints[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
+File "fixtures/typing/reject/bad/borrows.zn", line 233, characters 53-58:
+233 |     n Int = weighBale(spare[Int(1)], Bale{ cargos = spare; });
     |                                                     ^^^^^
 Error: this writes `spare`, which overlaps `spare[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
-File "fixtures/typing/reject/bad/borrows.zn", line 234, characters 43-48:
-234 |     m Int = weighBale(other[Int(1)], Bale(other));
+File "fixtures/typing/reject/bad/borrows.zn", line 235, characters 43-48:
+235 |     m Int = weighBale(other[Int(1)], Bale(other));
     |                                           ^^^^^
 Error: this writes `other`, which overlaps `other[]`, which an earlier argument of this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/calls.zn", line 42, characters 43-48:
@@ -446,72 +450,76 @@ File "fixtures/typing/reject/bad/calls.zn", line 123, characters 5-20:
 123 |     resolve Int(1);
     |     ^^^^^^^^^^^^^^^
 Error: `resolve` finishes a handler, and this is in none: a block yields nothing, so it is not one
-File "fixtures/typing/reject/bad/comptime.zn", line 58, characters 32-33:
-58 |     return comptime markedSame(n);
+File "fixtures/typing/reject/bad/comptime.zn", line 67, characters 32-33:
+67 |     return comptime markedSame(n);
    |                                ^
 Error: a `comptime` call is evaluated at compile time, and `n` is a parameter of the verb it is in, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 64, characters 5-35:
-64 |     comptime counter!markedBump();
+File "fixtures/typing/reject/bad/comptime.zn", line 73, characters 5-35:
+73 |     comptime counter!markedBump();
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no subject, so a `!` call is never marked; mark a `:` call or a function call
-File "fixtures/typing/reject/bad/comptime.zn", line 69, characters 13-45:
-69 |     b Int = comptime markedEach(Int(2), { });
+File "fixtures/typing/reject/bad/comptime.zn", line 78, characters 13-45:
+78 |     b Int = comptime markedEach(Int(2), { });
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `markedEach` takes a block, and a call to a verb that takes a block cannot be marked `comptime`
-File "fixtures/typing/reject/bad/comptime.zn", line 71, characters 21-42:
-71 |     c ^MarkedSlot = comptime markedSlot();
+File "fixtures/typing/reject/bad/comptime.zn", line 79, characters 22-53:
+79 |     bRun MarkedRun = comptime MarkedRun(Int(2), { });
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `MarkedRun` takes a block, and a call to a verb that takes a block cannot be marked `comptime`
+File "fixtures/typing/reject/bad/comptime.zn", line 81, characters 21-42:
+81 |     c ^MarkedSlot = comptime markedSlot();
    |                     ^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call's result is built into the program, so it must be a value type, and `bad$MarkedSlot` is not
-File "fixtures/typing/reject/bad/comptime.zn", line 73, characters 45-61:
-73 |     d Int = comptime markedSame(markedCount(@program$runtime));
+File "fixtures/typing/reject/bad/comptime.zn", line 83, characters 45-61:
+83 |     d Int = comptime markedSame(markedCount(@program$runtime));
    |                                             ^^^^^^^^^^^^^^^^
 Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 80, characters 77-93:
-80 |     g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(@program$runtime); }));
+File "fixtures/typing/reject/bad/comptime.zn", line 90, characters 77-93:
+90 |     g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(@program$runtime); }));
    |                                                                             ^^^^^^^^^^^^^^^^
 Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 84, characters 33-49:
-84 |     i Int = comptime markedSame(@program$runtime:monotonicNanoseconds());
+File "fixtures/typing/reject/bad/comptime.zn", line 94, characters 33-49:
+94 |     i Int = comptime markedSame(@program$runtime:monotonicNanoseconds());
    |                                 ^^^^^^^^^^^^^^^^
 Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 92, characters 9-18:
-92 |         return e;
-   |         ^^^^^^^^^
+File "fixtures/typing/reject/bad/comptime.zn", line 102, characters 9-18:
+102 |         return e;
+    |         ^^^^^^^^^
 Error: a `comptime` call is evaluated whole at compile time, so nothing in it may return from the verb it is in; finish its handler with `resolve`
-File "fixtures/typing/reject/bad/comptime.zn", line 95, characters 9-17:
-95 |         abort e;
-   |         ^^^^^^^^
+File "fixtures/typing/reject/bad/comptime.zn", line 105, characters 9-17:
+105 |         abort e;
+    |         ^^^^^^^^
 Error: a `comptime` call is evaluated whole at compile time, so nothing in it may abort the verb it is in; finish its handler with `resolve`
-File "fixtures/typing/reject/bad/comptime.zn", line 105, characters 33-34:
-105 |     a Int = comptime markedSame(m);
+File "fixtures/typing/reject/bad/comptime.zn", line 115, characters 33-34:
+115 |     a Int = comptime markedSame(m);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `m` depends on `n`, which is a parameter of the verb it is in, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 108, characters 33-34:
-108 |     b Int = comptime markedSame(r);
+File "fixtures/typing/reject/bad/comptime.zn", line 118, characters 33-34:
+118 |     b Int = comptime markedSame(r);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `r` is computed by a call that is given `@runtime$Runtime`, which reaches a capability; capability-backed state is read only inside a marked call, so mark that call `comptime` too
-File "fixtures/typing/reject/bad/comptime.zn", line 114, characters 37-42:
-114 |         c Int = comptime markedSame(count);
+File "fixtures/typing/reject/bad/comptime.zn", line 124, characters 37-42:
+124 |         c Int = comptime markedSame(count);
     |                                     ^^^^^
 Error: a `comptime` call is evaluated at compile time, and `count` is written again inside a block around the call that can run more than once, so each run of the call could see another value
-File "fixtures/typing/reject/bad/comptime.zn", line 118, characters 58-64:
-118 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
+File "fixtures/typing/reject/bad/comptime.zn", line 128, characters 58-64:
+128 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
     |                                                          ^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `marker` is written by the statement that holds the call, outside the blocks the call is in, so its value at the call is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 121, characters 33-37:
-121 |     e Int = comptime markedSame(slot.held);
+File "fixtures/typing/reject/bad/comptime.zn", line 131, characters 33-37:
+131 |     e Int = comptime markedSame(slot.held);
     |                                 ^^^^
 Error: a `comptime` call is evaluated at compile time, and `slot` is a local of type `^bad$MarkedSlot`, which is not a value type, so other storage can change it through a reference
-File "fixtures/typing/reject/bad/comptime.zn", line 124, characters 37-38:
-124 |         resolve comptime markedSame(x);
+File "fixtures/typing/reject/bad/comptime.zn", line 134, characters 37-38:
+134 |         resolve comptime markedSame(x);
     |                                     ^
 Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 132, characters 33-34:
-132 |     h Int = comptime markedSame(g);
+File "fixtures/typing/reject/bad/comptime.zn", line 142, characters 33-34:
+142 |     h Int = comptime markedSame(g);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `g` is computed by a statement that can return from or abort the verb, which a `comptime` call cannot do
-File "fixtures/typing/reject/bad/comptime.zn", line 137, characters 26-33:
-137 |         i Int = comptime stopper:markedPeek();
+File "fixtures/typing/reject/bad/comptime.zn", line 147, characters 26-33:
+147 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
 File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 1-46:
@@ -778,6 +786,10 @@ File "fixtures/typing/reject/bad/expansions.zn", line 39, characters 45-58:
 39 | Int around(stand Stand, n @concepts$Int) => stand[Int(n)];
    |                                             ^^^^^^^^^^^^^
 Error: `around` expands into itself: it takes a block or a literal, so each call to it is written out in place of the call, and this call is reached again
+File "fixtures/typing/reject/bad/expansions.zn", line 45, characters 5-12:
+45 |     spin(x);
+   |     ^^^^^^^
+Error: `spin` expands into itself: it takes a block or a literal, so each call to it is written out in place of the call, and this call is reached again
 File "fixtures/typing/reject/bad/growing.zn", line 5, characters 47-64:
 5 | type Grow<T Type> = variant { done Unit; more Grow<Array<T, 2>>; }
   |                                               ^^^^^^^^^^^^^^^^^
@@ -1238,6 +1250,34 @@ File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 1-18:
 44 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^
 Error: `main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts
+File "fixtures/typing/reject/bad/pairing.zn", line 43, characters 5-8:
+43 |     peg!wipe();
+   |     ^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `mug`, a read-only parameter
+File "fixtures/typing/reject/bad/pairing.zn", line 46, characters 5-10:
+46 |     other!wipe();
+   |     ^^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `mug`, a read-only parameter
+File "fixtures/typing/reject/bad/pairing.zn", line 55, characters 10-11:
+55 |     look(a);
+   |          ^
+Error: `a` was moved on line 54, and is spent until a store refills it
+File "fixtures/typing/reject/bad/pairing.zn", line 58, characters 10-11:
+58 |     look(b);
+   |          ^
+Error: `b` was moved on line 57, and is spent until a store refills it
+File "fixtures/typing/reject/bad/pairing.zn", line 61, characters 10-11:
+61 |     look(c);
+   |          ^
+Error: `c` was moved on line 60, and is spent until a store refills it
+File "fixtures/typing/reject/bad/pairing.zn", line 69, characters 5-8:
+69 |     peg!wipe();
+   |     ^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `mug`, a read-only parameter
+File "fixtures/typing/reject/bad/pairing.zn", line 78, characters 9-12:
+78 |         own = @primitives$ListRef(Mug);
+   |         ^^^
+Error: this writes `own`, which overlaps `own[]`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/pools.zn", line 37, characters 21-28:
 37 |     owned Pool<Int, PoolBox, Int> = @primitives$WorkerPool(Int, PoolBox(), Unit(this PoolBox, event Int) mut => Unit());
    |                     ^^^^^^^
@@ -1398,6 +1438,10 @@ File "fixtures/typing/reject/bad/rests.zn", line 82, characters 20-24:
 82 |         own!attach(near);
    |                    ^^^^
 Error: this stores a reference to `near`, whose block ends before `own`'s does (a call through a function value is taken to keep every argument in its subject)
+File "fixtures/typing/reject/bad/rests.zn", line 99, characters 26-30:
+99 |         plug!wireAt(Int, near);
+   |                          ^^^^
+Error: this stores a reference to `near`, whose block ends before `plug`'s does (`wireAt` keeps `port` in `this`)
 File "fixtures/typing/reject/bad/scopes.zn", line 22, characters 13-23:
 22 |         r = inner.leaf;
    |             ^^^^^^^^^^

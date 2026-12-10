@@ -27,7 +27,7 @@ open Build
    is given reads that parameter. *)
 let specialized st ctx span (v : verb) args =
   let concept (p : T.Local.t) = match p.T.Local.ty with Tty.Concept c -> Some c | _ -> None in
-  let pairs = List.combine v.params args in
+  let pairs = List.map (fun ((p : T.Parameter.t), a) -> (p.T.Parameter.local, a)) (bound span v args) in
   (* A literal given to the spawned call, rewritten to read parameters of
      the function, which run where the call is spawned: each value
      interpolated into a string literal (types.md §2.8), and each key and
@@ -86,11 +86,8 @@ let specialized st ctx span (v : verb) args =
         | Some (Tty.Array_lit (t, n)), T.Arg.Value a ->
             let arr = array_type t n in
             let ctor =
-              {
-                T.Verb_ref.owner = S.Intrinsic "@primitives$Array";
-                name = "@primitives$Array";
-                instance = [];
-              }
+              Tst.Call.intrinsic_ref "@primitives$Array" ~where:(fun s ->
+                  match Tst.Call.takes s with Some (Tty.Concept (Tty.Array_lit _)) -> true | _ -> false)
             in
             let built = T.Expr.Construct { ctor; args = [ arg ]; handler = None } in
             let built = { a with T.Expr.node = built; ty = arr } in
@@ -127,7 +124,16 @@ let specialized st ctx span (v : verb) args =
     | _ -> text (0, literal_of ctx e)
   in
   let key = Printf.sprintf "expanded %s(%s)" v.key (String.concat ", " (List.map text literals)) in
-  let params = List.map fst kept in
+  (* A parameter the function still takes keeps its row, at its new
+     position and type; one lifted out of a literal is new. *)
+  let params =
+    List.mapi
+      (fun index (l : T.Local.t) ->
+        match List.find_opt (fun (p : T.Parameter.t) -> p.T.Parameter.local.T.Local.id = l.T.Local.id) v.params with
+        | Some p -> { p with T.Parameter.index; local = l }
+        | None -> { T.Parameter.param = S.param l.T.Local.name l.T.Local.ty; index; local = l; subject = false })
+      (List.map fst kept)
+  in
   let signature = { v.signature with S.home = S.Namespace "zane" } in
   let v' = { v with key; params; literals; signature } in
   if not (Hashtbl.mem st.symbols key) then begin
@@ -145,21 +151,13 @@ let specialized st ctx span (v : verb) args =
    (L6), so the call writes the caller's place. *)
 let wrapped st span (callee : T.Verb_ref.t) args ret =
   let spelling = match callee.owner with S.Intrinsic s -> s | S.Declared _ -> "" in
-  (* A worker is a `mut` method in the function table, called by name
-     (Intrinsics.worker). *)
-  let found =
-    List.find_opt (fun (_, (s : S.t)) -> s.S.owner = callee.owner)
-      (Tst.Intrinsics.methods @ List.map (fun ((_, n), s) -> (n, s)) Tst.Intrinsics.functions)
-  in
-  let abort =
-    Option.bind found (fun (_, (s : S.t)) -> s.S.abort)
-    |> Option.map (Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.Tty.id, a)) callee.instance))
-  in
+  let s = callee.T.Verb_ref.signature in
+  let abort = Option.map (Tty.subst (Tst.Call.instance callee)) s.S.abort in
   let is_mut =
-    match (found, args) with
-    | _, T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } :: _ -> false
-    | Some (_, (s : S.t)), _ :: _ -> s.S.is_mut
-    | _ -> false
+    match args with
+    | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } :: _ -> false
+    | _ :: _ -> s.S.is_mut
+    | [] -> false
   in
   let parts =
     List.mapi
@@ -195,7 +193,7 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
   let n = numbered st.intrinsics in
   let key = Printf.sprintf "intrinsic %d" n in
   let v =
-    { decl = -1; key; instance = []; signature; params = List.map fst taken; body; literals = [] }
+    { decl = -1; key; instance = []; signature; params = rows ~subject:is_mut (List.map fst taken); body; literals = [] }
   in
   Hashtbl.replace st.symbols key (Printf.sprintf "zane.intrinsic.%d" n);
   Queue.add v st.pending;
@@ -215,9 +213,9 @@ let spawn_call w st ctx span v fn ~writes passed handler =
      frame here, where the spawn is written, as a subject passed by value
      is. *)
   let subject =
-    match (v.params, passed) with
-    | this :: _, T.Arg.Value subject :: _
-      when by_address st v this && this.T.Local.name = "this"
+    match bound span v passed with
+    | ({ T.Parameter.local = this; subject = true; _ }, T.Arg.Value subject) :: _
+      when by_address st v this
            && (not (owned st this.T.Local.ty))
            && (through_owner st subject || not writes) ->
         Some (this.T.Local.ty, through_owner st subject && snapshots st subject)
@@ -251,10 +249,10 @@ let spawn_call w st ctx span v fn ~writes passed handler =
       let sized t =
         { Expr.field = 0; copy = None; size = fst (Nodes.Ty.size_align (ty st span t)); value_layout = layout st span t }
       in
-      match (subject, v.params, passed) with
-      | Some (t, _), _, _ when owns st span t -> Some { (sized t) with Expr.field = copied + 1; copy = Some copied }
-      | None, this :: _, T.Arg.Value _ :: _
-        when by_address st v this && this.T.Local.name = "this"
+      match (subject, bound span v passed) with
+      | Some (t, _), _ when owns st span t -> Some { (sized t) with Expr.field = copied + 1; copy = Some copied }
+      | None, ({ T.Parameter.local = this; subject = true; _ }, T.Arg.Value _) :: _
+        when by_address st v this
              && (not (owned st this.T.Local.ty))
              && owns st span this.T.Local.ty ->
           Some { (sized this.T.Local.ty) with Expr.field = 1 + shift }
@@ -393,14 +391,15 @@ let spawn_call w st ctx span v fn ~writes passed handler =
 let rec spawn w st ctx span (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Spawn inner -> spawn w st ctx span inner
-  | T.Expr.Call { callee = { owner = S.Declared id; instance; _ }; args; handler } -> (
+  | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler } -> (
+      let args = passed r args in
       match verb_of st id instance with
       | None -> Diagnostic.bug ~span "lowering: a call to a verb it has no body for"
       | Some v when expands v ->
-          let v, args = specialized st ctx span v (Lower_calls.passed v args) in
+          let v, args = specialized st ctx span v args in
           spawn_call w st ctx span v None ~writes:v.signature.S.is_mut args handler
       | Some v -> (
-          match Lower_calls.passed v args with
+          match args with
           | T.Arg.Value subject :: rest
             when v.signature.S.is_mut && Lower_calls.subscripted subject ->
               let lets, args = Lower_calls.held_last w st ctx span v subject rest in

@@ -214,11 +214,11 @@ let decl d (x : Decl.t) =
       | Decl.Per_instance -> ()
       | Decl.Foreign _ -> ()
       | Decl.Checked { params; body } ->
-          each d (local "param") params;
+          each d (local "param") (List.map (fun (p : Parameter.t) -> p.Parameter.local) params);
           block d body)
   | Decl.Subscript { params; value; _ } ->
       at "Subscript" "[]";
-      each d (local "param") params;
+      each d (local "param") (List.map (fun (p : Parameter.t) -> p.Parameter.local) params);
       opt d expr value
 
 (* An instance has no span of its own: it is its declaration's body, checked
@@ -229,7 +229,7 @@ let instance spans d (i : Instance.t) =
        (String.concat ", "
           (List.map (fun ((p : Ty.param), a) -> p.Ty.name ^ " = " ^ Ty.arg_to_string a) i.Instance.args)))
     (Option.value ~default:Source.Span.none (Hashtbl.find_opt spans i.Instance.decl));
-  each (deeper d) (local "param") i.Instance.params;
+  each (deeper d) (local "param") (List.map (fun (p : Parameter.t) -> p.Parameter.local) i.Instance.params);
   block (deeper d) i.Instance.body
 
 (* [source] finds a file's text by the path its spans carry, which is the

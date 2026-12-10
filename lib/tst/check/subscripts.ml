@@ -20,7 +20,7 @@ open Members
 let subscript_body env (d : decl) (s : S.t) subst =
   match d.kind with
   | Verb { N.Verb_decl.node = N.Verb_decl.Subscript { value; _ }; _ } ->
-      let ctx, locals = verb_context env d s subst in
+      let ctx, params = verb_context env d s subst in
       let v = expr env ctx value in
       let rec is_place (e : T.Expr.t) =
         match e.T.Expr.node with
@@ -33,7 +33,7 @@ let subscript_body env (d : decl) (s : S.t) subst =
         error env v.T.Expr.span
           "a subscript's body is a place expression: a symbol, a field of one, or a \
            subscript of one (syntax.md §3.6)";
-      Some (locals, v)
+      Some (params, v)
   | _ -> None
 
 (* A subscript declares no result type: its result type is the type of the
@@ -77,24 +77,17 @@ let subscript env ctx span target args =
     List.filter (fun (s : S.t) -> List.mem s.home homes && accessible_sig ctx s) (Verbs.subscripts env.verbs)
   in
   let actuals =
-    { arg = T.Arg.Value target; aty = target.T.Expr.ty; aspan = target.T.Expr.span; subject = true }
-    :: List.map (fun (a : T.Expr.t) -> { arg = T.Arg.Value a; aty = a.T.Expr.ty; aspan = a.T.Expr.span; subject = false }) args
+    { arg = T.Arg.Value target; aty = target.T.Expr.ty; aspan = target.T.Expr.span }
+    :: List.map (fun (a : T.Expr.t) -> { arg = T.Arg.Value a; aty = a.T.Expr.ty; aspan = a.T.Expr.span }) args
   in
   (* A subscript of a veiled value, or with a veiled argument, resolves in
      each instance (generics.md §3.8); here it resolves only to a candidate
      generic over the parameter. *)
-  if any_failed actuals || (cands = [] && any_veiled actuals) then invalid span
-  else
-    if cands = [] then begin
-      error env span (Printf.sprintf "%s declares no subscript" (quote (Ty.to_string target.T.Expr.ty)));
-      invalid span
-    end
-    else
-      match
-        report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
-          ~what:"subscript" ~args:(describe_args actuals)
-          (resolve env cands (positional actuals)) cands
-      with
+  let missing () =
+    if not (any_veiled actuals) then
+      error env span (Printf.sprintf "%s declares no subscript" (quote (Ty.to_string target.T.Expr.ty)))
+  in
+  match Call_sites.(resolve env ctx ~missing (site Subscript ~callee:"" ~span ~handle:None actuals) [ cands ]) with
       | None -> invalid span
       | Some o ->
           let ty =

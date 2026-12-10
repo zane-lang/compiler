@@ -56,10 +56,9 @@ let rec root (e : T.Expr.t) =
    function value. *)
 let subject env (e : T.Expr.t) =
   match e.T.Expr.node with
-  | T.Expr.Call { callee; args = T.Arg.Value s :: _; _ } -> (
-      match Env.signature_of env callee with
-      | Some sg when sg.S.is_mut && S.is_method sg -> Some s
-      | _ -> None)
+  | T.Expr.Call { callee = { T.Verb_ref.signature = sg; _ }; args = T.Arg.Value s :: _; _ }
+    when sg.S.is_mut && S.is_method sg ->
+      Some s
   | T.Expr.Call_value
       {
         callee = { T.Expr.ty = Ty.Verb { Ty.this_ = Some _; is_mut = true; _ }; _ };
@@ -163,15 +162,12 @@ let writes env ?(skip_block = fun _ -> false) ?(skip_expr = fun _ -> false) ?(sp
 
 (* Whether [b], a block argument of [e], may run more than once each time
    [e] runs (Repeats). *)
-let often env multi (e : T.Expr.t) (b : T.Block.t) =
-  match Repeats.call_parts env e with
+let often multi (e : T.Expr.t) (b : T.Block.t) =
+  match Repeats.call_parts e with
   | Some (callee, passed) -> (
-      let rec index i = function
-        | [] -> None
-        | T.Arg.Block x :: _ when x == b -> Some i
-        | _ :: rest -> index (i + 1) rest
-      in
-      match index 0 passed with Some i -> Repeats.runs_often multi callee i | None -> true)
+      match List.find_opt (fun (p : Call.pass) -> match p.Call.arg with T.Arg.Block x -> x == b | T.Arg.Value _ -> false) passed with
+      | Some p -> Repeats.runs_often multi callee p.Call.index
+      | None -> true)
   | None -> true
 
 (* The blocks from [body] to the marked expression [m], outermost first, and
@@ -196,7 +192,7 @@ let path env multi (body : T.Block.t) (m : T.Expr.t) =
           (function
             | Traverse.Same x -> expr x
             | Traverse.Arm b | Traverse.Handler b -> block Once b
-            | Traverse.Block b -> block (if often env multi e b then Often else Once) b
+            | Traverse.Block b -> block (if often multi e b then Often else Once) b
             | Traverse.Lambda _ -> None)
           (Traverse.parts e)
       in
@@ -468,6 +464,7 @@ let rec body env multi exiting ~params (root : T.Block.t) =
    values of constants, enum maps and defaults, which have no parameters. *)
 let run env ~multi ~exiting (p : T.Program.t) =
   let one ~params b = body env multi exiting ~params b in
+  let locals = List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) in
   let value (e : T.Expr.t) =
     let span = e.T.Expr.span in
     { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Expr e; span } ]; span }
@@ -477,8 +474,8 @@ let run env ~multi ~exiting (p : T.Program.t) =
       List.concat_map
         (fun (d : T.Decl.t) ->
           match d.T.Decl.node with
-          | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } -> one ~params body
-          | T.Decl.Subscript { params; value = Some e; _ } -> one ~params (value e)
+          | T.Decl.Verb { body = T.Decl.Checked { params; body }; _ } -> one ~params:(locals params) body
+          | T.Decl.Subscript { params; value = Some e; _ } -> one ~params:(locals params) (value e)
           | T.Decl.Constant { value = e; _ } -> one ~params:[] (value e)
           | T.Decl.Enum_map { entries; _ } ->
               List.concat_map (fun (_, e) -> one ~params:[] (value e)) entries
@@ -486,7 +483,7 @@ let run env ~multi ~exiting (p : T.Program.t) =
         pkg.T.Package.decls)
     p.T.Program.packages
   @ List.concat_map
-      (fun (i : T.Instance.t) -> one ~params:i.T.Instance.params i.T.Instance.body)
+      (fun (i : T.Instance.t) -> one ~params:(locals i.T.Instance.params) i.T.Instance.body)
       p.T.Program.instances
   @ List.concat_map
       (fun (d : T.Defaults.t) ->

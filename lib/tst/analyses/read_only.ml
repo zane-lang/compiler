@@ -277,7 +277,7 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
           fields
       in
       (* A field constructor's parameters are its fields, by name. *)
-      let params = match Env.signature_of env ctor with Some sg -> sg.S.params | None -> [] in
+      let params = ctor.T.Verb_ref.signature.S.params in
       let taint_of_param (p : S.param) =
         Option.value ~default:Taint.empty (List.assoc_opt p.S.name taints)
       in
@@ -290,7 +290,7 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
             List.fold_left2
               (fun acc (p : S.param) ty ->
                 Taint.union acc (under [ Field p.S.name ] (store env ty (taint_of_param p))))
-              Taint.empty params (param_types ctor params)
+              Taint.empty params (Call.param_types ctor)
       in
       Taint.union (store env e.T.Expr.ty r) (opt_handler env w handler)
   | T.Expr.Subscript { target; impl; args } ->
@@ -305,11 +305,7 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
   | T.Expr.Call_value { callee; args; handler } ->
       let fn = expr env w callee in
       let taints = args_of env w e args in
-      let tys =
-        match callee.T.Expr.ty with
-        | Ty.Verb v -> Option.to_list v.Ty.this_ @ v.Ty.params
-        | _ -> []
-      in
+      let tys = List.map (fun (p : Call.pass) -> p.Call.ty) (Option.value ~default:[] (Call.of_expr e)) in
       (match callee.T.Expr.ty with
       | Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } ->
           write_subject env w args taints (whole (passed env (List.tl tys) (List.tl taints)))
@@ -351,7 +347,7 @@ and one w callee v =
 and store_or_place env (e : T.Expr.t) r = if carries env e.T.Expr.ty then r else Taint.empty
 
 and args_of env w (call : T.Expr.t) args =
-  let often = Repeats.often env w.multi call in
+  let often = Repeats.often w.multi call in
   List.mapi
     (fun i a -> arg env w ~often:(Option.value ~default:true (List.nth_opt often i)) a)
     args
@@ -393,31 +389,27 @@ and arg env w ~often = function
 
 and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
   let s = summary_of w callee in
-  let sg = Env.signature_of env callee in
-  let tys = match sg with Some sg -> param_types callee sg.S.params | None -> [] in
+  let sg = callee.T.Verb_ref.signature in
+  (* The arguments that pass a value, as a summary counts the callee's
+     parameters, each with its parameter's type at the call's instance (the
+     type `@primitives$push` takes once filled with `Int`, which holds no
+     reference): a type or a number that picks the instance passes
+     nothing. *)
+  let kept = List.filter (fun ((p : Call.pass), _) -> p.Call.role <> Call.Picks) (List.combine (Call.of_ref callee args) taints) in
+  let tys = List.map (fun ((p : Call.pass), _) -> p.Call.ty) kept and taints_ = List.map snd kept in
   let res =
     match s with
-    | Some s -> substitute (Array.of_list taints) s.result
-    | None -> whole (passed env tys taints)
+    | Some s -> substitute (Array.of_list taints_) s.result
+    | None -> whole (passed env tys taints_)
   in
-  (match sg with
-  | Some sg when sg.S.is_mut && S.is_method sg ->
-      let into =
-        match s with
-        | Some s -> substitute (Array.of_list (stored env tys taints)) s.into_this
-        | None -> whole (passed env (List.tl tys) (List.tl taints))
-      in
-      write_subject env w args taints into
-  | _ -> ());
+  (if sg.S.is_mut && S.is_method sg then
+     let into =
+       match s with
+       | Some s -> substitute (Array.of_list (stored env tys taints_)) s.into_this
+       | None -> whole (passed env (List.tl tys) (List.tl taints_))
+     in
+     write_subject env w args taints into);
   store env e.T.Expr.ty res
-
-(* The parameters' types at the call's type arguments. A signature's own type
-   may be a generic parameter, which [carries] counts as able to hold a
-   reference; `@primitives$push` filled with `Int` takes an `Int`, which holds
-   none. *)
-and param_types (callee : T.Verb_ref.t) (params : S.param list) =
-  let s = List.map (fun ((q : Ty.param), a) -> (q.Ty.id, a)) callee.T.Verb_ref.instance in
-  List.map (fun (p : S.param) -> Ty.subst s p.S.ty) params
 
 (* The arguments' taints as a `mut` method's summary may store them in `this`:
    the subject's whole, and every other argument's only when its parameter's
@@ -550,7 +542,9 @@ and stat env w (s : T.Stat.t) =
 (* Verbs                                                                  *)
 (* ---------------------------------------------------------------------- *)
 
-type body = { decl : int; signature : S.t; params : T.Local.t list; run : walk -> unit }
+(* A summary counts a body's parameters in order, as a call's arguments that
+   pass a value line up with them (Call.passed). *)
+type body = { decl : int; signature : S.t; params : T.Parameter.t list; run : walk -> unit }
 
 let walk_body summaries multi ~report (b : body) =
   let w =
@@ -565,15 +559,16 @@ let walk_body summaries multi ~report (b : body) =
     }
   in
   let writable_this = b.signature.S.is_mut && S.is_method b.signature in
-  List.iteri
-    (fun i (p : T.Local.t) ->
-      let read_only = not (i = 0 && writable_this) in
+  List.iter
+    (fun (q : T.Parameter.t) ->
+      let p = q.T.Parameter.local in
+      let read_only = not (q.T.Parameter.subject && writable_this) in
       Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only };
       Hashtbl.replace w.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] [])))
     b.params;
   b.run w;
   let index = Hashtbl.create 8 in
-  List.iteri (fun i (p : T.Local.t) -> Hashtbl.replace index p.T.Local.id i) b.params;
+  List.iteri (fun i (p : T.Parameter.t) -> Hashtbl.replace index p.T.Parameter.local.T.Local.id i) b.params;
   let to_index s =
     Taint.fold
       (fun e acc ->
@@ -584,8 +579,8 @@ let walk_body summaries multi ~report (b : body) =
   in
   let into_this =
     match b.params with
-    | this :: _ when writable_this ->
-        Taint.remove (elem 0 [] []) (to_index (taint_of w this))
+    | this :: _ when writable_this && this.T.Parameter.subject ->
+        Taint.remove (elem 0 [] []) (to_index (taint_of w this.T.Parameter.local))
     | _ -> Taint.empty
   in
   Fixpoint.add w.summaries b.decl { result = to_index w.returned; into_this }

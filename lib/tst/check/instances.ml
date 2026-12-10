@@ -55,19 +55,24 @@ let origin_and_path ?origin requests (s : S.t) subst at =
   | None -> (Option.value ~default:at origin, [ describe_link s subst ])
 
 (* The span of the argument that [s]'s type parameter [bad] was read from,
-   given the call's converted arguments: a `T Type` argument for it, or a
-   value or block whose parameter's type writes it (generics.md §3.6). [None] when
-   no argument of this call fixes it, as when a generic verb forwards its
-   own parameter. *)
+   given the call's converted arguments, one for each of [s]'s parameters: a
+   `T Type` argument for it, or a value or block whose parameter's type
+   writes it (generics.md §3.6). [None] when no argument of this call fixes
+   it, as when a generic verb forwards its own parameter, and when the
+   request comes from no call's arguments, as an implicit constructor's or a
+   literal's does. *)
 let origin_of (s : S.t) (args : T.Arg.t option list) (reads : S.param -> bool) =
-  let args = if List.length args = List.length s.params then args else List.map (fun _ -> None) s.params in
-  List.find_map
-    (fun ((p : S.param), a) ->
-      match a with
-      | Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span
-      | Some (T.Arg.Block b) when reads p -> Some b.T.Block.span
-      | _ -> None)
-    (List.combine s.params args)
+  match args with
+  | [] -> None
+  | _ ->
+      if List.length args <> List.length s.params then Call.mismatch s.S.name s.S.params args;
+      List.find_map
+        (fun ((p : S.param), a) ->
+          match a with
+          | Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span
+          | Some (T.Arg.Block b) when reads p -> Some b.T.Block.span
+          | _ -> None)
+        (List.combine s.params args)
 
 (* Whether [p]'s argument fixes a type parameter of [s] that [subst] fills
    with a type for which [bad] holds, among the parameters [within]
@@ -116,7 +121,7 @@ let in_instance env ?(args = []) (s : S.t) subst at f =
       at_origin env origin @@ fun () -> with_note env (describe_path path) f
 
 let verb_ref (s : S.t) subst =
-  { T.Verb_ref.owner = s.owner; name = s.name; instance = binding_args s subst }
+  { T.Verb_ref.owner = s.owner; name = s.name; signature = s; instance = binding_args s subst }
 
 
 (* A concept type is never storage (syntax.md §2.8), and a concept type may

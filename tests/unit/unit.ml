@@ -95,7 +95,11 @@ let signatures () =
   let m = signature ~kind:S.Method "size" [ ("this", named "Bag"); ("n", int) ] int in
   check "a method prints its subject" (S.to_string m = "@primitives$I64 size(this app$Bag, @primitives$I64)");
   check "is_method" (S.is_method m && not (S.is_method f));
-  check "has_block_param" (S.has_block_param (signature "g" [ ("b", Ty.Concept (Ty.Block Ty.unit_primitive)) ] int))
+  check "a block parameter writes its verb out at each call"
+    (Tst.Call.expands (signature "g" [ ("b", Ty.Concept (Ty.Block Ty.unit_primitive)) ] int) []);
+  let t = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let binds = { (signature "h" [] int) with S.generics = [ t ]; params = [ S.param ~binds:t "T" (Ty.Concept Ty.Type_value); S.param "n" int ] } in
+  check "a `T Type` parameter passes nothing, so it writes no verb out" (not (Tst.Call.expands binds []))
 
 (* ---------------------------------------------------------------------- *)
 (* Overload ranking                                                       *)
@@ -106,7 +110,6 @@ let actual ty =
     Overloads.arg = T.Arg.Value { T.Expr.node = T.Expr.Invalid; ty; span };
     aty = ty;
     aspan = span;
-    subject = false;
   }
 
 let resolve candidates args =
@@ -1512,6 +1515,7 @@ let () =
   Type_members.run check;
   Layout_predicates.run check;
   signatures ();
+  Call_view.run ();
   overloads ();
   Quiet_checks.run ();
   entries ();

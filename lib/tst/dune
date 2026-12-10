@@ -6,8 +6,9 @@
 ; - model/     the tree and its building blocks: [Nodes], [Ty], [Signature],
 ;              [Env] and [Intrinsics], [Intrinsic_docs], which describes
 ;              each intrinsic for the language server, [Traverse], which lists the
-;              children of each node, and [Uses], which records what each
-;              name resolved to when the language server asks;
+;              children of each node, [Call], the view of one resolved call
+;              that the analyses and lowering read, and [Uses], which records
+;              what each name resolved to when the language server asks;
 ; - passes/    [Assembly] groups files into packages, then [Collect] (passes
 ;              1 and 2), [Type_decls] (3) and [Verb_signatures] (4), and
 ;              [Introductions], the walk of a signature's introductions that

@@ -55,7 +55,7 @@ let stat env ctx (s : N.Stat.t) : T.Stat.t =
   let span = s.N.Stat.span in
   let node =
     match s.N.Stat.node with
-    | N.Stat.VerbCall call -> T.Stat.Expr (fst (verb_call env ~flow:false ctx call))
+    | N.Stat.VerbCall call -> T.Stat.Expr (verb_call env ~flow:false ctx call)
     | N.Stat.Spawn call -> T.Stat.Spawn (spawn env ctx call)
     | N.Stat.Comptime call -> T.Stat.Expr (comptime env ctx span call)
     | N.Stat.Decl d -> local_declaration env ctx d

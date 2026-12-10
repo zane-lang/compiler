@@ -15,8 +15,10 @@
    The recursive walk is split into one module per kind of construct, listed
    here with each module before the modules that read it:
 
-   - [Arguments], [Handlers], [Places], [Verb_context], [Declarations] and
-     [Constants]: what the walk shares across kinds of construct;
+   - [Arguments], [Handlers], [Call_sites], [Places], [Verb_context],
+     [Declarations] and [Constants]: what the walk shares across kinds of
+     construct, [Call_sites] among them, the one resolution every form of
+     call goes through;
    - [Name_values], [Literals], [Members] and [Subscripts];
    - [Function_calls], [Method_calls], [Constructor_calls] and
      [Operator_calls], with [Calls] sending a verb call to one of them;

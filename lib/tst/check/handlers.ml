@@ -63,6 +63,6 @@ let finish_call env ~flow ctx ?at ~span ~what (o : outcome) handle build =
   let abort = Option.map (fun a -> if well_formed then Ty.subst o.subst a else Ty.Error) o.sig_.abort in
   let handler = handle_call env ~flow ctx ~what ~span ~abort ~ok handle in
   let args = List.filter_map Fun.id o.converted in
-  (mk (build (verb_ref o.sig_ o.subst) args handler) ok span, Some o.sig_)
+  mk (build (verb_ref o.sig_ o.subst) args handler) ok span
 
 let skip_handler env ctx handle = ignore (handler_opt env ctx ~abort:Ty.Error ~ok:Ty.Error handle)

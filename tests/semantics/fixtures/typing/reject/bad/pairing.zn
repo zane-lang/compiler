@@ -1,0 +1,81 @@
+package bad;
+
+/// Each call below passes a type or a number where a value goes before the
+/// values it passes: the type or number picks the instance and passes
+/// nothing (generics.md §5.3), so each later argument meets the parameter
+/// at its own position. A function, a method and a positional constructor
+/// are each called so, and a field constructor beside them. Each analysis
+/// pairs the arguments as the checker placed them.
+type Mug = #struct { size Int; }
+type Hook = #struct { mug &Mug; }
+type Pail<T Type> = #struct { mug Mug; }
+
+Mug(size Int) => init{ size; }
+Hook(mug &Mug) => init{ mug; }
+Hook{ mug &Mug; } => init{ mug; }
+Pail<T>(T Type, mug ^Mug) => init{ mug; }
+
+Unit rinse(this Mug) mut => Unit();
+Unit wipe(this Hook) mut {
+	this.mug!rinse();
+	return Unit();
+}
+Unit hang(this Hook, T Type, mug &Mug) mut {
+	this.mug = mug;
+	return Unit();
+}
+Unit hangAt(this Hook, n @concepts$Int, mug &Mug) mut {
+	this.mug = mug;
+	return Unit();
+}
+Unit melt(T Type, mug ^Mug) => Unit();
+Unit meltAt(n @concepts$Int, mug ^Mug) => Unit();
+Unit look(mug Mug) => Unit();
+Int weighWith(T Type, mug Mug, body @concepts$Block<@primitives$Unit>) => mug.size;
+
+/// A method: `hang` stores its third argument in `this`, so the read-only
+/// `mug` reaches `peg`, and writing `peg` writes through it (effects.md
+/// §4.4); so does `hangAt`, given a number.
+Unit pairedMethod(mug &Mug) {
+	own Mug(Int(1));
+	peg Hook(own);
+	peg!hang(Mug, mug);
+	peg!wipe();
+	other Hook(own);
+	other!hangAt(2, mug);
+	other!wipe();
+	return Unit();
+}
+
+/// A function and a positional constructor: the owner passed after the type
+/// or number moves (lifetimes.md §1.2), so reading it again is an error.
+Unit pairedMoves() {
+	a ^Mug = Mug(Int(1));
+	melt(Mug, a);
+	look(a);
+	b ^Mug = Mug(Int(2));
+	meltAt(3, b);
+	look(b);
+	c ^Mug = Mug(Int(3));
+	pail Pail<Int> = Pail(Int, c);
+	look(c);
+	return Unit();
+}
+
+/// A field constructor: the read-only `mug` goes into the entry of the same
+/// name, wherever the entries are written.
+Unit pairedFields(mug &Mug) {
+	peg Hook = Hook{ mug = mug; }
+	peg!wipe();
+	return Unit();
+}
+
+/// A block argument after a type: the block writes what the call borrows
+/// (memory.md §2.9.1).
+Unit pairedBlock() {
+	own ListRef<Mug> = @primitives$ListRef(Mug);
+	n Int = weighWith(Mug, own[Int(1)], {
+		own = @primitives$ListRef(Mug);
+	});
+	return Unit();
+}

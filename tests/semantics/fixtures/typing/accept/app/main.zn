@@ -309,3 +309,11 @@ Unit drives() {
 	s!@controlflow$register(@primitives$EventSource.every(Int(1000)), Bool(this Steps) mut => false);
 	return Unit();
 }
+
+/// A type argument binds a type parameter rather than taking a concept, so a
+/// verb with one is not written out at each call and may call itself.
+Int spin(T Type, n Int) {
+	return spin(T, n);
+}
+
+Int spun() => spin(Int, Int(3));

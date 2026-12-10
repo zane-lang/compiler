@@ -29,7 +29,7 @@ let verb_body (d : decl) =
   | _ -> None
 
 let check_body env (d : decl) (s : S.t) subst =
-  let ctx, locals = verb_context env d s subst in
+  let ctx, params = verb_context env d s subst in
   match verb_body d with
   | None -> None
   | Some body ->
@@ -40,7 +40,7 @@ let check_body env (d : decl) (s : S.t) subst =
              "not every path through %s returns; a block-bodied verb returns explicitly \
               on every path, `Unit` included (functions.md §3.5)"
              (quote s.name));
-      Some (locals, typed)
+      Some (params, typed)
 
 (* A field constructor's defaults are values of their entries' types, and a
    default is a declaration, not a coercion site. Each default is typed with

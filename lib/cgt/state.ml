@@ -22,7 +22,9 @@ type verb = {
   key : string;
   instance : (Tty.param * Tty.arg) list;
   signature : S.t;
-  params : T.Local.t list;
+  (* The body's parameters, each with its signature parameter (a parameter
+     that binds a type or a number has none). *)
+  params : T.Parameter.t list;
   body : T.Block.t;
   literals : (int * T.Expr.t) list;
 }
@@ -57,9 +59,12 @@ and ctx = {
   (* Where a `return` goes: out of the function, or out of the expansion
      that is being lowered, storing its result. *)
   exit : exit;
-  (* The verbs being expanded around this point, so a verb that would expand
-     into itself is refused rather than expanded forever. *)
-  expanding : int list;
+  (* The verbs being written out around this point, each as its declaration
+     and its instance's key. An instance that would expand into itself is
+     refused rather than expanded forever; another instance of the same
+     declaration expands, as the checker's Expansions allows. A small
+     function is not inlined or walked inside its own declaration. *)
+  expanding : (int * string) list;
   (* Whether this point runs in a loop's body, so a small function called
      here is written out where it is called (L11, Verbs.walks). *)
   loop : loop;
@@ -103,6 +108,41 @@ and exit = Function | Leave of { label : int; result : int option; ret : Tty.t }
    such as a function value or a verb expanded where it is called: no
    symbol is empty, so Regions finds none of this callee's parameters kept,
    and the arena stays. *)
+(* The arguments of a call to the verb [r] names that pass a value or a
+   block: a type or a number that picks the instance passes nothing
+   (Tst.Call). *)
+let passed (r : T.Verb_ref.t) args = List.map (fun (p : Tst.Call.pass) -> p.Tst.Call.arg) (Tst.Call.passed (Tst.Call.of_ref r args))
+
+(* Parameter rows for a function lowering makes itself, which no signature
+   declares: each local is a parameter that takes a value, in order, and with
+   [subject] the first is the subject. *)
+let rows ?(subject = false) (ls : T.Local.t list) =
+  List.mapi
+    (fun index (local : T.Local.t) ->
+      { T.Parameter.param = S.param local.T.Local.name local.T.Local.ty; index; local; subject = subject && index = 0 })
+    ls
+
+(* [v]'s parameter at index [i] of its signature, which a call's pass and a
+   field constructor's slot both name (Tst.Call). *)
+let param_at span (v : verb) i =
+  match List.find_opt (fun (p : T.Parameter.t) -> p.T.Parameter.index = i) v.params with
+  | Some p -> p.T.Parameter.local
+  | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: %s has no parameter %d" v.signature.S.name i)
+
+(* The locals [v]'s body reads its parameters through, in order. *)
+let locals (v : verb) = List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) v.params
+
+(* Each of [v]'s parameters with the argument a call gives it. [args] are the
+   call's arguments that pass a value or a block (Tst.Call.passed), which line
+   up with the body's parameters one to one, as Tst.Call states: this is the
+   one place lowering pairs them. *)
+let bound span (v : verb) args =
+  if List.length args <> List.length v.params then
+    Diagnostic.bug ~span
+      (Printf.sprintf "lowering: a call to %s passes %d arguments to %d parameters" v.signature.S.name
+         (List.length args) (List.length v.params));
+  List.combine v.params args
+
 let dropping = ""
 
 (* A step from an owner down to a value it holds inline: a member, a case's

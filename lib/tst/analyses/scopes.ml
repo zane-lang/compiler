@@ -178,28 +178,19 @@ and names env w (e : T.Expr.t) =
           payload
     | T.Expr.Init fields -> fields_names env w e.T.Expr.ty fields
     | T.Expr.Construct_fields { ctor; fields; _ } ->
-        fields_names env w
-          (match Env.signature_of env ctor with Some sg -> sg.S.ret | None -> e.T.Expr.ty)
-          fields
-    | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } ->
-        let subject, args =
-          match (Env.signature_of env callee, args) with
-          | Some sg, T.Arg.Value s :: rest when S.is_method sg ->
-              ((if Ty.is_ref s.T.Expr.ty then names env w s else place env w s), rest)
-          | _ -> (Names.empty, args)
-        in
-        Names.union subject (passed env w (References.param_types env callee) args)
-    | T.Expr.Call_value { callee; args; _ } -> (
-        match callee.T.Expr.ty with
-        | Ty.Verb { Ty.this_; params; _ } -> passed env w (Option.to_list this_ @ params) args
-        | _ -> Names.empty)
-    | T.Expr.Op { left; right; impl; swapped; _ } ->
-        let args = if swapped then [ right; left ] else [ left; right ] in
-        passed env w (References.param_types env ~subject:true impl) (List.map (fun a -> T.Arg.Value a) args)
-    | T.Expr.Flip { impl; value; _ }
-    | T.Expr.Coerce { ctor = impl; value }
-    | T.Expr.Coerce_elements { ctor = impl; value; _ } ->
-        passed env w (References.param_types env impl) [ T.Arg.Value value ]
+        fields_names env w ctor.T.Verb_ref.signature.S.ret fields
+    | T.Expr.Call _ | T.Expr.Construct _ ->
+        (* A method's subject is a borrow, and no reference is minted for it. *)
+        List.fold_left
+          (fun acc (p : Call.pass) ->
+            match (p.Call.role, p.Call.arg) with
+            | Call.Subject, T.Arg.Value s ->
+                Names.union acc (if Ty.is_ref s.T.Expr.ty then names env w s else place env w s)
+            | _ -> Names.union acc (passed env w [ p ]))
+          Names.empty
+          (Option.value ~default:[] (Call.of_expr e))
+    | T.Expr.Call_value _ | T.Expr.Op _ | T.Expr.Flip _ | T.Expr.Coerce _ | T.Expr.Coerce_elements _ ->
+        passed env w (Option.value ~default:[] (Call.of_expr e))
     | _ -> Names.empty)
     (* A match's arms, and a handler's `resolve`, were walked before the
        store computed the names: the names they handed on are kept under the
@@ -215,16 +206,13 @@ and stored env w into (v : T.Expr.t) =
 (* A verb may hand back a reference rooted in any `&T` parameter, or a
    reference that a parameter carries, so the verb's result names what each
    argument names once stored as its parameter's type. *)
-and passed env w tys args =
-  let rec go tys args acc =
-    match (tys, args) with
-    | ty :: tys, T.Arg.Value v :: args -> go tys args (Names.union acc (stored env w ty v))
-    | [], T.Arg.Value v :: args -> go [] args (Names.union acc (names env w v))
-    | _ :: tys, _ :: args -> go tys args acc
-    | [], _ :: args -> go [] args acc
-    | _, [] -> acc
-  in
-  go tys args Names.empty
+and passed env w passes =
+  List.fold_left
+    (fun acc (p : Call.pass) ->
+      match (p.Call.role, p.Call.arg) with
+      | (Call.Subject | Call.Value), T.Arg.Value v -> Names.union acc (stored env w p.Call.ty v)
+      | _ -> acc)
+    Names.empty passes
 
 and fields_names env w ty fields =
   List.fold_left
@@ -413,20 +401,11 @@ let rec expr env w (e : T.Expr.t) =
 and rest env w callee args =
   let rs = summary_of w.summaries callee in
   if not (Rests.is_empty rs) then begin
-    let sg = Env.signature_of env callee in
-    let method_ = match sg with Some sg -> S.is_method sg | None -> false in
-    let tys = References.param_types env ~subject:true callee in
-    let name i =
-      match sg with
-      | Some sg -> (
-          match List.nth_opt sg.S.params i with Some p -> Env.quote p.S.name | None -> "")
-      | None -> ""
-    in
-    let via i j =
-      match sg with
-      | Some sg -> Printf.sprintf " (%s keeps %s in %s)" (Env.quote sg.S.name) (name i) (name j)
-      | None -> ""
-    in
+    let sg = callee.T.Verb_ref.signature in
+    let method_ = S.is_method sg in
+    let tys = Call.param_types callee in
+    let name i = match List.nth_opt sg.S.params i with Some p -> Env.quote p.S.name | None -> "" in
+    let via i j = Printf.sprintf " (%s keeps %s in %s)" (Env.quote sg.S.name) (name i) (name j) in
     rests env w rs ~method_ tys via args
   end
 
@@ -535,8 +514,8 @@ and unhandled env w (e : T.Expr.t) =
     | T.Expr.Construct { ctor = r; _ }
     | T.Expr.Construct_fields { ctor = r; _ }
     | T.Expr.Op { impl = r; _ }
-    | T.Expr.Flip { impl = r; _ } -> (
-        match Env.signature_of env r with Some sg -> Option.is_some sg.S.abort | None -> false)
+    | T.Expr.Flip { impl = r; _ } ->
+        Option.is_some r.T.Verb_ref.signature.S.abort
     | T.Expr.Call_value { callee; _ } -> (
         match callee.T.Expr.ty with Ty.Verb v -> Option.is_some v.Ty.abort | _ -> false)
     | _ -> false
@@ -629,10 +608,13 @@ let fresh summaries =
 (* Walk until no local names anything new, then once more if [report]. Block
    numbers restart at each walk, so every walk numbers the blocks the same
    way. *)
-let walk summaries ~report decl (ret, abort) (params : T.Local.t list) body =
+let walk summaries ~report decl (ret, abort) (params : T.Parameter.t list) body =
   let w = fresh summaries in
-  List.iteri
-    (fun i (p : T.Local.t) ->
+  List.iter
+    (fun (q : T.Parameter.t) ->
+      (* A summary names a parameter by its index in the signature, as a
+         call's arguments are placed (Call.pass.index). *)
+      let i = q.T.Parameter.index and p = q.T.Parameter.local in
       Hashtbl.replace w.params p.T.Local.id i;
       if Ty.is_roaming p.T.Local.ty then Hashtbl.replace w.roaming p.T.Local.id ();
       Hashtbl.replace w.names p.T.Local.id (Names.singleton (Param i, p.T.Local.name)))

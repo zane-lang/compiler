@@ -37,3 +37,16 @@ type Stand = struct {
 (this Stand)[index Int] => this.items[around(this, 1)];
 
 Int around(stand Stand, n @concepts$Int) => stand[Int(n)];
+
+/// A generic verb is written out at each call when the instance a call names
+/// takes a concept: here `spin(3)` names the instance at the integer literal
+/// concept, which reaches itself. The declaration alone takes none.
+Unit spin(x T Type) {
+	spin(x);
+	return Unit();
+}
+
+Unit spun() {
+	spin(3);
+	return Unit();
+}

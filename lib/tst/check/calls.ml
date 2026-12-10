@@ -14,13 +14,13 @@ open Method_calls
 open Constructor_calls
 open Operator_calls
 
-let rec verb_call env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t * S.t option =
+let rec verb_call env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t =
   let mark = Overloads.mark_blocks env in
   let checked = verb_call_in env ~flow ctx vc in
   Overloads.flush_blocks env mark;
   checked
 
-and verb_call_in env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t * S.t option =
+and verb_call_in env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t =
   let span = vc.N.Verb_call.span in
   match vc.N.Verb_call.node with
   | N.Verb_call.Call { callee; args; form; abort_handle } -> (
@@ -28,24 +28,32 @@ and verb_call_in env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t * S.t option =
       match form with
       | N.Call_form.Function -> function_call env ~flow ctx span callee actuals abort_handle
       | N.Call_form.Method { is_mut } -> method_call env ~flow ctx span callee actuals ~is_mut abort_handle)
-  | N.Verb_call.Constructor { name; args; abort_handle } ->
-      (constructor_call env ctx span name args abort_handle, None)
+  | N.Verb_call.Constructor { name; args; abort_handle } -> constructor_call env ctx span name args abort_handle
   | N.Verb_call.Op { op; left; right; swapped; abort_handle } ->
       operator env ~flow ctx span op left right ~swapped abort_handle
   | N.Verb_call.Flip { value; abort_handle } -> flip env ~flow ctx span value abort_handle
 
+(* A spawned call and a call marked `comptime` both run apart from the block
+   they are written in, so neither takes a block argument (concurrency.md
+   §3.1, effects.md §5.6). The rule reads the call's view: a parameter that
+   takes a block at the call's instance (Call.takes_block). [what] finishes
+   the message. *)
+let takes_no_block env span ~what (e : T.Expr.t) =
+  match (e.T.Expr.node, Call.of_expr e) with
+  | (T.Expr.Call { callee = r; _ } | T.Expr.Construct { ctor = r; _ } | T.Expr.Construct_fields { ctor = r; _ }), Some passes
+    when Call.takes_block passes ->
+      error env span
+        (Printf.sprintf "%s takes a block, and %s" (quote r.T.Verb_ref.signature.S.name) what);
+      false
+  | _ -> true
+
 (* concurrency.md §3.1, syntax.md §4.4. *)
 let spawn env ctx (call : N.Verb_call.t) =
   let span = call.N.Verb_call.span in
-  let e, s = verb_call env ~flow:false ctx call in
-  (match (e.T.Expr.node, s) with
-  | T.Expr.Invalid, _ -> ()
-  | T.Expr.Call _, Some s ->
-      if S.has_block_param s then
-        error env span
-          (Printf.sprintf "%s takes a block, and a verb that takes a block cannot be spawned"
-             (quote s.name))
-  | T.Expr.Call_value _, _ -> ()
+  let e = verb_call env ~flow:false ctx call in
+  (match e.T.Expr.node with
+  | T.Expr.Invalid | T.Expr.Call_value _ -> ()
+  | T.Expr.Call _ -> ignore (takes_no_block env span ~what:"a verb that takes a block cannot be spawned" e)
   | _ -> error env span "`spawn` starts a function or method call, and this is neither");
   mk (T.Expr.Spawn e) e.T.Expr.ty span
 
@@ -56,20 +64,16 @@ let spawn env ctx (call : N.Verb_call.t) =
    checks what the call may write when it evaluates the call
    (docs/design/comptime.md). *)
 let comptime env ctx span (call : N.Verb_call.t) =
-  let e, s = verb_call env ~flow:false ctx call in
+  let e = verb_call env ~flow:false ctx call in
   let checked =
-    match (call.N.Verb_call.node, e.T.Expr.node, s) with
-    | _, T.Expr.Invalid, _ -> false
-    | N.Verb_call.Call { form = N.Call_form.Method { is_mut = true }; _ }, _, _ ->
+    match (call.N.Verb_call.node, e.T.Expr.node) with
+    | _, T.Expr.Invalid -> false
+    | N.Verb_call.Call { form = N.Call_form.Method { is_mut = true }; _ }, _ ->
         error env span
           "a `comptime` call writes no subject, so a `!` call is never marked; mark a `:` call or a function call";
         false
-    | _, (T.Expr.Call _ | T.Expr.Construct _ | T.Expr.Construct_fields _), Some s when S.has_block_param s ->
-        error env span
-          (Printf.sprintf "%s takes a block, and a call to a verb that takes a block cannot be marked `comptime`"
-             (quote s.name));
-        false
-    | _, (T.Expr.Call _ | T.Expr.Call_value _ | T.Expr.Construct _ | T.Expr.Construct_fields _), _ -> true
+    | _, (T.Expr.Call _ | T.Expr.Call_value _ | T.Expr.Construct _ | T.Expr.Construct_fields _) ->
+        takes_no_block env span ~what:"a call to a verb that takes a block cannot be marked `comptime`" e
     | _ ->
         error env span "`comptime` marks a function or method call, and this is neither";
         false

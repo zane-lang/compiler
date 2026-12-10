@@ -33,7 +33,6 @@ let any_subject env ctx text =
    current package, then a method declared for every type; a qualified call
    names its package instead. *)
 let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
-  let actuals = match actuals with a :: rest -> { a with subject = true } :: rest | [] -> [] in
   let subject = List.hd actuals in
   (* A method declared for every type belongs to no single type, so only
      step 3 and a qualified call reach it. *)
@@ -51,65 +50,45 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
         (Printf.sprintf "%s is not a `mut` method, so it is called with `:`" (quote s.name))
   in
   let resolve_in ~at stages name =
-    if any_failed actuals then (skip_handler env ctx handle; (invalid span, None))
-    else
-      (* A pool's `start` is resolved without the parameters the checker
-         supplies (pool_start). *)
-      let stages = List.map (List.map pool_view) stages in
-      let all = List.concat stages in
-      let rec try_stages = function
-        | [] -> No_match
-        | [] :: rest -> try_stages rest
-        | cands :: rest -> (
-            match resolve env cands (positional actuals) with
-            | No_match -> try_stages rest
-            | r -> r)
+    (* A pool's `start` is resolved without the parameters the checker
+       supplies (pool_start). *)
+    let stages = List.map (List.map pool_view) stages in
+    let missing () =
+      let home =
+        match Verb_signatures.home subject.aty with
+        | Some h -> Printf.sprintf " in %s, the home of %s," (quote (S.home_to_string h)) (quote (Ty.to_string subject.aty))
+        | None -> ""
       in
-      if all = [] then begin
-        let home =
-          match Verb_signatures.home subject.aty with
-          | Some h -> Printf.sprintf " in %s, the home of %s," (quote (S.home_to_string h)) (quote (Ty.to_string subject.aty))
-          | None -> ""
-        in
-        (* A method for every type that the file's spelling does not reach
-           bare is written with its package's qualifier (functions.md §6.1). *)
-        let elsewhere =
-          Verbs.methods env.verbs name
-          |> List.filter_map (fun (s : S.t) ->
-                 match s.home with
-                 | S.Package p when any_type s && accessible_sig ctx s && p <> ctx.package -> Some p
-                 | _ -> None)
-          |> List.sort_uniq String.compare
-        in
-        let hint =
-          match elsewhere with
-          | [] -> ""
-          | p :: _ ->
-              Printf.sprintf
-                "; %s declares one for a subject of any type, which a call reaches through the \
-                 qualifier this file gives %s, or bare once an import spells it bare"
-                (quote p) (quote p)
-        in
-        error env span
-          (Printf.sprintf "no method named %s is declared%s or in this package%s" (quote name) home hint);
-        skip_handler env ctx handle;
-        (invalid span, None)
-      end
-      else
-        match
-          report_resolution env ~veiled:(any_veiled actuals) ~slots_for:(positional actuals) ~span
-            ~what:(Printf.sprintf "method %s" (quote name))
-            ~args:(describe_args actuals) (try_stages stages) all
-        with
-        | None ->
-            skip_handler env ctx handle;
-            (invalid span, None)
-        | Some o ->
-            check_marker o.sig_;
-            if o.sig_.is_mut && is_mut then write_subject env ctx subject;
-            let o = pool_method env span o in
-            finish_call env ~flow ctx ~at ~span ~what:(quote name) o handle (fun callee args handler ->
-                T.Expr.Call { callee; args; handler })
+      (* A method for every type that the file's spelling does not reach
+         bare is written with its package's qualifier (functions.md §6.1). *)
+      let elsewhere =
+        Verbs.methods env.verbs name
+        |> List.filter_map (fun (s : S.t) ->
+               match s.home with
+               | S.Package p when any_type s && accessible_sig ctx s && p <> ctx.package -> Some p
+               | _ -> None)
+        |> List.sort_uniq String.compare
+      in
+      let hint =
+        match elsewhere with
+        | [] -> ""
+        | p :: _ ->
+            Printf.sprintf
+              "; %s declares one for a subject of any type, which a call reaches through the \
+               qualifier this file gives %s, or bare once an import spells it bare"
+              (quote p) (quote p)
+      in
+      error env span
+        (Printf.sprintf "no method named %s is declared%s or in this package%s" (quote name) home hint)
+    in
+    let site = Call_sites.site Call_sites.Method ~callee:(quote name) ~span ~handle actuals in
+    match Call_sites.resolve env ctx ~missing site stages with
+    | None -> invalid span
+    | Some o ->
+        check_marker o.sig_;
+        if o.sig_.is_mut && is_mut then write_subject env ctx subject;
+        let o = pool_method env span o in
+        Call_sites.finish env ~flow ctx ~at site o (fun callee args handler -> T.Expr.Call { callee; args; handler })
   in
   match callee.N.Expr.node with
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Ident id; span = at } -> (
@@ -129,7 +108,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
               (if m then "this function value is `mut`, so it is called with `!`"
                else "this function value is not `mut`, so it is called with `:`")
           else if m then write_subject env ctx subject;
-          call_value env ~flow ctx span fn actuals handle
+          call_value env ~flow ~as_method:true ctx span fn actuals handle
       | _ ->
           let home_stage =
             match Verb_signatures.home subject.aty with Some h -> named_in h text | None -> []
@@ -144,7 +123,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
       | Error message ->
           error env q.N.Name.span message;
           skip_handler env ctx handle;
-          (invalid span, None)
+          invalid span
       | Ok pkg ->
           Uses.add env.per_check.uses q.N.Name.span (Uses.Package pkg);
           resolve_in ~at:ident.N.Name.span [ named_in ~any:true (S.Package pkg) ident.N.Name.text ] ident.N.Name.text)
@@ -158,10 +137,10 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
              type, named with their namespace (control-flow.md §4.1). *)
           if not is_mut then
             error env span (Printf.sprintf "%s is a `mut` method, so it is called with `!`" (quote spelling));
-          if any_failed actuals then (skip_handler env ctx handle; (invalid span, None))
+          if any_failed actuals then (skip_handler env ctx handle; invalid span)
           else worker_call env ~flow ctx span spelling cands actuals handle
       | _ -> resolve_in ~at:ident.N.Name.span [ named_in (S.Namespace ns.N.Name.text) ident.N.Name.text ] ident.N.Name.text)
   | _ ->
       error env callee.N.Expr.span "a method is called by its name";
       skip_handler env ctx handle;
-      (invalid span, None)
+      invalid span

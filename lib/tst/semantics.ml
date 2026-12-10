@@ -26,7 +26,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   let program = Program.run env (Env.instances ()) in
   (* The analyses over the finished tree (D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
-  let multi = Repeats.compute env program in
+  let multi = Repeats.compute program in
   Read_only.run env ~multi program;
   References.run env program;
   Moves.run env program;
