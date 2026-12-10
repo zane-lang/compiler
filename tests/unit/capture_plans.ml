@@ -15,9 +15,9 @@
    The literals are the cases the review of #457 found: arrays nested in a
    map's value down to stored elements, interpolated text as a map key and
    as an array element, and a lone interpolated string. A mixed array
-   literal (an owner and an `&` element) is made into its array on both
-   paths, so it has no plan; the checker refuses one nested in another
-   literal. *)
+   literal (an owner and an `&` element) has no plan: both paths make it
+   into an array of `&` elements, which the test checks, and the checker
+   refuses one nested in another literal. *)
 
 open Support
 module T = Tst.Nodes
@@ -169,6 +169,43 @@ let run () =
               let plan = match literal with Some lit -> Capture.leaves ctx span lit | None -> [] in
               let label = Printf.sprintf "%s%s" (if spawned then "spawn " else "") name in
               check (label ^ ": the plan's leaves") (List.length plan = List.assoc name expected);
+              (* An array literal of stored elements: the array, of the
+                 parameter's element type and count, is made on both
+                 paths. *)
+              let array =
+                List.find_map
+                  (fun ((p : T.Parameter.t), a) ->
+                    match Capture.classify ctx span p.T.Parameter.local a with
+                    | Capture.Array { elem; count; _ } -> Some (p.T.Parameter.local, a, Cgt__Build.array_type elem count)
+                    | Capture.Value _ | Capture.Block | Capture.Held _ | Capture.Written _ -> None)
+                  (State.bound span v args)
+              in
+              check (label ^ ": an array literal of stored elements only where expected")
+                (Option.is_some array = (name = "mixed"));
+              (match array with
+              | Some (p, a, arr) ->
+                  check (label ^ ": the array holds `&Big` elements")
+                    (match Ty.prim_args Tst.Intrinsic.Array arr with
+                    | Some [ Ty.Type (Ty.Reference _); Ty.Number (Ty.Known 2) ] -> true
+                    | _ -> false);
+                  if spawned then begin
+                    let v', _ = Cgt__Lower_spawn.specialized st ctx span v args in
+                    check (label ^ ": the function takes the array")
+                      (List.exists
+                         (fun (q : T.Parameter.t) ->
+                           q.T.Parameter.local.T.Local.id = p.T.Local.id && Ty.same q.T.Parameter.local.T.Local.ty arr)
+                         v'.Cgt__State.params)
+                  end
+                  else begin
+                    let lets, passed = Cgt__Lower_calls.held_argument Cgt__Lower.walk st ctx span v p a in
+                    check (label ^ ": the call makes the array once") (List.length lets = 1);
+                    check (label ^ ": the argument reads the array's slot")
+                      (match passed with
+                      | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
+                          match Hashtbl.find_opt ctx.State.env l.T.Local.id with Some (State.Slot _) -> true | _ -> false)
+                      | _ -> false)
+                  end
+              | None -> ());
               if spawned then begin
                 (* Each leaf a parameter of the spawned function, its source
                    the argument, in the plan's order. *)
