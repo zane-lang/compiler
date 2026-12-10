@@ -122,6 +122,20 @@ let calls (p : T.Program.t) =
 (* A leaf as both paths can be compared on: its local's name and its type. *)
 let shape (l : Capture.leaf) = (l.Capture.name, l.Capture.ty)
 
+(* The leaves of the written literal [e], in written order, read without
+   [Capture]: an entry of an array or map literal whose own type is not a
+   concept type, and the value of each interpolation in text. *)
+let rec written_leaves (e : T.Expr.t) =
+  match (e.T.Expr.node, Tst.Entries.rows e) with
+  | T.Expr.Text_lit pieces, _ ->
+      List.filter_map (function T.Expr.Interpolation v -> Some v | T.Expr.Fragment _ -> None) pieces
+  | _, Some (_, rows, _) ->
+      List.concat_map
+        (List.concat_map (fun (_, (x : T.Expr.t)) ->
+             match x.T.Expr.ty with Ty.Concept _ -> written_leaves x | _ -> [ x ]))
+        rows
+  | _, None -> []
+
 let same_shapes a b =
   List.length a = List.length b && List.for_all2 (fun (n, t) (m, u) -> n = m && Ty.same t u) a b
 
@@ -230,15 +244,30 @@ let run () =
               else begin
                 (* Each leaf held in a slot, which the rewritten literal reads. *)
                 let into = Hashtbl.create 4 in
+                let held = ref [] in
+                let w =
+                  {
+                    Cgt__Lower.walk with
+                    State.moved =
+                      (fun st ctx span t e ->
+                        held := e :: !held;
+                        Cgt__Lower.walk.State.moved st ctx span t e);
+                  }
+                in
                 let lets, rewritten =
                   match literal with
-                  | Some lit -> Cgt__Lower_calls.captured Cgt__Lower.walk st ctx span ~into lit
+                  | Some lit -> Cgt__Lower_calls.captured w st ctx span ~into lit
                   | None -> ([], { T.Expr.node = T.Expr.Integer_lit "0"; ty = Ty.Error; span })
                 in
                 let read = if literal = None then [] else Capture.leaves ctx span rewritten in
                 check (label ^ ": a slot per leaf") (List.length lets = List.length plan);
                 check (label ^ ": the literal reads the slots, of the leaves' names and types")
                   (same_shapes (List.map shape read) (List.map shape plan));
+                check (label ^ ": each slot holds its leaf's source, in written order")
+                  (let written = match literal with Some lit -> written_leaves lit | None -> [] in
+                   List.length written = List.length plan
+                   && List.for_all2 (fun a (l : Capture.leaf) -> a = l.Capture.source) written plan
+                   && List.rev !held = written);
                 check (label ^ ": every slot read is held")
                   (List.for_all
                      (fun (l : Capture.leaf) ->
