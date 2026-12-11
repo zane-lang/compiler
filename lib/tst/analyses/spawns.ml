@@ -970,15 +970,16 @@ escape_value e
    other in a cycle; then every body once more to report. *)
 let run env ~multi (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
-  (* Every body. A value has no summary, but the lambdas in it are bodies
-     of their own. *)
+  (* Every body. A verb and a subscript, each instance included, have a
+     summary their callers read. A constant's, an enum map's or a default's
+     value has none, but the lambdas in it are bodies of their own. *)
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
         let within f = Bodies.within env b f in
-        match Bodies.code b with
-        | Bodies.Block _ as code -> [ (Some b.Bodies.decl, Bodies.params b, code, within) ]
-        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, Bodies.params b, Bodies.Value v, within)) (Bodies.values b))
+        match (b.Bodies.form, Bodies.code b) with
+        | Bodies.Subscript _, code | _, (Bodies.Block _ as code) -> [ (Some b.Bodies.decl, Bodies.params b, code, within) ]
+        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, Bodies.params b, Bodies.Value v, within)) (Bodies.values b))
       (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, body, within) ->

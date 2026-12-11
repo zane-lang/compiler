@@ -622,21 +622,20 @@ let roles (params : T.Parameter.t list) =
    other in a cycle; then every body once more to report. *)
 let run env (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
-  (* Every body: a verb's, a subscript's and an instance's with its
-     parameters, and each value of a constant, an enum map, a default or a
-     declared subscript. Only a block's summary is read by its callers. A
-     value has no summary, so its parameters take no role: a parameter's
-     role lets a clash become a requirement on the callers (Apart_if), and
-     a value would drop that requirement, so the clash is reported in the
-     value instead. *)
+  (* Every body: a verb's and a subscript's, each instance included, with
+     its parameters and a summary its callers read, and each value of a
+     constant, an enum map or a default. Such a value has no summary, so its
+     parameters take no role: a parameter's role lets a clash become a
+     requirement on the callers (Apart_if), and a value would drop that
+     requirement, so the clash is reported in the value instead. *)
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
         let within f = Bodies.within env b f in
-        match Bodies.code b with
-        | Bodies.Block body ->
-            [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, within) ]
-        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, [], `Expr v, within)) (Bodies.values b))
+        match (b.Bodies.form, Bodies.code b) with
+        | Bodies.Subscript { place; _ }, _ -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Expr place, within) ]
+        | _, Bodies.Block body -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, within) ]
+        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, [], `Expr v, within)) (Bodies.values b))
       (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, start, within) ->
