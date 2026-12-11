@@ -747,10 +747,11 @@ escape_value e
     List.iter
       (fun (arm : T.Arm.t) ->
         alternative @@ fun () ->
-        List.iteri
-          (fun pos (pat : T.Pattern.t) ->
-            match (pat.T.Pattern.binder, List.nth_opt m.T.Match.scrutinees pos) with
-            | Some (b : T.Local.t), Some s -> (
+        List.iter
+          (fun (pos, (b : T.Local.t)) ->
+            let pat = List.nth arm.T.Arm.patterns pos in
+            match List.nth_opt m.T.Match.scrutinees pos with
+            | Some s -> (
                 let case = [ Read_only.Case pat.T.Pattern.case ] in
                 match (b.T.Local.ty, s.T.Expr.ty, place_of s) with
                 (* A payload that is itself a reference names what it was
@@ -760,8 +761,8 @@ escape_value e
                 | _, _, Some _ -> Hashtbl.replace aliases b.T.Local.id (extend (slot s) case)
                 (* The payload of a temporary is storage of the binder's own. *)
                 | _, _, None -> ())
-            | _ -> ())
-          arm.T.Arm.patterns;
+            | None -> ())
+          (Bindings.arm_positions arm);
         block frames false arm.T.Arm.body)
       m.T.Match.arms;
     Option.iter
@@ -797,11 +798,14 @@ escape_value e
         in
         List.iter
           (function
-            | T.Arg.Block { T.Block.binder = Some l; _ } -> (
-                match l.T.Local.ty with
-                | Ty.Reference _ -> bind l (passed true)
-                | _ -> Hashtbl.replace aliases l.T.Local.id (passed false))
-            | _ -> ())
+            | T.Arg.Block b ->
+                List.iter
+                  (fun (l : T.Local.t) ->
+                    match l.T.Local.ty with
+                    | Ty.Reference _ -> bind l (passed true)
+                    | _ -> Hashtbl.replace aliases l.T.Local.id (passed false))
+                  (Bindings.block b)
+            | T.Arg.Value _ -> ())
           args;
         let often =
           List.filter_map

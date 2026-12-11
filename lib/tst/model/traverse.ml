@@ -2,16 +2,17 @@
    each tagged with the context it runs in. An analysis that walks the tree
    by [parts] keeps only its own decisions, such as which parts it walks
    into and its work at each node. The analyses that collect facts walk this
-   way (borrows, comptime_locals, exits, expansions, literal_ranges,
-   pool_elements, repeats, spawns, states), and so do the checker's
+   way (bindings, borrows, comptime_locals, exits, expansions,
+   literal_ranges, pool_elements, repeats, spawns), and so do the checker's
    comptime check (`comptime_check.ml`) and lowering's searches of a body:
    its size when a call expands (`Cgt.Verbs`), and its lambdas and worker
    pools (`Cgt.Program`).
 
-   The four flow analyses (moves, references, read_only, scopes) keep a full
-   walk of their own, because each fixes for itself the order a call's
-   arguments run in, which locals a construct binds and which parameter
-   type each argument meets; the module exposes none of these. Step 11 of
+   [handler] gives the handler of a call, a match or a case read.
+   [Bindings] holds the rules for which locals each construct binds. The four flow
+   analyses (moves, references, read_only, scopes) keep a full walk of
+   their own, because each fixes for itself the order a call's arguments
+   run in and which parameter type each argument meets. Step 11 of
    the remediation plan of the December 2026 audit (audit F06) replaces the
    four walks with one shared walk with per-analysis hooks.
    `just check-central-modules` fails when any other analysis in
@@ -67,6 +68,24 @@ let parts (e : T.Expr.t) =
   | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Bool_lit _
   | T.Expr.Var _ | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Foreign_global _ | T.Expr.Invalid ->
       []
+
+(* The handler an expression gives its call, its match or its case read. *)
+let handler (e : T.Expr.t) =
+  match e.T.Expr.node with
+  | T.Expr.Call { handler; _ }
+  | T.Expr.Construct { handler; _ }
+  | T.Expr.Call_value { handler; _ }
+  | T.Expr.Construct_fields { handler; _ }
+  | T.Expr.Op { handler; _ }
+  | T.Expr.Flip { handler; _ } ->
+      handler
+  | T.Expr.Match m -> m.T.Match.handler
+  | T.Expr.Case_read { handler; _ } -> Some handler
+  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Text_lit _ | T.Expr.Bool_lit _ | T.Expr.Array_lit _
+  | T.Expr.Map_lit _ | T.Expr.Var _ | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Case _ | T.Expr.Field _
+  | T.Expr.Map_read _ | T.Expr.Init _ | T.Expr.Spawn _ | T.Expr.Comptime _ | T.Expr.Subscript _
+  | T.Expr.Coerce _ | T.Expr.Coerce_elements _ | T.Expr.Lambda _ | T.Expr.Foreign_global _ | T.Expr.Invalid ->
+      None
 
 let stat_exprs (s : T.Stat.t) =
   match s.T.Stat.node with

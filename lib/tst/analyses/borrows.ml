@@ -575,10 +575,9 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
              overlaps (describe s) binder.T.Local.name))
   in
   let check_arm pos s (arm : T.Arm.t) =
-    match List.nth_opt arm.T.Arm.patterns pos with
-    | Some { T.Pattern.binder = Some binder; _ } ->
-        List.iter (report_binder_write s binder) (writes_block [] arm.T.Arm.body)
-    | _ -> ()
+    match List.assoc_opt pos (Bindings.arm_positions arm) with
+    | Some binder -> List.iter (report_binder_write s binder) (writes_block [] arm.T.Arm.body)
+    | None -> ()
   in
   (* A binder names its payload for the whole arm. *)
   let check_match (m : T.Match.t) =

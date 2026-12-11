@@ -476,7 +476,77 @@ let bodies check =
   check "Tst.Bodies.signed keeps the verbs' and subscripts' bodies"
     (List.map (fun (b : B.t) -> b.B.decl) (B.signed all) = [ 3; 6; 4 ])
 
+(* Tst.Bindings: one verb body holding every binding form, and the row
+   the table gives each local. *)
+let bindings check =
+  let module Bi = Tst.Bindings in
+  let next = ref 100 in
+  let local ?(ty = Tst.Ty.Error) name =
+    incr next;
+    { T.Local.id = !next; name; ty; span }
+  in
+  let expr node = { T.Expr.node; ty = Tst.Ty.Error; span } in
+  let stat node = { T.Stat.node; span } in
+  let this = local "this" and owner = local ~ty:(Tst.Ty.Roaming Tst.Ty.Error) "owner" in
+  let lent = local ~ty:(Tst.Ty.Reference Tst.Ty.Error) "lent" in
+  let declared = local "declared" and arg_binder = local "it" and handler_binder = local "failure" in
+  let pattern_binder = local "payload" and lambda_this = local "self" and lambda_param = local "y" in
+  let param index l = { T.Parameter.param = Tst.Signature.param l.T.Local.name l.T.Local.ty; index; local = l; subject = index = 0 } in
+  let block_arg = { T.Block.binder = Some arg_binder; stats = []; span } in
+  let handler = { T.Handler.binder = Some handler_binder; body = block (); span } in
+  let call = expr (T.Expr.Call { callee = verb; args = [ T.Arg.Block block_arg ]; handler = Some handler }) in
+  let arm =
+    { T.Arm.patterns = [ { T.Pattern.binder = Some pattern_binder; case = "c"; span } ]; body = block (); span }
+  in
+  let match_ = expr (T.Expr.Match { scrutinees = [ leaf () ]; arms = [ arm ]; handler = None }) in
+  let lambda_ty = Tst.Ty.Verb { this_ = Some Tst.Ty.Error; params = [ Tst.Ty.Error ]; ret = Tst.Ty.Error; abort = None; is_mut = false } in
+  let lambda =
+    { (expr (T.Expr.Lambda { params = [ lambda_this; lambda_param ]; body = block () })) with T.Expr.ty = lambda_ty }
+  in
+  let body =
+    {
+      T.Block.binder = None;
+      stats =
+        [ stat (T.Stat.Let { local = declared; value = leaf () }); stat (T.Stat.Expr call); stat (T.Stat.Expr match_); stat (T.Stat.Expr lambda) ];
+      span;
+    }
+  in
+  let params = [ param 0 this; param 1 owner; param 2 lent ] in
+  let decl = { T.Decl.id = 7; span; node = T.Decl.Verb { signature = Tst.Intrinsics.negate_signature; body = T.Decl.Checked { params; body } } } in
+  let program =
+    {
+      T.Program.packages = [ { T.Package.name = "p"; decls = [ decl ] } ];
+      instances = [];
+      defaults = [];
+      exports = [];
+      export_lines = [];
+      comptime = [];
+      types = Tst.Types.create (Hashtbl.create 1);
+    }
+  in
+  let table = Bi.of_program program in
+  let row name l expected =
+    check (Printf.sprintf "Tst.Bindings gives %s its row" name)
+      (match Hashtbl.find_opt table l.T.Local.id with Some r -> r.Bi.kind = expected && r.Bi.body = 7 | None -> false)
+  in
+  row "the subject" this (Bi.Param { index = 0; subject = true });
+  row "a `^T` parameter" owner (Bi.Param { index = 1; subject = false });
+  row "an `&T` parameter" lent (Bi.Param { index = 2; subject = false });
+  row "a `let` local" declared Bi.Let;
+  row "a block argument's binder" arg_binder Bi.Block_binder;
+  row "a handler's binder" handler_binder Bi.Handler_binder;
+  row "a pattern's binder" pattern_binder Bi.Pattern_binder;
+  row "a lambda's subject" lambda_this (Bi.Lambda_param { index = 0; subject = true });
+  row "a lambda's parameter" lambda_param (Bi.Lambda_param { index = 1; subject = false });
+  check "Tst.Bindings gives each local a mode from its type"
+    (Bi.mode this = Bi.Bare && Bi.mode owner = Bi.Roaming && Bi.mode lent = Bi.Reference);
+  check "Tst.Bindings.bound_by lists the locals a call's own node binds"
+    (List.map (fun (l : T.Local.t) -> l.T.Local.id) (Bi.bound_by call) = [ handler_binder.T.Local.id; arg_binder.T.Local.id ]);
+  check "Tst.Bindings has a row for every local"
+    (Hashtbl.length table = 9)
+
 let run check =
   tst check;
   bodies check;
+  bindings check;
   cgt check

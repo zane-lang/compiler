@@ -265,7 +265,7 @@ and expr w (e : T.Expr.t) =
       let p = meets (List.map (value w) scrutinees) in
       List.iter
         (fun (a : T.Arm.t) ->
-          List.iter (fun (q : T.Pattern.t) -> Option.iter (fun l -> bind w l p) q.T.Pattern.binder) a.T.Arm.patterns)
+          List.iter (fun l -> bind w l p) (Bindings.arm a))
         arms
   | T.Expr.Lambda { params; body } ->
       let step = List.memq body w.steps in
@@ -278,36 +278,23 @@ and expr w (e : T.Expr.t) =
                     l.T.Local.name)))
         params
   | _ -> ());
-  let handler (h : T.Handler.t) =
-    Option.iter
-      (fun (l : T.Local.t) ->
-        bind w l (Bad (Printf.sprintf "`%s` is a handler's binder, which this check cannot follow" l.T.Local.name)))
-      h.T.Handler.binder
-  in
-  (match e.T.Expr.node with
-  | T.Expr.Call { handler = Some h; _ }
-  | T.Expr.Construct { handler = Some h; _ }
-  | T.Expr.Call_value { handler = Some h; _ }
-  | T.Expr.Construct_fields { handler = Some h; _ }
-  | T.Expr.Op { handler = Some h; _ }
-  | T.Expr.Flip { handler = Some h; _ }
-  | T.Expr.Case_read { handler = h; _ } ->
-      handler h
-  | T.Expr.Match { handler = Some h; _ } -> handler h
-  | _ -> ());
+  Option.iter
+    (fun h ->
+      List.iter
+        (fun (l : T.Local.t) ->
+          bind w l (Bad (Printf.sprintf "`%s` is a handler's binder, which this check cannot follow" l.T.Local.name)))
+        (Bindings.handler h))
+    (Bindings.handler_of e);
   (* A block's binder holds a value its callee passes, which holds only the
      references the call's arguments hold, as the call's result does: a
      verb hands its block parameter no reference to storage of its own
      (Scopes). *)
-  (match e.T.Expr.node with
-  | T.Expr.Call { args; _ } | T.Expr.Construct { args; _ } | T.Expr.Call_value { args; _ } ->
-      List.iter
-        (function
-          | T.Arg.Block { T.Block.binder = Some l; _ } ->
-              bind w l (if reaches w.env l.T.Local.ty then node w e else constant)
-          | _ -> ())
-        args
-  | _ -> ());
+  List.iter
+    (function
+      | Traverse.Block b ->
+          List.iter (fun (l : T.Local.t) -> bind w l (if reaches w.env l.T.Local.ty then node w e else constant)) (Bindings.block b)
+      | _ -> ())
+    (Traverse.parts e);
   List.iter
     (function
       | Traverse.Same x -> expr w x

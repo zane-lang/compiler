@@ -316,9 +316,9 @@ let rec expr env w (e : T.Expr.t) =
          this match's own abort reaches. *)
       let outer = w.aborts in
       let aborted =
-        match m.T.Match.handler with
-        | Some { T.Handler.binder = Some b; _ } -> Some (b, ref Names.empty)
-        | Some { T.Handler.binder = None; _ } | None -> None
+        match Option.map Bindings.handler m.T.Match.handler with
+        | Some (b :: _) -> Some (b, ref Names.empty)
+        | Some [] | None -> None
       in
       if Option.is_some m.T.Match.handler then
         w.aborts <- Option.map (fun ((b : T.Local.t), into) -> (b.T.Local.ty, into)) aborted :: outer;
@@ -327,16 +327,11 @@ let rec expr env w (e : T.Expr.t) =
           (* A binder is its scrutinee's payload, so it names what the
              scrutinee names, and it is declared in the arm. *)
           let binders =
-            List.concat
-              (List.mapi
-                 (fun i (p : T.Pattern.t) ->
-                   match (List.nth_opt m.T.Match.scrutinees i, p.T.Pattern.binder) with
-                   | Some s, Some b ->
-                       add w b (names env w s);
-                       [ b ]
-                   | _, Some b -> [ b ]
-                   | _, None -> [])
-                 a.T.Arm.patterns)
+            List.map
+              (fun (i, b) ->
+                Option.iter (fun s -> add w b (names env w s)) (List.nth_opt m.T.Match.scrutinees i);
+                b)
+              (Bindings.arm_positions a)
           in
           let verb = w.ret in
           w.ret <- Value (e.T.Expr.ty, acc);
@@ -489,9 +484,9 @@ and arg env w (call : T.Expr.t) = function
          a reference to anything the call's arguments name, as the call's
          result may (control-flow.md §2.5). A handler's binder is given the
          same names. *)
-      Option.iter
+      List.iter
         (fun (l : T.Local.t) -> add w l (names env w { call with T.Expr.ty = l.T.Local.ty }))
-        b.T.Block.binder;
+        (Bindings.block b);
       let acc = ref Names.empty in
       let saved = w.resolve in
       w.resolve <- [ (call.T.Expr.ty, acc) ];
@@ -527,18 +522,18 @@ and handler_block env w (e : T.Expr.t) (h : T.Handler.t) =
   (* The handler's binder holds the value the call aborted with, which may
      carry a reference to anything the call's arguments name, as the call's
      result may. *)
-  Option.iter
+  List.iter
     (fun (b : T.Local.t) -> add w b (names env w { e with T.Expr.ty = b.T.Local.ty }))
-    h.T.Handler.binder;
+    (Bindings.handler h);
   let acc = ref Names.empty in
   let saved = w.resolve in
   w.resolve <- (e.T.Expr.ty, acc) :: saved;
-  block env ~bind:(Option.to_list h.T.Handler.binder) w h.T.Handler.body;
+  block env ~bind:(Bindings.handler h) w h.T.Handler.body;
   w.resolve <- saved;
   record w e !acc
 
 and block env ?(bind = []) w (b : T.Block.t) =
-  let bind = Option.to_list b.T.Block.binder @ bind in
+  let bind = Bindings.block b @ bind in
   let outer = w.block in
   w.fresh <- w.fresh + 1;
   w.block <- w.fresh;

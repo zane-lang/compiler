@@ -356,9 +356,20 @@ resting places of `lifetimes.md` §1.11 without their owners. A call substitutes
 its arguments into the callee's summary; summaries are computed to a fixed
 point first, because verbs may call each other in a cycle.
 
+**Bindings** (`lib/tst/analyses/bindings.ml`). The binding table: one walk
+over every body records, for each local, the construct that binds it (a
+verb's or a subscript's parameter, the subject first; a lambda's parameter; a
+block argument's binder; a handler's binder; a pattern's binder; or a `let`)
+and the declaration of the body it belongs to. The module's helpers
+(`block`, `handler`, `arm`, `lambda_params`, `bound_by`) hold the only rules
+for which locals a construct binds, and every analysis that binds a local
+reads them.
+
 **States** (`lib/tst/analyses/states.ml`, [`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.1,
 §2.8.1). The single function the three analyses below call for the state of
-the place an expression denotes:
+the place an expression denotes. The semantics pass builds the states once
+per program from the binding table, and lowering builds them by the same
+function (`States.of_program`):
 - **settled**: a bare reference-type local or a package constant, what a
   reference names, and a struct field or `ArrayRef` element of a settled root;
 - **roaming**: a local or parameter declared `^T`, and a field or `ArrayRef`

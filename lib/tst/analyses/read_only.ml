@@ -253,13 +253,11 @@ let rec expr env w (e : T.Expr.t) : Taint.t =
         List.fold_left
           (fun acc (a : T.Arm.t) ->
             List.iter
-              (fun (p : T.Pattern.t) ->
-                Option.iter
-                  (fun (b : T.Local.t) ->
-                    Hashtbl.replace w.taints b.T.Local.id
-                      (store env b.T.Local.ty (navigate scrutinee [ Case p.T.Pattern.case ])))
-                  p.T.Pattern.binder)
-              a.T.Arm.patterns;
+              (fun (i, (b : T.Local.t)) ->
+                let p = List.nth a.T.Arm.patterns i in
+                Hashtbl.replace w.taints b.T.Local.id
+                  (store env b.T.Local.ty (navigate scrutinee [ Case p.T.Pattern.case ])))
+              (Bindings.arm_positions a);
             Taint.union acc (arm_value env w a.T.Arm.body))
           Taint.empty m.T.Match.arms
       in
@@ -466,9 +464,7 @@ and check_subject env w (subject : T.Expr.t) own =
 and opt_handler env w = function Some h -> handler_value env w h | None -> Taint.empty
 
 and handler_value env w (h : T.Handler.t) =
-  Option.iter
-    (fun (b : T.Local.t) -> Hashtbl.replace w.taints b.T.Local.id Taint.empty)
-    h.T.Handler.binder;
+  List.iter (fun (b : T.Local.t) -> Hashtbl.replace w.taints b.T.Local.id Taint.empty) (Bindings.handler h);
   resolving env w h.T.Handler.body
 
 (* A `return` in a match arm gives the arm's value, not the verb's
@@ -500,23 +496,24 @@ and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
   let inner =
     { w with taints = Hashtbl.create 16; returned = Taint.empty; resolved = [] }
   in
-  List.iteri
-    (fun i (p : T.Local.t) ->
-      let read_only = not (i = 0 && writable_this) in
+  List.iter
+    (fun (q : T.Parameter.t) ->
+      let p = q.T.Parameter.local in
+      let read_only = not (q.T.Parameter.subject && writable_this) in
       Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only };
       Hashtbl.replace inner.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] [])))
-    l.T.Lambda.params;
+    (Bindings.lambda_params e l);
   block env inner l.T.Lambda.body;
   Taint.empty
 
 (* A block argument's binder is read-only, as a parameter is, and so is
    every reference taken from it (control-flow.md §2.5). *)
 and block env w (b : T.Block.t) =
-  Option.iter
+  List.iter
     (fun (p : T.Local.t) ->
       Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only = true };
       Hashtbl.replace w.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] [])))
-    b.T.Block.binder;
+    (Bindings.block b);
   List.iter (stat env w) b.T.Block.stats
 
 and stat env w (s : T.Stat.t) =

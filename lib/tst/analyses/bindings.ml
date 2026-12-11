@@ -1,7 +1,7 @@
 (* The binding table: every local of every body, with the construct that
-   binds it (docs/design/semantics.md §9). This module is the only code that
-   decides which locals a construct binds, so the analyses and lowering
-   cannot disagree on them:
+   binds it (docs/design/semantics.md §9). The rules for which locals a
+   construct binds live only in this module, so every analysis and lowering
+   read the same binders:
 
    - a verb's or a subscript's parameter, an instance's included, binds the
      local its [T.Parameter.t] names, the subject first;
@@ -84,7 +84,7 @@ let lambda_has_subject (e : T.Expr.t) =
   match e.T.Expr.ty with Ty.Verb v -> Option.is_some v.Ty.this_ | _ -> false
 
 (* A lambda's parameters in the shape of a verb's: each local at its index,
-   the first one the subject when the lambda has one. *)
+   with the first parameter the subject when the lambda has one. *)
 let lambda_params (e : T.Expr.t) (l : T.Lambda.t) =
   let subject = lambda_has_subject e in
   List.mapi
@@ -98,22 +98,17 @@ let lambda_params (e : T.Expr.t) (l : T.Lambda.t) =
     l.T.Lambda.params
 
 (* The handler an expression gives its call, its match or its case read. *)
-let handler_of (e : T.Expr.t) =
-  match e.T.Expr.node with
-  | T.Expr.Call { handler; _ }
-  | T.Expr.Construct { handler; _ }
-  | T.Expr.Call_value { handler; _ }
-  | T.Expr.Construct_fields { handler; _ }
-  | T.Expr.Op { handler; _ }
-  | T.Expr.Flip { handler; _ } ->
-      handler
-  | T.Expr.Match m -> m.T.Match.handler
-  | T.Expr.Case_read { handler; _ } -> Some handler
-  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Text_lit _ | T.Expr.Bool_lit _ | T.Expr.Array_lit _
-  | T.Expr.Map_lit _ | T.Expr.Var _ | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Case _ | T.Expr.Field _
-  | T.Expr.Map_read _ | T.Expr.Init _ | T.Expr.Spawn _ | T.Expr.Comptime _ | T.Expr.Subscript _
-  | T.Expr.Coerce _ | T.Expr.Coerce_elements _ | T.Expr.Lambda _ | T.Expr.Foreign_global _ | T.Expr.Invalid ->
-      None
+let handler_of = Traverse.handler
+
+(* The locals an expression's own node binds: a lambda's parameters, each
+   arm's binders, its handler's binder and each block argument's binder. *)
+let bound_by (e : T.Expr.t) =
+  (match e.T.Expr.node with
+  | T.Expr.Lambda l -> l.T.Lambda.params
+  | T.Expr.Match m -> List.concat_map arm m.T.Match.arms
+  | _ -> [])
+  @ Option.fold ~none:[] ~some:handler (handler_of e)
+  @ List.concat_map (function Traverse.Block b -> block b | _ -> []) (Traverse.parts e)
 
 (* ---------------------------------------------------------------------- *)
 (* The table                                                              *)

@@ -42,6 +42,10 @@ module Entries = Entries
 (** Which verbs can exit, which lowering asks about a verb's body. *)
 module Exits = Exits
 
+(** The binding table: every local of every body, with the construct that
+    binds it, which [States] reads and the unit tests check. *)
+module Bindings = Bindings
+
 (** The state of the place an expression denotes, which lowering asks for
     an overwritten place holding a foreign handle (docs/design/ffi.md
     F12). *)
