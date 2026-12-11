@@ -35,7 +35,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/intrinsic.ml` | The closed variants of the intrinsics: the primitive types, each intrinsic's lowering, and the row of its behaviour (§2) |
 | `model/intrinsics.ml` | The intrinsic namespaces (D3): each primitive type, each intrinsic's signature with its row, and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
-| `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by; the four flow analyses (`moves`, `references`, `read_only`, `scopes`) keep a walk of their own until one shared walk replaces them (audit F06) |
+| `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by, and `Traverse.iter`, which visits every statement and expression of a body; its header names each collecting walk and the context it carries |
 | `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (D9); the module's header names the passes that still bind a literal's payload themselves, and why |
 | `analyses/` | The analyses over the finished tree (D1) |
 | `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` D5) |
@@ -364,6 +364,28 @@ and the declaration of the body it belongs to. The module's helpers
 (`block`, `handler`, `arm`, `lambda_params`, `bound_by`) hold the only rules
 for which locals a construct binds, and every analysis that binds a local
 reads them.
+
+**Shared walk** (`lib/tst/analyses/flow.ml`). The four flow analyses
+(`moves`, `references`, `read_only`, `scopes`) run on one walk over a body.
+The walk fixes the order a construct's parts run in (a call's callee, then
+its arguments, then its handler; a match's scrutinees before its arms; an
+assignment's value before its target), which locals each construct binds
+(read from `Bindings`), which parameter each argument fills (read from
+`Call.of_expr`), and where each value goes: a `let`'s local, an
+assignment's target, a call's parameter, a literal's entry, a field of
+`init{ }`, a `return`, an `abort` or a `resolve`. A frame holds where a
+`return`, an `abort` and a `resolve` send their value, and the walk passes
+a new frame into a match's arms, a handler, a block argument and a lambda.
+An analysis supplies hooks, which the walk calls at each event (a read, a
+store, a call, a block entered and left, a `let`, a match arm, a handler,
+a block argument and a lambda), and a value type, which the walk computes
+for every expression from its parts' values. The analysis keeps its own
+fixed point and walks a body as often as the fixed point needs. Each flow
+analysis lists the constructors whose events its hooks act on, and gives a
+reason for each constructor whose events do not concern it
+(`Flow.coverage`); a unit test checks every list against the
+constructors, so a new constructor fails that test until every flow
+analysis states how it treats the new constructor's events.
 
 **States** (`lib/tst/analyses/states.ml`, [`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.1,
 §2.8.1). The single function the three analyses below call for the state of
