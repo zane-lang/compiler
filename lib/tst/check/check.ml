@@ -32,9 +32,10 @@
    calls the two functions the context carries ([Context.walk]): this
    module builds that record, and every entry point below that starts a body
    hands it to the body's first context. [Program], which runs the walk over
-   every body of the build, starts each body through this module. The modules the walk reads
-   but that are not part of it sit beside it: [Context], [Instances],
-   [Overloads], [Termination], [Coverage] and [Supplied]. *)
+   every body of the build, starts each body through this module. The
+   modules the walk reads but that are not part of it sit beside it:
+   [Context], [Instances], [Overloads], [Termination], [Coverage] and
+   [Supplied]. *)
 
 let walk = { Context.expr = Expressions.expr; block_in = Statements.block_in }
 let expr = Expressions.expr
