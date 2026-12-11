@@ -588,9 +588,15 @@ let bodies env (p : T.Program.t) =
             (Bodies.values b))
     (Bodies.all p)
 
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note
+  | `Types ]
+
 (* Summaries first, to a fixed point, since verbs may call each other in a
    cycle; then each body once more to report. *)
-let run env (p : T.Program.t) =
+let run (env : reads Env.t) (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Rests.empty ~union:Rests.union ~equal:Rests.equal in
   let bodies = bodies env p in
   Fixpoint.settle summaries bodies (fun ~report (d, ps, b) -> walk env summaries ~report d ps b)

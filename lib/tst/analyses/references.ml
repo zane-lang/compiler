@@ -212,7 +212,13 @@ let coverage =
       @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
   }
 
-let run env states (p : T.Program.t) =
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note
+  | `Types ]
+
+let run (env : reads Env.t) states (p : T.Program.t) =
   let h = hooks env states in
   List.iter
     (fun (b : Bodies.t) ->

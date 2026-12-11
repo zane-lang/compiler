@@ -131,7 +131,7 @@ let declared env name =
       | _ -> None)
     (package env name).decls
 
-let root env = List.find_opt (fun name -> (package env name).is_root) (Names.package_order env.names)
+let root env = List.find_opt (fun name -> (package env name).is_root) (Names.package_order (Env.names env))
 
 (* The packages the root's export lines name. *)
 let lines env = match root env with Some r -> List.map fst (package env r).export_lines | None -> []

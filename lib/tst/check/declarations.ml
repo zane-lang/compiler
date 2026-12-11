@@ -18,7 +18,7 @@ let rec declared_type env ctx (te : N.Type_expr.t) (value_ty : Ty.t) =
   | N.Type_expr.Path { name; generics = [] } -> (
       match Type_decls.resolve_head env (type_scope ctx) name with
       | Type_decls.Declared d as head -> (
-          match (Type_table.type_info env.types d.id, Ty.strip_mode value_ty) with
+          match (Type_table.type_info (Env.types env) d.id, Ty.strip_mode value_ty) with
           | Some info, Ty.Named (tid, _) when info.params <> [] && tid = info.tid -> Ty.strip_mode value_ty
           | Some info, ((Ty.Error | Ty.Veiled _) as t) when info.params <> [] -> t
           | _ -> Type_decls.apply env (type_scope ctx) te.N.Type_expr.span head name [])
@@ -46,7 +46,7 @@ let bare_generic env ctx (te : N.Type_expr.t) =
   | N.Type_expr.Path { name; generics = [] } -> (
       match Env.quietly env (fun quiet -> Type_decls.resolve_head quiet (type_scope ctx) name) with
       | Type_decls.Declared d -> (
-          match Type_table.type_info env.types d.id with Some info -> info.params <> [] | None -> false)
+          match Type_table.type_info (Env.types env) d.id with Some info -> info.params <> [] | None -> false)
       | Type_decls.Intrinsic_type info -> info.params <> []
       | _ -> false)
   | _ -> false

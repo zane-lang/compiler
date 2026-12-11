@@ -86,24 +86,24 @@ let describe env (d : decl) : (kind * string) option =
   let name = decl_name d in
   match d.kind with
   | Type_decl { alias = true; _ } -> (
-      match Type_table.alias_info env.types d.id with
+      match Type_table.alias_info (Env.types env) d.id with
       | Some a ->
           let target = match a.target with Some t -> Ty.to_string t | None -> "?" in
           Some (Alias, Printf.sprintf "alias %s%s = %s" name (params_to_string a.alias_params) target)
       | None -> (
           (* An alias of a mould is registered as a type. *)
-          match Type_table.type_info env.types d.id with
+          match Type_table.type_info (Env.types env) d.id with
           | Some _ -> None
           | None -> Some (Alias, "alias " ^ name)))
   | Type_decl _ -> None
   | Constant _ ->
-      let ty = Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id) in
+      let ty = Option.value ~default:Ty.Error (Verbs.constant_type (Env.verbs env) d.id) in
       Some (Constant, Printf.sprintf "%s %s" name (Ty.to_string ty))
   | Enum_map _ ->
-      let ty = Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id) in
+      let ty = Option.value ~default:Ty.Error (Verbs.constant_type (Env.verbs env) d.id) in
       Some (Enum_map, Printf.sprintf "%s %s" name (Ty.to_string ty))
   | Verb _ -> (
-      match Verbs.signature env.verbs d.id with
+      match Verbs.signature (Env.verbs env) d.id with
       | None -> None
       | Some s ->
           let kind =
@@ -160,7 +160,14 @@ let rec fits (p : Ty.t) (a : Ty.t) =
 (* Whether [s] is a method whose subject takes a value of [t]. *)
 let subject_fits (s : S.t) t = match s.S.params with { S.ty; _ } :: _ -> fits ty t | [] -> false
 
-let build env (uses : Uses.t) : t =
+(* What the index reads of the environment once the check is done
+   (docs/design/semantics.md §3). *)
+type reads =
+  [ `Names
+  | `Types
+  | `Verbs ]
+
+let build (env : reads Env.t) (uses : Uses.t) : t =
   let decls = Hashtbl.create 256 in
   let fields = Hashtbl.create 64 in
   Names.fold_decls
@@ -168,7 +175,7 @@ let build env (uses : Uses.t) : t =
       let add kind detail =
         Hashtbl.replace decls id { name = index_name d; kind; package = d.package; path = d.file.path; span = d.span; detail }
       in
-      match Type_table.type_info env.types id with
+      match Type_table.type_info (Env.types env) id with
       | Some info ->
           let kind, detail = type_entry info in
           add kind detail;
@@ -176,8 +183,8 @@ let build env (uses : Uses.t) : t =
           | Some (Struct fs | Variant fs) -> List.iter (fun (n, t) -> Hashtbl.replace fields (info.tid, n) t) fs
           | _ -> ())
       | None -> Option.iter (fun (kind, detail) -> add kind detail) (describe env d))
-    env.names ();
-  let files () = List.concat_map (fun name -> (package env name).files) (Names.package_order env.names) in
+    (Env.names env) ();
+  let files () = List.concat_map (fun name -> (package env name).files) (Names.package_order (Env.names env)) in
   let members_of (t : Ty.t) ~package ~path =
     let visible_field (tid : Ty.type_id) n = String.equal tid.Ty.package package || not (is_private n) in
     let tid, own =
@@ -194,13 +201,13 @@ let build env (uses : Uses.t) : t =
         (fun _ (d : decl) acc ->
           match d.kind with
           | Enum_map { property; _ } when not (List.exists (fun (n, _, _) -> n = property.N.Name.text) acc) -> (
-              let all = Option.value ~default:[] (Verbs.enum_maps env.verbs (tid, property.N.Name.text)) in
+              let all = Option.value ~default:[] (Verbs.enum_maps (Env.verbs env) (tid, property.N.Name.text)) in
               let in_package p = List.filter (fun (m : enum_map) -> m.map_decl.package = p) all in
               match in_package tid.Ty.package @ in_package package with
               | m :: _ -> (property.N.Name.text, Map_member, Ty.to_string m.map_ty) :: acc
               | [] -> acc)
           | _ -> acc)
-        env.names []
+        (Env.names env) []
     in
     let home = Verb_signatures.home t in
     let subject_fits s = subject_fits s t in
@@ -216,7 +223,7 @@ let build env (uses : Uses.t) : t =
       if List.exists (fun (n, _, d) -> n = name && d = S.to_string s) acc then acc else (name, Method_member, S.to_string s) :: acc
     in
     let methods =
-      Verbs.fold_methods (fun name (s : S.t) acc -> if reachable s && subject_fits s then add name s acc else acc) env.verbs []
+      Verbs.fold_methods (fun name (s : S.t) acc -> if reachable s && subject_fits s then add name s acc else acc) (Env.verbs env) []
     in
     (* A method of any subject that the file imports, under the file's
        spelling of it, as Method_calls.any_subject finds it: among the methods of
@@ -234,7 +241,7 @@ let build env (uses : Uses.t) : t =
             (fun spelling (b : bare) acc ->
               List.fold_left
                 (fun acc s -> if any_subject b s then add spelling s acc else acc)
-                acc (Verbs.methods env.verbs b.member))
+                acc (Verbs.methods (Env.verbs env) b.member))
             file.bare []
     in
     own @ List.rev maps @ List.sort_uniq compare (methods @ imported)
@@ -296,5 +303,5 @@ let build env (uses : Uses.t) : t =
                          | None -> false)
                     (package env f.package).decls))
           (files ()));
-    packages = Names.package_order env.names;
+    packages = Names.package_order (Env.names env);
   }

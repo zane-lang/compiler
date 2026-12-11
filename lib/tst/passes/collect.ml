@@ -16,16 +16,15 @@ let name_of (n : N.Name.t) = n.N.Name.text
 
 let declaration env (tables : names) pkg file (d : N.Decl.t) =
   let make kind =
-    incr env.counters.next_decl;
-    let decl = { id = !(env.counters.next_decl); package = pkg.name; file; span = d.N.Decl.span; kind } in
+    let decl = { id = Env.fresh_decl_id env; package = pkg.name; file; span = d.N.Decl.span; kind } in
     Hashtbl.replace tables.decls decl.id decl;
     pkg.decls <- decl :: pkg.decls;
-    Option.iter (fun span -> Uses.add env.per_check.uses ~declaration:true span (Uses.Decl decl.id)) (name_span decl);
+    Option.iter (fun span -> Uses.add (Env.uses env) ~declaration:true span (Uses.Decl decl.id)) (name_span decl);
     Some decl
   in
   match d.N.Decl.node with
   | N.Decl.Package name ->
-      Uses.add env.per_check.uses ~declaration:true name.N.Name.span (Uses.Package pkg.name);
+      Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name);
       None
   | N.Decl.Import _ -> None
   | N.Decl.Var { name; type_; value } -> make (Constant { name; type_; value; export = None })
@@ -112,7 +111,7 @@ let export_line env (file : file) (p : N.Name.t) span =
   else
     match resolve_key env file (name_of p) with
     | Found id -> (
-        Uses.add env.per_check.uses p.N.Name.span (Uses.Package id);
+        Uses.add (Env.uses env) p.N.Name.span (Uses.Package id);
         match List.assoc_opt id pkg.export_lines with
         | Some earlier ->
             error env span
@@ -152,7 +151,7 @@ let import_file env (file : file) (decls : N.Decl.t list) =
   let imported (name : N.Name.t) =
     match resolve_key env file (name_of name) with
     | Found id ->
-        Uses.add env.per_check.uses name.N.Name.span (Uses.Package id);
+        Uses.add (Env.uses env) name.N.Name.span (Uses.Package id);
         Some id
     | Own ->
         error env name.N.Name.span
@@ -200,7 +199,7 @@ let import_file env (file : file) (decls : N.Decl.t list) =
         else [ member.N.Import_member.span; spelling.N.Import_member.span ]
       in
       let methods = Hashtbl.find_all (package env pkg).any_methods member.N.Import_member.name in
-      List.iter (fun (d : decl) -> List.iter (fun at -> Uses.add env.per_check.uses at (Uses.Decl d.id)) spans) (found @ methods);
+      List.iter (fun (d : decl) -> List.iter (fun at -> Uses.add (Env.uses env) at (Uses.Decl d.id)) spans) (found @ methods);
       Hashtbl.add file.bare spelling.N.Import_member.name
         { from = pkg; member = member.N.Import_member.name; at }
     end
@@ -227,7 +226,7 @@ let import_file env (file : file) (decls : N.Decl.t list) =
                    (quote other) (where at))
           | None ->
               if record id (Whole (name_of spelling)) span then begin
-                Option.iter (fun (a : N.Name.t) -> Uses.add env.per_check.uses a.N.Name.span (Uses.Package id)) alias;
+                Option.iter (fun (a : N.Name.t) -> Uses.add (Env.uses env) a.N.Name.span (Uses.Package id)) alias;
                 Hashtbl.replace file.qualifiers (name_of spelling) (id, span)
               end)
   in
@@ -308,7 +307,7 @@ let parameter_key env (d : decl) =
   let param_ty (p : Signature.param) = Ty.without_mut (Ty.strip_mode p.ty) in
   Option.map
     (fun (s : Signature.t) -> Ty.canonical (List.map param_ty s.params))
-    (Verbs.signature env.verbs d.id)
+    (Verbs.signature (Env.verbs env) d.id)
 
 let report_overload env name b (d : decl) seen =
   let key = parameter_key env in
@@ -411,11 +410,20 @@ let check_import_cycles env (loaded : (package * (file * Assembly.file) list) li
       Hashtbl.replace finished name ()
     end
   in
-  List.iter (visit []) (Names.package_order env.names)
+  List.iter (visit []) (Names.package_order (Env.names env))
 
-(* Fills [tables] and hands on a view of them. *)
-let run env (tables : names) (assembled : Assembly.package list) =
-  let env = { env with names = Names.view tables } in
+(* What passes 1 and 2 read and write of the environment (docs/design/semantics.md
+   §3): they number each declaration, report, record uses, and read the
+   names group they fill through its view. *)
+type reads =
+  [ `Decl_ids
+  | `Diagnostics
+  | `Names
+  | `Uses ]
+
+(* Fills [tables], which [Semantics.check] has already installed as the
+   environment's view of this pass's group. *)
+let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list) =
   (* Every package is registered before any import is read, so an import may
      name a package given later on the command line. *)
   let loaded =
@@ -464,5 +472,4 @@ let run env (tables : names) (assembled : Assembly.package list) =
           check_import_collisions env file)
         files)
     loaded;
-  check_import_cycles env loaded;
-  env.names
+  check_import_cycles env loaded

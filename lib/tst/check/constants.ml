@@ -40,22 +40,22 @@ let package_context ~walk env (d : decl) =
    it; [None] while it is being typed, and for a declaration that is not a
    constant. *)
 let rec value ~walk env (d : decl) =
-  match (d.kind, Hashtbl.find_opt env.constant_values d.id) with
+  match (d.kind, Hashtbl.find_opt (Env.constant_values env) d.id) with
   | Constant _, Some v -> v
   | Constant { name; type_; value; _ }, None ->
-      Hashtbl.replace env.constant_values d.id None;
+      Hashtbl.replace (Env.constant_values env) d.id None;
       let ctx = package_context ~walk env d in
       let declared = if Declarations.bare_generic env ctx type_ then None else Some (constant_type ~walk env d) in
       let s = Declarations.symbol env ctx ~what:"a constant" ~roaming:false ?declared name type_ value in
       (* A cycle through the value has settled the type already, as an error. *)
-      if Verbs.constant_type env.verbs d.id = None then Verbs.set_constant_type env.verbs d.id s.declared;
-      Hashtbl.replace env.constant_values d.id (Some s.value);
+      if Verbs.constant_type (Env.verbs env) d.id = None then Env.set_constant_type env d.id s.declared;
+      Hashtbl.replace (Env.constant_values env) d.id (Some s.value);
       Some s.value
   | _ -> None
 
 (* Constant [d]'s type. *)
 and constant_type ~walk env (d : decl) =
-  match (Verbs.constant_type env.verbs d.id, d.kind) with
+  match (Verbs.constant_type (Env.verbs env) d.id, d.kind) with
   | Some ty, _ -> ty
   | None, Constant { name; type_; _ } ->
       let ctx = package_context ~walk env d in
@@ -68,7 +68,7 @@ and constant_type ~walk env (d : decl) =
         if not (Declarations.bare_generic env ctx type_) then
           Type_decls.storage env type_.N.Type_expr.span (Type_decls.Stored "a constant")
             (Type_decls.resolve env (type_scope ctx) type_)
-        else if Hashtbl.mem env.constant_values d.id then begin
+        else if Hashtbl.mem (Env.constant_values env) d.id then begin
           error env name.N.Name.span
             (Printf.sprintf
                "%s takes its type's arguments from its value, and its value depends on %s itself; \
@@ -78,9 +78,9 @@ and constant_type ~walk env (d : decl) =
         end
         else begin
           ignore (value ~walk env d);
-          Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id)
+          Option.value ~default:Ty.Error (Verbs.constant_type (Env.verbs env) d.id)
         end
       in
-      Verbs.set_constant_type env.verbs d.id ty;
+      Env.set_constant_type env d.id ty;
       ty
   | None, _ -> Ty.Error

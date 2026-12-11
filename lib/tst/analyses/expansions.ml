@@ -56,7 +56,11 @@ and expr_calls ~defaults ~seen (e : T.Expr.t) =
         | Traverse.Lambda _ -> [])
       (Traverse.parts e)
 
-let run env (p : T.Program.t) =
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics ]
+
+let run (env : reads Env.t) (p : T.Program.t) =
   (* Only the bodies of verbs and subscripts are written out where they are
      used. A constant and an enum map are values, which no call writes out,
      and a default is written out with the constructor call that omits its

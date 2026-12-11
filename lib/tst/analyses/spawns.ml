@@ -954,9 +954,15 @@ escape_value e
   walk ();
   !needs
 
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note
+  | `Types ]
+
 (* Every verb's needs first, to a fixed point, since verbs may call each
    other in a cycle; then every body once more to report. *)
-let run env ~multi (p : T.Program.t) =
+let run (env : reads Env.t) ~multi (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
   (* Every body. A verb and a subscript, each instance included, have a
      summary their callers read. A constant's, an enum map's or a default's

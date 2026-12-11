@@ -313,7 +313,13 @@ let walk env summaries ~report decl params (body : [ `Block of T.Block.t | `Expr
   if report then once { w with report = true };
   Option.iter (fun d -> Fixpoint.add summaries d w.needs) w.decl
 
-let run env (p : T.Program.t) =
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note
+  | `Types ]
+
+let run (env : reads Env.t) (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Ints.empty ~union:Ints.union ~equal:Ints.equal in
   (* Every body: a verb's, a subscript's and an instance's with its
      parameters, and each value of a constant, an enum map or a default.

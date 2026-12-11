@@ -22,12 +22,12 @@ let field_slot name declared =
 (* An enum map is found where a method is: in the enum's home package, then
    in the current package. *)
 let map_read env ctx span ~at target tid property ~missing =
-  let maps = Option.value ~default:[] (Verbs.enum_maps env.verbs (tid, property)) in
+  let maps = Option.value ~default:[] (Verbs.enum_maps (Env.verbs env) (tid, property)) in
   let in_package p = List.filter (fun m -> m.map_decl.package = p) maps in
   let visible = in_package tid.Ty.package @ in_package ctx.package in
   match visible with
   | m :: _ ->
-      Uses.add env.per_check.uses at (Uses.Decl m.map_decl.id);
+      Uses.add (Env.uses env) at (Uses.Decl m.map_decl.id);
       mk (T.Expr.Map_read { target; map = m.map_decl.id; property }) m.map_ty span
   | [] ->
       missing ();
@@ -48,7 +48,7 @@ let private_field env ctx span (tid : Ty.type_id) f =
 let member env ~flow ctx span target (field : N.Name.t) handle =
   let target = expr env ctx target in
   let f = field.N.Name.text in
-  if Uses.is_placeholder env.per_check.uses f then Uses.probe env.per_check.uses field.N.Name.span (Uses.Member_of { ty = target.T.Expr.ty; package = ctx.package; path = ctx.file.path });
+  if Uses.is_placeholder (Env.uses env) f then Uses.probe (Env.uses env) field.N.Name.span (Uses.Member_of { ty = target.T.Expr.ty; package = ctx.package; path = ctx.file.path });
   let no_handler () =
     match handle with
     | Some (h : N.Abort_handle.t) ->
@@ -78,7 +78,7 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
                   (Printf.sprintf "%s has no field %s" (quote tid.Ty.name) (quote f)))
           | Some (i, t) ->
               private_field env ctx field.N.Name.span tid f;
-              Uses.add env.per_check.uses field.N.Name.span (Uses.Field (tid, f));
+              Uses.add (Env.uses env) field.N.Name.span (Uses.Field (tid, f));
               mk (T.Expr.Field { target; field = f; slot = i }) t span)
       | Some (tid, Variant cases) -> (
           match List.assoc_opt f cases with
@@ -88,7 +88,7 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
                   error env field.N.Name.span
                     (Printf.sprintf "%s has no case %s" (quote tid.Ty.name) (quote f)))
           | Some payload -> (
-              Uses.add env.per_check.uses field.N.Name.span (Uses.Field (tid, f));
+              Uses.add (Env.uses env) field.N.Name.span (Uses.Field (tid, f));
               match handle with
               | None ->
                   error env span
@@ -117,14 +117,14 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
 let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
   let m = member.N.Name.text in
   let t = Type_decls.apply env (type_scope ctx) span (Type_decls.resolve_head env (type_scope ctx) type_) type_ [] in
-  if Uses.is_placeholder env.per_check.uses m then Uses.probe env.per_check.uses member.N.Name.span (Uses.Type_member_of t);
+  if Uses.is_placeholder (Env.uses env) m then Uses.probe (Env.uses env) member.N.Name.span (Uses.Type_member_of t);
   match (t, definition env t) with
   | Ty.Veiled p, _ ->
       Veiled.type_member env span m p;
       invalid span
   | Ty.Error, _ -> invalid span
   | _, Some (tid, Enum members) when List.mem m members ->
-      Uses.add env.per_check.uses member.N.Name.span (Uses.Member (tid, m));
+      Uses.add (Env.uses env) member.N.Name.span (Uses.Member (tid, m));
       mk (T.Expr.Enum_member m) t span
   | _, Some (tid, Enum _) ->
       error env member.N.Name.span (Printf.sprintf "%s has no member %s" (quote tid.Ty.name) (quote m));
@@ -153,7 +153,7 @@ let init_field env ctx built tid declared seen (f : N.Field_arg.t) =
       None
   | Some (i, t) ->
       private_field env ctx f.N.Field_arg.name.N.Name.span tid name;
-      Uses.add env.per_check.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name));
+      Uses.add (Env.uses env) f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name));
       if not (Ty.assignable ~dst:t ~src:value.T.Expr.ty) then
         error env value.T.Expr.span
           (Printf.sprintf

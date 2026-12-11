@@ -1,4 +1,4 @@
-(* Stage 3 from end to end: the five passes of docs/design/semantics.md §3, run over
+(* Stage 3 from end to end: the five passes of docs/design/semantics.md §3 and the analyses after them, run over
    packages [Assembly] has already put together. *)
 
 type result = {
@@ -10,39 +10,49 @@ type result = {
   index : Index.t Lazy.t;
 }
 
-(* Every pass, over this check's own tables. Each pass fills its group's
-   tables and hands on a view of them, and the next pass runs on that view,
-   so a pass runs only after the passes before it. *)
+(* Every pass, over this check's own tables. [check] installs
+   each group's empty tables in the environment ([Env.with_names] and the
+   others), runs the pass that fills them, and hands the next pass that
+   environment, so a pass runs only after the passes before it. Each pass is
+   handed the environment coerced to its own [reads] list
+   (docs/design/semantics.md §3), so it can read nothing else. *)
 (* [interfaces] gives the declarations and definitions of each package's C
    code, by package identity (docs/design/ffi.md F6); a package missing from
    [interfaces] has no C. With [record], the check records each name it
    resolves, and what it finds at [placeholder], in a recorder of its own. *)
 let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly.package list) =
-  let env = Env.start ~uses:(Uses.create ?placeholder record) () in
-  List.iter (fun (id, i) -> Hashtbl.replace env.Env.interfaces id i) interfaces;
-  let env = { env with names = Collect.run env (Env.names ()) packages } in
-  let env = { env with types = Type_decls.run env (Env.types ()) } in
-  let env = { env with verbs = Verb_signatures.run env (Env.verbs ()) } in
-  let program = Program.run env (Env.instances ()) in
+  let start = Env.start ~interfaces ~uses:(Uses.create ?placeholder record) () in
+  let names = Env.empty_names () in
+  let named = Env.with_names start names in
+  Collect.run (named :> Collect.reads Env.t) names packages;
+  let types = Env.empty_types () in
+  let defining = Env.with_types named (Env.Type_table.defining types) in
+  Type_decls.run (defining :> Type_decls.reads Env.t) types;
+  let typed = Env.with_types named (Env.Type_table.view types) in
+  let verbs = Env.empty_verbs () in
+  let signed = Env.with_verbs typed verbs in
+  Verb_signatures.run (signed :> Verb_signatures.reads Env.t) verbs;
+  let env = Env.with_instances signed (Env.empty_instances ()) in
+  let program = Program.run (env :> Context.reads Env.t) in
   (* The analyses over the finished tree (D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
-  Read_only.run env ~multi program;
+  Read_only.run (env :> Read_only.reads Env.t) ~multi program;
   (* The place states, from the program's one binding table, which the
      reference and move analyses share. *)
   let states = States.of_program program in
-  References.run env states program;
-  Moves.run env states program;
-  Scopes.run env program;
-  let exiting = Exits.run env program in
-  Expansions.run env program;
-  Literal_ranges.run env program;
-  Spawns.run env ~multi program;
-  Pool_elements.run env program;
-  Borrows.run env program;
+  References.run (env :> References.reads Env.t) states program;
+  Moves.run (env :> Moves.reads Env.t) states program;
+  Scopes.run (env :> Scopes.reads Env.t) program;
+  let exiting = Exits.run (env :> Exits.reads Env.t) program in
+  Expansions.run (env :> Expansions.reads Env.t) program;
+  Literal_ranges.run (env :> Literal_ranges.reads Env.t) program;
+  Spawns.run (env :> Spawns.reads Env.t) ~multi program;
+  Pool_elements.run (env :> Pool_elements.reads Env.t) program;
+  Borrows.run (env :> Borrows.reads Env.t) program;
   (* The statements each call marked `comptime` runs before it, which
      lowering copies into the function the call is lifted into. *)
-  let comptime = Comptime_locals.run env ~multi ~exiting program in
+  let comptime = Comptime_locals.run (env :> Comptime_locals.reads Env.t) ~multi ~exiting program in
   let program = { program with Nodes.Program.comptime } in
   let diagnostics =
     List.sort_uniq
@@ -50,9 +60,9 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
         match compare (Diagnostic.position a) (Diagnostic.position b) with
         | 0 -> compare a.Diagnostic.message b.Diagnostic.message
         | c -> c)
-      !(env.Env.per_check.diagnostics)
+      !(Env.diagnostics env)
   in
-  { program; diagnostics; index = lazy (Index.build env env.Env.per_check.uses) }
+  { program; diagnostics; index = lazy (Index.build (env :> Index.reads Env.t) (Env.uses env)) }
 
 (* The text a build read from [path], which a span is read back out of. *)
 let source packages path = Source.Files.find (Assembly.sources packages) path

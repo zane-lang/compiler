@@ -45,27 +45,27 @@ let subscript_key id subst (s : S.t) =
 
 let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
   let key = subscript_key d.id subst s in
-  match Hashtbl.find_opt env.instances.subscript_results key with
+  match Hashtbl.find_opt (Env.instances env).subscript_results key with
   | Some (Some t) -> t
   | Some None ->
       error env at "this subscript's type depends on itself";
       Ty.Error
   | None -> (
-      Hashtbl.replace env.instances.subscript_results key None;
+      Hashtbl.replace (Env.instances env).subscript_results key None;
       let body () = subscript_body ~walk env d s subst in
       let checked = if subst <> [] then in_instance env ?args s subst at body else body () in
       match checked with
       | Some (locals, v) ->
-          Hashtbl.replace env.instances.subscript_results key (Some v.T.Expr.ty);
+          Hashtbl.replace (Env.instances env).subscript_results key (Some v.T.Expr.ty);
           (* An instance at a veiled argument is the declaration check's, and
              no program holds it. Nor does an instance the declaration check
              of a generic body reaches, which runs without requests: its
              number parameters are still parameters, as `n` is in
              `arr[Int(1)]` with `arr Array<Int, n>`. *)
-          if env.instances.requests <> None
+          if (Env.instances env).requests <> None
              && not (List.exists (fun (_, a) -> Ty.arg_contains_error a) subst)
           then
-            Hashtbl.replace env.instances.subscript_instances key (s, subst, locals, v);
+            Hashtbl.replace (Env.instances env).subscript_instances key (s, subst, locals, v);
           v.T.Expr.ty
       | None -> Ty.Error)
 
@@ -74,7 +74,7 @@ let subscript env ctx span target args =
   let args = List.map (expr env ctx) args in
   let homes = List.filter_map Verb_signatures.home [ target.T.Expr.ty ] @ [ S.Package ctx.package ] in
   let cands =
-    List.filter (fun (s : S.t) -> List.mem s.home homes && accessible_sig ctx s) (Verbs.subscripts env.verbs)
+    List.filter (fun (s : S.t) -> List.mem s.home homes && accessible_sig ctx s) (Verbs.subscripts (Env.verbs env))
   in
   let actuals =
     value_actual target :: List.map value_actual args
@@ -92,7 +92,7 @@ let subscript env ctx span target args =
           let ty =
             match o.sig_.owner with
             | S.Intrinsic _ -> Ty.subst o.subst o.sig_.ret
-            | S.Declared id -> subscript_result ~walk:ctx.walk env ~args:o.converted (Names.decl env.names id) o.sig_ o.subst span
+            | S.Declared id -> subscript_result ~walk:ctx.walk env ~args:o.converted (Names.decl (Env.names env) id) o.sig_ o.subst span
           in
           let args = List.filter_map (function Some (T.Arg.Value e) -> Some e | _ -> None) (List.tl o.converted) in
           mk (T.Expr.Subscript { target; impl = verb_ref o.sig_ o.subst; args }) ty span

@@ -51,9 +51,14 @@ let expr env (e : T.Expr.t) =
   | T.Expr.Construct { ctor; args = [ T.Arg.Value v ]; _ } | T.Expr.Coerce { ctor; value = v } -> check ctor v
   | _ -> ()
 
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note ]
+
 (* Every body, defaults included: a call that leaves an entry out uses the
    entry's default. *)
-let run env (p : T.Program.t) =
+let run (env : reads Env.t) (p : T.Program.t) =
   List.iter
     (fun (b : Bodies.t) ->
       Bodies.within env b (fun () ->
