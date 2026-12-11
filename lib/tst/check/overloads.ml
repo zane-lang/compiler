@@ -9,25 +9,42 @@ module S = Signature
 open Context
 open Instances
 
+(* An argument while its call resolves: a typed value, or a block argument
+   whose typing waits for the callee ([defer_block]), named by its id in
+   [Env.per_check.pending_blocks]. Only [finish_blocks] turns one into a
+   [T.Arg.t], so a call's arguments reach the tree with every block typed. *)
+module Pending = struct
+  type t = Value of T.Expr.t | Deferred_block of int
+end
+
 (* An argument as the call site wrote it, already typed. Whether it is a
    subject is a property of the parameter it lands at (Call.is_subject), not
    of the argument. *)
-type actual = { arg : T.Arg.t; aty : Ty.t; aspan : Span.t }
+type actual = { arg : Pending.t; aty : Ty.t; aspan : Span.t }
+
+(* The actual of a typed value. *)
+let value_actual (e : T.Expr.t) = { arg = Pending.Value e; aty = e.T.Expr.ty; aspan = e.T.Expr.span }
 
 type phase = Direct | Generic | Implicit
 
-type outcome = {
+(* A candidate that takes the call's arguments: ['arg] is [Pending.t] while
+   overloads are tried, and [T.Arg.t] once the call has resolved
+   ([outcome]). *)
+type 'arg resolved = {
   sig_ : S.t;
   subst : Ty.subst;
   (* Aligned with the signature's parameters; [None] where a field
      constructor's entry was omitted and its default applies. *)
-  converted : T.Arg.t option list;
+  converted : 'arg option list;
   (* Problems at one argument of a candidate that otherwise resolves: an
      ambiguous implicit constructor (types.md §4.2, step 4). *)
   site_errors : (Span.t * string) list;
 }
 
-let arg_expr = function T.Arg.Value e -> Some e | T.Arg.Block _ -> None
+type candidate = Pending.t resolved
+type outcome = T.Arg.t resolved
+
+let arg_expr = function Pending.Value e -> Some e | Pending.Deferred_block _ -> None
 
 (* The implicit constructors that take a [src] to a [dst]: those declared in
    the home package of either type, which is the only place an implicit
@@ -72,14 +89,14 @@ let bind_explicit (p : Ty.param) (a : actual) subst =
     | Some bound -> if Ty.arg_agrees bound arg then Some subst else None
   in
   match (p.kind, a.arg) with
-  | Ty.Type_kind, T.Arg.Value { T.Expr.node = T.Expr.Type_arg t; _ } -> bind (Ty.Type t)
-  | Ty.Number_kind, T.Arg.Value { T.Expr.node = T.Expr.Integer_lit text; _ } -> (
+  | Ty.Type_kind, Pending.Value { T.Expr.node = T.Expr.Type_arg t; _ } -> bind (Ty.Type t)
+  | Ty.Number_kind, Pending.Value { T.Expr.node = T.Expr.Integer_lit text; _ } -> (
       match Type_decls.integer_value text with
       | Some n -> bind (Ty.Number (Ty.Known n))
       | None -> None)
-  | Ty.Number_kind, T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Number_param { value; _ }); _ } ->
+  | Ty.Number_kind, Pending.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Number_param { value; _ }); _ } ->
       bind (Ty.Number value)
-  | _, T.Arg.Value { T.Expr.ty; _ } when Ty.unknown ty -> Some subst
+  | _, Pending.Value { T.Expr.ty; _ } when Ty.unknown ty -> Some subst
   | _ -> None
 
 (* Every element, when no element is missing. *)
@@ -91,14 +108,14 @@ let all_some xs =
 (* An array literal matched as `&T` elements (Ty.held_as) carries that
    element type from here on, so every analysis reads each element as stored
    into an `&T`. *)
-let held_literal dst (arg : T.Arg.t) =
+let held_literal dst (arg : Pending.t) =
   match (Ty.strip_mode dst, arg) with
   | ( Ty.Concept (Ty.Array_lit ((Ty.Reference _ as element), _)),
-      T.Arg.Value
+      Pending.Value
         ({ T.Expr.node = T.Expr.Array_lit _; ty = Ty.Concept (Ty.Array_lit (t, n) | Ty.Mixed_lit (t, n)); _ } as e)
     )
     when not (Ty.is_ref t) ->
-      T.Arg.Value { e with T.Expr.ty = Ty.Concept (Ty.Array_lit (element, n)) }
+      Pending.Value { e with T.Expr.ty = Ty.Concept (Ty.Array_lit (element, n)) }
   | _ -> arg
 
 (* The literal elements of an `ArrayRef` or a `ListRef` are stored, so
@@ -235,7 +252,7 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
 let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
   match (a.aty, dst) with
   | Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _), Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _) ->
-      Option.map (fun e -> Some (T.Arg.Value e)) (convert_expr env site_errors a ~what:"element" ~src:a.aty ~dst e)
+      Option.map (fun e -> Some (Pending.Value e)) (convert_expr env site_errors a ~what:"element" ~src:a.aty ~dst e)
   | _ -> None
 
 (* [t], a parameter's type or its pattern, as an argument is held
@@ -298,7 +315,7 @@ let exact ~open_ ~kept subst ((p : S.param), slot) =
 let distinct_oldest_first errors =
   List.fold_left (fun seen e -> if List.mem e seen then seen else e :: seen) [] errors
 
-let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome option =
+let try_candidate env ~phase (s : S.t) (slots : actual option list) : candidate option =
   if List.length slots <> List.length s.params then None
   else if phase = Direct && s.generics <> [] then None
   else if phase = Generic && s.generics = [] then None
@@ -315,7 +332,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
       match arg_expr a.arg with
       | Some e when (not subject) && Ty.free_params dst = [] -> (
           match implicit_constructors env ~src:a.aty ~dst with
-          | [ found ] -> Some (Some (T.Arg.Value (coerce_value e found)))
+          | [ found ] -> Some (Some (Pending.Value (coerce_value e found)))
           | [] -> convert_elements env site_errors a e dst
           | several ->
               site_errors :=
@@ -381,27 +398,26 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : outcome op
 
 type resolution = Resolved of outcome | No_match | Ambiguous of S.t list
 
-(* A placeholder for a block argument that [finish] types later, once its
-   call has resolved ([Env.deferred_block]). *)
-let defer_block env span finish =
+(* A block argument that [finish] types later, once its call has resolved
+   ([Env.deferred_block]), as the argument that stands for it until then. *)
+let defer_block env finish =
   let n = env.counters.next_block in
   incr n;
-  let placeholder = { T.Block.binder = None; stats = []; span } in
-  env.per_check.pending_blocks := { Env.deferred_id = !n; placeholder; finish; typed = None } :: !(env.per_check.pending_blocks);
-  placeholder
+  env.per_check.pending_blocks := { Env.deferred_id = !n; finish; typed = None } :: !(env.per_check.pending_blocks);
+  Pending.Deferred_block !n
 
-let typed_block env (b : T.Block.t) binder =
-  match List.find_opt (fun (p : Env.deferred_block) -> p.placeholder == b) !(env.per_check.pending_blocks) with
-  | None -> b
+let typed_block env id binder =
+  match List.find_opt (fun (p : Env.deferred_block) -> p.deferred_id = id) !(env.per_check.pending_blocks) with
+  | None -> Diagnostic.bug "a deferred block argument is typed outside the call that holds it"
   | Some { typed = Some t; _ } -> t
   | Some p ->
       let t = p.finish binder in
       p.typed <- Some t;
       t
 
-(* The block arguments of a resolved call, typed with the selected callee's
+(* A resolved call, its block arguments typed with the selected callee's
    type arguments. *)
-let finish_blocks env (o : outcome) =
+let finish_blocks env (o : candidate) : outcome =
   let binder (p : S.param) =
     match Ty.strip_mode (Ty.subst o.subst p.ty) with Ty.Concept (Ty.Block t) -> t | _ -> Ty.Error
   in
@@ -410,25 +426,39 @@ let finish_blocks env (o : outcome) =
   let converted =
     List.map2
       (fun (p : S.param) a ->
-        match a with Some (T.Arg.Block b) -> Some (T.Arg.Block (typed_block env b (binder p))) | a -> a)
+        Option.map
+          (function
+            | Pending.Value e -> T.Arg.Value e
+            | Pending.Deferred_block id -> T.Arg.Block (typed_block env id (binder p)))
+          a)
       o.sig_.params o.converted
   in
   { o with converted }
 
-(* The position to [flush_blocks] back to once a call has been checked. *)
-let mark_blocks env = !(env.counters.next_block) + 1
-
-(* The block arguments deferred since [mark]. One a call never resolved for
-   is typed with its binder at the error type, so the mistakes written in it
-   are still reported, once each (D4). *)
-let flush_blocks env mark =
-  let mine, rest =
-    List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(env.per_check.pending_blocks)
+(* Runs [f], which checks one call, and then settles the block arguments
+   deferred while it ran. A block argument no resolution typed is typed with
+   its binder at the error type, so the mistakes written in it are still
+   reported, once each (D4). Should [f] raise, its blocks are dropped
+   untyped. *)
+let with_call_blocks env f =
+  let mark = !(env.counters.next_block) + 1 in
+  let settle ~report =
+    let mine, rest =
+      List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(env.per_check.pending_blocks)
+    in
+    env.per_check.pending_blocks := rest;
+    if report then
+      List.iter
+        (fun (p : Env.deferred_block) -> if Option.is_none p.typed then ignore (p.finish Ty.Error))
+        (List.rev mine)
   in
-  env.per_check.pending_blocks := rest;
-  List.iter
-    (fun (p : Env.deferred_block) -> if Option.is_none p.typed then ignore (p.finish Ty.Error))
-    (List.rev mine)
+  match f () with
+  | checked ->
+      settle ~report:true;
+      checked
+  | exception e ->
+      settle ~report:false;
+      raise e
 
 (* An operator call stops before the implicit phase: its operands are passed
    as written (operators.md §2.7). *)

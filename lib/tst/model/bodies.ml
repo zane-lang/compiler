@@ -7,8 +7,8 @@
 
    A body is one of:
    - a verb's checked body, and each instance of a generic verb (D12);
-   - a subscript's place, the one it names (functions.md §2.9), for a
-     declared subscript and for each instance of a generic one;
+   - the place a subscript names (functions.md §2.9), for a declared
+     subscript and for each instance of a generic subscript;
    - a constant's value, a lambda-variable's lambda included;
    - an enum map's entries, one value per case;
    - a field constructor's default (types.md §3.3), one value per entry

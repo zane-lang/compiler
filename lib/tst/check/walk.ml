@@ -2,7 +2,7 @@
    of the walk that types a subexpression or a nested block calls them here,
    so that module does not depend on [Expressions] or [Statements], which
    depend on it in turn. The functions travel in the context
-   ([Context.walk]), which [Check] fills, so a body's walk is always the one
+   ([Context.walk]), which [Check] fills, so a body's walk is always the walk
    its first context was built with. *)
 
 open Context

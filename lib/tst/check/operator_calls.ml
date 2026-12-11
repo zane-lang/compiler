@@ -18,12 +18,10 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
   let right = expr env ctx right in
   let token = Intrinsics.operator_token op.N.Operator.node in
   let passed = if swapped then [ right; left ] else [ left; right ] in
-  let actuals =
-    List.map (fun (e : T.Expr.t) -> { arg = T.Arg.Value e; aty = e.T.Expr.ty; aspan = e.T.Expr.span }) passed
-  in
+  let actuals = List.map value_actual passed in
   (* The operator's node, with its operands back in the order written. *)
   let op_node impl args handler =
-    match List.filter_map arg_expr args with
+    match List.filter_map (function T.Arg.Value e -> Some e | T.Arg.Block _ -> None) args with
     | [ a; b ] ->
         let left, right = if swapped then (b, a) else (a, b) in
         T.Expr.Op { op = op.N.Operator.node; impl; left; right; swapped; handler }
@@ -49,7 +47,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
     op_node
 
 let flip_call env ~flow ctx span value handle =
-  let actual = { arg = T.Arg.Value value; aty = value.T.Expr.ty; aspan = value.T.Expr.span } in
+  let actual = value_actual value in
   let homes = Option.to_list (Verb_signatures.home value.T.Expr.ty) in
   let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips env.verbs) in
   let missing () =
@@ -60,7 +58,7 @@ let flip_call env ~flow ctx span value handle =
   in
   Call_sites.(call env ~flow ctx ~missing (site Flip ~callee:"`~`" ~span ~handle [ actual ]) [ cands ])
     (fun impl args handler ->
-      match List.filter_map arg_expr args with
+      match List.filter_map (function T.Arg.Value e -> Some e | T.Arg.Block _ -> None) args with
       | [ v ] -> T.Expr.Flip { impl; value = v; handler }
       | _ -> T.Expr.Invalid)
 

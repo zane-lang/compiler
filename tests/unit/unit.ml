@@ -107,7 +107,7 @@ let signatures () =
 
 let actual ty =
   {
-    Overloads.arg = T.Arg.Value { T.Expr.node = T.Expr.Invalid; ty; span };
+    Overloads.arg = Overloads.Pending.Value { T.Expr.node = T.Expr.Invalid; ty; span };
     aty = ty;
     aspan = span;
   }
@@ -1523,6 +1523,7 @@ let () =
   Capture_plans.run ();
   overloads ();
   Quiet_checks.run ();
+  Quiet_checks.call_blocks ();
   entries ();
   markings ();
   string_constructors ();

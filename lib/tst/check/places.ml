@@ -59,5 +59,5 @@ let check_writable env ctx (e : T.Expr.t) ~bang =
    binding, so writing one is always legal. *)
 let write_subject env ctx (subject : actual) =
   match subject.arg with
-  | T.Arg.Value e -> check_writable env ctx e ~bang:true
-  | T.Arg.Block _ -> ()
+  | Pending.Value e -> check_writable env ctx e ~bang:true
+  | Pending.Deferred_block _ -> ()

@@ -297,12 +297,12 @@ type instances = {
 
 (* A block argument whose call has not resolved yet. A block fixes no type
    parameter and drives no overload (generics.md §5.5), so the checker types
-   it only once its call has resolved: until then the call carries
-   [placeholder], and [finish] types the block with its binder at a given
-   type, once; [typed] keeps the result, in case a resolution is repeated. *)
+   it only once its call has resolved: until then the call's argument names
+   it by [deferred_id] ([Overloads.Pending.Deferred_block]), and [finish]
+   types the block with its binder at a given type, once; [typed] keeps the
+   result, in case a resolution is repeated. *)
 type deferred_block = {
   deferred_id : int;
-  placeholder : Nodes.Block.t;
   finish : Ty.t -> Nodes.Block.t;
   mutable typed : Nodes.Block.t option;
 }
@@ -569,7 +569,7 @@ let create () =
      [Fun.protect].
    - [counters]: a declaration, parameter, local or deferred block numbered
      inside [f] stays distinct from every one numbered outside it, so an id
-     [f] makes can never stand for another; [Overloads.flush_blocks], for
+     [f] makes can never stand for another; [Overloads.with_call_blocks], for
      one, tells the blocks of the calls around [f] apart by their ids.
    - [interfaces], [foreign_locals], [constant_values] and the groups are
      facts about the program, the same whichever check computes them: a

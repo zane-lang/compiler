@@ -48,7 +48,7 @@ let all_dirty c = List.for_all (fun (_, n) -> n > 0) (produced c)
 let dirty env =
   Env.at_origin env span (fun () -> Env.with_note env "in an instance" (fun () -> Env.error env span "an error"));
   Env.veiled_error env span "a veiled use";
-  ignore (Overloads.defer_block env span (fun _ -> { T.Block.binder = None; stats = []; span }));
+  ignore (Overloads.defer_block env (fun _ -> { T.Block.binder = None; stats = []; span }));
   Tst.Uses.add env.Env.per_check.uses written (Tst.Uses.Package "app");
   Tst.Uses.probe env.Env.per_check.uses written (Tst.Uses.Type_member_of int)
 
@@ -132,3 +132,38 @@ let run () =
   let report = ref false in
   Tst__Fixpoint.without_reports report ignore;
   check "without_reports leaves a silenced walk silenced" (not !report)
+;;
+
+(* A call's block arguments (audit F11): one the call resolved is typed
+   once, with its binder; one it never resolved is typed with its binder at
+   the error type when the call is done; and a call that raises drops its
+   blocks untyped. Each leaves the queue as it was. *)
+let call_blocks () =
+  let env = Env.create () in
+  let typed_at = ref [] in
+  let finish binder =
+    typed_at := binder :: !typed_at;
+    { T.Block.binder = None; stats = []; span }
+  in
+  let resolved =
+    Overloads.with_call_blocks env (fun () ->
+        match Overloads.defer_block env finish with
+        | Overloads.Pending.Deferred_block id ->
+            ignore (Overloads.typed_block env id int);
+            ignore (Overloads.typed_block env id int);
+            true
+        | Overloads.Pending.Value _ -> false)
+  in
+  check "a deferred block argument is named by its id" resolved;
+  check "a resolved block argument is typed once, with its binder" (!typed_at = [ int ]);
+  check "a resolved call leaves no block argument queued" (!(env.Env.per_check.pending_blocks) = []);
+  typed_at := [];
+  Overloads.with_call_blocks env (fun () -> ignore (Overloads.defer_block env finish));
+  check "an unresolved block argument is typed at the error type" (!typed_at = [ Tst.Ty.Error ]);
+  check "an unresolved call leaves no block argument queued" (!(env.Env.per_check.pending_blocks) = []);
+  typed_at := [];
+  (match Overloads.with_call_blocks env (fun () -> ignore (Overloads.defer_block env finish); failwith "stop") with
+  | () -> check "the raising call raised" false
+  | exception Failure _ -> ());
+  check "a call that raises types none of its block arguments" (!typed_at = []);
+  check "a call that raises leaves no block argument queued" (!(env.Env.per_check.pending_blocks) = [])
