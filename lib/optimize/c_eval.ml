@@ -199,10 +199,8 @@ let saturating op signed bits x y =
   | v -> v
 
 (* [x] rounded to an integer, halves to even, as the default rounding mode
-   rounds. *)
-let round_even x =
-  let r = Float.round x in
-  if Float.abs (x -. Float.trunc x) = 0.5 then 2. *. Float.round (x /. 2.) else r
+   rounds: the Zane evaluator's own rounding (Cgt.Machine). *)
+let round_even = Cgt.Machine.round_even
 
 let float_unary name (f : fl) =
   let x = C_ops.to_float f in

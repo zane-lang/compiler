@@ -98,9 +98,11 @@ let rows () =
    [type fn] once, each function's C name is its own, and the test checks
    the effects against each other and against the checker. A function that writes
    capability-backed state folds as [Output] or [Input], and every
-   [Output] function writes. An intrinsic method on a capability is `mut`
-   exactly when a runtime function it lowers to writes
-   (Lower_intrinsics.runtime_fns). *)
+   [Output] function writes; a function that reads capability-backed state
+   is [Input], and writes nothing. An intrinsic method on a capability is
+   `mut` exactly when a runtime function it lowers to writes
+   (Lower_intrinsics.runtime_fns), and reads that state exactly when it is
+   not `mut`. *)
 let runtime () =
   let module R = Cgt.Runtime in
   let source = In_channel.with_open_text "../../lib/cgt/runtime.ml" In_channel.input_all in
@@ -137,7 +139,9 @@ let runtime () =
       let f = R.facts fn in
       if f.R.writes <> None then
         check (R.name fn ^ " writes, so a fold stops at it or replays it") (f.R.fold <> R.Computed);
-      if f.R.fold = R.Output then check (R.name fn ^ " folds as output, so it writes") (f.R.writes <> None))
+      if f.R.fold = R.Output then check (R.name fn ^ " folds as output, so it writes") (f.R.writes <> None);
+      if f.R.reads <> None then
+        check (R.name fn ^ " reads, so it is an input and writes nothing") (f.R.fold = R.Input && f.R.writes = None))
     R.all;
   List.iter
     (fun (s : S.t) ->
@@ -146,7 +150,10 @@ let runtime () =
         when match Ty.prim (Ty.strip_mode subject.S.ty) with
              | Some (p, _) -> (TIntrinsics.type_info p).TIntrinsics.capability
              | None -> false ->
-          let writes = List.exists (fun fn -> (R.facts fn).R.writes <> None) (Cgt__Lower_intrinsics.runtime_fns rt) in
-          check (spelling ^ " is mut exactly when it writes") (s.S.is_mut = writes)
+          let fns = Cgt__Lower_intrinsics.runtime_fns rt in
+          let writes = List.exists (fun fn -> (R.facts fn).R.writes <> None) fns in
+          let reads = List.exists (fun fn -> (R.facts fn).R.reads <> None) fns in
+          check (spelling ^ " is mut exactly when it writes") (s.S.is_mut = writes);
+          check (spelling ^ " reads exactly when it is not mut") (reads = not s.S.is_mut)
       | _ -> ())
     TIntrinsics.every_verb

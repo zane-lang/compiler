@@ -13,9 +13,17 @@
 
 open Cgt.Nodes
 open Value
+module Machine = Cgt.Machine
 
-(* A run's effects that the running program must still perform, in order (O4). *)
-type output = Print of string | Set_threads of int64 | Set_threads_auto
+(* A run's effects that the running program must still perform, in order
+   (O4): each call of a runtime function whose fold is [Output] on its row
+   of [Cgt.Runtime.facts], with its arguments and their types, and the
+   call's type, so that the call can be made again where the folded code
+   was. *)
+type output = { fn : Cgt.Runtime.fn; args : (const * Ty.t) list; ty : Ty.t }
+
+(* The bytes of text an output's arguments hold. *)
+let output_text o = List.fold_left (fun n (c, _) -> match c with Text s -> n + String.length s | _ -> n) 0 o.args
 
 (* A run of a call marked `comptime` (docs/design/comptime.md): it is not
    optional, so no budget, depth or output cap ends it, and it may read
@@ -255,6 +263,15 @@ type run = {
   mutable held : (Locals.t * int * cell * Layout.t) list;
   (* Set when the run evaluates a call marked `comptime`. *)
   explicit : explicit option;
+  (* Whether the step budget, the call depth and the output cap can stop
+     the run: true for every fold, false for a `comptime` run and for a
+     test that compares a whole program's run with the program's output
+     (tests/differential/agreement.ml). *)
+  bounded : bool;
+  (* Called on each expression and each statement the run evaluates:
+     tests/differential/agreement.ml counts a node as tested only when its
+     run reached it. Builds never set it. *)
+  visit : ((Expr.t -> unit) * (Stat.t -> unit)) option;
 }
 
 type frame = { locals : Locals.t; outer : (int -> (const * Ty.t) option) option }
@@ -262,9 +279,11 @@ type frame = { locals : Locals.t; outer : (int -> (const * Ty.t) option) option 
 exception Left of int
 exception Returned of v
 
-let start ?making ?explicit prog =
+let start ?making ?explicit ?(bounded = Option.is_none explicit) ?visit prog =
   {
     explicit;
+    bounded;
+    visit;
     prog;
     steps = budget;
     depth = 0;
@@ -305,10 +324,10 @@ let holds run layout =
       Hashtbl.replace run.prog.holding layout b;
       b
 
-(* A `comptime` run takes no steps from either budget: it runs to
-   completion, however long that takes. *)
+(* An unbounded run, such as a `comptime` run, takes no steps from either
+   budget: it runs to completion, however long that takes. *)
 let spend run n =
-  if Option.is_none run.explicit then begin
+  if run.bounded then begin
     run.steps <- run.steps - n;
     run.prog.left <- run.prog.left - n;
     if run.steps <= 0 || run.prog.left <= 0 then stop "the step budget ran out"
@@ -321,26 +340,28 @@ let tick run = spend run 1
    build a value of any size. *)
 let bytes run n = if n >= 64 then spend run (n / 64)
 
+(* What an output writes, as Comptime_writes describes it. *)
+let output_writes o =
+  match (Cgt.Runtime.facts o.fn).Cgt.Runtime.writes with
+  | Some w -> Comptime_writes.describe (Comptime_writes.Writes w)
+  | None -> "makes an output"
+
 (* Outputs made or replayed, charged by their size. Each output weighs its
    text's length and one more, so that many outputs with no text are not
    free, and a run whose outputs weigh more than a folded result may
    materialize to stops (O6). A call's outputs are part of its run's, so a
    call whose outputs pass the cap stops before it can be remembered. *)
-let charge_outputs run ~count ~text =
-  if count > 0 && Option.is_some run.explicit then
-    raise (Writes "a call it makes prints or sets the runtime's threads");
+let charge_outputs run ?(first : output option) ~count ~text () =
+  (match (first, run.explicit) with
+  | Some o, Some _ when count > 0 -> raise (Writes ("a call it makes " ^ output_writes o))
+  | _ -> ());
   bytes run (text + count);
   run.output_count <- run.output_count + count;
   run.output_bytes <- run.output_bytes + text;
-  if run.output_bytes + run.output_count > max_size then stop "output too large to fold"
+  if run.bounded && run.output_bytes + run.output_count > max_size then stop "output too large to fold"
 
 let output run o =
-  (match (run.explicit, o) with
-  | None, _ -> ()
-  | Some _, Print _ -> raise (Writes "it prints to the console")
-  | Some _, (Set_threads _ | Set_threads_auto) -> raise (Writes "it sets the runtime's threads"));
-  let text = match o with Print s -> String.length s | Set_threads _ | Set_threads_auto -> 0 in
-  charge_outputs run ~count:1 ~text;
+  charge_outputs run ~first:o ~count:1 ~text:(output_text o) ();
   run.outputs <- o :: run.outputs
 let sized run (t : Ty.t) =
   let n = size_steps t in
@@ -557,17 +578,11 @@ let offset (p : ptr) within path =
   { p with path = p.path @ List.rev steps }
 
 (* ---------------------------------------------------------------------- *)
-(* Arithmetic, as emit.ml's [binary] and [divide]                         *)
+(* Arithmetic, through the machine model (Cgt.Machine)                     *)
 (* ---------------------------------------------------------------------- *)
 
-(* A NaN's sign and payload are the host's, and no program can tell one NaN
-   from another, so every NaN folds to one canonical NaN: the same source folds
-   the same way on any machine (O6). *)
-let canonical f = if Float.is_nan f then Int64.float_of_bits 0x7FF8_0000_0000_0000L else f
-
-(* A float as its type holds it: an [F32]'s result is rounded to a single,
-   which is the only rounding the machine's own single operation makes. *)
-let float (t : Ty.t) f = canonical (match t with Ty.F32 -> Scalar.single f | _ -> f)
+(* A float as its type holds it (Cgt.Machine.round). *)
+let float = Machine.round
 
 (* Canonical scientific notation, as runtime/block.c's [zane_decimal_text]. *)
 let decimal_text text =
@@ -594,17 +609,19 @@ let float_text (t : Ty.t) f =
   else if f = Float.infinity then "inf"
   else if f = Float.neg_infinity then "-inf"
   else
-    let same a b =
+    (* The runtime reads an F32 candidate with `strtof`, which rounds the
+       decimal straight to a single (Tst.Decimal). *)
+    let same text =
       match t with
-      | Ty.F32 -> Int32.bits_of_float (Scalar.single a) = Int32.bits_of_float (Scalar.single b)
-      | _ -> Int64.bits_of_float a = Int64.bits_of_float b
+      | Ty.F32 -> Int32.bits_of_float f = Int32.bits_of_float (Tst.Decimal.to_single text)
+      | _ -> Int64.bits_of_float f = Int64.bits_of_float (float_of_string text)
     in
     let limit = if t = Ty.F32 then 9 else 17 in
     let best = ref None in
     (* A candidate that round-trips replaces a longer best. *)
     let consider text =
       let text = decimal_text text in
-      if same f (float_of_string text) then
+      if same text then
         match !best with
         | Some held when String.length held <= String.length text -> ()
         | _ -> best := Some text
@@ -644,143 +661,43 @@ let parse_f64 text =
     if Float.is_finite f then Some f else None
   else None
 
+(* A value as the machine's scalar, and back. *)
+let scalar = function
+  | VInt i -> Machine.Int i
+  | VFloat f -> Machine.Float f
+  | VBool b -> Machine.Bool b
+  | _ -> raise Machine.No_meaning
+
+let of_scalar = function Machine.Int i -> VInt i | Machine.Float f -> VFloat f | Machine.Bool b -> VBool b
+
+(* What a scalar node computes: the operation [Cgt.Machine] names for it,
+   on its operands, as emit.ml emits that operation. [why] is the stop's
+   reason when the node has no operation or its operands do not have the
+   types the operation takes. *)
+let machine why (instr : Machine.instr option) args =
+  match instr with
+  | None -> stop why
+  | Some i -> ( try of_scalar (Machine.apply i (List.map scalar args)) with Machine.No_meaning -> stop why)
+
 let binary (op : Expr.binop) (t : Ty.t) l r =
-  match (t, op, l, r) with
-  | (Ty.I64 | Ty.I32), Expr.Add, VInt a, VInt b -> VInt (int t (Int64.add a b))
-  | (Ty.I64 | Ty.I32), Expr.Mul, VInt a, VInt b -> VInt (int t (Int64.mul a b))
-  (* A division by zero gives zero, and the one quotient an integer cannot
-     hold wraps, as [+] and [*] do. *)
-  | (Ty.I64 | Ty.I32), Expr.Div, VInt _, VInt 0L -> VInt 0L
-  | (Ty.I64 | Ty.I32), Expr.Div, VInt a, VInt -1L -> VInt (int t (Int64.neg a))
-  | (Ty.I64 | Ty.I32), Expr.Div, VInt a, VInt b -> VInt (int t (Int64.div a b))
-  | (Ty.I64 | Ty.I32 | Ty.I8), Expr.Eq, VInt a, VInt b -> VBool (Int64.equal a b)
-  | (Ty.I64 | Ty.I32 | Ty.I8), Expr.Less, VInt a, VInt b -> VBool (Int64.compare a b < 0)
-  | (Ty.F64 | Ty.F32), Expr.Add, VFloat a, VFloat b -> VFloat (float t (a +. b))
-  | (Ty.F64 | Ty.F32), Expr.Mul, VFloat a, VFloat b -> VFloat (float t (a *. b))
-  | (Ty.F64 | Ty.F32), Expr.Div, VFloat a, VFloat b -> VFloat (float t (a /. b))
-  (* Ordered comparisons: a NaN is neither equal to nor less than anything. *)
-  | (Ty.F64 | Ty.F32), Expr.Eq, VFloat a, VFloat b -> VBool (a = b)
-  | (Ty.F64 | Ty.F32), Expr.Less, VFloat a, VFloat b -> VBool (a < b)
-  | Ty.I1, Expr.Add, VBool a, VBool b -> VBool (a || b)
-  | Ty.I1, Expr.Mul, VBool a, VBool b -> VBool (a && b)
-  | Ty.I1, Expr.Eq, VBool a, VBool b -> VBool (a = b)
-  | _ -> stop "an operator on operands it has no meaning for"
+  machine "an operator on operands it has no meaning for" (Machine.binary op t) [ l; r ]
 
-let flip (t : Ty.t) v =
-  match (t, v) with
-  | (Ty.I64 | Ty.I32), VInt a -> VInt (int t (Int64.neg a))
-  | (Ty.F64 | Ty.F32), VFloat a -> VFloat (canonical (Float.neg a))
-  | Ty.I1, VBool a -> VBool (not a)
-  | _ -> stop "`~` on a value it does not flip"
+let flip (t : Ty.t) v = machine "`~` on a value it does not flip" (Machine.flip t) [ v ]
 
-(* A math function of `@math$` (math.md §2), as emit.ml's [math]. An
-   integer's bits are its low [width] ones, read unsigned where a shift or
-   a count needs them so. *)
+(* A math function of `@math$` (math.md §2). An approximate one is the
+   build machine's C library's, which only a `comptime` run computes
+   ([Machine.folds]). *)
 let math (fn : Cgt.Math.fn) (t : Ty.t) args =
-  let width = Scalar.bits t in
-  let unsigned a = if width = 32 then Int64.logand a 0xFFFF_FFFFL else a in
-  let count c = Int64.to_int (Int64.logand c (Int64.of_int (width - 1))) in
-  let rotate a n =
-    let u = unsigned a in
-    if n = 0 then a
-    else int t (Int64.logor (Int64.shift_left u n) (Int64.shift_right_logical u (width - n)))
-  in
-  let rec ones a n = if Int64.equal a 0L then n else ones (Int64.logand a (Int64.pred a)) (n + 1) in
-  let rec length a n = if Int64.equal a 0L then n else length (Int64.shift_right_logical a 1) (n + 1) in
-  (* IEEE 754's minimum and maximum: a NaN wins, and a negative zero is the
-     lesser zero. *)
-  let least a b =
-    if Float.is_nan a || Float.is_nan b then Float.nan
-    else if a = b then if Float.sign_bit a then a else b
-    else if a < b then a
-    else b
-  in
-  let greatest a b =
-    if Float.is_nan a || Float.is_nan b then Float.nan
-    else if a = b then if Float.sign_bit a then b else a
-    else if a > b then a
-    else b
-  in
-  (* To nearest, a tie to the even neighbour. Past 2^52 a double holds
-     only integers. *)
-  let round_even x =
-    if (not (Float.is_finite x)) || Float.abs x >= 0x1p52 then x
-    else
-      let r = Float.round x in
-      if Float.abs (x -. Float.trunc x) = 0.5 then 2. *. Float.round (x /. 2.) else r
-  in
-  match (fn, args) with
-  | Cgt.Math.Bit_and, [ VInt a; VInt b ] -> VInt (int t (Int64.logand a b))
-  | Cgt.Math.Bit_or, [ VInt a; VInt b ] -> VInt (int t (Int64.logor a b))
-  | Cgt.Math.Bit_xor, [ VInt a; VInt b ] -> VInt (int t (Int64.logxor a b))
-  | Cgt.Math.Bit_not, [ VInt a ] -> VInt (int t (Int64.lognot a))
-  | Cgt.Math.Shift_left, [ VInt a; VInt c ] -> VInt (int t (Int64.shift_left a (count c)))
-  | Cgt.Math.Shift_right, [ VInt a; VInt c ] -> VInt (int t (Int64.shift_right a (count c)))
-  | Cgt.Math.Shift_right_logical, [ VInt a; VInt c ] ->
-      VInt (int t (Int64.shift_right_logical (unsigned a) (count c)))
-  | Cgt.Math.Rotate_left, [ VInt a; VInt c ] -> VInt (rotate a (count c))
-  | Cgt.Math.Rotate_right, [ VInt a; VInt c ] -> VInt (rotate a ((width - count c) mod width))
-  | Cgt.Math.Pop_count, [ VInt a ] -> VInt (Int64.of_int (ones (unsigned a) 0))
-  | Cgt.Math.Leading_zeros, [ VInt a ] -> VInt (Int64.of_int (width - length (unsigned a) 0))
-  | Cgt.Math.Trailing_zeros, [ VInt a ] ->
-      let rec zeros a n =
-        if n = width || Int64.logand a 1L = 1L then n else zeros (Int64.shift_right_logical a 1) (n + 1)
-      in
-      VInt (Int64.of_int (zeros (unsigned a) 0))
-  | Cgt.Math.Abs, [ VInt a ] -> VInt (if Int64.compare a 0L < 0 then int t (Int64.neg a) else a)
-  | Cgt.Math.Min, [ VInt a; VInt b ] -> VInt (if Int64.compare a b <= 0 then a else b)
-  | Cgt.Math.Max, [ VInt a; VInt b ] -> VInt (if Int64.compare a b >= 0 then a else b)
-  | Cgt.Math.Sqrt, [ VFloat a ] -> VFloat (float t (Float.sqrt a))
-  | Cgt.Math.Abs, [ VFloat a ] -> VFloat (float t (Float.abs a))
-  | Cgt.Math.Floor, [ VFloat a ] -> VFloat (float t (Float.floor a))
-  | Cgt.Math.Ceil, [ VFloat a ] -> VFloat (float t (Float.ceil a))
-  | Cgt.Math.Trunc, [ VFloat a ] -> VFloat (float t (Float.trunc a))
-  | Cgt.Math.Round_even, [ VFloat a ] -> VFloat (float t (round_even a))
-  | Cgt.Math.Fma, [ VFloat a; VFloat b; VFloat c ] when t = Ty.F64 -> VFloat (float t (Float.fma a b c))
-  (* A NaN's sign is not the program's to see (math.md §2.5). *)
-  | Cgt.Math.Copy_sign, [ VFloat m; VFloat s ] ->
-      VFloat (float t (if Float.is_nan s then Float.abs m else Float.copy_sign m s))
-  | Cgt.Math.Min, [ VFloat a; VFloat b ] -> VFloat (float t (least a b))
-  | Cgt.Math.Max, [ VFloat a; VFloat b ] -> VFloat (float t (greatest a b))
-  | _ -> stop ("`@math$" ^ Cgt.Math.name fn ^ "`, which only the running program computes")
+  machine ("`@math$" ^ Cgt.Math.name fn ^ "` on operands it has no meaning for") (Some (Machine.math fn t)) args
 
-(* An approximate math function, which only a `comptime` run computes: by
-   the build machine's C math library, through OCaml's, in double
-   precision, and rounded once to a single for an [F32], as a `comptime`
-   call runs on the build machine (docs/design/comptime.md). *)
-let approximate (fn : Cgt.Math.fn) (t : Ty.t) args =
-  let f =
-    match (fn, args) with
-    | Cgt.Math.Cbrt, [ VFloat a ] -> Float.cbrt a
-    | Cgt.Math.Sin, [ VFloat a ] -> Float.sin a
-    | Cgt.Math.Cos, [ VFloat a ] -> Float.cos a
-    | Cgt.Math.Tan, [ VFloat a ] -> Float.tan a
-    | Cgt.Math.Asin, [ VFloat a ] -> Float.asin a
-    | Cgt.Math.Acos, [ VFloat a ] -> Float.acos a
-    | Cgt.Math.Atan, [ VFloat a ] -> Float.atan a
-    | Cgt.Math.Atan2, [ VFloat a; VFloat b ] -> Float.atan2 a b
-    | Cgt.Math.Exp, [ VFloat a ] -> Float.exp a
-    | Cgt.Math.Log, [ VFloat a ] -> Float.log a
-    | Cgt.Math.Pow, [ VFloat a; VFloat b ] -> Float.pow a b
-    | Cgt.Math.Hypot, [ VFloat a; VFloat b ] -> Float.hypot a b
-    | Cgt.Math.Fma, [ VFloat a; VFloat b; VFloat c ] -> Float.fma a b c
-    | _ -> stop ("`@math$" ^ Cgt.Math.name fn ^ "` on operands it has no meaning for")
-  in
-  VFloat (float t f)
-
-(* A scalar converted from [from] to [into], as emit.ml's [convert]. *)
+(* A scalar converted from [from] to [into]. An address keeps what it
+   names, whatever its encoding. *)
 let convert (from : Ty.t) (into : Ty.t) v =
-  match (from, into, v) with
-  | (Ty.I8 | Ty.I32 | Ty.I64), (Ty.I8 | Ty.I32 | Ty.I64), VInt a -> VInt (int into a)
-  | (Ty.I32 | Ty.I64), (Ty.F32 | Ty.F64), VInt a -> VFloat (Scalar.to_float into a)
-  | (Ty.F32 | Ty.F64), (Ty.F32 | Ty.F64), VFloat a -> VFloat (float into a)
-  | (Ty.F32 | Ty.F64), (Ty.I32 | Ty.I64), VFloat a ->
-      let least, most = Scalar.ends into in
-      if Float.is_nan a then VInt 0L
-      else if Scalar.truncates_into ~from into a then VInt (Int64.of_float (Float.trunc a))
-      else VInt (if a < 0. then least else most)
-  | (Ty.Ptr | Ty.Ref | Ty.Box32), (Ty.Ptr | Ty.Ref | Ty.Box32), ((VPtr _ | VNull) as v) -> v
-  | _ -> stop "a conversion of a value it does not convert"
+  let why = "a conversion of a value it does not convert" in
+  match (Machine.convert from into, v) with
+  | Some i, (VPtr _ | VNull) when Machine.keeps_address i -> v
+  | Some i, _ when Machine.keeps_address i -> stop why
+  | instr, _ -> machine why instr [ v ]
 
 (* ---------------------------------------------------------------------- *)
 (* Expressions and statements                                             *)
@@ -809,9 +726,11 @@ let written_ids = ref 0
 
 let rec expr run fr (e : Expr.t) : v =
   tick run;
+  Option.iter (fun (f, _) -> f e) run.visit;
   match e.Expr.node with
-  | Expr.Int i -> VInt (int e.Expr.ty i)
-  | Expr.Float f -> VFloat f
+  (* A literal holds what LLVM's constant of its type holds. *)
+  | Expr.Int i -> VInt (Machine.wrap e.Expr.ty i)
+  | Expr.Float f -> VFloat (Machine.round e.Expr.ty f)
   | Expr.Bool b -> VBool b
   | Expr.Text s -> VText s
   | Expr.Unit -> VUnit
@@ -839,8 +758,17 @@ let rec expr run fr (e : Expr.t) : v =
       let args = List.map (expr run fr) args in
       match f with VFunc s -> call run s args | _ -> stop "a call through no function")
   | Expr.Runtime { fn; args } ->
-      let args = List.map (expr run fr) args in
-      runtime run fn args
+      let values = List.map (expr run fr) args in
+      let result = runtime run fn values in
+      (* A call whose output the running program must still make is
+         recorded, to be made again where the folded code was (O4). *)
+      if Intrinsics.classify fn = Intrinsics.Output then begin
+        let arg (a : Expr.t) v =
+          match export v with Some c -> (c, a.Expr.ty) | None -> stop "an output of a value it cannot make again"
+        in
+        output run { fn; args = List.map2 arg args values; ty = e.Expr.ty }
+      end;
+      result
   (* A call into C runs C's code (docs/design/ffi.md F16), its arguments
      laid out in C's memory as codegen lays them out (F18). *)
   | Expr.Foreign_call { thunk; args } ->
@@ -854,9 +782,9 @@ let rec expr run fr (e : Expr.t) : v =
   | Expr.Math { fn; args } -> (
       let args = List.map (expr run fr) args in
       match Intrinsics.math fn e.Expr.ty with
-      | Intrinsics.Computed | Intrinsics.Output -> math fn e.Expr.ty args
-      | Intrinsics.Input when Option.is_some run.explicit -> approximate fn e.Expr.ty args
-      | Intrinsics.Input -> stop "an approximate math function, which only the running program has")
+      | Intrinsics.Input when Option.is_none run.explicit ->
+          stop "an approximate math function, which only the running program has"
+      | _ -> math fn e.Expr.ty args)
   | Expr.Flip value -> flip value.Expr.ty (expr run fr value)
   | Expr.Convert value -> convert value.Expr.ty e.Expr.ty (expr run fr value)
   | Expr.Expand { label; body; result } -> (
@@ -937,6 +865,7 @@ and written_out f =
 
 and stat run fr (s : Stat.t) =
   tick run;
+  Option.iter (fun (_, f) -> f s) run.visit;
   match s with
   | Stat.Let { id; value } ->
       let v = expr run fr value in
@@ -1110,7 +1039,7 @@ and foreign run thunk args ret =
   match Hashtbl.find_opt run.prog.c.C_cross.thunks thunk with
   | None -> stop "a call into C with no thunk in the program"
   | Some f when f.Foreign.capability && f.Foreign.writes && Option.is_some run.explicit ->
-      raise (Writes "it calls a `mut` method on a foreign capability, which writes outside state")
+      raise (Writes ("it " ^ Comptime_writes.describe (Comptime_writes.Calls_mut f.Foreign.c_function)))
   | Some f when f.Foreign.capability && Option.is_some run.explicit ->
       Option.iter (fun x -> x.reads <- x.reads + 1) run.explicit;
       C_cross.call run.prog.c (c_run run) f args ret
@@ -1131,7 +1060,7 @@ and c_run run =
              {
                C_eval.spend = spend run;
                declared = (fun name args -> C_cross.adapter run.prog.c (Lazy.force c) name args (call run));
-               bounded = Option.is_none run.explicit;
+               bounded = run.bounded;
              })
       in
       let c = Lazy.force c in
@@ -1156,12 +1085,12 @@ and call run fn args =
       in
       match Option.bind key (Key.find_opt run.prog.memo) with
       | Some m ->
-          charge_outputs run ~count:m.count ~text:m.text;
+          charge_outputs run ?first:(match m.outputs with o :: _ -> Some o | [] -> None) ~count:m.count ~text:m.text ();
           run.outputs <- List.rev_append m.outputs run.outputs;
           import m.result
       | None ->
           run.depth <- run.depth + 1;
-          if run.depth > max_depth && Option.is_none run.explicit then stop "calls nested too deep";
+          if run.depth > max_depth && run.bounded then stop "calls nested too deep";
           let reads_before = reads run in
           (* As many locals as the last call of the function numbered. *)
           let fr = { locals = Locals.create ~size:e.frame (); outer = None } in
@@ -1186,11 +1115,22 @@ and call run fn args =
           | _ -> ());
           result)
 
+(* A runtime function run as its C body computes, by its row of
+   [Cgt.Runtime.facts]: the evaluator refuses a call that writes
+   capability-backed state inside a `comptime` call (the Comptime_writes
+   search has already rejected it, so this check guards against a gap in
+   that search); a call that reads such state reads the build machine's counterpart inside a `comptime` call,
+   and stops any other run, as every other [Input] does. *)
 and runtime run (fn : Cgt.Runtime.fn) args =
+  let facts = Cgt.Runtime.facts fn in
+  (match (facts.Cgt.Runtime.writes, run.explicit) with
+  | Some w, Some _ -> raise (Writes ("it " ^ Comptime_writes.describe (Comptime_writes.Writes w)))
+  | _ -> ());
+  let reads = Option.is_some facts.Cgt.Runtime.reads && Option.is_some run.explicit in
   match (Intrinsics.classify fn, fn, args) with
-  | _, Cgt.Runtime.Arguments, [] when Option.is_some run.explicit -> build_arguments run
-  | _, Cgt.Runtime.Monotonic_ns, [] when Option.is_some run.explicit -> monotonic_ns run
-  | _, Cgt.Runtime.File_read, [ path; status ] when Option.is_some run.explicit -> (
+  | _, Cgt.Runtime.Arguments, [] when reads -> build_arguments run
+  | _, Cgt.Runtime.Monotonic_ns, [] when reads -> monotonic_ns run
+  | _, Cgt.Runtime.File_read, [ path; status ] when reads -> (
       match file_read run (text_of path) with
       | Ok text ->
           bytes run (String.length text);
@@ -1198,8 +1138,8 @@ and runtime run (fn : Cgt.Runtime.fn) args =
       | Error code ->
           store (ptr_of status) Ty.I64 (VInt code);
           VText "")
-  | _, Cgt.Runtime.File_kind, [ path ] when Option.is_some run.explicit -> VInt (file_kind run (text_of path))
-  | _, Cgt.Runtime.Dir_list, [ path; status ] when Option.is_some run.explicit -> (
+  | _, Cgt.Runtime.File_kind, [ path ] when reads -> VInt (file_kind run (text_of path))
+  | _, Cgt.Runtime.Dir_list, [ path; status ] when reads -> (
       match dir_list run (text_of path) with
       | Ok list -> list
       | Error code ->
@@ -1221,15 +1161,10 @@ and runtime run (fn : Cgt.Runtime.fn) args =
       stop "a C-held object's scope, which lives across a host's calls"
   | Intrinsics.Input, _, _ -> stop "an input, which only the running program has"
   | _, Cgt.Runtime.Print, [ text ] ->
-      output run (Print (text_of text));
+      ignore (text_of text);
       VUnit
-  | _, Cgt.Runtime.Set_threads, [ count ] ->
-      let n = int_of count in
-      output run (Set_threads n);
-      VInt (if Int64.compare n 1L < 0 then 0L else 1L)
-  | _, Cgt.Runtime.Set_threads_auto, [] ->
-      output run Set_threads_auto;
-      VUnit
+  | _, Cgt.Runtime.Set_threads, [ count ] -> VInt (if Int64.compare (int_of count) 1L < 0 then 0L else 1L)
+  | _, Cgt.Runtime.Set_threads_auto, [] -> VUnit
   | _, Cgt.Runtime.Text_expect, [] -> VInt 0L
   (* A fold reads C's bytes out of C's memory (F18), so it copies them
      whichever allocator gave them. *)

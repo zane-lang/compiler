@@ -141,14 +141,17 @@ let rec const (e : Expr.t) : V.const option =
 
 let literal e = Option.is_some (const e)
 
-(* An output made again where the folded code was. A count given to
-   `setThreads` resizes the pool or aborts; which of the two happened is already part
-   of what the fold computed. *)
+(* An output made again where the folded code was: the call that made it,
+   with its arguments as constants. A count given to `setThreads` resizes
+   the pool or aborts; which of the two happened is already part of what
+   the fold computed. *)
 let output (o : Eval.output) =
-  let call fn args ty = Stat.Eval { Expr.node = Expr.Runtime { fn; args }; ty } in
-  match o with
-  | Eval.Print s -> call Cgt.Runtime.Print [ { Expr.node = Expr.Text s; ty = Ty.Handle } ] Ty.Void
-  | Eval.Set_threads n -> call Cgt.Runtime.Set_threads [ { Expr.node = Expr.Int n; ty = Ty.I64 } ] Ty.I64
-  | Eval.Set_threads_auto -> call Cgt.Runtime.Set_threads_auto [] Ty.Void
+  let arg (c, t) =
+    match expr t c with Some e -> e | None -> Diagnostic.bug "stage 5: an output's argument it cannot write"
+  in
+  Stat.Eval { Expr.node = Expr.Runtime { fn = o.Eval.fn; args = List.map arg o.Eval.args }; ty = o.Eval.ty }
 
-let output_size = function Eval.Print s -> 24 + String.length s | _ -> 8
+(* The bytes an output's call adds to the code: each argument's, a string
+   its handle and its bytes, and at least a word for the call. *)
+let output_size (o : Eval.output) =
+  max 8 (List.fold_left (fun n (c, _) -> n + match c with V.Text s -> 24 + String.length s | _ -> 8) 0 o.Eval.args)

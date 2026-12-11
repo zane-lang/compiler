@@ -238,9 +238,9 @@ let operator_functions =
    of the constructor that converts, and the source. A conversion that is
    exact for every value is a plain constructor; a conversion that can lose a
    value is named for how it loses it: `wrap` keeps an integer's low bits,
-   `truncate` drops a float's fraction and stops the program when the
-   remaining integer does not fit, and `round` takes the nearest value the
-   target holds. *)
+   `truncate` drops a float's fraction, takes the target's nearest end when
+   the remaining integer does not fit, and gives zero for a NaN, and `round`
+   takes the nearest value the target holds. *)
 let conversions =
   [
     (I.I64, None, I.I32);

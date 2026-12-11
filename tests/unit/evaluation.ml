@@ -13,6 +13,13 @@ open Cgt_terms
 
 let stops f = match f () with _ -> false | exception Value.Stop _ -> true
 
+(* The texts printed, as the outputs a run keeps: each a call of the
+   runtime's `print`. *)
+let printed texts =
+  List.map
+    (fun s -> { Eval.fn = Cgt.Runtime.Print; args = [ (Value.Text s, C.Ty.Handle) ]; ty = C.Ty.Void })
+    texts
+
 (* The evaluator's arithmetic is codegen's (lib/codegen/emit.ml). *)
 (* An F32 literal rounds once, from the decimal straight to the single
    (Tst.Decimal): where the double nearest the literal is the midpoint of two
@@ -30,7 +37,17 @@ let single_literals () =
   check "a literal on the midpoint past the largest single overflows"
     (Tst.Decimal.to_single "340282356779733661637539395458142568448.0" = Float.infinity);
   check "a literal just below that midpoint is the largest single"
-    (bits "340282356779733661637539395458142568447.9" = 0x7f7fffffl)
+    (bits "340282356779733661637539395458142568447.9" = 0x7f7fffffl);
+  (* The evaluator reads the runtime's F32 texts the same way, so a sign and
+     an exponent take the same exact path. *)
+  check "a negative decimal just above a midpoint rounds away from zero"
+    (bits "-1.00000005960464477539062500000000001" = 0xbf800001l);
+  check "an exponent moves the point before the exact comparison"
+    (bits "100000005960464477539062500000000001e-35" = 0x3f800001l);
+  check "a negative exponent past the digits adds leading zeros"
+    (bits "0.0000100000005960464477539062500000000001e5" = 0x3f800001l);
+  check "a positive exponent past the digits adds trailing zeros" (bits "1.5e3" = Int32.bits_of_float 1500.);
+  check "minus zero is negative zero" (bits "-0" = 0x80000000l)
 
 let folded_arithmetic () =
   let i32 n = Value.VInt (Value.int C.Ty.I32 n) and i64 n = Value.VInt n in
@@ -121,17 +138,18 @@ let folded_math () =
      m Cgt.Math.Fma C.Ty.F64 [ f a; f a; f (-1.) ] = f (Float.pow 2. (-26.) +. Float.pow 2. (-54.)));
   check "an F32 sqrt is rounded to a single"
     (m Cgt.Math.Sqrt C.Ty.F32 [ f 2. ] = f (Int32.float_of_bits (Int32.bits_of_float (Float.sqrt 2.))));
-  check "the approximate functions and an F32 fma are inputs, the rest computed"
+  let approximate = Cgt.Math.[ Cbrt; Sin; Cos; Tan; Asin; Acos; Atan; Atan2; Exp; Log; Pow; Hypot ] in
+  check "the approximate functions are the C library's calls, and they and an F32 fma are inputs, the rest computed"
     (List.for_all
        (fun fn ->
-         let expected t =
-           if Cgt.Math.exact fn && not (fn = Cgt.Math.Fma && t = C.Ty.F32) then Intrinsics.Computed
-           else Intrinsics.Input
-         in
-         List.for_all (fun t -> Intrinsics.math fn t = expected t) C.Ty.[ I32; I64; F32; F64 ])
-       Cgt.Math.all
-    && List.filter (fun fn -> not (Cgt.Math.exact fn)) Cgt.Math.all
-       = Cgt.Math.[ Cbrt; Sin; Cos; Tan; Asin; Acos; Atan; Atan2; Exp; Log; Pow; Hypot ])
+         let library = List.mem fn approximate in
+         let expected t = if library || (fn = Cgt.Math.Fma && t = C.Ty.F32) then Intrinsics.Input else Intrinsics.Computed in
+         List.for_all
+           (fun t ->
+             Intrinsics.math fn t = expected t
+             && (match (Cgt.Machine.math fn t).Cgt.Machine.op with Cgt.Machine.Library _ -> true | _ -> false) = library)
+           C.Ty.[ I32; I64; F32; F64 ])
+       Cgt.Math.all)
 
 (* What `parseI64` and `parseF64` read (types.md §2.10), as the evaluator
    folds them; runtime/block.c reads the same text the same way. *)
@@ -243,7 +261,7 @@ let evaluated () =
   check "as is a small body that reserves a large aggregate" (asked "zeroes");
   let run = Eval.start prog in
   check "a call gives its result" (Eval.call run "twice" [ Value.VInt 21L ] = Value.VInt 42L);
-  check "outputs are kept in the order made" (List.rev run.Eval.outputs = Eval.[ Print "a"; Print "b" ]);
+  check "outputs are kept in the order made" (List.rev run.Eval.outputs = printed [ "a"; "b" ]);
   check "a call is remembered by its arguments" (Value.Key.mem prog.Eval.memo ("twice", [ Value.Int 21L ]));
   ignore (Eval.call run "long" [ Value.VInt 1L ]);
   check "as is a call to a large body, though it neither loops nor calls"
@@ -278,7 +296,7 @@ let evaluated () =
      | exception Value.Stop _ -> false);
   let again = Eval.start prog in
   ignore (Eval.call again "twice" [ Value.VInt 21L ]);
-  check "a remembered call outputs again" (List.rev again.Eval.outputs = Eval.[ Print "a"; Print "b" ]);
+  check "a remembered call outputs again" (List.rev again.Eval.outputs = printed [ "a"; "b" ]);
   let forever = C.Stat.Repeat { count = i64 Int64.max_int; pass = None; body = [] } in
   let fr = { Eval.locals = Eval.Locals.create (); outer = None } in
   check "a spent budget stops the run" (stops (fun () -> Eval.stat (Eval.start prog) fr forever));
@@ -296,7 +314,7 @@ let formatted_scalars () =
   check "I64 formats as decimal"
     (format Cgt.Runtime.Text_i64 (Value.VInt Int64.min_int) = "-9223372036854775808");
   check "F32 uses a shortest round-tripping decimal"
-    (format Cgt.Runtime.Text_f32 (Value.VFloat (C.Scalar.single 0.1)) = "0.1");
+    (format Cgt.Runtime.Text_f32 (Value.VFloat (Cgt.Machine.single 0.1)) = "0.1");
   check "F64 uses a shortest round-tripping decimal"
     (format Cgt.Runtime.Text_f64 (Value.VFloat (1. /. 3.)) = "0.3333333333333333");
   List.iter

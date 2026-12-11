@@ -3,6 +3,7 @@
 module Nodes = Nodes
 module Runtime = Runtime
 module Math = Math
+module Machine = Machine
 module Traverse = Traverse
 module Memo = Memo
 module Ref32 = Ref32

@@ -376,56 +376,6 @@ module Ty = struct
     | Packed t -> "packed " ^ to_string t
 end
 
-(* The semantics of a scalar conversion (types.md §2.9), which the optimizer
-   uses to fold conversions and which codegen's `llvm.fptosi.sat` matches for
-   a truncation. A float of either width is held as a double; an [F32] is a double
-   that [single] has rounded. *)
-module Scalar = struct
-  let single f = Int32.float_of_bits (Int32.bits_of_float f)
-
-  (* The bits of an integer type. *)
-  let bits = function Ty.I8 -> 8 | Ty.I32 -> 32 | _ -> 64
-
-  (* The floats of type [from] that truncate toward zero into the integer
-     type [t]: those above [lower], or at it when [inclusive], and below
-     [upper]. Each bound is exact in [from]. The first float below -2^31
-     that truncates out of an [I32] is -2^31 - 1 when a double holds it;
-     an [F32] holds nothing between -2^31 and the next float below, and
-     neither holds anything between -2^63 and the next below it. *)
-  let truncation ~from t =
-    let half = Float.pow 2. (float_of_int (bits t - 1)) in
-    if bits t = 32 && from = Ty.F64 then (Float.neg half -. 1., false, half)
-    else (Float.neg half, true, half)
-
-  (* The least and the greatest value of the integer type [t]. *)
-  let ends t =
-    if bits t = 32 then (Int64.of_int32 Int32.min_int, Int64.of_int32 Int32.max_int)
-    else (Int64.min_int, Int64.max_int)
-
-  let truncates_into ~from t f =
-    let lower, inclusive, upper = truncation ~from t in
-    (if inclusive then f >= lower else f > lower) && f < upper
-
-  (* An integer to the nearest float of [t], rounded once. A double holds
-     every [I64] up to 2^53 exactly; above that, an integer is first rounded
-     to odd, which keeps a later rounding to an [F32] from rounding
-     twice. *)
-  let to_float t (i : int64) =
-    match t with
-    | Ty.F32 ->
-        let limit = Int64.shift_left 1L 53 in
-        if Int64.compare i (Int64.neg limit) > 0 && Int64.compare i limit < 0 then
-          single (Int64.to_float i)
-        else if Int64.equal i Int64.min_int then single (Int64.to_float i)
-        else
-          let m = Int64.abs i in
-          let kept = Int64.logand m (Int64.lognot 0x7FFL) in
-          let odd = if Int64.equal kept m then kept else Int64.logor kept 0x800L in
-          let f = single (Int64.to_float odd) in
-          if Int64.compare i 0L < 0 then Float.neg f else f
-    | _ -> Int64.to_float i
-end
-
 (* Where a type's owned blocks are (memory.md §3.6): every handle and boxed
    member, outermost first, each of which may own a dynamic block. A list's block holds elements laid out as
    [elements] says, [stride] bytes apart, and a box's holds one payload of
@@ -549,15 +499,17 @@ module Expr = struct
     | Math of { fn : Math.fn; args : t list }
     (* An `@operators$` operation on two operands of one type: an integer or
        a float adds, multiplies, divides and compares; an [I1] adds as `or`,
-       multiplies as `and` and compares. *)
+       multiplies as `and` and compares. [Machine.binary] names the
+       operation it computes. *)
     | Binary of { op : binop; left : t; right : t }
     (* An integer or a float negated, an [I1] inverted. *)
     | Flip of t
-    (* A scalar converted to the node's type, the instruction picked by the
-       two types (types.md §2.9): an integer widened by its sign or wrapped
-       to its low bits, a float widened or rounded, an integer rounded to the
-       nearest float, and a float truncated toward zero to an integer, which
-       saturates when the result does not fit and gives zero for a NaN. *)
+    (* A scalar converted to the node's type, the operation picked by the
+       two types ([Machine.convert], types.md §2.9): an integer widened, by
+       its sign or, a byte, by zeros, or wrapped to its low bits, a float
+       widened or rounded, an integer rounded to the nearest float, and a
+       float truncated toward zero to an integer, which saturates when the
+       result does not fit and gives zero for a NaN. *)
     | Convert of t
     (* A verb expanded where it is called (L11): its body runs here, and a
        `return` in it stores [result] and leaves [label]. The expression's

@@ -438,16 +438,19 @@ since no stored box or reference is 0. A binarytrees node is then one
 ### Constant folding and known control flow
 
 - **Builds:** optimized only
-- **Where:** `lib/optimize/fold.ml`, `lib/optimize/eval.ml`
+- **Where:** `lib/optimize/fold.ml`, `lib/optimize/eval.ml`,
+  `lib/cgt/machine.ml`
 - **Design:** [`design/optimization.md`](design/optimization.md) O3, O5, O6
 - **Effect:** not measured
 
 Every expression whose inputs are all known is replaced by its value, from
 the leaves up. A branch on a known condition becomes its body or nothing, a
 switch on a known case its one arm, and a loop with a count below one is
-removed. Arithmetic folds exactly as codegen would compute it (wrapping,
+removed. Arithmetic folds exactly as codegen computes it (wrapping,
 division by zero giving zero, saturating truncation, single rounding of
-`F32`).
+`F32`), because the fold and the emitter both map each scalar node to the
+same operation of `Cgt.Machine`. The tests in `tests/differential/` compare
+the fold with the native build on every operation.
 
 ### Calls and runtime work run at compile time
 
@@ -501,9 +504,10 @@ prints `1`, `1`, `1` optimized and `1`, `2`, `3` plain.
 - **Design:** [`design/optimization.md`](design/optimization.md) O4
 - **Effect:** not measured
 
-A call that prints while computing still folds: its prints (and
-`setThreads`) are replayed with folded arguments at the same point, then
-its value is used. A call that only outputs becomes its outputs alone.
+A call that prints while computing still folds: its outputs, the runtime
+calls whose row in `Cgt.Runtime.facts` has the fold `Output`, such as a
+print or `setThreads`, are replayed with folded arguments at the same
+point, then its value is used. A call that only outputs becomes its outputs alone.
 
 ### Runs of statements folded as a whole
 
@@ -1567,7 +1571,9 @@ branch, so the `sdiv` starts as soon as its operands are ready.
 ### LLVM intrinsics for exact math and truncation
 
 - **Builds:** every build
-- **Where:** `lib/codegen/emit.ml`, `lib/cgt/math.ml`
+- **Where:** `lib/cgt/machine.ml` (`math`, `convert`),
+  `lib/codegen/emit.ml` (`machine`), `lib/codegen/emit_runtime.ml`
+  (`llvm_intrinsic`)
 - **Design:** [`design/lowering.md`](design/lowering.md) L17, §9, "Integer
   division by zero, and a float truncated out of range"
 - **Effect:** not measured

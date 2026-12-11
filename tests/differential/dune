@@ -1,0 +1,29 @@
+; Differential tests of the two places where one meaning has two
+; implementations (audit F22, docs/design/optimization.md O5): each runtime
+; function the compile-time evaluator computes against its C body
+; (runtime_corpus.ml, with runtime_driver.c making the C calls), and each CGT
+; node the evaluator computes against the code codegen emits for it
+; (agreement.ml). Both compare outputs on a corpus of edge values; each file's
+; header states its corpus and why that size.
+
+(rule
+ (deps runtime_driver.c ../../runtime/zane.h ../../runtime/zane_abi.h ../../runtime/zane_internal.h
+  ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/files.c ../../runtime/tier.c)
+ (targets runtime_driver.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} -std=c11 -Wall -Wextra -Werror -O2 -pthread -I ../../runtime -o runtime_driver.exe runtime_driver.c
+   ../../runtime/main.c ../../runtime/arena.c ../../runtime/region.c ../../runtime/block.c ../../runtime/value.c ../../runtime/list.c ../../runtime/slot.c ../../runtime/handle.c ../../runtime/spawn.c ../../runtime/workers.c ../../runtime/snapshot.c ../../runtime/held.c ../../runtime/files.c ../../runtime/tier.c)))
+
+(test
+ (name runtime_corpus)
+ (modules runtime_corpus)
+ (libraries cgt optimize unix)
+ (deps runtime_driver.exe))
+
+(test
+ (name agreement)
+ (modules agreement)
+ (libraries cgt driver optimize tst unix)
+ (deps
+  (source_tree ../codegen/fixtures)
+  (glob_files ../codegen/golden/*.out)))

@@ -12,6 +12,7 @@ open Cgt.Nodes
 open Loop_shapes
 open Call_pieces
 open Llvm_extra
+module Machine = Cgt.Machine
 include Emit_types
 include Loop_copies
 include Emit_runtime
@@ -43,63 +44,92 @@ let divide env fr b l r =
   Llvm.position_at_end joined b;
   Llvm.build_phi [ (quotient, ordinary); (replaced, special) ] "" b
 
-(* A scalar converted from [from] to [into] (Cgt.Nodes.Scalar). A float
-   truncated to an integer saturates (types.md §2.9): a NaN gives zero, and
-   one whose integer part the target cannot hold gives the target's nearest
-   end. That is what LLVM's `llvm.fptosi.sat` gives, so the target's own
-   saturating conversion is what runs. *)
-let convert env b (from : Ty.t) (into : Ty.t) v =
-  let target = lltype env into in
-  let is_float = function Ty.F32 | Ty.F64 -> true | _ -> false in
-  match (from, into) with
-  (* Experimental (Ref32): a box's block stored in 32 bits, and back. *)
-  | Ty.Ptr, Ty.Ref -> List_handle.encode env.ctx b v
-  | Ty.Ref, Ty.Ptr -> List_handle.decode env.ctx b v
-  | Ty.Ptr, Ty.Box32 -> List_handle.encode_box env.ctx b v
-  | Ty.Box32, Ty.Ptr -> List_handle.decode_box env.ctx b v
-  | _ -> (
-  match (is_float from, is_float into) with
-  | false, false ->
-      (* A byte is unsigned: it widens by zero-extension. *)
-      if from = Ty.I8 && Scalar.bits from < Scalar.bits into then Llvm.build_zext v target "" b
-      else if Scalar.bits from < Scalar.bits into then Llvm.build_sext v target "" b
-      else if Scalar.bits from > Scalar.bits into then Llvm.build_trunc v target "" b
-      else v
-  | false, true -> Llvm.build_sitofp v target "" b
-  | true, true -> (
-      match (from, into) with
-      | Ty.F32, Ty.F64 -> Llvm.build_fpext v target "" b
-      | Ty.F64, Ty.F32 -> Llvm.build_fptrunc v target "" b
-      | _ -> v)
-  | true, false ->
-      let suffix = function Ty.I32 -> "i32" | Ty.I64 -> "i64" | Ty.F32 -> "f32" | _ -> "f64" in
-      let name = Printf.sprintf "llvm.fptosi.sat.%s.%s" (suffix into) (suffix from) in
-      let fty = Llvm.function_type target [| Llvm.type_of v |] in
-      let f =
-        match Llvm.lookup_function name env.m with
-        | Some f -> f
-        | None -> Llvm.declare_function name fty env.m
-      in
-      Llvm.build_call fty f [| v |] "" b)
+(* The instructions of a machine operation (Cgt.Machine) on [args]: the
+   one place a scalar node becomes LLVM, and what Optimize.Eval computes
+   for it by [Cgt.Machine.apply].
 
-let binary env fr b (op : Expr.binop) (t : Ty.t) l r =
-  match (t, op) with
-  | (Ty.I64 | Ty.I32), Expr.Add -> Llvm.build_add l r "" b
-  | (Ty.I64 | Ty.I32), Expr.Mul -> Llvm.build_mul l r "" b
-  | (Ty.I64 | Ty.I32), Expr.Div -> divide env fr b l r
-  | (Ty.I64 | Ty.I32 | Ty.I8 | Ty.I1), Expr.Eq -> Llvm.build_icmp Llvm.Icmp.Eq l r "" b
-  | Ty.I8, Expr.Less -> Llvm.build_icmp Llvm.Icmp.Ult l r "" b
-  | (Ty.I64 | Ty.I32), Expr.Less -> Llvm.build_icmp Llvm.Icmp.Slt l r "" b
-  | (Ty.F64 | Ty.F32), Expr.Add -> Llvm.build_fadd l r "" b
-  | (Ty.F64 | Ty.F32), Expr.Mul -> Llvm.build_fmul l r "" b
-  | (Ty.F64 | Ty.F32), Expr.Div -> Llvm.build_fdiv l r "" b
-  | (Ty.F64 | Ty.F32), Expr.Eq -> Llvm.build_fcmp Llvm.Fcmp.Oeq l r "" b
-  | (Ty.F64 | Ty.F32), Expr.Less -> Llvm.build_fcmp Llvm.Fcmp.Olt l r "" b
-  | Ty.I1, Expr.Add -> Llvm.build_or l r "" b
-  | Ty.I1, Expr.Mul -> Llvm.build_and l r "" b
-  | _ ->
-      Diagnostic.bug
-        (Printf.sprintf "codegen: no `%s` on %s" (Expr.binop_to_string op) (Ty.to_string t))
+   A float truncated to an integer saturates (types.md §2.9): a NaN gives
+   zero, and one whose integer part the target cannot hold gives the
+   target's nearest end, which is what `llvm.fptosi.sat` gives. A shift's
+   count is taken modulo the width first, since LLVM gives no result for a
+   count at or past it, and a rotation is a funnel shift of the value with
+   itself, which takes its count modulo the width already. `roundEven` is
+   `rint`, which rounds as the rounding mode does, and a program never
+   leaves the default one, to nearest with ties to even. *)
+let machine env fr b (i : Machine.instr) args =
+  let intrinsic = llvm_intrinsic env b i.Machine.gives in
+  let no = Llvm.const_int (Llvm.i1_type env.ctx) 0 in
+  let count c =
+    let width = match i.Machine.gives with Ty.I32 -> 32 | _ -> 64 in
+    Llvm.build_and c (Llvm.const_int (lltype env i.Machine.gives) (width - 1)) "" b
+  in
+  let target = lltype env i.Machine.gives in
+  match (i.Machine.op, args) with
+  | Machine.Add, [ l; r ] -> Llvm.build_add l r "" b
+  | Machine.Mul, [ l; r ] -> Llvm.build_mul l r "" b
+  | Machine.Div, [ l; r ] -> divide env fr b l r
+  | Machine.Neg, [ v ] -> Llvm.build_neg v "" b
+  | Machine.Eq, [ l; r ] -> Llvm.build_icmp Llvm.Icmp.Eq l r "" b
+  | Machine.Less_unsigned, [ l; r ] -> Llvm.build_icmp Llvm.Icmp.Ult l r "" b
+  | Machine.Less, [ l; r ] -> Llvm.build_icmp Llvm.Icmp.Slt l r "" b
+  | Machine.Fadd, [ l; r ] -> Llvm.build_fadd l r "" b
+  | Machine.Fmul, [ l; r ] -> Llvm.build_fmul l r "" b
+  | Machine.Fdiv, [ l; r ] -> Llvm.build_fdiv l r "" b
+  | Machine.Fneg, [ v ] -> Llvm.build_fneg v "" b
+  | Machine.Feq, [ l; r ] -> Llvm.build_fcmp Llvm.Fcmp.Oeq l r "" b
+  | Machine.Fless, [ l; r ] -> Llvm.build_fcmp Llvm.Fcmp.Olt l r "" b
+  | Machine.Or, [ l; r ] -> Llvm.build_or l r "" b
+  | Machine.And, [ l; r ] -> Llvm.build_and l r "" b
+  | Machine.Xor, [ l; r ] -> Llvm.build_xor l r "" b
+  | Machine.Not, [ v ] -> Llvm.build_not v "" b
+  | Machine.Shl, [ v; c ] -> Llvm.build_shl v (count c) "" b
+  | Machine.Ashr, [ v; c ] -> Llvm.build_ashr v (count c) "" b
+  | Machine.Lshr, [ v; c ] -> Llvm.build_lshr v (count c) "" b
+  | Machine.Rotl, [ v; c ] -> intrinsic "fshl" [ v; v; c ]
+  | Machine.Rotr, [ v; c ] -> intrinsic "fshr" [ v; v; c ]
+  | Machine.Popcount, [ v ] -> intrinsic "ctpop" [ v ]
+  | Machine.Clz, [ v ] -> intrinsic "ctlz" [ v; no ]
+  | Machine.Ctz, [ v ] -> intrinsic "cttz" [ v; no ]
+  | Machine.Fabs, [ v ] -> intrinsic "fabs" [ v ]
+  | Machine.Abs, [ v ] -> intrinsic "abs" [ v; no ]
+  | Machine.Minimum, [ l; r ] -> intrinsic "minimum" [ l; r ]
+  | Machine.Smin, [ l; r ] -> intrinsic "smin" [ l; r ]
+  | Machine.Maximum, [ l; r ] -> intrinsic "maximum" [ l; r ]
+  | Machine.Smax, [ l; r ] -> intrinsic "smax" [ l; r ]
+  | Machine.Sqrt, [ v ] -> intrinsic "sqrt" [ v ]
+  | Machine.Floor, [ v ] -> intrinsic "floor" [ v ]
+  | Machine.Ceil, [ v ] -> intrinsic "ceil" [ v ]
+  | Machine.Ftrunc, [ v ] -> intrinsic "trunc" [ v ]
+  | Machine.Rint, [ v ] -> intrinsic "rint" [ v ]
+  | Machine.Fma, [ l; r; a ] -> intrinsic "fma" [ l; r; a ]
+  | Machine.Copy_sign, [ m; s ] ->
+      (* A NaN's sign is not the program's to see (math.md §2.5), so a NaN
+         sign operand counts as positive. *)
+      let nan = Llvm.build_fcmp Llvm.Fcmp.Uno s s "" b in
+      Llvm.build_select nan (intrinsic "fabs" [ m ]) (intrinsic "copysign" [ m; s ]) "" b
+  | Machine.Library fn, _ -> library_call env b i.Machine.gives (Cgt.Math.name fn) args
+  (* Experimental (Ref32): a box's block stored in 32 bits, and back. *)
+  | Machine.Encode_ref, [ v ] -> List_handle.encode env.ctx b v
+  | Machine.Decode_ref, [ v ] -> List_handle.decode env.ctx b v
+  | Machine.Encode_box, [ v ] -> List_handle.encode_box env.ctx b v
+  | Machine.Decode_box, [ v ] -> List_handle.decode_box env.ctx b v
+  | Machine.Zext, [ v ] -> Llvm.build_zext v target "" b
+  | Machine.Sext, [ v ] -> Llvm.build_sext v target "" b
+  | Machine.Trunc, [ v ] -> Llvm.build_trunc v target "" b
+  | Machine.Sitofp, [ v ] -> Llvm.build_sitofp v target "" b
+  | Machine.Fpext, [ v ] -> Llvm.build_fpext v target "" b
+  | Machine.Fptrunc, [ v ] -> Llvm.build_fptrunc v target "" b
+  | Machine.Same, [ v ] -> v
+  | Machine.Fptosi_sat, [ v ] ->
+      let suffix = function Ty.I32 -> "i32" | Ty.I64 -> "i64" | Ty.F32 -> "f32" | _ -> "f64" in
+      let name = Printf.sprintf "llvm.fptosi.sat.%s.%s" (suffix i.Machine.gives) (suffix i.Machine.on) in
+      let fty = Llvm.function_type target [| Llvm.type_of v |] in
+      let f = match Llvm.lookup_function name env.m with Some f -> f | None -> Llvm.declare_function name fty env.m in
+      Llvm.build_call fty f [| v |] "" b
+  | _ -> Diagnostic.bug "codegen: a machine operation with the wrong operands"
+
+(* The operation a node names, or a compiler bug when it names none. *)
+let named what = function Some i -> i | None -> Diagnostic.bug ("codegen: " ^ what)
 
 (* ---------------------------------------------------------------------- *)
 (* Expressions and statements                                             *)
@@ -425,18 +455,19 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
   | Expr.Math { fn; args } ->
       (* The operands' instructions come in the order they are listed. *)
       let args = List.map (value_of env fr b) args in
-      Some (math env b fn e.Expr.ty args)
+      Some (machine env fr b (Machine.math fn e.Expr.ty) args)
   | Expr.Binary { op; left; right } -> (
       (* The left operand's instructions come first. *)
       let l = expr env fr b left in
       match (l, expr env fr b right) with
-      | Some l, Some r -> Some (binary env fr b op left.Expr.ty l r)
+      | Some l, Some r ->
+          let t = left.Expr.ty in
+          let what = Printf.sprintf "no `%s` on %s" (Expr.binop_to_string op) (Ty.to_string t) in
+          Some (machine env fr b (named what (Machine.binary op t)) [ l; r ])
       | _ -> Diagnostic.bug "codegen: an operand has no value")
   | Expr.Flip value -> (
-      match (value.Expr.ty, expr env fr b value) with
-      | (Ty.I64 | Ty.I32), Some v -> Some (Llvm.build_neg v "" b)
-      | (Ty.F64 | Ty.F32), Some v -> Some (Llvm.build_fneg v "" b)
-      | Ty.I1, Some v -> Some (Llvm.build_not v "" b)
+      match (Machine.flip value.Expr.ty, expr env fr b value) with
+      | Some i, Some v -> Some (machine env fr b i [ v ])
       | _ -> Diagnostic.bug "codegen: `~` on a value it does not flip")
   (* A 32-bit handle's count or room is never negative, so it widens with
      zeros, as List_handle reads it everywhere else: the same widening of the
@@ -449,7 +480,9 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       | None -> Diagnostic.bug "codegen: a conversion of no value")
   | Expr.Convert value -> (
       match expr env fr b value with
-      | Some v -> Some (convert env b value.Expr.ty e.Expr.ty v)
+      | Some v ->
+          let what = Printf.sprintf "no conversion from %s to %s" (Ty.to_string value.Expr.ty) (Ty.to_string e.Expr.ty) in
+          Some (machine env fr b (named what (Machine.convert value.Expr.ty e.Expr.ty)) [ v ])
       | None -> Diagnostic.bug "codegen: a conversion of no value")
   | Expr.Expand { label; body; result } ->
       Option.iter (fun id -> ignore (slot env fr id (lltype env e.Expr.ty))) result;
@@ -671,7 +704,7 @@ and prefetch env fr b (targets : Lookahead.target list) =
     | Add (l, r) -> Llvm.build_add (value l) (value r) "" b
     | Mul (l, r) -> Llvm.build_mul (value l) (value r) "" b
     | Neg v -> Llvm.build_neg (value v) "" b
-    | Math (fn, t, args) -> math env b fn t (List.map value args)
+    | Math (fn, t, args) -> machine env fr b (Machine.math fn t) (List.map value args)
     | Convert (v, t) ->
         let x = value v in
         let to_ = lltype env t in

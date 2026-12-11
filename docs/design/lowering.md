@@ -630,11 +630,14 @@ its own.
 row holds the function's C name and signature, which a unit test checks
 against `runtime/zane.h`, and the facts the later passes read: whether the
 function may grow a list, its fold class, the capability-backed state it
-writes and its LLVM attributes ("What LLVM is told"). Each pass reads the field it
-needs. The match requires a row for each variant, so a function added to the
-runtime does not compile until it has a row. The row starts from defaults that
+writes, the capability-backed state it reads and its LLVM attributes ("What
+LLVM is told"). Each pass reads the field it needs: the compile-time
+evaluator refuses a `comptime` run at a function that writes and runs the
+build machine's counterpart of one that reads (`comptime.md` K6, K7). The
+match requires a row for each variant, so a function added to the runtime
+does not compile until it has a row. The row starts from defaults that
 `Cgt.Runtime.fn` sets: no list growth, fold class `Computed`, memoizable, no
-writes and no attributes. A row overrides only the facts that differ, so the
+writes, no reads and no attributes. A row overrides only the facts that differ, so the
 author of a new function checks each default against the C body.
 
 C because it adds no toolchain beside the LLVM the compiler already uses, and
@@ -1863,8 +1866,9 @@ test passing.
   §2.9's: toward zero, the target's nearest end past it, and zero for a
   NaN. The one other quotient an integer cannot hold, the most negative
   value over `-1`, wraps, as `+` and `*` do. A conversion is one CGT node,
-  `Convert`, whose instruction the source and target types pick, and the
-  optimizer folds a truncation by the bounds `Scalar.truncation` gives.
+  `Convert`, whose operation `Cgt.Machine.convert` picks from the source and
+  target types; the emitter and the optimizer both read that operation, and
+  the optimizer folds a truncation by the bounds `Machine.truncation` gives.
 - **An index out of range.** The program stops
   ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/control-flow.md#52-a-position-outside-its-sequence-stops-the-program) §5.2), with a
   status other than `0` ([`packages.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/packages.md#63-a-program-ends-with-an-exit-status) §6.3):

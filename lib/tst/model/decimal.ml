@@ -1,12 +1,16 @@
-(* A decimal literal's value as an `@primitives$F32` (types.md §2.9): the
-   single nearest the literal, ties to even. [float_of_string] rounds the
-   decimal to a double first, and rounding that double to a single again is
-   wrong in exactly one case: when the double lands on the midpoint between
-   two singles, the literal may lie to one side of that midpoint, and the
-   second rounding then breaks a tie the literal never had. The exact
-   comparison below settles that case; every other double rounds to the same
-   single as the literal.
-   The text is the literal's digits and its `.`, with no sign. *)
+(* A decimal's value as an `@primitives$F32` (types.md §2.9): the single
+   nearest the decimal, ties to even, as C's `strtof` reads it.
+   [float_of_string] rounds the decimal to a double first, and rounding that
+   double to a single again is wrong in exactly one case: when the double
+   lands on the midpoint between two singles, the decimal may lie to one side
+   of that midpoint, and the second rounding then breaks a tie the decimal
+   never had. The exact comparison below settles that case; every other
+   double rounds to the same single as the decimal.
+   The text is either a literal's digits with its `.`, or a candidate text of
+   the runtime's `zane_text_f32` (runtime/block.c): an optional `-`, digits
+   with an optional `.`, and an optional `e` exponent with an optional sign.
+   The compile-time evaluator reads its F32 candidates through [to_single],
+   so its round-trip check matches the runtime's. *)
 
 (* A double rounded to the nearest single, ties to even. *)
 let single f = Int32.float_of_bits (Int32.bits_of_float f)
@@ -53,7 +57,7 @@ let exact f =
     (strip_leading (String.sub d 0 cut), strip_trailing (String.sub d cut (-e)))
   end
 
-(* Which side of [f] the literal [text] lies on, as [compare] returns it. *)
+(* Which side of [f] the decimal [text] lies on, as [compare] returns it. *)
 let compare_decimal text f =
   let whole, fraction =
     match String.index_opt text '.' with
@@ -72,13 +76,33 @@ let compare_decimal text f =
       let pad s = s ^ String.make (width - String.length s) '0' in
       compare (pad fraction) (pad f_fraction)
 
-let to_single text =
+(* An unsigned decimal with an exponent as the same decimal without one:
+   "1.25e2" is "125", and "1.5e-3" is "0.0015". *)
+let plain text =
+  match String.index_opt text 'e' with
+  | None -> text
+  | Some at ->
+      let power = int_of_string (String.sub text (at + 1) (String.length text - at - 1)) in
+      let mantissa = String.sub text 0 at in
+      let whole, fraction =
+        match String.index_opt mantissa '.' with
+        | Some i -> (String.sub mantissa 0 i, String.sub mantissa (i + 1) (String.length mantissa - i - 1))
+        | None -> (mantissa, "")
+      in
+      let digits = whole ^ fraction and point = String.length whole + power in
+      let n = String.length digits in
+      if point <= 0 then "0." ^ String.make (-point) '0' ^ digits
+      else if point >= n then digits ^ String.make (point - n) '0'
+      else String.sub digits 0 point ^ "." ^ String.sub digits point (n - point)
+
+(* The single nearest an unsigned decimal. *)
+let unsigned text =
   let d = float_of_string text in
   let r = single d in
   if (not (Float.is_finite d)) || d = r then r
   else
     (* The single on d's other side, and whether d sits halfway between the
-       two singles. A literal has no sign, so both singles are non-negative,
+       two singles. The text here has no sign, so both singles are non-negative,
        and the next single up is one more in the bits; one past the largest
        finite single is infinity, which is where rounding up from that
        midpoint goes. *)
@@ -90,6 +114,13 @@ let to_single text =
     in
     if midpoint <> d then r
     else
-      match compare_decimal text d with
+      match compare_decimal (plain text) d with
       | 0 -> r
       | c -> if c > 0 then Float.max r other else Float.min r other
+
+(* Rounding to nearest, ties to even, is symmetric about zero, so a `-`
+   negates the unsigned result; "-0" is negative zero. *)
+let to_single text =
+  if String.length text > 0 && text.[0] = '-' then
+    Float.neg (unsigned (String.sub text 1 (String.length text - 1)))
+  else unsigned text
