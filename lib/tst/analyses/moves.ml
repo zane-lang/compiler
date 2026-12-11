@@ -183,6 +183,15 @@ let use env w (e : T.Expr.t) (l : T.Local.t) path =
 (* Walking a body                                                         *)
 (* ---------------------------------------------------------------------- *)
 
+(* Runs [f] in a new block that declares [bind]. *)
+let scoped w ~bind f =
+  let outer = w.block in
+  incr w.blocks;
+  w.block <- !(w.blocks);
+  List.iter (fun (l : T.Local.t) -> Hashtbl.replace w.declared l.T.Local.id w.block) bind;
+  f ();
+  w.block <- outer
+
 (* [into] is where the expression's value goes: a `return` in one of its
    match arms, or a `resolve` in its handler, hands a value on to that same
    place, so the outer store determines whether the value moves. *)
@@ -357,14 +366,10 @@ and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
    to that block. A block argument's binder borrows the value its callee
    passes, as a parameter borrows its argument (control-flow.md §2.5). *)
 and block env ?(bind = []) w (b : T.Block.t) =
-  let outer = w.block in
-  incr w.blocks;
-  w.block <- !(w.blocks);
   Option.iter (States.param w.states) b.T.Block.binder;
-  let bind = Option.to_list b.T.Block.binder @ bind in
-  List.iter (fun (l : T.Local.t) -> Hashtbl.replace w.declared l.T.Local.id w.block) bind;
-  List.iter (stat env w) b.T.Block.stats;
-  w.block <- outer
+  scoped w ~bind:(Option.to_list b.T.Block.binder @ bind) (fun () -> stats env w b)
+
+and stats env w (b : T.Block.t) = List.iter (stat env w) b.T.Block.stats
 
 and stat env w (s : T.Stat.t) =
   match s.T.Stat.node with
@@ -430,10 +435,12 @@ let fresh ?(abort = Ty.Error) projections blocks ret =
     kept = Hashtbl.create 1;
   }
 
-let verb env projections blocks (sg : S.t) (ps : T.Parameter.t list) body =
+(* A body's top block declares its parameters; [run] walks the body's code
+   in it. *)
+let verb env projections blocks (sg : S.t) (ps : T.Parameter.t list) run =
   let w = fresh ?abort:sg.S.abort projections blocks sg.S.ret in
   States.parameters w.states ps;
-  block env ~bind:(List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) ps) w body
+  scoped w ~bind:(List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) ps) (fun () -> run w)
 
 let run env (p : T.Program.t) =
   let projections = States.projections p in
@@ -444,16 +451,13 @@ let run env (p : T.Program.t) =
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
-          Bodies.within env b (fun () -> verb env projections blocks signature params body)
-      (* A generic subscript's instance is a block that returns its place,
-         and is checked as a verb whose result is no value it hands over. *)
-      | Bodies.Subscript { signature; params; body = Bodies.Returning body } ->
-          Bodies.within env b (fun () ->
-              verb env projections blocks { signature with S.ret = Ty.Error } params body)
+          Bodies.within env b (fun () -> verb env projections blocks signature params (fun w -> stats env w body))
       (* A subscript's body is a place, not a value the subscript hands
-         over (functions.md §2.9): the body is read, and moves nothing
-         out. *)
-      | Bodies.Subscript { body = Bodies.Place v; _ } -> expr env (fresh Ty.Error) v
+         over (functions.md §2.9): the place is read in the body's top
+         block, where its parameters are declared, and moves nothing out. *)
+      | Bodies.Subscript { signature; params; place } ->
+          Bodies.within env b (fun () ->
+              verb env projections blocks signature params (fun w -> expr env w place))
       | Bodies.Constant { ty; export; value; _ } ->
           let w = fresh ty in
           (match (export, value.T.Expr.node) with

@@ -220,7 +220,7 @@ let check_instance env (p : pending) =
               signature = p.p_sig;
               args = binding_args p.p_sig p.p_subst;
               params;
-              body;
+              body = T.Instance.Block body;
               note = Some (describe_instance p.p_sig p.p_subst p.p_at);
             }
             :: !(env.instances.checked)
@@ -334,7 +334,7 @@ let run env (instances : instances) : T.Program.t =
               signature = { s with ret = v.T.Expr.ty };
               args = binding_args s subst;
               params;
-              body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return v; span = v.T.Expr.span } ]; span = v.T.Expr.span };
+              body = T.Instance.Place v;
               note = None;
             }
             :: acc

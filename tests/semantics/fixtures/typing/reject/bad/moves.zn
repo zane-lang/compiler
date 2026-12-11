@@ -117,3 +117,12 @@ Platter{ cup ^Cup = houseCup; spare ^Cup = Cup(Int(6)); } => init{ cup; spare; }
 /// does: a temporary is no reference source.
 type Peek = #struct { size Int; }
 Peek{ mug &Cup = Cup(Int(7)); size Int; } => init{ size; }
+
+/// A subscript's place is read in its body's top block, where its parameters
+/// are declared, for a declared subscript as for a generic one's instance:
+/// the place may move a `^T` parameter, and never `this`, a borrow.
+type Dresser = #struct { slots @primitives$ArrayRef<Int, 3>; }
+Int pourOut(cup ^Cup) => Int(0);
+Int stashAway(board ^Dresser) => Int(0);
+(this Dresser)[cup ^Cup] => this.slots[pourOut(cup)];
+(this Dresser)[cup ^Cup, at Int] => this.slots[stashAway(this)];

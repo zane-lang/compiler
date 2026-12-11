@@ -230,7 +230,7 @@ let instance spans d (i : Instance.t) =
           (List.map (fun ((p : Ty.param), a) -> p.Ty.name ^ " = " ^ Ty.arg_to_string a) i.Instance.args)))
     (Option.value ~default:Source.Span.none (Hashtbl.find_opt spans i.Instance.decl));
   each (deeper d) (local "param") (List.map (fun (p : Parameter.t) -> p.Parameter.local) i.Instance.params);
-  block (deeper d) i.Instance.body
+  match i.Instance.body with Instance.Block b -> block (deeper d) b | Instance.Place v -> expr (deeper d) v
 
 (* [source] finds a file's text by the path its spans carry, which is the
    path the build read it from. *)

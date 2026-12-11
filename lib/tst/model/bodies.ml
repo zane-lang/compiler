@@ -7,9 +7,8 @@
 
    A body is one of:
    - a verb's checked body, and each instance of a generic verb (D12);
-   - a declared subscript's value, the place it names (functions.md §2.9),
-     and each instance of a generic subscript, whose body pass 5 builds as a
-     block that returns that place;
+   - a subscript's place, the one it names (functions.md §2.9), for a
+     declared subscript and for each instance of a generic one;
    - a constant's value, a lambda-variable's lambda included;
    - an enum map's entries, one value per case;
    - a field constructor's default (types.md §3.3), one value per entry
@@ -30,13 +29,11 @@ type code =
   (* An enum map's entries, by case, in the order declared. *)
   | Entries of (string * T.Expr.t) list
 
-(* A subscript's body: the place it names, as a declaration holds it, or
-   as pass 5 builds an instance's body, a block that returns the place. *)
-type place = Place of T.Expr.t | Returning of T.Block.t
-
 type form =
   | Verb of { signature : S.t; params : T.Parameter.t list; body : T.Block.t }
-  | Subscript of { signature : S.t; params : T.Parameter.t list; body : place }
+  (* A subscript's body is the place it names, for a declaration and for an
+     instance alike. *)
+  | Subscript of { signature : S.t; params : T.Parameter.t list; place : T.Expr.t }
   (* [export] is the C symbol of an exported lambda (packages.md §8.2). *)
   | Constant of { name : string; ty : Ty.t; export : string option; value : T.Expr.t }
   | Enum_map of { enum : Ty.t; property : string; ty : Ty.t; entries : (string * T.Expr.t) list }
@@ -65,7 +62,7 @@ let of_decl (d : T.Decl.t) =
       Some (declared id (Verb { signature; params; body }))
   | T.Decl.Verb { body = T.Decl.Per_instance | T.Decl.Foreign _; _ } -> None
   | T.Decl.Subscript { signature; params; value = Some v } ->
-      Some (declared id (Subscript { signature; params; body = Place v }))
+      Some (declared id (Subscript { signature; params; place = v }))
   | T.Decl.Subscript { value = None; _ } -> None
   | T.Decl.Constant { name; ty; value; export } -> Some (declared id (Constant { name; ty; export; value }))
   | T.Decl.Enum_map { enum; property; ty; entries } ->
@@ -75,8 +72,9 @@ let of_decl (d : T.Decl.t) =
 let of_instance (i : T.Instance.t) =
   let signature = i.T.Instance.signature and params = i.T.Instance.params and body = i.T.Instance.body in
   let form =
-    if signature.S.kind = S.Subscript then Subscript { signature; params; body = Returning body }
-    else Verb { signature; params; body }
+    match body with
+    | T.Instance.Place place -> Subscript { signature; params; place }
+    | T.Instance.Block body -> Verb { signature; params; body }
   in
   { decl = i.T.Instance.decl; form; instance = Some i }
 
@@ -116,8 +114,7 @@ let all (p : T.Program.t) =
 let code b =
   match b.form with
   | Verb { body; _ } -> Block body
-  | Subscript { body = Place v; _ } -> Value v
-  | Subscript { body = Returning body; _ } -> Block body
+  | Subscript { place; _ } -> Value place
   | Constant { value; _ } | Default { value; _ } -> Value value
   | Enum_map { entries; _ } -> Entries entries
 

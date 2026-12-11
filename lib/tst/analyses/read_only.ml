@@ -596,10 +596,18 @@ let bodies env (p : T.Program.t) =
       let decl = Some b.Bodies.decl and signature = Bodies.signature b and params = Bodies.params b in
       let within f = Bodies.within env b f in
       match b.Bodies.form with
-      | Bodies.Verb { body; _ } | Bodies.Subscript { body = Bodies.Returning body; _ } ->
-          [ { decl; signature; params; run = (fun w -> within (fun () -> block env w body)) } ]
-      | Bodies.Subscript { body = Bodies.Place v; _ } ->
-          [ { decl; signature; params; run = (fun w -> w.returned <- Taint.union w.returned (expr env w v)) } ]
+      | Bodies.Verb { body; _ } -> [ { decl; signature; params; run = (fun w -> within (fun () -> block env w body)) } ]
+      (* A subscript hands back the place its body names, read in place: its
+         whole taint (functions.md §2.9). *)
+      | Bodies.Subscript { place; _ } ->
+          [
+            {
+              decl;
+              signature;
+              params;
+              run = (fun w -> within (fun () -> w.returned <- Taint.union w.returned (expr env w place)));
+            };
+          ]
       | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ ->
           List.map
             (fun v -> { decl = None; signature = None; params = []; run = (fun w -> ignore (expr env w v)) })

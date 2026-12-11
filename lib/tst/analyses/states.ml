@@ -58,13 +58,8 @@ let projections (p : T.Program.t) =
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
-      | Bodies.Subscript { params = this :: _; body; _ } when not (Hashtbl.mem table b.Bodies.decl) -> (
-          let add v = Hashtbl.replace table b.Bodies.decl (this.T.Parameter.local.T.Local.id, v) in
-          match body with
-          | Bodies.Place v -> add v
-          (* Pass 5 builds an instance's body as one `return` of the place. *)
-          | Bodies.Returning { T.Block.stats = [ { T.Stat.node = T.Stat.Return v; _ } ]; _ } -> add v
-          | Bodies.Returning _ -> ())
+      | Bodies.Subscript { params = this :: _; place; _ } when not (Hashtbl.mem table b.Bodies.decl) ->
+          Hashtbl.replace table b.Bodies.decl (this.T.Parameter.local.T.Local.id, place)
       | _ -> ())
     (Bodies.all p);
   table

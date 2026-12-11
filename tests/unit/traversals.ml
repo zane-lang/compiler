@@ -443,10 +443,16 @@ let bodies check =
       signature = Tst.Intrinsics.negate_signature;
       args = [];
       params = [];
-      body = instance_body;
+      body = T.Instance.Block instance_body;
       note = None;
     }
   in
+  (* A generic subscript's instance holds its place, as a declared
+     subscript does, and its body is that place. *)
+  let place = leaf () in
+  let subscript = B.of_instance { instance with T.Instance.body = T.Instance.Place place } in
+  check "Tst.Bodies.of_instance gives a subscript's instance its place"
+    ((match subscript.B.form with B.Subscript _ -> true | _ -> false) && same_code (B.code subscript) (B.Value place));
   let program =
     {
       T.Program.packages = [ { T.Package.name = "p"; decls } ];

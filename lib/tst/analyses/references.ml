@@ -317,11 +317,12 @@ let run env (p : T.Program.t) =
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
-      | Bodies.Verb { signature; params; body } | Bodies.Subscript { signature; params; body = Bodies.Returning body }
-        ->
+      | Bodies.Verb { signature; params; body } ->
           Bodies.within env b (fun () -> verb env projections signature params (fun w -> block env w body))
-      | Bodies.Subscript { signature; params; body = Bodies.Place v } ->
-          verb env projections signature params (fun w -> expr env w v)
+      (* A subscript's body is a place, which it hands back without storing
+         it anywhere (functions.md §2.9). *)
+      | Bodies.Subscript { signature; params; place } ->
+          Bodies.within env b (fun () -> verb env projections signature params (fun w -> expr env w place))
       | Bodies.Constant { ty; value; _ } ->
           let w = fresh projections ty in
           expr env w value;

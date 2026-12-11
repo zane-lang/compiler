@@ -282,15 +282,19 @@ module Decl = struct
   type t = { id : int; span : Span.t; node : node }
 end
 
-(* One body per distinct set of arguments a generic verb was called with
-   (D12). *)
+(* One body per distinct set of arguments a generic verb or subscript was
+   called with (D12). *)
 module Instance = struct
+  (* A verb's instance holds a block; a subscript's holds the place its body
+     names (functions.md §2.9), as a declared subscript does. *)
+  type body = Block of Block.t | Place of Expr.t
+
   type t = {
     decl : int;
     signature : Signature.t;
     args : (Ty.param * Ty.arg) list;
     params : Parameter.t list;
-    body : Block.t;
+    body : body;
     (* The origin of the instance, for a diagnostic inside it: the generic,
        its arguments, and the call that required the instance. *)
     note : string option;
