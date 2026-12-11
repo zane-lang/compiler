@@ -913,9 +913,10 @@ let rec expr run fr (e : Expr.t) : v =
   | Expr.Escape { value; _ } -> expr run fr value
   (* A new list computes what the expansion it stands for computes, as
      codegen emits it (Cgt.Nodes.Stat.list_expansion). *)
-  | Expr.Make_list { list; body } -> expr run fr (Stat.list_expansion ~fresh:written ~list ~body e.Expr.ty)
+  | Expr.Make_list { list; body } ->
+      written_out (fun () -> expr run fr (Stat.list_expansion ~fresh:written ~list ~body e.Expr.ty))
   | Expr.Push { list; value; stride; layout } ->
-      expr run fr (Stat.push_expansion ~fresh:written ~list ~value ~stride ~layout)
+      written_out (fun () -> expr run fr (Stat.push_expansion ~fresh:written ~list ~value ~stride ~layout))
 
 and stats run fr body = List.iter (stat run fr) body
 
@@ -924,6 +925,13 @@ and stats run fr body = List.iter (stat run fr) body
 and written () =
   decr written_ids;
   !written_ids
+
+(* Runs a node's expansion. Its ids are dead once it has run, so the next
+   node takes them again: a loop that pushes keeps as many of them in the
+   frame's table as its nodes nest deep, not one set per pass. *)
+and written_out f =
+  let before = !written_ids in
+  Fun.protect ~finally:(fun () -> written_ids := before) f
 
 and stat run fr (s : Stat.t) =
   tick run;

@@ -196,7 +196,10 @@ let written_nodes () =
     (Materialize.const made = Some (Value.List { stride = 8; element = C.Ty.I64; layout = None; items = [ Value.Int 4L; Value.Int 5L ] }));
   let c = Value.List { stride = 8; element = C.Ty.I64; layout = None; items = [ Value.Int 4L; Value.Int 5L ] } in
   check "a folded list is a new list and back"
-    (Option.bind (Materialize.expr ~fresh:(let n = ref 10 in fun () -> incr n; !n) list c) Materialize.const = Some c)
+    (Option.bind (Materialize.expr ~fresh:(let n = ref 10 in fun () -> incr n; !n) list c) Materialize.const = Some c);
+  let texts = Value.List { stride = 24; element = C.Ty.Handle; layout = None; items = List.init 20 (fun _ -> Value.Text "a") } in
+  check "a long list of one string is pushed element by element"
+    (Option.bind (Materialize.expr ~fresh:(let n = ref 10 in fun () -> incr n; !n) list texts) Materialize.const = Some texts)
 
 (* Calls run, outputs are kept in order, a call made again is remembered
    when a loop or work that grows with a value is reachable from it, and a budget spent or a constant made where it is read stops the run. *)

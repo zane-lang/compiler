@@ -59,13 +59,20 @@ let rec expr ?fresh (t : Ty.t) (c : V.const) : Expr.t option =
             Stat.Eval { Expr.node = Expr.Push { list = ptr (Expr.Address r); value; stride; layout }; ty = Ty.Void }
           in
           let made body = Some { Expr.node = Expr.Make_list { list = r; body }; ty = t } in
-          match items with
-          | first :: rest when List.length items >= looped_from && List.for_all (V.same first) rest -> (
-              match expr ~fresh element first with
-              | Some value when plain value ->
-                  made [ Stat.Repeat { count = int (List.length items); pass = None; body = [ push value ] } ]
-              | _ -> None)
-          | _ ->
+          let looped =
+            match items with
+            | first :: rest when List.length items >= looped_from && List.for_all (V.same first) rest -> (
+                match expr ~fresh element first with
+                | Some value when plain value ->
+                    made [ Stat.Repeat { count = int (List.length items); pass = None; body = [ push value ] } ]
+                | _ -> None)
+            | _ -> None
+          in
+          (* A list of anything else, such as a long one of one string, has
+             each element pushed in turn. *)
+          match looped with
+          | Some e -> Some e
+          | None ->
               let values = List.map (expr ~fresh element) items in
               if List.for_all Option.is_some values then made (List.map (fun v -> push (Option.get v)) values)
               else None)
