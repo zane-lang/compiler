@@ -599,12 +599,15 @@ let run env (p : T.Program.t) =
      constant, an enum map or a default. Such a value has no summary, so its
      parameters take no role: a parameter's role lets a clash become a
      requirement on the callers (Apart_if), and a value would drop that
-     requirement, so the clash is reported in the value instead. *)
+     requirement, so the clash is reported in the value instead. A declared
+     subscript's place is walked the same way, because no use of a subscript
+     reads a summary ([params_of] has no case for one). *)
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
         let within f = Bodies.within env b f in
         match (b.Bodies.form, Bodies.code b) with
+        | Bodies.Subscript { place; _ }, _ when Option.is_none b.Bodies.instance -> [ (None, [], `Expr place, within) ]
         | Bodies.Subscript { place; _ }, _ -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Expr place, within) ]
         | _, Bodies.Block body -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, within) ]
         | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, [], `Expr v, within)) (Bodies.values b))

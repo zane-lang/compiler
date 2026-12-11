@@ -118,12 +118,14 @@ type 'v hooks = {
 
 (* How a flow analysis treats the events of one constructor's nodes: its
    hooks act on them, or the events do not concern it, for the reason
-   given. Each flow analysis lists every expression constructor whose
-   nodes produce events (a node with parts, and a read of a local) and
-   every statement constructor, by name; the coverage test in
-   tests/unit/traversals.ml checks that each list names exactly those
-   constructors, so a new constructor fails the test until every flow
-   analysis states how it treats the new constructor's events. *)
+   given. Each flow analysis lists, by name, every expression constructor
+   whose nodes have parts, [Var], and every statement constructor; the
+   coverage test in tests/unit/traversals.ml checks that each list names
+   exactly those constructors. A new constructor with parts, or a new
+   statement, therefore fails the test until every flow analysis states how
+   it treats the constructor's events. The test selects constructors by
+   their parts, so a new leaf constructor that produces an event must be
+   added to the test's selection by hand, as [Var] is. *)
 type concern = Acts | Irrelevant of string
 
 type coverage = { exprs : (string * concern) list; stats : (string * concern) list }
@@ -156,17 +158,45 @@ let nothing =
 let written (e : T.Expr.t) passes =
   match e.T.Expr.node with T.Expr.Op { swapped = true; _ } -> List.rev passes | _ -> passes
 
+(* A table keyed by a node's identity. *)
+module By_node = Hashtbl.Make (struct
+  type t = T.Expr.t
+
+  let equal = ( == )
+  let hash (e : T.Expr.t) = Hashtbl.hash e.T.Expr.span
+end)
+
+(* A node with more parts than this looks their values up in a table, so a
+   long literal does not search a list once per entry. *)
+let few = 16
+
 let rec expr : 'v. 'v hooks -> frame -> ?path:bool -> dest -> T.Expr.t -> 'v =
  fun h fr ?(path = false) dest e ->
-  let got = ref [] in
+  let got = ref [] and count = ref 0 and table = ref None in
   let sub ?(path = false) d x =
     let v = expr h fr ~path d x in
     got := (x, v) :: !got;
+    incr count;
+    table := None;
     v
   in
   let stored d x = h.store fr d x (sub d x) in
+  let find x =
+    if !count <= few then List.assq_opt x !got
+    else
+      let t =
+        match !table with
+        | Some t -> t
+        | None ->
+            let t = By_node.create !count in
+            List.iter (fun (k, v) -> if not (By_node.mem t k) then By_node.add t k v) !got;
+            table := Some t;
+            t
+      in
+      By_node.find_opt t x
+  in
   let get x =
-    match List.assq_opt x !got with
+    match find x with
     | Some v -> v
     | None -> Diagnostic.bug ~span:x.T.Expr.span "Flow: the value of a part that was not walked"
   in
@@ -180,7 +210,9 @@ let rec expr : 'v. 'v hooks -> frame -> ?path:bool -> dest -> T.Expr.t -> 'v =
   | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, t, entry) -> stored (Entry t) entry) (Entries.typed e)
   | T.Expr.Case { case; payload } -> stored (Payload { variant = e; case }) payload
   | T.Expr.Field { target; _ } ->
-      let is_path = Option.is_some (States.field_path e) in
+      (* The target of a field path is a field path too, so only the
+         outermost [Field] of a path builds it. *)
+      let is_path = path || Option.is_some (States.field_path e) in
       ignore (sub ~path:is_path Nowhere target);
       if is_path && not path then h.read fr e
   | T.Expr.Map_read { target; _ } | T.Expr.Spawn target | T.Expr.Comptime target -> ignore (sub Nowhere target)
