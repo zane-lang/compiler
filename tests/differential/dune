@@ -19,3 +19,11 @@
  (modules runtime_corpus)
  (libraries cgt optimize unix)
  (deps runtime_driver.exe))
+
+(test
+ (name agreement)
+ (modules agreement)
+ (libraries cgt driver optimize tst unix)
+ (deps
+  (source_tree ../codegen/fixtures)
+  (glob_files ../codegen/golden/*.out)))
