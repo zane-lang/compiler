@@ -222,7 +222,7 @@ let taken_for env depends (s : T.Stat.t) =
     match s.T.Stat.node with T.Stat.Let { local; _ } -> local.T.Local.id = id | _ -> false
   in
   let takes id =
-    Hashtbl.mem depends id && ((not (Hashtbl.mem env.Env.foreign_locals id)) || declares id)
+    Hashtbl.mem depends id && ((not (Env.is_foreign_local env id)) || declares id)
   in
   List.find_opt takes (writes env s)
 
@@ -310,7 +310,7 @@ let declared_problem env levels m id (x : T.Local.t) j =
    call, if it has none. *)
 let local_problem env ~params ~around levels m id (x : T.Local.t) =
   let mem = List.exists (fun (l : T.Local.t) -> l.T.Local.id = id) in
-  if Hashtbl.mem env.Env.foreign_locals id then None
+  if Env.is_foreign_local env id then None
   else
     match declared_at levels id with
     | Some j -> declared_problem env levels m id x j
@@ -423,11 +423,17 @@ let rec body env multi exiting ~params (root : T.Block.t) =
     (`Block root);
   List.rev !found
 
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Foreign_locals
+  | `Types ]
+
 (* Every body of the program, defaults included. A value has no parameters.
    The search for a marked call's path reads a body as levels of
    statements, each with the statement that holds the next level (path), so
    a value is read as a body whose one statement is the value. *)
-let run env ~multi ~exiting (p : T.Program.t) =
+let run (env : reads Env.t) ~multi ~exiting (p : T.Program.t) =
   let one ~params b = body env multi exiting ~params b in
   let as_body (e : T.Expr.t) =
     let span = e.T.Expr.span in

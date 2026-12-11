@@ -49,34 +49,34 @@ let dirty env =
   Env.at_origin env span (fun () -> Env.with_note env "in an instance" (fun () -> Env.error env span "an error"));
   Env.veiled_error env span "a veiled use";
   ignore (Overloads.defer_block env (fun _ -> { T.Block.binder = None; stats = []; span }));
-  Tst.Uses.add env.Env.per_check.uses written (Tst.Uses.Package "app");
-  Tst.Uses.probe env.Env.per_check.uses written (Tst.Uses.Type_member_of int)
+  Tst.Uses.add (Env.uses env) written (Tst.Uses.Package "app");
+  Tst.Uses.probe (Env.uses env) written (Tst.Uses.Type_member_of int)
 
 (* A check that records the names it resolves, as the language server's
    does, so that [quietly] has a recording to turn off. *)
-let recording () = { (Env.create ()) with Env.per_check = Env.per_check ~uses:(Tst.Uses.create true) () }
+let recording () = Env.create ~uses:(Tst.Uses.create true) ()
 
 let run () =
   (* Every per-check field is reset in the fork, and left alone outside. *)
   let env = recording () in
   dirty env;
-  check "dirty fills every per-check field" (all_dirty env.Env.per_check);
-  let before = produced env.Env.per_check in
-  let decls = !(env.Env.counters.next_decl) in
+  check "dirty fills every per-check field" (all_dirty (Env.produced env));
+  let before = produced (Env.produced env) in
+  let decls = Env.fresh_decl_id env in
   Env.quietly env (fun quiet ->
-      check "a fork starts with every per-check field empty" (clean quiet.Env.per_check);
-      check "a fork records no names" (not quiet.Env.per_check.uses.Tst.Uses.recording);
+      check "a fork starts with every per-check field empty" (clean (Env.produced quiet));
+      check "a fork records no names" (not (Env.uses quiet).Tst.Uses.recording);
       dirty quiet;
       (* [dirty] records no use in a fork, which records nothing; the rest
          it fills. *)
       check "a fork keeps what it produces"
-        (List.for_all (fun (f, n) -> n > 0 || f = "uses") (produced quiet.Env.per_check));
-      incr quiet.Env.counters.next_decl;
+        (List.for_all (fun (f, n) -> n > 0 || f = "uses") (produced (Env.produced quiet)));
+      ignore (Env.fresh_decl_id quiet);
       Env.at_origin quiet span (fun () ->
-          check "a fork shares the origin" (Option.is_some !(env.Env.origin))));
-  check "a fork leaves every per-check field of its caller as it was" (produced env.Env.per_check = before);
-  check "a fork shares the counters" (!(env.Env.counters.next_decl) = decls + 1);
-  check "a fork's origin is restored" (Option.is_none !(env.Env.origin));
+          check "a fork shares the origin" (Option.is_some (Env.origin env))));
+  check "a fork leaves every per-check field of its caller as it was" (produced (Env.produced env) = before);
+  check "a fork shares the counters" (Env.fresh_decl_id env = decls + 2);
+  check "a fork's origin is restored" (Option.is_none (Env.origin env));
   (* A fork inside a fork leaves the outer fork as it was. *)
   let env = recording () in
   Env.quietly env (fun outer ->
@@ -85,12 +85,12 @@ let run () =
         Env.quietly outer (fun inner ->
             Env.error inner span "inner";
             Env.veiled_error inner span "inner veiled";
-            List.length !(inner.Env.per_check.diagnostics))
+            List.length !(Env.diagnostics inner))
       in
       check "a nested fork starts from nothing" (inner_saw = 1);
       check "a nested fork leaves the fork around it as it was"
-        (List.length !(outer.Env.per_check.diagnostics) = 1 && !(outer.Env.per_check.veiled_diagnostics) = []));
-  check "nested forks leave the check as it was" (clean env.Env.per_check);
+        (List.length !(Env.diagnostics outer) = 1 && !(Env.veiled_diagnostics outer) = []));
+  check "nested forks leave the check as it was" (clean (Env.produced env));
   (* A fork that raises leaves its caller as it was, and the origin and
      note it ran under are restored. *)
   let env = recording () in
@@ -100,9 +100,9 @@ let run () =
    with
   | () -> check "the raising fork raised" false
   | exception Failure _ -> ());
-  check "a fork that raises leaves its caller as it was" (clean env.Env.per_check);
+  check "a fork that raises leaves its caller as it was" (clean (Env.produced env));
   check "a fork that raises leaves origin and note restored"
-    (Option.is_none !(env.Env.origin) && Option.is_none !(env.Env.note));
+    (Option.is_none (Env.origin env) && Option.is_none (Env.note env));
   (* Forks of one check taken side by side, on two domains at once, each
      keep their own diagnostics, and the check keeps none of them. Neither
      fork sets the origin or the note, which forks share. *)
@@ -111,13 +111,13 @@ let run () =
     for _ = 1 to n do
       Env.error quiet span "side by side"
     done;
-    List.length !(quiet.Env.per_check.diagnostics)
+    List.length !(Env.diagnostics quiet)
   in
   let a = Domain.spawn (fun () -> Env.quietly env (errors 300))
   and b = Domain.spawn (fun () -> Env.quietly env (errors 500)) in
   let a = Domain.join a and b = Domain.join b in
   check "forks side by side each keep their own diagnostics" (a = 300 && b = 500);
-  check "forks side by side leave the check as it was" (clean env.Env.per_check);
+  check "forks side by side leave the check as it was" (clean (Env.produced env));
   (* An analysis's walk silences its own rounds with
      [Fixpoint.without_reports], which turns the flag back however the
      rounds end. *)
@@ -156,14 +156,14 @@ let call_blocks () =
   in
   check "a deferred block argument is named by its id" resolved;
   check "a resolved block argument is typed once, with its binder" (!typed_at = [ int ]);
-  check "a resolved call leaves no block argument queued" (!(env.Env.per_check.pending_blocks) = []);
+  check "a resolved call leaves no block argument queued" (!(Env.pending_blocks env) = []);
   typed_at := [];
   Overloads.with_call_blocks env (fun () -> ignore (Overloads.defer_block env finish));
   check "an unresolved block argument is typed at the error type" (!typed_at = [ Tst.Ty.Error ]);
-  check "an unresolved call leaves no block argument queued" (!(env.Env.per_check.pending_blocks) = []);
+  check "an unresolved call leaves no block argument queued" (!(Env.pending_blocks env) = []);
   typed_at := [];
   (match Overloads.with_call_blocks env (fun () -> ignore (Overloads.defer_block env finish); failwith "stop") with
   | () -> check "the raising call raised" false
   | exception Failure _ -> ());
   check "a call that raises types none of its block arguments" (!typed_at = []);
-  check "a call that raises leaves no block argument queued" (!(env.Env.per_check.pending_blocks) = [])
+  check "a call that raises leaves no block argument queued" (!(Env.pending_blocks env) = [])

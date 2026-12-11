@@ -29,7 +29,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
   in
   let homes = List.filter_map (fun (e : T.Expr.t) -> Verb_signatures.home e.T.Expr.ty) passed in
   let cands =
-    Verbs.operators env.verbs op.N.Operator.node |> List.rev
+    Verbs.operators (Env.verbs env) op.N.Operator.node |> List.rev
     |> List.filter (fun (s : S.t) -> List.mem s.home homes)
   in
   (* An operator on a veiled operand resolves in each instance (generics.md
@@ -49,7 +49,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
 let flip_call env ~flow ctx span value handle =
   let actual = value_actual value in
   let homes = Option.to_list (Verb_signatures.home value.T.Expr.ty) in
-  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips env.verbs) in
+  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) in
   let missing () =
     if not (any_veiled [ actual ]) then
       error env span

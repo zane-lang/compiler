@@ -73,7 +73,7 @@ let typed_defaults env ?(report = true) (d : decl) (s : S.t) subst =
 let check_defaults env (d : decl) (s : S.t) =
   match typed_defaults env d s [] with
   | [] -> ()
-  | values -> if s.S.generics = [] then env.instances.defaults := { T.Defaults.decl = d.id; args = []; values } :: !(env.instances.defaults)
+  | values -> if s.S.generics = [] then (Env.instances env).defaults := { T.Defaults.decl = d.id; args = []; values } :: !((Env.instances env).defaults)
 
 
 (* An enum-map entry is a coercion site (adt.md §6): its value matches
@@ -106,7 +106,7 @@ let type_definition env (info : type_info) : T.Decl.definition =
          data handle when it has a free function, and a capability
          otherwise. *)
       let kind =
-        match Verbs.handle_kind env.verbs info.tid with
+        match Verbs.handle_kind (Env.verbs env) info.tid with
         | Some k -> k
         | None -> if h.T.Handle.free = None then T.Decl.Capability else T.Decl.Data
       in
@@ -125,7 +125,7 @@ let subscript_declaration env (d : decl) (s : S.t) =
     let ty = subscript_result env d s [] d.span in
     let key = subscript_key d.id [] s in
     let params, value =
-      match Hashtbl.find_opt env.instances.subscript_instances key with
+      match Hashtbl.find_opt (Env.instances env).subscript_instances key with
       | Some (_, _, ps, v) -> (ps, Some v)
       | None -> ([], None)
     in
@@ -140,7 +140,7 @@ let verb_declaration env (d : decl) (s : S.t) =
   (* A foreign verb's body is C. A foreign verb that [Foreign_decls] rejected
      has no body, and is left out, as a verb whose signature did not resolve
      is. *)
-  if foreign then Option.map (fun f -> T.Decl.Verb { signature = s; body = T.Decl.Foreign f }) (Verbs.foreign_verb env.verbs d.id)
+  if foreign then Option.map (fun f -> T.Decl.Verb { signature = s; body = T.Decl.Foreign f }) (Verbs.foreign_verb (Env.verbs env) d.id)
   else if s.generics <> [] then Some (T.Decl.Verb { signature = s; body = T.Decl.Per_instance })
   else
     match check_body env d s [] with
@@ -152,7 +152,7 @@ let declaration env (d : decl) : T.Decl.t option =
   let node : T.Decl.node option =
     match d.kind with
     | Type_decl { name; _ } -> (
-        match Type_table.type_info env.types d.id with
+        match Type_table.type_info (Env.types env) d.id with
         | Some info ->
             Some
               (T.Decl.Type
@@ -163,7 +163,7 @@ let declaration env (d : decl) : T.Decl.t option =
                    definition = type_definition env info;
                  })
         | None -> (
-            match Type_table.alias_info env.types d.id with
+            match Type_table.alias_info (Env.types env) d.id with
             | Some a ->
                 Some (T.Decl.Alias { name = name.N.Name.text; params = a.alias_params; target = Type_decls.alias_target env a })
             | None -> None))
@@ -173,19 +173,19 @@ let declaration env (d : decl) : T.Decl.t option =
         Option.iter (Exports.check_lambda env ty) export;
         Some (T.Decl.Constant { name = name.N.Name.text; ty; value = v; export = Option.map (fun (s : N.Name.t) -> s.N.Name.text) export })
     | Enum_map { enum; property; entries; _ } ->
-        let ty = Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id) in
+        let ty = Option.value ~default:Ty.Error (Verbs.constant_type (Env.verbs env) d.id) in
         let ctx = package_context env d in
         let enum = Type_decls.resolve env (Type_decls.scope d.file) enum in
         (match Context.definition env enum with
         | Some (tid, Enum _) ->
-            List.iter (fun ((m : N.Name.t), _) -> Uses.add env.per_check.uses m.N.Name.span (Uses.Member (tid, m.N.Name.text))) entries
+            List.iter (fun ((m : N.Name.t), _) -> Uses.add (Env.uses env) m.N.Name.span (Uses.Member (tid, m.N.Name.text))) entries
         | _ -> ());
         let entries =
           List.map (fun ((m : N.Name.t), value) -> (m.N.Name.text, coerce_to env ctx (expr env ctx value) ty)) entries
         in
         Some (T.Decl.Enum_map { enum; property = property.N.Name.text; ty; entries })
     | Verb _ -> (
-        match Verbs.signature env.verbs d.id with
+        match Verbs.signature (Env.verbs env) d.id with
         | None -> None
         | Some s -> (
             check_defaults env d s;
@@ -206,12 +206,12 @@ let check_instance env (p : pending) =
       (match typed_defaults env ~report:false p.p_decl p.p_sig p.p_subst with
       | [] -> ()
       | values ->
-          env.instances.defaults :=
+          (Env.instances env).defaults :=
             { T.Defaults.decl = p.p_decl.id; args = binding_args p.p_sig p.p_subst; values }
-            :: !(env.instances.defaults));
+            :: !((Env.instances env).defaults));
       match check_body env p.p_decl p.p_sig p.p_subst with
       | Some (params, body) ->
-          env.instances.checked :=
+          (Env.instances env).checked :=
             {
               T.Instance.decl = p.p_decl.id;
               signature = p.p_sig;
@@ -220,7 +220,7 @@ let check_instance env (p : pending) =
               body = T.Instance.Block body;
               note = Some (describe_instance p.p_sig p.p_subst p.p_at);
             }
-            :: !(env.instances.checked)
+            :: !((Env.instances env).checked)
       | None -> ())
 
 (* The uses of veiled values the declaration check reported join the other
@@ -228,27 +228,30 @@ let check_instance env (p : pending) =
    use failing for one type argument, so it is dropped: one mistake, one
    diagnostic (D4). *)
 let merge_veiled env =
-  let veiled = !(env.per_check.veiled_diagnostics) in
+  let veiled = !(Env.veiled_diagnostics env) in
   let spans = List.map (fun (d : Diagnostic.t) -> d.location) veiled in
   let same d =
-    List.exists (fun (r, body) -> r == d && List.mem (Diagnostic.Location.Span body) spans) !(env.per_check.relocated)
+    List.exists (fun (r, body) -> r == d && List.mem (Diagnostic.Location.Span body) spans) !(Env.relocated env)
   in
-  env.per_check.diagnostics := veiled @ List.filter (fun d -> not (same d)) !(env.per_check.diagnostics);
-  env.per_check.veiled_diagnostics := []
+  Env.diagnostics env := veiled @ List.filter (fun d -> not (same d)) !(Env.diagnostics env);
+  Env.veiled_diagnostics env := []
 
-let run env (instances : instances) : T.Program.t =
-  let requests = Env.requests () in
-  let env = { env with instances = { instances with requests = Some requests } } in
+let run (env : Context.reads Env.t) : T.Program.t =
+  let requests =
+    match (Env.instances env).requests with
+    | Some r -> r
+    | None -> Diagnostic.bug "pass 5 starts with its queue of instance requests closed"
+  in
   (* Every constant is settled before any body names it ([Constants]). *)
   List.iter
     (fun name -> List.iter (fun d -> ignore (constant_value env d)) (package env name).decls)
-    (Names.package_order env.names);
+    (Names.package_order (Env.names env));
   let packages =
     List.map
       (fun name ->
         let pkg = package env name in
         { T.Package.name; decls = List.filter_map (declaration env) pkg.decls })
-      (Names.package_order env.names)
+      (Names.package_order (Env.names env))
   in
   (* The latest instance requested is checked first, so a chain is followed
      to its end before the instances beside it: a chain that never ends
@@ -281,18 +284,18 @@ let run env (instances : instances) : T.Program.t =
   Hashtbl.iter
     (fun _ ((t : S.t), _, _, _) ->
       match t.S.owner with S.Declared id -> Hashtbl.replace instantiated_subscripts id () | _ -> ())
-    env.instances.subscript_instances;
+    (Env.instances env).subscript_instances;
   let instantiated (d : decl) (s : S.t) =
     match s.S.kind with
     | S.Subscript -> Hashtbl.mem instantiated_subscripts d.id
     | _ -> Hashtbl.mem requests.instantiated d.id
   in
-  let env = { env with instances = { instances with requests = None } } in
+  let env = Env.without_requests env in
   List.iter
     (fun name ->
       List.iter
         (fun (d : decl) ->
-          match Verbs.signature env.verbs d.id with
+          match Verbs.signature (Env.verbs env) d.id with
           | Some s when s.S.generics <> [] ->
               let subst =
                 List.filter_map
@@ -313,12 +316,12 @@ let run env (instances : instances) : T.Program.t =
                    values leave the fork. *)
                 Env.quietly env (fun quiet ->
                     check quiet (Printf.sprintf "in %s" (quote s.S.name));
-                    let veiled = env.per_check.veiled_diagnostics in
-                    veiled := !(quiet.per_check.veiled_diagnostics) @ !veiled)
+                    let veiled = (Env.veiled_diagnostics env) in
+                    veiled := !(Env.veiled_diagnostics quiet) @ !veiled)
               else check env (Printf.sprintf "in %s, which nothing instantiates" (quote s.S.name))
           | _ -> ())
         (package env name).decls)
-    (Names.package_order env.names);
+    (Names.package_order (Env.names env));
   merge_veiled env;
   (* Generic subscripts were instantiated as their call sites were typed. *)
   let subscript_bodies =
@@ -336,18 +339,18 @@ let run env (instances : instances) : T.Program.t =
             }
             :: acc
         | _ -> acc)
-      env.instances.subscript_instances []
+      (Env.instances env).subscript_instances []
   in
   let key (i : T.Instance.t) =
     (i.decl, String.concat "," (List.map (fun (_, a) -> Ty.arg_to_string a) i.args))
   in
-  let all = List.rev !(env.instances.checked) @ subscript_bodies in
+  let all = List.rev !((Env.instances env).checked) @ subscript_bodies in
   {
     T.Program.packages;
     instances = List.sort (fun a b -> compare (key a) (key b)) all;
-    defaults = List.rev !(env.instances.defaults);
+    defaults = List.rev !((Env.instances env).defaults);
     exports = Exports.of_build env;
     export_lines = Exports.lines env;
     comptime = [];
-    types = Type_table.table env.types;
+    types = Type_table.table (Env.types env);
   }

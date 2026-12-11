@@ -42,7 +42,7 @@ let local_declaration env ctx (d : N.Decl.t) =
   | N.Decl.Var { name; type_; value } ->
       let s = Declarations.symbol env ctx ~what:"a local" ~roaming:true name type_ value in
       let local = declare env ctx Symbol name s.declared in
-      if s.foreign then Hashtbl.replace env.foreign_locals local.T.Local.id ();
+      if s.foreign then Env.set_foreign_local env local.T.Local.id;
       T.Stat.Let { local; value = s.value }
   | (N.Decl.ExportedVar _ | N.Decl.ExportLine _) as kind ->
       Exports.in_body env d.N.Decl.span kind;

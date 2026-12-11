@@ -53,7 +53,7 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
         in
         let local = fresh_local env p.N.Param.name.N.Name.text t p.N.Param.span in
         Scope.declare env inner_scope ~what:"parameter" p.N.Param.name { local; role = Parameter };
-        Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span:p.N.Param.name.N.Name.span local;
+        Uses.local (Env.uses env) ~declaration:true ~parameter:true ~span:p.N.Param.name.N.Name.span local;
         (t, local))
       params
   in

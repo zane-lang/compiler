@@ -76,12 +76,12 @@ let verb_context ~walk env (d : decl) (s : S.t) subst =
   let spans = param_spans d in
   let span_of name = Option.value ~default:d.span (List.assoc_opt name spans) in
   let identifier_spans = param_name_spans d in
-  let name_spans = if env.per_check.uses.Uses.recording then identifier_spans else [] in
+  let name_spans = if (Env.uses env).Uses.recording then identifier_spans else [] in
   (* A field constructor's own fields are what its callers' labels name
      (Constructor_calls.field_constructor_call). *)
   (match d.kind with
   | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields _; _ }; _ }; _ } ->
-      List.iter (fun (name, span) -> Uses.add env.per_check.uses ~declaration:true span (Uses.Label (d.id, name))) name_spans
+      List.iter (fun (name, span) -> Uses.add (Env.uses env) ~declaration:true span (Uses.Label (d.id, name))) name_spans
   | _ -> ());
   let params = List.map (fun ((p : Ty.param), a) -> (p.name, a)) (binding_args s subst) in
   let scope = Scope.push ~kind:Scope.List (Scope.create ~generics:(generic_spans d s) d.file) in
@@ -99,7 +99,7 @@ let verb_context ~walk env (d : decl) (s : S.t) subst =
                let at = Option.value ~default:local.T.Local.span (List.assoc_opt p.name identifier_spans) in
                Scope.bind scope p.name at { local; role = (if subject then This else Parameter) };
                Option.iter
-                 (fun span -> Uses.local env.per_check.uses ~declaration:true ~parameter:true ~span local)
+                 (fun span -> Uses.local (Env.uses env) ~declaration:true ~parameter:true ~span local)
                  (List.assoc_opt p.name name_spans);
                [ { T.Parameter.param = p; index; local; subject } ])
          s.params)

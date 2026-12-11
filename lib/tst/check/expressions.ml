@@ -34,8 +34,8 @@ let expr env ?(flow = false) ctx (e : N.Expr.t) : T.Expr.t =
          an error anywhere in it is not passed on, so neither the call nor
          an instance reports the error again: `&Missing` is not also
          reported as a reference filling a `ListRef`. *)
-      let before = !(env.per_check.diagnostics) in
-      let failed () = !(env.per_check.diagnostics) != before in
+      let before = !(Env.diagnostics env) in
+      let failed () = !(Env.diagnostics env) != before in
       (* A passed type fills a type parameter, as a `< >` argument does, and
          [Type_decls.type_argument] holds both to one rule. *)
       match Type_decls.type_argument env span (Type_decls.resolve env (type_scope ctx) te) with

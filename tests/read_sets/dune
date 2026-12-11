@@ -1,0 +1,30 @@
+; The read set of each checker pass is a type (docs/design/semantics.md §3):
+; this rule checks the table in §3 against those types, and checks that the
+; types do reject what they exist to reject. [check.exe] compiles OCaml
+; probes against the interfaces of the `tst` library with the compiler that
+; built it: one file of type-equality witnesses, generated from the table,
+; must compile, and each probe in probes/ must fail with the message its
+; first line names. The table must also have a row for every module of
+; lib/tst that declares a [reads] type.
+
+(executable
+ (name check)
+ (modules check)
+ (libraries str))
+
+(rule
+ (alias runtest)
+ (deps
+  ../../docs/design/semantics.md
+  (glob_files probes/*.ml)
+  %{cmo:../../lib/tst/model/env}
+  (glob_files ../../lib/tst/.tst.objs/byte/*.cmi)
+  (glob_files_rec ../../lib/tst/*.ml))
+ (action
+  (run
+   %{exe:check.exe}
+   %{ocamlc}
+   %{cmo:../../lib/tst/model/env}
+   ../../docs/design/semantics.md
+   probes
+   ../../lib/tst)))

@@ -11,7 +11,7 @@ open Instances
 
 (* An argument while its call resolves: a typed value, or a block argument
    whose typing waits for the callee ([defer_block]), named by its id in
-   [Env.per_check.pending_blocks]. Only [finish_blocks] turns one into a
+   [Env.pending_blocks]. Only [finish_blocks] turns one into a
    [T.Arg.t], so a call's arguments reach the tree with every block typed. *)
 module Pending = struct
   type t = Value of T.Expr.t | Deferred_block of int
@@ -68,7 +68,7 @@ let implicit_constructors env ~src ~dst =
   | None -> []
   | Some key ->
       let homes = List.filter_map Verb_signatures.home [ src; dst ] in
-      Verbs.constructors env.verbs key
+      Verbs.constructors (Env.verbs env) key
       |> List.filter (fun (s : S.t) -> S.is_implicit s && List.mem s.home homes)
       |> List.filter_map converts
 
@@ -401,13 +401,13 @@ type resolution = Resolved of outcome | No_match | Ambiguous of S.t list
 (* A block argument that [finish] types later, once its call has resolved
    ([Env.deferred_block]), as the argument that stands for it until then. *)
 let defer_block env finish =
-  let n = env.counters.next_block in
-  incr n;
-  env.per_check.pending_blocks := { Env.deferred_id = !n; finish; typed = None } :: !(env.per_check.pending_blocks);
-  Pending.Deferred_block !n
+  let id = Env.fresh_block_id env in
+  let pending = Env.pending_blocks env in
+  pending := { Env.deferred_id = id; finish; typed = None } :: !pending;
+  Pending.Deferred_block id
 
 let typed_block env id binder =
-  match List.find_opt (fun (p : Env.deferred_block) -> p.deferred_id = id) !(env.per_check.pending_blocks) with
+  match List.find_opt (fun (p : Env.deferred_block) -> p.deferred_id = id) !(Env.pending_blocks env) with
   | None -> Diagnostic.bug "a deferred block argument is typed outside the call that holds it"
   | Some { typed = Some t; _ } -> t
   | Some p ->
@@ -441,12 +441,12 @@ let finish_blocks env (o : candidate) : outcome =
    reported, once each (D4). Should [f] raise, its blocks are dropped
    untyped. *)
 let with_call_blocks env f =
-  let mark = !(env.counters.next_block) + 1 in
+  let mark = Env.next_block_id env in
   let settle ~report =
     let mine, rest =
-      List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(env.per_check.pending_blocks)
+      List.partition (fun (p : Env.deferred_block) -> p.deferred_id >= mark) !(Env.pending_blocks env)
     in
-    env.per_check.pending_blocks := rest;
+    Env.pending_blocks env := rest;
     if report then
       List.iter
         (fun (p : Env.deferred_block) -> if Option.is_none p.typed then ignore (p.finish Ty.Error))
@@ -536,7 +536,7 @@ let request_coercions env (o : outcome) =
     | T.Expr.Coerce { ctor = { T.Verb_ref.owner = S.Declared id; instance; _ }; _ }
     | T.Expr.Coerce_elements { ctor = { T.Verb_ref.owner = S.Declared id; instance; _ }; _ }
       when instance <> [] -> (
-        match Verbs.signature env.verbs id with
+        match Verbs.signature (Env.verbs env) id with
         | Some s -> ignore (request env s (List.map (fun ((p : Ty.param), a) -> (p.id, a)) instance) e.T.Expr.span)
         | None -> ())
     | _ -> ());

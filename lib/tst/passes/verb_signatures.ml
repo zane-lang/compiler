@@ -33,7 +33,7 @@ let introduce env (scope : unit Scope.t) (scan : Introductions.t) : Introduction
         | Introductions.Introduction i -> (
             match List.assoc_opt i.name found with
             | Some p ->
-                Uses.param env.per_check.uses ~declaration:false i.at p;
+                Uses.param (Env.uses env) ~declaration:false i.at p;
                 if p.Ty.kind <> i.kind then
                   error env i.span (Printf.sprintf "%s is introduced as both a type and a number" (quote i.name));
                 found
@@ -42,7 +42,7 @@ let introduce env (scope : unit Scope.t) (scan : Introductions.t) : Introduction
                   (Scope.declare_generic env scope ~types:(i.kind = Ty.Type_kind)
                      { N.Name.text = i.name; span = i.at });
                 let p = Env.fresh_param env ~name:i.name ~kind:i.kind in
-                Uses.param env.per_check.uses ~declaration:true i.at p;
+                Uses.param (Env.uses env) ~declaration:true i.at p;
                 found @ [ (i.name, p) ])
         | Introductions.Wrong_concept { at; name } ->
             error env at
@@ -258,7 +258,7 @@ let body_calls (v : N.Verb_decl.t) =
   | N.Verb_decl.Subscript { value; _ } -> Sst.Walk.calls_of_expr value
 
 let all_verbs env () =
-  Names.fold_decls (fun _ (d : decl) acc -> match d.kind with Verb v -> (d, v) :: acc | _ -> acc) env.names []
+  Names.fold_decls (fun _ (d : decl) acc -> match d.kind with Verb v -> (d, v) :: acc | _ -> acc) (Env.names env) []
 
 (* The methods by name and the constructors by the type they build and the
    member they name, each found once, so a call looks its candidates up
@@ -717,9 +717,22 @@ let register (tables : verbs) v (s : S.t) =
       match type_key s.ret with Some key -> Hashtbl.add tables.constructors key s | None -> ())
   | S.Function -> ()
 
-(* Fills [tables] and hands on a view of them. *)
-let run env (tables : verbs) =
-  let env = { env with verbs = Verbs.view tables } in
+(* What pass 4 reads and writes of the environment (docs/design/semantics.md §3):
+   the names and types of passes 1 to 3, its own verbs group through its
+   view, and the packages' C interfaces, which [Foreign_decls] checks foreign
+   verbs against. *)
+type reads =
+  [ `Diagnostics
+  | `Interfaces
+  | `Names
+  | `Param_ids
+  | `Types
+  | `Uses
+  | `Verbs ]
+
+(* Fills [tables], which [Semantics.check] has already installed as the
+   environment's view of this pass's group. *)
+let run (env : reads Env.t) (tables : verbs) =
   promote env tables;
   let built = ref [] in
   List.iter
@@ -738,7 +751,7 @@ let run env (tables : verbs) =
           | Enum_map _ -> enum_map env tables d
           | Constant _ | Type_decl _ -> ())
         pkg.decls)
-    (Names.package_order env.names);
+    (Names.package_order (Env.names env));
   let built = List.rev !built in
   (* Overload identity, per package and per name. *)
   let key ((d : decl), (s : S.t)) =
@@ -799,7 +812,7 @@ let run env (tables : verbs) =
       if pkg.is_root then
         List.iter
           (fun (d : decl) ->
-            match Verbs.signature env.verbs d.id with
+            match Verbs.signature (Env.verbs env) d.id with
             | Some ({ kind = S.Function; name = "main"; params = _ :: _; _ }) ->
                 error env d.span "`main` takes no parameters: the root package reaches the console and runtime through `@program$`"
             | Some ({ kind = S.Function; name = "main"; abort = Some a; _ })
@@ -808,9 +821,8 @@ let run env (tables : verbs) =
                   "`main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts"
             | _ -> ())
           (package_values env pkg_name "main"))
-    (Names.package_order env.names);
+    (Names.package_order (Env.names env));
   List.iter
     (fun pkg_name -> List.iter (Collect.check_import_overloads env) (package env pkg_name).files)
-    (Names.package_order env.names);
-  Foreign_decls.run env tables;
-  env.verbs
+    (Names.package_order (Env.names env));
+  Foreign_decls.run (env :> Foreign_decls.reads Env.t) tables

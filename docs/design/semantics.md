@@ -22,7 +22,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | Module | Holds |
 |---|---|
 | `passes/assembly.ml` | The packages, read from their directories (§2) |
-| `model/env.ml` | The declaration tables, each file's import map, and what a check produces: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views a pass hands on, the `per_check` group (the diagnostics and `uses`, the record of resolved names, among them), and `Env.quietly`, the one way to run a check speculatively (§3) |
+| `model/env.ml` | The declaration tables, each file's import map, and what a check produces: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views of the groups, the `per_check` group (the diagnostics and `uses`, the record of resolved names, among them), and `Env.quietly`, the one way to run a check speculatively. `Env.t`'s type parameter lists the capabilities of the pass that holds it, so each pass's read set is a type (§3) |
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
 | `passes/introductions.ml` | The introductions a verb's signature writes, as a list that passes 2, 4 and 5 query: which parameter introduces each type parameter, which type parameters a parameter marks, and whether a method's subject is a type parameter |
@@ -39,15 +39,18 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (D9); the module's header names the passes that still bind a literal's payload themselves, and why |
 | `analyses/` | The analyses over the finished tree (D1) |
 | `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` D5) |
-| `index.ml` | What the language server reads of a check: the recorded uses, and a description of each declaration |
+| `index.ml` | What the language server reads of a check: the recorded uses, and a description of each declaration, from the names, types and signatures of passes 1 to 4 |
 | `semantics.ml` | The passes, run in order |
 
 `just check-central-modules` holds the claims of `model/entries.ml`,
-`model/intrinsics.ml` and `model/traverse.ml`: it fails when a pass binds a
-literal's payload outside `model/entries.ml`, when a checker module, pass,
-analysis or lowering module writes an intrinsic's spelling, or when an
-analysis names every expression constructor, except in the files
-`.github/scripts/central-modules` lists, each with its reason.
+`model/intrinsics.ml`, `model/traverse.ml` and `model/env.ml`: it fails when
+a pass binds a literal's payload outside `model/entries.ml`, when a checker
+module, pass, analysis or lowering module writes an intrinsic's spelling,
+when an analysis names every expression constructor, or when a module
+assigns a mutable field of a record that a view of `Env` hands out (a
+package, a type's or an alias's entry) outside the pass that fills it,
+except in the files `.github/scripts/central-modules` lists, each with its
+reason.
 
 Rules are cited against spec commit
 [`e0b4249`](https://github.com/zane-lang/spec/tree/e0b4249), the current
@@ -183,16 +186,87 @@ its namespace and name. The unit test `intrinsic_rows`
 
 ## 3. The passes
 
-Each pass reads the SST and the tables of the passes before it, and nothing
-else. Its entry point enforces this: it is given empty tables for its own group,
-fills them, and returns a view of them that has no way to write
-(`Env.Names`, `Env.Type_table`, `Env.Verbs`). `Semantics.check` hands that view to
-the next pass, so no pass can run before the passes it reads. Pass 3 holds back
-the checks that depend on whether each type is a reference type until every type is defined; while it
-runs they wait, as the type and span each check needs, in queues its view
-carries, and it drains them before it returns a view that has none.
-Pass 5 asks for generic instances through a queue that it closes before it
-checks the generic verbs nothing instantiates, which need none.
+Each pass reads the SST and the parts of the check's environment, `Env.t`,
+that it needs, and nothing else. The type of the environment states those
+parts. `Env.t` takes one type parameter, a list of capability tags, and every
+function that reads or writes a part of the environment requires that part's
+tag: `Env.names` requires `` `Names``, `Env.error` requires
+`` `Diagnostics``. Each pass declares a `reads` type at its entry point, a
+closed list of tags, and `Semantics.check` coerces the environment to that
+list before it runs the pass. A pass that reads a part its list leaves out
+does not compile. The parameter is contravariant, so a coercion can drop
+tags and never add one.
+
+The tags name the parts of the environment:
+
+- `` `Names``, `` `Types``, `` `Verbs``, `` `Instances``: the group of
+  tables that passes 1 and 2, pass 3, pass 4 and pass 5 fill, read through
+  its view (`Env.Names`, `Env.Type_table`, `Env.Verbs`), which has no way to
+  write. Pass 5 reads and writes its own group, `instances`, through the
+  environment. Passes 1 to 4 write their own group through the tables
+  `Semantics.check` passes them as an argument.
+- `` `Diagnostics``: report an error, and read or rewrite what the check has
+  reported. Reporting reads the origin and the note: the origin holds the span
+  an error is reported at, and the note holds the text added to its message.
+- `` `Uses``: record what each name resolves to, for the language server.
+- `` `Pending_blocks``: the block arguments of the calls being checked.
+- `` `Origin``, `` `Note``: set the origin errors are reported at and the
+  note they carry, while a generic instance is checked.
+- `` `Decl_ids``, `` `Param_ids``, `` `Local_ids``, `` `Block_ids``: number a
+  new declaration, type or number parameter, local or deferred block.
+- `` `Interfaces``: read each package's C interface (`ffi.md`).
+- `` `Foreign_locals``, `` `Set_foreign_locals``: read and write which locals
+  are foreign variables.
+- `` `Constant_values``: read and write each package constant's typed value.
+- `` `Set_constant_types``: record a constant's type in pass 4's table,
+  which the `Env.Verbs` view only reads. `with_verbs` adds this tag together
+  with `` `Verbs``, since the table exists only from then on.
+
+A table that one pass writes and another reads has a second tag for the
+write, so the reader's list shows it cannot write. Each pass holds these
+tags:
+
+| Pass | `reads` type | Tags |
+|---|---|---|
+| 1 and 2, Collect | `Collect.reads` | `Decl_ids`, `Diagnostics`, `Names`, `Uses` |
+| 3, Types | `Type_decls.reads` | `Diagnostics`, `Names`, `Param_ids`, `Types`, `Uses` |
+| 4, Signatures | `Verb_signatures.reads` | `Diagnostics`, `Interfaces`, `Names`, `Param_ids`, `Types`, `Uses`, `Verbs` |
+| 4, the C interface's declarations | `Foreign_decls.reads` | `Diagnostics`, `Interfaces`, `Names`, `Types`, `Verbs` |
+| 5, Bodies | `Context.reads` | `Block_ids`, `Constant_values`, `Diagnostics`, `Instances`, `Interfaces`, `Local_ids`, `Names`, `Note`, `Origin`, `Param_ids`, `Pending_blocks`, `Set_constant_types`, `Set_foreign_locals`, `Types`, `Uses`, `Verbs` |
+| The analyses that follow places through types | `Read_only.reads`, `References.reads`, `Moves.reads`, `Scopes.reads`, `Spawns.reads`, `Pool_elements.reads`, `Borrows.reads` | `Diagnostics`, `Note`, `Types` |
+| Literal ranges | `Literal_ranges.reads` | `Diagnostics`, `Note` |
+| Exits and expansions | `Exits.reads`, `Expansions.reads` | `Diagnostics` |
+| Compile-time locals | `Comptime_locals.reads` | `Diagnostics`, `Foreign_locals`, `Types` |
+| The index, after the check | `Index.reads` | `Names`, `Types`, `Verbs` |
+
+Pass 4 and pass 5 read the packages' C interfaces: pass 4 checks each
+foreign verb against its C function, and pass 5 checks a foreign variable's
+declaration. The analyses read pass 3's types, to follow a place through its
+type, and nothing of passes 1, 2 and 4. An analysis that checks an instance's
+body sets the instance's note (`Bodies.within`), so its errors name the
+instance. `tests/read_sets` holds this table to the types: it requires a
+row for every module of `lib/tst` that declares a `reads` type, compiles one
+type-equality witness per row, and compiles a set of probes that must not
+compile (a read outside a pass's list, a field read around its accessor, a
+coercion that adds a tag, a pass installing a group, a write into pass 4's
+table before `with_verbs`, a fork that reads more than its caller). No test catches a tag a list names and its pass no longer uses: the
+type checker accepts an unused capability, so a change that drops a pass's
+last read of a part removes the tag by hand.
+
+Only `Env.start` and the functions that install a group (`Env.with_names`,
+`with_types`, `with_verbs`, `with_instances`) make an environment, and each
+takes the exact environment of the stage before it and adds the group's tag.
+So no pass can run before the passes it reads. `Semantics.check` installs a
+pass's own group before it runs the pass, so a pass never adds a tag to its
+own environment. Pass 3 holds back the checks that depend on whether each
+type is a reference type until every type is defined; while it runs they
+wait, as the type and span each check needs, in queues its view carries
+(`Env.Type_table.defining`). Once every type is defined, it drains them
+through a view that holds none (`Env.types_defined`), which is the view the
+passes after it read.
+Pass 5 asks for generic instances through a queue that it closes
+(`Env.without_requests`) before it checks the generic verbs nothing
+instantiates, which need none.
 
 Some checks run speculatively: the caller reads only the check's result, and
 no diagnostic, use or deferred block the check produces may reach the caller. Pass 4 looks
@@ -200,7 +274,8 @@ identifiers up ahead of pass 5 to find which parameters to promote to number
 parameters, pass 5 resolves a declaration's type name before the declaration
 resolves it for real, and pass 5 checks an instantiated generic body where it
 is declared. Each runs through `Env.quietly`, which gives the check a fork of
-`Env.t` with a fresh `per_check` group. That group holds everything a check
+`Env.t` with a fresh `per_check` group and the capabilities of its caller, no
+more. That group holds everything a check
 produces: its diagnostics, the errors it relocated to an instance's origin,
 its uses of veiled values, the block arguments waiting for their call, and
 the uses it recorded, which a fork never records. A field added to the group

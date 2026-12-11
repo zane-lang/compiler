@@ -50,9 +50,13 @@ let declared (e : T.Expr.t) =
 let callee e = Option.map (fun (id, (r : T.Verb_ref.t)) -> (id, r.T.Verb_ref.name)) (declared e)
 
 
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics ]
+
 (* Reports each call to an exiting verb written in no block, and gives the
    exiting verbs, by declaration. *)
-let run env (p : T.Program.t) =
+let run (env : reads Env.t) (p : T.Program.t) =
   let exiting = Hashtbl.create 8 in
   (* The entry slots whose default exits, by constructor: a default runs
      only in a call that omits its entry, so only such a call exits. *)

@@ -23,7 +23,7 @@ let any_type (s : S.t) = match s.S.params with { S.ty = Ty.Param _; _ } :: _ -> 
 let any_subject env ctx text =
   let generic (s : S.t) = any_type s && accessible_sig ctx s in
   let declared pkg name =
-    Verbs.methods env.verbs name |> List.filter (fun (s : S.t) -> s.home = S.Package pkg && generic s)
+    Verbs.methods (Env.verbs env) name |> List.filter (fun (s : S.t) -> s.home = S.Package pkg && generic s)
   in
   (declared ctx.package text
   @ List.concat_map (fun (b : Env.bare) -> declared b.Env.from b.Env.member) (Hashtbl.find_all ctx.file.Env.bare text))
@@ -37,7 +37,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
   (* A method declared for every type belongs to no single type, so only
      step 3 and a qualified call reach it. *)
   let named_in ?(any = false) home name =
-    Verbs.methods env.verbs name
+    Verbs.methods (Env.verbs env) name
     |> List.filter (fun (s : S.t) -> s.home = home && accessible_sig ctx s && (any || not (any_type s)))
     |> List.rev
   in
@@ -62,7 +62,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
       (* A method for every type that the file's spelling does not reach
          bare is written with its package's qualifier (functions.md §6.1). *)
       let elsewhere =
-        Verbs.methods env.verbs name
+        Verbs.methods (Env.verbs env) name
         |> List.filter_map (fun (s : S.t) ->
                match s.home with
                | S.Package p when any_type s && accessible_sig ctx s && p <> ctx.package -> Some p
@@ -93,7 +93,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
   match callee.N.Expr.node with
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Ident id; span = at } -> (
       let text = id.N.Name.text in
-      if Uses.is_placeholder env.per_check.uses text then Uses.probe env.per_check.uses id.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
+      if Uses.is_placeholder (Env.uses env) text then Uses.probe (Env.uses env) id.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
       (* A lambda-variable with a subject is called the way a method is. *)
       let value =
         match find_local ctx text with
@@ -102,7 +102,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
       in
       match value with
       | Some ({ T.Expr.ty = Ty.Verb { Ty.this_ = Some _; is_mut = m; _ }; node = T.Expr.Var (T.Name_ref.Local l); _ } as fn) ->
-          Uses.local env.per_check.uses ~span:id.N.Name.span l;
+          Uses.local (Env.uses env) ~span:id.N.Name.span l;
           if m <> is_mut then
             error env span
               (if m then "this function value is `mut`, so it is called with `!`"
@@ -125,11 +125,11 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
           skip_handler env ctx handle;
           invalid span
       | Ok pkg ->
-          Uses.add env.per_check.uses q.N.Name.span (Uses.Package pkg);
+          Uses.add (Env.uses env) q.N.Name.span (Uses.Package pkg);
           resolve_in ~at:ident.N.Name.span [ named_in ~any:true (S.Package pkg) ident.N.Name.text ] ident.N.Name.text)
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Intrinsic { package = ns; ident }; _ } -> (
-      if Uses.is_placeholder env.per_check.uses ident.N.Name.text then
-        Uses.probe env.per_check.uses ident.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
+      if Uses.is_placeholder (Env.uses env) ident.N.Name.text then
+        Uses.probe (Env.uses env) ident.N.Name.span (Uses.Member_of { ty = subject.aty; package = ctx.package; path = ctx.file.path });
       let spelling = "@" ^ ns.N.Name.text ^ "$" ^ ident.N.Name.text in
       match Intrinsics.find_functions ns.N.Name.text ident.N.Name.text with
       | cands when List.exists Intrinsics.is_worker cands ->

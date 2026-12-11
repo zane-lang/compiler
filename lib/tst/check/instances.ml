@@ -24,7 +24,7 @@ let describe_chain env chain =
   let links = List.rev chain in
   let shown = take 4 links in
   let name id =
-    match Verbs.signature env.verbs id with Some (s : S.t) -> quote s.name | None -> "?"
+    match Verbs.signature (Env.verbs env) id with Some (s : S.t) -> quote s.name | None -> "?"
   in
   String.concat ", " (List.map name shown) ^ if List.length links > List.length shown then ", ..." else ""
 
@@ -111,7 +111,7 @@ let concept_origin ?within ?concept (s : S.t) subst args =
    chain's origin. The declaration-site check runs without requests, so
    there the checker notes the instance only. *)
 let in_instance env ?(args = []) (s : S.t) subst at f =
-  match env.instances.requests with
+  match (Env.instances env).requests with
   | None -> with_note env (describe_instance s subst at) f
   | Some requests ->
       let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
@@ -199,7 +199,7 @@ let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
    only report the same error again. A body checked without requests, as a
    generic verb that nothing instantiates is, asks for no instances. *)
 let request env ?(args = []) (s : S.t) subst at =
-  match (s.owner, env.instances.requests) with
+  match (s.owner, (Env.instances env).requests) with
   | _ when not (check_result env ~args s subst at) -> false
   | _ when s.generics <> [] && not (check_kinds env s subst at args) -> false
   | S.Declared id, Some requests when s.generics <> [] ->
@@ -230,7 +230,7 @@ let request env ?(args = []) (s : S.t) subst at =
             let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
             Stack.push
               {
-                p_decl = Names.decl env.names id;
+                p_decl = Names.decl (Env.names env) id;
                 p_sig = s;
                 p_subst = subst;
                 p_at = at;

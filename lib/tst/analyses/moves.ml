@@ -352,8 +352,14 @@ let fresh states blocks =
 
 let frame (sg : S.t) = Flow.body ~ret:sg.S.ret ~abort:(Option.value ~default:Ty.Error sg.S.abort)
 
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note
+  | `Types ]
+
 (* A body's top block declares its parameters. *)
-let run env states (p : T.Program.t) =
+let run (env : reads Env.t) states (p : T.Program.t) =
   (* Blocks are numbered across the whole run. *)
   let blocks = ref 0 in
   let walk () =

@@ -32,6 +32,27 @@ type ret_target =
 (* Where a `resolve` goes: the handler it finishes. *)
 type resolve_target = To_handler of Ty.t | No_resolve
 
+(* What pass 5 reads and writes of the environment (docs/design/semantics.md
+   §3). The walk's two entry points take it, so every module of the walk
+   runs in it. *)
+type reads =
+  [ `Block_ids
+  | `Constant_values
+  | `Diagnostics
+  | `Instances
+  | `Interfaces
+  | `Local_ids
+  | `Names
+  | `Note
+  | `Origin
+  | `Param_ids
+  | `Pending_blocks
+  | `Set_constant_types
+  | `Set_foreign_locals
+  | `Types
+  | `Uses
+  | `Verbs ]
+
 type ctx = {
   file : Env.file;
   package : string;
@@ -59,8 +80,8 @@ type ctx = {
    [Statements], which every other module of the walk comes before, and
    hands it to the first context of each body. *)
 and walk = {
-  expr : (Names.t, Type_table.t, Verbs.t, instances) Env.t -> ?flow:bool -> ctx -> N.Expr.t -> T.Expr.t;
-  block_in : (Names.t, Type_table.t, Verbs.t, instances) Env.t -> ?binder:Ty.t -> ctx -> N.Block.t -> T.Block.t;
+  expr : reads Env.t -> ?flow:bool -> ctx -> N.Expr.t -> T.Expr.t;
+  block_in : reads Env.t -> ?binder:Ty.t -> ctx -> N.Block.t -> T.Block.t;
 }
 
 
@@ -71,8 +92,7 @@ let find_local ctx name = Scope.find ctx.scope name
 let push ctx = { ctx with scope = Scope.push ctx.scope }
 
 let fresh_local env name ty span =
-  incr env.counters.next_local;
-  { T.Local.id = !(env.counters.next_local); name; ty; span }
+  { T.Local.id = Env.fresh_local_id env; name; ty; span }
 
 (* lexical.md §4.5: a local, a binder or a block's binder may not reuse an
    identifier in scope -- an enclosing local or parameter, a type or number
@@ -84,7 +104,7 @@ let declare env ctx role (name : N.Name.t) ty =
   Scope.declare env ctx.scope ~what name { local; role };
   (* A block's binder receives its value as a parameter receives its argument
      (control-flow.md §2.5), so the language server reports it as one. *)
-  Uses.local env.per_check.uses ~declaration:true ~parameter:(role = Block_binder) local;
+  Uses.local (Env.uses env) ~declaration:true ~parameter:(role = Block_binder) local;
   local
 
 (* Every local in scope, innermost first: what a completion of a bare name
@@ -104,9 +124,9 @@ let note_field env seen (name : Sst.Nodes.Name.t) =
    spelled `<value>` and `<case>`, are no name a program wrote. *)
 let record_callee env at (s : S.t) =
   match s.S.owner with
-  | S.Declared id -> Uses.add env.per_check.uses at (Uses.Decl id)
+  | S.Declared id -> Uses.add (Env.uses env) at (Uses.Decl id)
   | S.Intrinsic { Intrinsic.lowering = Intrinsic.Stand_in; _ } -> ()
-  | S.Intrinsic r -> Uses.add env.per_check.uses at (Uses.Intrinsic r.Intrinsic.spelling)
+  | S.Intrinsic r -> Uses.add (Env.uses env) at (Uses.Intrinsic r.Intrinsic.spelling)
 
 (* `^` marks how a place holds its owner, not what type the value has (memory.md
    §2.1), so no expression's type carries it: a `^T` local read, and a call

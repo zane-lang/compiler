@@ -590,9 +590,15 @@ let roles (params : T.Parameter.t list) =
         | _ -> Other ))
     params
 
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note
+  | `Types ]
+
 (* Every verb's needs first, to a fixed point, since verbs may call each
    other in a cycle; then every body once more to report. *)
-let run env (p : T.Program.t) =
+let run (env : reads Env.t) (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
   (* Every body: a verb's and a subscript's, each instance included, with
      its parameters and a summary its callers read, and each value of a

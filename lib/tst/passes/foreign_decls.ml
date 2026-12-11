@@ -17,7 +17,7 @@ module S = Signature
 module C = C_interface
 module F = Nodes.Foreign
 
-let interface env pkg = Option.value ~default:C.empty (Hashtbl.find_opt env.interfaces pkg)
+let interface env pkg = Option.value ~default:C.empty (Env.interface env pkg)
 
 (* ---------------------------------------------------------------------- *)
 (* Handles                                                                *)
@@ -103,7 +103,7 @@ let foreign_verbs env =
                   ret;
                   signature;
                 })
-              (Verbs.signature env.verbs d.id)
+              (Verbs.signature (Env.verbs env) d.id)
           in
           match d.kind with
           | Verb { N.Verb_decl.node = N.Verb_decl.Func { foreign = Some symbol; params; ret_type; _ }; _ } ->
@@ -112,7 +112,7 @@ let foreign_verbs env =
               found symbol (Some this_type.N.Type_expr.span) params ret_type
           | _ -> None)
         (List.rev (package env pkg_name).decls))
-    (Names.package_order env.names)
+    (Names.package_order (Env.names env))
 
 (* The handle type of the verb's subject, when the verb is a method on a
    handle. *)
@@ -159,7 +159,7 @@ let kinds env (tables : verbs) verbs =
           in
           Hashtbl.replace tables.handle_kinds info.tid kind
       | _ -> ())
-    env.types ()
+    (Env.types env) ()
 
 (* ---------------------------------------------------------------------- *)
 (* A handle's C type and C functions                                      *)
@@ -499,7 +499,7 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
   | Some (Function _) -> Error "a function value crosses into C only as a parameter (ffi.md §3.5)"
 
 and handle_corresponds env iface v position tid (h : Nodes.Handle.t) c =
-  let kind = Option.value ~default:Nodes.Decl.Data (Verbs.handle_kind env.verbs tid) in
+  let kind = Option.value ~default:Nodes.Decl.Data (Verbs.handle_kind (Env.verbs env) tid) in
   match handle_pointer env v kind position with
   | Error why -> Error why
   | Ok const -> (
@@ -529,7 +529,7 @@ and handle_corresponds env iface v position tid (h : Nodes.Handle.t) c =
    a `Bool`, a C-compatible value type, a string, a list or array of
    scalars, or a data handle, borrowed or as a roaming owner. *)
 and function_param env (t : Ty.t) =
-  let data_handle tid = Verbs.handle_kind env.verbs tid = Some Nodes.Decl.Data in
+  let data_handle tid = Verbs.handle_kind (Env.verbs env) tid = Some Nodes.Decl.Data in
   match (t, crossing env t) with
   | Ty.Reference _, _ -> false
   | Ty.Roaming _, Some (Handle (tid, _)) -> data_handle tid
@@ -629,7 +629,7 @@ let check_maker env (v : verb) =
   | Some (_, h) when is_capability h ->
       error env (ret_span v) "no foreign verb returns a foreign capability: one is made only by a foreign variable (ffi.md §4.2)"
   | Some (tid, _) -> (
-      match Verbs.handle_kind env.verbs tid with
+      match Verbs.handle_kind (Env.verbs env) tid with
       | Some Nodes.Decl.Outside when not (on_capability env v && v.signature.S.is_mut) ->
           error env v.decl.span
             (Printf.sprintf "%s is an outside handle, which only a `mut` method on a foreign capability makes: opening one is a write to outside state (ffi.md §5.3)"
@@ -698,21 +698,30 @@ let access env v =
 let check_constructors env =
   Names.fold_decls
     (fun _ (d : decl) () ->
-      match (d.kind, Verbs.signature env.verbs d.id) with
+      match (d.kind, Verbs.signature (Env.verbs env) d.id) with
       | Verb { N.Verb_decl.node = N.Verb_decl.Constructor _; _ }, Some s when Option.is_some (handle_of env s.S.ret) ->
           error env d.span
             "a foreign handle has no constructor: one is made only by a foreign verb that returns it, and a \
              capability by a foreign variable (ffi.md §4.1, §4.2)"
       | _ -> ())
-    env.names ()
+    (Env.names env) ()
 
-let run env (tables : verbs) =
+(* What the C interface's part of pass 4 reads of the environment
+   (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Interfaces
+  | `Names
+  | `Types
+  | `Verbs ]
+
+let run (env : reads Env.t) (tables : verbs) =
   check_constructors env;
   let verbs = foreign_verbs env in
   kinds env tables verbs;
   Type_table.fold_type_infos
     (fun _ (info : type_info) () -> match info.definition with Some (Handle h) -> check_handle env info h | _ -> ())
-    env.types ();
+    (Env.types env) ();
   List.iter
     (fun v ->
       check_form env v;

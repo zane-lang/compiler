@@ -36,7 +36,7 @@ let constructor_candidates env ctx built member =
   match Verb_signatures.type_key built with
   | None -> []
   | Some key ->
-      Verbs.constructors env.verbs key |> List.rev
+      Verbs.constructors (Env.verbs env) key |> List.rev
       |> List.filter (fun (s : S.t) ->
           named_member s && (List.mem s.home homes || S.is_implicit s) && accessible_sig ctx s)
 
@@ -152,7 +152,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
       let declared =
         match o.sig_.S.owner with
         | S.Declared id -> (
-            match (Names.decl env.names id).kind with
+            match (Names.decl (Env.names env) id).kind with
             | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields _; _ }; _ }; _ } -> Some id
             | _ -> None
             | exception Not_found -> None)
@@ -160,10 +160,10 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
       in
       (match (declared, definition env (Ty.subst o.subst o.sig_.ret)) with
       | Some id, _ ->
-          List.iter (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.per_check.uses f.N.Field_arg.name.N.Name.span (Uses.Label (id, name))) entries
+          List.iter (fun (name, (f : N.Field_arg.t), _) -> Uses.add (Env.uses env) f.N.Field_arg.name.N.Name.span (Uses.Label (id, name))) entries
       | None, Some (tid, Struct _) ->
           List.iter
-            (fun (name, (f : N.Field_arg.t), _) -> Uses.add env.per_check.uses f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
+            (fun (name, (f : N.Field_arg.t), _) -> Uses.add (Env.uses env) f.N.Field_arg.name.N.Name.span (Uses.Field (tid, name)))
             entries
       | _ -> ());
       let well_formed = request env ~args:o.converted o.sig_ o.subst span in
@@ -261,10 +261,10 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
     match head with
     | Type_decls.Unknown -> `None
     | Type_decls.Declared d -> (
-        match Type_table.type_info env.types d.id with
+        match Type_table.type_info (Env.types env) d.id with
         | Some info -> `Type (Ty.Named (info.tid, List.map Type_decls.param_arg info.params), info.params)
         | None -> (
-            match Type_table.alias_info env.types d.id with
+            match Type_table.alias_info (Env.types env) d.id with
             | Some a when a.alias_params = [] -> `Type (Type_decls.alias_target env a, [])
             | Some _ ->
                 error env span "a generic alias cannot name a constructor; name the type it stands for";
@@ -303,7 +303,7 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
   | `Type (built, open_) -> (
       match (definition env built, member) with
       | Some (tid, Variant cases), Some m when List.mem_assoc m cases ->
-          Option.iter (fun (n : N.Name.t) -> Uses.add env.per_check.uses n.N.Name.span (Uses.Field (tid, m))) name.N.Constructor_name.member;
+          Option.iter (fun (n : N.Name.t) -> Uses.add (Env.uses env) n.N.Name.span (Uses.Field (tid, m))) name.N.Constructor_name.member;
           no_handler ();
           case_form env ctx span tid (List.assoc m cases) built open_ m args
       | Some (tid, Enum members), Some m when List.mem m members ->

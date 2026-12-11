@@ -96,7 +96,7 @@ _objects_tests := "tests/objects"
 _codegen_tests := "tests/codegen"
 _ffi_tests := "tests/ffi"
 _runtime_tests := "tests/runtime"
-_rest_tests := "tests/parser tests/semantics tests/parity tests/unit tests/nesting tests/code_map"
+_rest_tests := "tests/parser tests/semantics tests/parity tests/unit tests/nesting tests/code_map tests/read_sets"
 
 [group('test')]
 [doc('The compiler: golden files, parser acceptance, tiers and memory probes')]
@@ -207,7 +207,7 @@ check-file-sizes:
 	.github/scripts/file-sizes
 
 [group('check')]
-[doc('No pass goes around Tst.Entries, Tst.Intrinsics or Tst.Traverse outside the listed exceptions')]
+[doc('No pass goes around Tst.Entries, Tst.Intrinsics or Tst.Traverse, or writes a record a view of Tst.Env hands out, outside the listed exceptions')]
 check-central-modules:
 	.github/scripts/central-modules
 

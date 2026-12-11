@@ -48,11 +48,11 @@ let is_integer_concept = Introductions.is_integer_concept
 
 (* What each type is has one owner, [Types], over the table pass 3 fills;
    these read it through the environment. *)
-let types env = Type_table.table env.types
+let types env = Type_table.table (Env.types env)
 
 let is_reference env t = Types.is_reference (types env) t
 
-let type_info_of_id env tid = Type_table.type_info_of_id env.types tid
+let type_info_of_id env tid = Type_table.type_info_of_id (Env.types env) tid
 
 (* A concept type is never storage (syntax.md §2.8): not a field, not a
    local, not a result, not an element of a stored type. It may still type
@@ -157,7 +157,7 @@ let storage env ?(roaming = false) ?of_ ?note span place (t : Ty.t) =
    it is filled. Kinds are known only once every type is defined, so a
    marker found before then is checked afterwards. *)
 let check_marker env span (marked : Ty.t) =
-  match Type_table.deferred env.types with
+  match Type_table.deferred (Env.types env) with
   | Some deferred -> Queue.push (marked, span) deferred.marks
   | None -> (
       match marked with
@@ -450,7 +450,7 @@ let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
 (* Kinds are known only once every type is defined, so a type found before
    then is checked afterwards. *)
 let check_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
-  match Type_table.deferred env.types with
+  match Type_table.deferred (Env.types env) with
   | Some deferred -> Queue.push (t, args, span) deferred.kinds
   | None -> report_kinds env span t args
 
@@ -473,19 +473,19 @@ let resolve_head env scope (name : N.Name_type.t) : head =
   match name.N.Name_type.node with
   | N.Name_type.Ident id -> (
       let text = id.N.Name.text in
-      if Uses.is_placeholder env.per_check.uses text then
-        Uses.probe env.per_check.uses id.N.Name.span
+      if Uses.is_placeholder (Env.uses env) text then
+        Uses.probe (Env.uses env) id.N.Name.span
           (Uses.Type_in { params = List.map fst scope.params; package = scope.file.package; path = scope.file.path });
       match List.assoc_opt text scope.params with
       | Some arg ->
           (match (List.assoc_opt text scope.generics, arg) with
-          | Some p, _ | None, (Ty.Type (Ty.Param p) | Ty.Number (Ty.Number_param p)) -> Uses.param env.per_check.uses id.N.Name.span p
+          | Some p, _ | None, (Ty.Type (Ty.Param p) | Ty.Number (Ty.Number_param p)) -> Uses.param (Env.uses env) id.N.Name.span p
           | None, _ -> ());
           Bound arg
       | None -> (
           match lookup_types env scope.file text with
           | d :: _ ->
-              Uses.add env.per_check.uses id.N.Name.span (Uses.Decl d.id);
+              Uses.add (Env.uses env) id.N.Name.span (Uses.Decl d.id);
               Declared d
           | [] ->
               let hint = missing_import_hint env scope.file text ~members:(package_types env) in
@@ -497,10 +497,10 @@ let resolve_head env scope (name : N.Name_type.t) : head =
           error env q.N.Name.span message;
           Unknown
       | Ok (pkg, found, reachable) -> (
-          Uses.add env.per_check.uses q.N.Name.span (Uses.Package pkg);
+          Uses.add (Env.uses env) q.N.Name.span (Uses.Package pkg);
           match (found, reachable) with
           | _, d :: _ ->
-              Uses.add env.per_check.uses ident.N.Name.span (Uses.Decl d.id);
+              Uses.add (Env.uses env) ident.N.Name.span (Uses.Decl d.id);
               Declared d
           | _ :: _, [] ->
               error env span
@@ -514,15 +514,15 @@ let resolve_head env scope (name : N.Name_type.t) : head =
               Unknown))
   | N.Name_type.Intrinsic { package = ns; ident } -> (
       let ns = ns.N.Name.text and text = ident.N.Name.text in
-      if Uses.is_placeholder env.per_check.uses text then
-        Uses.probe env.per_check.uses ident.N.Name.span
+      if Uses.is_placeholder (Env.uses env) text then
+        Uses.probe (Env.uses env) ident.N.Name.span
           (Uses.Type_in { params = List.map fst scope.params; package = scope.file.package; path = scope.file.path });
       match (Intrinsic.concept_of ns text, Intrinsics.find_type ns text) with
       | Some c, _ ->
-          Uses.add env.per_check.uses span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
+          Uses.add (Env.uses env) span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
           Concept_type c
       | None, Some t ->
-          Uses.add env.per_check.uses span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
+          Uses.add (Env.uses env) span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
           Intrinsic_type t
       | None, None ->
           error env span (Printf.sprintf "no intrinsic type %s" (quote ("@" ^ ns ^ "$" ^ text)));
@@ -594,7 +594,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
       match List.assoc_opt n.N.Name.text scope.params with
       | Some (Ty.Number num) ->
           (match (List.assoc_opt n.N.Name.text scope.generics, num) with
-          | Some p, _ | None, Ty.Number_param p -> Uses.param env.per_check.uses n.N.Name.span p
+          | Some p, _ | None, Ty.Number_param p -> Uses.param (Env.uses env) n.N.Name.span p
           | None, _ -> ());
           Ty.Number num
       | Some (Ty.Type _) ->
@@ -676,7 +676,7 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
       | None -> Ty.Error)
   | Concept_type c -> concept ~param env scope span c generics
   | Declared d -> (
-      match Type_table.type_info env.types d.id with
+      match Type_table.type_info (Env.types env) d.id with
       | Some info -> (
           let kinds = List.map (fun (p : Ty.param) -> p.kind) info.params in
           match apply_args env scope span (quote info.tid.name) kinds generics with
@@ -686,7 +686,7 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
               t
           | None -> Ty.Error)
       | None -> (
-          match Type_table.alias_info env.types d.id with
+          match Type_table.alias_info (Env.types env) d.id with
           | Some alias -> (
               let kinds = List.map (fun (p : Ty.param) -> p.kind) alias.alias_params in
               match apply_args env scope span (quote (decl_name d)) kinds generics with
@@ -870,7 +870,7 @@ let header_params env file (params : N.Generic_param.t list) =
               Ty.Number_kind
         in
         let p = Env.fresh_param env ~name ~kind in
-        Uses.param env.per_check.uses ~declaration:true g.N.Generic_param.name.N.Name.span p;
+        Uses.param (Env.uses env) ~declaration:true g.N.Generic_param.name.N.Name.span p;
         Some p
       end)
     params
@@ -911,7 +911,7 @@ let register env (tables : types) =
                     Hashtbl.replace tables.type_infos_by_id info.tid info)
           | _ -> ())
         pkg.decls)
-    (Names.package_order env.names)
+    (Names.package_order (Env.names env))
 
 let members env what (entries : N.Body_field.t list) resolve_field =
   let seen = Hashtbl.create 8 in
@@ -1001,7 +1001,7 @@ let define env (info : type_info) =
             (Distinct (storage env te.N.Type_expr.span (Stored "the definition of a type") (resolve env sc te)), None)
         | N.Type_or_moulded.Moulded { N.Moulded.mould; axis; _ } ->
             let reference = axis.N.Type_axis.node = N.Type_axis.Reference in
-            let declare make (n : N.Name.t) = Uses.add env.per_check.uses ~declaration:true n.N.Name.span (make info.tid n.N.Name.text) in
+            let declare make (n : N.Name.t) = Uses.add (Env.uses env) ~declaration:true n.N.Name.span (make info.tid n.N.Name.text) in
             let declare_fields = List.iter (fun (f : N.Body_field.t) -> declare (fun t n -> Uses.Field (t, n)) f.N.Body_field.name) in
             (match mould.N.Mould.node with
             | N.Mould.Struct entries | N.Mould.Variant entries -> declare_fields entries
@@ -1027,7 +1027,7 @@ let define env (info : type_info) =
 (* Declarations in source order, so the reports of a whole-table check do not
    depend on how a hash table happens to iterate. *)
 let infos_in_order env () =
-  Type_table.fold_type_infos (fun _ info acc -> info :: acc) env.types []
+  Type_table.fold_type_infos (fun _ info acc -> info :: acc) (Env.types env) []
   |> List.sort (fun (a : type_info) b -> compare a.decl.id b.decl.id)
 
 let check_distinct_cycles env () =
@@ -1287,22 +1287,36 @@ let check_value_downstream env () =
           members)
     (infos_in_order env ())
 
-(* Fills [tables] and hands on a view of them. The checks that depend on
-   whether each type is a reference type wait until every type is defined,
-   and the view handed on holds no deferred check. *)
-let run env (tables : types) =
-  let deferred = { marks = Queue.create (); kinds = Queue.create () } in
-  let env = { env with types = Type_table.defining tables deferred } in
+(* What pass 3 reads and writes of the environment (docs/design/semantics.md §3):
+   pass 1's names, its own types group through the view that holds its
+   deferred checks, and it numbers the type parameters of generic types. *)
+type reads =
+  [ `Diagnostics
+  | `Names
+  | `Param_ids
+  | `Types
+  | `Uses ]
+
+(* Fills [tables], which [Semantics.check] has installed as the
+   environment's view of this pass's group, with the queues of the checks
+   this pass defers ([Type_table.defining]). The checks that depend on
+   whether each type is a reference type wait in those queues until every
+   type is defined. *)
+let run (env : reads Env.t) (tables : types) =
+  let deferred =
+    match Type_table.deferred (Env.types env) with
+    | Some d -> d
+    | None -> Diagnostic.bug "pass 3 runs on a view that defers no check"
+  in
   register env tables;
   List.iter (define env) (infos_in_order env ());
-  let aliases = Type_table.fold_alias_infos (fun _ a acc -> a :: acc) env.types [] in
+  let aliases = Type_table.fold_alias_infos (fun _ a acc -> a :: acc) (Env.types env) [] in
   List.iter (fun a -> ignore (alias_target env a)) (List.sort (fun a b -> compare a.alias_decl.id b.alias_decl.id) aliases);
   check_distinct_cycles env ();
   check_growing_arguments env ();
   (* Every type is defined, so no type's classification changes any more. *)
   Types.freeze tables.table;
-  let env = { env with types = Type_table.view tables } in
+  let env = Env.types_defined env in
   Queue.iter (fun (t, span) -> check_marker env span t) deferred.marks;
   Queue.iter (fun (t, args, span) -> report_kinds env span t args) deferred.kinds;
-  check_value_downstream env ();
-  env.types
+  check_value_downstream env ()

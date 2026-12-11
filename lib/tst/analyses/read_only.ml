@@ -598,7 +598,13 @@ let bodies env (p : T.Program.t) =
             (Bodies.values b))
     (Bodies.all p)
 
-let run env ~multi (p : T.Program.t) =
+(* What this analysis reads of the environment (docs/design/semantics.md §3). *)
+type reads =
+  [ `Diagnostics
+  | `Note
+  | `Types ]
+
+let run (env : reads Env.t) ~multi (p : T.Program.t) =
   let summaries = summaries () in
   let bodies = bodies env p in
   (* Every body's summary starts empty, so a callee not yet walked is not
