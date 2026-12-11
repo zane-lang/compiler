@@ -86,7 +86,7 @@ let () =
       (match compile ~ocamlc ~include_dir ~source:"table.ml" with
       | 0, _ -> ()
       | _, log -> fail "the read-set table in %s does not match the [reads] types:\n%s\n%s" semantics witnesses log);
-      (* Each probe must fail, with the message it expects. *)
+      (* Each probe must fail with the message its first line names. *)
       let probes = Sys.readdir probes |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".ml") |> List.sort compare in
       if probes = [] then fail "no probes found";
       List.iter

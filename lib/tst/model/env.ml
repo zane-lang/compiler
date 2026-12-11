@@ -1,16 +1,17 @@
 (* Everything the passes share about one build: the declarations of every
    package, each file's import map, and the tables each later pass fills in.
    [start] makes one environment per check, and every pass takes it as an
-   argument, so two checks share nothing and a function's parameters show
-   which tables it reads.
+   argument, so two checks share nothing.
 
-   The passes run in order (docs/design/semantics.md §3) and each reads only the
-   tables the passes before it wrote. The tables are grouped by the pass that
-   fills them: [names], [types], [verbs] and [instances], with the counters
-   kept separately. A pass is given empty tables for its group, fills them,
-   and hands on a read-only view of them ([Names], [Type_table], [Verbs]); [t]
-   holds one slot per group, so a pass's type lists which groups it reads
-   and shows that the passes before it have run. The tables are mutable because a pass fills
+   The passes run in order (docs/design/semantics.md §3). The tables are
+   grouped by the pass that fills them: [names], [types], [verbs] and
+   [instances], with the counters kept separately. [Semantics.check] installs
+   a group's empty tables before the pass that fills them runs, and the
+   passes after it read them through a view that has no way to write
+   ([Names], [Type_table], [Verbs]). The type of an environment, ['caps t],
+   lists what the pass holding it may read and write ([Core], below), so a
+   pass's [reads] type states its read set and the type checker holds the
+   pass to it. The tables are mutable because a pass fills
    them as it runs, revising some entries on the way (a subscript's result is
    [None] while it is computed, and a verb's promoted parameters grow until a
    fixed point settles). *)
@@ -507,8 +508,9 @@ let empty_instances () =
      their own group through the tables [Semantics.check] hands them as an
      argument, not through the environment.
    - [`Diagnostics]: report an error ([error], [veiled_error]) and read or
-     rewrite what has been reported. Reporting reads the origin and the note,
-     which decide where an error is reported and what it says.
+     rewrite what has been reported. Reporting reads the origin and the note:
+     the origin holds the span an error is reported at, and the note holds
+     the text added to its message.
    - [`Uses]: record the names the check resolves ([uses]).
    - [`Pending_blocks]: queue and type the block arguments of the calls
      being checked ([pending_blocks]).

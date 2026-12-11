@@ -22,7 +22,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | Module | Holds |
 |---|---|
 | `passes/assembly.ml` | The packages, read from their directories (§2) |
-| `model/env.ml` | The declaration tables, each file's import map, and what a check produces: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views a pass hands on, the `per_check` group (the diagnostics and `uses`, the record of resolved names, among them), and `Env.quietly`, the one way to run a check speculatively (§3) |
+| `model/env.ml` | The declaration tables, each file's import map, and what a check produces: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views of the groups, the `per_check` group (the diagnostics and `uses`, the record of resolved names, among them), and `Env.quietly`, the one way to run a check speculatively. `Env.t`'s type parameter lists the capabilities of the pass that holds it, so each pass's read set is a type (§3) |
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
 | `passes/introductions.ml` | The introductions a verb's signature writes, as a list that passes 2, 4 and 5 query: which parameter introduces each type parameter, which type parameters a parameter marks, and whether a method's subject is a type parameter |
@@ -39,7 +39,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (D9); the module's header names the passes that still bind a literal's payload themselves, and why |
 | `analyses/` | The analyses over the finished tree (D1) |
 | `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` D5) |
-| `index.ml` | What the language server reads of a check: the recorded uses, and a description of each declaration |
+| `index.ml` | What the language server reads of a check: the recorded uses, and a description of each declaration, from the names, types and signatures of passes 1 to 4 |
 | `semantics.ml` | The passes, run in order |
 
 `just check-central-modules` holds the claims of `model/entries.ml`,
@@ -206,8 +206,8 @@ The tags name the parts of the environment:
   environment. Passes 1 to 4 write their own group through the tables
   `Semantics.check` passes them as an argument.
 - `` `Diagnostics``: report an error, and read or rewrite what the check has
-  reported. Reporting reads the origin and the note, which decide where an
-  error is reported and what it says.
+  reported. Reporting reads the origin and the note: the origin holds the span
+  an error is reported at, and the note holds the text added to its message.
 - `` `Uses``: record what each name resolves to, for the language server.
 - `` `Pending_blocks``: the block arguments of the calls being checked.
 - `` `Origin``, `` `Note``: set the origin errors are reported at and the
@@ -259,7 +259,9 @@ pass's own group before it runs the pass, so a pass never adds a tag to its
 own environment. Pass 3 holds back the checks that depend on whether each
 type is a reference type until every type is defined; while it runs they
 wait, as the type and span each check needs, in queues its view carries
-(`Env.Type_table.defining`), and it drains them once the view holds none.
+(`Env.Type_table.defining`). Once every type is defined, it drains them
+through a view that holds none (`Env.types_defined`), which is the view the
+passes after it read.
 Pass 5 asks for generic instances through a queue that it closes
 (`Env.without_requests`) before it checks the generic verbs nothing
 instantiates, which need none.

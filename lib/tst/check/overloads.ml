@@ -11,7 +11,7 @@ open Instances
 
 (* An argument while its call resolves: a typed value, or a block argument
    whose typing waits for the callee ([defer_block]), named by its id in
-   [Env.per_check.pending_blocks]. Only [finish_blocks] turns one into a
+   [Env.pending_blocks]. Only [finish_blocks] turns one into a
    [T.Arg.t], so a call's arguments reach the tree with every block typed. *)
 module Pending = struct
   type t = Value of T.Expr.t | Deferred_block of int

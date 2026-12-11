@@ -346,8 +346,9 @@ foreign verbs that return the type, by `ffi.md` §4.2. Each check of §4.4
 and §5.3 is then a test of the `handle_kind` against the verb's signature, so none
 of them needs to look past the declaration. All of this is
 `lib/tst/passes/foreign_decls.ml`, the last step of pass 4, which reads
-each package's table through `Env.interfaces` and writes the `handle_kind`s and the
-foreign verbs into pass 4's tables. The one rule that needs a place's
+each package's table through `Env.interface`, which only a pass whose read
+set holds `` `Interfaces`` may call (`semantics.md` §3), and writes the
+`handle_kind`s and the foreign verbs into pass 4's tables. The one rule that needs a place's
 state, that a settled handle without a setter is never overwritten
 (`ffi.md` §4.3), is in `references.ml` beside the other store rules.
 
