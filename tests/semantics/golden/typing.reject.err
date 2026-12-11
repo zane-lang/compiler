@@ -1190,6 +1190,10 @@ File "fixtures/typing/reject/bad/moves.zn", line 128, characters 58-62:
 128 | (this Dresser)[cup ^Cup, at Int] => this.slots[stashAway(this)];
     |                                                          ^^^^
 Error: `this` is a borrow of the object the method was called on, and a method never moves it
+File "fixtures/typing/reject/bad/moves.zn", line 136, characters 21-27:
+136 |     return poured > poured;
+    |                     ^^^^^^
+Error: `poured` was moved on line 136, and is spent until a store refills it
 File "fixtures/typing/reject/bad/names.zn", line 4, characters 6-11:
 4 | type Twice = struct { b Int; }
   |      ^^^^^

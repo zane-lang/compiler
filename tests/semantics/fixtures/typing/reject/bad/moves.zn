@@ -126,3 +126,12 @@ Int pourOut(cup ^Cup) => Int(0);
 Int stashAway(board ^Dresser) => Int(0);
 (this Dresser)[cup ^Cup] => this.slots[pourOut(cup)];
 (this Dresser)[cup ^Cup, at Int] => this.slots[stashAway(this)];
+
+/// `a > b` calls `<` with `b` first, and evaluates its operands as written:
+/// `a`, then `b` (desugaring.md). A symbol the left operand moves is spent
+/// where the right operand reads it.
+Bool <(left ^Cup, right ^Cup) => true;
+Bool tipped() {
+	poured ^Cup = Cup(Int(8));
+	return poured > poured;
+}
