@@ -135,3 +135,15 @@ Bool tipped() {
 	poured ^Cup = Cup(Int(8));
 	return poured > poured;
 }
+
+/// An assignment locates a subscripted destination after the value runs
+/// (memory.md §2.12): `stashAway(board)` moves `board`, and the store then
+/// reaches `board.slots`, which is spent. Only the index runs before the
+/// value.
+Dresser(slots ^@primitives$ArrayRef<Int, 3>) => init{ slots; }
+
+Unit restock(slots ^@primitives$ArrayRef<Int, 3>) {
+	board ^Dresser = Dresser(slots);
+	board.slots[Int(0)] = stashAway(board);
+	return Unit();
+}

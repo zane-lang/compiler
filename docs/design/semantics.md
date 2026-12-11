@@ -368,8 +368,9 @@ reads them.
 **Shared walk** (`lib/tst/analyses/flow.ml`). The four flow analyses
 (`moves`, `references`, `read_only`, `scopes`) run on one walk over a body.
 The walk fixes the order a construct's parts run in (a call's callee, then
-its arguments, then its handler; a match's scrutinees before its arms; an
-assignment's target before its value, as lowering runs them), which locals each construct binds
+its arguments, then its handler; a match's scrutinees before its arms; a
+subscripted assignment target's indices before the value and the rest of
+the target after it, as lowering runs them), which locals each construct binds
 (read from `Bindings`), which parameter each argument fills (read from
 `Call.of_expr`), and where each value goes: a `let`'s local, an
 assignment's target, a call's parameter, a literal's entry, a field of

@@ -1194,6 +1194,10 @@ File "fixtures/typing/reject/bad/moves.zn", line 136, characters 21-27:
 136 |     return poured > poured;
     |                     ^^^^^^
 Error: `poured` was moved on line 136, and is spent until a store refills it
+File "fixtures/typing/reject/bad/moves.zn", line 147, characters 5-16:
+147 |     board.slots[Int(0)] = stashAway(board);
+    |     ^^^^^^^^^^^
+Error: `board` was moved on line 147, and is spent until a store refills it
 File "fixtures/typing/reject/bad/names.zn", line 4, characters 6-11:
 4 | type Twice = struct { b Int; }
   |      ^^^^^

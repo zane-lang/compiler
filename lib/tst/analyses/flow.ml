@@ -3,8 +3,9 @@
 
    - the order a construct's parts run in: an expression's parts in written
      order, a call's callee before its arguments and its arguments before
-     its handler, a match's scrutinees before its arms, and an assignment's
-     target before its value, as lowering runs them (memory.md §2.12);
+     its handler, a match's scrutinees before its arms, and a subscripted
+     assignment target's indices before the value and the rest of the
+     target after it, as lowering runs them (memory.md §2.12);
    - which locals each construct binds, read from [Bindings];
    - which parameter each argument fills, read from [Call];
    - where each value goes ([dest]) and where a `return`, an `abort` and a
@@ -19,8 +20,11 @@
    from one ([States.field_path]). The walk reports the whole path once, as
    [hooks.read], and walks the path's steps without reporting their own
    locals. An assignment's target that is a field path is no read: the
-   assignment writes it. Any other target is walked as an expression before
-   the value, and the value is stored once both are walked. *)
+   assignment writes it. Any other target is walked as an expression after
+   the value is stored, except the indices of its subscripts: lowering runs
+   those before the value and locates the destination after it
+   (Lower_calls.pinned), so the walk runs them first, in written order, and
+   reuses their values when it walks the rest of the target. *)
 
 module T = Nodes
 
@@ -170,17 +174,19 @@ end)
    long literal does not search a list once per entry. *)
 let few = 16
 
-let rec expr : 'v. 'v hooks -> frame -> ?path:bool -> dest -> T.Expr.t -> 'v =
- fun h fr ?(path = false) dest e ->
+let rec expr : 'v. 'v hooks -> frame -> ?path:bool -> ?pins:'v By_node.t -> dest -> T.Expr.t -> 'v =
+ fun h fr ?(path = false) ?pins dest e ->
   let got = ref [] and count = ref 0 and table = ref None in
+  (* A part that [pin] walked already: its value, and no second walk. *)
+  let pinned x = match pins with Some t -> By_node.find_opt t x | None -> None in
   let sub ?(path = false) d x =
-    let v = expr h fr ~path d x in
+    let v = match pinned x with Some v -> v | None -> expr h fr ~path ?pins d x in
     got := (x, v) :: !got;
     incr count;
     table := None;
     v
   in
-  let stored d x = h.store fr d x (sub d x) in
+  let stored d x = if Option.is_some (pinned x) then ignore (sub d x) else h.store fr d x (sub d x) in
   let find x =
     if !count <= few then List.assq_opt x !got
     else
@@ -290,11 +296,36 @@ and stat : 'v. 'v hooks -> frame -> T.Stat.t -> unit =
   | T.Stat.Let { local; value } ->
       stored (Local local) value;
       h.bind fr local
+  | T.Stat.Assign { target; value } when Option.is_some (States.field_path target) -> stored (Place target) value
   | T.Stat.Assign { target; value } ->
-      if Option.is_none (States.field_path target) then ignore (expr h fr Nowhere target);
-      stored (Place target) value
+      let pins = By_node.create 4 in
+      pin h fr pins target;
+      stored (Place target) value;
+      ignore (expr h fr ~pins Nowhere target)
   | T.Stat.Return e -> stored (Return fr.ret) e
   | T.Stat.Resolve e -> stored (Resolve fr.resolve) e
+
+(* The indices of the subscripts in an assignment's target [e], walked in
+   written order into [pins], through the fields and subscripts the target
+   is reached by, as lowering runs them before the value
+   (Lower_calls.pinned). *)
+and pin : 'v. 'v hooks -> frame -> 'v By_node.t -> T.Expr.t -> unit =
+ fun h fr pins e ->
+  match e.T.Expr.node with
+  | T.Expr.Field { target; _ } -> pin h fr pins target
+  | T.Expr.Subscript { target; _ } ->
+      pin h fr pins target;
+      List.iter
+        (fun (p : Call.pass) ->
+          match p.Call.arg with
+          | T.Arg.Value v when v != target ->
+              let d = Pass { call = e; pass = p } in
+              let x = expr h fr d v in
+              h.store fr d v x;
+              By_node.replace pins v x
+          | _ -> ())
+        (Option.value ~default:[] (Call.of_expr e))
+  | _ -> ()
 
 (* A value that goes to [dest], walked in [fr]. *)
 let value h fr dest e = h.store fr dest e (expr h fr dest e)
