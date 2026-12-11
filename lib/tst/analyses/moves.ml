@@ -323,6 +323,22 @@ let hooks env w =
 (* Declarations                                                           *)
 (* ---------------------------------------------------------------------- *)
 
+(* How the hooks treat each constructor's events (Flow.coverage). *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Var"; "Field"; "Text_lit"; "Array_lit"; "Map_lit"; "Case"; "Init"; "Construct"; "Construct_fields";
+          "Call"; "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements"; "Subscript"; "Match"; "Case_read";
+          "Lambda";
+        ]
+      @ Flow.irrelevant Flow.passes_through [ "Map_read"; "Spawn"; "Comptime" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Abort"; "Return"; "Resolve" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
+
 let fresh states blocks =
   {
     blocks;

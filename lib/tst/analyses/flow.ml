@@ -116,6 +116,25 @@ type 'v hooks = {
   lambda : frame -> T.Expr.t -> (unit -> unit) -> unit;
 }
 
+(* How a flow analysis treats the events of one constructor's nodes: its
+   hooks act on them, or the events do not concern it, for the reason
+   given. Each flow analysis lists every expression constructor whose
+   nodes produce events (a node with parts, and a read of a local) and
+   every statement constructor, by name; the coverage test in
+   tests/unit/traversals.ml checks that each list names exactly those
+   constructors, so a new constructor fails the test until every flow
+   analysis states how it treats the new constructor's events. *)
+type concern = Acts | Irrelevant of string
+
+type coverage = { exprs : (string * concern) list; stats : (string * concern) list }
+
+let acts names = List.map (fun n -> (n, Acts)) names
+let irrelevant why names = List.map (fun n -> (n, Irrelevant why)) names
+
+(* The reasons more than one analysis gives. *)
+let passes_through = "the walk hands the part's value on to no destination, so only the part's own events occur"
+let reads_nothing = "the expression's value goes nowhere"
+
 (* Hooks that do nothing, for an analysis to override. *)
 let nothing =
   {

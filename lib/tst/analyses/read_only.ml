@@ -498,6 +498,24 @@ let hooks env w =
   in
   { Flow.read = (fun _ _ -> ()); store = stores; call; value; enter; leave = (fun _ -> ()); bind = (fun _ _ -> ()); arm; handler; block_arg; lambda }
 
+(* How the hooks treat each constructor's events (Flow.coverage). *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Var"; "Field"; "Array_lit"; "Map_lit"; "Case"; "Init"; "Construct"; "Construct_fields"; "Call";
+          "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements"; "Subscript"; "Match"; "Case_read"; "Lambda";
+          "Spawn"; "Comptime";
+        ]
+      @ Flow.irrelevant "a string literal holds copies of its interpolated values (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant "a map read yields a copy, which carries no reference" [ "Map_read" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Return"; "Resolve" ]
+      @ Flow.irrelevant "an aborted value leaves the body, and no summary records it" [ "Abort" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
+
 (* ---------------------------------------------------------------------- *)
 (* Verbs                                                                  *)
 (* ---------------------------------------------------------------------- *)

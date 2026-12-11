@@ -2,7 +2,8 @@
    constructor, and Tst.Bodies on one declaration of each form: the parts they report for the node are exactly its children, in
    the order they run. Every child is a node of its own, compared by identity,
    so a child left out, given twice or given in the wrong context fails here
-   rather than in an analysis. [tag] numbers the constructors; it matches
+   rather than in an analysis. The flow analyses' coverage of the shared
+   walk's events is checked against the same samples. [tag] numbers the constructors; it matches
    every one, so a new constructor does not compile here until it has a
    number, and [tags] then fails until it has a sample. *)
 
@@ -545,8 +546,90 @@ let bindings check =
   check "Tst.Bindings has a row for every local"
     (Hashtbl.length table = 9)
 
+(* ---------------------------------------------------------------------- *)
+(* The flow analyses' coverage of the shared walk's events                *)
+(* ---------------------------------------------------------------------- *)
+
+let tst_name : T.Expr.node -> string = function
+  | T.Expr.Integer_lit _ -> "Integer_lit"
+  | T.Expr.Decimal_lit _ -> "Decimal_lit"
+  | T.Expr.Text_lit _ -> "Text_lit"
+  | T.Expr.Bool_lit _ -> "Bool_lit"
+  | T.Expr.Array_lit _ -> "Array_lit"
+  | T.Expr.Map_lit _ -> "Map_lit"
+  | T.Expr.Var _ -> "Var"
+  | T.Expr.Type_arg _ -> "Type_arg"
+  | T.Expr.Enum_member _ -> "Enum_member"
+  | T.Expr.Case _ -> "Case"
+  | T.Expr.Construct _ -> "Construct"
+  | T.Expr.Construct_fields _ -> "Construct_fields"
+  | T.Expr.Field _ -> "Field"
+  | T.Expr.Case_read _ -> "Case_read"
+  | T.Expr.Map_read _ -> "Map_read"
+  | T.Expr.Subscript _ -> "Subscript"
+  | T.Expr.Init _ -> "Init"
+  | T.Expr.Spawn _ -> "Spawn"
+  | T.Expr.Match _ -> "Match"
+  | T.Expr.Call _ -> "Call"
+  | T.Expr.Call_value _ -> "Call_value"
+  | T.Expr.Op _ -> "Op"
+  | T.Expr.Flip _ -> "Flip"
+  | T.Expr.Coerce _ -> "Coerce"
+  | T.Expr.Lambda _ -> "Lambda"
+  | T.Expr.Invalid -> "Invalid"
+  | T.Expr.Foreign_global _ -> "Foreign_global"
+  | T.Expr.Comptime _ -> "Comptime"
+  | T.Expr.Coerce_elements _ -> "Coerce_elements"
+
+let tst_stat_name : T.Stat.node -> string = function
+  | T.Stat.Expr _ -> "Expr"
+  | T.Stat.Spawn _ -> "Spawn"
+  | T.Stat.Let _ -> "Let"
+  | T.Stat.Assign _ -> "Assign"
+  | T.Stat.Abort _ -> "Abort"
+  | T.Stat.Return _ -> "Return"
+  | T.Stat.Resolve _ -> "Resolve"
+
+(* Each flow analysis states, for every constructor whose nodes produce
+   events on the shared walk, whether its hooks act on them or why they do
+   not concern it (Flow.coverage). A node produces events when it has parts,
+   which the walk visits, or reads a local; every statement produces
+   events. The samples above cover every constructor, so a new constructor
+   fails here until every flow analysis lists it. *)
+let coverage check =
+  let names l = List.sort_uniq compare (List.map fst l) in
+  let exprs =
+    List.sort_uniq compare
+      (List.filter_map
+         (fun (node, parts) -> if parts <> [] || tst_tag node = tst_tag (T.Expr.Var (T.Name_ref.Local local)) then Some (tst_name node) else None)
+         (tst_samples ()))
+  in
+  let stats = List.sort_uniq compare (List.map (fun (node, _) -> tst_stat_name node) (tst_stat_samples ())) in
+  check "the event-producing expression constructors are named once each"
+    (List.length exprs = List.length (List.filter (fun (_, parts) -> parts <> []) (tst_samples ())) + 1);
+  List.iter
+    (fun (analysis, (c : Tst__Flow.coverage)) ->
+      check
+        (Printf.sprintf "%s lists every event-producing expression constructor once" analysis)
+        (names c.Tst__Flow.exprs = exprs && List.length c.Tst__Flow.exprs = List.length exprs);
+      check
+        (Printf.sprintf "%s lists every statement constructor once" analysis)
+        (names c.Tst__Flow.stats = stats && List.length c.Tst__Flow.stats = List.length stats);
+      check
+        (Printf.sprintf "%s gives a reason for every constructor it leaves out" analysis)
+        (List.for_all
+           (function _, Tst__Flow.Irrelevant why -> String.trim why <> "" | _, Tst__Flow.Acts -> true)
+           (c.Tst__Flow.exprs @ c.Tst__Flow.stats)))
+    [
+      ("moves", Tst__Moves.coverage);
+      ("references", Tst__References.coverage);
+      ("read_only", Tst__Read_only.coverage);
+      ("scopes", Tst__Scopes.coverage);
+    ]
+
 let run check =
   tst check;
   bodies check;
   bindings check;
+  coverage check;
   cgt check

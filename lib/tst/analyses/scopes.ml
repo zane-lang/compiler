@@ -495,6 +495,25 @@ let hooks env w =
   in
   { Flow.nothing with Flow.store; call; enter; leave; arm; handler; block_arg; lambda }
 
+(* How the hooks treat each constructor's events (Flow.coverage). *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Init"; "Construct"; "Construct_fields"; "Call"; "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements";
+          "Subscript"; "Match"; "Case_read"; "Lambda";
+        ]
+      @ Flow.irrelevant "a read stores nothing" [ "Var"; "Field" ]
+      @ Flow.irrelevant "a string literal copies the values it interpolates (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant "[names] reads a literal's entries and a case's payload where the value is stored"
+          [ "Array_lit"; "Map_lit"; "Case" ]
+      @ Flow.irrelevant Flow.passes_through [ "Map_read"; "Spawn"; "Comptime" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Abort"; "Return"; "Resolve" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
+
 (* ---------------------------------------------------------------------- *)
 (* Declarations                                                           *)
 (* ---------------------------------------------------------------------- *)

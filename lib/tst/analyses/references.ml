@@ -190,6 +190,28 @@ let hooks env states =
   in
   { Flow.nothing with store }
 
+(* How the hooks treat each constructor's events (Flow.coverage): every
+   check runs at a store. *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Array_lit"; "Map_lit"; "Case"; "Init"; "Construct"; "Construct_fields"; "Call"; "Call_value"; "Op";
+          "Flip"; "Coerce"; "Coerce_elements"; "Subscript";
+        ]
+      @ Flow.irrelevant "a read stores nothing" [ "Var"; "Field" ]
+      @ Flow.irrelevant "a string literal copies the values it interpolates (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant
+          "the `return`s in the arms and the `resolve`s in a handler are stores of their own statements, and a \
+           lambda's body is walked as any block"
+          [ "Match"; "Case_read"; "Lambda" ]
+      @ Flow.irrelevant Flow.passes_through [ "Map_read"; "Spawn"; "Comptime" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Abort"; "Return"; "Resolve" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
+
 let run env states (p : T.Program.t) =
   let h = hooks env states in
   List.iter
