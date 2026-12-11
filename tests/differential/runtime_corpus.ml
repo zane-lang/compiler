@@ -310,25 +310,29 @@ let driver = Filename.concat (Sys.getcwd ()) "runtime_driver.exe"
 
 (* The driver's output and stderr for [input], and how it ended. The
    input and stderr go through files, so neither pipe can fill while the
-   test reads the other. *)
+   test reads the other; the test removes both files even when a step
+   raises. *)
 let run_driver input =
   let file = Filename.temp_file "corpus" ".in" and err = Filename.temp_file "corpus" ".err" in
-  Out_channel.with_open_bin file (fun oc -> output_string oc input);
-  let stdin = Unix.openfile file [ Unix.O_RDONLY ] 0 and stderr = Unix.openfile err [ Unix.O_WRONLY; Unix.O_TRUNC ] 0 in
-  let out_read, out_write = Unix.pipe ~cloexec:true () in
-  let pid = Unix.create_process driver [| driver |] stdin out_write stderr in
-  Unix.close out_write;
-  Unix.close stdin;
-  Unix.close stderr;
-  let ic = Unix.in_channel_of_descr out_read in
-  set_binary_mode_in ic true;
-  let out = In_channel.input_all ic in
-  close_in ic;
-  let _, status = Unix.waitpid [] pid in
-  let stderr = In_channel.with_open_bin err In_channel.input_all in
-  Sys.remove file;
-  Sys.remove err;
-  (out, stderr, status)
+  Fun.protect
+    ~finally:(fun () ->
+      Sys.remove file;
+      Sys.remove err)
+    (fun () ->
+      Out_channel.with_open_bin file (fun oc -> output_string oc input);
+      let stdin = Unix.openfile file [ Unix.O_RDONLY ] 0
+      and stderr = Unix.openfile err [ Unix.O_WRONLY; Unix.O_TRUNC ] 0 in
+      let out_read, out_write = Unix.pipe ~cloexec:true () in
+      let pid = Unix.create_process driver [| driver |] stdin out_write stderr in
+      Unix.close out_write;
+      Unix.close stdin;
+      Unix.close stderr;
+      let ic = Unix.in_channel_of_descr out_read in
+      set_binary_mode_in ic true;
+      let out = Fun.protect ~finally:(fun () -> close_in ic) (fun () -> In_channel.input_all ic) in
+      let _, status = Unix.waitpid [] pid in
+      let stderr = In_channel.with_open_bin err In_channel.input_all in
+      (out, stderr, status))
 
 (* The first line where two outputs differ, with the call that made it. *)
 let first_difference calls expected actual =
