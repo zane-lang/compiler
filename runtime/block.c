@@ -190,8 +190,11 @@ static int zane_format_float(char *buffer, size_t room, double value, int single
 			length = zane_decimal_text(candidate);
 			char *end;
 #ifdef _WIN32
-			/* MinGW's MSVCRT lacks _strtof_l; rounding a parsed double
-			   also matches the compile-time evaluator's F32 check. */
+			/* MinGW's MSVCRT lacks _strtof_l, so this branch rounds a
+			   parsed double to a single. That double rounding differs from
+			   strtof, and from the compile-time evaluator's exact check
+			   (Tst.Decimal), only when the double lands on the midpoint of
+			   two singles. */
 			int same = single
 			    ? zane_same_f32((float)value, (float)_strtod_l(candidate, &end, zane_numeric_locale))
 			    : zane_same_f64(value, _strtod_l(candidate, &end, zane_numeric_locale));

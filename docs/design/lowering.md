@@ -1863,8 +1863,9 @@ test passing.
   §2.9's: toward zero, the target's nearest end past it, and zero for a
   NaN. The one other quotient an integer cannot hold, the most negative
   value over `-1`, wraps, as `+` and `*` do. A conversion is one CGT node,
-  `Convert`, whose instruction the source and target types pick, and the
-  optimizer folds a truncation by the bounds `Scalar.truncation` gives.
+  `Convert`, whose operation `Cgt.Machine.convert` picks from the source and
+  target types; the emitter and the optimizer both read that operation, and
+  the optimizer folds a truncation by the bounds `Machine.truncation` gives.
 - **An index out of range.** The program stops
   ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/control-flow.md#52-a-position-outside-its-sequence-stops-the-program) §5.2), with a
   status other than `0` ([`packages.md`](https://github.com/zane-lang/spec/blob/b158a77b47b03590543750f08ea46d8b04559197/spec/packages.md#63-a-program-ends-with-an-exit-status) §6.3):

@@ -263,6 +263,11 @@ type run = {
   mutable held : (Locals.t * int * cell * Layout.t) list;
   (* Set when the run evaluates a call marked `comptime`. *)
   explicit : explicit option;
+  (* Whether the step budget, the call depth and the output cap can stop
+     the run: true for every fold, false for a `comptime` run and for a
+     test that compares a whole program's run with the program's output
+     (tests/unit/agreement.ml). *)
+  bounded : bool;
 }
 
 type frame = { locals : Locals.t; outer : (int -> (const * Ty.t) option) option }
@@ -270,9 +275,10 @@ type frame = { locals : Locals.t; outer : (int -> (const * Ty.t) option) option 
 exception Left of int
 exception Returned of v
 
-let start ?making ?explicit prog =
+let start ?making ?explicit ?(bounded = Option.is_none explicit) prog =
   {
     explicit;
+    bounded;
     prog;
     steps = budget;
     depth = 0;
@@ -313,10 +319,10 @@ let holds run layout =
       Hashtbl.replace run.prog.holding layout b;
       b
 
-(* A `comptime` run takes no steps from either budget: it runs to
-   completion, however long that takes. *)
+(* An unbounded run, such as a `comptime` run, takes no steps from either
+   budget: it runs to completion, however long that takes. *)
 let spend run n =
-  if Option.is_none run.explicit then begin
+  if run.bounded then begin
     run.steps <- run.steps - n;
     run.prog.left <- run.prog.left - n;
     if run.steps <= 0 || run.prog.left <= 0 then stop "the step budget ran out"
@@ -329,17 +335,17 @@ let tick run = spend run 1
    build a value of any size. *)
 let bytes run n = if n >= 64 then spend run (n / 64)
 
-(* Outputs made or replayed, charged by their size. Each output weighs its
-   text's length and one more, so that many outputs with no text are not
-   free, and a run whose outputs weigh more than a folded result may
-   materialize to stops (O6). A call's outputs are part of its run's, so a
-   call whose outputs pass the cap stops before it can be remembered. *)
 (* What an output writes, as Comptime_writes describes it. *)
 let output_writes o =
   match (Cgt.Runtime.facts o.fn).Cgt.Runtime.writes with
   | Some w -> Comptime_writes.describe (Comptime_writes.Writes w)
   | None -> "makes an output"
 
+(* Outputs made or replayed, charged by their size. Each output weighs its
+   text's length and one more, so that many outputs with no text are not
+   free, and a run whose outputs weigh more than a folded result may
+   materialize to stops (O6). A call's outputs are part of its run's, so a
+   call whose outputs pass the cap stops before it can be remembered. *)
 let charge_outputs run ?(first : output option) ~count ~text () =
   (match (first, run.explicit) with
   | Some o, Some _ when count > 0 -> raise (Writes ("a call it makes " ^ output_writes o))
@@ -347,7 +353,7 @@ let charge_outputs run ?(first : output option) ~count ~text () =
   bytes run (text + count);
   run.output_count <- run.output_count + count;
   run.output_bytes <- run.output_bytes + text;
-  if run.output_bytes + run.output_count > max_size then stop "output too large to fold"
+  if run.bounded && run.output_bytes + run.output_count > max_size then stop "output too large to fold"
 
 let output run o =
   charge_outputs run ~first:o ~count:1 ~text:(output_text o) ();
@@ -598,17 +604,19 @@ let float_text (t : Ty.t) f =
   else if f = Float.infinity then "inf"
   else if f = Float.neg_infinity then "-inf"
   else
-    let same a b =
+    (* The runtime reads an F32 candidate with `strtof`, which rounds the
+       decimal straight to a single (Tst.Decimal). *)
+    let same text =
       match t with
-      | Ty.F32 -> Int32.bits_of_float (Machine.single a) = Int32.bits_of_float (Machine.single b)
-      | _ -> Int64.bits_of_float a = Int64.bits_of_float b
+      | Ty.F32 -> Int32.bits_of_float f = Int32.bits_of_float (Tst.Decimal.to_single text)
+      | _ -> Int64.bits_of_float f = Int64.bits_of_float (float_of_string text)
     in
     let limit = if t = Ty.F32 then 9 else 17 in
     let best = ref None in
     (* A candidate that round-trips replaces a longer best. *)
     let consider text =
       let text = decimal_text text in
-      if same f (float_of_string text) then
+      if same text then
         match !best with
         | Some held when String.length held <= String.length text -> ()
         | _ -> best := Some text
@@ -1045,7 +1053,7 @@ and c_run run =
              {
                C_eval.spend = spend run;
                declared = (fun name args -> C_cross.adapter run.prog.c (Lazy.force c) name args (call run));
-               bounded = Option.is_none run.explicit;
+               bounded = run.bounded;
              })
       in
       let c = Lazy.force c in
@@ -1075,7 +1083,7 @@ and call run fn args =
           import m.result
       | None ->
           run.depth <- run.depth + 1;
-          if run.depth > max_depth && Option.is_none run.explicit then stop "calls nested too deep";
+          if run.depth > max_depth && run.bounded then stop "calls nested too deep";
           let reads_before = reads run in
           (* As many locals as the last call of the function numbered. *)
           let fr = { locals = Locals.create ~size:e.frame (); outer = None } in

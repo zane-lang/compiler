@@ -37,7 +37,17 @@ let single_literals () =
   check "a literal on the midpoint past the largest single overflows"
     (Tst.Decimal.to_single "340282356779733661637539395458142568448.0" = Float.infinity);
   check "a literal just below that midpoint is the largest single"
-    (bits "340282356779733661637539395458142568447.9" = 0x7f7fffffl)
+    (bits "340282356779733661637539395458142568447.9" = 0x7f7fffffl);
+  (* The evaluator reads the runtime's F32 texts the same way, so a sign and
+     an exponent take the same exact path. *)
+  check "a negative decimal just above a midpoint rounds away from zero"
+    (bits "-1.00000005960464477539062500000000001" = 0xbf800001l);
+  check "an exponent moves the point before the exact comparison"
+    (bits "100000005960464477539062500000000001e-35" = 0x3f800001l);
+  check "a negative exponent past the digits adds leading zeros"
+    (bits "0.0000100000005960464477539062500000000001e5" = 0x3f800001l);
+  check "a positive exponent past the digits adds trailing zeros" (bits "1.5e3" = Int32.bits_of_float 1500.);
+  check "minus zero is negative zero" (bits "-0" = 0x80000000l)
 
 let folded_arithmetic () =
   let i32 n = Value.VInt (Value.int C.Ty.I32 n) and i64 n = Value.VInt n in
