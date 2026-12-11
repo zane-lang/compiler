@@ -30,6 +30,7 @@ let pool_locals (f : Func.t) : int list =
     match e.Expr.node with
     | Expr.Call { args; _ } | Expr.Runtime { args; _ } -> args
     | Expr.Call_value { args; _ } -> args
+    | Expr.Push { list; _ } -> [ list ]
     | _ -> []
   in
   Cgt.Traverse.walk_stats

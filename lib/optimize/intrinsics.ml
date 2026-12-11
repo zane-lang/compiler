@@ -1,8 +1,10 @@
 (* How a fold treats each function of the runtime (docs/design/optimization.md
    O3). Every intrinsic reaches the CGT either as ordinary nodes -- an
-   operator as a [Binary], `branch` as an [If] -- or as a call into the
-   runtime, so the fold class on each function's row of
-   [Cgt.Runtime.facts] covers every intrinsic. That match is exhaustive on
+   operator as a [Binary], `branch` as an [If], `push` as a [Push] -- or as
+   a call into the runtime. Eval runs a [Push] or [Make_list] node as its
+   expansion, which calls the function [Expr.runtime_call] names for the
+   node, so the fold class on each function's row of [Cgt.Runtime.facts]
+   covers every intrinsic. That match is exhaustive on
    purpose: a function added to the runtime does not compile until its row
    gives the function's class.
 

@@ -202,7 +202,9 @@ type facts = {
      taken, a removal, a range copy onto a list, or a copy, overwrite,
      promotion or arrival, which may move a list into another region.
      Room made ahead of a loop's pushes (Optimize.Loop_pushes,
-     Codegen.Loop_shapes) is taken by any of them. *)
+     Codegen.Loop_shapes) is taken by any of them. A [Push] or
+     [Make_list] node has the effect of the call [Expr.runtime_call] names
+     for it. *)
   grows : bool;
   (* Whether a call only finds an element's address or stops the program,
      and so changes no list's handle and calls nothing
