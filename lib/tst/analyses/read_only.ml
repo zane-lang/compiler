@@ -148,6 +148,15 @@ let substitute (args : Taint.t array) s =
 
 type binding = { name : string; read_only : bool }
 
+(* A table keyed by an expression node itself, by physical identity: two
+   nodes with equal contents are still two expressions. *)
+module By_node = Hashtbl.Make (struct
+  type t = T.Expr.t
+
+  let equal = ( == )
+  let hash (e : T.Expr.t) = Hashtbl.hash e.T.Expr.span
+end)
+
 type walk = {
   (* Report, or only gather summaries. *)
   report : bool ref;
@@ -167,14 +176,14 @@ type walk = {
   mutable lambdas : int;
   (* What the `return`s in a match's arms, and the `resolve`s in an
      expression's handler, hand on, by the match or the expression. *)
-  arms : (T.Expr.t * Taint.t) list ref;
-  resolved : (T.Expr.t * Taint.t) list ref;
+  arms : Taint.t By_node.t;
+  resolved : Taint.t By_node.t;
   (* The value of each call the call hook computed, by the call. *)
-  calls : (T.Expr.t * Taint.t) list ref;
+  calls : Taint.t By_node.t;
 }
 
-let found table (e : T.Expr.t) = Option.value ~default:Taint.empty (List.assq_opt e !table)
-let set table (e : T.Expr.t) t = table := (e, t) :: List.remove_assq e !table
+let found table (e : T.Expr.t) = Option.value ~default:Taint.empty (By_node.find_opt table e)
+let set table (e : T.Expr.t) t = By_node.replace table e t
 let join table e t = set table e (Taint.union (found table e) t)
 
 let read_only w s =
@@ -535,9 +544,9 @@ let walk_body env summaries multi ~report (b : body) =
       origins = Hashtbl.create 8;
       returned = Taint.empty;
       lambdas = 0;
-      arms = ref [];
-      resolved = ref [];
-      calls = ref [];
+      arms = By_node.create 8;
+      resolved = By_node.create 8;
+      calls = By_node.create 32;
     }
   in
   let writable_this =

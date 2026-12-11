@@ -4,7 +4,7 @@
    - the order a construct's parts run in: an expression's parts in written
      order, a call's callee before its arguments and its arguments before
      its handler, a match's scrutinees before its arms, and an assignment's
-     value before its target;
+     target before its value, as lowering runs them (memory.md §2.12);
    - which locals each construct binds, read from [Bindings];
    - which parameter each argument fills, read from [Call];
    - where each value goes ([dest]) and where a `return`, an `abort` and a
@@ -19,8 +19,8 @@
    from one ([States.field_path]). The walk reports the whole path once, as
    [hooks.read], and walks the path's steps without reporting their own
    locals. An assignment's target that is a field path is no read: the
-   assignment writes it. Any other target is walked as an expression after
-   the value is stored. *)
+   assignment writes it. Any other target is walked as an expression before
+   the value, and the value is stored once both are walked. *)
 
 module T = Nodes
 
@@ -259,8 +259,8 @@ and stat : 'v. 'v hooks -> frame -> T.Stat.t -> unit =
       stored (Local local) value;
       h.bind fr local
   | T.Stat.Assign { target; value } ->
-      stored (Place target) value;
-      if Option.is_none (States.field_path target) then ignore (expr h fr Nowhere target)
+      if Option.is_none (States.field_path target) then ignore (expr h fr Nowhere target);
+      stored (Place target) value
   | T.Stat.Return e -> stored (Return fr.ret) e
   | T.Stat.Resolve e -> stored (Resolve fr.resolve) e
 

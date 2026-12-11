@@ -258,3 +258,13 @@ Unit scrawl(pen &Pen) {
 	counts[k!scribble()] = Int(1);
 	return Unit();
 }
+
+/// An assigned subscript's index runs before the value is stored, as
+/// lowering runs it (memory.md §2.12): the `!` call in the index sees `row`
+/// before `pen` is stored in it, when `row` reaches only `own`.
+Unit sketch(pen &Pen) {
+	own Pen(Int(2));
+	row @primitives$ArrayRef<&Pen, 1> = @primitives$ArrayRef.refs([own]);
+	row[row[Int(0)]!scribble()] = pen;
+	return Unit();
+}
