@@ -169,22 +169,6 @@ let rec beside (e : T.Expr.t) =
   | T.Expr.Case_read { target; handler; _ } -> Traverse.Handler handler.T.Handler.body :: beside target
   | _ -> []
 
-(* Every statement and expression in [b], lambdas and handlers included. *)
-let rec scan_block ~stat ~expr (b : T.Block.t) = List.iter (scan_stat ~stat ~expr) b.T.Block.stats
-
-and scan_stat ~stat ~expr s =
-  stat s;
-  List.iter (scan_expr ~stat ~expr) (Traverse.stat_exprs s)
-
-and scan_expr ~stat ~expr e =
-  expr e;
-  List.iter
-    (function
-      | Traverse.Same x -> scan_expr ~stat ~expr x
-      | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b ->
-          scan_block ~stat ~expr b)
-    (Traverse.parts e)
-
 (* The `&` local a statement binds again, if any. *)
 let rebinding (s : T.Stat.t) =
   match s.T.Stat.node with
@@ -195,7 +179,7 @@ let rebinding (s : T.Stat.t) =
 
 let rebinds (b : T.Block.t) =
   let found = ref false in
-  scan_block ~stat:(fun s -> if Option.is_some (rebinding s) then found := true) ~expr:ignore b;
+  Traverse.iter ~stat:(fun s -> if Option.is_some (rebinding s) then found := true) (`Block b);
   !found
 
 let is_mut_call env (e : T.Expr.t) =
@@ -280,16 +264,16 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
   let spawned (e : T.Expr.t) =
     let inner = match e.T.Expr.node with T.Expr.Spawn inner -> inner | _ -> e in
     List.iter
-      (scan_block
-         ~stat:(fun s ->
-           Option.iter (fun (l : T.Local.t) -> Hashtbl.replace restless l.T.Local.id l) (rebinding s))
-         ~expr:ignore)
+      (fun b ->
+        Traverse.iter
+          ~stat:(fun s -> Option.iter (fun (l : T.Local.t) -> Hashtbl.replace restless l.T.Local.id l) (rebinding s))
+          (`Block b))
       (handlers inner)
   in
   let scan ~stat ~expr =
     match code with
-    | Bodies.Block body -> scan_block ~stat ~expr body
-    | Bodies.Value _ | Bodies.Entries _ -> List.iter (scan_expr ~stat ~expr) values
+    | Bodies.Block body -> Traverse.iter ~stat ~expr (`Block body)
+    | Bodies.Value _ | Bodies.Entries _ -> List.iter (fun v -> Traverse.iter ~stat ~expr (`Expr v)) values
   in
   scan
     ~stat:(fun s ->
@@ -747,10 +731,11 @@ escape_value e
     List.iter
       (fun (arm : T.Arm.t) ->
         alternative @@ fun () ->
-        List.iteri
-          (fun pos (pat : T.Pattern.t) ->
-            match (pat.T.Pattern.binder, List.nth_opt m.T.Match.scrutinees pos) with
-            | Some (b : T.Local.t), Some s -> (
+        List.iter
+          (fun (pos, (b : T.Local.t)) ->
+            let pat = List.nth arm.T.Arm.patterns pos in
+            match List.nth_opt m.T.Match.scrutinees pos with
+            | Some s -> (
                 let case = [ Read_only.Case pat.T.Pattern.case ] in
                 match (b.T.Local.ty, s.T.Expr.ty, place_of s) with
                 (* A payload that is itself a reference names what it was
@@ -760,8 +745,8 @@ escape_value e
                 | _, _, Some _ -> Hashtbl.replace aliases b.T.Local.id (extend (slot s) case)
                 (* The payload of a temporary is storage of the binder's own. *)
                 | _, _, None -> ())
-            | _ -> ())
-          arm.T.Arm.patterns;
+            | None -> ())
+          (Bindings.arm_positions arm);
         block frames false arm.T.Arm.body)
       m.T.Match.arms;
     Option.iter
@@ -797,11 +782,14 @@ escape_value e
         in
         List.iter
           (function
-            | T.Arg.Block { T.Block.binder = Some l; _ } -> (
-                match l.T.Local.ty with
-                | Ty.Reference _ -> bind l (passed true)
-                | _ -> Hashtbl.replace aliases l.T.Local.id (passed false))
-            | _ -> ())
+            | T.Arg.Block b ->
+                List.iter
+                  (fun (l : T.Local.t) ->
+                    match l.T.Local.ty with
+                    | Ty.Reference _ -> bind l (passed true)
+                    | _ -> Hashtbl.replace aliases l.T.Local.id (passed false))
+                  (Bindings.block b)
+            | T.Arg.Value _ -> ())
           args;
         let often =
           List.filter_map
@@ -970,15 +958,16 @@ escape_value e
    other in a cycle; then every body once more to report. *)
 let run env ~multi (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Needs.empty ~union:Needs.union ~equal:Needs.equal in
-  (* Every body. A value has no summary, but the lambdas in it are bodies
-     of their own. *)
+  (* Every body. A verb and a subscript, each instance included, have a
+     summary their callers read. A constant's, an enum map's or a default's
+     value has none, but the lambdas in it are bodies of their own. *)
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
         let within f = Bodies.within env b f in
-        match Bodies.code b with
-        | Bodies.Block _ as code -> [ (Some b.Bodies.decl, Bodies.params b, code, within) ]
-        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, Bodies.params b, Bodies.Value v, within)) (Bodies.values b))
+        match (b.Bodies.form, Bodies.code b) with
+        | Bodies.Subscript _, code | _, (Bodies.Block _ as code) -> [ (Some b.Bodies.decl, Bodies.params b, code, within) ]
+        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, Bodies.params b, Bodies.Value v, within)) (Bodies.values b))
       (Bodies.all p)
   in
   Fixpoint.settle summaries verbs (fun ~report (decl, params, body, within) ->

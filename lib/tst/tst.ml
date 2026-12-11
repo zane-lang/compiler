@@ -7,6 +7,7 @@ module Nodes = Nodes
 module Call = Call
 module Decimal = Decimal
 module Exits = Exits
+module Bindings = Bindings
 module States = States
 module Traverse = Traverse
 module Bodies = Bodies

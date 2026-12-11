@@ -28,8 +28,11 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
   Read_only.run env ~multi program;
-  References.run env program;
-  Moves.run env program;
+  (* The place states, from the program's one binding table, which the
+     reference and move analyses share. *)
+  let states = States.of_program program in
+  References.run env states program;
+  Moves.run env states program;
   Scopes.run env program;
   let exiting = Exits.run env program in
   Expansions.run env program;

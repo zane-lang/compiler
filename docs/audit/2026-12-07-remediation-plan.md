@@ -47,7 +47,7 @@ request has merged, so every step builds on the code the previous step left.
 | 8 | F16, F17, F18 | Intrinsic behaviour kept on each intrinsic's row, accessors over `Intrinsics.types`, one exhaustive runtime-facts table that generates `Runtime.fn`'s lists, and one effect vocabulary | large |
 | 9 | F13, F14, F15 | One scope value and one `declare` for every declaration kind; one storage routine at all seven sites; `Introductions` answers every question asked of its result; parity tests for both rules | large |
 | 10 | F19 | One capture plan for a concept-typed argument's literal, used by `lower_calls` and `lower_spawn`, and one classification of a concept argument | medium |
-| 11 | F06, F11, F12 | A binding table built once per program, then one shared walk for the flow analyses with per-analysis hooks; the deferred block as a typed variant; pass 5's recursion passed as a value | large |
+| 11 | F06, F11, F12, and the subscript representation | A binding table built once per program, then one shared walk for the flow analyses with per-analysis hooks; the deferred block as a typed variant; pass 5's recursion passed as a value; one representation of a subscript's body, the place it names, for a declared subscript and a generic one's instance | large |
 | 12 | F10 (long run) | Each checker pass receives a record of exactly the environment fields it reads, so a pass's read set, stated today in prose in `docs/design/semantics.md` §3, is a type | large |
 | 13 | F23 | Loops, scopes and lists as first-class CGT nodes, read by every back-end pass | large |
 | 14 | F22 | Compile-time evaluation derived from one machine model, with differential tests of each foldable runtime function's C body against its OCaml body | large |

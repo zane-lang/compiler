@@ -2,7 +2,8 @@
    constructor, and Tst.Bodies on one declaration of each form: the parts they report for the node are exactly its children, in
    the order they run. Every child is a node of its own, compared by identity,
    so a child left out, given twice or given in the wrong context fails here
-   rather than in an analysis. [tag] numbers the constructors; it matches
+   rather than in an analysis. The flow analyses' coverage of the shared
+   walk's events is checked against the same samples. [tag] numbers the constructors; it matches
    every one, so a new constructor does not compile here until it has a
    number, and [tags] then fails until it has a sample. *)
 
@@ -443,10 +444,16 @@ let bodies check =
       signature = Tst.Intrinsics.negate_signature;
       args = [];
       params = [];
-      body = instance_body;
+      body = T.Instance.Block instance_body;
       note = None;
     }
   in
+  (* A generic subscript's instance holds its place, as a declared
+     subscript does, and its body is that place. *)
+  let place = leaf () in
+  let subscript = B.of_instance { instance with T.Instance.body = T.Instance.Place place } in
+  check "Tst.Bodies.of_instance gives a subscript's instance its place"
+    ((match subscript.B.form with B.Subscript _ -> true | _ -> false) && same_code (B.code subscript) (B.Value place));
   let program =
     {
       T.Program.packages = [ { T.Package.name = "p"; decls } ];
@@ -470,7 +477,159 @@ let bodies check =
   check "Tst.Bodies.signed keeps the verbs' and subscripts' bodies"
     (List.map (fun (b : B.t) -> b.B.decl) (B.signed all) = [ 3; 6; 4 ])
 
+(* Tst.Bindings: one verb body holding every binding form, and the row
+   the table gives each local. *)
+let bindings check =
+  let module Bi = Tst.Bindings in
+  let next = ref 100 in
+  let local ?(ty = Tst.Ty.Error) name =
+    incr next;
+    { T.Local.id = !next; name; ty; span }
+  in
+  let expr node = { T.Expr.node; ty = Tst.Ty.Error; span } in
+  let stat node = { T.Stat.node; span } in
+  let this = local "this" and owner = local ~ty:(Tst.Ty.Roaming Tst.Ty.Error) "owner" in
+  let lent = local ~ty:(Tst.Ty.Reference Tst.Ty.Error) "lent" in
+  let declared = local "declared" and arg_binder = local "it" and handler_binder = local "failure" in
+  let pattern_binder = local "payload" and lambda_this = local "self" and lambda_param = local "y" in
+  let param index l = { T.Parameter.param = Tst.Signature.param l.T.Local.name l.T.Local.ty; index; local = l; subject = index = 0 } in
+  let block_arg = { T.Block.binder = Some arg_binder; stats = []; span } in
+  let handler = { T.Handler.binder = Some handler_binder; body = block (); span } in
+  let call = expr (T.Expr.Call { callee = verb; args = [ T.Arg.Block block_arg ]; handler = Some handler }) in
+  let arm =
+    { T.Arm.patterns = [ { T.Pattern.binder = Some pattern_binder; case = "c"; span } ]; body = block (); span }
+  in
+  let match_ = expr (T.Expr.Match { scrutinees = [ leaf () ]; arms = [ arm ]; handler = None }) in
+  let lambda_ty = Tst.Ty.Verb { this_ = Some Tst.Ty.Error; params = [ Tst.Ty.Error ]; ret = Tst.Ty.Error; abort = None; is_mut = false } in
+  let lambda =
+    { (expr (T.Expr.Lambda { params = [ lambda_this; lambda_param ]; body = block () })) with T.Expr.ty = lambda_ty }
+  in
+  let body =
+    {
+      T.Block.binder = None;
+      stats =
+        [ stat (T.Stat.Let { local = declared; value = leaf () }); stat (T.Stat.Expr call); stat (T.Stat.Expr match_); stat (T.Stat.Expr lambda) ];
+      span;
+    }
+  in
+  let params = [ param 0 this; param 1 owner; param 2 lent ] in
+  let decl = { T.Decl.id = 7; span; node = T.Decl.Verb { signature = Tst.Intrinsics.negate_signature; body = T.Decl.Checked { params; body } } } in
+  let program =
+    {
+      T.Program.packages = [ { T.Package.name = "p"; decls = [ decl ] } ];
+      instances = [];
+      defaults = [];
+      exports = [];
+      export_lines = [];
+      comptime = [];
+      types = Tst.Types.create (Hashtbl.create 1);
+    }
+  in
+  let table = Bi.of_program program in
+  let row name l expected =
+    check (Printf.sprintf "Tst.Bindings gives %s its row" name)
+      (match Hashtbl.find_opt table l.T.Local.id with Some r -> r.Bi.kind = expected && r.Bi.body = 7 | None -> false)
+  in
+  row "the subject" this (Bi.Param { index = 0; subject = true });
+  row "a `^T` parameter" owner (Bi.Param { index = 1; subject = false });
+  row "an `&T` parameter" lent (Bi.Param { index = 2; subject = false });
+  row "a `let` local" declared Bi.Let;
+  row "a block argument's binder" arg_binder Bi.Block_binder;
+  row "a handler's binder" handler_binder Bi.Handler_binder;
+  row "a pattern's binder" pattern_binder Bi.Pattern_binder;
+  row "a lambda's subject" lambda_this (Bi.Lambda_param { index = 0; subject = true });
+  row "a lambda's parameter" lambda_param (Bi.Lambda_param { index = 1; subject = false });
+  check "Tst.Bindings gives each local a mode from its type"
+    (Bi.mode this = Bi.Bare && Bi.mode owner = Bi.Roaming && Bi.mode lent = Bi.Reference);
+  check "Tst.Bindings.bound_by lists the locals a call's own node binds"
+    (List.map (fun (l : T.Local.t) -> l.T.Local.id) (Bi.bound_by call) = [ handler_binder.T.Local.id; arg_binder.T.Local.id ]);
+  check "Tst.Bindings has a row for every local"
+    (Hashtbl.length table = 9)
+
+(* ---------------------------------------------------------------------- *)
+(* The flow analyses' coverage of the shared walk's events                *)
+(* ---------------------------------------------------------------------- *)
+
+let tst_name : T.Expr.node -> string = function
+  | T.Expr.Integer_lit _ -> "Integer_lit"
+  | T.Expr.Decimal_lit _ -> "Decimal_lit"
+  | T.Expr.Text_lit _ -> "Text_lit"
+  | T.Expr.Bool_lit _ -> "Bool_lit"
+  | T.Expr.Array_lit _ -> "Array_lit"
+  | T.Expr.Map_lit _ -> "Map_lit"
+  | T.Expr.Var _ -> "Var"
+  | T.Expr.Type_arg _ -> "Type_arg"
+  | T.Expr.Enum_member _ -> "Enum_member"
+  | T.Expr.Case _ -> "Case"
+  | T.Expr.Construct _ -> "Construct"
+  | T.Expr.Construct_fields _ -> "Construct_fields"
+  | T.Expr.Field _ -> "Field"
+  | T.Expr.Case_read _ -> "Case_read"
+  | T.Expr.Map_read _ -> "Map_read"
+  | T.Expr.Subscript _ -> "Subscript"
+  | T.Expr.Init _ -> "Init"
+  | T.Expr.Spawn _ -> "Spawn"
+  | T.Expr.Match _ -> "Match"
+  | T.Expr.Call _ -> "Call"
+  | T.Expr.Call_value _ -> "Call_value"
+  | T.Expr.Op _ -> "Op"
+  | T.Expr.Flip _ -> "Flip"
+  | T.Expr.Coerce _ -> "Coerce"
+  | T.Expr.Lambda _ -> "Lambda"
+  | T.Expr.Invalid -> "Invalid"
+  | T.Expr.Foreign_global _ -> "Foreign_global"
+  | T.Expr.Comptime _ -> "Comptime"
+  | T.Expr.Coerce_elements _ -> "Coerce_elements"
+
+let tst_stat_name : T.Stat.node -> string = function
+  | T.Stat.Expr _ -> "Expr"
+  | T.Stat.Spawn _ -> "Spawn"
+  | T.Stat.Let _ -> "Let"
+  | T.Stat.Assign _ -> "Assign"
+  | T.Stat.Abort _ -> "Abort"
+  | T.Stat.Return _ -> "Return"
+  | T.Stat.Resolve _ -> "Resolve"
+
+(* Each flow analysis states, for every constructor whose nodes produce
+   events on the shared walk, whether its hooks act on them or why they do
+   not concern it (Flow.coverage). A node produces events when it has parts,
+   which the walk visits, or reads a local; every statement produces
+   events. The samples above cover every constructor, so a new constructor
+   fails here until every flow analysis lists it. *)
+let coverage check =
+  let names l = List.sort_uniq compare (List.map fst l) in
+  let exprs =
+    List.sort_uniq compare
+      (List.filter_map
+         (fun (node, parts) -> if parts <> [] || tst_tag node = tst_tag (T.Expr.Var (T.Name_ref.Local local)) then Some (tst_name node) else None)
+         (tst_samples ()))
+  in
+  let stats = List.sort_uniq compare (List.map (fun (node, _) -> tst_stat_name node) (tst_stat_samples ())) in
+  check "the event-producing expression constructors are named once each"
+    (List.length exprs = List.length (List.filter (fun (_, parts) -> parts <> []) (tst_samples ())) + 1);
+  List.iter
+    (fun (analysis, (c : Tst__Flow.coverage)) ->
+      check
+        (Printf.sprintf "%s lists every event-producing expression constructor once" analysis)
+        (names c.Tst__Flow.exprs = exprs && List.length c.Tst__Flow.exprs = List.length exprs);
+      check
+        (Printf.sprintf "%s lists every statement constructor once" analysis)
+        (names c.Tst__Flow.stats = stats && List.length c.Tst__Flow.stats = List.length stats);
+      check
+        (Printf.sprintf "%s gives a reason for every constructor it leaves out" analysis)
+        (List.for_all
+           (function _, Tst__Flow.Irrelevant why -> String.trim why <> "" | _, Tst__Flow.Acts -> true)
+           (c.Tst__Flow.exprs @ c.Tst__Flow.stats)))
+    [
+      ("moves", Tst__Moves.coverage);
+      ("references", Tst__References.coverage);
+      ("read_only", Tst__Read_only.coverage);
+      ("scopes", Tst__Scopes.coverage);
+    ]
+
 let run check =
   tst check;
   bodies check;
+  bindings check;
+  coverage check;
   cgt check

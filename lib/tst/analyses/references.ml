@@ -34,15 +34,6 @@
 module T = Nodes
 module S = Signature
 
-type walk = {
-  states : States.t;
-  (* Where a `return` and a `resolve` send their value. *)
-  mutable ret : Ty.t;
-  (* Where an `abort` sends its value: the enclosing verb's abort type. *)
-  mutable abort : Ty.t;
-  mutable resolve : Ty.t list;
-}
-
 (* The declared type of a struct field or a variant case, with the type's
    arguments substituted. *)
 let member_type env (t : Ty.t) name =
@@ -84,7 +75,7 @@ let unsettable_handle env (t : Ty.t) =
    the old value is, so a foreign handle that the old value holds is replaced
    through its setter, and a handle without a setter is never overwritten
    there. A borrow is the caller's owner, which may be settled. *)
-let overwrite env w (target : T.Expr.t) =
+let overwrite env states (target : T.Expr.t) =
   let refuse place =
     match unsettable_handle env target.T.Expr.ty with
     | Some name ->
@@ -95,7 +86,7 @@ let overwrite env w (target : T.Expr.t) =
              place (Env.quote name))
     | None -> ()
   in
-  match States.state w.states target with
+  match States.state states target with
   | States.Settled -> refuse "this place is settled"
   | States.Borrowed -> refuse "this place is lent by the caller, whose owner may be settled,"
   | States.Roaming | States.Contingent | States.Fresh -> ()
@@ -104,9 +95,9 @@ let overwrite env w (target : T.Expr.t) =
 (* The two rules                                                          *)
 (* ---------------------------------------------------------------------- *)
 
-let mint env w (v : T.Expr.t) =
+let mint env states (v : T.Expr.t) =
   let say = Env.error env v.T.Expr.span in
-  match States.described w.states v with
+  match States.described states v with
   | States.Settled, _ -> ()
   | States.Roaming, _ ->
       say
@@ -114,7 +105,7 @@ let mint env w (v : T.Expr.t) =
          may still move; settle it first by moving it into an owner declared without `^`"
   | States.Borrowed, _
     when match States.field_path v with
-         | Some (l, _) -> Hashtbl.mem w.states.States.subjects l.T.Local.id
+         | Some (l, _) -> Bindings.is_subject states.States.bindings l
          | None -> false ->
       say
         "`this` is a borrow, never a source of a reference; a verb that hands out a reference \
@@ -136,207 +127,108 @@ let mint env w (v : T.Expr.t) =
   | States.Fresh, _ -> say "a new reference names a place, and this is a temporary value"
 
 (* A value [v] stored where a value of type [into] goes. *)
-let store env w (into : Ty.t) (v : T.Expr.t) =
+let store env states (into : Ty.t) (v : T.Expr.t) =
   if Ty.is_ref into then
-    match v.T.Expr.ty with Ty.Reference _ | Ty.Error | Ty.Param _ -> () | _ -> mint env w v
+    match v.T.Expr.ty with Ty.Reference _ | Ty.Error | Ty.Param _ -> () | _ -> mint env states v
 
 (* lifetimes.md §1.1: no step of a store's destination goes through a
    reference, unless that reference is the root and a parameter. The object a
    reference names is changed by a `mut` call on the reference (effects.md
    §4.3), and the error message points to that. *)
-let rec through env w (e : T.Expr.t) =
+let rec through env states (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
     ->
       let param_root =
         match target.T.Expr.node with
         | T.Expr.Var (T.Name_ref.Local l) ->
-            Hashtbl.mem w.states.States.params l.T.Local.id
-            || Hashtbl.mem w.states.States.subjects l.T.Local.id
+            Bindings.is_lent states.States.bindings l || Bindings.is_subject states.States.bindings l
         | _ -> false
       in
       if Ty.is_ref target.T.Expr.ty && not param_root then
         Env.error env target.T.Expr.span
           "a store may not go through a reference, since what it names belongs to a tree this \
            path's root does not hold; change it with a `mut` method called through the reference"
-      else through env w target
+      else through env states target
   | _ -> ()
 
 (* ---------------------------------------------------------------------- *)
-(* Walking a body                                                         *)
+(* The hooks on the shared walk                                           *)
 (* ---------------------------------------------------------------------- *)
 
-let rec expr env w (e : T.Expr.t) =
-  match e.T.Expr.node with
-  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Bool_lit _
-  | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Invalid | T.Expr.Var _ | T.Expr.Foreign_global _ ->
-      ()
-  | T.Expr.Text_lit pieces -> List.iter (expr env w) (Traverse.interpolations pieces)
-  | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
-      List.iter
-        (fun (_, t, entry) ->
-          expr env w entry;
-          store env w t entry)
-        (Entries.typed e)
-  | T.Expr.Case { case; payload } ->
-      expr env w payload;
-      Option.iter (fun t -> store env w t payload) (member_type env e.T.Expr.ty case)
-  | T.Expr.Field { target; _ } | T.Expr.Map_read { target; _ } -> expr env w target
-  | T.Expr.Case_read { target; handler; _ } ->
-      expr env w target;
-      handler_block env w e.T.Expr.ty handler
-  | T.Expr.Spawn inner | T.Expr.Comptime inner -> expr env w inner
-  | T.Expr.Init fields ->
-      fields_ env w (fun f -> member_type env e.T.Expr.ty f.T.Field_value.name) fields
-  | T.Expr.Match m ->
-      List.iter (expr env w) m.T.Match.scrutinees;
-      List.iter
-        (fun (a : T.Arm.t) ->
-          List.iter
-            (fun (p : T.Pattern.t) -> Option.iter (States.binder w.states) p.T.Pattern.binder)
-            a.T.Arm.patterns;
-          (* A `return` in an arm gives the arm's value (docs/design/semantics.md
-             §9). *)
-          let verb = w.ret in
-          w.ret <- e.T.Expr.ty;
-          block env w a.T.Arm.body;
-          w.ret <- verb)
-        m.T.Match.arms;
-      opt_handler env w e.T.Expr.ty m.T.Match.handler
-  (* Every call: a subscript's target, an operator's operands and a
-     function value's subject are its arguments too (Call.of_expr). *)
-  | T.Expr.Call { handler; _ }
-  | T.Expr.Construct { handler; _ }
-  | T.Expr.Construct_fields { handler; _ }
-  | T.Expr.Op { handler; _ }
-  | T.Expr.Flip { handler; _ } ->
-      pass env w (Option.value ~default:[] (Call.of_expr e));
-      opt_handler env w e.T.Expr.ty handler
-  | T.Expr.Call_value { callee; args; handler } ->
-      expr env w callee;
-      (match Call.of_expr e with Some passes -> pass env w passes | None -> List.iter (arg env w) args);
-      opt_handler env w e.T.Expr.ty handler
-  | T.Expr.Subscript _ | T.Expr.Coerce _ | T.Expr.Coerce_elements _ -> pass env w (Option.value ~default:[] (Call.of_expr e))
-  | T.Expr.Lambda l -> lambda env w e l
+(* The type a `return` or a `resolve` stores its value as: the body's
+   result type, or the type of the match or handled expression whose value
+   it gives. *)
+let ret_type = function Flow.Result ty -> Some ty | Flow.Arm { match_; _ } -> Some match_.T.Expr.ty
 
-(* A call's arguments, in order, each value stored into the parameter it
-   fills, at the call's instance. A method takes its subject as a borrow, and
-   never mints a reference for it (memory.md §2.9); a type or a number that
-   picks the instance passes nothing. *)
-and pass env w passes =
-  List.iter
-    (fun (p : Call.pass) ->
-      arg env w p.Call.arg;
-      match (p.Call.role, p.Call.arg) with Call.Value, T.Arg.Value v -> store env w p.Call.ty v | _ -> ())
-    passes
+let resolve_type r =
+  match Flow.resolve_target r with
+  | Flow.Handler { expr; _ } -> Some expr.T.Expr.ty
+  | Flow.No_handler | Flow.Block_arg _ -> None
 
-and arg env w = function T.Arg.Value e -> expr env w e | T.Arg.Block b -> block env w b
-
-and fields_ env w slot_type fields =
-  List.iter
-    (fun (f : T.Field_value.t) ->
-      let v = f.T.Field_value.value in
-      expr env w v;
-      Option.iter (fun t -> store env w t v) (slot_type f))
-    fields
-
-and opt_handler env w ty = Option.iter (handler_block env w ty)
-
-and handler_block env w ty (h : T.Handler.t) =
-  w.resolve <- ty :: w.resolve;
-  block env w h.T.Handler.body;
-  w.resolve <- (match w.resolve with _ :: r -> r | [] -> [])
-
-and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
-  let has_this, ret, abort =
-    match e.T.Expr.ty with
-    | Ty.Verb v -> (Option.is_some v.Ty.this_, v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
-    | _ -> (false, Ty.Error, Ty.Error)
+(* Each store, at the type of its destination. A method takes its subject as
+   a borrow, and never mints a reference for it (memory.md §2.9); a type or a
+   number that picks the instance passes nothing. *)
+let hooks env states =
+  let store _ dest (v : T.Expr.t) () =
+    let into =
+      match dest with
+      | Flow.Entry t | Flow.Local { T.Local.ty = t; _ } | Flow.Abort t | Flow.Declared t | Flow.Default t -> Some t
+      | Flow.Payload { variant; case } -> member_type env variant.T.Expr.ty case
+      | Flow.Field { init; name } -> member_type env init.T.Expr.ty name
+      | Flow.Pass { pass = { Call.role = Call.Value; ty; _ }; _ } -> Some ty
+      | Flow.Pass _ -> None
+      | Flow.Place target ->
+          through env states target;
+          overwrite env states target;
+          Some target.T.Expr.ty
+      | Flow.Return r -> ret_type r
+      | Flow.Resolve r -> resolve_type r
+      | Flow.Nowhere | Flow.Interpolation | Flow.Projected -> None
+    in
+    Option.iter (fun t -> store env states t v) into
   in
-  let saved = (w.ret, w.abort, w.resolve) in
-  params w has_this l.T.Lambda.params;
-  w.ret <- ret;
-  w.abort <- abort;
-  w.resolve <- [];
-  block env w l.T.Lambda.body;
-  let r, a, s = saved in
-  w.ret <- r;
-  w.abort <- a;
-  w.resolve <- s
+  { Flow.nothing with store }
 
-and block env w (b : T.Block.t) =
-  (* A block argument's binder borrows, as a parameter does
-     (control-flow.md §2.5). *)
-  Option.iter (States.param w.states) b.T.Block.binder;
-  List.iter (stat env w) b.T.Block.stats
+(* How the hooks treat each constructor's events (Flow.coverage): every
+   check runs at a store. *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Array_lit"; "Map_lit"; "Case"; "Init"; "Construct"; "Construct_fields"; "Call"; "Call_value"; "Op";
+          "Flip"; "Coerce"; "Coerce_elements"; "Subscript";
+        ]
+      @ Flow.irrelevant "a read stores nothing" [ "Var"; "Field" ]
+      @ Flow.irrelevant "a string literal copies the values it interpolates (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant
+          "the `return`s in the arms and the `resolve`s in a handler are stores of their own statements, and a \
+           lambda's body is walked as any block"
+          [ "Match"; "Case_read"; "Lambda" ]
+      @ Flow.irrelevant Flow.passes_through [ "Map_read"; "Spawn"; "Comptime" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Abort"; "Return"; "Resolve" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
 
-and stat env w (s : T.Stat.t) =
-  match s.T.Stat.node with
-  | T.Stat.Expr e | T.Stat.Spawn e -> expr env w e
-  (* An abort hands its value to the caller's handler as a return does
-     (lifetimes.md §1.7). *)
-  | T.Stat.Abort e ->
-      expr env w e;
-      store env w w.abort e
-  | T.Stat.Let { local; value } ->
-      expr env w value;
-      store env w local.T.Local.ty value
-  | T.Stat.Assign { target; value } ->
-      expr env w value;
-      expr env w target;
-      through env w target;
-      overwrite env w target;
-      store env w target.T.Expr.ty value
-  | T.Stat.Return e ->
-      expr env w e;
-      store env w w.ret e
-  | T.Stat.Resolve e -> (
-      expr env w e;
-      match w.resolve with ty :: _ -> store env w ty e | [] -> ())
-
-and params w has_this (ps : T.Local.t list) =
-  List.iteri
-    (fun i (p : T.Local.t) ->
-      if i = 0 && has_this then States.subject w.states p else States.param w.states p)
-    ps
-
-(* ---------------------------------------------------------------------- *)
-(* Declarations                                                           *)
-(* ---------------------------------------------------------------------- *)
-
-let fresh ?(abort = Ty.Error) projections ret =
-  { states = States.create projections; ret; abort; resolve = [] }
-
-let verb env projections (sg : S.t) ps run =
-  let w = fresh ?abort:sg.S.abort projections sg.S.ret in
-  States.parameters w.states ps;
-  run w
-
-let run env (p : T.Program.t) =
-  let projections = States.projections p in
+let run env states (p : T.Program.t) =
+  let h = hooks env states in
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
-      | Bodies.Verb { signature; params; body } | Bodies.Subscript { signature; params; body = Bodies.Returning body }
-        ->
-          Bodies.within env b (fun () -> verb env projections signature params (fun w -> block env w body))
-      | Bodies.Subscript { signature; params; body = Bodies.Place v } ->
-          verb env projections signature params (fun w -> expr env w v)
-      | Bodies.Constant { ty; value; _ } ->
-          let w = fresh projections ty in
-          expr env w value;
-          store env w ty value
+      | Bodies.Verb { signature; params; body } ->
+          Bodies.within env b (fun () ->
+              Flow.verb h (Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort)) params body)
+      (* A subscript's body is a place, which it hands back without storing
+         it anywhere (functions.md §2.9). *)
+      | Bodies.Subscript { signature; params; place } ->
+          Bodies.within env b (fun () ->
+              Flow.place h (Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort)) params place)
+      | Bodies.Constant { ty; value; _ } -> Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) (Flow.Declared ty) value
       | Bodies.Enum_map { ty; entries; _ } ->
-          let w = fresh projections ty in
-          List.iter
-            (fun (_, v) ->
-              expr env w v;
-              store env w ty v)
-            entries
+          List.iter (fun (_, v) -> Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) (Flow.Declared ty) v) entries
       (* A default is stored in its slot by each call that leaves its entry
          out, so it is checked once here as that store. *)
-      | Bodies.Default { ty; value; _ } ->
-          let w = fresh projections ty in
-          expr env w value;
-          store env w ty value)
+      | Bodies.Default { ty; value; _ } -> Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) (Flow.Default ty) value)
     (Bodies.all p)

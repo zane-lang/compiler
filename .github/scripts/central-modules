@@ -35,8 +35,9 @@ not stay listed.
 3. Tst.Traverse (lib/tst/model/traverse.ml). Outside the files listed in
    OWN_WALKS, no analysis in lib/tst/analyses/ names every constructor of
    `Expr.node` (lib/tst/model/nodes.ml). An analysis that names them all
-   keeps a full walk of its own; one that walks the tree by Traverse.parts
-   names only the constructors it acts on.
+   keeps a full walk of its own. A flow analysis supplies hooks to the shared
+   walk (lib/tst/analyses/flow.ml), and a collecting analysis walks the tree
+   by Traverse.parts: each names only the constructors it acts on.
 """
 
 import os
@@ -91,13 +92,10 @@ INTRINSIC_SPELLINGS = {
     ),
 }
 
-# File: reason. Step 11 (audit F06) replaces these walks with one shared walk
-# with per-analysis hooks, which removes every entry here.
+# File: reason. The flow analyses run on the one shared walk, which names
+# every constructor; every other analysis walks by Traverse.
 OWN_WALKS = {
-    "lib/tst/analyses/moves.ml": "the flow analysis of moves",
-    "lib/tst/analyses/references.ml": "the flow analysis of references",
-    "lib/tst/analyses/read_only.ml": "the flow analysis of read-only places",
-    "lib/tst/analyses/scopes.ml": "the flow analysis of scopes",
+    "lib/tst/analyses/flow.ml": "the shared walk of the flow analyses, which every flow analysis runs on",
 }
 
 # The passes that hold the claim. In the checker and the analyses, a string

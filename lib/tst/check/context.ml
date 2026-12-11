@@ -4,6 +4,7 @@
    is part of the recursive walk itself. *)
 
 open Env
+module N = Sst.Nodes
 module T = Nodes
 module S = Signature
 
@@ -49,6 +50,17 @@ type ctx = {
   is_mut : bool;
   (* In a constructor: the type that `init{ }` builds. *)
   building : Ty.t option;
+  (* Pass 5's two recursive entry points ([Walk]). *)
+  walk : walk;
+}
+
+(* The walk's recursion, carried as a value: typing an expression, and
+   typing a nested block. [Check] builds it from [Expressions] and
+   [Statements], which every other module of the walk comes before, and
+   hands it to the first context of each body. *)
+and walk = {
+  expr : (Names.t, Type_table.t, Verbs.t, instances) Env.t -> ?flow:bool -> ctx -> N.Expr.t -> T.Expr.t;
+  block_in : (Names.t, Type_table.t, Verbs.t, instances) Env.t -> ?binder:Ty.t -> ctx -> N.Block.t -> T.Block.t;
 }
 
 

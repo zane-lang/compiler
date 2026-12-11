@@ -116,13 +116,6 @@ let of_expr (e : T.Expr.t) =
    the instance. They line up with the callee body's parameters. *)
 let passed passes = List.filter (fun p -> p.role <> Picks) passes
 
-(* The parameters of a body, each with the pass that fills it. *)
-let bind (params : T.Parameter.t list) passes =
-  List.filter_map
-    (fun p ->
-      Option.map (fun q -> (q, p)) (List.find_opt (fun (q : T.Parameter.t) -> q.T.Parameter.index = p.index) params))
-    passes
-
 (* A type a verb takes no function for: a block it runs, or a literal it
    embeds (docs/design/lowering.md L11). *)
 let is_concept ty = match ty with Ty.Concept _ -> true | _ -> false

@@ -1186,6 +1186,18 @@ File "fixtures/typing/reject/bad/moves.zn", line 119, characters 18-29:
 119 | Peek{ mug &Cup = Cup(Int(7)); size Int; } => init{ size; }
     |                  ^^^^^^^^^^^
 Error: a new reference names a place, and this is a temporary value
+File "fixtures/typing/reject/bad/moves.zn", line 128, characters 58-62:
+128 | (this Dresser)[cup ^Cup, at Int] => this.slots[stashAway(this)];
+    |                                                          ^^^^
+Error: `this` is a borrow of the object the method was called on, and a method never moves it
+File "fixtures/typing/reject/bad/moves.zn", line 136, characters 21-27:
+136 |     return poured > poured;
+    |                     ^^^^^^
+Error: `poured` was moved on line 136, and is spent until a store refills it
+File "fixtures/typing/reject/bad/moves.zn", line 147, characters 5-16:
+147 |     board.slots[Int(0)] = stashAway(board);
+    |     ^^^^^^^^^^^
+Error: `board` was moved on line 147, and is spent until a store refills it
 File "fixtures/typing/reject/bad/names.zn", line 4, characters 6-11:
 4 | type Twice = struct { b Int; }
   |      ^^^^^
@@ -1437,6 +1449,14 @@ Error: a `!` call writes its subject, and it reaches a reference taken from `pen
 File "fixtures/typing/reject/bad/readonly.zn", line 247, characters 5-9:
 247 |     rack!use();
     |     ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 258, characters 12-13:
+258 |     counts[k!scribble()] = Int(1);
+    |            ^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 275, characters 49-53:
+275 |     @controlflow$branch(true, { this!hold(pen); this!hold(pen); });
+    |                                                 ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);

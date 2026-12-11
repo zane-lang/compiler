@@ -41,11 +41,8 @@ type walk = {
   (* The fields moved out of a roaming symbol, each with where it was moved. *)
   partly : (int, (string list * Source.Span.t) list) Hashtbl.t;
   states : States.t;
+  (* The block being walked. *)
   mutable block : int;
-  mutable ret : Ty.t;
-  (* Where an `abort` hands its value: the enclosing verb's abort type. *)
-  mutable abort : Ty.t;
-  mutable resolve : Ty.t list;
   (* The `^T` parameters of exported lambdas that end a C-held object, which
      the body reads and never moves (packages.md §8.5). *)
   kept : (int, unit) Hashtbl.t;
@@ -136,7 +133,7 @@ let move env w (v : T.Expr.t) =
     | States.Settled, T.Expr.Field _ ->
         say "a field of a settled owner, which is overwritten in place and never moved out,"
     | States.Settled, _ -> say "this settled place"
-    | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) when Hashtbl.mem w.states.States.subjects l.T.Local.id ->
+    | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) when Bindings.is_subject w.states.States.bindings l ->
         Env.error env v.T.Expr.span
           "`this` is a borrow of the object the method was called on, and a method never moves it"
     | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) ->
@@ -180,215 +177,14 @@ let use env w (e : T.Expr.t) (l : T.Local.t) path =
       | None -> ())
 
 (* ---------------------------------------------------------------------- *)
-(* Walking a body                                                         *)
+(* The hooks on the shared walk                                           *)
 (* ---------------------------------------------------------------------- *)
-
-(* [into] is where the expression's value goes: a `return` in one of its
-   match arms, or a `resolve` in its handler, hands a value on to that same
-   place, so the outer store determines whether the value moves. *)
-let rec expr env ?(into = Ty.Error) w (e : T.Expr.t) =
-  match e.T.Expr.node with
-  | T.Expr.Var (T.Name_ref.Local l) -> use env w e l []
-  | T.Expr.Field _ when Option.is_some (States.field_path e) -> (
-      match States.field_path e with Some (l, path) -> use env w e l path | None -> ())
-  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Bool_lit _
-  | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Invalid | T.Expr.Var _ ->
-      ()
-  (* Each interpolated value is copied into the literal (types.md §2.8). *)
-  | T.Expr.Text_lit pieces ->
-      List.iter (value env w (Intrinsics.prim Intrinsic.String)) (Traverse.interpolations pieces)
-  | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, t, entry) -> value env w t entry) (Entries.typed e)
-  | T.Expr.Case { case; payload } ->
-      value env w (Option.value ~default:Ty.Error (References.member_type env e.T.Expr.ty case)) payload
-  | T.Expr.Field { target; _ } | T.Expr.Map_read { target; _ } | T.Expr.Spawn target | T.Expr.Comptime target ->
-      expr env w target
-  | T.Expr.Case_read { target; handler; _ } ->
-      expr env w target;
-      (* A case read is a place, and so is the value its handler resolves:
-         the store the case read feeds determines whether anything moves. *)
-      handler_block env w Ty.Error handler
-  | T.Expr.Init fields ->
-      fields_ env w (fun f -> References.member_type env e.T.Expr.ty f.T.Field_value.name) fields
-  | T.Expr.Construct_fields { handler; _ } ->
-      (* Each entry is stored into its parameter as a field is into its
-         slot, in the order written (fields_). *)
-      List.iter
-        (fun (p : Call.pass) -> match p.Call.arg with T.Arg.Value v -> value env w p.Call.ty v | a -> arg env w a)
-        (Option.value ~default:[] (Call.of_expr e));
-      opt_handler env w into handler
-  | T.Expr.Match m ->
-      List.iter (expr env w) m.T.Match.scrutinees;
-      List.iter
-        (fun (a : T.Arm.t) ->
-          let binders =
-            List.filter_map (fun (p : T.Pattern.t) -> p.T.Pattern.binder) a.T.Arm.patterns
-          in
-          List.iter (States.binder w.states) binders;
-          (* A `return` in an arm gives the arm's value (docs/design/semantics.md
-             §9). *)
-          let verb = w.ret in
-          w.ret <- into;
-          block env ~bind:binders w a.T.Arm.body;
-          w.ret <- verb)
-        m.T.Match.arms;
-      opt_handler env w into m.T.Match.handler
-  | T.Expr.Call { callee; args; handler } ->
-      pass env w (Call.of_ref callee args);
-      opt_handler env w into handler
-  | T.Expr.Construct { ctor; args; handler } ->
-      pass env w (read_by ctor (Call.of_ref ctor args));
-      opt_handler env w into handler
-  | T.Expr.Call_value { callee; args; handler } ->
-      expr env w callee;
-      (match Call.of_expr e with Some passes -> pass env w passes | None -> List.iter (arg env w) args);
-      opt_handler env w into handler
-  | T.Expr.Subscript { target; impl; args } ->
-      (* A subscript's target is a place it projects, not a borrow it lends. *)
-      expr env w target;
-      pass env w (List.tl (Call.of_ref impl (List.map (fun a -> T.Arg.Value a) (target :: args))))
-  | T.Expr.Op { handler; _ } ->
-      pass env w (Option.value ~default:[] (Call.of_expr e));
-      opt_handler env w into handler
-  | T.Expr.Flip { impl; value; handler } ->
-      pass env w (read_by impl (Call.of_ref impl [ T.Arg.Value value ]));
-      opt_handler env w into handler
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value; _ } ->
-      pass env w (read_by ctor (Call.of_ref ctor [ T.Arg.Value value ]))
-  | T.Expr.Lambda l -> lambda env w e l
-  | T.Expr.Foreign_global _ -> ()
-
-(* An intrinsic constructor or flip reads its arguments without moving them
-   (docs/design/semantics.md §9): each is passed as a type or a number is,
-   with nothing stored. *)
-and read_by (r : T.Verb_ref.t) passes =
-  match r.T.Verb_ref.owner with
-  | S.Intrinsic _ -> List.map (fun (p : Call.pass) -> { p with Call.role = Call.Picks }) passes
-  | S.Declared _ -> passes
-
-and value env w into v =
-  expr env ~into w v;
-  store env w into v
-
-(* Arguments in order, each read and then, for a `^T` parameter, moved: a
-   symbol passed twice is spent by the first argument. An argument passed to a
-   borrow is lent for the whole call (memory.md §2.9), so a later argument may
-   not take the place it lends, or any place overlapping that place; [lent]
-   starts with the subject's place. *)
-and pass env w passes =
-  let lent = ref [] in
-  List.iter
-    (fun (p : Call.pass) ->
-      match (p.Call.role, p.Call.arg) with
-      | Call.Subject, a ->
-          arg env w a;
-          lent := lent_by a
-      | Call.Value, T.Arg.Value v ->
-          let ty = p.Call.ty in
-          let into = taken env ty in
-          if owning env into then not_lent env !lent v;
-          value env w into v;
-          if not (Ty.is_roaming ty || Ty.is_ref ty) then lent := lent_by (T.Arg.Value v) @ !lent
-      | (Call.Value | Call.Picks), a -> arg env w a)
-    passes
-
-and arg env w = function T.Arg.Value e -> expr env w e | T.Arg.Block b -> block env w b
-
-(* The place an argument lends to a borrow, as its root symbol and field
-   path. *)
-and lent_by = function
-  | T.Arg.Value e -> (
-      match States.field_path e with Some (l, path) -> [ (l, path) ] | None -> [])
-  | T.Arg.Block _ -> []
-
-and not_lent env lent (v : T.Expr.t) =
-  match States.field_path v with
-  | Some (l, path) -> (
-      match
-        List.find_opt
-          (fun ((m : T.Local.t), p) -> m.T.Local.id = l.T.Local.id && overlaps p path)
-          lent
-      with
-      | Some (m, p) ->
-          Env.error env v.T.Expr.span
-            (Printf.sprintf
-               "this takes %s, while an earlier argument of the same call borrows %s, and a \
-                borrow lasts for the whole call"
-               (Env.quote (dotted (l.T.Local.name :: path)))
-               (Env.quote (dotted (m.T.Local.name :: p))))
-      | None -> ())
-  | None -> ()
-
-(* `init{ }` entries fill the fields of the value `init{ }` builds, and a field
-   constructor's entries are its parameters (types.md §3.3); [slot_type]
-   gives each entry's type. The entries run in the order written, so an entry
-   that moves a symbol spends it for every entry after it. *)
-and fields_ env w slot_type fields =
-  List.iter
-    (fun (f : T.Field_value.t) ->
-      let into = Option.value ~default:Ty.Error (slot_type f) in
-      value env w into f.T.Field_value.value)
-    fields
-
-and opt_handler env w ty = Option.iter (handler_block env w ty)
-
-and handler_block env w ty (h : T.Handler.t) =
-  w.resolve <- ty :: w.resolve;
-  block env ~bind:(Option.to_list h.T.Handler.binder) w h.T.Handler.body;
-  w.resolve <- (match w.resolve with _ :: r -> r | [] -> [])
-
-and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
-  let has_this, ret, abort =
-    match e.T.Expr.ty with
-    | Ty.Verb v -> (Option.is_some v.Ty.this_, v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
-    | _ -> (false, Ty.Error, Ty.Error)
-  in
-  params w has_this l.T.Lambda.params;
-  let saved = (w.ret, w.abort, w.resolve) in
-  w.ret <- ret;
-  w.abort <- abort;
-  w.resolve <- [];
-  block env ~bind:l.T.Lambda.params w l.T.Lambda.body;
-  let r, a, s = saved in
-  w.ret <- r;
-  w.abort <- a;
-  w.resolve <- s
-
-(* A block is its own scope: every local it declares, [bind] included, belongs
-   to that block. A block argument's binder borrows the value its callee
-   passes, as a parameter borrows its argument (control-flow.md §2.5). *)
-and block env ?(bind = []) w (b : T.Block.t) =
-  let outer = w.block in
-  incr w.blocks;
-  w.block <- !(w.blocks);
-  Option.iter (States.param w.states) b.T.Block.binder;
-  let bind = Option.to_list b.T.Block.binder @ bind in
-  List.iter (fun (l : T.Local.t) -> Hashtbl.replace w.declared l.T.Local.id w.block) bind;
-  List.iter (stat env w) b.T.Block.stats;
-  w.block <- outer
-
-and stat env w (s : T.Stat.t) =
-  match s.T.Stat.node with
-  | T.Stat.Expr e | T.Stat.Spawn e -> expr env w e
-  (* An abort hands its value to the caller's handler as a return hands it
-     to the caller (lifetimes.md §1.7): a store like any other. *)
-  | T.Stat.Abort e -> value env w w.abort e
-  | T.Stat.Let { local; value = v } ->
-      value env w local.T.Local.ty v;
-      Hashtbl.replace w.declared local.T.Local.id w.block
-  | T.Stat.Assign { target; value = v } -> (
-      value env w target.T.Expr.ty v;
-      match States.field_path target with
-      | Some (l, path) -> refill env w target l path
-      | None -> expr env w target)
-  | T.Stat.Return e -> value env w w.ret e
-  | T.Stat.Resolve e ->
-      value env w (match w.resolve with ty :: _ -> ty | [] -> Ty.Error) e
 
 (* A store into a symbol, or into a field of one: an owner the symbol holds is
    overwritten, and a spent symbol or field is refilled, which is confined
    to the symbol's declaring block (§1.6). The store reads the symbol only to
    locate where it writes, and that read is not a use. *)
-and refill env w (target : T.Expr.t) (l : T.Local.t) path =
+let refill env w (target : T.Expr.t) (l : T.Local.t) path =
   let moved = Option.value ~default:[] (Hashtbl.find_opt w.partly l.T.Local.id) in
   let refilled = List.filter (fun (p, _) -> overlaps p path && List.length p >= List.length path) moved in
   let spent = Hashtbl.mem w.spent l.T.Local.id in
@@ -406,57 +202,181 @@ and refill env w (target : T.Expr.t) (l : T.Local.t) path =
            "%s is spent, and a store that refills it must be in the block that declares %s"
            (Env.quote (dotted (l.T.Local.name :: path))) (Env.quote l.T.Local.name))
 
-and params w has_this (ps : T.Local.t list) =
-  List.iteri
-    (fun i (p : T.Local.t) ->
-      if i = 0 && has_this then States.subject w.states p else States.param w.states p)
-    ps
+(* An intrinsic constructor or flip reads its arguments without moving them
+   (docs/design/semantics.md §9): each is passed as a type or a number is,
+   with nothing stored. *)
+let reads_only (call : T.Expr.t) =
+  match call.T.Expr.node with
+  | T.Expr.Construct { ctor = r; _ }
+  | T.Expr.Flip { impl = r; _ }
+  | T.Expr.Coerce { ctor = r; _ }
+  | T.Expr.Coerce_elements { ctor = r; _ } -> (
+      match r.T.Verb_ref.owner with S.Intrinsic _ -> true | S.Declared _ -> false)
+  | _ -> false
+
+(* The type a value is stored as at [dest], when a store there may move it:
+   none for a destination that stores nothing. A bare reference-type
+   parameter is a borrow, which moves nothing ([taken]); a field
+   constructor's entry is stored into its parameter as a field is into its
+   slot. *)
+let rec into env (dest : Flow.dest) =
+  match dest with
+  | Flow.Entry t | Flow.Local { T.Local.ty = t; _ } | Flow.Abort t | Flow.Declared t | Flow.Default t -> Some t
+  | Flow.Place target -> Some target.T.Expr.ty
+  | Flow.Interpolation -> Some (Intrinsics.prim Intrinsic.String)
+  | Flow.Payload { variant; case } ->
+      Some (Option.value ~default:Ty.Error (References.member_type env variant.T.Expr.ty case))
+  | Flow.Field { init; name } -> Some (Option.value ~default:Ty.Error (References.member_type env init.T.Expr.ty name))
+  | Flow.Pass { call = { T.Expr.node = T.Expr.Construct_fields _; _ }; pass } -> Some pass.Call.ty
+  | Flow.Pass { call; pass = { Call.role = Call.Value; ty; _ } } when not (reads_only call) -> Some (taken env ty)
+  | Flow.Pass _ -> None
+  | Flow.Return (Flow.Result ty) -> Some ty
+  | Flow.Return (Flow.Arm { dest; _ }) -> Some (nested env dest)
+  | Flow.Resolve r -> (
+      match Flow.resolve_target r with
+      (* A case read is a place, and so is the value its handler resolves:
+         the store the case read feeds determines whether anything moves. *)
+      | Flow.Handler { expr = { T.Expr.node = T.Expr.Case_read _; _ }; _ } -> None
+      | Flow.Handler { dest; _ } -> Some (nested env dest)
+      | Flow.No_handler | Flow.Block_arg _ -> None)
+  | Flow.Nowhere | Flow.Projected -> None
+
+(* [into] for the values a `return` in a match arm, or a `resolve` in a
+   handler, hands on in place of the expression whose value goes to
+   [dest]: the outer store determines whether the value moves. A
+   constant's value is checked as stored once, after it is walked. *)
+and nested env dest = match dest with Flow.Declared _ -> Ty.Error | d -> Option.value ~default:Ty.Error (into env d)
+
+(* A value [v] stored into a parameter of a call, while [lent] are the places
+   the call's earlier arguments lend. *)
+let not_lent env lent (v : T.Expr.t) =
+  match States.field_path v with
+  | Some (l, path) -> (
+      match
+        List.find_opt
+          (fun ((m : T.Local.t), p) -> m.T.Local.id = l.T.Local.id && overlaps p path)
+          lent
+      with
+      | Some (m, p) ->
+          Env.error env v.T.Expr.span
+            (Printf.sprintf
+               "this takes %s, while an earlier argument of the same call borrows %s, and a \
+                borrow lasts for the whole call"
+               (Env.quote (dotted (l.T.Local.name :: path)))
+               (Env.quote (dotted (m.T.Local.name :: p))))
+      | None -> ())
+  | None -> ()
+
+(* Arguments in order, each read and then, for a `^T` parameter, moved: a
+   symbol passed twice is spent by the first argument. An argument passed to
+   a borrow is lent for the whole call (memory.md §2.9), so a later argument
+   may not take the place it lends, or any place overlapping that place;
+   [lent] starts with the subject's place. A subscript's target is a place
+   it projects, not a borrow it lends. *)
+let pass env w lent (call : T.Expr.t) (p : Call.pass) (v : T.Expr.t) =
+  let lends () = match States.field_path v with Some (l, path) -> [ (l, path) ] | None -> [] in
+  let mine = Option.value ~default:[] (List.assq_opt call !lent) in
+  let set l = lent := (call, l) :: List.remove_assq call !lent in
+  match (call.T.Expr.node, p.Call.role) with
+  | T.Expr.Subscript _, Call.Subject -> ()
+  | _, Call.Subject -> set (lends ())
+  | T.Expr.Construct_fields _, _ -> store env w p.Call.ty v
+  | _, Call.Value when not (reads_only call) ->
+      let ty = p.Call.ty in
+      let into = taken env ty in
+      if owning env into then not_lent env mine v;
+      store env w into v;
+      if not (Ty.is_roaming ty || Ty.is_ref ty) then set (lends () @ mine)
+  | _ -> ()
+
+let hooks env w =
+  let lent = ref [] in
+  (* Runs in a new block that declares [bind]. *)
+  let outer = ref [] in
+  let enter _ _ bind =
+    outer := w.block :: !outer;
+    incr w.blocks;
+    w.block <- !(w.blocks);
+    List.iter (fun (l : T.Local.t) -> Hashtbl.replace w.declared l.T.Local.id w.block) bind
+  in
+  let leave _ =
+    match !outer with
+    | b :: rest ->
+        w.block <- b;
+        outer := rest
+    | [] -> ()
+  in
+  let read _ (e : T.Expr.t) = match States.field_path e with Some (l, path) -> use env w e l path | None -> () in
+  let store _ dest (v : T.Expr.t) () =
+    match dest with
+    | Flow.Pass { call; pass = p } -> pass env w lent call p v
+    | Flow.Place target -> (
+        store env w target.T.Expr.ty v;
+        match States.field_path target with Some (l, path) -> refill env w target l path | None -> ())
+    | d -> Option.iter (fun t -> store env w t v) (into env d)
+  in
+  let call _ e _ = lent := List.remove_assq e !lent in
+  let bind _ (l : T.Local.t) = Hashtbl.replace w.declared l.T.Local.id w.block in
+  { Flow.nothing with read; store; call; enter; leave; bind }
 
 (* ---------------------------------------------------------------------- *)
 (* Declarations                                                           *)
 (* ---------------------------------------------------------------------- *)
 
-let fresh ?(abort = Ty.Error) projections blocks ret =
+(* How the hooks treat each constructor's events (Flow.coverage). *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Var"; "Field"; "Text_lit"; "Array_lit"; "Map_lit"; "Case"; "Init"; "Construct"; "Construct_fields";
+          "Call"; "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements"; "Subscript"; "Match"; "Case_read";
+          "Lambda";
+        ]
+      @ Flow.irrelevant Flow.passes_through [ "Map_read"; "Spawn"; "Comptime" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Abort"; "Return"; "Resolve" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
+
+let fresh states blocks =
   {
     blocks;
     declared = Hashtbl.create 32;
     spent = Hashtbl.create 8;
     partly = Hashtbl.create 4;
-    states = States.create projections;
+    states;
     block = 0;
-    ret;
-    abort;
-    resolve = [];
     kept = Hashtbl.create 1;
   }
 
-let verb env projections blocks (sg : S.t) (ps : T.Parameter.t list) body =
-  let w = fresh ?abort:sg.S.abort projections blocks sg.S.ret in
-  States.parameters w.states ps;
-  block env ~bind:(List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) ps) w body
+let frame (sg : S.t) = Flow.body ~ret:sg.S.ret ~abort:(Option.value ~default:Ty.Error sg.S.abort)
 
-let run env (p : T.Program.t) =
-  let projections = States.projections p in
+(* A body's top block declares its parameters. *)
+let run env states (p : T.Program.t) =
   (* Blocks are numbered across the whole run. *)
   let blocks = ref 0 in
-  let fresh = fresh projections blocks in
+  let walk () =
+    let w = fresh states blocks in
+    (w, hooks env w)
+  in
+  let value ty dest v =
+    let _, h = walk () in
+    Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) dest v
+  in
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
-          Bodies.within env b (fun () -> verb env projections blocks signature params body)
-      (* A generic subscript's instance is a block that returns its place,
-         and is checked as a verb whose result is no value it hands over. *)
-      | Bodies.Subscript { signature; params; body = Bodies.Returning body } ->
-          Bodies.within env b (fun () ->
-              verb env projections blocks { signature with S.ret = Ty.Error } params body)
+          Bodies.within env b (fun () -> Flow.verb (snd (walk ())) (frame signature) params body)
       (* A subscript's body is a place, not a value the subscript hands
-         over (functions.md §2.9): the body is read, and moves nothing
-         out. *)
-      | Bodies.Subscript { body = Bodies.Place v; _ } -> expr env (fresh Ty.Error) v
-      | Bodies.Constant { ty; export; value; _ } ->
-          let w = fresh ty in
-          (match (export, value.T.Expr.node) with
+         over (functions.md §2.9): the place is read in the body's top
+         block, where its parameters are declared, and moves nothing out. *)
+      | Bodies.Subscript { signature; params; place } ->
+          Bodies.within env b (fun () -> Flow.place (snd (walk ())) (frame signature) params place)
+      | Bodies.Constant { ty; export; value = v; _ } ->
+          let w, h = walk () in
+          (match (export, v.T.Expr.node) with
           | Some _, T.Expr.Lambda l ->
               List.iter
                 (fun (p : T.Local.t) ->
@@ -464,16 +384,9 @@ let run env (p : T.Program.t) =
                     Hashtbl.replace w.kept p.T.Local.id ())
                 l.T.Lambda.params
           | _ -> ());
-          expr env w value;
-          store env w ty value
-      | Bodies.Enum_map { ty; entries; _ } ->
-          let w = fresh ty in
-          List.iter
-            (fun (_, v) ->
-              expr env w v;
-              store env w ty v)
-            entries
+          Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) (Flow.Declared ty) v
+      | Bodies.Enum_map { ty; entries; _ } -> List.iter (fun (_, v) -> value ty (Flow.Declared ty) v) entries
       (* A default is stored in its slot by each call that leaves its entry
          out, so it is checked once here as that store. *)
-      | Bodies.Default { ty; value = v; _ } -> value env (fresh ty) ty v)
+      | Bodies.Default { ty; value = v; _ } -> value ty (Flow.Default ty) v)
     (Bodies.all p)

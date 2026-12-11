@@ -63,8 +63,6 @@ module Names = Set.Make (struct
   let compare = compare
 end)
 
-type sink = Verb of Ty.t | Value of Ty.t * Names.t ref
-
 type walk = {
   summaries : Rests.t Fixpoint.t;
   (* What each local names, at any path. *)
@@ -79,22 +77,14 @@ type walk = {
   roaming : (int, unit) Hashtbl.t;
   (* Where the verb's parameters come to rest. *)
   mutable rests : Rests.t;
+  (* The block being walked, and the blocks around it, innermost first. *)
   mutable block : int;
+  mutable outer : int list;
   mutable fresh : int;
-  (* Where a `return` sends its value: the verb's caller, or the match whose
-     arm holds the `return`. A `resolve` sends its value to its handler's
-     expression. *)
-  mutable ret : sink;
-  (* Where an `abort` sends its value: the verb's caller's handler, at the
-     verb's abort type. *)
-  mutable abort : Ty.t;
-  (* Where a call without a handler sends the value it aborts with: such a
-     call is in an arm, and its abort is the abort of the `match` that holds
-     the arm (adt.md §5.4). The first entry is the innermost `match` with a
-     handler: [Some] its binder's type, and the names the binder takes on, or
-     [None] when the handler binds no value. *)
-  mutable aborts : (Ty.t * Names.t ref) option list;
-  mutable resolve : (Ty.t * Names.t ref) list;
+  (* The names that the calls in a match's arms abort with, when they have
+     no handler of their own, by the match: they go to the binder of the
+     match's handler (adt.md §5.4). *)
+  aborted : (T.Expr.t * Names.t) list ref;
   (* The names that a match's arms or a handler's `resolve` hand on, keyed by
      the span of the expression they belong to. *)
   results : (Source.Span.t, Names.t) Hashtbl.t;
@@ -274,130 +264,14 @@ let rec destination w (e : T.Expr.t) =
   | _ -> None
 
 (* ---------------------------------------------------------------------- *)
-(* Walking a body                                                         *)
+(* The hooks on the shared walk                                           *)
 (* ---------------------------------------------------------------------- *)
-
-let rec expr env w (e : T.Expr.t) =
-  match e.T.Expr.node with
-  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Bool_lit _
-  | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Invalid | T.Expr.Var _ | T.Expr.Foreign_global _ ->
-      ()
-  | T.Expr.Text_lit pieces -> List.iter (expr env w) (Traverse.interpolations pieces)
-  | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, entry) -> expr env w entry) (Entries.entries e)
-  | T.Expr.Case { payload = inner; _ } | T.Expr.Field { target = inner; _ }
-  | T.Expr.Map_read { target = inner; _ } | T.Expr.Spawn inner | T.Expr.Comptime inner ->
-      expr env w inner
-  | T.Expr.Coerce { ctor; value } | T.Expr.Coerce_elements { ctor; value; _ } ->
-      expr env w value;
-      rest env w ctor [ T.Arg.Value value ]
-  | T.Expr.Case_read { target; handler; _ } ->
-      expr env w target;
-      handler_block env w e handler
-  | T.Expr.Init fields ->
-      (* `init{ }` fills an object whose destination the body cannot see: the
-         destination is in the caller's frame, as for a return (§1.1). *)
-      List.iter
-        (fun (f : T.Field_value.t) ->
-          let v = f.T.Field_value.value in
-          expr env w v;
-          let into =
-            Option.value ~default:Ty.Error (References.member_type env e.T.Expr.ty f.T.Field_value.name)
-          in
-          check env w v Caller "the object `init{ }` fills" (stored env w into v))
-        fields
-  | T.Expr.Construct_fields { fields; handler; _ } ->
-      List.iter (fun (f : T.Field_value.t) -> expr env w f.T.Field_value.value) fields;
-      opt_handler env w e handler
-  | T.Expr.Match m ->
-      List.iter (expr env w) m.T.Match.scrutinees;
-      let acc = ref Names.empty in
-      (* The calls in the arms that abort without a handler hand their value
-         to this match's handler, or, when it has none, to the match that
-         this match's own abort reaches. *)
-      let outer = w.aborts in
-      let aborted =
-        match m.T.Match.handler with
-        | Some { T.Handler.binder = Some b; _ } -> Some (b, ref Names.empty)
-        | Some { T.Handler.binder = None; _ } | None -> None
-      in
-      if Option.is_some m.T.Match.handler then
-        w.aborts <- Option.map (fun ((b : T.Local.t), into) -> (b.T.Local.ty, into)) aborted :: outer;
-      List.iter
-        (fun (a : T.Arm.t) ->
-          (* A binder is its scrutinee's payload, so it names what the
-             scrutinee names, and it is declared in the arm. *)
-          let binders =
-            List.concat
-              (List.mapi
-                 (fun i (p : T.Pattern.t) ->
-                   match (List.nth_opt m.T.Match.scrutinees i, p.T.Pattern.binder) with
-                   | Some s, Some b ->
-                       add w b (names env w s);
-                       [ b ]
-                   | _, Some b -> [ b ]
-                   | _, None -> [])
-                 a.T.Arm.patterns)
-          in
-          let verb = w.ret in
-          w.ret <- Value (e.T.Expr.ty, acc);
-          block env ~bind:binders w a.T.Arm.body;
-          w.ret <- verb)
-        m.T.Match.arms;
-      w.aborts <- outer;
-      record w e !acc;
-      Option.iter (fun (b, into) -> add w b !into) aborted;
-      opt_handler env w e m.T.Match.handler
-  | T.Expr.Call { callee; args; handler; _ } | T.Expr.Construct { ctor = callee; args; handler; _ }
-    ->
-      List.iter (arg env w e) args;
-      rest env w callee args;
-      opt_handler env w e handler
-  | T.Expr.Call_value { callee; args; handler } ->
-      expr env w callee;
-      List.iter (arg env w e) args;
-      (match callee.T.Expr.ty with Ty.Verb v -> rest_value env w v args | _ -> ());
-      opt_handler env w e handler
-  | T.Expr.Subscript { target; args; _ } ->
-      expr env w target;
-      List.iter (expr env w) args
-  | T.Expr.Op { left; right; impl; swapped; handler; _ } ->
-      expr env w left;
-      expr env w right;
-      let args = if swapped then [ right; left ] else [ left; right ] in
-      rest env w impl (List.map (fun a -> T.Arg.Value a) args);
-      opt_handler env w e handler
-  | T.Expr.Flip { impl; value; handler; _ } ->
-      expr env w value;
-      rest env w impl [ T.Arg.Value value ];
-      opt_handler env w e handler
-  | T.Expr.Lambda l ->
-      (* A lambda captures nothing (concurrency.md §5.2): its parameters
-         belong to its caller, and its return goes to its caller. *)
-      (* A `^T` parameter is the body's own, declared in its top block. *)
-      let roaming, lent = List.partition (fun (p : T.Local.t) -> Ty.is_roaming p.T.Local.ty) l.T.Lambda.params in
-      List.iter (fun (p : T.Local.t) -> Hashtbl.replace w.params p.T.Local.id (-1)) lent;
-      let ret, abort =
-        match e.T.Expr.ty with
-        | Ty.Verb v -> (v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
-        | _ -> (Ty.Error, Ty.Error)
-      in
-      let saved = (w.ret, w.abort, w.resolve, w.aborts) in
-      w.ret <- Verb ret;
-      w.abort <- abort;
-      w.resolve <- [];
-      w.aborts <- [];
-      block env ~bind:roaming w l.T.Lambda.body;
-      let r, a, s, f = saved in
-      w.ret <- r;
-      w.abort <- a;
-      w.resolve <- s;
-      w.aborts <- f
 
 (* §1.11: each argument whose parameter the callee keeps is stored into the
    place named by the argument for the other parameter of the pair, and the
    local holding that place now names the stored argument too. A subject is a
    borrow, and no reference is minted for it. *)
-and rest env w callee args =
+let rec rest env w callee args =
   let rs = summary_of w.summaries callee in
   if not (Rests.is_empty rs) then begin
     let sg = callee.T.Verb_ref.signature in
@@ -461,7 +335,7 @@ and root_local w (e : T.Expr.t) =
       root_local w target
   | _ -> None
 
-and record w (e : T.Expr.t) n =
+let record w (e : T.Expr.t) n =
   let old = result w e in
   let now = Names.union old n in
   if not (Names.equal old now) then begin
@@ -469,44 +343,18 @@ and record w (e : T.Expr.t) n =
     w.grew <- true
   end
 
-(* A block argument's `resolve` yields to the verb it is passed to
-   (control-flow.md §2), which may hand that value back as its result. *)
-and arg env w (call : T.Expr.t) = function
-  (* A block parameter handed on runs the caller's block, whose binder may
-     carry a reference to anything this call's arguments name, as the
-     call's result may. The caller's block reads its binder in the caller's
-     frame, so each such name outlives the body, as a returned one does
-     (control-flow.md §2.5, lifetimes.md §1.7). *)
-  | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = Ty.Concept (Ty.Block t); _ } as e)
-    when Hashtbl.mem w.params l.T.Local.id ->
-      expr env w e;
-      check env w call Caller
-        (Printf.sprintf "the binder of the caller's block %s" (Env.quote l.T.Local.name))
-        (names env w { call with T.Expr.ty = t })
-  | T.Arg.Value e -> expr env w e
-  | T.Arg.Block b ->
-      (* The block's binder holds a value the callee passes, which may carry
-         a reference to anything the call's arguments name, as the call's
-         result may (control-flow.md §2.5). A handler's binder is given the
-         same names. *)
-      Option.iter
-        (fun (l : T.Local.t) -> add w l (names env w { call with T.Expr.ty = l.T.Local.ty }))
-        b.T.Block.binder;
-      let acc = ref Names.empty in
-      let saved = w.resolve in
-      w.resolve <- [ (call.T.Expr.ty, acc) ];
-      block env w b;
-      w.resolve <- saved;
-      record w call !acc
-and opt_handler env w e = function
-  | Some h -> handler_block env w e h
-  | None -> unhandled env w e
+(* The binder of a match's handler, which takes on what the calls in the
+   match's arms abort with; none when the handler binds no value. *)
+let abort_binder (m : T.Expr.t) =
+  match m.T.Expr.node with
+  | T.Expr.Match { handler = Some h; _ } -> ( match Bindings.handler h with b :: _ -> Some b | [] -> None)
+  | _ -> None
 
 (* A call that can abort and has no handler is in the value position of an
    arm's `return`, and the value it aborts with may carry a reference to
    anything its arguments name, as a handler's binder may. That value goes
    to the innermost `match` with a handler. *)
-and unhandled env w (e : T.Expr.t) =
+let unhandled env w (fr : Flow.frame) (e : T.Expr.t) =
   let aborts =
     match e.T.Expr.node with
     | T.Expr.Call { callee = r; _ }
@@ -519,66 +367,152 @@ and unhandled env w (e : T.Expr.t) =
         match callee.T.Expr.ty with Ty.Verb v -> Option.is_some v.Ty.abort | _ -> false)
     | _ -> false
   in
-  match w.aborts with
-  | Some (ty, into) :: _ when aborts -> into := Names.union !into (names env w { e with T.Expr.ty = ty })
+  match fr.Flow.unhandled with
+  | Some m when aborts -> (
+      match abort_binder m with
+      | Some (b : T.Local.t) ->
+          let old = Option.value ~default:Names.empty (List.assq_opt m !(w.aborted)) in
+          w.aborted := (m, Names.union old (names env w { e with T.Expr.ty = b.T.Local.ty })) :: List.remove_assq m !(w.aborted)
+      | None -> ())
   | _ -> ()
 
-and handler_block env w (e : T.Expr.t) (h : T.Handler.t) =
+let hooks env w =
+  let enter _ _ bound =
+    w.outer <- w.block :: w.outer;
+    w.fresh <- w.fresh + 1;
+    w.block <- w.fresh;
+    Hashtbl.replace w.parent w.block (List.hd w.outer);
+    List.iter (fun (l : T.Local.t) -> Hashtbl.replace w.declared l.T.Local.id w.block) bound
+  in
+  let leave _ =
+    match w.outer with
+    | b :: rest ->
+        w.block <- b;
+        w.outer <- rest
+    | [] -> ()
+  in
+  let store _ dest (v : T.Expr.t) () =
+    match dest with
+    | Flow.Local local ->
+        Hashtbl.replace w.declared local.T.Local.id w.block;
+        let n = stored env w local.T.Local.ty v in
+        check env w v (Block w.block) (Env.quote local.T.Local.name) n;
+        add w local (legal w (Block w.block) n)
+    | Flow.Place target -> (
+        let n = stored env w target.T.Expr.ty v in
+        match destination w target with
+        | Some (dest, local, what) -> (
+            check env w v dest what n;
+            match local with Some l -> add w l (legal w dest n) | None -> ())
+        | None -> ())
+    (* `init{ }` fills an object whose destination the body cannot see: the
+       destination is in the caller's frame, as for a return (§1.1). *)
+    | Flow.Field { init; name } ->
+        let into = Option.value ~default:Ty.Error (References.member_type env init.T.Expr.ty name) in
+        check env w v Caller "the object `init{ }` fills" (stored env w into v)
+    (* A block parameter handed on runs the caller's block, whose binder may
+       carry a reference to anything this call's arguments name, as the
+       call's result may. The caller's block reads its binder in the caller's
+       frame, so each such name outlives the body, as a returned one does
+       (control-flow.md §2.5, lifetimes.md §1.7). *)
+    | Flow.Pass { call; _ } -> (
+        match v with
+        | { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = Ty.Concept (Ty.Block t); _ }
+          when Hashtbl.mem w.params l.T.Local.id ->
+            check env w call Caller
+              (Printf.sprintf "the binder of the caller's block %s" (Env.quote l.T.Local.name))
+              (names env w { call with T.Expr.ty = t })
+        | _ -> ())
+    | Flow.Return (Flow.Result ty) -> check env w v Caller "the caller's result" (stored env w ty v)
+    | Flow.Return (Flow.Arm { match_; _ }) -> record w match_ (stored env w match_.T.Expr.ty v)
+    (* An abort is a store into the caller's frame, as a return is (§1.7). *)
+    | Flow.Abort ty -> check env w v Caller "the caller's handler" (stored env w ty v)
+    (* A block argument's `resolve` yields to the verb it is passed to
+       (control-flow.md §2), which may hand that value back as its result. *)
+    | Flow.Resolve (Flow.Block_arg { call = e; _ }) | Flow.Resolve (Flow.Handler { expr = e; _ }) ->
+        record w e (stored env w e.T.Expr.ty v)
+    | Flow.Resolve Flow.No_handler | Flow.Nowhere | Flow.Entry _ | Flow.Interpolation | Flow.Payload _
+    | Flow.Projected | Flow.Declared _ | Flow.Default _ ->
+        ()
+  in
+  let call fr (e : T.Expr.t) _ =
+    (match e.T.Expr.node with
+    | T.Expr.Call { callee = r; args; _ } | T.Expr.Construct { ctor = r; args; _ } -> rest env w r args
+    | T.Expr.Call_value { callee; args; _ } -> (
+        match callee.T.Expr.ty with Ty.Verb v -> rest_value env w v args | _ -> ())
+    | T.Expr.Op { left; right; impl; swapped; _ } ->
+        let args = if swapped then [ right; left ] else [ left; right ] in
+        rest env w impl (List.map (fun a -> T.Arg.Value a) args)
+    | T.Expr.Flip { impl = r; value; _ } | T.Expr.Coerce { ctor = r; value } | T.Expr.Coerce_elements { ctor = r; value; _ } ->
+        rest env w r [ T.Arg.Value value ]
+    | _ -> ());
+    if Option.is_none (Traverse.handler e) then unhandled env w fr e
+  in
+  (* A binder is its scrutinee's payload, so it names what the scrutinee
+     names. The calls in the arms that abort without a handler hand their
+     value to this match's handler, or, when it has none, to the match that
+     this match's own abort reaches. *)
+  let arm _ (e : T.Expr.t) i (a : T.Arm.t) _ =
+    if i = 0 then w.aborted := List.remove_assq e !(w.aborted);
+    match e.T.Expr.node with
+    | T.Expr.Match m ->
+        List.iter
+          (fun (i, b) -> Option.iter (fun s -> add w b (names env w s)) (List.nth_opt m.T.Match.scrutinees i))
+          (Bindings.arm_positions a)
+    | _ -> ()
+  in
   (* The handler's binder holds the value the call aborted with, which may
      carry a reference to anything the call's arguments name, as the call's
-     result may. *)
-  Option.iter
-    (fun (b : T.Local.t) -> add w b (names env w { e with T.Expr.ty = b.T.Local.ty }))
-    h.T.Handler.binder;
-  let acc = ref Names.empty in
-  let saved = w.resolve in
-  w.resolve <- (e.T.Expr.ty, acc) :: saved;
-  block env ~bind:(Option.to_list h.T.Handler.binder) w h.T.Handler.body;
-  w.resolve <- saved;
-  record w e !acc
+     result may. A match's binder also holds what its arms' calls abort
+     with. *)
+  let handler _ (e : T.Expr.t) (h : T.Handler.t) =
+    (match abort_binder e with
+    | Some b -> add w b (Option.value ~default:Names.empty (List.assq_opt e !(w.aborted)))
+    | None -> ());
+    List.iter (fun (b : T.Local.t) -> add w b (names env w { e with T.Expr.ty = b.T.Local.ty })) (Bindings.handler h)
+  in
+  (* The block's binder holds a value the callee passes, which may carry a
+     reference to anything the call's arguments name, as the call's result
+     may (control-flow.md §2.5). *)
+  let block_arg _ (call : T.Expr.t) (p : Call.pass) run =
+    (match p.Call.arg with
+    | T.Arg.Block b ->
+        List.iter (fun (l : T.Local.t) -> add w l (names env w { call with T.Expr.ty = l.T.Local.ty })) (Bindings.block b)
+    | T.Arg.Value _ -> ());
+    run ()
+  in
+  (* A lambda captures nothing (concurrency.md §5.2): its parameters belong
+     to its caller, and its return goes to its caller. A `^T` parameter is
+     the body's own, declared in its top block. *)
+  let lambda _ (e : T.Expr.t) run =
+    (match e.T.Expr.node with
+    | T.Expr.Lambda l ->
+        List.iter
+          (fun (p : T.Local.t) -> if not (Ty.is_roaming p.T.Local.ty) then Hashtbl.replace w.params p.T.Local.id (-1))
+          l.T.Lambda.params
+    | _ -> ());
+    run ()
+  in
+  { Flow.nothing with Flow.store; call; enter; leave; arm; handler; block_arg; lambda }
 
-and block env ?(bind = []) w (b : T.Block.t) =
-  let bind = Option.to_list b.T.Block.binder @ bind in
-  let outer = w.block in
-  w.fresh <- w.fresh + 1;
-  w.block <- w.fresh;
-  Hashtbl.replace w.parent w.block outer;
-  List.iter (fun (l : T.Local.t) -> Hashtbl.replace w.declared l.T.Local.id w.block) bind;
-  List.iter (stat env w) b.T.Block.stats;
-  w.block <- outer
-
-and stat env w (s : T.Stat.t) =
-  match s.T.Stat.node with
-  | T.Stat.Expr e | T.Stat.Spawn e -> expr env w e
-  (* An abort is a store into the caller's frame, as a return is (§1.7). *)
-  | T.Stat.Abort e ->
-      expr env w e;
-      check env w e Caller "the caller's handler" (stored env w w.abort e)
-  | T.Stat.Let { local; value } ->
-      expr env w value;
-      Hashtbl.replace w.declared local.T.Local.id w.block;
-      let n = stored env w local.T.Local.ty value in
-      check env w value (Block w.block) (Env.quote local.T.Local.name) n;
-      add w local (legal w (Block w.block) n)
-  | T.Stat.Assign { target; value } -> (
-      expr env w value;
-      expr env w target;
-      let n = stored env w target.T.Expr.ty value in
-      match destination w target with
-      | Some (dest, local, what) -> (
-          check env w value dest what n;
-          match local with Some l -> add w l (legal w dest n) | None -> ())
-      | None -> ())
-  | T.Stat.Return e -> (
-      expr env w e;
-      match w.ret with
-      | Verb ty -> check env w e Caller "the caller's result" (stored env w ty e)
-      | Value (ty, acc) -> acc := Names.union !acc (stored env w ty e))
-  | T.Stat.Resolve e -> (
-      expr env w e;
-      match w.resolve with
-      | (ty, acc) :: _ -> acc := Names.union !acc (stored env w ty e)
-      | [] -> ())
+(* How the hooks treat each constructor's events (Flow.coverage). *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Init"; "Construct"; "Construct_fields"; "Call"; "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements";
+          "Subscript"; "Match"; "Case_read"; "Lambda";
+        ]
+      @ Flow.irrelevant "a read stores nothing" [ "Var"; "Field" ]
+      @ Flow.irrelevant "a string literal copies the values it interpolates (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant "[names] reads a literal's entries and a case's payload where the value is stored"
+          [ "Array_lit"; "Map_lit"; "Case" ]
+      @ Flow.irrelevant Flow.passes_through [ "Map_read"; "Spawn"; "Comptime" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Abort"; "Return"; "Resolve" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
 
 (* ---------------------------------------------------------------------- *)
 (* Declarations                                                           *)
@@ -593,13 +527,11 @@ let fresh summaries =
     params = Hashtbl.create 8;
     roaming = Hashtbl.create 4;
     rests = Rests.empty;
+    aborted = ref [];
     results = Hashtbl.create 8;
     block = 0;
+    outer = [];
     fresh = 0;
-    ret = Verb Ty.Error;
-    abort = Ty.Error;
-    aborts = [];
-    resolve = [];
     report = false;
     grew = false;
   }
@@ -607,7 +539,7 @@ let fresh summaries =
 (* Walk until no local names anything new, then once more if [report]. Block
    numbers restart at each walk, so every walk numbers the blocks the same
    way. *)
-let walk summaries ~report decl (ret, abort) (params : T.Parameter.t list) body =
+let walk env summaries ~report decl (params : T.Parameter.t list) body =
   let w = fresh summaries in
   List.iter
     (fun (q : T.Parameter.t) ->
@@ -618,14 +550,12 @@ let walk summaries ~report decl (ret, abort) (params : T.Parameter.t list) body 
       if Ty.is_roaming p.T.Local.ty then Hashtbl.replace w.roaming p.T.Local.id ();
       Hashtbl.replace w.names p.T.Local.id (Names.singleton (Param i, p.T.Local.name)))
     params;
+  let hooks = hooks env w in
   let once () =
     w.fresh <- 0;
     w.block <- 0;
-    w.ret <- Verb ret;
-    w.abort <- Option.value ~default:Ty.Error abort;
-    w.aborts <- [];
-    w.resolve <- [];
-    body w
+    w.outer <- [];
+    body hooks
   in
   let rec settle () =
     w.grew <- false;
@@ -649,15 +579,13 @@ let bodies env (p : T.Program.t) =
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
-          [
-            ( Some b.Bodies.decl,
-              (signature.S.ret, signature.S.abort),
-              params,
-              fun w -> Bodies.within env b (fun () -> block env w body) );
-          ]
+          let frame = Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort) in
+          [ (Some b.Bodies.decl, params, fun h -> Bodies.within env b (fun () -> Flow.verb h frame params body)) ]
       | Bodies.Subscript _ -> []
       | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ ->
-          List.map (fun v -> (None, (Ty.Error, None), [], fun w -> ignore (expr env w v))) (Bodies.values b))
+          List.map
+            (fun v -> (None, [], fun h -> Flow.value h (Flow.body ~ret:Ty.Error ~abort:Ty.Error) Flow.Nowhere v))
+            (Bodies.values b))
     (Bodies.all p)
 
 (* Summaries first, to a fixed point, since verbs may call each other in a
@@ -665,4 +593,4 @@ let bodies env (p : T.Program.t) =
 let run env (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Rests.empty ~union:Rests.union ~equal:Rests.equal in
   let bodies = bodies env p in
-  Fixpoint.settle summaries bodies (fun ~report (d, ret, ps, b) -> walk summaries ~report d ret ps b)
+  Fixpoint.settle summaries bodies (fun ~report (d, ps, b) -> walk env summaries ~report d ps b)

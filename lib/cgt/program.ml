@@ -486,6 +486,19 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
     Hashtbl.replace st.verbs key { decl; key; instance; signature; params; body; literals = [] };
     name_lambdas st (Symbol.verb ~stamp:st.stamp signature instance) (Tst.Bodies.Block body)
   in
+  (* A subscript's function returns the place its body names
+     (functions.md §2.9). *)
+  let returning (place : T.Expr.t) =
+    { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return place; span = place.T.Expr.span } ]; span = place.T.Expr.span }
+  in
+  (* An instance's signature still names its type parameters; its body
+     already has its type arguments. *)
+  let instance (i : T.Instance.t) body =
+    let sub = Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.id, a)) i.T.Instance.args) in
+    let signature = i.T.Instance.signature in
+    let signature = { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort } in
+    add i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
+  in
   (* Each body of a declaration (Tst.Bodies), in the order declared. *)
   let body (pkg : T.Package.t) (b : Tst.Bodies.t) =
     let decl = b.Tst.Bodies.decl in
@@ -503,12 +516,8 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
             name_lambdas st owner (Tst.Bodies.Block body)
         | _ -> name_lambdas st owner (Tst.Bodies.Value value))
     | Tst.Bodies.Verb { signature; params; body } -> add decl [] signature params body
-    (* A subscript's body is the place it names (functions.md §2.9): its
-       function returns the place. *)
-    | Tst.Bodies.Subscript { signature; params; body = Tst.Bodies.Place e } ->
-        let return = { T.Stat.node = T.Stat.Return e; span = e.T.Expr.span } in
-        add decl [] signature params { T.Block.binder = None; stats = [ return ]; span = e.T.Expr.span }
-    | Tst.Bodies.Subscript { body = Tst.Bodies.Returning _; _ } | Tst.Bodies.Default _ ->
+    | Tst.Bodies.Subscript { signature; params; place } -> add decl [] signature params (returning place)
+    | Tst.Bodies.Default _ ->
         Diagnostic.bug "lowering: a declaration's body is an instance's or a default"
   in
   (* Lowering also reads two declarations that hold no body: a handle type,
@@ -550,20 +559,14 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
     (fun (d : T.Defaults.t) ->
       Hashtbl.replace st.defaults (key d.T.Defaults.decl d.T.Defaults.args) d.T.Defaults.values)
     p.T.Program.defaults;
-  (* An instance's signature still names its type parameters; its body
-     already has its type arguments. A default is lowered where a call
+  (* A default is lowered where a call
      leaves its entry out (Lower_data), so its lambdas and `comptime` calls
      are named after its constructor's instance and its slot. *)
   List.iter
     (fun (b : Tst.Bodies.t) ->
       match (b.Tst.Bodies.form, b.Tst.Bodies.instance) with
-      | (Tst.Bodies.Verb { body; _ } | Tst.Bodies.Subscript { body = Tst.Bodies.Returning body; _ }), Some i ->
-          let sub = Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.id, a)) i.T.Instance.args) in
-          let signature = i.T.Instance.signature in
-          let signature =
-            { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort }
-          in
-          add i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
+      | Tst.Bodies.Verb { body; _ }, Some i -> instance i body
+      | Tst.Bodies.Subscript { place; _ }, Some i -> instance i (returning place)
       | Tst.Bodies.Default { args; slot; value; _ }, _ -> (
           match Hashtbl.find_opt st.verbs (key b.Tst.Bodies.decl args) with
           | Some v ->

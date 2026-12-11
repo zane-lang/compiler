@@ -148,19 +148,43 @@ let substitute (args : Taint.t array) s =
 
 type binding = { name : string; read_only : bool }
 
+(* A table keyed by an expression node itself, by physical identity: two
+   nodes with equal contents are still two expressions. *)
+module By_node = Hashtbl.Make (struct
+  type t = T.Expr.t
+
+  let equal = ( == )
+  let hash (e : T.Expr.t) = Hashtbl.hash e.T.Expr.span
+end)
+
 type walk = {
   (* Report, or only gather summaries. *)
   report : bool ref;
   summaries : summary Fixpoint.t;
   (* The block parameters each verb runs more than once. *)
   multi : (int * int, unit) Hashtbl.t;
-  taints : (int, Taint.t) Hashtbl.t;
+  (* The taint of each local in the body or lambda being walked: a lambda
+     captures nothing (concurrency.md §5.2), so its body has a table of its
+     own. *)
+  mutable taints : (int, Taint.t) Hashtbl.t;
   (* Every parameter an origin can name, in this body and its lambdas. *)
   origins : (int, binding) Hashtbl.t;
-  (* Where a `return` and a `resolve` send their value. *)
+  (* What the body's `return`s hand back, for its summary. *)
   mutable returned : Taint.t;
-  mutable resolved : Taint.t list;
+  (* How many lambdas around the part being walked: a `return` in a lambda
+     gives the lambda's result, which no summary records. *)
+  mutable lambdas : int;
+  (* What the `return`s in a match's arms, and the `resolve`s in an
+     expression's handler, hand on, by the match or the expression. *)
+  arms : Taint.t By_node.t;
+  resolved : Taint.t By_node.t;
+  (* The value of each call the call hook computed, by the call. *)
+  calls : Taint.t By_node.t;
 }
+
+let found table (e : T.Expr.t) = Option.value ~default:Taint.empty (By_node.find_opt table e)
+let set table (e : T.Expr.t) t = By_node.replace table e t
+let join table e t = set table e (Taint.union (found table e) t)
 
 let read_only w s =
   Taint.exists
@@ -214,180 +238,69 @@ let summary_of w (r : T.Verb_ref.t) =
   | S.Declared id -> Fixpoint.read_opt w.summaries id
   | S.Intrinsic _ -> None
 
-let rec expr env w (e : T.Expr.t) : Taint.t =
-  match e.T.Expr.node with
-  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Bool_lit _
-  | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Foreign_global _ | T.Expr.Invalid ->
-      Taint.empty
-  (* The literal holds copies of its interpolated values (types.md §2.8). *)
-  | T.Expr.Text_lit pieces ->
-      List.iter (fun v -> ignore (expr env w v)) (Traverse.interpolations pieces);
-      Taint.empty
-  | T.Expr.Var (T.Name_ref.Local l) -> taint_of w l
-  | T.Expr.Var _ -> Taint.empty
-  | T.Expr.Map_read { target; _ } ->
-      ignore (expr env w target);
-      Taint.empty
-  | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
-      List.fold_left
-        (fun acc (_, entry) -> Taint.union acc (under [ Elem ] (expr env w entry)))
-        Taint.empty (Entries.entries e)
-  | T.Expr.Case { case; payload } -> under [ Case case ] (expr env w payload)
-  | T.Expr.Field { target; field; _ } -> navigate (expr env w target) [ Field field ]
-  | T.Expr.Case_read { target; case; handler } ->
-      let t = navigate (expr env w target) [ Case case ] in
-      Taint.union t (handler_value env w handler)
-  | T.Expr.Spawn inner | T.Expr.Comptime inner -> expr env w inner
-  | T.Expr.Init fields ->
-      List.fold_left
-        (fun acc (f : T.Field_value.t) ->
-          let name = f.T.Field_value.name in
-          let v = store_field env e.T.Expr.ty name (expr env w f.T.Field_value.value) in
-          Taint.union acc (under [ Field name ] v))
-        Taint.empty fields
-  | T.Expr.Match m ->
-      let scrutinee =
-        List.fold_left (fun acc s -> Taint.union acc (expr env w s)) Taint.empty m.T.Match.scrutinees
-      in
-      let arms =
-        List.fold_left
-          (fun acc (a : T.Arm.t) ->
-            List.iter
-              (fun (p : T.Pattern.t) ->
-                Option.iter
-                  (fun (b : T.Local.t) ->
-                    Hashtbl.replace w.taints b.T.Local.id
-                      (store env b.T.Local.ty (navigate scrutinee [ Case p.T.Pattern.case ])))
-                  p.T.Pattern.binder)
-              a.T.Arm.patterns;
-            Taint.union acc (arm_value env w a.T.Arm.body))
-          Taint.empty m.T.Match.arms
-      in
-      Taint.union arms (opt_handler env w m.T.Match.handler)
-  | T.Expr.Call { callee; args; handler } ->
-      let r = call env w e callee (args_of env w e args) args in
-      Taint.union r (opt_handler env w handler)
-  | T.Expr.Construct { ctor; args; handler } ->
-      let r = call env w e ctor (args_of env w e args) args in
-      Taint.union r (opt_handler env w handler)
-  | T.Expr.Construct_fields { ctor; fields; handler } ->
-      let taints =
-        List.map
-          (fun (f : T.Field_value.t) -> (f.T.Field_value.name, expr env w f.T.Field_value.value))
-          fields
-      in
-      (* A field constructor's parameters are its fields, by name. *)
-      let params = ctor.T.Verb_ref.signature.S.params in
-      let taint_of_param (p : S.param) =
-        Option.value ~default:Taint.empty (List.assoc_opt p.S.name taints)
-      in
-      let r =
-        match summary_of w ctor with
-        | Some s -> substitute (Array.of_list (List.map taint_of_param params)) s.result
-        | None when params = [] ->
-            whole (List.fold_left (fun acc (_, t) -> Taint.union acc t) Taint.empty taints)
-        | None ->
-            List.fold_left2
-              (fun acc (p : S.param) ty ->
-                Taint.union acc (under [ Field p.S.name ] (store env ty (taint_of_param p))))
-              Taint.empty params (Call.param_types ctor)
-      in
-      Taint.union (store env e.T.Expr.ty r) (opt_handler env w handler)
-  | T.Expr.Subscript { target; impl; args } ->
-      let t = expr env w target in
-      let rest = List.map (expr env w) args in
-      let r =
-        match summary_of w impl with
-        | Some s -> substitute (Array.of_list (t :: rest)) s.result
-        | None -> navigate t [ Elem ]
-      in
-      store_or_place env e r
-  | T.Expr.Call_value { callee; args; handler } ->
-      let fn = expr env w callee in
-      let taints = args_of env w e args in
-      let tys = List.map (fun (p : Call.pass) -> p.Call.ty) (Option.value ~default:[] (Call.of_expr e)) in
-      (match callee.T.Expr.ty with
-      | Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } ->
-          write_subject env w args taints (whole (passed env (List.tl tys) (List.tl taints)))
-      | _ -> ());
-      let r = whole (Taint.union fn (passed env tys taints)) in
-      Taint.union (store env e.T.Expr.ty r) (opt_handler env w handler)
-  | T.Expr.Op { left; right; handler; impl; swapped; _ } ->
-      let l = expr env w left and r = expr env w right in
-      let args = if swapped then [ r; l ] else [ l; r ] in
-      let res =
-        match summary_of w impl with
-        | Some s -> substitute (Array.of_list args) s.result
-        | None -> whole (Taint.union l r)
-      in
-      Taint.union (store env e.T.Expr.ty res) (opt_handler env w handler)
-  | T.Expr.Flip { value; impl; handler } ->
-      let v = expr env w value in
-      let res = one w impl v in
-      Taint.union (store env e.T.Expr.ty res) (opt_handler env w handler)
-  | T.Expr.Coerce { ctor; value } ->
-      let v = expr env w value in
-      let res = one w ctor v in
-      store env e.T.Expr.ty res
-  (* The constructor converts each entry at the end of [path], as the
-     literal holds it, one element step per level. *)
-  | T.Expr.Coerce_elements { ctor; path; value } ->
-      let v = expr env w value in
-      let steps = List.map (fun _ -> Elem) path in
-      let res = one w ctor (navigate v steps) in
-      store env e.T.Expr.ty (under steps res)
-  | T.Expr.Lambda l -> lambda env w e l
-
 (* A call with one argument. *)
-and one w callee v =
+let one w callee v =
   match summary_of w callee with Some s -> substitute [| v |] s.result | None -> whole v
 
 (* A subscript names a place, so the value it yields is read in place, not
    stored: the value's taint stays whole unless the value is a copy. *)
-and store_or_place env (e : T.Expr.t) r = if carries env e.T.Expr.ty then r else Taint.empty
+let store_or_place env (e : T.Expr.t) r = if carries env e.T.Expr.ty then r else Taint.empty
 
-and args_of env w (call : T.Expr.t) args =
-  let often = Repeats.often w.multi call in
-  List.mapi
-    (fun i a -> arg env w ~often:(Option.value ~default:true (List.nth_opt often i)) a)
-    args
+(* The arguments' taints as a `mut` method's summary may store them in `this`:
+   the subject's whole, and every other argument's only when its parameter's
+   type can hold a reference, since a value stored is a copy (memory.md
+   §2.10). Every instance of a generic shares one summary, so a summary
+   records what any instance stores: `push` on a `ListRef<&Jar>` stores its
+   argument's reference, and the same summary applies to `push` on a
+   `ListRef<Jar>`, whose argument holds none. *)
+let stored env tys taints =
+  let rec go tys taints =
+    match (tys, taints) with
+    | ty :: tys, t :: taints -> store env ty t :: go tys taints
+    | [], taints -> taints
+    | _, [] -> []
+  in
+  match (tys, taints) with _ :: tys, subject :: rest -> subject :: go tys rest | _ -> taints
 
-and arg env w ~often = function
-  | T.Arg.Value e -> expr env w e
-  | T.Arg.Block b when not often ->
-      block env w b;
-      Taint.empty
-  | T.Arg.Block b ->
-      (* A block argument run more than once sees the taints the previous run
-         stored, so the block is walked silently until those taints stop
-         growing, and then once more to report. *)
-      (* After the block a local holds the taint of any run's stores, so each
-         run is joined into the run before, and the walk stops once a run
-         adds nothing. A `let` or an assignment replaces the taint a run sees,
-         which is why the join, and not the size of the table, determines
-         when the walk stops. *)
-      let once () =
-        let before = Hashtbl.copy w.taints in
-        block env w b;
-        Hashtbl.iter
-          (fun id old -> Hashtbl.replace w.taints id (Taint.union old (taint_by_id w id)))
-          before;
-        Hashtbl.fold
-          (fun id now grew ->
-            grew
-            ||
-            let old = Option.value ~default:Taint.empty (Hashtbl.find_opt before id) in
-            not (Taint.subset now old))
-          w.taints false
-      in
-      Fixpoint.without_reports w.report (fun () ->
-          while once () do
-            ()
-          done);
-      if !(w.report) then ignore (once ());
-      Taint.empty
+(* The taint that a verb with no body to summarise -- an intrinsic, a function
+   value -- may have kept of its arguments: the taint of every argument whose
+   parameter's type can hold a reference. A parameter whose type cannot hold a
+   reference keeps nothing. *)
+let passed env tys taints =
+  let rec go tys taints =
+    match (tys, taints) with
+    | ty :: tys, t :: taints -> Taint.union (store env ty t) (go tys taints)
+    | [], t :: taints -> Taint.union t (go [] taints)
+    | _, [] -> Taint.empty
+  in
+  go tys taints
 
-and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
+(* effects.md §4.4: a `!` call is an error when its subject reaches a reference
+   derived from a read-only binding. *)
+let check_subject env w (subject : T.Expr.t) own =
+  let reaches =
+    match place subject with
+    | Some (l, _) when direct w l -> Taint.empty
+    | Some (l, p) -> navigate (taint_of w l) p
+    | None -> own
+  in
+  if read_only w reaches then
+    error env w subject.T.Expr.span
+      (Printf.sprintf "a `!` call writes its subject, and it reaches a reference taken from %s"
+         (blame w reaches))
+
+(* A `!` call writes its subject: the subject may not reach a read-only reference,
+   and the taint the call stores in the subject is recorded there. *)
+let write_subject env w args taints into =
+  match (args, taints) with
+  | T.Arg.Value subject :: _, own :: _ ->
+      check_subject env w subject own;
+      (match place subject with Some (l, p) -> add w l p into | None -> ())
+  | _ -> ()
+
+(* A call to a verb, after its arguments: the result's taint, and what a `!`
+   method stores in its subject. *)
+let call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
   let s = summary_of w callee in
   let sg = callee.T.Verb_ref.signature in
   (* The arguments that pass a value, as a summary counts the callee's
@@ -411,132 +324,207 @@ and call env w (e : T.Expr.t) (callee : T.Verb_ref.t) taints args =
      write_subject env w args taints into);
   store env e.T.Expr.ty res
 
-(* The arguments' taints as a `mut` method's summary may store them in `this`:
-   the subject's whole, and every other argument's only when its parameter's
-   type can hold a reference, since a value stored is a copy (memory.md
-   §2.10). Every instance of a generic shares one summary, so a summary
-   records what any instance stores: `push` on a `ListRef<&Jar>` stores its
-   argument's reference, and the same summary applies to `push` on a
-   `ListRef<Jar>`, whose argument holds none. *)
-and stored env tys taints =
-  let rec go tys taints =
-    match (tys, taints) with
-    | ty :: tys, t :: taints -> store env ty t :: go tys taints
-    | [], taints -> taints
-    | _, [] -> []
+(* ---------------------------------------------------------------------- *)
+(* The hooks on the shared walk                                           *)
+(* ---------------------------------------------------------------------- *)
+
+(* A parameter, or a block argument's binder, is read-only unless it is a
+   `mut` method's `this`, and its taint is itself. *)
+let parameter w ~read_only (p : T.Local.t) =
+  Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only };
+  Hashtbl.replace w.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] []))
+
+let hooks env w =
+  let taints_of get args = List.map (function T.Arg.Value v -> get v | T.Arg.Block _ -> Taint.empty) args in
+  let value _ (e : T.Expr.t) get =
+    let handled () = found w.resolved e in
+    match e.T.Expr.node with
+    | T.Expr.Var (T.Name_ref.Local l) -> taint_of w l
+    | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
+        List.fold_left (fun acc (_, entry) -> Taint.union acc (under [ Elem ] (get entry))) Taint.empty (Entries.entries e)
+    | T.Expr.Case { case; payload } -> under [ Case case ] (get payload)
+    | T.Expr.Field { target; field; _ } -> navigate (get target) [ Field field ]
+    | T.Expr.Case_read { target; case; _ } -> Taint.union (navigate (get target) [ Case case ]) (handled ())
+    | T.Expr.Spawn inner | T.Expr.Comptime inner -> get inner
+    | T.Expr.Init fields ->
+        List.fold_left
+          (fun acc (f : T.Field_value.t) ->
+            let name = f.T.Field_value.name in
+            let v = store_field env e.T.Expr.ty name (get f.T.Field_value.value) in
+            Taint.union acc (under [ Field name ] v))
+          Taint.empty fields
+    | T.Expr.Match _ -> Taint.union (found w.arms e) (handled ())
+    | T.Expr.Call _ | T.Expr.Construct _ | T.Expr.Call_value _ -> Taint.union (found w.calls e) (handled ())
+    | T.Expr.Construct_fields { ctor; fields; _ } ->
+        let taints = List.map (fun (f : T.Field_value.t) -> (f.T.Field_value.name, get f.T.Field_value.value)) fields in
+        (* A field constructor's parameters are its fields, by name. *)
+        let params = ctor.T.Verb_ref.signature.S.params in
+        let taint_of_param (p : S.param) = Option.value ~default:Taint.empty (List.assoc_opt p.S.name taints) in
+        let r =
+          match summary_of w ctor with
+          | Some s -> substitute (Array.of_list (List.map taint_of_param params)) s.result
+          | None when params = [] -> whole (List.fold_left (fun acc (_, t) -> Taint.union acc t) Taint.empty taints)
+          | None ->
+              List.fold_left2
+                (fun acc (p : S.param) ty -> Taint.union acc (under [ Field p.S.name ] (store env ty (taint_of_param p))))
+                Taint.empty params (Call.param_types ctor)
+        in
+        Taint.union (store env e.T.Expr.ty r) (handled ())
+    | T.Expr.Subscript { target; impl; args } ->
+        let t = get target in
+        let r =
+          match summary_of w impl with
+          | Some s -> substitute (Array.of_list (t :: List.map get args)) s.result
+          | None -> navigate t [ Elem ]
+        in
+        store_or_place env e r
+    | T.Expr.Op { left; right; impl; swapped; _ } ->
+        let l = get left and r = get right in
+        let res =
+          match summary_of w impl with
+          | Some s -> substitute (Array.of_list (if swapped then [ r; l ] else [ l; r ])) s.result
+          | None -> whole (Taint.union l r)
+        in
+        Taint.union (store env e.T.Expr.ty res) (handled ())
+    | T.Expr.Flip { value; impl; _ } -> Taint.union (store env e.T.Expr.ty (one w impl (get value))) (handled ())
+    | T.Expr.Coerce { ctor; value } -> store env e.T.Expr.ty (one w ctor (get value))
+    (* The constructor converts each entry at the end of [path], as the
+       literal holds it, one element step per level. *)
+    | T.Expr.Coerce_elements { ctor; path; value } ->
+        let steps = List.map (fun _ -> Elem) path in
+        store env e.T.Expr.ty (under steps (one w ctor (navigate (get value) steps)))
+    (* Every other value carries no reference: a literal holds copies of its
+       interpolated values (types.md §2.8), a lambda captures nothing
+       (concurrency.md §5.2), and a map read yields a copy. The coverage test
+       in tests/unit/traversals.ml lists these constructors. *)
+    | _ -> Taint.empty
   in
-  match (tys, taints) with _ :: tys, subject :: rest -> subject :: go tys rest | _ -> taints
-
-(* The taint that a verb with no body to summarise -- an intrinsic, a function
-   value -- may have kept of its arguments: the taint of every argument whose
-   parameter's type can hold a reference. A parameter whose type cannot hold a
-   reference keeps nothing. *)
-and passed env tys taints =
-  let rec go tys taints =
-    match (tys, taints) with
-    | ty :: tys, t :: taints -> Taint.union (store env ty t) (go tys taints)
-    | [], t :: taints -> Taint.union t (go [] taints)
-    | _, [] -> Taint.empty
+  let call _ (e : T.Expr.t) get =
+    match e.T.Expr.node with
+    | T.Expr.Call { callee = r; args; _ } | T.Expr.Construct { ctor = r; args; _ } ->
+        set w.calls e (call env w e r (taints_of get args) args)
+    | T.Expr.Call_value { callee; args; _ } ->
+        let fn = get callee and taints = taints_of get args in
+        let tys = List.map (fun (p : Call.pass) -> p.Call.ty) (Option.value ~default:[] (Call.of_expr e)) in
+        (match callee.T.Expr.ty with
+        | Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } ->
+            write_subject env w args taints (whole (passed env (List.tl tys) (List.tl taints)))
+        | _ -> ());
+        set w.calls e (store env e.T.Expr.ty (whole (Taint.union fn (passed env tys taints))))
+    | _ -> ()
   in
-  go tys taints
-
-(* A `!` call writes its subject: the subject may not reach a read-only reference,
-   and the taint the call stores in the subject is recorded there. *)
-and write_subject env w args taints into =
-  match (args, taints) with
-  | T.Arg.Value subject :: _, own :: _ ->
-      check_subject env w subject own;
-      (match place subject with Some (l, p) -> add w l p into | None -> ())
-  | _ -> ()
-
-(* effects.md §4.4: a `!` call is an error when its subject reaches a reference
-   derived from a read-only binding. *)
-and check_subject env w (subject : T.Expr.t) own =
-  let reaches =
-    match place subject with
-    | Some (l, _) when direct w l -> Taint.empty
-    | Some (l, p) -> navigate (taint_of w l) p
-    | None -> own
+  let stores _ dest (v : T.Expr.t) t =
+    match dest with
+    | Flow.Local local -> Hashtbl.replace w.taints local.T.Local.id (store env local.T.Local.ty t)
+    | Flow.Place target -> (
+        let t = store env target.T.Expr.ty t in
+        match place target with
+        | Some (l, []) when not (direct w l) -> Hashtbl.replace w.taints l.T.Local.id t
+        (* A store through a reference is rejected whatever the reference
+           was taken from (lifetimes.md §1.1, [References]), so only a `!`
+           call is left for this rule. *)
+        | Some (l, p) -> add w l p t
+        | None -> ())
+    | Flow.Return (Flow.Result _) -> if w.lambdas = 0 then w.returned <- Taint.union w.returned (store env v.T.Expr.ty t)
+    (* A `return` in a match arm gives the arm's value, not the verb's
+       (docs/design/semantics.md §9). *)
+    | Flow.Return (Flow.Arm { match_; _ }) -> join w.arms match_ (store env v.T.Expr.ty t)
+    | Flow.Resolve r -> (
+        match Flow.resolve_target r with Flow.Handler { expr; _ } -> join w.resolved expr t | _ -> ())
+    (* A subscript hands back the place its body names, read in place: its
+       whole taint (functions.md §2.9). *)
+    | Flow.Projected -> w.returned <- Taint.union w.returned t
+    | Flow.Nowhere | Flow.Pass _ | Flow.Entry _ | Flow.Interpolation | Flow.Payload _ | Flow.Field _ | Flow.Abort _
+    | Flow.Declared _ | Flow.Default _ ->
+        ()
   in
-  if read_only w reaches then
-    error env w subject.T.Expr.span
-      (Printf.sprintf "a `!` call writes its subject, and it reaches a reference taken from %s"
-         (blame w reaches))
-
-and opt_handler env w = function Some h -> handler_value env w h | None -> Taint.empty
-
-and handler_value env w (h : T.Handler.t) =
-  Option.iter
-    (fun (b : T.Local.t) -> Hashtbl.replace w.taints b.T.Local.id Taint.empty)
-    h.T.Handler.binder;
-  resolving env w h.T.Handler.body
-
-(* A `return` in a match arm gives the arm's value, not the verb's
-   (docs/design/semantics.md §9). *)
-and arm_value env w b =
-  let verb = w.returned in
-  w.returned <- Taint.empty;
-  block env w b;
-  let arm = w.returned in
-  w.returned <- verb;
-  arm
-
-and resolving env w b =
-  w.resolved <- Taint.empty :: w.resolved;
-  block env w b;
-  match w.resolved with
-  | r :: rest ->
-      w.resolved <- rest;
-      r
-  | [] -> Taint.empty
-
-and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
+  (* A block argument's binder is read-only, as a parameter is, and so is
+     every reference taken from it (control-flow.md §2.5). *)
+  let enter _ b _ = Option.iter (fun b -> List.iter (parameter w ~read_only:true) (Bindings.block b)) b in
+  let arm _ (e : T.Expr.t) i (a : T.Arm.t) get =
+    if i = 0 then set w.arms e Taint.empty;
+    match e.T.Expr.node with
+    | T.Expr.Match m ->
+        let scrutinee = List.fold_left (fun acc s -> Taint.union acc (get s)) Taint.empty m.T.Match.scrutinees in
+        List.iter
+          (fun (i, (b : T.Local.t)) ->
+            let p = List.nth a.T.Arm.patterns i in
+            Hashtbl.replace w.taints b.T.Local.id (store env b.T.Local.ty (navigate scrutinee [ Case p.T.Pattern.case ])))
+          (Bindings.arm_positions a)
+    | _ -> ()
+  in
+  let handler _ e (h : T.Handler.t) =
+    List.iter (fun (b : T.Local.t) -> Hashtbl.replace w.taints b.T.Local.id Taint.empty) (Bindings.handler h);
+    set w.resolved e Taint.empty
+  in
+  let block_arg _ (call : T.Expr.t) (p : Call.pass) run =
+    if Option.value ~default:true (List.nth_opt (Repeats.often w.multi call) p.Call.index) then begin
+      (* A block argument run more than once sees the taints the previous run
+         stored, so the block is walked silently until those taints stop
+         growing, and then once more to report. *)
+      (* After the block a local holds the taint of any run's stores, so each
+         run is joined into the run before, and the walk stops once a run
+         adds nothing. A `let` or an assignment replaces the taint a run sees,
+         which is why the join, and not the size of the table, determines
+         when the walk stops. *)
+      let once () =
+        let before = Hashtbl.copy w.taints in
+        run ();
+        Hashtbl.iter (fun id old -> Hashtbl.replace w.taints id (Taint.union old (taint_by_id w id))) before;
+        Hashtbl.fold
+          (fun id now grew ->
+            grew
+            ||
+            let old = Option.value ~default:Taint.empty (Hashtbl.find_opt before id) in
+            not (Taint.subset now old))
+          w.taints false
+      in
+      Fixpoint.without_reports w.report (fun () ->
+          while once () do
+            ()
+          done);
+      if !(w.report) then ignore (once ())
+    end
+    else run ()
+  in
   (* A lambda captures nothing (concurrency.md §5.2): its body sees only its
      own parameters, which are all read-only except a `mut` lambda's
      `this`. *)
-  let writable_this =
-    match e.T.Expr.ty with Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } -> true | _ -> false
+  let lambda _ (e : T.Expr.t) run =
+    let writable_this = match e.T.Expr.ty with Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } -> true | _ -> false in
+    let outer = w.taints in
+    w.taints <- Hashtbl.create 16;
+    w.lambdas <- w.lambdas + 1;
+    (match e.T.Expr.node with
+    | T.Expr.Lambda l ->
+        List.iter
+          (fun (q : T.Parameter.t) ->
+            parameter w ~read_only:(not (q.T.Parameter.subject && writable_this)) q.T.Parameter.local)
+          (Bindings.lambda_params e l)
+    | _ -> ());
+    run ();
+    w.lambdas <- w.lambdas - 1;
+    w.taints <- outer
   in
-  let inner =
-    { w with taints = Hashtbl.create 16; returned = Taint.empty; resolved = [] }
-  in
-  List.iteri
-    (fun i (p : T.Local.t) ->
-      let read_only = not (i = 0 && writable_this) in
-      Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only };
-      Hashtbl.replace inner.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] [])))
-    l.T.Lambda.params;
-  block env inner l.T.Lambda.body;
-  Taint.empty
+  { Flow.read = (fun _ _ -> ()); store = stores; call; value; enter; leave = (fun _ -> ()); bind = (fun _ _ -> ()); arm; handler; block_arg; lambda }
 
-(* A block argument's binder is read-only, as a parameter is, and so is
-   every reference taken from it (control-flow.md §2.5). *)
-and block env w (b : T.Block.t) =
-  Option.iter
-    (fun (p : T.Local.t) ->
-      Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only = true };
-      Hashtbl.replace w.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] [])))
-    b.T.Block.binder;
-  List.iter (stat env w) b.T.Block.stats
-
-and stat env w (s : T.Stat.t) =
-  match s.T.Stat.node with
-  | T.Stat.Expr e | T.Stat.Spawn e | T.Stat.Abort e -> ignore (expr env w e)
-  | T.Stat.Let { local; value } ->
-      Hashtbl.replace w.taints local.T.Local.id (store env local.T.Local.ty (expr env w value))
-  | T.Stat.Assign { target; value } -> (
-      let v = store env target.T.Expr.ty (expr env w value) in
-      match place target with
-      | Some (l, []) when not (direct w l) -> Hashtbl.replace w.taints l.T.Local.id v
-      (* A store through a reference is rejected whatever the reference was taken
-         from (lifetimes.md §1.1, [References]), so only a `!` call is left for
-         this rule. *)
-      | Some (l, p) -> add w l p v
-      | None -> ignore (expr env w target))
-  | T.Stat.Return e -> w.returned <- Taint.union w.returned (store env e.T.Expr.ty (expr env w e))
-  | T.Stat.Resolve e -> (
-      let v = expr env w e in
-      match w.resolved with r :: rest -> w.resolved <- Taint.union r v :: rest | [] -> ())
+(* How the hooks treat each constructor's events (Flow.coverage). *)
+let coverage =
+  {
+    Flow.exprs =
+      Flow.acts
+        [
+          "Var"; "Field"; "Array_lit"; "Map_lit"; "Case"; "Init"; "Construct"; "Construct_fields"; "Call";
+          "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements"; "Subscript"; "Match"; "Case_read"; "Lambda";
+          "Spawn"; "Comptime";
+        ]
+      @ Flow.irrelevant "a string literal holds copies of its interpolated values (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant "a map read yields a copy, which carries no reference" [ "Map_read" ];
+    stats =
+      Flow.acts [ "Let"; "Assign"; "Return"; "Resolve" ]
+      @ Flow.irrelevant "an aborted value leaves the body, and no summary records it" [ "Abort" ]
+      @ Flow.irrelevant Flow.reads_nothing [ "Expr"; "Spawn" ];
+  }
 
 (* ---------------------------------------------------------------------- *)
 (* Verbs                                                                  *)
@@ -545,9 +533,9 @@ and stat env w (s : T.Stat.t) =
 (* A summary counts a body's parameters in order, as a call's arguments that
    pass a value line up with them (Call.passed). A value has no parameters
    and no summary: [decl] and [signature] are a verb's or a subscript's. *)
-type body = { decl : int option; signature : S.t option; params : T.Parameter.t list; run : walk -> unit }
+type body = { decl : int option; signature : S.t option; params : T.Parameter.t list; run : Taint.t Flow.hooks -> unit }
 
-let walk_body summaries multi ~report (b : body) =
+let walk_body env summaries multi ~report (b : body) =
   let w =
     {
       report = ref report;
@@ -556,20 +544,19 @@ let walk_body summaries multi ~report (b : body) =
       taints = Hashtbl.create 32;
       origins = Hashtbl.create 8;
       returned = Taint.empty;
-      resolved = [];
+      lambdas = 0;
+      arms = By_node.create 8;
+      resolved = By_node.create 8;
+      calls = By_node.create 32;
     }
   in
   let writable_this =
     match b.signature with Some sg -> sg.S.is_mut && S.is_method sg | None -> false
   in
   List.iter
-    (fun (q : T.Parameter.t) ->
-      let p = q.T.Parameter.local in
-      let read_only = not (q.T.Parameter.subject && writable_this) in
-      Hashtbl.replace w.origins p.T.Local.id { name = p.T.Local.name; read_only };
-      Hashtbl.replace w.taints p.T.Local.id (Taint.singleton (elem p.T.Local.id [] [])))
+    (fun (q : T.Parameter.t) -> parameter w ~read_only:(not (q.T.Parameter.subject && writable_this)) q.T.Parameter.local)
     b.params;
-  b.run w;
+  b.run (hooks env w);
   let index = Hashtbl.create 8 in
   List.iteri (fun i (p : T.Parameter.t) -> Hashtbl.replace index p.T.Parameter.local.T.Local.id i) b.params;
   let to_index s =
@@ -588,6 +575,11 @@ let walk_body summaries multi ~report (b : body) =
   in
   Option.iter (fun d -> Fixpoint.add w.summaries d { result = to_index w.returned; into_this }) b.decl
 
+let frame (sg : S.t option) =
+  match sg with
+  | Some sg -> Flow.body ~ret:sg.S.ret ~abort:(Option.value ~default:Ty.Error sg.S.abort)
+  | None -> Flow.body ~ret:Ty.Error ~abort:Ty.Error
+
 (* Every body: a verb's, a subscript's, and each value of a constant, an
    enum map or a default, so the lambdas in a value are checked too. *)
 let bodies env (p : T.Program.t) =
@@ -596,13 +588,13 @@ let bodies env (p : T.Program.t) =
       let decl = Some b.Bodies.decl and signature = Bodies.signature b and params = Bodies.params b in
       let within f = Bodies.within env b f in
       match b.Bodies.form with
-      | Bodies.Verb { body; _ } | Bodies.Subscript { body = Bodies.Returning body; _ } ->
-          [ { decl; signature; params; run = (fun w -> within (fun () -> block env w body)) } ]
-      | Bodies.Subscript { body = Bodies.Place v; _ } ->
-          [ { decl; signature; params; run = (fun w -> w.returned <- Taint.union w.returned (expr env w v)) } ]
+      | Bodies.Verb { body; _ } ->
+          [ { decl; signature; params; run = (fun h -> within (fun () -> Flow.verb h (frame signature) params body)) } ]
+      | Bodies.Subscript { place; _ } ->
+          [ { decl; signature; params; run = (fun h -> within (fun () -> Flow.place h (frame signature) params place)) } ]
       | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ ->
           List.map
-            (fun v -> { decl = None; signature = None; params = []; run = (fun w -> ignore (expr env w v)) })
+            (fun v -> { decl = None; signature = None; params = []; run = (fun h -> Flow.value h (frame None) Flow.Nowhere v) })
             (Bodies.values b))
     (Bodies.all p)
 
@@ -612,4 +604,4 @@ let run env ~multi (p : T.Program.t) =
   (* Every body's summary starts empty, so a callee not yet walked is not
      mistaken for a callee that has no body to walk. *)
   List.iter (fun (b : body) -> Option.iter (Fixpoint.start summaries) b.decl) bodies;
-  Fixpoint.settle summaries bodies (walk_body summaries multi)
+  Fixpoint.settle summaries bodies (walk_body env summaries multi)

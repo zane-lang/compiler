@@ -68,36 +68,6 @@ let subject env (e : T.Expr.t) =
       Some s
   | _ -> None
 
-(* The locals an expression's own node binds: a lambda's parameters, a
-   handler's binder, a block argument's binder, and a `match` arm's
-   binders. *)
-let binders (e : T.Expr.t) =
-  let handler = function
-    | Some (h : T.Handler.t) -> Option.to_list h.T.Handler.binder
-    | None -> []
-  in
-  let blocks =
-    List.filter_map (function T.Arg.Block b -> b.T.Block.binder | T.Arg.Value _ -> None)
-  in
-  match e.T.Expr.node with
-  | T.Expr.Lambda { params; _ } -> params
-  | T.Expr.Call { handler = h; args; _ }
-  | T.Expr.Call_value { handler = h; args; _ }
-  | T.Expr.Construct { handler = h; args; _ } ->
-      handler h @ blocks args
-  | T.Expr.Construct_fields { handler = h; _ }
-  | T.Expr.Op { handler = h; _ }
-  | T.Expr.Flip { handler = h; _ } ->
-      handler h
-  | T.Expr.Case_read { handler = h; _ } -> handler (Some h)
-  | T.Expr.Match { arms; handler = h; _ } ->
-      handler h
-      @ List.concat_map
-          (fun (a : T.Arm.t) ->
-            List.filter_map (fun (p : T.Pattern.t) -> p.T.Pattern.binder) a.T.Arm.patterns)
-          arms
-  | _ -> []
-
 (* Each local the statements [stats] and expressions [exprs] name and do not
    bind, with the span it is first named at, in written order. A lambda
    names no local of the code around it (functions.md §7), so its body is
@@ -112,7 +82,7 @@ let free stats exprs =
   and expr (e : T.Expr.t) =
     (match e.T.Expr.node with
     | T.Expr.Var (T.Name_ref.Local l) -> named := (l, e.T.Expr.span) :: !named
-    | _ -> List.iter bind (binders e));
+    | _ -> List.iter bind (Bindings.bound_by e));
     List.iter
       (function
         | Traverse.Same x -> expr x
@@ -196,7 +166,7 @@ let path env multi (body : T.Block.t) (m : T.Expr.t) =
             | Traverse.Lambda _ -> None)
           (Traverse.parts e)
       in
-      if Option.is_some found then around := binders e @ !around;
+      if Option.is_some found then around := Bindings.bound_by e @ !around;
       found
   in
   Option.map (fun levels -> (levels, !around)) (block Body body)
@@ -440,24 +410,17 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
    when it names any. *)
 let rec body env multi exiting ~params (root : T.Block.t) =
   let found = ref [] in
-  let rec stats (b : T.Block.t) =
-    List.iter (fun s -> List.iter expr (Traverse.stat_exprs s)) b.T.Block.stats
-  and expr (e : T.Expr.t) =
-    (match e.T.Expr.node with
-    | T.Expr.Comptime inner -> (
-        match analyse env multi exiting ~params root e inner with
-        | [] -> ()
-        | computes -> found := (inner, computes) :: !found)
-    | T.Expr.Lambda { params; body = lb } -> found := body env multi exiting ~params lb @ !found
-    | _ -> ());
-    List.iter
-      (function
-        | Traverse.Same x -> expr x
-        | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> stats b
-        | Traverse.Lambda _ -> ())
-      (Traverse.parts e)
-  in
-  stats root;
+  (* A lambda's body is a body of its own, with its own parameters. *)
+  Traverse.iter ~lambdas:false
+    ~expr:(fun (e : T.Expr.t) ->
+      match e.T.Expr.node with
+      | T.Expr.Comptime inner -> (
+          match analyse env multi exiting ~params root e inner with
+          | [] -> ()
+          | computes -> found := (inner, computes) :: !found)
+      | T.Expr.Lambda { params; body = lb } -> found := body env multi exiting ~params lb @ !found
+      | _ -> ())
+    (`Block root);
   List.rev !found
 
 (* Every body of the program, defaults included. A value has no parameters.

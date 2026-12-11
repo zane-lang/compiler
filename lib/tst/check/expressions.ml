@@ -1,5 +1,5 @@
 (* Pass 5: an expression, sent to the module that types its form. [Check]
-   installs [expr] as [Walk.expr]. *)
+   puts [expr] in the [Context.walk] record that [Walk.expr] calls. *)
 
 open Env
 module N = Sst.Nodes

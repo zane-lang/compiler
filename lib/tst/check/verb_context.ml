@@ -71,7 +71,7 @@ let generic_spans (d : decl) (s : S.t) =
 (* The context a verb's body is checked in, at one set of generic arguments:
    its parameters as locals, and the explicit `T Type` / `n @concepts$Int`
    parameters bound to the types and numbers they were given. *)
-let verb_context env (d : decl) (s : S.t) subst =
+let verb_context ~walk env (d : decl) (s : S.t) subst =
   let pkg = package env d.package in
   let spans = param_spans d in
   let span_of name = Option.value ~default:d.span (List.assoc_opt name spans) in
@@ -118,6 +118,7 @@ let verb_context env (d : decl) (s : S.t) subst =
       resolve_target = No_resolve;
       is_mut = s.is_mut;
       building = (match s.kind with S.Constructor _ -> Some (Ty.subst subst s.ret) | _ -> None);
+      walk;
     }
   in
   (ctx, parameters)

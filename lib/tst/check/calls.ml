@@ -15,10 +15,7 @@ open Constructor_calls
 open Operator_calls
 
 let rec verb_call env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t =
-  let mark = Overloads.mark_blocks env in
-  let checked = verb_call_in env ~flow ctx vc in
-  Overloads.flush_blocks env mark;
-  checked
+  Overloads.with_call_blocks env (fun () -> verb_call_in env ~flow ctx vc)
 
 and verb_call_in env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t =
   let span = vc.N.Verb_call.span in

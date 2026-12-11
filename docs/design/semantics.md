@@ -28,14 +28,14 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `passes/introductions.ml` | The introductions a verb's signature writes, as a list that passes 2, 4 and 5 query: which parameter introduces each type parameter, which type parameters a parameter marks, and whether a method's subject is a type parameter |
 | `model/scope.ml` | The identifiers visible at a declaration, each with the span of its declaration, and `Scope.declare`, which reports a declaration that declares an identifier twice in one list or reuses one in scope (D14) |
 | `passes/verb_signatures.ml` | Pass 4 |
-| `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles through the forward references in `walk.ml`, and beside it the one resolution every form of call goes through (`call_sites.ml`), its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
+| `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles by handing its two recursive entry points to each body's first context as a record (`Context.walk`, read through `walk.ml`), and beside it the one resolution every form of call goes through (`call_sites.ml`), its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
 | `model/call.ml` | The view of one resolved call that every analysis and lowering reads: each argument with the parameter it fills, that parameter's type at the call's instance, and its role (D8) |
 | `model/types.ml` | The type table pass 3 fills, the members a value of each type holds and the walk over those members, and each type's classification, which the checker and lowering both read (§4) |
 | `model/intrinsic.ml` | The closed variants of the intrinsics: the primitive types, each intrinsic's lowering, and the row of its behaviour (§2) |
 | `model/intrinsics.ml` | The intrinsic namespaces (D3): each primitive type, each intrinsic's signature with its row, and the catalogue of the names a program writes in them, which the language server offers |
 | `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
-| `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by; the four flow analyses (`moves`, `references`, `read_only`, `scopes`) keep a walk of their own until one shared walk replaces them (audit F06) |
+| `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by, and `Traverse.iter`, which visits every statement and expression of a body; its header names each collecting walk and the context it carries |
 | `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (D9); the module's header names the passes that still bind a literal's payload themselves, and why |
 | `analyses/` | The analyses over the finished tree (D1) |
 | `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` D5) |
@@ -356,9 +356,43 @@ resting places of `lifetimes.md` §1.11 without their owners. A call substitutes
 its arguments into the callee's summary; summaries are computed to a fixed
 point first, because verbs may call each other in a cycle.
 
+**Bindings** (`lib/tst/analyses/bindings.ml`). The binding table: one walk
+over every body records, for each local, the construct that binds it (a
+verb's or a subscript's parameter, the subject first; a lambda's parameter; a
+block argument's binder; a handler's binder; a pattern's binder; or a `let`)
+and the declaration of the body it belongs to. The module's helpers
+(`block`, `handler`, `arm`, `lambda_params`, `bound_by`) hold the only rules
+for which locals a construct binds, and every analysis that binds a local
+reads them.
+
+**Shared walk** (`lib/tst/analyses/flow.ml`). The four flow analyses
+(`moves`, `references`, `read_only`, `scopes`) run on one walk over a body.
+The walk fixes the order a construct's parts run in (a call's callee, then
+its arguments, then its handler; a match's scrutinees before its arms; a
+subscripted assignment target's indices before the value and the rest of
+the target after it, as lowering runs them), which locals each construct binds
+(read from `Bindings`), which parameter each argument fills (read from
+`Call.of_expr`), and where each value goes: a `let`'s local, an
+assignment's target, a call's parameter, a literal's entry, a field of
+`init{ }`, a `return`, an `abort` or a `resolve`. A frame holds where a
+`return`, an `abort` and a `resolve` send their value, and the walk passes
+a new frame into a match's arms, a handler, a block argument and a lambda.
+An analysis supplies hooks, which the walk calls at each event (a read, a
+store, a call, a block entered and left, a `let`, a match arm, a handler,
+a block argument and a lambda), and a value type, which the walk computes
+for every expression from its parts' values. The analysis keeps its own
+fixed point and walks a body as often as the fixed point needs. Each flow
+analysis lists the constructors whose events its hooks act on, and gives a
+reason for each constructor whose events do not concern it
+(`Flow.coverage`); a unit test checks every list against the
+constructors, so a new constructor fails that test until every flow
+analysis states how it treats the new constructor's events.
+
 **States** (`lib/tst/analyses/states.ml`, [`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.1,
 §2.8.1). The single function the three analyses below call for the state of
-the place an expression denotes:
+the place an expression denotes. The semantics pass builds the states once
+per program from the binding table, and lowering builds them by the same
+function (`States.of_program`):
 - **settled**: a bare reference-type local or a package constant, what a
   reference names, and a struct field or `ArrayRef` element of a settled root;
 - **roaming**: a local or parameter declared `^T`, and a field or `ArrayRef`
@@ -871,7 +905,7 @@ Where the typing rules need care:
 | Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
 | `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. A marked call, like a spawned one, takes no block: `Calls.takes_no_block` reads the checked call's view (`Call.takes_block`), so the rule sees the parameter types at the instance the call names, and holds for a constructor as for a verb. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
-| Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter of type `T`: it borrows the value, or holds the reference when `T` is an `&` type. `Block<&T>` and `Block<T>` are therefore different types, and a block parameter is handed on only where its type argument matches. A type parameter that a block parameter's type argument names is fixed by an `&` argument to that `&` type, the argument's own type (`generics.md` §5.2), so `run` given an `&T` value runs its block with `&T` (`Overloads.held`); a `^` argument fixes it without the `^`, so `run` borrows a roaming owner. A block is no value: it fixes no type parameter, no function type takes one, and no `return` or `abort` hands one on. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1). No introduction appears anywhere inside `Block<...>`, because the type argument introduces no parameter (`generics.md` §4.4, §5.5), and an instance's type argument is checked as a parameter's type is (`Type_decls.wrong_kind`). A block parameter that a body passes at two calls counts as running more than once (`Repeats`). |
+| Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). Until its call resolves, the checker holds the argument as `Overloads.Pending.Deferred_block`, an id, so no untyped block can reach the tree; `Overloads.with_call_blocks` brackets each call, and types a block no resolution reached with its binder at the error type, so its mistakes are still reported. After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter of type `T`: it borrows the value, or holds the reference when `T` is an `&` type. `Block<&T>` and `Block<T>` are therefore different types, and a block parameter is handed on only where its type argument matches. A type parameter that a block parameter's type argument names is fixed by an `&` argument to that `&` type, the argument's own type (`generics.md` §5.2), so `run` given an `&T` value runs its block with `&T` (`Overloads.held`); a `^` argument fixes it without the `^`, so `run` borrows a roaming owner. A block is no value: it fixes no type parameter, no function type takes one, and no `return` or `abort` hands one on. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1). No introduction appears anywhere inside `Block<...>`, because the type argument introduces no parameter (`generics.md` §4.4, §5.5), and an instance's type argument is checked as a parameter's type is (`Type_decls.wrong_kind`). A block parameter that a body passes at two calls counts as running more than once (`Repeats`). |
 | Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements `T` is their concept type, which fixes a parameter at a marked occurrence like any other type (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type as a concrete type or a bare occurrence (`types.md` §4.2). A map literal's `@concepts$Map<K, V>` is read the same way, its keys and values each converting. Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
 
 ---
@@ -909,8 +943,9 @@ type Name_ref.t =
   signature's parameter, its position in the signature, the body's local,
   and whether it is the subject. A parameter that picks the instance has no
   row. A body's row and a call's argument at the same position belong
-  together (`Call.bind`), so an analysis's summary of a verb is keyed by
-  signature position, which a call reads without renumbering.
+  together: a row's `index` and a call pass's `Call.pass.index` count the
+  signature's parameters alike, so an analysis's summary of a verb is keyed
+  by signature position, which a call reads without renumbering.
 - Calling a lambda-variable is a separate `Call_value` node, since there is no
   declaration to name.
 - The SST kept `Call_form` because a method and a function resolve differently

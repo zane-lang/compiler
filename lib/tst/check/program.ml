@@ -75,9 +75,6 @@ let check_defaults env (d : decl) (s : S.t) =
   | [] -> ()
   | values -> if s.S.generics = [] then env.instances.defaults := { T.Defaults.decl = d.id; args = []; values } :: !(env.instances.defaults)
 
-(* An exported lambda has the rights of root-package code wherever it is
-   declared (packages.md §8.4). *)
-let package_context = Constants.package_context
 
 (* An enum-map entry is a coercion site (adt.md §6): its value matches
    exactly, or is converted by the single implicit constructor that
@@ -171,8 +168,8 @@ let declaration env (d : decl) : T.Decl.t option =
                 Some (T.Decl.Alias { name = name.N.Name.text; params = a.alias_params; target = Type_decls.alias_target env a })
             | None -> None))
     | Constant { name; value; export; _ } ->
-        let ty = Constants.constant_type env d in
-        let v = match Constants.value env d with Some v -> v | None -> invalid value.N.Expr.span in
+        let ty = constant_type env d in
+        let v = match constant_value env d with Some v -> v | None -> invalid value.N.Expr.span in
         Option.iter (Exports.check_lambda env ty) export;
         Some (T.Decl.Constant { name = name.N.Name.text; ty; value = v; export = Option.map (fun (s : N.Name.t) -> s.N.Name.text) export })
     | Enum_map { enum; property; entries; _ } ->
@@ -220,7 +217,7 @@ let check_instance env (p : pending) =
               signature = p.p_sig;
               args = binding_args p.p_sig p.p_subst;
               params;
-              body;
+              body = T.Instance.Block body;
               note = Some (describe_instance p.p_sig p.p_subst p.p_at);
             }
             :: !(env.instances.checked)
@@ -244,7 +241,7 @@ let run env (instances : instances) : T.Program.t =
   let env = { env with instances = { instances with requests = Some requests } } in
   (* Every constant is settled before any body names it ([Constants]). *)
   List.iter
-    (fun name -> List.iter (fun d -> ignore (Constants.value env d)) (package env name).decls)
+    (fun name -> List.iter (fun d -> ignore (constant_value env d)) (package env name).decls)
     (Names.package_order env.names);
   let packages =
     List.map
@@ -334,7 +331,7 @@ let run env (instances : instances) : T.Program.t =
               signature = { s with ret = v.T.Expr.ty };
               args = binding_args s subst;
               params;
-              body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return v; span = v.T.Expr.span } ]; span = v.T.Expr.span };
+              body = T.Instance.Place v;
               note = None;
             }
             :: acc

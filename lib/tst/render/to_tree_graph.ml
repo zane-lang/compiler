@@ -237,7 +237,7 @@ let instance (i : Instance.t) =
                 (String.concat ", "
                    (List.map (fun ((p : Ty.param), a) -> p.name ^ " = " ^ Ty.arg_to_string a) i.args))) );
          ("params", map_seq (fun (p : Parameter.t) -> Leaf (local p.Parameter.local)) i.params);
-         ("body", block i.body);
+         (match i.body with Instance.Block b -> ("body", block b) | Instance.Place v -> ("value", expr v));
        ])
 
 let to_node ~bodies (p : Program.t) =

@@ -16,16 +16,16 @@ open Walk
    §2.4). *)
 let block_argument env ctx (b : N.Block.t) =
   let finish binder = block_in env ~binder (push ctx) b in
-  (defer_block env b.N.Block.span finish, Ty.Concept Ty.Block_arg)
+  (defer_block env finish, Ty.Concept Ty.Block_arg)
 
 let actual_of env ctx (a : N.Call_arg.t) =
   match a.N.Call_arg.node with
   | N.Call_arg.Value e ->
       let v = expr env ctx e in
-      { arg = T.Arg.Value v; aty = v.T.Expr.ty; aspan = v.T.Expr.span }
+      value_actual v
   | N.Call_arg.Block b ->
       let typed, ty = block_argument env ctx b in
-      { arg = T.Arg.Block typed; aty = ty; aspan = a.N.Call_arg.span }
+      { arg = typed; aty = ty; aspan = a.N.Call_arg.span }
 
 let any_error actuals = List.exists (fun a -> Ty.contains_error a.aty) actuals
 

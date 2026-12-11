@@ -1,5 +1,5 @@
 (* Pass 5: blocks, statements, local declarations and assignments. [Check]
-   installs [block_in] as [Walk.block_in]. *)
+   puts [block_in] in the [Context.walk] record that [Walk.block_in] calls. *)
 
 open Env
 module N = Sst.Nodes
