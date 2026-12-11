@@ -9,8 +9,13 @@
    is a comment `(* expect: <text> *)`, and the compiler's message must
    contain <text>.
 
-   Usage: check OCAMLC ENV_CMO SEMANTICS_MD PROBES_DIR. The interfaces are
-   found beside ENV_CMO, which dune names with %{cmo:...}. *)
+   The table must have a row for every module of the `tst` library that
+   declares a [reads] type, so a pass whose row is deleted, or whose row loses
+   its `Module.reads` cell, fails the check instead of going unchecked.
+
+   Usage: check OCAMLC ENV_CMO SEMANTICS_MD PROBES_DIR TST_DIR. The
+   interfaces are found beside ENV_CMO, which dune names with %{cmo:...}, and
+   the sources of the `tst` library under TST_DIR. *)
 
 let failures = ref 0
 
@@ -75,13 +80,32 @@ let compile ~ocamlc ~include_dir ~source text =
 let contains s sub =
   match Str.search_forward (Str.regexp_string sub) s 0 with _ -> true | exception Not_found -> false
 
+(* The modules under [dir] whose source declares a [reads] type at the top
+   level, by name. *)
+let rec reads_modules dir =
+  Sys.readdir dir |> Array.to_list
+  |> List.concat_map (fun f ->
+         let path = Filename.concat dir f in
+         if f.[0] = '.' then []
+         else if Sys.is_directory path then reads_modules path
+         else if Filename.check_suffix f ".ml" && contains (read_file path) "\ntype reads =" then [ String.capitalize_ascii (Filename.remove_extension f) ]
+         else [])
+
 let () =
   match Sys.argv with
-  | [| _; ocamlc; env_cmo; semantics; probe_dir |] ->
+  | [| _; ocamlc; env_cmo; semantics; probe_dir; tst_dir |] ->
       let include_dir = Filename.dirname env_cmo in
       (* The table's rows, as witnesses that must compile. *)
       let rows = rows (read_file semantics) in
-      if List.length rows < 5 then fail "%s: found %d rows of the read-set table, expected one per pass" semantics (List.length rows);
+      let listed = List.sort_uniq compare (List.concat_map fst rows) in
+      let declared = List.sort_uniq compare (reads_modules tst_dir) in
+      if declared = [] then fail "%s: no module declares a [reads] type" tst_dir;
+      List.iter
+        (fun m -> if not (List.mem m listed) then fail "%s: the read-set table has no row for %s.reads" semantics m)
+        declared;
+      List.iter
+        (fun m -> if not (List.mem m declared) then fail "%s: the read-set table names %s.reads, which no module declares" semantics m)
+        listed;
       let witnesses =
         "type (_, _) eq = Refl : ('a, 'a) eq\n"
         ^ String.concat ""
@@ -115,5 +139,5 @@ let () =
         probes;
       if !failures > 0 then exit 1
   | _ ->
-      prerr_endline "usage: check OCAMLC ENV_CMO SEMANTICS_MD PROBES_DIR";
+      prerr_endline "usage: check OCAMLC ENV_CMO SEMANTICS_MD PROBES_DIR TST_DIR";
       exit 2

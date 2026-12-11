@@ -219,7 +219,8 @@ The tags name the parts of the environment:
   are foreign variables.
 - `` `Constant_values``: read and write each package constant's typed value.
 - `` `Set_constant_types``: record a constant's type in pass 4's table,
-  which the `Env.Verbs` view only reads.
+  which the `Env.Verbs` view only reads. `with_verbs` adds this tag together
+  with `` `Verbs``, since the table exists only from then on.
 
 A table that one pass writes and another reads has a second tag for the
 write, so the reader's list shows it cannot write. Each pass holds these
@@ -243,11 +244,12 @@ foreign verb against its C function, and pass 5 checks a foreign variable's
 declaration. The analyses read pass 3's types, to follow a place through its
 type, and nothing of passes 1, 2 and 4. An analysis that checks an instance's
 body sets the instance's note (`Bodies.within`), so its errors name the
-instance. `tests/read_sets` holds this table to the types: it compiles one
-type-equality witness per row, and a set of probes that must not compile (a
-read outside a pass's list, a field read around its accessor, a coercion
-that adds a tag, a pass installing a group, a fork that reads more than its
-caller). No test catches a tag a list names and its pass no longer uses: the
+instance. `tests/read_sets` holds this table to the types: it requires a
+row for every module of `lib/tst` that declares a `reads` type, compiles one
+type-equality witness per row, and compiles a set of probes that must not
+compile (a read outside a pass's list, a field read around its accessor, a
+coercion that adds a tag, a pass installing a group, a write into pass 4's
+table before `with_verbs`, a fork that reads more than its caller). No test catches a tag a list names and its pass no longer uses: the
 type checker accepts an unused capability, so a change that drops a pass's
 last read of a part removes the tag by hand.
 

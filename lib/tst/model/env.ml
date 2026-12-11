@@ -524,7 +524,8 @@ let empty_instances () =
      are foreign variables.
    - [`Constant_values]: read and write each constant's typed value.
    - [`Set_constant_types]: record a constant's type in pass 4's table,
-     which the [Verbs] view only reads.
+     which the [Verbs] view only reads. [with_verbs] adds it with [`Verbs],
+     since the table exists only from then on.
 
    The type parameter is contravariant: an environment with more
    capabilities can be coerced to one with fewer ([:>]), never the other
@@ -545,12 +546,11 @@ type base =
   | `Interfaces
   | `Foreign_locals
   | `Set_foreign_locals
-  | `Constant_values
-  | `Set_constant_types ]
+  | `Constant_values ]
 
 type named = [ base | `Names ]
 type typed = [ named | `Types ]
-type signed = [ typed | `Verbs ]
+type signed = [ typed | `Verbs | `Set_constant_types ]
 type all = [ signed | `Instances ]
 
 module Core : sig

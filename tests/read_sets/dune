@@ -4,7 +4,8 @@
 ; probes against the interfaces of the `tst` library with the compiler that
 ; built it: one file of type-equality witnesses, generated from the table,
 ; must compile, and each probe in probes/ must fail with the message its
-; first line names.
+; first line names. The table must also have a row for every module of
+; lib/tst that declares a [reads] type.
 
 (executable
  (name check)
@@ -17,11 +18,13 @@
   ../../docs/design/semantics.md
   (glob_files probes/*.ml)
   %{cmo:../../lib/tst/model/env}
-  (glob_files ../../lib/tst/.tst.objs/byte/*.cmi))
+  (glob_files ../../lib/tst/.tst.objs/byte/*.cmi)
+  (glob_files_rec ../../lib/tst/*.ml))
  (action
   (run
    %{exe:check.exe}
    %{ocamlc}
    %{cmo:../../lib/tst/model/env}
    ../../docs/design/semantics.md
-   probes)))
+   probes
+   ../../lib/tst)))
