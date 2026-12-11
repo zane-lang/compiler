@@ -329,14 +329,65 @@ let stat_kind : C.Stat.t -> string = function
   | C.Stat.Spawn _ -> "Spawn"
   | C.Stat.Join _ -> "Join"
 
-let every_stat =
-  [ "Let"; "Hold"; "Scope"; "Assign"; "Eval"; "Return"; "If"; "Repeat with a pass counter"; "Repeat"; "While";
-    "Switch"; "Leave"; "Store"; "Overwrite"; "Place"; "Reserve"; "Spawn"; "Join" ]
+(* The constructors the gate requires, as one sample of each: [expr_tag]
+   and [stat_tag] number every constructor without a wildcard, so a
+   constructor added later does not compile here until it has a number, and
+   the test checks that the samples hold each number once. The gate then
+   requires the name [C.Expr.kind] or [stat_kind] gives each sample. *)
+let expr_tag : C.Expr.node -> int = function
+  | C.Expr.Int _ -> 0 | C.Expr.Float _ -> 1 | C.Expr.Bool _ -> 2 | C.Expr.Text _ -> 3 | C.Expr.Unit -> 4
+  | C.Expr.Local _ -> 5 | C.Expr.Address _ -> 6 | C.Expr.Deref _ -> 7 | C.Expr.Call _ -> 8
+  | C.Expr.Call_value _ -> 9 | C.Expr.Runtime _ -> 10 | C.Expr.Foreign_call _ -> 11 | C.Expr.Math _ -> 12
+  | C.Expr.Binary _ -> 13 | C.Expr.Flip _ -> 14 | C.Expr.Convert _ -> 15 | C.Expr.Expand _ -> 16
+  | C.Expr.Record _ -> 17 | C.Expr.Member _ -> 18 | C.Expr.Case _ -> 19 | C.Expr.Payload _ -> 20
+  | C.Expr.Offset _ -> 21 | C.Expr.Take _ -> 22 | C.Expr.Copy _ -> 23 | C.Expr.Box _ -> 24
+  | C.Expr.Layout _ -> 25 | C.Expr.Function _ -> 26 | C.Expr.Global _ -> 27 | C.Expr.Snapshot _ -> 28
+  | C.Expr.Escape _ -> 29 | C.Expr.Make_list _ -> 30 | C.Expr.Push _ -> 31 | C.Expr.Held _ -> 32
 
-let every_expr =
-  [ "Int"; "Float"; "Bool"; "Text"; "Unit"; "Local"; "Address"; "Deref"; "Call"; "Call_value"; "Runtime";
-    "Foreign_call"; "Math"; "Binary"; "Flip"; "Convert"; "Expand"; "Record"; "Member"; "Case"; "Payload"; "Offset";
-    "Take"; "Copy"; "Box"; "Layout"; "Function"; "Global"; "Snapshot"; "Escape"; "Make_list"; "Push"; "Held" ]
+let expr_count = 33
+
+(* A Repeat counts twice, with and without a pass counter, since the
+   evaluator runs the two forms differently ([Stat.explicit]). *)
+let stat_tag : C.Stat.t -> int = function
+  | C.Stat.Let _ -> 0 | C.Stat.Hold _ -> 1 | C.Stat.Scope _ -> 2 | C.Stat.Assign _ -> 3 | C.Stat.Eval _ -> 4
+  | C.Stat.Return _ -> 5 | C.Stat.If _ -> 6 | C.Stat.Repeat { pass = Some _; _ } -> 7
+  | C.Stat.Repeat { pass = None; _ } -> 8 | C.Stat.While _ -> 9 | C.Stat.Switch _ -> 10 | C.Stat.Leave _ -> 11
+  | C.Stat.Store _ -> 12 | C.Stat.Overwrite _ -> 13 | C.Stat.Place _ -> 14 | C.Stat.Reserve _ -> 15
+  | C.Stat.Spawn _ -> 16 | C.Stat.Join _ -> 17
+
+let stat_count = 18
+
+let expr_samples =
+  let a = { C.Expr.node = C.Expr.Int 0L; ty = C.Ty.I64 } in
+  C.Expr.
+    [ Int 0L; Float 0.; Bool true; Text ""; Unit; Local 1; Address 1; Deref a; Call { fn = "f"; args = [] };
+      Call_value { fn = a; args = [] }; Runtime { fn = Cgt.Runtime.Print; args = [] };
+      Foreign_call { thunk = "f"; args = [] }; Math { fn = Cgt.Math.Bit_and; args = [] };
+      Binary { op = Add; left = a; right = a }; Flip a; Convert a; Expand { label = 1; body = []; result = None };
+      Record []; Member { value = a; index = 0 }; Case { index = 0; payload = a }; Payload { value = a; index = 0 };
+      Offset { base = a; within = C.Ty.I64; path = [] }; Take { address = a; layout = "l" };
+      Copy { value = a; layout = "l" }; Box { value = a; layout = "l" }; Layout "l"; Function "f"; Global "g";
+      Snapshot a; Escape { value = a; layout = "l"; exit = None }; Make_list { list = 1; body = [] };
+      Push { list = a; value = a; stride = 8; layout = None }; Held { id = 1; scope = 2; value = a; layout = "l" } ]
+
+let stat_samples =
+  let a = { C.Expr.node = C.Expr.Int 0L; ty = C.Ty.I64 } in
+  let place = { C.Expr.local = 1; deref = false; ty = C.Ty.I64; path = [] } in
+  C.Stat.
+    [ Let { id = 1; value = a }; Hold { id = 1; scope = 2; value = a; layout = "l" }; Scope { id = 1; body = [] };
+      Assign { place; value = a }; Eval a; Return a; If { cond = a; body = [] };
+      Repeat { count = a; pass = Some 1; body = [] }; Repeat { count = a; pass = None; body = [] };
+      While { cond = a; body = [] }; Switch { value = a; cases = [] }; Leave 1; Store { address = a; value = a };
+      Overwrite { address = a; value = a; layout = "l"; setters = false }; Place { address = a; value = a; layout = "l" };
+      Reserve { id = 1; scope = 2; ty = C.Ty.I64; layout = "l" };
+      Spawn { task = 1; scope = 2; thunk = "t"; frame = C.Ty.I64; args = []; dest = None; layout = "l"; island = None };
+      Join 1 ]
+
+let every_expr = List.map C.Expr.kind expr_samples
+let every_stat = List.map stat_kind stat_samples
+
+(* Whether [samples] hold each number [tag] gives once. *)
+let each_once tag count samples = List.sort compare (List.map tag samples) = List.init count Fun.id
 
 let op_name : Machine.op -> string = function
   | Library fn -> "Library " ^ Cgt.Math.name fn
@@ -473,6 +524,7 @@ let scalar_program s =
                   let out, ok = time (s.name ^ " run") (fun () -> printed exe) in
                   let build = if optimize then "optimized" else "unoptimized" in
                   check (Printf.sprintf "%s program's %s build ends normally" s.name build) ok;
+                  if not ok then agreed := false;
                   if out <> expected then begin
                     agreed := false;
                     check
@@ -492,9 +544,10 @@ let scalar_program s =
                 match Driver.executable ~optimize:false ~link:[] rewritten exe with
                 | Error f -> check ("I64 program with While loops builds: " ^ String.concat "\n" (Driver.render f)) false
                 | Ok () ->
-                    let out, _ = printed exe in
+                    let out, ok = printed exe in
+                    check "I64 program with While loops ends normally" ok;
                     check ("I64 program with While loops agrees with the evaluator: " ^ first_difference text out) (out = text);
-                    if out = text then cover seen
+                    if ok && out = text then cover seen
           end;
           Printf.printf "%s: %d results\n%!" s.name (List.length (String.split_on_char '\n' expected) - 1))
 
@@ -535,6 +588,8 @@ let () =
         names;
       Printf.printf "fixtures: %d agreed, %d stopped, %.1f s\n" !agreed (List.length !skipped) (Unix.gettimeofday () -. t);
       List.iter (fun (n, why) -> Printf.printf "  %s: %s\n" n why) (List.rev !skipped));
+  check "every Expr constructor has a sample in the gate" (each_once expr_tag expr_count expr_samples);
+  check "every Stat constructor has a sample in the gate" (each_once stat_tag stat_count stat_samples);
   let excused = List.map fst not_reached in
   List.iter
     (fun k ->
