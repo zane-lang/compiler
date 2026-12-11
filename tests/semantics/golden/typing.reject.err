@@ -1446,6 +1446,10 @@ File "fixtures/typing/reject/bad/readonly.zn", line 247, characters 5-9:
 247 |     rack!use();
     |     ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 258, characters 12-13:
+258 |     counts[k!scribble()] = Int(1);
+    |            ^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^

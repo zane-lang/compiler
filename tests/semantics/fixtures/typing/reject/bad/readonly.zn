@@ -247,3 +247,14 @@ Unit sneakPlain(pen &Pen) {
 	rack!use();
 	return Unit();
 }
+
+/// A `!` call in an assigned subscript's index writes its subject too: the
+/// assignment's target is walked as any other expression.
+Int scribble(this Pen) mut => Int(0);
+
+Unit scrawl(pen &Pen) {
+	counts ListRef<Int> = @primitives$ListRef(Int);
+	k &Pen = pen;
+	counts[k!scribble()] = Int(1);
+	return Unit();
+}
