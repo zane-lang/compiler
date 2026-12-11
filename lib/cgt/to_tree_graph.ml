@@ -168,6 +168,19 @@ let rec expr (e : Expr.t) =
              | Some id -> [ ("result", Leaf (Printf.sprintf "#%d" id)) ]
              | None -> [])
            @ [ ("body", map_seq stat body) ]))
+  | Expr.Make_list { list; body } ->
+      group "make list"
+        (fields
+           [
+             ("type", Leaf (Ty.to_string e.Expr.ty));
+             ("list", Leaf (Printf.sprintf "#%d" list));
+             ("body", map_seq stat body);
+           ])
+  | Expr.Push { list; value; stride; layout = l } ->
+      group "push"
+        (fields
+           ([ ("list", expr list); ("value", expr value); ("stride", Leaf (string_of_int stride)) ]
+           @ match l with Some l -> [ ("layout", layout l) ] | None -> []))
 
 and stat = function
   | Stat.Let { id; value } ->
@@ -215,8 +228,13 @@ and stat = function
   | Stat.Return e -> group "return" (expr e)
   | Stat.If { cond; body } ->
       group "if" (fields [ ("cond", expr cond); ("body", map_seq stat body) ])
-  | Stat.Repeat { count; body } ->
-      group "repeat" (fields [ ("count", expr count); ("body", map_seq stat body) ])
+  | Stat.Repeat { count; pass; body } ->
+      group "repeat"
+        (fields
+           ([ ("count", expr count) ]
+           @ (match pass with Some id -> [ ("pass", Leaf (Printf.sprintf "#%d" id)) ] | None -> [])
+           @ [ ("body", map_seq stat body) ]))
+
   | Stat.While { cond; body } ->
       group "while" (fields [ ("cond", expr cond); ("body", map_seq stat body) ])
   | Stat.Switch { value; cases } ->

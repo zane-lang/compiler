@@ -5,7 +5,11 @@
    rather than in an analysis. The flow analyses' coverage of the shared
    walk's events is checked against the same samples. [tag] numbers the constructors; it matches
    every one, so a new constructor does not compile here until it has a
-   number, and [tags] then fails until it has a sample. *)
+   number, and [tags] then fails until it has a sample. A CGT sample also
+   lists the ids its node names in fields of its own and the ids it defines,
+   which every pass that copies code renames through Cgt.Traverse
+   ([expr_ids], [stat_ids], [renamed_expr], [renamed_stat]): a new node
+   that names an id fails here until those list it. *)
 
 module T = Tst.Nodes
 module P = Tst.Traverse
@@ -216,8 +220,10 @@ let cgt_tag : C.Expr.node -> int = function
   | C.Expr.Snapshot _ -> 27
   | C.Expr.Escape _ -> 28
   | C.Expr.Foreign_call _ -> 29
+  | C.Expr.Make_list _ -> 30
+  | C.Expr.Push _ -> 31
 
-let cgt_count = 30
+let cgt_count = 32
 
 let cgt_stat_tag : C.Stat.t -> int = function
   | C.Stat.Let _ -> 0
@@ -249,65 +255,72 @@ let cbody () = [ C.Stat.Eval (cleaf ()) ]
 let cgt_samples () =
   let a = cleaf () and c = cleaf () and k = cleaf () in
   let body = cbody () in
-  let none node = (node, ([], [])) in
+  let none node = (node, ([], []), [], []) in
+  let parts node p = (node, p, [], []) in
   [
     none (C.Expr.Int 1L);
     none (C.Expr.Float 1.5);
     none (C.Expr.Bool true);
     none (C.Expr.Text "t");
     none C.Expr.Unit;
-    none (C.Expr.Local 1);
-    none (C.Expr.Address 1);
-    (C.Expr.Deref a, ([ a ], []));
-    (C.Expr.Call { fn = "f"; args = [ a; c ] }, ([ a; c ], []));
-    (C.Expr.Call_value { fn = a; args = [ c; k ] }, ([ a; c; k ], []));
-    (C.Expr.Runtime { fn = Cgt.Runtime.Print; args = [ a; c ] }, ([ a; c ], []));
-    (C.Expr.Math { fn = Cgt.Math.Bit_and; args = [ a; c ] }, ([ a; c ], []));
-    (C.Expr.Foreign_call { thunk = "f.ffi"; args = [ a; c ] }, ([ a; c ], []));
-    (C.Expr.Binary { op = C.Expr.Add; left = a; right = c }, ([ a; c ], []));
-    (C.Expr.Flip a, ([ a ], []));
-    (C.Expr.Convert a, ([ a ], []));
-    (C.Expr.Expand { label = 1; body; result = None }, ([], [ body ]));
-    (C.Expr.Record [ (0, a); (1, c) ], ([ a; c ], []));
-    (C.Expr.Member { value = a; index = 0 }, ([ a ], []));
-    (C.Expr.Case { index = 0; payload = a }, ([ a ], []));
-    (C.Expr.Payload { value = a; index = 0 }, ([ a ], []));
-    (C.Expr.Offset { base = a; within = C.Ty.I64; path = [] }, ([ a ], []));
-    (C.Expr.Take { address = a; layout = "l" }, ([ a ], []));
-    (C.Expr.Copy { value = a; layout = "l" }, ([ a ], []));
-    (C.Expr.Box { value = a; layout = "l" }, ([ a ], []));
+    (C.Expr.Local 1, ([], []), [ 1 ], []);
+    (C.Expr.Address 1, ([], []), [ 1 ], []);
+    parts (C.Expr.Deref a) ([ a ], []);
+    parts (C.Expr.Call { fn = "f"; args = [ a; c ] }) ([ a; c ], []);
+    parts (C.Expr.Call_value { fn = a; args = [ c; k ] }) ([ a; c; k ], []);
+    parts (C.Expr.Runtime { fn = Cgt.Runtime.Print; args = [ a; c ] }) ([ a; c ], []);
+    parts (C.Expr.Math { fn = Cgt.Math.Bit_and; args = [ a; c ] }) ([ a; c ], []);
+    parts (C.Expr.Foreign_call { thunk = "f.ffi"; args = [ a; c ] }) ([ a; c ], []);
+    parts (C.Expr.Binary { op = C.Expr.Add; left = a; right = c }) ([ a; c ], []);
+    parts (C.Expr.Flip a) ([ a ], []);
+    parts (C.Expr.Convert a) ([ a ], []);
+    (C.Expr.Expand { label = 1; body; result = Some 2 }, ([], [ body ]), [ 1; 2 ], [ 1; 2 ]);
+    parts (C.Expr.Record [ (0, a); (1, c) ]) ([ a; c ], []);
+    parts (C.Expr.Member { value = a; index = 0 }) ([ a ], []);
+    parts (C.Expr.Case { index = 0; payload = a }) ([ a ], []);
+    parts (C.Expr.Payload { value = a; index = 0 }) ([ a ], []);
+    parts (C.Expr.Offset { base = a; within = C.Ty.I64; path = [] }) ([ a ], []);
+    parts (C.Expr.Take { address = a; layout = "l" }) ([ a ], []);
+    parts (C.Expr.Copy { value = a; layout = "l" }) ([ a ], []);
+    parts (C.Expr.Box { value = a; layout = "l" }) ([ a ], []);
     none (C.Expr.Layout "l");
     none (C.Expr.Function "f");
     none (C.Expr.Global "g");
-    (C.Expr.Snapshot a, ([ a ], []));
-    (C.Expr.Escape { value = a; layout = "l"; exit = None }, ([ a ], []));
+    parts (C.Expr.Snapshot a) ([ a ], []);
+    (C.Expr.Escape { value = a; layout = "l"; exit = Some 3 }, ([ a ], []), [ 3 ], []);
+    (C.Expr.Make_list { list = 1; body }, ([], [ body ]), [ 1 ], [ 1 ]);
+    (* The value runs before the list makes room for it. *)
+    parts (C.Expr.Push { list = a; value = c; stride = 8; layout = Some "l" }) ([ c; a ], []);
   ]
 
 let cgt_stat_samples () =
   let a = cleaf () and c = cleaf () and k = cleaf () in
   let b1 = cbody () and b2 = cbody () in
   let place = { C.Expr.local = 1; deref = false; ty = C.Ty.I64; path = [] } in
-  let none s = (s, ([], [])) in
+  let none s ids binds = (s, ([], []), ids, binds) in
+  let parts s p = (s, p, [], []) in
   [
-    (C.Stat.Let { id = 1; value = a }, ([ a ], []));
-    (C.Stat.Hold { id = 1; scope = 2; value = a; layout = "l" }, ([ a ], []));
-    (C.Stat.Scope { id = 1; body = b1 }, ([], [ b1 ]));
-    (C.Stat.Assign { place; value = a }, ([ a ], []));
-    (C.Stat.Eval a, ([ a ], []));
-    (C.Stat.Return a, ([ a ], []));
-    (C.Stat.If { cond = a; body = b1 }, ([ a ], [ b1 ]));
-    (C.Stat.Repeat { count = a; body = b1 }, ([ a ], [ b1 ]));
-    (C.Stat.While { cond = a; body = b1 }, ([ a ], [ b1 ]));
-    (C.Stat.Switch { value = a; cases = [ (0, b1); (1, b2) ] }, ([ a ], [ b1; b2 ]));
-    none (C.Stat.Leave 1);
-    (C.Stat.Store { address = a; value = c }, ([ a; c ], []));
-    (C.Stat.Overwrite { address = a; value = c; layout = "l"; setters = false }, ([ a; c ], []));
-    (C.Stat.Place { address = a; value = c; layout = "l" }, ([ a; c ], []));
-    none (C.Stat.Reserve { id = 1; scope = 2; ty = C.Ty.I64; layout = "l" });
+    (C.Stat.Let { id = 1; value = a }, ([ a ], []), [ 1 ], [ 1 ]);
+    (C.Stat.Hold { id = 1; scope = 2; value = a; layout = "l" }, ([ a ], []), [ 1; 2 ], [ 1 ]);
+    (C.Stat.Scope { id = 1; body = b1 }, ([], [ b1 ]), [ 1 ], [ 1 ]);
+    (C.Stat.Assign { place; value = a }, ([ a ], []), [ 1 ], []);
+    parts (C.Stat.Eval a) ([ a ], []);
+    parts (C.Stat.Return a) ([ a ], []);
+    parts (C.Stat.If { cond = a; body = b1 }) ([ a ], [ b1 ]);
+    (C.Stat.Repeat { count = a; pass = Some 1; body = b1 }, ([ a ], [ b1 ]), [ 1 ], [ 1 ]);
+    parts (C.Stat.While { cond = a; body = b1 }) ([ a ], [ b1 ]);
+    parts (C.Stat.Switch { value = a; cases = [ (0, b1); (1, b2) ] }) ([ a ], [ b1; b2 ]);
+    none (C.Stat.Leave 1) [ 1 ] [];
+    parts (C.Stat.Store { address = a; value = c }) ([ a; c ], []);
+    parts (C.Stat.Overwrite { address = a; value = c; layout = "l"; setters = false }) ([ a; c ], []);
+    parts (C.Stat.Place { address = a; value = c; layout = "l" }) ([ a; c ], []);
+    none (C.Stat.Reserve { id = 1; scope = 2; ty = C.Ty.I64; layout = "l" }) [ 1; 2 ] [ 1 ];
     ( C.Stat.Spawn
-        { task = 1; scope = 2; thunk = "t"; frame = C.Ty.I64; args = [ a; c; k ]; dest = None; layout = "l"; island = None },
-      ([ a; c; k ], []) );
-    none (C.Stat.Join 1);
+        { task = 1; scope = 2; thunk = "t"; frame = C.Ty.I64; args = [ a; c; k ]; dest = Some 3; layout = "l"; island = None },
+      ([ a; c; k ], []),
+      [ 1; 2; 3 ],
+      [ 1; 3 ] );
+    none (C.Stat.Join 1) [ 1 ] [];
   ]
 
 let same_list a b = List.length a = List.length b && List.for_all2 ( == ) a b
@@ -332,9 +345,9 @@ let mapped map_parts parts node =
 
 let cgt check =
   let samples = cgt_samples () in
-  check "every CGT expression constructor has a sample" (tags (fun (n, _) -> cgt_tag n) cgt_count samples);
+  check "every CGT expression constructor has a sample" (tags (fun (n, _, _, _) -> cgt_tag n) cgt_count samples);
   List.iter
-    (fun (node, expected) ->
+    (fun (node, expected, ids, binds) ->
       let e = { C.Expr.node; ty = C.Ty.I64 } in
       let name = Printf.sprintf "Cgt.Traverse on expression constructor %d" (cgt_tag node) in
       check (name ^ ": parts") (same_parts (CP.expr_parts e) expected);
@@ -344,12 +357,17 @@ let cgt check =
         (List.length (fst rebuilt) = List.length (fst expected)
         && List.length (snd rebuilt) = List.length (snd expected)
         && not (List.exists (fun x -> List.memq x (fst expected)) (fst rebuilt))
-        && not (List.exists (fun b -> List.memq b (snd expected)) (snd rebuilt))))
+        && not (List.exists (fun b -> List.memq b (snd expected)) (snd rebuilt)));
+      check (name ^ ": ids") (CP.expr_ids e = ids);
+      check (name ^ ": the ids it defines") (CP.expr_binds e = binds);
+      check (name ^ ": a rename maps each id and keeps the parts")
+        (let r = CP.renamed_expr (fun i -> i + 100) e in
+         CP.expr_ids r = List.map (fun i -> i + 100) ids && same_parts (CP.expr_parts r) expected))
     samples;
   let stats = cgt_stat_samples () in
-  check "every CGT statement constructor has a sample" (tags (fun (s, _) -> cgt_stat_tag s) cgt_stat_count stats);
+  check "every CGT statement constructor has a sample" (tags (fun (s, _, _, _) -> cgt_stat_tag s) cgt_stat_count stats);
   List.iter
-    (fun (s, expected) ->
+    (fun (s, expected, ids, binds) ->
       let name = Printf.sprintf "Cgt.Traverse on statement constructor %d" (cgt_stat_tag s) in
       check (name ^ ": parts") (same_parts (CP.stat_parts s) expected);
       let visited, rebuilt = mapped CP.map_stat_parts CP.stat_parts s in
@@ -358,7 +376,12 @@ let cgt check =
         (List.length (fst rebuilt) = List.length (fst expected)
         && List.length (snd rebuilt) = List.length (snd expected)
         && not (List.exists (fun x -> List.memq x (fst expected)) (fst rebuilt))
-        && not (List.exists (fun b -> List.memq b (snd expected)) (snd rebuilt))))
+        && not (List.exists (fun b -> List.memq b (snd expected)) (snd rebuilt)));
+      check (name ^ ": ids") (CP.stat_ids s = ids);
+      check (name ^ ": the ids it defines") (CP.stat_binds s = binds);
+      check (name ^ ": a rename maps each id and keeps the parts")
+        (let r = CP.renamed_stat (fun i -> i + 100) s in
+         CP.stat_ids r = List.map (fun i -> i + 100) ids && same_parts (CP.stat_parts r) expected))
     stats;
   (* A walk reaches every node once, outermost first. *)
   let inner = cleaf () in

@@ -34,7 +34,9 @@ let constant (e : Expr.t) =
     (Cgt.Traverse.exists_in [ Stat.Eval e ]
        ~expr:(fun e ->
          match e.Expr.node with
-         | Expr.Local _ | Expr.Address _ | Expr.Call _ | Expr.Call_value _ | Expr.Box _ | Expr.Runtime _ -> true
+         | Expr.Local _ | Expr.Address _ | Expr.Call _ | Expr.Call_value _ | Expr.Box _ | Expr.Runtime _
+         | Expr.Make_list _ | Expr.Push _ ->
+             true
          | _ -> false)
        ~stat:(fun _ -> false))
 
@@ -97,6 +99,9 @@ let template (f : Func.t) bail : Stat.t list option =
     | Expr.Call _ | Expr.Call_value _ | Expr.Escape _ | Expr.Box _ | Expr.Copy _ | Expr.Take _ | Expr.Snapshot _ ->
         raise Unfit
     | Expr.Runtime { fn; _ } when not (returned || reads fn) -> raise Unfit
+    | Expr.Make_list _ when not (returned || reads Cgt.Runtime.List_new) -> raise Unfit
+    (* A push stores into the list's new element. *)
+    | Expr.Push _ -> raise Unfit
     | _ -> ());
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.iter (check_expr ~returned) es;
@@ -108,8 +113,8 @@ let template (f : Func.t) bail : Stat.t list option =
     | Stat.Return e ->
         returns := true;
         check_expr ~returned:true e
-    | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ | Stat.Repeat _ | Stat.While _ | Stat.Spawn _ | Stat.Join _
-    | Stat.Scope _ | Stat.Hold _ | Stat.Reserve _ ->
+    | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ | Stat.Repeat _ | Stat.While _ | Stat.Spawn _
+    | Stat.Join _ | Stat.Scope _ | Stat.Hold _ | Stat.Reserve _ ->
         raise Unfit
     (* A write through a pointer reaches the caller's place, which the call
        made after a bail would write again. *)
@@ -125,33 +130,7 @@ let template (f : Func.t) bail : Stat.t list option =
   with Unfit -> None
 
 (* The largest id [f] uses for a local, a label or a scope. *)
-let largest (f : Func.t) =
-  let top = ref 0 in
-  let see i = if i > !top then top := i in
-  List.iter (fun (i, _) -> see i) f.Func.params;
-  Cgt.Traverse.walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Local i | Expr.Address i -> see i
-      | Expr.Expand { label; result; _ } ->
-          see label;
-          Option.iter see result
-      | _ -> ())
-    (function
-      | Stat.Let { id; _ } -> see id
-      | Stat.Hold { id; scope; _ } | Stat.Reserve { id; scope; _ } ->
-          see id;
-          see scope
-      | Stat.Scope { id; _ } -> see id
-      | Stat.Assign { place; _ } -> see place.local
-      | Stat.Leave l | Stat.Join l -> see l
-      | Stat.Spawn { task; scope; dest; _ } ->
-          see task;
-          see scope;
-          Option.iter see dest
-      | _ -> ())
-    f.Func.body;
-  !top
+let largest (f : Func.t) = List.fold_left (fun m (i, _) -> max m i) (Cgt.Traverse.largest_id f.Func.body) f.Func.params
 
 type copy = { params : (int * Ty.t) list; bail : int; kept : Stat.t list; ret : Ty.t; values : int list }
 
@@ -166,18 +145,11 @@ let instantiate rename ~out ~result (kept : Stat.t list) =
         match result with
         | Some (r, ty) -> [ Stat.Assign { place = { local = r; deref = false; ty; path = [] }; value = e }; Stat.Leave out ]
         | None -> [ Stat.Eval e; Stat.Leave out ])
-    | Stat.Let { id; value } -> [ Stat.Let { id = rename id; value = expr value } ]
-    | Stat.Assign { place; value } -> [ Stat.Assign { place = { place with local = rename place.local }; value = expr value } ]
-    | Stat.Leave l -> [ Stat.Leave (rename l) ]
-    | s -> [ Cgt.Traverse.map_stat_parts expr stats s ]
+    | s -> [ Cgt.Traverse.map_stat_parts expr stats (Cgt.Traverse.renamed_stat rename s) ]
   and expr (e : Expr.t) : Expr.t =
     match e.Expr.node with
-    | Expr.Local i -> { e with node = Expr.Local (rename i) }
-    | Expr.Address i -> { e with node = Expr.Address (rename i) }
     | Expr.Escape { value; _ } when constant value -> expr value
-    | Expr.Expand { label; body; result } ->
-        { e with node = Expr.Expand { label = rename label; body = stats body; result = Option.map rename result } }
-    | _ -> Cgt.Traverse.map_expr_parts expr stats e
+    | _ -> Cgt.Traverse.map_expr_parts expr stats (Cgt.Traverse.renamed_expr rename e)
   in
   stats kept
 

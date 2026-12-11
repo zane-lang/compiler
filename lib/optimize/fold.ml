@@ -34,32 +34,7 @@ let nothing _ = ()
 
 (* Each number a function uses for a local, a label, an arena or a task,
    which a new one must not take. *)
-let largest (f : Func.t) =
-  let n = ref 0 in
-  let see i = n := max !n i in
-  List.iter (fun (id, _) -> see id) f.Func.params;
-  iter_stats f.Func.body
-    ~expr:(fun e ->
-      match e.Expr.node with
-      | Expr.Local i | Expr.Address i -> see i
-      | Expr.Expand { label; result; _ } ->
-          see label;
-          Option.iter see result
-      | Expr.Escape { exit = Some l; _ } -> see l
-      | _ -> ())
-    ~stat:(function
-      | Stat.Let { id; _ } | Stat.Hold { id; _ } -> see id
-      | Stat.Scope { id; _ } | Stat.Join id | Stat.Leave id -> see id
-      | Stat.Reserve { id; scope; _ } ->
-          see id;
-          see scope
-      | Stat.Spawn { task; scope; dest; _ } ->
-          see task;
-          see scope;
-          Option.iter see dest
-      | Stat.Assign { place; _ } -> see place.Expr.local
-      | _ -> ());
-  !n
+let largest (f : Func.t) = List.fold_left (fun m (id, _) -> max m id) (Traverse.largest_id f.Func.body) f.Func.params
 
 (* The locals named outside the run of statements that binds them. Folding
    code removes the locals it binds, which is safe only when nothing outside
@@ -79,6 +54,7 @@ let wide (f : Func.t) =
     | Stat.Spawn { task; dest; _ } ->
         Hashtbl.replace bound task (List.hd chain);
         Option.iter (fun d -> Hashtbl.replace bound d (List.hd chain)) dest
+    | Stat.Repeat { pass = Some id; _ } -> Hashtbl.replace bound id (List.hd chain)
     | Stat.Assign { place; _ } -> named := (place.Expr.local, chain) :: !named
     | Stat.Join task -> named := (task, chain) :: !named
     | _ -> ());
@@ -92,6 +68,11 @@ let wide (f : Func.t) =
         incr serial;
         let inner = !serial :: chain in
         Option.iter (fun r -> Hashtbl.replace bound r (List.hd inner)) result;
+        List.iter (stat inner) body
+    | Expr.Make_list { list; body } ->
+        incr serial;
+        let inner = !serial :: chain in
+        Hashtbl.replace bound list (List.hd inner);
         List.iter (stat inner) body
     | _ -> ());
     List.iter (expr chain) (children e)
@@ -176,6 +157,12 @@ let reach (f : Func.t) =
         expr false fn;
         List.iter (expr (used || not (Ty.holds_address e.Expr.ty))) args
     | Expr.Deref x | Expr.Snapshot x | Expr.Take { address = x; _ } -> expr true x
+    (* The list makes room by a call into the runtime, which gives back the
+       new element's address: what that call is given is used as a call's
+       arguments are. *)
+    | Expr.Push { list; value; _ } ->
+        expr false value;
+        expr false list
     | _ ->
         let es, bodies = Traverse.expr_parts e in
         List.iter (expr false) es;
@@ -212,6 +199,12 @@ let writes ~reach ?expr stats =
     | Expr.Address i -> Hashtbl.replace w i ()
     | Expr.Local p -> pointed p
     | Expr.Expand { result = Some r; _ } -> Hashtbl.replace w r ()
+    (* A new list is made by the runtime. *)
+    | Expr.Make_list { list; _ } ->
+        Hashtbl.replace w list ();
+        through := true
+    (* A push calls the runtime and stores through the address it gives. *)
+    | Expr.Push _ -> through := true
     | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Take _ -> through := true
     | _ -> ()
   in
@@ -227,6 +220,7 @@ let writes ~reach ?expr stats =
         Hashtbl.replace w task ();
         Option.iter (fun d -> Hashtbl.replace w d ()) dest;
         through := true
+    | Stat.Repeat { pass = Some id; _ } -> Hashtbl.replace w id ()
     | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ -> through := true
     | _ -> ()
   in
@@ -511,6 +505,7 @@ let last_named stats =
           match e.Expr.node with
           | Expr.Local id | Expr.Address id -> see id
           | Expr.Expand { result = Some r; _ } -> see r
+          | Expr.Make_list { list; _ } -> see list
           | _ -> ())
         ~stat:(function
           | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Join id ->
@@ -519,6 +514,7 @@ let last_named stats =
           | Stat.Spawn { task; dest; _ } ->
               see task;
               Option.iter see dest
+          | Stat.Repeat { pass = Some id; _ } -> see id
           | _ -> ()))
     stats;
   last
@@ -531,10 +527,17 @@ let binds_ref stats =
   let see (t : Ty.t) = if Ty.holds_address t then found := true in
   iter_stats stats
     ~expr:(fun e ->
-      match e.Expr.node with Expr.Expand { result = Some _; _ } -> see e.Expr.ty | _ -> ())
+      match e.Expr.node with
+      | Expr.Expand { result = Some _; _ } | Expr.Make_list _ -> see e.Expr.ty
+      (* A push holds the new element's address while it moves the value
+         in (Stat.push_expansion). *)
+      | Expr.Push _ -> see Ty.Ptr
+      | _ -> ())
     ~stat:(function
       | Stat.Let { value; _ } | Stat.Hold { value; _ } -> see value.Expr.ty
       | Stat.Reserve { ty; _ } -> see ty
+      (* A push holds the new element's address while it moves the value
+         in (Stat.push_expansion). *)
       | _ -> ());
   !found
 
@@ -693,10 +696,11 @@ let settle fn (env : known) (e : Expr.t) =
   let acts = ref false in
   iter_expr e ~stat:nothing ~expr:(fun e ->
       match e.Expr.node with
-      | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Take _ -> acts := true
+      | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Take _ | Expr.Push _ ->
+          acts := true
       | _ -> ());
   match e.Expr.node with
-  | Expr.Expand _ -> ()
+  | Expr.Expand _ | Expr.Make_list _ -> ()
   | _ when (not !acts) || Materialize.literal e || known_value e <> None -> ()
   | _ -> forget env (writes ~reach:fn.reach ~expr:e [])
 
@@ -724,6 +728,23 @@ let rec expr fn (env : known) (e : Expr.t) : Expr.t =
              it may have written is not known after it. *)
           if leaves label body then forget env (writes ~reach:fn.reach body);
           let e = { e with Expr.node = Expr.Expand { label; body; result } } in
+          match if costly body then None else tried e with Some replaced -> replaced | None -> e))
+  (* A new list is tried as an expansion is: whole, and again once its
+     pushes are folded. *)
+  | Expr.Make_list { list; body } -> (
+      let before = Hashtbl.copy env in
+      let tried e =
+        match attempt fn before e with
+        | Some replaced ->
+            Hashtbl.reset env;
+            Hashtbl.iter (Hashtbl.replace env) before;
+            Some replaced
+        | None -> None
+      in
+      match if costly body then None else tried e with
+      | Some replaced -> replaced
+      | None -> (
+          let e = { e with Expr.node = Expr.Make_list { list; body = block fn env body } } in
           match if costly body then None else tried e with Some replaced -> replaced | None -> e))
   | _ ->
       let e = map_children fn env e in
@@ -879,19 +900,22 @@ and stat fn (env : known) (s : Stat.t) : Stat.t list =
           let body = block fn (Hashtbl.copy env) body in
           forget env (writes ~reach:fn.reach (Stat.Eval cond :: body));
           [ Stat.While { cond; body } ])
-  | Stat.Repeat { count; body } -> (
+  | Stat.Repeat { count; pass; body } -> (
       let start = Hashtbl.copy env in
       let count = ex count in
       match known_value count with
       | Some (V.Int n) when Int64.compare n 1L < 0 -> before count
       | _ ->
-          control start (Stat.Repeat { count; body }) (fun () ->
+          control start (Stat.Repeat { count; pass; body }) (fun () ->
               (* What one pass writes is not known at the start of the
-                 next. *)
+                 next, its pass number included. *)
+              let passed () = Option.iter (Hashtbl.remove env) pass in
               forget env (writes ~reach:fn.reach body);
+              passed ();
               let body = block fn (Hashtbl.copy env) body in
               forget env (writes ~reach:fn.reach body);
-              [ Stat.Repeat { count; body } ]))
+              passed ();
+              [ Stat.Repeat { count; pass; body } ]))
   | Stat.Switch { value; cases } -> (
       let start = Hashtbl.copy env in
       let value = ex value in

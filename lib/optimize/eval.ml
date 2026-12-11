@@ -129,7 +129,7 @@ let rec weigh funcs e =
             ||
             match x.Expr.node with
             | Expr.Call { fn; _ } -> call_remembers fn
-            | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Copy _ -> true
+            | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Copy _ | Expr.Make_list _ | Expr.Push _ -> true
             | _ -> false)
           ~stat:(fun st ->
             large (1 + match st with Stat.Reserve { ty; _ } -> size_steps ty | _ -> 0)
@@ -206,11 +206,12 @@ module Locals = struct
     if id >= 0 && id < Array.length t.cells then t.cells.(id)
     else Option.bind t.far (fun h -> Hashtbl.find_opt h id)
 
+  (* A local below 0 is one of the ids a node's expansion is given
+     ([written]), kept in the table. *)
   let replace t id c =
-    if id < 0 then stop "a local with no number";
     let n = Array.length t.cells in
-    if id < n then t.cells.(id) <- Some c
-    else if id < dense then begin
+    if id >= 0 && id < n then t.cells.(id) <- Some c
+    else if id >= 0 && id < dense then begin
       let cells = Array.make (min dense (max (2 * n) (id + 1))) None in
       Array.blit t.cells 0 cells 0 n;
       t.cells <- cells;
@@ -803,6 +804,8 @@ let make_room run (l : list_) =
         (fun i -> if i < l.count then l.items.(i) else cell Ty.Void VNull)
   end
 
+let written_ids = ref 0
+
 let rec expr run fr (e : Expr.t) : v =
   tick run;
   match e.Expr.node with
@@ -907,8 +910,19 @@ let rec expr run fr (e : Expr.t) : v =
       VForeign (C_cross.C (C_eval.global (c_run run) g))
   | Expr.Global g -> at (global run g)
   | Expr.Escape { value; _ } -> expr run fr value
+  (* A new list computes what the expansion it stands for computes, as
+     codegen emits it (Cgt.Nodes.Stat.list_expansion). *)
+  | Expr.Make_list { list; body } -> expr run fr (Stat.list_expansion ~fresh:written ~list ~body e.Expr.ty)
+  | Expr.Push { list; value; stride; layout } ->
+      expr run fr (Stat.push_expansion ~fresh:written ~list ~value ~stride ~layout)
 
 and stats run fr body = List.iter (stat run fr) body
+
+(* An id for what a node stands for, which no local of the code run has:
+   counting down from -1. *)
+and written () =
+  decr written_ids;
+  !written_ids
 
 and stat run fr (s : Stat.t) =
   tick run;
@@ -948,6 +962,16 @@ and stat run fr (s : Stat.t) =
       sized run value.Expr.ty;
       store at value.Expr.ty v
   | Stat.Eval e -> ignore (expr run fr e)
+  (* The counter set to 1 is a statement of its own, as it is where codegen
+     writes it out (Stat.explicit). *)
+  | Stat.Repeat { pass = Some _; _ } -> (
+      match Stat.explicit s with
+      | [ Stat.Let { id; value }; looped ] ->
+          let v = expr run fr value in
+          sized run value.Expr.ty;
+          bind fr id value.Expr.ty v;
+          stat run fr looped
+      | _ -> stop "a loop's counter that is not written out")
   | Stat.Return e -> raise (Returned (expr run fr e))
   | Stat.If { cond; body } -> if bool_of (expr run fr cond) then stats run fr body
   | Stat.While { cond; body } ->
@@ -955,7 +979,7 @@ and stat run fr (s : Stat.t) =
         tick run;
         stats run fr body
       done
-  | Stat.Repeat { count; body } ->
+  | Stat.Repeat { count; body; pass = None } ->
       (* The count is read once; a count below one runs the body no times. *)
       let n = int_of (expr run fr count) in
       let i = ref 0L in

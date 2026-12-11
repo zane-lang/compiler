@@ -286,28 +286,9 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
             | None -> Diagnostic.bug ~span "lowering: `push` onto something not a list"
           in
           let taken = stored_ref ~slot:(ref_slot t) (w.moved st ctx span t value) in
-          let v = fresh st in
-          let at = fresh st in
-          let label = fresh st in
-          let int n = { Expr.node = Expr.Int (Int64.of_int n); ty = Nodes.Ty.I64 } in
-          let l = layout st span t in
-          let room =
-            Expr.Runtime
-              { fn = Runtime.List_push; args = [ w.lend st ctx span list; int (stride st span t) ] }
-          in
-          let body =
-            [
-              Stat.Let { id = v; value = taken };
-              Stat.Let { id = at; value = ptr room };
-              Stat.Place
-                {
-                  address = local_ptr at;
-                  value = { Expr.node = Expr.Local v; ty = taken.Expr.ty };
-                  layout = l;
-                };
-            ]
-          in
-          { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void }
+          let layout = Some (layout st span t) in
+          let list = w.lend st ctx span list in
+          { Expr.node = Expr.Push { list; value = taken; stride = stride st span t; layout }; ty = Nodes.Ty.Void }
       | _ -> Diagnostic.bug ~span "lowering: `push` with the wrong arguments")
   (* A string's length in bytes, and the byte at an index counted from 1
      (types.md §2.12). *)

@@ -54,40 +54,20 @@ let rec expr ?fresh (t : Ty.t) (c : V.const) : Expr.t option =
       match fresh with
       | None -> None
       | Some fresh ->
-          let label = fresh () and r = fresh () in
-          let make = Stat.assign r { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }; ty = Ty.list_handle () } in
-          let push c =
-            Option.map
-              (fun value ->
-                let at = fresh () in
-                let room =
-                  ptr (Expr.Runtime { fn = Cgt.Runtime.List_push; args = [ ptr (Expr.Address r); int stride ] })
-                in
-                let address = ptr (Expr.Local at) in
-                [
-                  Stat.Let { id = at; value = room };
-                  (match layout with
-                  | Some layout -> Stat.Place { address; value; layout }
-                  | None -> Stat.Store { address; value });
-                ])
-              (expr ~fresh element c)
+          let r = fresh () in
+          let push value =
+            Stat.Eval { Expr.node = Expr.Push { list = ptr (Expr.Address r); value; stride; layout }; ty = Ty.Void }
           in
-          let looped =
-            match items with
-            | first :: rest when List.length items >= looped_from && List.for_all (V.same first) rest -> (
-                match push first with
-                | Some ([ _; (Stat.Place { value; _ } | Stat.Store { value; _ }) ] as body) when plain value ->
-                    let count = int (List.length items) in
-                    Some (made (Expr.Expand { label; body = [ make; Stat.Repeat { count; body } ]; result = Some r }))
-                | _ -> None)
-            | _ -> None
-          in
-          match looped with
-          | Some e -> e
-          | None ->
-              let pushes = List.map push items in
-              if List.for_all Option.is_some pushes then
-                made (Expr.Expand { label; body = make :: List.concat_map Option.get pushes; result = Some r })
+          let made body = Some { Expr.node = Expr.Make_list { list = r; body }; ty = t } in
+          match items with
+          | first :: rest when List.length items >= looped_from && List.for_all (V.same first) rest -> (
+              match expr ~fresh element first with
+              | Some value when plain value ->
+                  made [ Stat.Repeat { count = int (List.length items); pass = None; body = [ push value ] } ]
+              | _ -> None)
+          | _ ->
+              let values = List.map (expr ~fresh element) items in
+              if List.for_all Option.is_some values then made (List.map (fun v -> push (Option.get v)) values)
               else None)
   | _ -> None
 
@@ -125,33 +105,23 @@ let rec const (e : Expr.t) : V.const option =
   | Expr.Box { value; layout } ->
       Option.map (fun payload -> V.Box { ty = value.Expr.ty; layout = Some layout; payload }) (const value)
   | Expr.Convert ({ Expr.node = Expr.Box _; _ } as box) when e.Expr.ty = Ty.Box32 -> const box
-  | Expr.Expand
-      {
-        body = Stat.Assign { place = { local; path = []; deref = false; _ }; value = { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }; _ } } :: pushes;
-        result = Some r;
-        _;
-      }
-    when local = r ->
+  | Expr.Make_list { list; body } ->
       let rec items acc = function
         | [] -> Some (List.rev acc)
-        | Stat.Let { id; value = { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_push; args = [ { Expr.node = Expr.Address l; _ }; { Expr.node = Expr.Int stride; _ } ] }; _ } }
-          :: (( Stat.Place { address = { Expr.node = Expr.Local at; _ }; value; _ }
-              | Stat.Store { address = { Expr.node = Expr.Local at; _ }; value } ) as s)
-          :: rest
-          when l = r && at = id -> (
-            let layout = match s with Stat.Place { layout; _ } -> Some layout | _ -> None in
+        | Stat.Eval { Expr.node = Expr.Push { list = { Expr.node = Expr.Address l; _ }; value; stride; layout }; _ } :: rest
+          when l = list -> (
             match const value with
-            | Some c -> items ((Int64.to_int stride, value.Expr.ty, layout, c) :: acc) rest
+            | Some c -> items ((stride, value.Expr.ty, layout, c) :: acc) rest
             | None -> None)
         | _ -> None
       in
       let items =
-        match pushes with
-        | [ Stat.Repeat { count = { Expr.node = Expr.Int n; _ }; body } ] when Int64.compare n 0L > 0 ->
+        match body with
+        | [ Stat.Repeat { count = { Expr.node = Expr.Int n; _ }; pass = None; body } ] when Int64.compare n 0L > 0 ->
             Option.map
               (fun one -> List.concat (List.init (Int64.to_int n) (fun _ -> one)))
               (items [] body)
-        | _ -> items [] pushes
+        | _ -> items [] body
       in
       Option.map
         (fun items ->

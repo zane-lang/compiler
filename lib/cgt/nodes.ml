@@ -598,6 +598,18 @@ module Expr = struct
        names. Every block the value owns in those arenas first moves into
        the arena the exit returns to (memory.md §3.1, §3.5). *)
     | Escape of { value : t; layout : Layout.t; exit : int option }
+    (* A new list (memory.md §3.6): an empty list in the local [list], then
+       [body], whose pushes add its elements, in order. The node's value is
+       the list. A list literal and a list folded at compile time are
+       made this way. *)
+    | Make_list of { list : int; body : stat list }
+    (* A push onto a list (types.md §2.11), of type [Void]: [value] runs,
+       the list at the address [list] makes room for one more element of
+       [stride] bytes, which may move its elements' bytes, and the value
+       moves into the new last element: placed as [layout] describes (a
+       [Place]), or stored when there is none, as a folded list's plain
+       values are. *)
+    | Push of { list : t; value : t; stride : int; layout : Layout.t option }
 
   and binop = Add | Mul | Div | Eq | Less
 
@@ -623,7 +635,12 @@ module Expr = struct
     | Eval of t
     | Return of t
     | If of { cond : t; body : stat list }
-    | Repeat of { count : t; body : stat list }
+    (* `@controlflow$repeat`: [count] is read once, and [body] runs that
+       many times, none when it is below one. With a [pass], the local
+       [pass] holds the pass's number, 1 on the first pass, as the block's
+       binder reads it (control-flow.md §2.5); nothing in [body] assigns
+       it. *)
+    | Repeat of { count : t; pass : int option; body : stat list }
     (* A worker (control-flow.md §3.7): [cond] is read, and [body] runs
        each time [cond] is true: [cond] calls the step, and [body] runs
        between one step and the next. No counter limits the loop, so it
@@ -704,6 +721,8 @@ module Expr = struct
     | Global _ -> "Global"
     | Snapshot _ -> "Snapshot"
     | Escape _ -> "Escape"
+    | Make_list _ -> "Make_list"
+    | Push _ -> "Push"
 
   let binop_to_string = function
     | Add -> "+"
@@ -722,7 +741,7 @@ module Stat = struct
     | Eval of Expr.t
     | Return of Expr.t
     | If of { cond : Expr.t; body : t list }
-    | Repeat of { count : Expr.t; body : t list }
+    | Repeat of { count : Expr.t; pass : int option; body : t list }
     | While of { cond : Expr.t; body : t list }
     | Switch of { value : Expr.t; cases : (int * t list) list }
     | Leave of int
@@ -745,6 +764,47 @@ module Stat = struct
   (* A store into a whole local. *)
   let assign id (value : Expr.t) =
     Assign { place = { local = id; deref = false; ty = value.Expr.ty; path = [] }; value }
+
+  (* A loop's pass counter as statements of its own: the counter set to 1
+     before the loop and stepped by one after [body]. A pass that copies a
+     loop's body, or splits its passes between two loops, works on this
+     form, whose counter each copy steps itself. *)
+  let explicit (s : t) : t list =
+    match s with
+    | Repeat { count; pass = Some id; body } ->
+        let i64 node = { Expr.node; ty = Ty.I64 } in
+        let next = i64 (Expr.Binary { op = Expr.Add; left = i64 (Expr.Local id); right = i64 (Expr.Int 1L) }) in
+        [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; body = body @ [ assign id next ] } ]
+    | s -> [ s ]
+
+  (* What a push and a new list do, as the statements and expansion lowering
+     wrote before they were nodes of their own: [fresh] gives ids nothing
+     else in the function uses. Codegen emits each node as its expansion. *)
+  let push_expansion ~fresh ~list ~(value : Expr.t) ~stride ~layout : Expr.t =
+    let v = fresh () and at = fresh () and label = fresh () in
+    let ptr node = { Expr.node; ty = Ty.Ptr } in
+    let room =
+      ptr (Expr.Runtime { fn = Runtime.List_push; args = [ list; { Expr.node = Expr.Int (Int64.of_int stride); ty = Ty.I64 } ] })
+    in
+    let address = ptr (Expr.Local at) and held = { Expr.node = Expr.Local v; ty = value.Expr.ty } in
+    let body =
+      [
+        Let { id = v; value };
+        Let { id = at; value = room };
+        (match layout with
+        | Some layout -> Place { address; value = held; layout }
+        | None -> Store { address; value = held });
+      ]
+    in
+    { Expr.node = Expr.Expand { label; body; result = None }; ty = Ty.Void }
+
+  let list_expansion ~fresh ~list ~body (ty : Ty.t) : Expr.t =
+    let label = fresh () and result = fresh () in
+    let made = Let { id = list; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty } } in
+    {
+      Expr.node = Expr.Expand { label; body = (made :: body) @ [ assign result { Expr.node = Expr.Local list; ty } ]; result = Some result };
+      ty;
+    }
 end
 
 (* Which objects link against a function (docs/design/separate-compilation.md):

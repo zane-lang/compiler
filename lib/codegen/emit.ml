@@ -459,6 +459,11 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       if not (has_terminator b) then ignore (Llvm.build_br exit b);
       Llvm.position_at_end exit b;
       Option.bind result (fun id -> expr env fr b { Expr.node = Expr.Local id; ty = e.Expr.ty })
+  (* A new list is emitted as the expansion it stands for. *)
+  | Expr.Make_list { list; body } -> expr env fr b (Stat.list_expansion ~fresh:(written fr) ~list ~body e.Expr.ty)
+  (* A push too. *)
+  | Expr.Push { list; value; stride; layout } ->
+      expr env fr b (Stat.push_expansion ~fresh:(written fr) ~list ~value ~stride ~layout)
 
 (* A call (docs/design/lowering.md §9). Each argument passes as its type
    requires: as itself; as words, through a slot of words; or by address, a
@@ -594,6 +599,7 @@ and in_memory env fr b (e : Expr.t) =
       match call env fr b e with
       | `Stored p -> p
       | _ -> Diagnostic.bug "codegen: a result passed by address came back otherwise")
+  | Expr.Make_list { list; body } -> in_memory env fr b (Stat.list_expansion ~fresh:(written fr) ~list ~body e.Expr.ty)
   | Expr.Expand { result = Some id; _ } -> (
       ignore (expr env fr b e);
       match Hashtbl.find_opt fr.locals id with
@@ -751,6 +757,10 @@ and stat env fr b (s : Stat.t) =
       ignore (Llvm.build_unreachable b);
       Llvm.position_at_end after b
   | Stat.Eval e -> ignore (expr env fr b e)
+  (* A pass counter is emitted as the statements it stands for, so the
+     loop's analyses see its step as they see a counter the program steps
+     itself (Loop_shapes.counter). *)
+  | Stat.Repeat { pass = Some _; _ } -> List.iter (stat env fr b) (Stat.explicit s)
   | Stat.Return e -> (
       (* The value is read before its arenas are drained: a result passed
          by address is written to the caller's slot first, by a call
@@ -866,7 +876,7 @@ and stat env fr b (s : Stat.t) =
       stats env fr b body;
       if not (has_terminator b) then ignore (Llvm.build_br top b);
       Llvm.position_at_end after b
-  | Stat.Repeat { count; body } ->
+  | Stat.Repeat { count; body; pass = None } ->
       (* The count is read once; a count below one runs the body no times. *)
       let n = value_of env fr b count in
       let looped = looped_pushes ~list_facts:env.list_facts body in
@@ -1152,6 +1162,7 @@ let func env (f : Func.t) =
       names = Hashtbl.create 8;
       unchecked = [];
       kept = Hashtbl.create 4;
+      written = 0;
     }
   in
   (* A parameter passed as itself is stored into a slot like any other

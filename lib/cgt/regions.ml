@@ -185,7 +185,19 @@ let rec ex a st ~moving (e : Expr.t) =
           let st = merge ended (Option.value ~default:Dead (Hashtbl.find_opt a.exits label)) in
           match result with
           | Some r when carried r st -> if moving then (drop r st, true) else (st, false)
-          | _ -> (st, false)))
+          | _ -> (st, false))
+      (* The new list holds no owner until its body pushes one, which the
+         push follows. *)
+      | Expr.Make_list { list; body } ->
+          Hashtbl.replace a.defs list { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = e.Expr.ty };
+          (run a st body, false)
+      (* A value pushed moves into an element of the list: a place the
+         caller lent when the list is one. *)
+      | Expr.Push { list; value; _ } ->
+          let st, f = ex a st ~moving:true value in
+          let st, given = ex a st ~moving:true list in
+          if given then raise Unknown;
+          ((if not f then st else if lent_place a list then consume st else raise Unknown), false))
 
 and run a st ss = List.fold_left (stat a) st ss
 

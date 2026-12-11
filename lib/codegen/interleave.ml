@@ -94,28 +94,6 @@ let zero (t : Ty.t) =
   | Ty.Void -> None
   | _ -> refuse __LOC__
 
-(* Every id in a function, locals and labels alike, for fresh ones above. *)
-let largest_id body =
-  let top = ref 0 in
-  let see i = if i > !top then top := i in
-  Cgt.Traverse.walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Local i | Expr.Address i -> see i
-      | Expr.Expand { label; result; _ } ->
-          see label;
-          Option.iter see result
-      | _ -> ())
-    (function
-      | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } -> see id
-      | Stat.Assign { place; _ } -> see place.Expr.local
-      | Stat.Leave l -> see l
-      | Stat.Scope { id; _ } -> see id
-      | Stat.Spawn { task; _ } -> see task
-      | _ -> ())
-    body;
-  !top
-
 (* Whether [e] reads a list's element, itself or through the [let]s in
    [lets] of the locals it names. *)
 let reads_element lets e =
@@ -215,7 +193,7 @@ let rec path_of stats =
     | _ -> refuse __LOC__
   in
   match s with
-  | Stat.Repeat { count; body } when is_walk body -> { levels = [ level ]; opened = []; walk_count = count; trip = body }
+  | Stat.Repeat { count; body; _ } when is_walk body -> { levels = [ level ]; opened = []; walk_count = count; trip = body }
   | Stat.Let { id; value } -> enter value (fun v -> [ Stat.Let { id; value = v } ])
   | Stat.Assign { place; value } -> enter value (fun v -> [ Stat.Assign { place; value = v } ])
   | Stat.Eval value -> enter value (fun v -> [ Stat.Eval v ])
@@ -271,7 +249,11 @@ let fn_ok ~retire (fn : Cgt.Runtime.fn) =
 
 let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
   let w = ways () in
-  let body = List.rev (List.tl (List.rev original)) in
+  (* The copies give each local its own storage statement by statement, so
+     they work on the body with each push, new list and pass counter
+     written out (Cgt.Traverse.expanded); the loop that runs as written
+     keeps [original]. *)
+  let body = Cgt.Traverse.expanded ~fresh (List.rev (List.tl (List.rev original))) in
   let p = path_of body in
   let n = List.length p.opened in
   (* The locals the body binds, each with its type, and which of them are
@@ -689,7 +671,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     @ [ Stat.Let { id = next; value = i64 0 }; Stat.Let { id = oldest; value = i64 0 }; Stat.Let { id = turn; value = i64 0 } ]
     @ List.concat (List.init w start)
     @ [
-        eval_expand driver [ Stat.Repeat { count = i64 max_int; body = List.concat (List.init w turn_of) } ];
+        eval_expand driver [ Stat.Repeat { count = i64 max_int; pass = None; body = List.concat (List.init w turn_of) } ];
         Stat.assign x (add (local x0 x_ty) (mul (g total) (i64 step)));
         Stat.Leave gate;
       ]
@@ -698,7 +680,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     prerr_endline (Printf.sprintf "interleaved %s, retired %s" symbol (if order_free then "in any order" else "in order"));
   [
     eval_expand gate
-      [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; body = original } ];
+      [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; pass = None; body = original } ];
   ]
 
 let reporting () = Sys.getenv_opt "ZANE_INTERLEAVE_REPORT" = Some "1"
@@ -720,7 +702,7 @@ let attempt (f : Func.t) ~fresh count body =
 let func (f : Func.t) =
   if Sys.getenv_opt "ZANE_INTERLEAVE" = Some "0" then f
   else
-    let next = ref (largest_id f.Func.body) in
+    let next = ref (Cgt.Traverse.largest_id f.Func.body) in
     let fresh () =
       incr next;
       !next
@@ -728,10 +710,15 @@ let func (f : Func.t) =
     let rec stats ss = List.concat_map stat ss
     and stat (s : Stat.t) =
       match s with
-      | Stat.Repeat { count; body } -> (
-          match attempt f ~fresh count body with
-          | Some ss -> ss
-          | None -> [ Stat.Repeat { count; body = stats body } ])
+      | Stat.Repeat { count; pass; body } -> (
+          (* The plan steps the counter in each copy, so a pass counter is
+             written out first. *)
+          let tried =
+            match Stat.explicit s with
+            | [ set; Stat.Repeat { body = stepped; _ } ] -> Option.map (fun ss -> set :: ss) (attempt f ~fresh count stepped)
+            | _ -> attempt f ~fresh count body
+          in
+          match tried with Some ss -> ss | None -> [ Stat.Repeat { count; pass; body = stats body } ])
       | _ -> [ Cgt.Traverse.map_stat_parts expr stats s ]
     and expr e = Cgt.Traverse.map_expr_parts expr stats e in
     { f with Func.body = stats f.Func.body }

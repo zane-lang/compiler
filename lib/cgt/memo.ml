@@ -342,27 +342,7 @@ let credit weigh (f : Func.t) = (scale lsl credit_shift) / max 1 (weigh f.Func.s
 (* Every id a function uses: one numbering covers locals, scopes, labels
    and tasks (lower.ml's [fresh]). *)
 let largest_id (f : Func.t) =
-  let m = ref 0 in
-  let see i = if i > !m then m := i in
-  List.iter (fun (i, _) -> see i) f.Func.params;
-  Traverse.walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Local i | Expr.Address i -> see i
-      | Expr.Expand { label; result; _ } -> see label; Option.iter see result
-      | Expr.Escape { exit; _ } -> Option.iter see exit
-      | _ -> ())
-    (fun st ->
-      match st with
-      | Stat.Let { id; _ } -> see id
-      | Stat.Hold { id; scope; _ } | Stat.Reserve { id; scope; _ } -> see id; see scope
-      | Stat.Scope { id; _ } -> see id
-      | Stat.Assign { place; _ } -> see place.Expr.local
-      | Stat.Leave l | Stat.Join l -> see l
-      | Stat.Spawn { task; scope; dest; _ } -> see task; see scope; Option.iter see dest
-      | _ -> ())
-    f.Func.body;
-  !m
+  List.fold_left (fun m (i, _) -> max m i) (Traverse.largest_id f.Func.body) f.Func.params
 
 (* [body] with every id it defines given a new number from [next], and every
    use of one of them changed to match; ids defined outside it are kept. *)
@@ -374,42 +354,10 @@ let renumber next body =
     Hashtbl.replace map i j
   in
   Traverse.walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Expand { label; result; _ } -> define label; Option.iter define result
-      | _ -> ())
-    (fun st ->
-      match st with
-      | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Scope { id; _ } -> define id
-      | Stat.Spawn { task; dest; _ } -> define task; Option.iter define dest
-      | _ -> ())
+    (fun e -> List.iter define (Traverse.expr_binds e))
+    (fun st -> List.iter define (Traverse.stat_binds st))
     body;
-  let r i = Option.value ~default:i (Hashtbl.find_opt map i) in
-  let rec expr (e : Expr.t) =
-    let e = Traverse.map_expr_parts expr stats e in
-    let node =
-      match e.Expr.node with
-      | Expr.Local i -> Expr.Local (r i)
-      | Expr.Address i -> Expr.Address (r i)
-      | Expr.Expand x -> Expr.Expand { x with label = r x.label; result = Option.map r x.result }
-      | Expr.Escape x -> Expr.Escape { x with exit = Option.map r x.exit }
-      | n -> n
-    in
-    { e with Expr.node }
-  and stats ss = List.map stat ss
-  and stat st =
-    match Traverse.map_stat_parts expr stats st with
-    | Stat.Let x -> Stat.Let { x with id = r x.id }
-    | Stat.Hold x -> Stat.Hold { x with id = r x.id; scope = r x.scope }
-    | Stat.Reserve x -> Stat.Reserve { x with id = r x.id; scope = r x.scope }
-    | Stat.Scope x -> Stat.Scope { x with id = r x.id }
-    | Stat.Assign x -> Stat.Assign { x with place = { x.place with Expr.local = r x.place.Expr.local } }
-    | Stat.Leave l -> Stat.Leave (r l)
-    | Stat.Join t -> Stat.Join (r t)
-    | Stat.Spawn x -> Stat.Spawn { x with task = r x.task; scope = r x.scope; dest = Option.map r x.dest }
-    | st -> st
-  in
-  stats body
+  Traverse.rename (fun i -> Option.value ~default:i (Hashtbl.find_opt map i)) body
 
 (* The memoized functions that [body] calls, by symbol, for which [outside]
    holds: those whose cycle the caller is not in. *)
@@ -457,9 +405,13 @@ let version remembered outside next body =
   let rec stats body = Traverse.map_stats (fun _ -> None) loop body
   and loop (st : Stat.t) =
     match st with
-    | Stat.Repeat { count; body } -> (
+    | Stat.Repeat { count; body; pass } -> (
         match called_in remembered outside body with
         | [] -> None
+        | _ when Option.is_some pass ->
+            (* The two versions share the pass number, which the first
+               leaves where the second goes on. *)
+            Some (stats (Stat.explicit st))
         | hs ->
             let n = !next and d = !next + 1 and leave = !next + 2 in
             next := !next + 3;
@@ -483,7 +435,7 @@ let version remembered outside next body =
                       [
                         Stat.Eval
                           {
-                            Expr.node = Expr.Expand { label = leave; body = [ Stat.Repeat { count = local n ty; body = checked } ]; result = None };
+                            Expr.node = Expr.Expand { label = leave; body = [ Stat.Repeat { count = local n ty; pass = None; body = checked } ]; result = None };
                             ty = Ty.Void;
                           };
                       ];
@@ -491,6 +443,7 @@ let version remembered outside next body =
                 Stat.Repeat
                   {
                     count = { Expr.node = Expr.Binary { op = Expr.Add; left = local n ty; right = { Expr.node = Expr.Flip (local d ty); ty } }; ty };
+                    pass = None;
                     body = off;
                   };
               ])

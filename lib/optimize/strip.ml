@@ -34,39 +34,15 @@ let size ss =
   Cgt.Traverse.walk_stats (fun _ -> incr n) (fun _ -> incr n) ss;
   !n
 
-(* The ids [ss] defines: its lets, and its expansions' labels and results. *)
+(* The ids [ss] defines (Cgt.Traverse.stat_binds, expr_binds). *)
 let defined ss =
   let t = Hashtbl.create 16 in
-  Cgt.Traverse.walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Expand { label; result; _ } ->
-          Hashtbl.replace t label ();
-          Option.iter (fun r -> Hashtbl.replace t r ()) result
-      | _ -> ())
-    (function Stat.Let { id; _ } -> Hashtbl.replace t id () | _ -> ())
-    ss;
+  let see = List.iter (fun i -> Hashtbl.replace t i ()) in
+  Cgt.Traverse.walk_stats (fun e -> see (Cgt.Traverse.expr_binds e)) (fun s -> see (Cgt.Traverse.stat_binds s)) ss;
   t
 
 (* [ss] with every id in [own] renamed by [rename]. *)
-let copy own rename ss =
-  let r i = if Hashtbl.mem own i then rename i else i in
-  let rec stats ss = List.concat_map stat ss
-  and stat (s : Stat.t) : Stat.t list =
-    match s with
-    | Stat.Let { id; value } -> [ Stat.Let { id = r id; value = expr value } ]
-    | Stat.Assign { place; value } -> [ Stat.Assign { place = { place with local = r place.local }; value = expr value } ]
-    | Stat.Leave l -> [ Stat.Leave (r l) ]
-    | s -> [ Cgt.Traverse.map_stat_parts expr stats s ]
-  and expr (e : Expr.t) : Expr.t =
-    match e.Expr.node with
-    | Expr.Local i -> { e with node = Expr.Local (r i) }
-    | Expr.Address i -> { e with node = Expr.Address (r i) }
-    | Expr.Expand { label; body; result } ->
-        { e with node = Expr.Expand { label = r label; body = stats body; result = Option.map r result } }
-    | _ -> Cgt.Traverse.map_expr_parts expr stats e
-  in
-  stats ss
+let copy own rename ss = Cgt.Traverse.rename (fun i -> if Hashtbl.mem own i then rename i else i) ss
 
 (* The locals whose address [f] takes anywhere. *)
 let addressed (f : Func.t) =
@@ -161,9 +137,15 @@ let func (f : Func.t) : Func.t =
   let i64 n = { Expr.node = Expr.Int (Int64.of_int n); ty = Ty.I64 } in
   let local i = { Expr.node = Expr.Local i; ty = Ty.I64 } in
   let bin op l r = { Expr.node = Expr.Binary { op; left = l; right = r }; ty = Ty.I64 } in
-  let fs (s : Stat.t) =
+  let rec fs (s : Stat.t) =
     match s with
-    | Stat.Repeat { count; body } -> (
+    (* Each copy steps the counter itself, so a pass counter is written
+       out first. *)
+    | Stat.Repeat { pass = Some _; _ } -> (
+        match Stat.explicit s with
+        | [ set; stepped ] -> Option.map (fun ss -> set :: ss) (fs stepped)
+        | _ -> None)
+    | Stat.Repeat { count; body; pass = None } -> (
         match fits taken body with
         | None -> None
         | Some (x, n) ->
@@ -194,8 +176,8 @@ let func (f : Func.t) : Func.t =
                 Stat.Let { id = start; value = local x };
                 Stat.Let { id = blocks; value = bin Expr.Div (local c) (i64 n) };
                 Stat.Let { id = b; value = i64 0 };
-                Stat.Repeat { count = local blocks; body = block };
-                Stat.Repeat { count = bin Expr.Add (local c) (bin Expr.Mul (local blocks) (i64 (-n))); body };
+                Stat.Repeat { count = local blocks; pass = None; body = block };
+                Stat.Repeat { count = bin Expr.Add (local c) (bin Expr.Mul (local blocks) (i64 (-n))); pass = None; body };
               ])
     | _ -> None
   in
