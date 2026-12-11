@@ -268,3 +268,10 @@ Unit sketch(pen &Pen) {
 	row[row[Int(0)]!scribble()] = pen;
 	return Unit();
 }
+
+/// A block run at most once is walked like the statements around it: the
+/// second `this!hold(pen)` sees the reference the first stored in `this`.
+Unit onceTwice(this Desk, pen &Pen) mut {
+	@controlflow$branch(true, { this!hold(pen); this!hold(pen); });
+	return Unit();
+}

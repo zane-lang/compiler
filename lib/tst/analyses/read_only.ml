@@ -458,7 +458,7 @@ let hooks env w =
     set w.resolved e Taint.empty
   in
   let block_arg _ (call : T.Expr.t) (p : Call.pass) run =
-    if Option.value ~default:true (List.nth_opt (Repeats.often w.multi call) p.Call.index) then
+    if Option.value ~default:true (List.nth_opt (Repeats.often w.multi call) p.Call.index) then begin
       (* A block argument run more than once sees the taints the previous run
          stored, so the block is walked silently until those taints stop
          growing, and then once more to report. *)
@@ -484,6 +484,7 @@ let hooks env w =
             ()
           done);
       if !(w.report) then ignore (once ())
+    end
     else run ()
   in
   (* A lambda captures nothing (concurrency.md §5.2): its body sees only its
