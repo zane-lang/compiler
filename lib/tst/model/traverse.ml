@@ -27,7 +27,8 @@
    searches of a body walk by [parts] too: its size when a call expands
    (`Cgt.Verbs`), and its lambdas and worker pools (`Cgt.Program`).
 
-   [handler] gives the handler of a call, a match or a case read.
+   [handler] gives the handler of a call, a match or a case read, and
+   [projected] the value a field, an element or a case read reads from.
    [Bindings] holds the rules for which locals each construct binds.
    `just check-central-modules` fails when an analysis in
    `lib/tst/analyses/` other than flow.ml names every expression
@@ -100,6 +101,20 @@ let handler (e : T.Expr.t) =
   | T.Expr.Map_lit _ | T.Expr.Var _ | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Case _ | T.Expr.Field _
   | T.Expr.Map_read _ | T.Expr.Init _ | T.Expr.Spawn _ | T.Expr.Comptime _ | T.Expr.Subscript _
   | T.Expr.Coerce _ | T.Expr.Coerce_elements _ | T.Expr.Lambda _ | T.Expr.Foreign_global _ | T.Expr.Invalid ->
+      None
+
+(* The value a place projection reads from: the target of a field, an
+   element or a case payload read. The analyses that follow a place to the
+   binding it is reached through ask this, so a new node that reads from a
+   place is classified here once. *)
+let projected (e : T.Expr.t) =
+  match e.T.Expr.node with
+  | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ } -> Some target
+  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Text_lit _ | T.Expr.Bool_lit _ | T.Expr.Array_lit _
+  | T.Expr.Map_lit _ | T.Expr.Var _ | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Case _
+  | T.Expr.Construct _ | T.Expr.Construct_fields _ | T.Expr.Map_read _ | T.Expr.Init _ | T.Expr.Spawn _
+  | T.Expr.Match _ | T.Expr.Call _ | T.Expr.Call_value _ | T.Expr.Op _ | T.Expr.Flip _ | T.Expr.Coerce _
+  | T.Expr.Lambda _ | T.Expr.Invalid | T.Expr.Foreign_global _ | T.Expr.Comptime _ | T.Expr.Coerce_elements _ ->
       None
 
 let stat_exprs (s : T.Stat.t) =

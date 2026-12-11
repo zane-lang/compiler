@@ -90,6 +90,8 @@ let bindings start =
       | T.Stat.Assign { target = { T.Expr.ty = Ty.Reference _; node = T.Expr.Var (T.Name_ref.Local l); _ }; value }
         ->
           found := (l.T.Local.id, value) :: !found
+      (* Default: only a binding or an assignment of an `&` local points it somewhere; every other
+         statement, a new one included, points none. *)
       | _ -> ())
     start;
   List.rev !found
@@ -122,13 +124,19 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         | Some (Some os) ->
             Some (List.map (fun (o : place) -> { o with Spawns.path = o.Spawns.path @ p.Spawns.path }) os)
         | _ -> None)
+    (* Default: only [Reference] marks a reference; every other type, a new one included, is held as
+       an owner, so its place is its own. *)
     | _ -> Some [ p ]
   (* The places named by a value of reference type, or by a place that a
      value is taken from. *)
   and origin (e : T.Expr.t) =
     match (e.T.Expr.ty, e.T.Expr.node) with
     | Ty.Reference _, T.Expr.Var (T.Name_ref.Local l) -> resolve { Spawns.local = l; path = [] }
+    (* Default: a reference reached any other way, a new node included, names places this check does
+       not follow, so its place is unknown, as for any path through a reference. *)
     | Ty.Reference _, _ -> None
+    (* Default: only [Reference] marks a reference; every other type, a new one included, is held as
+       an owner, whose place is where it is taken from unless the path steps through a reference. *)
     | _ -> if through_reference e then None else Option.bind (Spawns.place_of e) resolve
   in
   let binds = bindings start in
@@ -160,7 +168,11 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         let at =
           match (e.T.Expr.ty, e.T.Expr.node) with
           | Ty.Reference _, T.Expr.Var _ -> resolve p
+          (* Default: a reference reached any other way, a new node included, names places this
+             check does not follow. *)
           | Ty.Reference _, _ -> None
+          (* Default: only [Reference] marks a reference; every other type, a new one included, is
+             held as an owner, whose place is the path's own unless it steps through a reference. *)
           | _ -> if through_reference e then None else resolve p
         in
         Some { expr = e; at; ty = e.T.Expr.ty; runs = None; behind = false }
@@ -190,7 +202,10 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     ~stat:(fun (s : T.Stat.t) ->
       match s.T.Stat.node with
       | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; _ }; _ } -> ()
+      (* Default: a binding of any type but a reference, a new one included, owns its local. *)
       | T.Stat.Let { local; _ } -> Hashtbl.replace owned local.T.Local.id ()
+      (* Default: only a binding introduces a local; every other statement, a new one included,
+         introduces none. *)
       | _ -> ())
     start;
   (* A place the body owns cannot sit inside an argument the caller passed,
@@ -283,6 +298,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         let ty_of (i, ty, a) =
           match (ty, a) with
           | Ty.Param q, T.Arg.Value { T.Expr.ty = Ty.Reference _ as r; _ } when List.mem q.Ty.id kept -> (i, r, a)
+          (* Default: only a block parameter filled with a reference keeps the argument's reference
+             type; every other pairing keeps the parameter's type. *)
           | _ -> (i, ty, a)
         in
         Some
@@ -299,7 +316,11 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
            block argument. *)
         let passes = Call.of_value v args in
         let at f = List.filter_map (fun (p : Call.pass) -> if f p.Call.ty then Some p.Call.index else None) passes in
+        (* Default: only [Reference] marks a reference parameter; every other type, a new one
+           included, is not one. *)
         let refs = at (function Ty.Reference _ -> true | _ -> false) in
+        (* Default: only a block concept marks a block parameter; every other type, a new one
+           included, is not one. *)
         let blocks = at (function Ty.Concept (Ty.Block _) -> true | _ -> false) in
         let others =
           (if Option.is_some v.Ty.this_ && v.Ty.is_mut then [ 0 ] else []) @ blocks
@@ -316,6 +337,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         let passes = Call.of_ref impl (List.map (fun a -> T.Arg.Value a) (if swapped then [ right; left ] else [ left; right ])) in
         let written = if swapped then List.rev passes else passes in
         Some (false, false, List.mapi (fun i (p : Call.pass) -> (i, p.Call.param.S.ty, p.Call.arg)) written, Needs.empty)
+    (* Default: only these call forms have arguments a summary describes; any other node, a new one
+       included, passes none this check pairs. *)
     | _ -> None
   in
   (* Tests whether an argument of type [arg] passed to a parameter of type
@@ -326,17 +349,22 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     match param with
     | Ty.Reference _ | Ty.Concept _ | Ty.Verb _ -> false
     | Ty.Roaming _ -> not (Type_decls.is_reference env (Ty.strip_mode arg))
-    | _ -> true
+    | Ty.Named _ | Ty.Intrinsic _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> true
   in
   (* Running a block parameter passed as an argument. *)
   let runs_of (a : T.Arg.t) =
     match a with
     | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } as v) -> (
         match (l.T.Local.ty, role_of l) with
+        (* Default: a block parameter runs its argument whatever its type. *)
         | _, Block_param i -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some i; behind = false }
         (* A lambda's block parameter: no summary names it. *)
         | Ty.Concept (Ty.Block _), _ -> Some { expr = v; at = Some []; ty = l.T.Local.ty; runs = Some (-1); behind = false }
+        (* Default: only a block parameter or a lambda's block parameter runs a block; any other
+           local, a new type included, runs none. *)
         | _ -> None)
+    (* Default: only a local can be a block that runs; any other argument, a new node included, is
+       not one. *)
     | _ -> None
   in
   (* The places a `!` call on [subject] writes: the subject's place, and
@@ -345,6 +373,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     match claim subject with
     | None -> []
     | Some c ->
+        (* Default: only [Reference] marks a reference; every other type is the owner itself,
+           without its mode. *)
         let held = match c.ty with Ty.Reference r -> r | t -> Ty.strip_mode t in
         c
         :: List.map
@@ -368,8 +398,12 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
               let acc = match runs_of a with Some r -> r :: acc | None -> acc in
               match (ty, a) with
               | Ty.Roaming _, T.Arg.Value v -> moved acc v
+              (* Default: only a roaming parameter moves its argument; any other pairing, a new type
+                 included, moves nothing. *)
               | _ -> acc)
             acc items
+      (* Default: only a resolved call has items to move; any other node, a new one included, moves
+         through its parts, which the walk visits. *)
       | _ -> acc
     in
     List.fold_left writes_part acc (Traverse.parts e)
@@ -385,6 +419,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         (* The expressions that locate the destination run too:
            `xs[ys!grow()] = v`. *)
         let acc = List.fold_left writes_part acc (Traverse.parts target) in
+        (* Default: only [Reference] marks a reference; every other type, a new one included, is
+           held as an owner, so assigning it moves the value. *)
         let acc = match target.T.Expr.ty with Ty.Reference _ -> acc | _ -> moved acc value in
         match (target.T.Expr.ty, target.T.Expr.node) with
         (* Repointing a reference writes no place it names. *)
@@ -397,10 +433,14 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
                 let at = if through_reference target then None else resolve p in
                 { expr = target; at; ty = holder.T.Expr.ty; runs = None; behind = false } :: acc
             | None -> acc)
+        (* Default: an assignment to any other target, a new node included, claims the target as a
+           place written. *)
         | _ -> ( match claim target with Some c -> c :: acc | None -> acc))
     | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; _ }; value } | T.Stat.Return value ->
         writes_expr acc value
     | T.Stat.Let { value; _ } -> moved (writes_expr acc value) value
+    (* Default: every other statement, a new one included, writes through each of its expressions in
+       written order. *)
     | _ -> List.fold_left writes_expr acc (Traverse.stat_exprs s)
   (* An owner read from a place into owning storage moves out of it. *)
   and moved acc (v : T.Expr.t) =
@@ -408,6 +448,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
     | Ty.Reference _ -> acc
     | t when Type_decls.is_reference env (Ty.strip_mode t) -> (
         match claim v with Some c -> c :: acc | None -> acc)
+    (* Default: only an owner of a reference type is claimed when it moves; every other type, a new
+       one included, moves nothing this check tracks. *)
     | _ -> acc
   in
   let report_write (w : claim) (b : claim) why overlaps =
@@ -461,6 +503,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
                 (fun (w : claim) -> not (w.at <> None && equal_places w.at b.at))
                 (moved [] v)
               @ ws
+          (* Default: only a value binder moves its scrutinee; any other binder keeps the writes as
+             they were. *)
           | _ -> ws
         in
         List.iter
@@ -573,6 +617,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   Traverse.iter
     ~expr:(fun e ->
       check_call e;
+      (* Default: only a match has arms whose borrows this check compares; every other node, a new
+         one included, borrows as any call does. *)
       match e.T.Expr.node with T.Expr.Match m -> check_match m | _ -> ())
     start;
   !needs
@@ -587,6 +633,8 @@ let roles (params : T.Parameter.t list) =
         | _ when q.T.Parameter.subject -> Subject
         | Ty.Reference _ -> Ref i
         | Ty.Concept (Ty.Block _) -> Block_param i
+        (* Default: only [Reference] and a block concept mark these roles; every other type, a new
+           one included, is an ordinary parameter. *)
         | _ -> Other ))
     params
 

@@ -106,6 +106,7 @@ let prim_ty ?(args = []) p =
    of comparing a type's namespace and name. *)
 let prim = function
   | Intrinsic { namespace; name; args } -> Option.map (fun p -> (p, args)) (Intrinsic.prim_of namespace name)
+  (* Default: only [Intrinsic] names a primitive, so every other type has none. *)
   | _ -> None
 
 (* Whether [t] is the primitive [p], with any arguments. *)
@@ -122,6 +123,8 @@ let string_primitive = prim_ty Intrinsic.String
 (* Whether every check accepts a value of [t] silently: the type of an
    expression that failed to type, or of a veiled value where a generic body
    is declared. *)
+(* Default: only [Error] and [Veiled], bare or under a mode marker, are accepted silently; every
+   other type, a new one included, gets every check. *)
 let unknown t = match t with Error | Veiled _ | Reference (Error | Veiled _) | Roaming (Error | Veiled _) -> true | _ -> false
 
 (* ---------------------------------------------------------------------- *)
@@ -293,6 +296,8 @@ let zip (a : t) (b : t) =
         && x.is_mut = y.is_mut
     | Param x, Param y | Veiled x, Veiled y -> x.id = y.id
     | Error, Error -> true
+    (* Default: the first component lists every constructor, and two types with different heads, or
+       a head against a new type, are not the same. *)
     | (Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error), _ -> false
   in
   if same_head then Some (List.combine (children a) (children b), List.combine (numbers a) (numbers b)) else None
@@ -432,6 +437,8 @@ let rec wildcard (bare : param list) t =
      a block's type argument introduces none, so inference reads the same
      type either way. *)
   | Concept (Block _) -> t
+  (* Default: a type other than a block concept is walked part by part by [map], which reaches a new
+     constructor's parts through [Ty.children]. *)
   | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error ->
       map (wildcard bare) t
 
@@ -503,6 +510,8 @@ module Growth = struct
           | None -> 0
         in
         if grown > limit then None else Some (Decls.add id (now, grown) path)
+    (* Default: only a named type grows the path; any other type, a new one included, leaves it as
+       it was. *)
     | _ -> Some path
 end
 
@@ -514,8 +523,12 @@ end
    and a `T` value carry the same type, and the lifetime analysis, not typing,
    settles which mode a position may take (docs/design/semantics.md D1). So the
    comparisons below look through a mode marker, `&` or `^`, at the top of either side. *)
+(* Default: only [Reference] and [Roaming] are mode markers; every other type is its own unmarked
+   type. *)
 let strip_mode = function Reference t | Roaming t -> t | t -> t
+(* Default: only [Reference] marks a reference; every other type is held as an owner. *)
 let is_ref = function Reference _ -> true | _ -> false
+(* Default: only [Roaming] marks a roaming value; every other type is not one. *)
 let is_roaming = function Roaming _ -> true | _ -> false
 
 (* Two comparisons, one walk. [same] is structural identity: [Error]
@@ -569,6 +582,8 @@ let held_as ~dst ~src =
   | Concept (Array_lit (Reference _, _)), Concept (Array_lit (s, n) | Mixed_lit (s, n))
     when not (is_ref s) ->
       Concept (Array_lit (Reference s, n))
+  (* Default: only an `&T` array literal changes how the source is held; any other pair, a new type
+     included, keeps the source type, which [agrees] then compares exactly. *)
   | _, s -> s
 
 (* Whether a value of [src] may be stored where [dst] is declared, at a
@@ -578,6 +593,7 @@ let assignable ~dst ~src = agrees (strip_mode dst) (held_as ~dst ~src)
 
 (* A function type without its `mut`, which overload identity ignores
    (functions.md §4.1). *)
+(* Default: only a function type carries `mut`; every other type is unchanged. *)
 let without_mut = function Verb v -> Verb { v with is_mut = false } | t -> t
 
 (* ---------------------------------------------------------------------- *)
@@ -587,6 +603,7 @@ let without_mut = function Verb v -> Verb { v with is_mut = false } | t -> t
 (* A literal's concept type: an integer, float or string literal. *)
 let is_bare_literal = function
   | Concept (Integer_lit | Decimal_lit | Text_lit) -> true
+  (* Default: only the three literal concepts are bare literals; every other type is not one. *)
   | _ -> false
 
 (* Whether a value of type [t] fixes no type for a parameter to take: an
@@ -608,6 +625,7 @@ let rec fixes_no_type = function
 let rec unify ~open_ (s : subst) pattern actual : subst option =
   let is_open p = List.exists (fun q -> q.id = p.id) open_ in
   match (pattern, actual) with
+  (* Default: an unknown pattern matches whatever the argument is, a new type included. *)
   | (Error | Veiled _), _ -> Some s
   (* An open parameter binds even to [Error], so a type that failed to
      resolve -- or a generic body checked with its parameters unknown -- still
@@ -619,6 +637,7 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
       | Some (Number _) -> None
       | None -> (
           if fixes_no_type actual then None else Some ((p.id, Type actual) :: s)))
+  (* Default: an unknown argument matches whatever the pattern is, a new type included. *)
   | _, (Error | Veiled _) -> Some s
   (* `^T` over a type parameter takes an owner when it is filled with a
      reference type and borrows a value otherwise (memory.md §2.9), so a
@@ -638,7 +657,10 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
   | Concept (Block _), Concept Block_arg -> Some s
   (* A parameter this match does not solve for is fixed elsewhere, so no
      argument matches it here. *)
+  (* Default: a parameter this match does not solve for matches no argument, whatever its type. *)
   | Param _, _ -> None
+  (* Default: the pattern's head is listed; when [zip] cannot pair it with the argument, a new type
+     included, the arm falls back to [agrees], which compares exactly. *)
   | (Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _), _ -> (
       match zip pattern actual with
       | Some (types, numbers) ->
