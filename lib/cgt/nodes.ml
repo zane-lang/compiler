@@ -689,6 +689,17 @@ module Expr = struct
        back. *)
     | Join of int
 
+  (* The runtime function a node calls itself, its parts aside: a call into
+     the runtime, a push, which makes room by [List_push], and a new list,
+     which [List_new] makes. A pass that asks what a node may do through
+     the runtime ([Runtime.facts]) asks it of this function. *)
+  let runtime_call (e : t) =
+    match e.node with
+    | Runtime { fn; _ } -> Some fn
+    | Push _ -> Some Runtime.List_push
+    | Make_list _ -> Some Runtime.List_new
+    | _ -> None
+
   (* A node's constructor, for a message about the node. *)
   let kind = function
     | Int _ -> "Int"

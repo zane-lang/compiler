@@ -62,11 +62,11 @@ let alone ~outside (f : Func.t) =
   not
     (Traverse.exists_in f.Func.body
        ~expr:(fun e ->
-         match e.Expr.node with
-         | Expr.Global symbol -> program_value symbol || Hashtbl.mem outside symbol
-         | Expr.Function _ | Expr.Call_value _ | Expr.Foreign_call _ -> true
-         | Expr.Runtime { fn; _ } -> not (computes fn)
-         | _ -> false)
+         match (Expr.runtime_call e, e.Expr.node) with
+         | Some fn, _ -> not (computes fn)
+         | None, Expr.Global symbol -> program_value symbol || Hashtbl.mem outside symbol
+         | None, (Expr.Function _ | Expr.Call_value _ | Expr.Foreign_call _) -> true
+         | None, _ -> false)
        ~stat:(function Stat.Spawn _ | Stat.Join _ -> true | _ -> false))
 
 (* Each function [f] calls, with whether the call is inside a loop. A loop
@@ -156,7 +156,7 @@ let weight funcs remembered =
         match Hashtbl.find_opt funcs s with
         | None -> 1
         | Some (f : Func.t) ->
-            let w = min 100_000 (stats 1 f.Func.body) in
+            let w = min 100_000 (stats 1 (Traverse.as_written f.Func.body)) in
             Hashtbl.replace known s w;
             w)
   and stats times ss = List.fold_left (fun n st -> n + stat times st) 0 ss
@@ -193,7 +193,7 @@ let operations funcs =
         match Hashtbl.find_opt funcs s with
         | None -> 1
         | Some (f : Func.t) ->
-            let w = stats 1 f.Func.body in
+            let w = stats 1 (Traverse.as_written f.Func.body) in
             Hashtbl.replace known s w;
             w)
   and stats times ss = cap (List.fold_left (fun n st -> n + stat times st) 0 ss)
@@ -258,7 +258,7 @@ let least funcs remembered =
         match Hashtbl.find_opt funcs s with
         | None -> 1
         | Some (f : Func.t) ->
-            let fall, exit = stats f.Func.body in
+            let fall, exit = stats (Traverse.as_written f.Func.body) in
             let w = max 1 (min 100_000 (min fall (cheapest exit))) in
             Hashtbl.replace known s w;
             w)

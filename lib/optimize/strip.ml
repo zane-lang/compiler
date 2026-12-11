@@ -29,10 +29,7 @@ open Cgt.Nodes
 
 let budget = 400
 
-let size ss =
-  let n = ref 0 in
-  Cgt.Traverse.walk_stats (fun _ -> incr n) (fun _ -> incr n) ss;
-  !n
+let size = Cgt.Traverse.size
 
 (* The ids [ss] defines (Cgt.Traverse.stat_binds, expr_binds). *)
 let defined ss =

@@ -51,8 +51,7 @@ let light id body =
          match e.Expr.node with
          | Expr.Box _ | Expr.Text _ -> true
          | Expr.Runtime { fn; _ } -> not (quiet fn)
-         | Expr.Make_list _ -> not (quiet Cgt.Runtime.List_new)
-         | Expr.Push _ -> not (quiet Cgt.Runtime.List_push)
+         | Expr.Make_list _ | Expr.Push _ -> Option.fold ~none:false ~some:(fun fn -> not (quiet fn)) (Expr.runtime_call e)
          | Expr.Call { args; _ } | Expr.Call_value { args; _ } ->
              (not (scalar e.Expr.ty)) || (Cgt.Ref32.frames () && List.exists addressed args)
          | Expr.Copy _ | Expr.Take _ | Expr.Escape _ -> not (scalar e.Expr.ty)
@@ -310,8 +309,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
         ~expr:(fun e ->
           match e.Expr.node with
           | Expr.Call _ | Expr.Foreign_call _ -> true
-          | Expr.Runtime { fn; _ } when (Cgt.Runtime.facts fn).Cgt.Runtime.inert -> false
-          | Expr.Runtime _ | Expr.Make_list _ | Expr.Push _ -> true
+          | Expr.Runtime _ | Expr.Make_list _ | Expr.Push _ ->
+              not (Option.fold ~none:false ~some:(fun fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.inert) (Expr.runtime_call e))
           | _ -> false)
         ~stat:(fun _ -> false)
     in
@@ -365,12 +364,28 @@ let facts body =
       | Stat.Let { id; value } ->
           Hashtbl.replace lets id value;
           Hashtbl.replace defined id ()
-      | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Repeat { pass = Some id; _ } -> Hashtbl.replace defined id ()
+      | Stat.Hold { id; _ } | Stat.Reserve { id; _ } -> Hashtbl.replace defined id ()
       | Stat.Assign { place; value } -> Hashtbl.add assigns place.Expr.local (place, value)
+      (* An inner loop's pass counter, as written out (Stat.explicit): a
+         [let] of 1 and a step its loop's body makes. *)
+      | Stat.Repeat { pass = Some id; _ } as s -> (
+          Hashtbl.replace defined id ();
+          match Stat.explicit s with
+          | [ Stat.Let { value; _ }; Stat.Repeat { body = stepped; _ } ] -> (
+              Hashtbl.replace lets id value;
+              match List.rev stepped with
+              | Stat.Assign { place; value } :: _ -> Hashtbl.add assigns id (place, value)
+              | _ -> ())
+          | _ -> ())
       | _ -> ())
     body;
   Cgt.Traverse.walk_stats
-    (fun e -> match e.Expr.node with Expr.Make_list { list; _ } -> Hashtbl.replace defined list () | _ -> ())
+    (fun e ->
+      match e.Expr.node with
+      | Expr.Make_list { list; _ } ->
+          Hashtbl.replace lets list { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }; ty = e.Expr.ty };
+          Hashtbl.replace defined list ()
+      | _ -> ())
     ignore body;
   let results = Hashtbl.create 16 in
   Cgt.Traverse.walk_stats
@@ -630,8 +645,7 @@ let may_grow ~(list_facts : Cgt.List_pure.t) s =
       | Expr.Call { fn; _ } -> not (Cgt.List_pure.pure list_facts fn)
       | Expr.Call_value _ -> true
       | Expr.Foreign_call _ -> not list_facts.Cgt.List_pure.c_stays
-      | Expr.Runtime { fn; _ } -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows
-      | _ -> false)
+      | _ -> ( match Expr.runtime_call e with Some fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows | None -> false))
     ~stat:(function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false)
 
 (* What [s], a push onto [id], runs besides making room in the list: where

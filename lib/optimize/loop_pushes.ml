@@ -69,8 +69,7 @@ let grows_expr ~c_stays (e : Expr.t) =
   match e.Expr.node with
   | Expr.Call_value _ -> true
   | Expr.Foreign_call _ -> not c_stays
-  | Expr.Runtime { fn; _ } -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows
-  | _ -> false
+  | _ -> ( match Expr.runtime_call e with Some fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows | None -> false)
 
 let grows_stat = function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false
 

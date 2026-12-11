@@ -50,13 +50,13 @@ let func (f : Func.t) =
     let calls body =
       exists_in body
         ~expr:(fun e ->
-          match e.Expr.node with
-          | Expr.Runtime { fn; _ } -> not (List.mem fn reads)
+          match (Expr.runtime_call e, e.Expr.node) with
+          | Some fn, _ -> not (List.mem fn reads)
           (* An argument that holds an address can be an owner moved into
              the callee. *)
-          | Expr.Call { args; _ } -> List.exists (fun (a : Expr.t) -> Ty.holds_address a.Expr.ty) args
-          | Expr.Call_value _ | Expr.Foreign_call _ -> true
-          | _ -> false)
+          | None, Expr.Call { args; _ } -> List.exists (fun (a : Expr.t) -> Ty.holds_address a.Expr.ty) args
+          | None, (Expr.Call_value _ | Expr.Foreign_call _) -> true
+          | None, _ -> false)
         ~stat:(function Stat.Spawn _ | Stat.Reserve _ -> true | _ -> false)
     in
     let holds id body =

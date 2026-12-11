@@ -746,22 +746,7 @@ let returned_moves (f : Func.t) =
    an initializer can write any memory, and a local through any pointer to
    it. *)
 let sink_holds (f : Func.t) =
-  let top = ref 0 in
-  let see i = if i > !top then top := i in
-  List.iter (fun (i, _) -> see i) f.Func.params;
-  walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Local i | Expr.Address i -> see i
-      | Expr.Expand { label; result; _ } ->
-          see label;
-          Option.iter see result
-      | _ -> ())
-    (function
-      | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Scope { id; _ } -> see id
-      | Stat.Assign { place; _ } -> see place.Expr.local
-      | _ -> ())
-    f.Func.body;
+  let top = ref (List.fold_left (fun m (i, _) -> max m i) (largest_id f.Func.body) f.Func.params) in
   let fresh () =
     incr top;
     !top
@@ -948,6 +933,12 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
       | Stat.Scope ({ body; _ } as sc) -> Stat.Scope { sc with body = last h body }
       | Stat.Eval ({ Expr.node = Expr.Expand ({ body; _ } as x); _ } as e) ->
           Stat.Eval { e with Expr.node = Expr.Expand { x with body = last h body } }
+      (* A push's value runs before its list makes room, so it is the last
+         read when the list does not name [h]. *)
+      | Stat.Eval ({ Expr.node = Expr.Push p; _ } as e) when not (mentions h [ Stat.Eval p.list ]) -> (
+          match take h p.value with
+          | Some value -> Stat.Eval { e with Expr.node = Expr.Push { p with value } }
+          | None -> s)
       | Stat.Eval value -> ( match take h value with Some value -> Stat.Eval value | None -> s)
       | Stat.Return value -> ( match take h value with Some value -> Stat.Return value | None -> s)
       | _ -> s

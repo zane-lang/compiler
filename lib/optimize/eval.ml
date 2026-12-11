@@ -123,7 +123,8 @@ let rec weigh funcs e =
         | Some callee -> ( match weigh funcs callee with true, _ -> false | false, w -> large w)
       in
       let r =
-        Cgt.Traverse.exists_in e.func.Func.body
+        (* Each push, new list and pass counter weighs what it runs. *)
+        Cgt.Traverse.exists_in (Cgt.Traverse.as_written e.func.Func.body)
           ~expr:(fun x ->
             large (1 + size_steps x.Expr.ty)
             ||

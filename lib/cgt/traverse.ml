@@ -275,3 +275,22 @@ and expanded_expr ~fresh (e : Expr.t) =
   | Expr.Push { list; value; stride; layout } ->
       Stat.push_expansion ~fresh ~list:(expanded_expr ~fresh list) ~value:(expanded_expr ~fresh value) ~stride ~layout
   | _ -> map_expr_parts (expanded_expr ~fresh) (expanded ~fresh) e
+
+(* [stats] as [expanded] writes them out, with ids below 0, for a pass that
+   only measures or queries code: a size or a cost counts what a push, a new
+   list or a pass counter runs, so a budget admits the same code as when
+   lowering wrote each out itself. *)
+let as_written stats =
+  let next = ref 0 in
+  expanded
+    ~fresh:(fun () ->
+      decr next;
+      !next)
+    stats
+
+(* How many nodes [stats] run, each push, new list and pass counter counted
+   as written out ([as_written]). *)
+let size stats =
+  let n = ref 0 in
+  walk_stats (fun _ -> incr n) (fun _ -> incr n) (as_written stats);
+  !n

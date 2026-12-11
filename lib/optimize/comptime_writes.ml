@@ -35,11 +35,11 @@ let own ~foreign stats =
   let note w = if Option.is_none !found then found := Some w in
   Cgt.Traverse.walk_stats
     (fun (e : Expr.t) ->
-      match e.Expr.node with
-      | Expr.Runtime { fn; _ } -> Option.iter (fun w -> note (Writes w)) (Cgt.Runtime.facts fn).Cgt.Runtime.writes
-      | Expr.Foreign_call { thunk; _ } ->
+      match (Expr.runtime_call e, e.Expr.node) with
+      | Some fn, _ -> Option.iter (fun w -> note (Writes w)) (Cgt.Runtime.facts fn).Cgt.Runtime.writes
+      | None, Expr.Foreign_call { thunk; _ } ->
           Option.iter (fun c -> note (Calls_mut c)) (writes_capability ~foreign thunk)
-      | _ -> ())
+      | None, _ -> ())
     (fun _ -> ())
     stats;
   !found

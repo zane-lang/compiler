@@ -91,9 +91,8 @@ let template (f : Func.t) bail : Stat.t list option =
   let body = match f.Func.body with [ Stat.Scope { body; _ } ] -> body | body -> body in
   let kept = prune body in
   (* Effects only inside a returned value, and nothing a scope would own. *)
-  let size = ref 0 and returns = ref false in
+  let returns = ref false in
   let rec check_expr ~returned (e : Expr.t) =
-    incr size;
     (match e.Expr.node with
     | Expr.Escape { value; _ } when returned && constant value -> ()
     | Expr.Call _ | Expr.Call_value _ | Expr.Escape _ | Expr.Box _ | Expr.Copy _ | Expr.Take _ | Expr.Snapshot _ ->
@@ -108,7 +107,6 @@ let template (f : Func.t) bail : Stat.t list option =
     List.iter (check_stats ~returned) bodies
   and check_stats ~returned ss = List.iter (check_stat ~returned) ss
   and check_stat ~returned (s : Stat.t) =
-    incr size;
     match s with
     | Stat.Return e ->
         returns := true;
@@ -126,7 +124,8 @@ let template (f : Func.t) bail : Stat.t list option =
   in
   try
     check_stats ~returned:false kept;
-    if !returns && !size <= budget && useful kept then Some kept else None
+    (* A push or a new list counts as what it runs (Cgt.Traverse.size). *)
+    if !returns && Cgt.Traverse.size kept <= budget && useful kept then Some kept else None
   with Unfit -> None
 
 (* The largest id [f] uses for a local, a label or a scope. *)
