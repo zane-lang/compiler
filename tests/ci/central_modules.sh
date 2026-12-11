@@ -134,4 +134,25 @@ ctors=$(sed -n '/^module rec Expr : sig/,/^end/p' "$root/lib/tst/model/nodes.ml"
 add lib/tst/analyses/extra.ml "let names = [ $(sed 's/ /; /g' <<<"$ctors") ]"
 check "lib/tst/analyses/extra.ml names every constructor of Expr.node"
 
+# A pass that writes a record a view of Tst.Env hands out, outside the pass
+# that fills it.
+fresh
+add lib/tst/check/extra.ml 'let f p = p.decls <- []'
+check "lib/tst/check/extra.ml:1: a record a view of Tst.Env hands out is written outside the pass that fills it"
+
+fresh
+add lib/tst/analyses/extra.ml 'let f e = e.definition <- None'
+check "lib/tst/analyses/extra.ml:1: a record a view of Tst.Env hands out is written outside the pass that fills it"
+
+# The pass that fills the records may not gain writes beyond its count.
+fresh
+echo 'let extra p = p.export_lines <- []' >>"$scratch/repo/lib/tst/passes/collect.ml"
+check "lib/tst/passes/collect.ml has 4 matches"
+
+# Reading such a record, or naming a write in a comment, still passes.
+fresh
+add lib/tst/check/extra.ml '(* Pass 1 sets p.decls <- []. *)
+let f p = p.decls'
+check pass
+
 echo "central-modules: all checks passed"
