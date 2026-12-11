@@ -31,6 +31,10 @@ Python suites and the memory probes. CI's Windows jobs run one part per runner.
   - `nesting/` holds `just check-nesting`'s count to small fixtures.
   - `code_map/` holds `just code-map`'s graph of two fixture libraries, a
     stub file and a runtime part to a golden file.
+  - `read_sets/` holds the table of each checker pass's capabilities in
+    [`docs/design/semantics.md`](../docs/design/semantics.md) §3 to the
+    passes' `reads` types, and compiles probes that each must fail: a read
+    outside a pass's list, and the other ways around the list.
   - `ffi/` holds packages with C code ([`docs/design/ffi.md`](../docs/design/ffi.md)).
   - `parity/` writes each fixture's declarations once in a function body and
     once at package scope, and fails when the checker reports different

@@ -1,0 +1,109 @@
+(* Checks the read set of each checker pass (docs/design/semantics.md §3).
+
+   The table in §3 lists, for each pass, the module whose [reads] type closes
+   the pass's capabilities and the tags that type holds. This program turns
+   each row into a type-equality witness and compiles the witnesses against
+   the interfaces of the `tst` library, so a row that names a tag its type
+   lacks, or lacks a tag its type names, fails to compile. Then it compiles
+   each probe in the probes directory, which must fail: a probe's first line
+   is a comment `(* expect: <text> *)`, and the compiler's message must
+   contain <text>.
+
+   Usage: check OCAMLC ENV_CMO SEMANTICS_MD PROBES_DIR. The interfaces are
+   found beside ENV_CMO, which dune names with %{cmo:...}. *)
+
+let failures = ref 0
+
+let fail fmt =
+  Printf.ksprintf
+    (fun s ->
+      incr failures;
+      prerr_endline s)
+    fmt
+
+let read_file path = In_channel.with_open_bin path In_channel.input_all
+
+(* Every match of [re] in [s], as the text of group [g]. *)
+let all_matches re g s =
+  let rec go pos acc =
+    match Str.search_forward re s pos with
+    | exception Not_found -> List.rev acc
+    | _ -> go (Str.match_end ()) (Str.matched_group g s :: acc)
+  in
+  go 0 []
+
+(* The rows of the read-set table: each row's modules, from the cells
+   written `Module.reads`, and its tags, from the cells written `Tag`. A row
+   of the table is a line that starts with `|` and names at least one
+   [reads] type. *)
+let rows doc =
+  let reads = Str.regexp "`\\([A-Z][A-Za-z_]*\\)\\.reads`" in
+  let tag = Str.regexp "`\\([A-Z][A-Za-z_]*\\)`" in
+  String.split_on_char '\n' doc
+  |> List.filter_map (fun line ->
+         let line = String.trim line in
+         if String.length line = 0 || line.[0] <> '|' then None
+         else
+           match all_matches reads 1 line with
+           | [] -> None
+           | modules ->
+               let cells = String.split_on_char '|' line in
+               let last = List.nth cells (List.length cells - 2) in
+               Some (modules, List.sort_uniq compare (all_matches tag 1 last)))
+
+let compile ~ocamlc ~include_dir ~source =
+  let out = Filename.remove_extension source ^ ".log" in
+  let command =
+    Filename.quote_command ocamlc ~stdout:out ~stderr:out
+      [ "-c"; "-I"; include_dir; "-o"; Filename.remove_extension source ^ ".cmo"; source ]
+  in
+  let code = Sys.command command in
+  (code, read_file out)
+
+let contains s sub =
+  match Str.search_forward (Str.regexp_string sub) s 0 with _ -> true | exception Not_found -> false
+
+let () =
+  match Sys.argv with
+  | [| _; ocamlc; env_cmo; semantics; probes |] ->
+      let include_dir = Filename.dirname env_cmo in
+      (* The table's rows, as witnesses that must compile. *)
+      let rows = rows (read_file semantics) in
+      if List.length rows < 5 then fail "%s: found %d rows of the read-set table, expected one per pass" semantics (List.length rows);
+      let witnesses =
+        "type (_, _) eq = Refl : ('a, 'a) eq\n"
+        ^ String.concat ""
+            (List.concat_map
+               (fun (modules, tags) ->
+                 List.map
+                   (fun m ->
+                     Printf.sprintf "let _ : (Tst__%s.reads, [ %s ]) eq = Refl\n" m
+                       (String.concat " | " (List.map (fun t -> "`" ^ t) tags)))
+                   modules)
+               rows)
+      in
+      Out_channel.with_open_bin "table.ml" (fun oc -> output_string oc witnesses);
+      (match compile ~ocamlc ~include_dir ~source:"table.ml" with
+      | 0, _ -> ()
+      | _, log -> fail "the read-set table in %s does not match the [reads] types:\n%s\n%s" semantics witnesses log);
+      (* Each probe must fail, with the message it expects. *)
+      let probes = Sys.readdir probes |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".ml") |> List.sort compare in
+      if probes = [] then fail "no probes found";
+      List.iter
+        (fun name ->
+          let text = read_file (Filename.concat (Sys.argv.(4)) name) in
+          let first = List.hd (String.split_on_char '\n' text) in
+          let expect = Str.regexp "(\\* expect: \\(.*\\) \\*)" in
+          if not (Str.string_match expect first 0) then fail "%s: the first line names no expected message" name
+          else
+            let expected = Str.matched_group 1 first in
+            Out_channel.with_open_bin name (fun oc -> output_string oc text);
+            match compile ~ocamlc ~include_dir ~source:name with
+            | 0, _ -> fail "%s compiled, and it must not: %s" name expected
+            | _, log when contains log expected -> ()
+            | _, log -> fail "%s failed without the expected message %S:\n%s" name expected log)
+        probes;
+      if !failures > 0 then exit 1
+  | _ ->
+      prerr_endline "usage: check OCAMLC ENV_CMO SEMANTICS_MD PROBES_DIR";
+      exit 2
