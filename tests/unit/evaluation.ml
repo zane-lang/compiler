@@ -121,17 +121,18 @@ let folded_math () =
      m Cgt.Math.Fma C.Ty.F64 [ f a; f a; f (-1.) ] = f (Float.pow 2. (-26.) +. Float.pow 2. (-54.)));
   check "an F32 sqrt is rounded to a single"
     (m Cgt.Math.Sqrt C.Ty.F32 [ f 2. ] = f (Int32.float_of_bits (Int32.bits_of_float (Float.sqrt 2.))));
-  check "the approximate functions and an F32 fma are inputs, the rest computed"
+  let approximate = Cgt.Math.[ Cbrt; Sin; Cos; Tan; Asin; Acos; Atan; Atan2; Exp; Log; Pow; Hypot ] in
+  check "the approximate functions are the C library's calls, and they and an F32 fma are inputs, the rest computed"
     (List.for_all
        (fun fn ->
-         let expected t =
-           if Cgt.Math.exact fn && not (fn = Cgt.Math.Fma && t = C.Ty.F32) then Intrinsics.Computed
-           else Intrinsics.Input
-         in
-         List.for_all (fun t -> Intrinsics.math fn t = expected t) C.Ty.[ I32; I64; F32; F64 ])
-       Cgt.Math.all
-    && List.filter (fun fn -> not (Cgt.Math.exact fn)) Cgt.Math.all
-       = Cgt.Math.[ Cbrt; Sin; Cos; Tan; Asin; Acos; Atan; Atan2; Exp; Log; Pow; Hypot ])
+         let library = List.mem fn approximate in
+         let expected t = if library || (fn = Cgt.Math.Fma && t = C.Ty.F32) then Intrinsics.Input else Intrinsics.Computed in
+         List.for_all
+           (fun t ->
+             Intrinsics.math fn t = expected t
+             && (match (Cgt.Machine.math fn t).Cgt.Machine.op with Cgt.Machine.Library _ -> true | _ -> false) = library)
+           C.Ty.[ I32; I64; F32; F64 ])
+       Cgt.Math.all)
 
 (* What `parseI64` and `parseF64` read (types.md §2.10), as the evaluator
    folds them; runtime/block.c reads the same text the same way. *)
@@ -296,7 +297,7 @@ let formatted_scalars () =
   check "I64 formats as decimal"
     (format Cgt.Runtime.Text_i64 (Value.VInt Int64.min_int) = "-9223372036854775808");
   check "F32 uses a shortest round-tripping decimal"
-    (format Cgt.Runtime.Text_f32 (Value.VFloat (C.Scalar.single 0.1)) = "0.1");
+    (format Cgt.Runtime.Text_f32 (Value.VFloat (Cgt.Machine.single 0.1)) = "0.1");
   check "F64 uses a shortest round-tripping decimal"
     (format Cgt.Runtime.Text_f64 (Value.VFloat (1. /. 3.)) = "0.3333333333333333");
   List.iter

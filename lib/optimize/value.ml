@@ -95,10 +95,8 @@ let rec zero (t : Ty.t) =
   | Ty.Sum (t :: _) -> VCase (0, zero t)
   | Ty.Packed t -> zero t
 
-(* An integer as a type holds it: an [I32] wraps at 32 bits, sign
-   extended. *)
-let int (t : Ty.t) i =
-  match t with Ty.I8 -> Int64.logand i 0xffL | Ty.I32 -> Int64.of_int32 (Int64.to_int32 i) | _ -> i
+(* An integer as a type holds it (Cgt.Machine.wrap). *)
+let int = Cgt.Machine.wrap
 
 (* ---------------------------------------------------------------------- *)
 (* Paths                                                                  *)

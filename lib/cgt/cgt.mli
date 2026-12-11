@@ -9,6 +9,10 @@ module Runtime = Runtime
 (** The math functions of `@math$`, and which of them are exact. *)
 module Math = Math
 
+(** The machine a scalar node runs on: the one operation each scalar node
+    names, its meaning, and how a fold treats it. *)
+module Machine = Machine
+
 (** The parts of each node, a walk over every node, and a rewrite, for
     every pass over the tree, and whether statements can end other than
     after their last statement ([leaves]). *)

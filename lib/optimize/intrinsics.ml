@@ -16,13 +16,9 @@ type t = Cgt.Runtime.fold = Computed | Output | Input
 
 let classify (fn : Cgt.Runtime.fn) : t = (Cgt.Runtime.facts fn).Cgt.Runtime.fold
 
-(* How a fold treats a math function of `@math$` on operands of type [t].
-   An exact one is [Computed]. An approximate one is [Input]: its result is
-   the C math library's where the program runs (math.md §2.6), which the
-   compiler's own may not match. So is an [F32] `fma`, which a double would
-   compute rounded twice. *)
-let math (fn : Cgt.Math.fn) (t : Cgt.Nodes.Ty.t) =
-  match (fn, t) with
-  | Cgt.Math.Fma, Cgt.Nodes.Ty.F32 -> Input
-  | _ when Cgt.Math.exact fn -> Computed
-  | _ -> Input
+(* How a fold treats a math function of `@math$` on operands of type [t]:
+   as the operation it names (Cgt.Machine.folds). An exact one is
+   [Computed]; an approximate one, whose result is the C math library's
+   where the program runs (math.md §2.6), is [Input], and so is an [F32]
+   `fma`, which a double would compute rounded twice. *)
+let math (fn : Cgt.Math.fn) (t : Cgt.Nodes.Ty.t) = Cgt.Machine.folds (Cgt.Machine.math fn t)

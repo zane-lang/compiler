@@ -70,7 +70,7 @@ let rec mentions_read x = function
   | Load { index; _ } -> mentions_read x index
 
 (* The math functions on integers that give a value for every operand: a
-   shift's count is taken modulo the width (Emit.math), and none of these
+   shift's count is taken modulo the width (Emit.machine), and none of these
    divides. *)
 let exact = function
   | Cgt.Math.Bit_and | Bit_or | Bit_xor | Bit_not | Shift_left | Shift_right | Shift_right_logical

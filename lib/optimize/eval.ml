@@ -13,6 +13,7 @@
 
 open Cgt.Nodes
 open Value
+module Machine = Cgt.Machine
 
 (* A run's effects that the running program must still perform, in order (O4). *)
 type output = Print of string | Set_threads of int64 | Set_threads_auto
@@ -557,17 +558,11 @@ let offset (p : ptr) within path =
   { p with path = p.path @ List.rev steps }
 
 (* ---------------------------------------------------------------------- *)
-(* Arithmetic, as emit.ml's [binary] and [divide]                         *)
+(* Arithmetic, through the machine model (Cgt.Machine)                     *)
 (* ---------------------------------------------------------------------- *)
 
-(* A NaN's sign and payload are the host's, and no program can tell one NaN
-   from another, so every NaN folds to one canonical NaN: the same source folds
-   the same way on any machine (O6). *)
-let canonical f = if Float.is_nan f then Int64.float_of_bits 0x7FF8_0000_0000_0000L else f
-
-(* A float as its type holds it: an [F32]'s result is rounded to a single,
-   which is the only rounding the machine's own single operation makes. *)
-let float (t : Ty.t) f = canonical (match t with Ty.F32 -> Scalar.single f | _ -> f)
+(* A float as its type holds it (Cgt.Machine.round). *)
+let float = Machine.round
 
 (* Canonical scientific notation, as runtime/block.c's [zane_decimal_text]. *)
 let decimal_text text =
@@ -596,7 +591,7 @@ let float_text (t : Ty.t) f =
   else
     let same a b =
       match t with
-      | Ty.F32 -> Int32.bits_of_float (Scalar.single a) = Int32.bits_of_float (Scalar.single b)
+      | Ty.F32 -> Int32.bits_of_float (Machine.single a) = Int32.bits_of_float (Machine.single b)
       | _ -> Int64.bits_of_float a = Int64.bits_of_float b
     in
     let limit = if t = Ty.F32 then 9 else 17 in
@@ -644,143 +639,43 @@ let parse_f64 text =
     if Float.is_finite f then Some f else None
   else None
 
+(* A value as the machine's scalar, and back. *)
+let scalar = function
+  | VInt i -> Machine.Int i
+  | VFloat f -> Machine.Float f
+  | VBool b -> Machine.Bool b
+  | _ -> raise Machine.No_meaning
+
+let of_scalar = function Machine.Int i -> VInt i | Machine.Float f -> VFloat f | Machine.Bool b -> VBool b
+
+(* What a scalar node computes: the operation [Cgt.Machine] names for it,
+   on its operands, as emit.ml emits that operation. [why] is the stop's
+   reason when the node has no operation or its operands are not the ones
+   the operation takes. *)
+let machine why (instr : Machine.instr option) args =
+  match instr with
+  | None -> stop why
+  | Some i -> ( try of_scalar (Machine.apply i (List.map scalar args)) with Machine.No_meaning -> stop why)
+
 let binary (op : Expr.binop) (t : Ty.t) l r =
-  match (t, op, l, r) with
-  | (Ty.I64 | Ty.I32), Expr.Add, VInt a, VInt b -> VInt (int t (Int64.add a b))
-  | (Ty.I64 | Ty.I32), Expr.Mul, VInt a, VInt b -> VInt (int t (Int64.mul a b))
-  (* A division by zero gives zero, and the one quotient an integer cannot
-     hold wraps, as [+] and [*] do. *)
-  | (Ty.I64 | Ty.I32), Expr.Div, VInt _, VInt 0L -> VInt 0L
-  | (Ty.I64 | Ty.I32), Expr.Div, VInt a, VInt -1L -> VInt (int t (Int64.neg a))
-  | (Ty.I64 | Ty.I32), Expr.Div, VInt a, VInt b -> VInt (int t (Int64.div a b))
-  | (Ty.I64 | Ty.I32 | Ty.I8), Expr.Eq, VInt a, VInt b -> VBool (Int64.equal a b)
-  | (Ty.I64 | Ty.I32 | Ty.I8), Expr.Less, VInt a, VInt b -> VBool (Int64.compare a b < 0)
-  | (Ty.F64 | Ty.F32), Expr.Add, VFloat a, VFloat b -> VFloat (float t (a +. b))
-  | (Ty.F64 | Ty.F32), Expr.Mul, VFloat a, VFloat b -> VFloat (float t (a *. b))
-  | (Ty.F64 | Ty.F32), Expr.Div, VFloat a, VFloat b -> VFloat (float t (a /. b))
-  (* Ordered comparisons: a NaN is neither equal to nor less than anything. *)
-  | (Ty.F64 | Ty.F32), Expr.Eq, VFloat a, VFloat b -> VBool (a = b)
-  | (Ty.F64 | Ty.F32), Expr.Less, VFloat a, VFloat b -> VBool (a < b)
-  | Ty.I1, Expr.Add, VBool a, VBool b -> VBool (a || b)
-  | Ty.I1, Expr.Mul, VBool a, VBool b -> VBool (a && b)
-  | Ty.I1, Expr.Eq, VBool a, VBool b -> VBool (a = b)
-  | _ -> stop "an operator on operands it has no meaning for"
+  machine "an operator on operands it has no meaning for" (Machine.binary op t) [ l; r ]
 
-let flip (t : Ty.t) v =
-  match (t, v) with
-  | (Ty.I64 | Ty.I32), VInt a -> VInt (int t (Int64.neg a))
-  | (Ty.F64 | Ty.F32), VFloat a -> VFloat (canonical (Float.neg a))
-  | Ty.I1, VBool a -> VBool (not a)
-  | _ -> stop "`~` on a value it does not flip"
+let flip (t : Ty.t) v = machine "`~` on a value it does not flip" (Machine.flip t) [ v ]
 
-(* A math function of `@math$` (math.md §2), as emit.ml's [math]. An
-   integer's bits are its low [width] ones, read unsigned where a shift or
-   a count needs them so. *)
+(* A math function of `@math$` (math.md §2). An approximate one is the
+   build machine's C library's, which only a `comptime` run computes
+   ([Machine.folds]). *)
 let math (fn : Cgt.Math.fn) (t : Ty.t) args =
-  let width = Scalar.bits t in
-  let unsigned a = if width = 32 then Int64.logand a 0xFFFF_FFFFL else a in
-  let count c = Int64.to_int (Int64.logand c (Int64.of_int (width - 1))) in
-  let rotate a n =
-    let u = unsigned a in
-    if n = 0 then a
-    else int t (Int64.logor (Int64.shift_left u n) (Int64.shift_right_logical u (width - n)))
-  in
-  let rec ones a n = if Int64.equal a 0L then n else ones (Int64.logand a (Int64.pred a)) (n + 1) in
-  let rec length a n = if Int64.equal a 0L then n else length (Int64.shift_right_logical a 1) (n + 1) in
-  (* IEEE 754's minimum and maximum: a NaN wins, and a negative zero is the
-     lesser zero. *)
-  let least a b =
-    if Float.is_nan a || Float.is_nan b then Float.nan
-    else if a = b then if Float.sign_bit a then a else b
-    else if a < b then a
-    else b
-  in
-  let greatest a b =
-    if Float.is_nan a || Float.is_nan b then Float.nan
-    else if a = b then if Float.sign_bit a then b else a
-    else if a > b then a
-    else b
-  in
-  (* To nearest, a tie to the even neighbour. Past 2^52 a double holds
-     only integers. *)
-  let round_even x =
-    if (not (Float.is_finite x)) || Float.abs x >= 0x1p52 then x
-    else
-      let r = Float.round x in
-      if Float.abs (x -. Float.trunc x) = 0.5 then 2. *. Float.round (x /. 2.) else r
-  in
-  match (fn, args) with
-  | Cgt.Math.Bit_and, [ VInt a; VInt b ] -> VInt (int t (Int64.logand a b))
-  | Cgt.Math.Bit_or, [ VInt a; VInt b ] -> VInt (int t (Int64.logor a b))
-  | Cgt.Math.Bit_xor, [ VInt a; VInt b ] -> VInt (int t (Int64.logxor a b))
-  | Cgt.Math.Bit_not, [ VInt a ] -> VInt (int t (Int64.lognot a))
-  | Cgt.Math.Shift_left, [ VInt a; VInt c ] -> VInt (int t (Int64.shift_left a (count c)))
-  | Cgt.Math.Shift_right, [ VInt a; VInt c ] -> VInt (int t (Int64.shift_right a (count c)))
-  | Cgt.Math.Shift_right_logical, [ VInt a; VInt c ] ->
-      VInt (int t (Int64.shift_right_logical (unsigned a) (count c)))
-  | Cgt.Math.Rotate_left, [ VInt a; VInt c ] -> VInt (rotate a (count c))
-  | Cgt.Math.Rotate_right, [ VInt a; VInt c ] -> VInt (rotate a ((width - count c) mod width))
-  | Cgt.Math.Pop_count, [ VInt a ] -> VInt (Int64.of_int (ones (unsigned a) 0))
-  | Cgt.Math.Leading_zeros, [ VInt a ] -> VInt (Int64.of_int (width - length (unsigned a) 0))
-  | Cgt.Math.Trailing_zeros, [ VInt a ] ->
-      let rec zeros a n =
-        if n = width || Int64.logand a 1L = 1L then n else zeros (Int64.shift_right_logical a 1) (n + 1)
-      in
-      VInt (Int64.of_int (zeros (unsigned a) 0))
-  | Cgt.Math.Abs, [ VInt a ] -> VInt (if Int64.compare a 0L < 0 then int t (Int64.neg a) else a)
-  | Cgt.Math.Min, [ VInt a; VInt b ] -> VInt (if Int64.compare a b <= 0 then a else b)
-  | Cgt.Math.Max, [ VInt a; VInt b ] -> VInt (if Int64.compare a b >= 0 then a else b)
-  | Cgt.Math.Sqrt, [ VFloat a ] -> VFloat (float t (Float.sqrt a))
-  | Cgt.Math.Abs, [ VFloat a ] -> VFloat (float t (Float.abs a))
-  | Cgt.Math.Floor, [ VFloat a ] -> VFloat (float t (Float.floor a))
-  | Cgt.Math.Ceil, [ VFloat a ] -> VFloat (float t (Float.ceil a))
-  | Cgt.Math.Trunc, [ VFloat a ] -> VFloat (float t (Float.trunc a))
-  | Cgt.Math.Round_even, [ VFloat a ] -> VFloat (float t (round_even a))
-  | Cgt.Math.Fma, [ VFloat a; VFloat b; VFloat c ] when t = Ty.F64 -> VFloat (float t (Float.fma a b c))
-  (* A NaN's sign is not the program's to see (math.md §2.5). *)
-  | Cgt.Math.Copy_sign, [ VFloat m; VFloat s ] ->
-      VFloat (float t (if Float.is_nan s then Float.abs m else Float.copy_sign m s))
-  | Cgt.Math.Min, [ VFloat a; VFloat b ] -> VFloat (float t (least a b))
-  | Cgt.Math.Max, [ VFloat a; VFloat b ] -> VFloat (float t (greatest a b))
-  | _ -> stop ("`@math$" ^ Cgt.Math.name fn ^ "`, which only the running program computes")
+  machine ("`@math$" ^ Cgt.Math.name fn ^ "` on operands it has no meaning for") (Some (Machine.math fn t)) args
 
-(* An approximate math function, which only a `comptime` run computes: by
-   the build machine's C math library, through OCaml's, in double
-   precision, and rounded once to a single for an [F32], as a `comptime`
-   call runs on the build machine (docs/design/comptime.md). *)
-let approximate (fn : Cgt.Math.fn) (t : Ty.t) args =
-  let f =
-    match (fn, args) with
-    | Cgt.Math.Cbrt, [ VFloat a ] -> Float.cbrt a
-    | Cgt.Math.Sin, [ VFloat a ] -> Float.sin a
-    | Cgt.Math.Cos, [ VFloat a ] -> Float.cos a
-    | Cgt.Math.Tan, [ VFloat a ] -> Float.tan a
-    | Cgt.Math.Asin, [ VFloat a ] -> Float.asin a
-    | Cgt.Math.Acos, [ VFloat a ] -> Float.acos a
-    | Cgt.Math.Atan, [ VFloat a ] -> Float.atan a
-    | Cgt.Math.Atan2, [ VFloat a; VFloat b ] -> Float.atan2 a b
-    | Cgt.Math.Exp, [ VFloat a ] -> Float.exp a
-    | Cgt.Math.Log, [ VFloat a ] -> Float.log a
-    | Cgt.Math.Pow, [ VFloat a; VFloat b ] -> Float.pow a b
-    | Cgt.Math.Hypot, [ VFloat a; VFloat b ] -> Float.hypot a b
-    | Cgt.Math.Fma, [ VFloat a; VFloat b; VFloat c ] -> Float.fma a b c
-    | _ -> stop ("`@math$" ^ Cgt.Math.name fn ^ "` on operands it has no meaning for")
-  in
-  VFloat (float t f)
-
-(* A scalar converted from [from] to [into], as emit.ml's [convert]. *)
+(* A scalar converted from [from] to [into]. An address keeps what it
+   names, whatever its encoding. *)
 let convert (from : Ty.t) (into : Ty.t) v =
-  match (from, into, v) with
-  | (Ty.I8 | Ty.I32 | Ty.I64), (Ty.I8 | Ty.I32 | Ty.I64), VInt a -> VInt (int into a)
-  | (Ty.I32 | Ty.I64), (Ty.F32 | Ty.F64), VInt a -> VFloat (Scalar.to_float into a)
-  | (Ty.F32 | Ty.F64), (Ty.F32 | Ty.F64), VFloat a -> VFloat (float into a)
-  | (Ty.F32 | Ty.F64), (Ty.I32 | Ty.I64), VFloat a ->
-      let least, most = Scalar.ends into in
-      if Float.is_nan a then VInt 0L
-      else if Scalar.truncates_into ~from into a then VInt (Int64.of_float (Float.trunc a))
-      else VInt (if a < 0. then least else most)
-  | (Ty.Ptr | Ty.Ref | Ty.Box32), (Ty.Ptr | Ty.Ref | Ty.Box32), ((VPtr _ | VNull) as v) -> v
-  | _ -> stop "a conversion of a value it does not convert"
+  let why = "a conversion of a value it does not convert" in
+  match (Machine.convert from into, v) with
+  | Some i, (VPtr _ | VNull) when Machine.keeps_address i -> v
+  | Some i, _ when Machine.keeps_address i -> stop why
+  | instr, _ -> machine why instr [ v ]
 
 (* ---------------------------------------------------------------------- *)
 (* Expressions and statements                                             *)
@@ -810,8 +705,9 @@ let written_ids = ref 0
 let rec expr run fr (e : Expr.t) : v =
   tick run;
   match e.Expr.node with
-  | Expr.Int i -> VInt (int e.Expr.ty i)
-  | Expr.Float f -> VFloat f
+  (* A literal holds what LLVM's constant of its type holds. *)
+  | Expr.Int i -> VInt (Machine.wrap e.Expr.ty i)
+  | Expr.Float f -> VFloat (Machine.round e.Expr.ty f)
   | Expr.Bool b -> VBool b
   | Expr.Text s -> VText s
   | Expr.Unit -> VUnit
@@ -854,9 +750,9 @@ let rec expr run fr (e : Expr.t) : v =
   | Expr.Math { fn; args } -> (
       let args = List.map (expr run fr) args in
       match Intrinsics.math fn e.Expr.ty with
-      | Intrinsics.Computed | Intrinsics.Output -> math fn e.Expr.ty args
-      | Intrinsics.Input when Option.is_some run.explicit -> approximate fn e.Expr.ty args
-      | Intrinsics.Input -> stop "an approximate math function, which only the running program has")
+      | Intrinsics.Input when Option.is_none run.explicit ->
+          stop "an approximate math function, which only the running program has"
+      | _ -> math fn e.Expr.ty args)
   | Expr.Flip value -> flip value.Expr.ty (expr run fr value)
   | Expr.Convert value -> convert value.Expr.ty e.Expr.ty (expr run fr value)
   | Expr.Expand { label; body; result } -> (

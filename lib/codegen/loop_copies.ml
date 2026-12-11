@@ -4,13 +4,11 @@
 open Cgt.Nodes
 open Loop_shapes
 
-(* Whether an approximate math function of `@math$` is a call to the C math
-   library rather than an instruction ([Emit.math]). *)
-let library_math = function
-  | Cgt.Math.Cbrt | Cgt.Math.Sin | Cgt.Math.Cos | Cgt.Math.Tan | Cgt.Math.Asin | Cgt.Math.Acos | Cgt.Math.Atan
-  | Cgt.Math.Atan2 | Cgt.Math.Exp | Cgt.Math.Log | Cgt.Math.Pow | Cgt.Math.Hypot ->
-      true
-  | _ -> false
+(* Whether a math function of `@math$` is a call to the C math library
+   rather than an instruction: the operation it names (Cgt.Machine.math),
+   which Emit's [machine] emits. *)
+let library_math fn =
+  match (Cgt.Machine.math fn Ty.F64).Cgt.Machine.op with Cgt.Machine.Library _ -> true | _ -> false
 
 (* The count from which a [versioned] loop runs its long copy, and how often
    each copy is weighted as going round: the long copy as a hot loop, the short
