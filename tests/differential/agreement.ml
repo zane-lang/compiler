@@ -32,8 +32,9 @@
      has a directory of its own rather than a place in tests/unit.
 
    The coverage gate: every Expr and Stat constructor, and every machine
-   operation (Cgt.Machine.all), must appear in some program whose run
-   agreed, apart from [not_reached], each with the reason. A constructor or
+   operation (Cgt.Machine.all), must appear in some program whose evaluated
+   and native outputs matched, apart from [not_reached], each with the
+   reason. A constructor or
    an operation added later fails the gate until the corpus reaches it. *)
 
 module C = Cgt.Nodes

@@ -2,8 +2,7 @@
    evaluator computes (lib/optimize/eval.ml, [Eval.runtime]) against its C
    body in runtime/, on one corpus of calls. runtime_driver.c makes each
    call in C, one per line of its input, and this test makes the same calls
-   with the evaluator and requires the two outputs to be byte for byte the
-   same. The corpus holds the edges where two implementations of the same
+   with the evaluator and requires byte-for-byte equal outputs. The corpus holds the edges where two implementations of the same
    function drift apart: wrapping integers and the ends of each type,
    both zeros, subnormals, the infinities and NaN, the shortest text of a
    float, numbers past Clinger's fast path and past the largest double,

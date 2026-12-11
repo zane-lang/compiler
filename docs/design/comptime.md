@@ -159,7 +159,10 @@ as §5.6 says. The one limit left is the compiler's own stack: calls nested
 deeper than it holds are a compile-time error.
 
 **K6. What a run may read.** Inside a marked call, a capability stands for
-its counterpart where the build runs:
+its counterpart where the build runs. The runtime functions a run reads
+this way are those whose row of `Cgt.Runtime.facts` has a `reads` field
+(`Reads_arguments`, `Reads_clock`, `Reads_files`); every other function
+whose class is input stops the run:
 
 | Read | At compile time |
 |---|---|
@@ -226,7 +229,10 @@ expression that can end one already reaches such a call.
 instances are their own functions, so it judges the instance the marked
 call reaches. The run still raises `Eval.Writes` at a write it makes, though
 `Comptime_writes` has already refused every such call: that check guards
-against a gap in the search, and adds no rule.
+against a gap in the search, and adds no rule. The run finds the write the
+way the search does, from the `writes` field of the runtime function's row,
+and describes it with `Comptime_writes.describe`, so both checks read one
+list of what writes.
 
 **K8. A remembered call is remembered only when it read nothing.** A run
 reuses calls stage 5's memo table holds (O6), and records a call in it

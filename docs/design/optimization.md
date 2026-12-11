@@ -36,6 +36,9 @@ constants' makers and lifted lambdas.
 | `fold.ml` | The walk over each function (O6) |
 | `optimize.ml` | The entry: constants, then every function |
 
+The meaning of each scalar operation is not in `lib/optimize/`: it is in
+`lib/cgt/machine.ml`, which the evaluator and codegen both read (O5).
+
 **O2. Only an optimized build runs it.** The driver runs stage 5 between
 lowering and codegen when `--optimize` is given, before LLVM's own `-O2`
 pipeline, and an unoptimized build skips it. `zane run` starts the program
@@ -115,7 +118,11 @@ its row of `Cgt.Runtime.facts`. The match is exhaustive, so a runtime
 function added later does not compile until it has a row. The row's `fold`
 defaults to `Computed` unless the row sets `Output` or `Input`, so the author
 of a new function checks that default against what the C body reads and
-writes:
+writes. The same row's `writes` names the capability-backed state the
+function writes, and its `reads` the capability-backed state it reads: the
+program's arguments, the clock or its files. A math function's class is
+the class of the machine operation it is (`Cgt.Machine.folds` of what
+`Cgt.Machine.math` picks for the operands' type):
 
 | Intrinsic | In the CGT | Class |
 |---|---|---|
@@ -157,7 +164,7 @@ so it must run where the program reaches it. A fold therefore stops where
 it reaches any of them, and everything computed before it still folds. `setThreadsAuto` reads the processor count,
 but gives nothing back, so no value of the program depends on it. An
 intrinsic added later that reads input, such as a console read, joins them
-in the input class.
+in the input class, and its row names what it reads in `reads`.
 `register`'s timer is another input: its first deadline reads the clock, and
 the code after each wait runs at a moment that no replay could reproduce, so
 a fold stops there. So does a worker pool's every operation: its work runs on
@@ -187,7 +194,8 @@ local calls. Every value computed only from known values is known. Whether a fun
 budget (O6) determines how far evaluation goes.
 
 **O4. An output is replayed where it was made.** A call that prints while it
-computes still folds. The evaluator records each output in order, and the
+computes still folds. The evaluator records each output in order, as the
+runtime function, whose row's `fold` is `Output`, and its arguments, and the
 replacement makes the same calls, with their arguments folded, before it
 gives the value: `loud(Int(21))`, which prints `computing` and returns `42`,
 becomes a print of `"computing\n"` and then `42`. The output happens at the
@@ -202,7 +210,15 @@ of what was computed.
 
 **O5. The evaluator models a program's meaning, not where its bytes are.**
 `eval.ml` gives each CGT node the meaning `lib/codegen/emit.ml` gives it, and
-each runtime function the meaning `runtime/` gives it. Memory is a set of
+each runtime function the meaning `runtime/` gives it. A scalar node
+(`Binary`, `Flip`, `Convert`, `Math`) is one machine operation, which
+`Cgt.Machine` picks from the node and its operands' type (`Machine.binary`,
+`Machine.flip`, `Machine.convert`, `Machine.math`): the evaluator computes the
+operation with `Machine.apply`, and codegen emits its instructions with
+`Emit.machine`, so the two read one choice of operation. The other nodes and
+the runtime functions have two implementations, the evaluator's and the
+emitted code or the C body, and the differential tests (§5) hold each pair
+together. Memory is a set of
 cells, each holding a structured value: a scalar, a string, a struct or array,
 a sum, a list (each element a cell of its own), or an address. An address is a
 cell and a path down to a part of it, a member or a case's payload, which is
@@ -226,8 +242,10 @@ negative value divided by `-1` wraps and an integer divided by zero gives zero
 (`operators.md` §2.6), `F64` and `F32` are
 IEEE with ordered comparisons, so a NaN is neither equal to nor less than
 anything, an `F32` result is rounded to single precision once, and `Bool`
-takes `or` and `and` as the machine does. A conversion folds by the rules
-codegen emits (`Cgt.Nodes.Scalar`): an integer converted to an `F32` is rounded
+takes `or` and `and` as the machine does. A literal holds what LLVM's
+constant of its type holds (`Machine.wrap`, `Machine.round`). A conversion
+folds by the rules codegen emits (`Cgt.Machine.convert`): an integer
+converted to an `F32` is rounded
 once, not through a double first, and a float truncated to an integer
 saturates, with a NaN giving zero. Every NaN folds to the same positive
 quiet NaN: what sign and payload a NaN gets is the machine's, and no program
@@ -482,6 +500,21 @@ CI keeps both numbers of each program for the last commit on `main`, and
 one large program's for every commit, and the merge queue fails a pull
 request that makes either build of a program more than 1% slower
 ([`tests/perf/README.md`](../../tests/perf/README.md)).
+
+`tests/differential/` holds the two differential tests. `runtime_corpus.ml`
+makes about 21,500 runtime calls with the evaluator and the same calls in C,
+linked with the runtime's parts, and requires equal output: integer and
+float edges, 2,000 random bit patterns of each float width for the shortest
+text, every malformed number text, texts with zero bytes, and lists of up
+to 1,000 elements. Every runtime function whose class is not input is in its
+corpus or is one that codegen calls only for a node. `agreement.ml` runs whole
+programs' `main` in the evaluator and requires their native builds,
+unoptimized and optimized without stage 5, to print the same text: generated
+programs that put every scalar operation through all pairs of about 24 edge
+values per type, and the codegen fixtures that run to the end in the
+evaluator. Its coverage gate requires every CGT constructor and every
+machine operation to appear in a program whose evaluated and native outputs
+matched, apart from a stated list.
 
 `tests/unit/` checks the evaluator's arithmetic against codegen's, its math
 functions, the intrinsic classes, a value written as code and read back, calls, outputs,

@@ -667,8 +667,8 @@ let of_scalar = function Machine.Int i -> VInt i | Machine.Float f -> VFloat f |
 
 (* What a scalar node computes: the operation [Cgt.Machine] names for it,
    on its operands, as emit.ml emits that operation. [why] is the stop's
-   reason when the node has no operation or its operands are not the ones
-   the operation takes. *)
+   reason when the node has no operation or its operands do not have the
+   types the operation takes. *)
 let machine why (instr : Machine.instr option) args =
   match instr with
   | None -> stop why
@@ -1109,10 +1109,10 @@ and call run fn args =
           result)
 
 (* A runtime function run as its C body computes, by its row of
-   [Cgt.Runtime.facts]: a call that writes capability-backed state is
-   refused inside a `comptime` call (Comptime_writes has already refused
-   it, so this guards against a gap in that search); one that reads such
-   state reads the build machine's counterpart inside a `comptime` call,
+   [Cgt.Runtime.facts]: the evaluator refuses a call that writes
+   capability-backed state inside a `comptime` call (the Comptime_writes
+   search has already rejected it, so this check guards against a gap in
+   that search); a call that reads such state reads the build machine's counterpart inside a `comptime` call,
    and stops any other run, as every other [Input] does. *)
 and runtime run (fn : Cgt.Runtime.fn) args =
   let facts = Cgt.Runtime.facts fn in

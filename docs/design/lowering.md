@@ -630,11 +630,14 @@ its own.
 row holds the function's C name and signature, which a unit test checks
 against `runtime/zane.h`, and the facts the later passes read: whether the
 function may grow a list, its fold class, the capability-backed state it
-writes and its LLVM attributes ("What LLVM is told"). Each pass reads the field it
-needs. The match requires a row for each variant, so a function added to the
-runtime does not compile until it has a row. The row starts from defaults that
+writes, the capability-backed state it reads and its LLVM attributes ("What
+LLVM is told"). Each pass reads the field it needs: the compile-time
+evaluator refuses a `comptime` run at a function that writes and runs the
+build machine's counterpart of one that reads (`comptime.md` K6, K7). The
+match requires a row for each variant, so a function added to the runtime
+does not compile until it has a row. The row starts from defaults that
 `Cgt.Runtime.fn` sets: no list growth, fold class `Computed`, memoizable, no
-writes and no attributes. A row overrides only the facts that differ, so the
+writes, no reads and no attributes. A row overrides only the facts that differ, so the
 author of a new function checks each default against the C body.
 
 C because it adds no toolchain beside the LLVM the compiler already uses, and
