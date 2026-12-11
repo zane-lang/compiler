@@ -28,6 +28,10 @@ Python suites and the memory probes. CI's Windows jobs run one part per runner.
   `just promote`.
   - `unit/` tests the shared helpers directly, so a broken one is named rather
     than found in a diff.
+  - `differential/` compares the compile-time evaluator with the two other
+    implementations of what it computes: each runtime function's C body in
+    `runtime/` (`runtime_corpus.ml`), and the code codegen emits for each
+    CGT node (`agreement.ml`), each on a corpus of edge values.
   - `nesting/` holds `just check-nesting`'s count to small fixtures.
   - `code_map/` holds `just code-map`'s graph of two fixture libraries, a
     stub file and a runtime part to a golden file.
