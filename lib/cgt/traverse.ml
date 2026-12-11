@@ -18,13 +18,16 @@ let expr_parts (e : Expr.t) : Expr.t list * Stat.t list list =
       (args, [])
   | Expr.Call_value { fn; args } -> (fn :: args, [])
   | Expr.Binary { left; right; _ } -> ([ left; right ], [])
-  | Expr.Expand { body; _ } -> ([], [ body ])
+  | Expr.Expand { body; _ } | Expr.Make_list { body; _ } -> ([], [ body ])
   | Expr.Record ms -> (List.map snd ms, [])
   | Expr.Member { value; _ } | Expr.Payload { value; _ } | Expr.Case { payload = value; _ }
   | Expr.Copy { value; _ } | Expr.Box { value; _ } | Expr.Escape { value; _ } ->
       ([ value ], [])
   | Expr.Offset { base; _ } -> ([ base ], [])
   | Expr.Take { address; _ } -> ([ address ], [])
+  (* The value runs before the list makes room for it. *)
+  | Expr.Push { list; value; _ } -> ([ value; list ], [])
+  | Expr.Held { value; _ } -> ([ value ], [])
 
 let stat_parts (s : Stat.t) : Expr.t list * Stat.t list list =
   match s with
@@ -32,7 +35,7 @@ let stat_parts (s : Stat.t) : Expr.t list * Stat.t list list =
   | Stat.Eval e | Stat.Return e -> ([ e ], [])
   | Stat.Scope { body; _ } -> ([], [ body ])
   | Stat.If { cond; body } | Stat.While { cond; body } -> ([ cond ], [ body ])
-  | Stat.Repeat { count; body } -> ([ count ], [ body ])
+  | Stat.Repeat { count; body; _ } -> ([ count ], [ body ])
   | Stat.Switch { value; cases } -> ([ value ], List.map snd cases)
   | Stat.Store { address; value } | Stat.Overwrite { address; value; _ }
   | Stat.Place { address; value; _ } ->
@@ -98,6 +101,7 @@ let map_expr_parts me ms (e : Expr.t) : Expr.t =
         let left = me left in
         Expr.Binary { op; left; right = me right }
     | Expr.Expand { label; body; result } -> Expr.Expand { label; body = ms body; result }
+    | Expr.Make_list { list; body } -> Expr.Make_list { list; body = ms body }
     | Expr.Record m -> Expr.Record (List.map (fun (i, x) -> (i, me x)) m)
     | Expr.Member { value; index } -> Expr.Member { value = me value; index }
     | Expr.Payload { value; index } -> Expr.Payload { value = me value; index }
@@ -107,6 +111,10 @@ let map_expr_parts me ms (e : Expr.t) : Expr.t =
     | Expr.Escape { value; layout; exit } -> Expr.Escape { value = me value; layout; exit }
     | Expr.Offset { base; within; path } -> Expr.Offset { base = me base; within; path }
     | Expr.Take { address; layout } -> Expr.Take { address = me address; layout }
+    | Expr.Push p ->
+        let value = me p.value in
+        Expr.Push { p with value; list = me p.list }
+    | Expr.Held h -> Expr.Held { h with value = me h.value }
   in
   { e with Expr.node }
 
@@ -124,9 +132,9 @@ let map_stat_parts me ms (s : Stat.t) : Stat.t =
   | Stat.While { cond; body } ->
       let cond = me cond in
       Stat.While { cond; body = ms body }
-  | Stat.Repeat { count; body } ->
+  | Stat.Repeat { count; pass; body } ->
       let count = me count in
-      Stat.Repeat { count; body = ms body }
+      Stat.Repeat { count; pass; body = ms body }
   | Stat.Switch { value; cases } ->
       let value = me value in
       Stat.Switch { value; cases = List.map (fun (i, b) -> (i, ms b)) cases }
@@ -151,3 +159,146 @@ and map_stats fe fs ss = List.concat_map (map_stat fe fs) ss
 
 and map_stat fe fs (s : Stat.t) : Stat.t list =
   match fs s with Some ss -> ss | None -> [ map_stat_parts (map_expr fe fs) (map_stats fe fs) s ]
+
+(* The ids a node names in fields of its own, not in its parts: a local, a
+   label, an arena or a spawned call's task, whether the node binds it or
+   reads it. Every constructor is matched, so a new node that names an id
+   does not compile here until its ids are listed. A pass that copies code
+   with fresh ids, or picks ids no function uses, goes through [expr_ids],
+   [stat_ids] and [rename] (tests/unit/traversals.ml checks them). *)
+let expr_ids (e : Expr.t) : int list =
+  match e.Expr.node with
+  | Expr.Local i | Expr.Address i -> [ i ]
+  | Expr.Expand { label; result; _ } -> label :: Option.to_list result
+  | Expr.Make_list { list; _ } -> [ list ]
+  | Expr.Held { id; scope; _ } -> [ id; scope ]
+  | Expr.Escape { exit; _ } -> Option.to_list exit
+  | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Call _
+  | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _
+  | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _
+  | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Push _ ->
+      []
+
+let stat_ids (s : Stat.t) : int list =
+  match s with
+  | Stat.Let { id; _ } -> [ id ]
+  | Stat.Hold { id; scope; _ } | Stat.Reserve { id; scope; _ } -> [ id; scope ]
+  | Stat.Scope { id; _ } -> [ id ]
+  | Stat.Assign { place; _ } -> [ place.Expr.local ]
+  | Stat.Repeat { pass; _ } -> Option.to_list pass
+  | Stat.Leave l | Stat.Join l -> [ l ]
+  | Stat.Spawn { task; scope; dest; _ } -> task :: scope :: Option.to_list dest
+  | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _ | Stat.Switch _ | Stat.Store _ | Stat.Overwrite _
+  | Stat.Place _ ->
+      []
+
+(* The ids among [expr_ids] and [stat_ids] that the node defines: a new
+   local, label, arena or task, which a copy of the node gives a fresh
+   number. *)
+let expr_binds (e : Expr.t) : int list =
+  match e.Expr.node with
+  | Expr.Expand { label; result; _ } -> label :: Option.to_list result
+  | Expr.Make_list { list; _ } -> [ list ]
+  | Expr.Held { id; _ } -> [ id ]
+  | Expr.Local _ | Expr.Address _ | Expr.Escape _ | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit
+  | Expr.Deref _ | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _
+  | Expr.Flip _ | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
+  | Expr.Take _ | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Push _ ->
+      []
+
+let stat_binds (s : Stat.t) : int list =
+  match s with
+  | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Scope { id; _ } -> [ id ]
+  | Stat.Repeat { pass; _ } -> Option.to_list pass
+  | Stat.Spawn { task; dest; _ } -> task :: Option.to_list dest
+  | Stat.Assign _ | Stat.Leave _ | Stat.Join _ | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _
+  | Stat.Switch _ | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ ->
+      []
+
+(* The largest id [stats] name, or 0. *)
+let largest_id stats =
+  let top = ref 0 in
+  let see i = if i > !top then top := i in
+  walk_stats (fun e -> List.iter see (expr_ids e)) (fun s -> List.iter see (stat_ids s)) stats;
+  !top
+
+(* A node with every id [expr_ids] or [stat_ids] lists for it mapped by
+   [f], its parts left as they are. *)
+let renamed_stat f (s : Stat.t) : Stat.t =
+  match s with
+  | Stat.Let l -> Stat.Let { l with id = f l.id }
+  | Stat.Hold h -> Stat.Hold { h with id = f h.id; scope = f h.scope }
+  | Stat.Reserve r -> Stat.Reserve { r with id = f r.id; scope = f r.scope }
+  | Stat.Scope sc -> Stat.Scope { sc with id = f sc.id }
+  | Stat.Assign a -> Stat.Assign { a with place = { a.place with Expr.local = f a.place.Expr.local } }
+  | Stat.Repeat r -> Stat.Repeat { r with pass = Option.map f r.pass }
+  | Stat.Leave l -> Stat.Leave (f l)
+  | Stat.Join l -> Stat.Join (f l)
+  | Stat.Spawn sp -> Stat.Spawn { sp with task = f sp.task; scope = f sp.scope; dest = Option.map f sp.dest }
+  | ( Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _ | Stat.Switch _ | Stat.Store _ | Stat.Overwrite _
+    | Stat.Place _ ) as s ->
+      s
+
+let renamed_expr f (e : Expr.t) : Expr.t =
+  let node =
+    match e.Expr.node with
+    | Expr.Local i -> Expr.Local (f i)
+    | Expr.Address i -> Expr.Address (f i)
+    | Expr.Expand x -> Expr.Expand { x with label = f x.label; result = Option.map f x.result }
+    | Expr.Make_list m -> Expr.Make_list { m with list = f m.list }
+    | Expr.Held h -> Expr.Held { h with id = f h.id; scope = f h.scope }
+    | Expr.Escape x -> Expr.Escape { x with exit = Option.map f x.exit }
+    | ( Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Call _
+      | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _
+      | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _
+      | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Push _ ) as n ->
+        n
+  in
+  { e with Expr.node }
+
+(* [stats] with every id [expr_ids] and [stat_ids] list mapped by [f]. *)
+let rec rename f stats = List.map (rename_stat f) stats
+and rename_stat f s = map_stat_parts (rename_expr f) (rename f) (renamed_stat f s)
+and rename_expr f e = map_expr_parts (rename_expr f) (rename f) (renamed_expr f e)
+
+(* [stats] with each push, borrowed value, new list and pass counter
+   written out as the statements and expansions they stand for
+   (Stat.explicit, Stat.push_expansion, Stat.held_expansion,
+   Stat.list_expansion), [fresh] giving the ids they
+   need. For a pass that rewrites a loop statement by statement, such as
+   one that gives each local of a copy its own storage. *)
+let rec expanded ~fresh stats = List.concat_map (expanded_stat ~fresh) stats
+
+and expanded_stat ~fresh (s : Stat.t) =
+  let ex = expanded_expr ~fresh and ss = expanded ~fresh in
+  match s with
+  | Stat.Repeat { pass = Some _; _ } -> List.map (map_stat_parts ex ss) (Stat.explicit s)
+  | s -> [ map_stat_parts ex ss s ]
+
+and expanded_expr ~fresh (e : Expr.t) =
+  match e.Expr.node with
+  | Expr.Make_list { list; body } -> Stat.list_expansion ~fresh ~list ~body:(expanded ~fresh body) e.Expr.ty
+  | Expr.Push { list; value; stride; layout } ->
+      Stat.push_expansion ~fresh ~list:(expanded_expr ~fresh list) ~value:(expanded_expr ~fresh value) ~stride ~layout
+  | Expr.Held { id; scope; value; layout } ->
+      Stat.held_expansion ~fresh ~id ~scope ~value:(expanded_expr ~fresh value) ~layout
+  | _ -> map_expr_parts (expanded_expr ~fresh) (expanded ~fresh) e
+
+(* [stats] as [expanded] writes them out, with ids below 0, for a pass that
+   only measures or queries code: a size or a cost counts what a push, a new
+   list or a pass counter runs, so a pass with a budget accepts the same
+   code as when lowering wrote each out itself. *)
+let as_written stats =
+  let next = ref 0 in
+  expanded
+    ~fresh:(fun () ->
+      decr next;
+      !next)
+    stats
+
+(* How many nodes [stats] run, each push, new list and pass counter counted
+   as written out ([as_written]). *)
+let size stats =
+  let n = ref 0 in
+  walk_stats (fun _ -> incr n) (fun _ -> incr n) (as_written stats);
+  !n

@@ -124,7 +124,7 @@ writes:
 | `@math$` approximate functions, and `fma` on an `F32` | `Math` | input |
 | `String` `+ ==`, `String(…)` | `Text_join`, `Text_equal`, `Text` | computed |
 | `parseI64`, `parseF64`, `parseF64At` | `Parse_i64`, `Parse_f64`, `Parse_f64_at` | computed |
-| `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `push`, `size`, `[]` | `List_new`, `List_push`, `Member`, `List_at` | computed |
+| `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `push`, `size`, `[]` | `List_new`, `Make_list`, `Push`, `Member`, `List_at` | computed |
 | `remove`, `swapRemove` | `List_at` and a `Take`, then `List_remove` or `List_swap_remove` | computed |
 | `appendRange`, `appendOwn`, `copyRange`, `sort`, `sortBy`, `sameRange`, `hashRange` | `List_append`, `List_copy`, `List_sort`, `List_sort_by`, `List_same`, `List_hash` | input |
 | `hashBytes`, `byteSet`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |
@@ -356,7 +356,7 @@ budget.
 | string | `Text`: the program's own bytes, room 0 (`lowering.md` §9) |
 | struct, array, sum | `Record`, `Case` of folded members |
 | boxed member | `Box` of its folded payload |
-| list | an expansion that makes the list with `List_new` and pushes each folded element, placed with the element's layout; 16 or more elements that are all one value built of scalars are pushed by a loop, one push inside it |
+| list | a `Make_list` whose body pushes each folded element (`Push`), placed with the element's layout; 16 or more elements that are all one value built of scalars are pushed by a loop, one push inside it |
 | function value | `Function` |
 
 A long list of one element is built by a loop because of its size: a run of
@@ -370,8 +370,9 @@ A list made this way gets its block in the region of the innermost scope,
 where a call's result arrives too, and then arrives or escapes from there like
 any other value. Its handle sits in the expansion's own slot, which is in no
 scope's chunks, and the runtime places the block of such a list in the
-innermost scope's region. An expansion that gives back the value a `Hold` in it
-made is replaced by one that holds the value made again in the same scope,
+innermost scope's region. A borrowed value (`Expr.Held`), and an expansion
+that gives back the value a `Hold` in it made, is replaced by one that holds
+the value made again in the same scope,
 with the same layout, so the scope's drain still ends its block; an
 expansion with any other hold in it whose value owns a block is left as it
 is, since the hold may end a block the value shares. An `Escape` stays
@@ -386,8 +387,8 @@ Spawned calls never race (`concurrency.md` §4), and running them in turn is
 one of the orders the spec allows (§3.7). Outputs made by spawned calls are
 replayed in that order.
 
-**O9. Package constants fold first.** A constant's maker (`lowering.md` L16)
-is run as the program runs it the first time the constant is read. A
+**O9. Package constants fold first.** A constant's maker (`lowering.md` L16),
+which lowering lists in `Program.constants`, is run as the program runs it the first time the constant is read. A
 constant whose maker finishes with no output has a known value, and since
 making one may read another, the search repeats until a pass finds no new
 one. A read of a known constant then folds wherever it is, like a known

@@ -22,30 +22,10 @@ let push_function (f : Func.t) =
   in
   let push list value copy = function
     | [
-        Stat.Eval
-          {
-            Expr.node =
-              Expr.Expand
-                {
-                  body =
-                    [
-                      Stat.Let { id = held; value = { Expr.node = Expr.Local v; _ } };
-                      Stat.Let
-                        {
-                          id = slot;
-                          value =
-                            { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_push; args = [ l; { Expr.node = Expr.Int stride; _ } ] }; _ };
-                        };
-                      Stat.Place { address = { Expr.node = Expr.Local a; _ }; value = { Expr.node = Expr.Local h; _ }; layout };
-                    ];
-                  result = None;
-                  _;
-                };
-            _;
-          };
+        Stat.Eval { Expr.node = Expr.Push { list = l; value = { Expr.node = Expr.Local v; _ }; stride; layout = Some layout }; _ };
         Stat.Return { Expr.node = Expr.Unit; _ };
       ]
-      when (v = value || Some v = copy) && list_arg list l && a = slot && h = held ->
+      when (v = value || Some v = copy) && list_arg list l ->
         Some (stride, layout)
     | _ -> None
   in
@@ -55,74 +35,21 @@ let push_function (f : Func.t) =
   | [ (list, _); (value, _) ], body -> push list value None body
   | _ -> None
 
-(* The largest local or label [body] uses. *)
-let largest body =
-  let most = ref 0 in
-  let see n = if n > !most then most := n in
-  Cgt.Traverse.walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Local l | Expr.Address l -> see l
-      | Expr.Expand { label; result; _ } ->
-          see label;
-          Option.iter see result
-      | _ -> ())
-    (function
-      | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } -> see id
-      | Stat.Scope { id; _ } -> see id
-      | Stat.Leave l -> see l
-      | _ -> ())
-    body;
-  !most
-
 let func pushes (f : Func.t) =
-  let next = ref (largest f.Func.body + List.fold_left (fun m (p, _) -> max m p) 0 f.Func.params) in
-  let fresh () =
-    incr next;
-    !next
-  in
   let written_out (s : Stat.t) =
     match s with
     | Stat.Eval { Expr.node = Expr.Call { fn; args = [ ({ Expr.node = Expr.Address _; _ } as list); value ] }; _ }
       -> (
         match Hashtbl.find_opt pushes fn with
         | Some (stride, layout) ->
-            let label = fresh () and held = fresh () and slot = fresh () in
-            let local id ty = { Expr.node = Expr.Local id; ty } in
-            [ Stat.Let { id = held; value };
-            Stat.Eval
-              {
-                Expr.node =
-                  Expr.Expand
-                    {
-                      label;
-                      body =
-                        [
-                          Stat.Let
-                            {
-                              id = slot;
-                              value =
-                                {
-                                  Expr.node =
-                                    Expr.Runtime
-                                      { fn = Cgt.Runtime.List_push; args = [ list; { Expr.node = Expr.Int stride; ty = Ty.I64 } ] };
-                                  ty = Ty.Ptr;
-                                };
-                            };
-                          Stat.Place { address = local slot Ty.Ptr; value = local held value.Expr.ty; layout };
-                          Stat.Leave label;
-                        ];
-                      result = None;
-                    };
-                ty = Ty.Void;
-              } ]
+            [ Stat.Eval { Expr.node = Expr.Push { list; value; stride; layout = Some layout }; ty = Ty.Void } ]
         | None -> [ s ])
     | s -> [ s ]
   in
   let rec stats ss = List.map stat ss
   and stat (s : Stat.t) =
     match s with
-    | Stat.Repeat { count; body } -> Stat.Repeat { count; body = List.concat_map written_out (stats body) }
+    | Stat.Repeat { count; pass; body } -> Stat.Repeat { count; pass; body = List.concat_map written_out (stats body) }
     | Stat.Scope { id; body } -> Stat.Scope { id; body = stats body }
     | Stat.If { cond; body } -> Stat.If { cond; body = stats body }
     (* A worker's loop counts nothing, so no room is made ahead for it;
@@ -142,8 +69,7 @@ let grows_expr ~c_stays (e : Expr.t) =
   match e.Expr.node with
   | Expr.Call_value _ -> true
   | Expr.Foreign_call _ -> not c_stays
-  | Expr.Runtime { fn; _ } -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows
-  | _ -> false
+  | _ -> ( match Expr.runtime_call e with Some fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows | None -> false)
 
 let grows_stat = function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false
 

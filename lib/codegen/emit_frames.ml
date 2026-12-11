@@ -53,7 +53,16 @@ type frame = {
   (* Each list an optimized build's loop made room for, with its block read
      once before the loop and its count kept in a local. *)
   kept : (int, Llvm.llvalue * Llvm.llvalue) Hashtbl.t;
+  (* The last id given to what a push or a new list stands for
+     (Cgt.Nodes.Stat.push_expansion): counting down from -1, so no local of
+     the function has it. *)
+  mutable written : int;
 }
+
+(* An id for what a node stands for, which no local of the function has. *)
+let written fr () =
+  fr.written <- fr.written - 1;
+  fr.written
 
 let call_runtime env b name args =
   let f, fty = runtime env name in

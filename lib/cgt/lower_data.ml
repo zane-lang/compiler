@@ -53,24 +53,15 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
   match lit.T.Expr.node with
   | T.Expr.Array_lit _ ->
       let values = List.map snd (Tst.Entries.entries lit) in
-      let label = fresh st and result = fresh st in
       let made, push = new_list w st ctx span "elements" t in
-      let lowered = ty st span t in
-      let body =
-        (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
-        :: List.map push values)
-        @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
-      in
-      { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+      { Expr.node = Expr.Make_list { list = made; body = List.map push values }; ty = ty st span t }
   (* A literal that an expanded verb or a spawned call made into its array
      where it was written (Lower_calls.held_argument, Lower_spawn.specialized): each element is read
      out of that array in turn, as a local, and pushed. *)
   | T.Expr.Var (T.Name_ref.Local held) -> (
       match (Tst.Entries.ty T.Part.Elements lit.T.Expr.ty, Tst.Entries.count lit.T.Expr.ty) with
       | Some e, Some (Tty.Known n) ->
-          let label = fresh st and result = fresh st in
           let made, push = new_list w st ctx span "elements" t in
-          let lowered = ty st span t in
           let base =
             match lookup ctx span held with
             | Slot id -> ptr (Expr.Address id)
@@ -92,12 +83,8 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
             Hashtbl.replace ctx.env l.T.Local.id (Type_layout.slot st e id);
             [ Stat.Let { id; value }; push { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = e; span } ]
           in
-          let body =
-            (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
-            :: List.concat_map element (List.init n (fun k -> k + 1)))
-            @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
-          in
-          { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+          let body = List.concat_map element (List.init n (fun k -> k + 1)) in
+          { Expr.node = Expr.Make_list { list = made; body }; ty = ty st span t }
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling))
   | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling)
 
@@ -121,17 +108,10 @@ let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t
   in
   match lit.T.Expr.node with
   | T.Expr.Map_lit _ ->
-      let label = fresh st and result = fresh st in
       let made, push = new_list w st ctx span "entries" t in
       let entry part e = ((if part = read then [ push e ] else run part e), e) in
       let pushes = match Tst.Entries.fold_map entry lit with Some (stats, _) -> stats | None -> [] in
-      let lowered = ty st span t in
-      let body =
-        (Stat.Let { id = made; value = { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = lowered } }
-        :: pushes)
-        @ [ Stat.assign result { Expr.node = Expr.Local made; ty = lowered } ]
-      in
-      { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
+      { Expr.node = Expr.Make_list { list = made; body = pushes }; ty = ty st span t }
   | _ -> Diagnostic.bug ~span "lowering expected a map literal here"
 
 (* `ArrayRef.fill(n, make, index)` (generics.md §8.4): a slot this scope
@@ -186,16 +166,15 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
                args = [ ptr (Expr.Address slot); index; int n; int (stride st span e) ];
              })
       in
-      let next = { Expr.node = Expr.Binary { op = Expr.Add; left = index; right = int 1 }; ty = Nodes.Ty.I64 } in
       let whole = layout st span t in
       let body =
         held
         @ [
           Stat.Reserve { id = slot; scope = arena st ctx.scope; ty = arr; layout = whole };
-          Stat.Let { id = i; value = int 1 };
           Stat.Repeat
             {
               count = int n;
+              pass = Some i;
               body =
                 [
                   Stat.Let { id = made; value = stored_ref ~slot:(ref_slot e) call };
@@ -205,7 +184,6 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
                       value = { Expr.node = Expr.Local made; ty = (if ref_slot e then Nodes.Ty.Ref else call.Expr.ty) };
                       layout = layout st span e;
                     };
-                  Stat.assign i next;
                 ];
             };
           Stat.assign result

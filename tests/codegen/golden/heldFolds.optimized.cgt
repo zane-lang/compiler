@@ -70,133 +70,93 @@
     │       │   │   └── args:
     │       │   └── layout: %primitives$List<%primitives$String>
     │       ├── body[2] > hold:
-    │       │   ├── local: #10
+    │       │   ├── local: #8
     │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: heldFolds$Row<heldFolds$Row<%primitives$I64>>(%primitives$I64, heldFolds$Row<%primitives$I64>)
     │       │   │   ├── args[0]: 2 : i64
-    │       │   │   └── args[1] > expand:
-    │       │   │       ├── type: handle16
-    │       │   │       ├── label: @34
-    │       │   │       ├── result: #33
-    │       │   │       ├── body[0] > hold:
-    │       │   │       │   ├── local: #32
-    │       │   │       │   ├── scope: %5
-    │       │   │       │   ├── value > expand:
-    │       │   │       │   │   ├── type: handle16
-    │       │   │       │   │   ├── label: @28
-    │       │   │       │   │   ├── result: #29
-    │       │   │       │   │   ├── body[0] > assign:
-    │       │   │       │   │   │   ├── place: #29
-    │       │   │       │   │   │   └── value > runtime:
-    │       │   │       │   │   │       ├── type: handle16
-    │       │   │       │   │   │       ├── fn: zane_list_new
-    │       │   │       │   │   │       └── args:
-    │       │   │       │   │   ├── body[1] > let:
-    │       │   │       │   │   │   ├── local: #30
-    │       │   │       │   │   │   └── value > runtime:
-    │       │   │       │   │   │       ├── type: ptr
-    │       │   │       │   │   │       ├── fn: zane_list_push
-    │       │   │       │   │   │       ├── args[0]: address of #29 : ptr
-    │       │   │       │   │   │       └── args[1]: 8 : i64
-    │       │   │       │   │   ├── body[2] > place:
-    │       │   │       │   │   │   ├── address: local #30 : ptr
-    │       │   │       │   │   │   ├── value: 1 : i64
-    │       │   │       │   │   │   └── layout: %primitives$I64
-    │       │   │       │   │   ├── body[3] > let:
-    │       │   │       │   │   │   ├── local: #31
-    │       │   │       │   │   │   └── value > runtime:
-    │       │   │       │   │   │       ├── type: ptr
-    │       │   │       │   │   │       ├── fn: zane_list_push
-    │       │   │       │   │   │       ├── args[0]: address of #29 : ptr
-    │       │   │       │   │   │       └── args[1]: 8 : i64
-    │       │   │       │   │   └── body[4] > place:
-    │       │   │       │   │       ├── address: local #31 : ptr
-    │       │   │       │   │       ├── value: 1 : i64
-    │       │   │       │   │       └── layout: %primitives$I64
-    │       │   │       │   └── layout: heldFolds$Row<%primitives$I64>
-    │       │   │       └── body[1] > assign:
-    │       │   │           ├── place: #33
-    │       │   │           └── value: local #32 : handle16
+    │       │   │   └── args[1] > held:
+    │       │   │       ├── local: #20
+    │       │   │       ├── scope: %5
+    │       │   │       ├── value > make list:
+    │       │   │       │   ├── type: handle16
+    │       │   │       │   ├── list: #19
+    │       │   │       │   ├── body[0] > eval > push:
+    │       │   │       │   │   ├── list: address of #19 : ptr
+    │       │   │       │   │   ├── value: 1 : i64
+    │       │   │       │   │   ├── stride: 8
+    │       │   │       │   │   └── layout: %primitives$I64
+    │       │   │       │   └── body[1] > eval > push:
+    │       │   │       │       ├── list: address of #19 : ptr
+    │       │   │       │       ├── value: 1 : i64
+    │       │   │       │       ├── stride: 8
+    │       │   │       │       └── layout: %primitives$I64
+    │       │   │       └── layout: heldFolds$Row<%primitives$I64>
     │       │   └── layout: heldFolds$Row<heldFolds$Row<%primitives$I64>>
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: heldFolds$say(this heldFolds$Out, %primitives$String)
     │       │   ├── args[0]: address of #4 : ptr
-    │       │   └── args[1] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @19
-    │       │       ├── result: #20
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #18
-    │       │       │   ├── scope: %5
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i64
-    │       │       │   │   └── args[0] > expand:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @16
-    │       │       │   │       ├── result: #17
-    │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #15
-    │       │       │   │       │   └── value > expand:
-    │       │       │   │       │       ├── type: ptr
-    │       │       │   │       │       ├── label: @13
-    │       │       │   │       │       ├── result: #14
-    │       │       │   │       │       ├── body[0] > let:
-    │       │       │   │       │       │   ├── local: #11
-    │       │       │   │       │       │   └── value: address of #10 : ptr
-    │       │       │   │       │       ├── body[1] > let:
-    │       │       │   │       │       │   ├── local: #12
-    │       │       │   │       │       │   └── value: 1 : i64
-    │       │       │   │       │       └── body[2] > assign:
-    │       │       │   │       │           ├── place: #14
-    │       │       │   │       │           └── value > runtime:
-    │       │       │   │       │               ├── type: ptr
-    │       │       │   │       │               ├── fn: zane_list_at
-    │       │       │   │       │               ├── args[0]: local #11 : ptr
-    │       │       │   │       │               ├── args[1]: 1 : i64
-    │       │       │   │       │               └── args[2]: 16 : i64
-    │       │       │   │       ├── body[1] > assign:
-    │       │       │   │       │   ├── place: #17
-    │       │       │   │       │   └── value > convert:
-    │       │       │   │       │       ├── type: i64
-    │       │       │   │       │       └── value > member:
-    │       │       │   │       │           ├── type: i32
-    │       │       │   │       │           ├── index: 1
-    │       │       │   │       │           └── value > deref:
-    │       │       │   │       │               ├── type: handle16
-    │       │       │   │       │               └── ptr: local #15 : ptr
-    │       │       │   │       └── body[2]: leave @16
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #20
-    │       │           └── value: local #18 : handle
+    │       │   └── args[1] > held:
+    │       │       ├── local: #16
+    │       │       ├── scope: %5
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > expand:
+    │       │       │       ├── type: i64
+    │       │       │       ├── label: @14
+    │       │       │       ├── result: #15
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #13
+    │       │       │       │   └── value > expand:
+    │       │       │       │       ├── type: ptr
+    │       │       │       │       ├── label: @11
+    │       │       │       │       ├── result: #12
+    │       │       │       │       ├── body[0] > let:
+    │       │       │       │       │   ├── local: #9
+    │       │       │       │       │   └── value: address of #8 : ptr
+    │       │       │       │       ├── body[1] > let:
+    │       │       │       │       │   ├── local: #10
+    │       │       │       │       │   └── value: 1 : i64
+    │       │       │       │       └── body[2] > assign:
+    │       │       │       │           ├── place: #12
+    │       │       │       │           └── value > runtime:
+    │       │       │       │               ├── type: ptr
+    │       │       │       │               ├── fn: zane_list_at
+    │       │       │       │               ├── args[0]: local #9 : ptr
+    │       │       │       │               ├── args[1]: 1 : i64
+    │       │       │       │               └── args[2]: 16 : i64
+    │       │       │       ├── body[1] > assign:
+    │       │       │       │   ├── place: #15
+    │       │       │       │   └── value > convert:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       └── value > member:
+    │       │       │       │           ├── type: i32
+    │       │       │       │           ├── index: 1
+    │       │       │       │           └── value > deref:
+    │       │       │       │               ├── type: handle16
+    │       │       │       │               └── ptr: local #13 : ptr
+    │       │       │       └── body[2]: leave @14
+    │       │       └── layout: %primitives$String
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: heldFolds$say(this heldFolds$Out, %primitives$String)
     │       │   ├── args[0]: address of #4 : ptr
-    │       │   └── args[1] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @22
-    │       │       ├── result: #23
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #21
-    │       │       │   ├── scope: %5
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i64
-    │       │       │   │   └── args[0] > convert:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       └── value > member:
-    │       │       │   │           ├── type: i32
-    │       │       │   │           ├── index: 1
-    │       │       │   │           └── value: local #6 : handle16
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #23
-    │       │           └── value: local #21 : handle
+    │       │   └── args[1] > held:
+    │       │       ├── local: #17
+    │       │       ├── scope: %5
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > convert:
+    │       │       │       ├── type: i64
+    │       │       │       └── value > member:
+    │       │       │           ├── type: i32
+    │       │       │           ├── index: 1
+    │       │       │           └── value: local #6 : handle16
+    │       │       └── layout: %primitives$String
     │       └── body[5] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: heldFolds$Row<%primitives$I64>(%primitives$I64, %primitives$I64)
@@ -205,38 +165,20 @@
     │   ├── ret: handle16
     │   ├── body[0] > let:
     │   │   ├── local: #3
-    │   │   └── value > expand:
+    │   │   └── value > make list:
     │   │       ├── type: handle16
-    │   │       ├── label: @10
-    │   │       ├── result: #11
-    │   │       └── body[0] > assign:
-    │   │           ├── place: #11
-    │   │           └── value > runtime:
-    │   │               ├── type: handle16
-    │   │               ├── fn: zane_list_new
-    │   │               └── args:
+    │   │       ├── list: #7
+    │   │       └── body:
     │   ├── body[1] > repeat:
     │   │   ├── count: local #1 : i64
     │   │   ├── body[0] > let:
     │   │   │   ├── local: #6
     │   │   │   └── value: local #2 : i64
-    │   │   └── body[1] > eval > expand:
-    │   │       ├── type: void
-    │   │       ├── label: @9
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #7
-    │   │       │   └── value: local #6 : i64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #8
-    │   │       │   └── value > runtime:
-    │   │       │       ├── type: ptr
-    │   │       │       ├── fn: zane_list_push
-    │   │       │       ├── args[0]: address of #3 : ptr
-    │   │       │       └── args[1]: 8 : i64
-    │   │       └── body[2] > place:
-    │   │           ├── address: local #8 : ptr
-    │   │           ├── value: local #7 : i64
-    │   │           └── layout: %primitives$I64
+    │   │   └── body[1] > eval > push:
+    │   │       ├── list: address of #3 : ptr
+    │   │       ├── value: local #6 : i64
+    │   │       ├── stride: 8
+    │   │       └── layout: %primitives$I64
     │   └── body[2] > return > escape:
     │       ├── exit: function
     │       ├── value: local #3 : handle16
@@ -248,16 +190,10 @@
     │   ├── ret: handle16
     │   ├── body[0] > let:
     │   │   ├── local: #3
-    │   │   └── value > expand:
+    │   │   └── value > make list:
     │   │       ├── type: handle16
-    │   │       ├── label: @11
-    │   │       ├── result: #12
-    │   │       └── body[0] > assign:
-    │   │           ├── place: #12
-    │   │           └── value > runtime:
-    │   │               ├── type: handle16
-    │   │               ├── fn: zane_list_new
-    │   │               └── args:
+    │   │       ├── list: #7
+    │   │       └── body:
     │   ├── body[1] > repeat:
     │   │   ├── count: local #1 : i64
     │   │   ├── body[0] > let:
@@ -266,23 +202,11 @@
     │   │   │       ├── type: handle16
     │   │   │       ├── value: local #2 : handle16
     │   │   │       └── layout: heldFolds$Row<%primitives$I64>
-    │   │   └── body[1] > eval > expand:
-    │   │       ├── type: void
-    │   │       ├── label: @10
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #8
-    │   │       │   └── value: local #6 : handle16
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #9
-    │   │       │   └── value > runtime:
-    │   │       │       ├── type: ptr
-    │   │       │       ├── fn: zane_list_push
-    │   │       │       ├── args[0]: address of #3 : ptr
-    │   │       │       └── args[1]: 16 : i64
-    │   │       └── body[2] > place:
-    │   │           ├── address: local #9 : ptr
-    │   │           ├── value: local #8 : handle16
-    │   │           └── layout: heldFolds$Row<%primitives$I64>
+    │   │   └── body[1] > eval > push:
+    │   │       ├── list: address of #3 : ptr
+    │   │       ├── value: local #6 : handle16
+    │   │       ├── stride: 16
+    │   │       └── layout: heldFolds$Row<%primitives$I64>
     │   └── body[2] > return > escape:
     │       ├── exit: function
     │       ├── value: local #3 : handle16

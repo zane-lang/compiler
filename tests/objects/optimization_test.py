@@ -114,7 +114,7 @@ class OptimizationTests(unittest.TestCase):
         main = folded.split("symbol: filled$main()", 1)[1].split("symbol:", 1)[0]
         # 16 zeros, the last `-0.0`, compare equal but are two values, so
         # they are pushed one by one too, each with its sign.
-        self.assertEqual(main.count("zane_list_push"), 1 + 4 + 32 + 16)
+        self.assertEqual(main.count("> push:"), 1 + 4 + 32 + 16)
         self.assertRegex(main, r"repeat:\n.*count: 256 : i64")
         exe = self.out / "filled"
         for optimize in [[], ["--optimize"]]:

@@ -90,6 +90,14 @@ type follow = {
   exits : (int, state) Hashtbl.t;
 }
 
+(* Ids for the expansion a node stands for while an analysis follows it,
+   below 0, where no function's ids are. *)
+let written =
+  let next = ref 0 in
+  fun () ->
+    decr next;
+    !next
+
 (* Whether an address is inside a place the caller lent: a lent parameter,
    a member of one, or an element of a list or array reached through one. *)
 let rec lent_place a (e : Expr.t) =
@@ -185,7 +193,22 @@ let rec ex a st ~moving (e : Expr.t) =
           let st = merge ended (Option.value ~default:Dead (Hashtbl.find_opt a.exits label)) in
           match result with
           | Some r when carried r st -> if moving then (drop r st, true) else (st, false)
-          | _ -> (st, false)))
+          | _ -> (st, false))
+      (* The new list holds no owner until its body pushes one, which the
+         push follows. *)
+      | Expr.Make_list { list; body } ->
+          Hashtbl.replace a.defs list { Expr.node = Expr.Runtime { fn = Runtime.List_new; args = [] }; ty = e.Expr.ty };
+          (run a st body, false)
+      (* A value pushed moves into an element of the list: a place the
+         caller lent when the list is one. *)
+      | Expr.Push { list; value; _ } ->
+          let st, f = ex a st ~moving:true value in
+          let st, given = ex a st ~moving:true list in
+          if given then raise Unknown;
+          ((if not f then st else if lent_place a list then consume st else raise Unknown), false)
+      (* A borrowed value is followed as the hold it stands for. *)
+      | Expr.Held { id; scope; value; layout } ->
+          ex a st ~moving (Stat.held_expansion ~fresh:written ~id ~scope ~value ~layout))
 
 and run a st ss = List.fold_left (stat a) st ss
 
@@ -291,20 +314,26 @@ let has_body (f : Func.t) = f.Func.linkage <> Linkage.Imported
    body holds it in. *)
 let held_params (f : Func.t) =
   let found = ref [] in
+  let hold id (value : Expr.t) =
+    match value.Expr.node with
+    | Expr.Local p -> (
+        match List.find_index (fun (q, _) -> q = p) f.Func.params with
+        | Some j -> found := (j, id) :: !found
+        | None -> ())
+    | _ -> ()
+  in
   walk_stats
-    (fun _ -> ())
-    (function
-      | Stat.Hold { id; value = { Expr.node = Expr.Local p; _ }; _ } -> (
-          match List.find_index (fun (q, _) -> q = p) f.Func.params with
-          | Some j -> found := (j, id) :: !found
-          | None -> ())
-      | _ -> ())
+    (fun e -> match e.Expr.node with Expr.Held { id; value; _ } -> hold id value | _ -> ())
+    (function Stat.Hold { id; value; _ } -> hold id value | _ -> ())
     f.Func.body;
   List.rev !found
 
 let holds_in body =
   let found = ref [] in
-  walk_stats (fun _ -> ()) (function Stat.Hold { id; _ } -> found := id :: !found | _ -> ()) body;
+  walk_stats
+    (fun e -> match e.Expr.node with Expr.Held { id; _ } -> found := id :: !found | _ -> ())
+    (function Stat.Hold { id; _ } -> found := id :: !found | _ -> ())
+    body;
   List.rev !found
 
 (* Which callees keep which `^T` parameters: the greatest answer that holds
@@ -412,25 +441,7 @@ let taking symbol = symbol ^ ".taken"
 
 (* For an argument that its caller held a borrowed fresh value in before the
    call read it (Lower.borrow): the value itself. *)
-let borrowed (e : Expr.t) =
-  match e.Expr.node with
-  | Expr.Expand
-      {
-        body =
-          [
-            Stat.Hold { id; value; _ };
-            Stat.Assign
-              {
-                place = { Expr.local; deref = false; path = []; _ };
-                value = { Expr.node = Expr.Local x; _ };
-              };
-          ];
-        result = Some r;
-        _;
-      }
-    when x = id && local = r ->
-      Some value
-  | _ -> None
+let borrowed (e : Expr.t) = match e.Expr.node with Expr.Held { value; _ } -> Some value | _ -> None
 
 let take_params funcs (table, cloned) =
   if Hashtbl.length table = 0 then (funcs, fun s -> s)
@@ -520,7 +531,9 @@ let needed ~wants ~keeps symbol id body =
     | None -> false
   in
   wanted
-  || exists_in body ~expr:(fun _ -> false) ~stat:(function
+  || exists_in body
+       ~expr:(fun e -> match e.Expr.node with Expr.Held { scope; _ } -> scope = id | _ -> false)
+       ~stat:(function
        | Stat.Hold { scope; _ } | Stat.Reserve { scope; _ } | Stat.Spawn { scope; _ } -> scope = id
        | _ -> false)
 
@@ -570,7 +583,8 @@ let foldable ~wants ~keeps ~arenaless (f : Func.t) =
         List.exists names es || List.exists (List.exists stat_names) bodies
       in
       walk_stats
-        (fun _ -> ())
+        (fun e ->
+          match e.Expr.node with Expr.Held { id; value; _ } -> if names value then slots := id :: !slots | _ -> ())
         (function
           | Stat.Let { id; value } | Stat.Assign { place = { Expr.local = id; _ }; value } ->
               if names value then pointers := id :: !pointers
@@ -597,10 +611,19 @@ let fold (f : Func.t) =
   match f.Func.body with
   | [ Stat.Scope { body; _ } ] ->
       let holds = holds_in body in
+      let top = ref (List.fold_left (fun m (i, _) -> max m i) (largest_id f.Func.body) f.Func.params) in
+      let fresh () =
+        incr top;
+        !top
+      in
       let rec fe (e : Expr.t) =
         match e.Expr.node with
         | Expr.Take { address = { Expr.node = Expr.Address h; _ }; _ } when List.mem h holds ->
             Some { e with Expr.node = Expr.Local h }
+        (* A borrowed value's hold becomes a `let` in the expansion it
+           stands for. *)
+        | Expr.Held { id; scope; value; layout } ->
+            Some (map_expr fe fs (Stat.held_expansion ~fresh ~id ~scope ~value ~layout))
         | _ -> None
       and fs (s : Stat.t) =
         match s with
@@ -660,7 +683,7 @@ let returned_moves (f : Func.t) =
     let holds_inside body =
       let scopes = ref [] and holds = ref [] in
       walk_stats
-        (fun _ -> ())
+        (fun e -> match e.Expr.node with Expr.Held { id; scope; _ } -> holds := (id, scope) :: !holds | _ -> ())
         (function
           | Stat.Scope { id; _ } -> scopes := id :: !scopes
           | Stat.Hold { id; scope; _ } -> holds := (id, scope) :: !holds
@@ -734,26 +757,6 @@ let returned_moves (f : Func.t) =
    an initializer can write any memory, and a local through any pointer to
    it. *)
 let sink_holds (f : Func.t) =
-  let top = ref 0 in
-  let see i = if i > !top then top := i in
-  List.iter (fun (i, _) -> see i) f.Func.params;
-  walk_stats
-    (fun e ->
-      match e.Expr.node with
-      | Expr.Local i | Expr.Address i -> see i
-      | Expr.Expand { label; result; _ } ->
-          see label;
-          Option.iter see result
-      | _ -> ())
-    (function
-      | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Scope { id; _ } -> see id
-      | Stat.Assign { place; _ } -> see place.Expr.local
-      | _ -> ())
-    f.Func.body;
-  let fresh () =
-    incr top;
-    !top
-  in
   let mentions (e : Expr.t) =
     let seen = ref [] in
     walk_stats
@@ -784,15 +787,13 @@ let sink_holds (f : Func.t) =
   in
   let sink (hold : Stat.t) (s : Stat.t) =
     match hold with
-    | Stat.Hold { id = h; value = held; _ } -> (
+    | Stat.Hold { id = h; scope; value = held; layout } -> (
         let into (call : Expr.t) =
           match call.Expr.node with
           | Expr.Call { fn; args } ->
               let rec go = function
                 | ({ Expr.node = Expr.Local x; ty } : Expr.t) :: rest when x = h ->
-                    let label = fresh () and result = fresh () in
-                    let body = [ hold; Stat.assign result { Expr.node = Expr.Local h; ty = held.Expr.ty } ] in
-                    Some ({ Expr.node = Expr.Expand { label; body; result = Some result }; ty } :: rest)
+                    Some ({ Expr.node = Expr.Held { id = h; scope; value = held; layout }; ty } :: rest)
                 | a :: rest when simple (mentions held) a -> Option.map (fun rest -> a :: rest) (go rest)
                 | _ -> None
               in
@@ -936,6 +937,12 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
       | Stat.Scope ({ body; _ } as sc) -> Stat.Scope { sc with body = last h body }
       | Stat.Eval ({ Expr.node = Expr.Expand ({ body; _ } as x); _ } as e) ->
           Stat.Eval { e with Expr.node = Expr.Expand { x with body = last h body } }
+      (* A push's value runs before its list makes room, so it is the last
+         read when the list does not name [h]. *)
+      | Stat.Eval ({ Expr.node = Expr.Push p; _ } as e) when not (mentions h [ Stat.Eval p.list ]) -> (
+          match take h p.value with
+          | Some value -> Stat.Eval { e with Expr.node = Expr.Push { p with value } }
+          | None -> s)
       | Stat.Eval value -> ( match take h value with Some value -> Stat.Eval value | None -> s)
       | Stat.Return value -> ( match take h value with Some value -> Stat.Return value | None -> s)
       | _ -> s
@@ -1033,6 +1040,10 @@ let checked (f : Func.t) =
     List.iter (expr opened) es;
     List.iter (List.iter (stat opened)) bodies
   and expr opened (e : Expr.t) =
+    (match e.Expr.node with
+    | Expr.Held { scope; _ } when not (List.mem scope opened) ->
+        Diagnostic.bug (Printf.sprintf "regions: `%s` uses arena %%%d outside it" f.Func.symbol scope)
+    | _ -> ());
     let es, bodies = expr_parts e in
     List.iter (expr opened) es;
     List.iter (List.iter (stat opened)) bodies

@@ -381,15 +381,8 @@ and borrow st ctx span (e : T.Expr.t) =
   if held st span e.T.Expr.ty && not (is_place e) then begin
     let value = expr st ctx e in
     let id = fresh st in
-    let label = fresh st in
-    let result = fresh st in
-    let body =
-      [
-        bind st ctx.scope span e.T.Expr.ty id value;
-        Stat.assign result { Expr.node = Expr.Local id; ty = value.Expr.ty };
-      ]
-    in
-    { Expr.node = Expr.Expand { label; body; result = Some result }; ty = value.Expr.ty }
+    let t = e.T.Expr.ty in
+    { Expr.node = Expr.Held { id; scope = arena st ctx.scope; value; layout = layout st span t }; ty = value.Expr.ty }
   end
   else value_of st ctx e
 
@@ -833,15 +826,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
             []
           in
           let run = code ~looping:true ~pass st ctx span body in
-          let i64 = Nodes.Ty.I64 in
-          let int n = { Expr.node = Expr.Int n; ty = i64 } in
-          (match !counter with
-          | Some id ->
-              let next =
-                { Expr.node = Expr.Binary { op = Expr.Add; left = { Expr.node = Expr.Local id; ty = i64 }; right = int 1L }; ty = i64 }
-              in
-              [ Stat.Let { id; value = int 1L }; Stat.Repeat { count; body = run @ [ Stat.assign id next ] } ]
-          | None -> [ Stat.Repeat { count; body = run } ])
+          [ Stat.Repeat { count; pass = !counter; body = run } ]
       | Ti.Run, [ T.Arg.Value value; body ] ->
           (* The block runs once and receives [value] as a parameter of its
              type receives an argument (memory.md §2.9). A block without a

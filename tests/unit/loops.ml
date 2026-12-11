@@ -10,32 +10,49 @@ open Support
 let looped_pushes () =
   let module C = Cgt.Nodes in
   let e node ty = { C.Expr.node; ty } in
-  let push =
-    C.Stat.Let
-      {
-        id = 11;
-        value =
-          e
-            (C.Expr.Runtime
-               { fn = Cgt.Runtime.List_push; args = [ e (C.Expr.Address 1) C.Ty.Ptr; e (C.Expr.Int 8L) C.Ty.I64 ] })
-            C.Ty.Ptr;
-      }
+  let push value =
+    C.Stat.Eval (e (C.Expr.Push { list = e (C.Expr.Address 1) C.Ty.Ptr; value; stride = 8; layout = None }) C.Ty.Void)
   in
-  let grow = C.Stat.Let { id = 10; value = e (C.Expr.Call { fn = "app$grow"; args = [ e (C.Expr.Local 2) C.Ty.Ptr ] }) C.Ty.I64 } in
-  let expand body = C.Stat.Eval (e (C.Expr.Expand { label = 20; body; result = None }) C.Ty.Void) in
+  let grow = e (C.Expr.Call { fn = "app$grow"; args = [ e (C.Expr.Local 2) C.Ty.Ptr ] }) C.Ty.I64 in
   let on = Sys.getenv_opt "ZANE_LOOP_PUSHES" <> Some "0" in
+  let looped = Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none in
   check "a loop's lone push has its room made ahead, unless switched off"
-    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push ] ] = if on then [ (1, 8L) ] else []);
-  check "not when the pushed value's call may grow a list"
-    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ grow; push ] ] = []);
-  (* A written-out push ends by leaving its own expansion (Loop_pushes),
-     which leaves nothing around the loop. *)
-  check "a push that leaves its own expansion has its room made ahead, unless switched off"
-    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push; C.Stat.Leave 20 ] ] = if on then [ (1, 8L) ] else []);
+    (looped [ push (e (C.Expr.Int 3L) C.Ty.I64) ] = if on then [ (1, 8L) ] else []);
+  check "not when the pushed value's call may grow a list" (looped [ push grow ] = []);
+  check "not when another statement of the loop may grow a list"
+    (looped [ C.Stat.Eval grow; push (e (C.Expr.Int 3L) C.Ty.I64) ] = []);
   check "not when the loop leaves an expansion around it"
-    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push; C.Stat.Leave 20 ]; C.Stat.Leave 30 ] = []);
+    (looped [ push (e (C.Expr.Int 3L) C.Ty.I64); C.Stat.Leave 30 ] = []);
   check "not when the loop may return"
-    (Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none [ expand [ push ]; C.Stat.Return (e C.Expr.Unit C.Ty.Void) ] = [])
+    (looped [ push (e (C.Expr.Int 3L) C.Ty.I64); C.Stat.Return (e C.Expr.Unit C.Ty.Void) ] = [])
+
+(* A new list's statement followed by pushes onto it is a run whose room
+   is made at its first push (Loop_shapes.runs): a new list with no pushes
+   of its own (Expr.Make_list) or the runtime's empty list, then pushes
+   (Expr.Push). A pass counter, written out (Stat.explicit), is the loop's
+   counter, stepping by one. *)
+let push_runs () =
+  let module C = Cgt.Nodes in
+  let e node ty = { C.Expr.node; ty } in
+  let push value =
+    C.Stat.Eval (e (C.Expr.Push { list = e (C.Expr.Address 1) C.Ty.Ptr; value; stride = 8; layout = None }) C.Ty.Void)
+  in
+  let three = e (C.Expr.Int 3L) C.Ty.I64 in
+  let made body = C.Stat.Let { id = 1; value = e (C.Expr.Make_list { list = 9; body }) C.Ty.Handle16 } in
+  let runs = Codegen__Loop_shapes.runs in
+  check "a new list's two pushes are a run" (runs [ made []; push three; push three ] = [ (1, 2) ]);
+  check "and the runtime's empty list's"
+    (runs
+       [ C.Stat.Let { id = 1; value = e (C.Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }) C.Ty.Handle16 }; push three; push three ]
+    = [ (1, 2) ]);
+  check "not a list made with pushes of its own" (runs [ made [ push three ]; push three; push three ] = []);
+  check "not one push" (runs [ made []; push three ] = []);
+  let loop = C.Stat.Repeat { count = three; pass = Some 5; body = [ C.Stat.Eval three ] } in
+  match C.Stat.explicit loop with
+  | [ C.Stat.Let { id = 5; _ }; C.Stat.Repeat { pass = None; body; _ } ] ->
+      let f = Codegen__Loop_shapes.facts body in
+      check "a pass counter written out is the loop's counter, stepping by one" (Codegen__Loop_shapes.counter f body = Some (5, 1))
+  | _ -> check "a pass counter is written out as a let and a step" false
 
 (* A function cannot change a list's count when nothing it runs can
    (Loop_pushes.pure). An imported function's body is another object's, so
@@ -49,7 +66,7 @@ let list_pure () =
   in
   let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = [] }) C.Ty.Void) in
   let program funcs =
-    { C.Program.funcs; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none }
+    { C.Program.funcs; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none; constants = [] }
   in
   let facts =
     Optimize__Loop_pushes.pure
@@ -177,7 +194,7 @@ let searches () =
   check "a scan that returns is a search" (searches [ read (local 5); leave; up ]);
   check "not one that never leaves" (not (searches [ read (local 5); up ]));
   check "nor one that holds a loop"
-    (not (searches [ read (local 5); leave; C.Stat.Repeat { count = int 4L; body = [] }; up ]));
+    (not (searches [ read (local 5); leave; C.Stat.Repeat { count = int 4L; pass = None; body = [] }; up ]));
   check "nor one whose index jumps while it reads its counter"
     (not (searches [ read (local 5); read (local 7); leave; set 5 (local 6) ]));
   check "a scan whose counter only steps is a search however its index moves"

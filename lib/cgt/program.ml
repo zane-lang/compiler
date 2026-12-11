@@ -153,6 +153,7 @@ let made st decl : Func.t =
     { Global.symbol = state; linkage; ty = Nodes.Ty.I64; per_thread = false }
     :: { Global.symbol = value; linkage; ty = lowered; per_thread = false }
     :: st.globals;
+  st.makers <- { Constant.maker = c.symbol; state; value } :: st.makers;
   let global g = ptr (Expr.Global g) in
   let scope = { arena = None; settles = []; wants = [] } in
   let ctx = { (constant_ctx ()) with scope } in
@@ -672,6 +673,7 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
              exports;
              plugin;
              list_facts = List_pure.none;
+             constants = List.rev st.makers;
            })
     in
     if foreign_roots then

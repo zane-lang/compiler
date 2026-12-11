@@ -102,7 +102,7 @@
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
     │       ├── body[5] > let:
-    │       │   ├── local: #8
+    │       │   ├── local: #6
     │       │   └── value > call:
     │       │       ├── type: ptr
     │       │       ├── fn: constants$ada
@@ -118,7 +118,7 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {handle, i64}
     │       │       │       ├── path: 1
-    │       │       │       └── base: local #8 : ptr
+    │       │       │       └── base: local #6 : ptr
     │       │       └── right: 36 : i64
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
@@ -128,23 +128,23 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @10
-    │       │       │   ├── result: #11
+    │       │       │   ├── label: @8
+    │       │       │   ├── result: #9
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #9
+    │       │       │   │   ├── local: #7
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: constants$ada
     │       │       │   │       └── args:
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #11
+    │       │       │   │   ├── place: #9
     │       │       │   │   └── value > deref:
     │       │       │   │       ├── type: i64
     │       │       │   │       └── ptr > offset:
     │       │       │   │           ├── within: {handle, i64}
     │       │       │   │           ├── path: 1
-    │       │       │   │           └── base: local #9 : ptr
-    │       │       │   └── body[2]: leave @10
+    │       │       │   │           └── base: local #7 : ptr
+    │       │       │   └── body[2]: leave @8
     │       │       └── right: 36 : i64
     │       ├── body[8] > eval > runtime:
     │       │   ├── type: void
@@ -155,12 +155,12 @@
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
     │       ├── body[10] > spawn:
-    │       │   ├── task: #16
+    │       │   ├── task: #12
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64}
     │       │   ├── args:
-    │       │   ├── dest: #17
+    │       │   ├── dest: #13
     │       │   └── layout: %primitives$I64
     │       ├── body[11] > eval > call:
     │       │   ├── type: void
@@ -170,14 +170,14 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @18
-    │       │       │   ├── result: #19
-    │       │       │   ├── body[0]: join #16
+    │       │       │   ├── label: @14
+    │       │       │   ├── result: #15
+    │       │       │   ├── body[0]: join #12
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #19
+    │       │       │       ├── place: #15
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #17 : ptr
+    │       │       │           └── ptr: address of #13 : ptr
     │       │       └── right: 94 : i64
     │       └── body[12] > return: unit : void
     ├── funcs[2] > func:
@@ -366,7 +366,7 @@
     │   │   │   │   └── args[0]: global constants$greeting.state
     │   │   │   └── right: 1 : i64
     │   │   └── body[0] > scope:
-    │   │       ├── id: %4
+    │   │       ├── id: %2
     │   │       ├── body[0] > store:
     │   │       │   ├── address: global constants$greeting.value
     │   │       │   └── value: "hello\n" : handle
@@ -443,13 +443,13 @@
     │   └── body[1] > return: global constants$origin.value
     └── funcs[14] > func:
         ├── symbol: zane.spawn.1
-        ├── params[0]: local #15 : ptr
+        ├── params[0]: local #11 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {i64}
             │   ├── path: 0
-            │   └── base: local #15 : ptr
+            │   └── base: local #11 : ptr
             └── value > call:
                 ├── type: i64
                 ├── fn: constants$peek()

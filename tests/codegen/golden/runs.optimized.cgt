@@ -41,66 +41,36 @@
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
     │       ├── body[2] > hold:
-    │       │   ├── local: #29
+    │       │   ├── local: #26
     │       │   ├── scope: %3
-    │       │   ├── value > expand:
+    │       │   ├── value > make list:
     │       │   │   ├── type: handle16
-    │       │   │   ├── label: @37
-    │       │   │   ├── result: #38
-    │       │   │   └── body[0] > assign:
-    │       │   │       ├── place: #38
-    │       │   │       └── value > runtime:
-    │       │   │           ├── type: handle16
-    │       │   │           ├── fn: zane_list_new
-    │       │   │           └── args:
+    │       │   │   ├── list: #28
+    │       │   │   └── body:
     │       │   └── layout: %primitives$ListRef<%primitives$I64>
-    │       ├── body[3] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @32
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #30
-    │       │   │   └── value: 1 : i64
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #31
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #29 : ptr
-    │       │   │       └── args[1]: 8 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #31 : ptr
-    │       │       ├── value: 1 : i64
-    │       │       └── layout: %primitives$I64
+    │       ├── body[3] > eval > push:
+    │       │   ├── list: address of #26 : ptr
+    │       │   ├── value: 1 : i64
+    │       │   ├── stride: 8
+    │       │   └── layout: %primitives$I64
     │       ├── body[4] > hold:
-    │       │   ├── local: #33
+    │       │   ├── local: #27
     │       │   ├── scope: %3
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_arguments
     │       │   │   └── args:
     │       │   └── layout: %primitives$List<%primitives$String>
-    │       ├── body[5] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @36
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #34
-    │       │   │   └── value > convert:
-    │       │   │       ├── type: i64
-    │       │   │       └── value > member:
-    │       │   │           ├── type: i32
-    │       │   │           ├── index: 1
-    │       │   │           └── value: local #33 : handle16
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #35
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #29 : ptr
-    │       │   │       └── args[1]: 8 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #35 : ptr
-    │       │       ├── value: local #34 : i64
-    │       │       └── layout: %primitives$I64
+    │       ├── body[5] > eval > push:
+    │       │   ├── list: address of #26 : ptr
+    │       │   ├── value > convert:
+    │       │   │   ├── type: i64
+    │       │   │   └── value > member:
+    │       │   │       ├── type: i32
+    │       │   │       ├── index: 1
+    │       │   │       └── value: local #27 : handle16
+    │       │   ├── stride: 8
+    │       │   └── layout: %primitives$I64
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: runs$check(%primitives$Bool)
@@ -112,7 +82,7 @@
     │       │       │   └── value > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #29 : handle16
+    │       │       │       └── value: local #26 : handle16
     │       │       └── right: 2 : i64
     │       └── body[7] > return: unit : void
     └── funcs[2] > func:

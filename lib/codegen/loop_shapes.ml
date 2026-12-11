@@ -10,28 +10,19 @@ open Cgt.Nodes
    copied back to it included. *)
 let names id s =
   Cgt.Traverse.exists_in [ s ]
-    ~expr:(fun e -> match e.Expr.node with Expr.Local l | Expr.Address l -> l = id | _ -> false)
+    ~expr:(fun e -> match e.Expr.node with Expr.Local l | Expr.Address l | Expr.Held { id = l; _ } -> l = id | _ -> false)
     ~stat:(function
       | Stat.Assign { place; _ } -> place.Expr.local = id
       | Stat.Let { id = l; _ } | Stat.Hold { id = l; _ } | Stat.Reserve { id = l; _ } -> l = id
       | Stat.Spawn { dest; _ } -> dest = Some id
       | _ -> false)
 
-let new_list (e : Expr.t) =
-  match e.Expr.node with Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] } -> true | _ -> false
-
-(* Whether [e] makes a new list: the runtime's call, or an expansion that
-   assigns it to its result and does nothing else. *)
+(* Whether [e] makes a new, empty list: the runtime's call, or a new list
+   with no pushes, as a folded empty list is (Expr.Make_list). *)
 let fresh_list (e : Expr.t) =
   match e.Expr.node with
-  | Expr.Expand
-      {
-        body = [ Stat.Assign { place = { Expr.local; path = []; deref = false; _ }; value } ];
-        result = Some r;
-        _;
-      } ->
-      local = r && new_list value
-  | _ -> new_list e
+  | Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] } | Expr.Make_list { body = []; _ } -> true
+  | _ -> false
 
 (* Experimental (docs/experiments/goose-comparison): unless
    ZANE_LIGHT_SCOPES=0, a scope nothing can put a block in -- every slot it
@@ -60,10 +51,12 @@ let light id body =
          match e.Expr.node with
          | Expr.Box _ | Expr.Text _ -> true
          | Expr.Runtime { fn; _ } -> not (quiet fn)
+         | Expr.Make_list _ | Expr.Push _ -> Option.fold ~none:false ~some:(fun fn -> not (quiet fn)) (Expr.runtime_call e)
          | Expr.Call { args; _ } | Expr.Call_value { args; _ } ->
              (not (scalar e.Expr.ty)) || (Cgt.Ref32.frames () && List.exists addressed args)
          | Expr.Copy _ | Expr.Take _ | Expr.Escape _ -> not (scalar e.Expr.ty)
          | Expr.Convert _ -> Cgt.Ref32.frames () && e.Expr.ty = Ty.Ref
+         | Expr.Held { scope; value; _ } -> scope = id && not (scalar value.Expr.ty)
          | _ -> false)
        ~stat:(function
          | Stat.Spawn _ | Stat.Join _ -> true
@@ -90,7 +83,11 @@ let own_lists ~(list_facts : Cgt.List_pure.t) params body =
   List.iter (fun (id, _) -> Hashtbl.replace escaped id ()) params;
   (* Only a slot a scope holds a list's handle in itself: a reference
      reaches a list other references may reach too. *)
-  Cgt.Traverse.walk_stats ignore
+  Cgt.Traverse.walk_stats
+    (fun e ->
+      match e.Expr.node with
+      | Expr.Held { id; value = { Expr.ty = Ty.Handle | Ty.Handle16; _ }; _ } -> Hashtbl.replace lists id ()
+      | _ -> ())
     (function
       | Stat.Hold { id; value = { Expr.ty = Ty.Handle | Ty.Handle16; _ }; _ } | Stat.Reserve { id; ty = Ty.Handle | Ty.Handle16; _ } ->
           Hashtbl.replace lists id ()
@@ -132,6 +129,9 @@ let own_lists ~(list_facts : Cgt.List_pure.t) params body =
         ignore fn;
         expr ~safe:true list;
         List.iter (expr ~safe:false) rest
+    | Expr.Push { list; value; _ } ->
+        expr ~safe:false value;
+        expr ~safe:true list
     | _ ->
         let es, bodies = Cgt.Traverse.expr_parts e in
         List.iter (expr ~safe:false) es;
@@ -197,9 +197,14 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
   if Sys.getenv_opt "ZANE_HOIST_HANDLES" = Some "0" then ([], Hashtbl.create 1)
   else
     let bound = Hashtbl.create 16 in
-    Cgt.Traverse.walk_stats ignore
+    Cgt.Traverse.walk_stats
+      (fun e ->
+        match e.Expr.node with
+        | Expr.Make_list { list = id; _ } | Expr.Held { id; _ } -> Hashtbl.replace bound id ()
+        | _ -> ())
       (function
-        | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } -> Hashtbl.replace bound id ()
+        | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Repeat { pass = Some id; _ } ->
+            Hashtbl.replace bound id ()
         | Stat.Assign { place; _ } -> Hashtbl.replace bound place.Expr.local ()
         | _ -> ())
       body;
@@ -312,8 +317,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
         ~expr:(fun e ->
           match e.Expr.node with
           | Expr.Call _ | Expr.Foreign_call _ -> true
-          | Expr.Runtime { fn; _ } when (Cgt.Runtime.facts fn).Cgt.Runtime.inert -> false
-          | Expr.Runtime _ -> true
+          | Expr.Runtime _ | Expr.Make_list _ | Expr.Push _ ->
+              not (Option.fold ~none:false ~some:(fun fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.inert) (Expr.runtime_call e))
           | _ -> false)
         ~stat:(fun _ -> false)
     in
@@ -369,8 +374,28 @@ let facts body =
           Hashtbl.replace defined id ()
       | Stat.Hold { id; _ } | Stat.Reserve { id; _ } -> Hashtbl.replace defined id ()
       | Stat.Assign { place; value } -> Hashtbl.add assigns place.Expr.local (place, value)
+      (* An inner loop's pass counter, as written out (Stat.explicit): a
+         [let] of 1 and a step its loop's body makes. *)
+      | Stat.Repeat { pass = Some id; _ } as s -> (
+          Hashtbl.replace defined id ();
+          match Stat.explicit s with
+          | [ Stat.Let { value; _ }; Stat.Repeat { body = stepped; _ } ] -> (
+              Hashtbl.replace lets id value;
+              match List.rev stepped with
+              | Stat.Assign { place; value } :: _ -> Hashtbl.add assigns id (place, value)
+              | _ -> ())
+          | _ -> ())
       | _ -> ())
     body;
+  Cgt.Traverse.walk_stats
+    (fun e ->
+      match e.Expr.node with
+      | Expr.Make_list { list; _ } ->
+          Hashtbl.replace lets list { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }; ty = e.Expr.ty };
+          Hashtbl.replace defined list ()
+      | Expr.Held { id; _ } -> Hashtbl.replace defined id ()
+      | _ -> ())
+    ignore body;
   let results = Hashtbl.create 16 in
   Cgt.Traverse.walk_stats
     (fun e ->
@@ -580,34 +605,13 @@ let searches body =
    own [Leave] inside them not counting (Cgt.Traverse.leaves). *)
 let leaving = Cgt.Traverse.leaves
 
-(* The stride of [s] when it is one push onto the list in [id]: an
-   expansion whose own body makes the push, after nothing that may leave
-   it, and names the list nowhere else. *)
+(* The stride of [s] when it is one push onto the list in [id] (Expr.Push)
+   whose value cannot leave it and names the list nowhere. *)
 let push_of id (s : Stat.t) =
   match s with
-  | Stat.Eval { Expr.node = Expr.Expand { body; _ }; _ } ->
-      let rec go before = function
-        | Stat.Let
-            {
-              value =
-                {
-                  Expr.node =
-                    Expr.Runtime
-                      {
-                        fn = Cgt.Runtime.List_push;
-                        args = [ { Expr.node = Expr.Address l; _ }; { Expr.node = Expr.Int stride; _ } ];
-                      };
-                  _;
-                };
-              _;
-            }
-          :: after
-          when l = id ->
-            if List.exists (names id) (before @ after) || leaving before then None else Some stride
-        | s :: rest -> go (s :: before) rest
-        | [] -> None
-      in
-      go [] body
+  | Stat.Eval { Expr.node = Expr.Push { list = { Expr.node = Expr.Address l; _ }; value; stride; _ }; _ }
+    when l = id && not (names id (Stat.Eval value) || leaving [ Stat.Eval value ]) ->
+      Some (Int64.of_int stride)
   | _ -> None
 
 (* The runs of pushes in [body], each as the list's local and the pushes in
@@ -650,22 +654,16 @@ let may_grow ~(list_facts : Cgt.List_pure.t) s =
       | Expr.Call { fn; _ } -> not (Cgt.List_pure.pure list_facts fn)
       | Expr.Call_value _ -> true
       | Expr.Foreign_call _ -> not list_facts.Cgt.List_pure.c_stays
-      | Expr.Runtime { fn; _ } -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows
-      | _ -> false)
+      | _ -> ( match Expr.runtime_call e with Some fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows | None -> false))
     ~stat:(function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false)
 
-(* The statements of [s]'s expansion other than its push onto [id]: where
+(* What [s], a push onto [id], runs besides making room in the list: where
    the pushed value is made and moved in, which may grow the list through a
    reference as any other statement may. *)
 let around id (s : Stat.t) =
   match s with
-  | Stat.Eval { Expr.node = Expr.Expand { body; _ }; _ } ->
-      List.filter
-        (function
-          | Stat.Let { value = { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_push; args = { Expr.node = Expr.Address l; _ } :: _ }; _ }; _ } ->
-              l <> id
-          | _ -> true)
-        body
+  | Stat.Eval { Expr.node = Expr.Push { list = { Expr.node = Expr.Address l; _ }; value; _ }; _ } when l = id ->
+      [ Stat.Eval value ]
   | _ -> []
 
 let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
@@ -675,22 +673,7 @@ let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
       List.sort_uniq compare
         (List.filter_map
            (function
-             | Stat.Eval { Expr.node = Expr.Expand { body; _ }; _ } ->
-                 List.find_map
-                   (function
-                     | Stat.Let
-                         {
-                           value =
-                             {
-                               Expr.node =
-                                 Expr.Runtime { fn = Cgt.Runtime.List_push; args = { Expr.node = Expr.Address l; _ } :: _ };
-                               _;
-                             };
-                           _;
-                         } ->
-                         Some l
-                     | _ -> None)
-                   body
+             | Stat.Eval { Expr.node = Expr.Push { list = { Expr.node = Expr.Address l; _ }; _ }; _ } -> Some l
              | _ -> None)
            body)
     in

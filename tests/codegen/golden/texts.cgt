@@ -35,29 +35,22 @@
     │       │   ├── value: "ab" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #6
+    │       │   ├── local: #4
     │       │   ├── scope: %2
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: zane_text_join
     │       │   │   ├── args[0]: local #1 : handle
-    │       │   │   └── args[1] > expand:
-    │       │   │       ├── type: handle
-    │       │   │       ├── label: @4
-    │       │   │       ├── result: #5
-    │       │   │       ├── body[0] > hold:
-    │       │   │       │   ├── local: #3
-    │       │   │       │   ├── scope: %2
-    │       │   │       │   ├── value: "cd\n" : handle
-    │       │   │       │   └── layout: %primitives$String
-    │       │   │       └── body[1] > assign:
-    │       │   │           ├── place: #5
-    │       │   │           └── value: local #3 : handle
+    │       │   │   └── args[1] > held:
+    │       │   │       ├── local: #3
+    │       │   │       ├── scope: %2
+    │       │   │       ├── value: "cd\n" : handle
+    │       │   │       └── layout: %primitives$String
     │       │   └── layout: %primitives$String
     │       ├── body[2] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: local #6 : handle
+    │       │   └── args[0]: local #4 : handle
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: texts$check(%primitives$Bool)
@@ -67,34 +60,20 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0] > expand:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── label: @11
-    │       │       │   │   ├── result: #12
-    │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   ├── local: #10
-    │       │       │   │   │   ├── scope: %2
-    │       │       │   │   │   ├── value > runtime:
-    │       │       │   │   │   │   ├── type: handle
-    │       │       │   │   │   │   ├── fn: zane_text_join
-    │       │       │   │   │   │   ├── args[0]: local #1 : handle
-    │       │       │   │   │   │   └── args[1] > expand:
-    │       │       │   │   │   │       ├── type: handle
-    │       │       │   │   │   │       ├── label: @8
-    │       │       │   │   │   │       ├── result: #9
-    │       │       │   │   │   │       ├── body[0] > hold:
-    │       │       │   │   │   │       │   ├── local: #7
-    │       │       │   │   │   │       │   ├── scope: %2
-    │       │       │   │   │   │       │   ├── value: "cd\n" : handle
-    │       │       │   │   │   │       │   └── layout: %primitives$String
-    │       │       │   │   │   │       └── body[1] > assign:
-    │       │       │   │   │   │           ├── place: #9
-    │       │       │   │   │   │           └── value: local #7 : handle
-    │       │       │   │   │   └── layout: %primitives$String
-    │       │       │   │   └── body[1] > assign:
-    │       │       │   │       ├── place: #12
-    │       │       │   │       └── value: local #10 : handle
-    │       │       │   └── args[1]: local #6 : handle
+    │       │       │   ├── args[0] > held:
+    │       │       │   │   ├── local: #6
+    │       │       │   │   ├── scope: %2
+    │       │       │   │   ├── value > runtime:
+    │       │       │   │   │   ├── type: handle
+    │       │       │   │   │   ├── fn: zane_text_join
+    │       │       │   │   │   ├── args[0]: local #1 : handle
+    │       │       │   │   │   └── args[1] > held:
+    │       │       │   │   │       ├── local: #5
+    │       │       │   │   │       ├── scope: %2
+    │       │       │   │   │       ├── value: "cd\n" : handle
+    │       │       │   │   │       └── layout: %primitives$String
+    │       │       │   │   └── layout: %primitives$String
+    │       │       │   └── args[1]: local #4 : handle
     │       │       └── right: 1 : i64
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
@@ -108,7 +87,7 @@
     │       │           │   ├── type: i64
     │       │           │   ├── fn: zane_text_equal
     │       │           │   ├── args[0]: local #1 : handle
-    │       │           │   └── args[1]: local #6 : handle
+    │       │           │   └── args[1]: local #4 : handle
     │       │           └── right: 1 : i64
     │       ├── body[5] > eval > call:
     │       │   ├── type: void
@@ -119,51 +98,37 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0] > expand:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── label: @16
-    │       │       │   │   ├── result: #17
-    │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   ├── local: #15
-    │       │       │   │   │   ├── scope: %2
-    │       │       │   │   │   ├── value > expand:
-    │       │       │   │   │   │   ├── type: handle
-    │       │       │   │   │   │   ├── label: @13
-    │       │       │   │   │   │   ├── result: #14
-    │       │       │   │   │   │   ├── body[0] > assign:
-    │       │       │   │   │   │   │   ├── place: #14
-    │       │       │   │   │   │   │   └── value > escape:
-    │       │       │   │   │   │   │       ├── exit: @13
-    │       │       │   │   │   │   │       ├── value > runtime:
-    │       │       │   │   │   │   │       │   ├── type: handle
-    │       │       │   │   │   │   │       │   ├── fn: zane_text_join
-    │       │       │   │   │   │   │       │   ├── args[0]: local #1 : handle
-    │       │       │   │   │   │   │       │   └── args[1]: local #1 : handle
-    │       │       │   │   │   │   │       └── layout: %primitives$String
-    │       │       │   │   │   │   └── body[1]: leave @13
-    │       │       │   │   │   └── layout: %primitives$String
-    │       │       │   │   └── body[1] > assign:
-    │       │       │   │       ├── place: #17
-    │       │       │   │       └── value: local #15 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @19
-    │       │       │       ├── result: #20
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #18
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "abab" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #20
-    │       │       │           └── value: local #18 : handle
+    │       │       │   ├── args[0] > held:
+    │       │       │   │   ├── local: #9
+    │       │       │   │   ├── scope: %2
+    │       │       │   │   ├── value > expand:
+    │       │       │   │   │   ├── type: handle
+    │       │       │   │   │   ├── label: @7
+    │       │       │   │   │   ├── result: #8
+    │       │       │   │   │   ├── body[0] > assign:
+    │       │       │   │   │   │   ├── place: #8
+    │       │       │   │   │   │   └── value > escape:
+    │       │       │   │   │   │       ├── exit: @7
+    │       │       │   │   │   │       ├── value > runtime:
+    │       │       │   │   │   │       │   ├── type: handle
+    │       │       │   │   │   │       │   ├── fn: zane_text_join
+    │       │       │   │   │   │       │   ├── args[0]: local #1 : handle
+    │       │       │   │   │   │       │   └── args[1]: local #1 : handle
+    │       │       │   │   │   │       └── layout: %primitives$String
+    │       │       │   │   │   └── body[1]: leave @7
+    │       │       │   │   └── layout: %primitives$String
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #10
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "abab" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[6] > hold:
-    │       │   ├── local: #21
+    │       │   ├── local: #11
     │       │   ├── scope: %2
     │       │   ├── value > copy:
     │       │   │   ├── type: handle
-    │       │   │   ├── value: local #6 : handle
+    │       │   │   ├── value: local #4 : handle
     │       │   │   └── layout: %primitives$String
     │       │   └── layout: %primitives$String
     │       ├── body[7] > eval > call:
@@ -175,22 +140,15 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #21 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @23
-    │       │       │       ├── result: #24
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #22
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "abcd\n" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #24
-    │       │       │           └── value: local #22 : handle
+    │       │       │   ├── args[0]: local #11 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #12
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "abcd\n" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[8] > overwrite:
-    │       │   ├── address: address of #6 : ptr
+    │       │   ├── address: address of #4 : ptr
     │       │   ├── value: "again" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[9] > eval > call:
@@ -202,19 +160,12 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #6 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @26
-    │       │       │       ├── result: #27
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #25
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "again" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #27
-    │       │       │           └── value: local #25 : handle
+    │       │       │   ├── args[0]: local #4 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #13
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "again" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[10] > eval > call:
     │       │   ├── type: void
@@ -225,22 +176,15 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #21 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @29
-    │       │       │       ├── result: #30
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #28
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "abcd\n" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #30
-    │       │       │           └── value: local #28 : handle
+    │       │       │   ├── args[0]: local #11 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #14
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "abcd\n" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[11] > hold:
-    │       │   ├── local: #34
+    │       │   ├── local: #16
     │       │   ├── scope: %2
     │       │   ├── value > call:
     │       │   │   ├── type: {handle}
@@ -248,8 +192,8 @@
     │       │   │   └── args[0]: "ada" : handle
     │       │   └── layout: texts$Person
     │       ├── body[12] > let:
-    │       │   ├── local: #35
-    │       │   └── value: address of #34 : ptr
+    │       │   ├── local: #17
+    │       │   └── value: address of #16 : ptr
     │       ├── body[13] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: texts$check(%primitives$Bool)
@@ -259,68 +203,47 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0] > expand:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── label: @44
-    │       │       │   │   ├── result: #45
-    │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   ├── local: #43
-    │       │       │   │   │   ├── scope: %2
-    │       │       │   │   │   ├── value > expand:
-    │       │       │   │   │   │   ├── type: handle
-    │       │       │   │   │   │   ├── label: @37
-    │       │       │   │   │   │   ├── result: #38
-    │       │       │   │   │   │   ├── body[0] > let:
-    │       │       │   │   │   │   │   ├── local: #36
-    │       │       │   │   │   │   │   └── value: local #35 : ptr
-    │       │       │   │   │   │   └── body[1] > scope:
-    │       │       │   │   │   │       ├── id: %42
-    │       │       │   │   │   │       ├── body[0] > assign:
-    │       │       │   │   │   │       │   ├── place: #38
-    │       │       │   │   │   │       │   └── value > escape:
-    │       │       │   │   │   │       │       ├── exit: @37
-    │       │       │   │   │   │       │       ├── value > runtime:
-    │       │       │   │   │   │       │       │   ├── type: handle
-    │       │       │   │   │   │       │       │   ├── fn: zane_text_join
-    │       │       │   │   │   │       │       │   ├── args[0] > expand:
-    │       │       │   │   │   │       │       │   │   ├── type: handle
-    │       │       │   │   │   │       │       │   │   ├── label: @40
-    │       │       │   │   │   │       │       │   │   ├── result: #41
-    │       │       │   │   │   │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   │       │       │   │   │   ├── local: #39
-    │       │       │   │   │   │       │       │   │   │   ├── scope: %42
-    │       │       │   │   │   │       │       │   │   │   ├── value: "hello, " : handle
-    │       │       │   │   │   │       │       │   │   │   └── layout: %primitives$String
-    │       │       │   │   │   │       │       │   │   └── body[1] > assign:
-    │       │       │   │   │   │       │       │   │       ├── place: #41
-    │       │       │   │   │   │       │       │   │       └── value: local #39 : handle
-    │       │       │   │   │   │       │       │   └── args[1] > deref:
-    │       │       │   │   │   │       │       │       ├── type: handle
-    │       │       │   │   │   │       │       │       └── ptr > offset:
-    │       │       │   │   │   │       │       │           ├── within: {handle}
-    │       │       │   │   │   │       │       │           ├── path: 0
-    │       │       │   │   │   │       │       │           └── base: local #36 : ptr
-    │       │       │   │   │   │       │       └── layout: %primitives$String
-    │       │       │   │   │   │       └── body[1]: leave @37
-    │       │       │   │   │   └── layout: %primitives$String
-    │       │       │   │   └── body[1] > assign:
-    │       │       │   │       ├── place: #45
-    │       │       │   │       └── value: local #43 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @47
-    │       │       │       ├── result: #48
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #46
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "hello, ada" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #48
-    │       │       │           └── value: local #46 : handle
+    │       │       │   ├── args[0] > held:
+    │       │       │   │   ├── local: #23
+    │       │       │   │   ├── scope: %2
+    │       │       │   │   ├── value > expand:
+    │       │       │   │   │   ├── type: handle
+    │       │       │   │   │   ├── label: @19
+    │       │       │   │   │   ├── result: #20
+    │       │       │   │   │   ├── body[0] > let:
+    │       │       │   │   │   │   ├── local: #18
+    │       │       │   │   │   │   └── value: local #17 : ptr
+    │       │       │   │   │   └── body[1] > scope:
+    │       │       │   │   │       ├── id: %22
+    │       │       │   │   │       ├── body[0] > assign:
+    │       │       │   │   │       │   ├── place: #20
+    │       │       │   │   │       │   └── value > escape:
+    │       │       │   │   │       │       ├── exit: @19
+    │       │       │   │   │       │       ├── value > runtime:
+    │       │       │   │   │       │       │   ├── type: handle
+    │       │       │   │   │       │       │   ├── fn: zane_text_join
+    │       │       │   │   │       │       │   ├── args[0] > held:
+    │       │       │   │   │       │       │   │   ├── local: #21
+    │       │       │   │   │       │       │   │   ├── scope: %22
+    │       │       │   │   │       │       │   │   ├── value: "hello, " : handle
+    │       │       │   │   │       │       │   │   └── layout: %primitives$String
+    │       │       │   │   │       │       │   └── args[1] > deref:
+    │       │       │   │   │       │       │       ├── type: handle
+    │       │       │   │   │       │       │       └── ptr > offset:
+    │       │       │   │   │       │       │           ├── within: {handle}
+    │       │       │   │   │       │       │           ├── path: 0
+    │       │       │   │   │       │       │           └── base: local #18 : ptr
+    │       │       │   │   │       │       └── layout: %primitives$String
+    │       │       │   │   │       └── body[1]: leave @19
+    │       │       │   │   └── layout: %primitives$String
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #24
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "hello, ada" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[14] > hold:
-    │       │   ├── local: #49
+    │       │   ├── local: #25
     │       │   ├── scope: %2
     │       │   ├── value > copy:
     │       │   │   ├── type: handle
@@ -329,30 +252,23 @@
     │       │   │   │   └── ptr > offset:
     │       │   │   │       ├── within: {handle}
     │       │   │   │       ├── path: 0
-    │       │   │   │       └── base: address of #34 : ptr
+    │       │   │   │       └── base: address of #16 : ptr
     │       │   │   └── layout: %primitives$String
     │       │   └── layout: %primitives$String
     │       ├── body[15] > overwrite:
     │       │   ├── address > offset:
     │       │   │   ├── within: {handle}
     │       │   │   ├── path: 0
-    │       │   │   └── base: address of #34 : ptr
+    │       │   │   └── base: address of #16 : ptr
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: zane_text_join
     │       │   │   ├── args[0]: local #1 : handle
-    │       │   │   └── args[1] > expand:
-    │       │   │       ├── type: handle
-    │       │   │       ├── label: @51
-    │       │   │       ├── result: #52
-    │       │   │       ├── body[0] > hold:
-    │       │   │       │   ├── local: #50
-    │       │   │       │   ├── scope: %2
-    │       │   │       │   ├── value: "!" : handle
-    │       │   │       │   └── layout: %primitives$String
-    │       │   │       └── body[1] > assign:
-    │       │   │           ├── place: #52
-    │       │   │           └── value: local #50 : handle
+    │       │   │   └── args[1] > held:
+    │       │   │       ├── local: #26
+    │       │   │       ├── scope: %2
+    │       │   │       ├── value: "!" : handle
+    │       │   │       └── layout: %primitives$String
     │       │   └── layout: %primitives$String
     │       ├── body[16] > eval > call:
     │       │   ├── type: void
@@ -363,65 +279,44 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0] > expand:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── label: @61
-    │       │       │   │   ├── result: #62
-    │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   ├── local: #60
-    │       │       │   │   │   ├── scope: %2
-    │       │       │   │   │   ├── value > expand:
-    │       │       │   │   │   │   ├── type: handle
-    │       │       │   │   │   │   ├── label: @54
-    │       │       │   │   │   │   ├── result: #55
-    │       │       │   │   │   │   ├── body[0] > let:
-    │       │       │   │   │   │   │   ├── local: #53
-    │       │       │   │   │   │   │   └── value: local #35 : ptr
-    │       │       │   │   │   │   └── body[1] > scope:
-    │       │       │   │   │   │       ├── id: %59
-    │       │       │   │   │   │       ├── body[0] > assign:
-    │       │       │   │   │   │       │   ├── place: #55
-    │       │       │   │   │   │       │   └── value > escape:
-    │       │       │   │   │   │       │       ├── exit: @54
-    │       │       │   │   │   │       │       ├── value > runtime:
-    │       │       │   │   │   │       │       │   ├── type: handle
-    │       │       │   │   │   │       │       │   ├── fn: zane_text_join
-    │       │       │   │   │   │       │       │   ├── args[0] > expand:
-    │       │       │   │   │   │       │       │   │   ├── type: handle
-    │       │       │   │   │   │       │       │   │   ├── label: @57
-    │       │       │   │   │   │       │       │   │   ├── result: #58
-    │       │       │   │   │   │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   │       │       │   │   │   ├── local: #56
-    │       │       │   │   │   │       │       │   │   │   ├── scope: %59
-    │       │       │   │   │   │       │       │   │   │   ├── value: "hello, " : handle
-    │       │       │   │   │   │       │       │   │   │   └── layout: %primitives$String
-    │       │       │   │   │   │       │       │   │   └── body[1] > assign:
-    │       │       │   │   │   │       │       │   │       ├── place: #58
-    │       │       │   │   │   │       │       │   │       └── value: local #56 : handle
-    │       │       │   │   │   │       │       │   └── args[1] > deref:
-    │       │       │   │   │   │       │       │       ├── type: handle
-    │       │       │   │   │   │       │       │       └── ptr > offset:
-    │       │       │   │   │   │       │       │           ├── within: {handle}
-    │       │       │   │   │   │       │       │           ├── path: 0
-    │       │       │   │   │   │       │       │           └── base: local #53 : ptr
-    │       │       │   │   │   │       │       └── layout: %primitives$String
-    │       │       │   │   │   │       └── body[1]: leave @54
-    │       │       │   │   │   └── layout: %primitives$String
-    │       │       │   │   └── body[1] > assign:
-    │       │       │   │       ├── place: #62
-    │       │       │   │       └── value: local #60 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @64
-    │       │       │       ├── result: #65
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #63
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "hello, ab!" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #65
-    │       │       │           └── value: local #63 : handle
+    │       │       │   ├── args[0] > held:
+    │       │       │   │   ├── local: #32
+    │       │       │   │   ├── scope: %2
+    │       │       │   │   ├── value > expand:
+    │       │       │   │   │   ├── type: handle
+    │       │       │   │   │   ├── label: @28
+    │       │       │   │   │   ├── result: #29
+    │       │       │   │   │   ├── body[0] > let:
+    │       │       │   │   │   │   ├── local: #27
+    │       │       │   │   │   │   └── value: local #17 : ptr
+    │       │       │   │   │   └── body[1] > scope:
+    │       │       │   │   │       ├── id: %31
+    │       │       │   │   │       ├── body[0] > assign:
+    │       │       │   │   │       │   ├── place: #29
+    │       │       │   │   │       │   └── value > escape:
+    │       │       │   │   │       │       ├── exit: @28
+    │       │       │   │   │       │       ├── value > runtime:
+    │       │       │   │   │       │       │   ├── type: handle
+    │       │       │   │   │       │       │   ├── fn: zane_text_join
+    │       │       │   │   │       │       │   ├── args[0] > held:
+    │       │       │   │   │       │       │   │   ├── local: #30
+    │       │       │   │   │       │       │   │   ├── scope: %31
+    │       │       │   │   │       │       │   │   ├── value: "hello, " : handle
+    │       │       │   │   │       │       │   │   └── layout: %primitives$String
+    │       │       │   │   │       │       │   └── args[1] > deref:
+    │       │       │   │   │       │       │       ├── type: handle
+    │       │       │   │   │       │       │       └── ptr > offset:
+    │       │       │   │   │       │       │           ├── within: {handle}
+    │       │       │   │   │       │       │           ├── path: 0
+    │       │       │   │   │       │       │           └── base: local #27 : ptr
+    │       │       │   │   │       │       └── layout: %primitives$String
+    │       │       │   │   │       └── body[1]: leave @28
+    │       │       │   │   └── layout: %primitives$String
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #33
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "hello, ab!" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[17] > eval > call:
     │       │   ├── type: void
@@ -432,22 +327,15 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #49 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @67
-    │       │       │       ├── result: #68
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #66
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "ada" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #68
-    │       │       │           └── value: local #66 : handle
+    │       │       │   ├── args[0]: local #25 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #34
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "ada" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[18] > hold:
-    │       │   ├── local: #69
+    │       │   ├── local: #35
     │       │   ├── scope: %2
     │       │   ├── value > case:
     │       │   │   ├── type: packed <handle | void>
@@ -459,25 +347,25 @@
     │       │   ├── fn: texts$check(%primitives$Bool)
     │       │   └── args[0] > expand:
     │       │       ├── type: i1
-    │       │       ├── label: @70
-    │       │       ├── result: #71
+    │       │       ├── label: @36
+    │       │       ├── result: #37
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #72
-    │       │       │   └── value: address of #69 : ptr
+    │       │       │   ├── local: #38
+    │       │       │   └── value: address of #35 : ptr
     │       │       └── body[1] > switch:
     │       │           ├── value > deref:
     │       │           │   ├── type: packed <handle | void>
-    │       │           │   └── ptr: local #72 : ptr
+    │       │           │   └── ptr: local #38 : ptr
     │       │           ├── cases[0] > case 0[0] > let:
-    │       │           │   ├── local: #73
+    │       │           │   ├── local: #39
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <handle | void>
     │       │           │       ├── path: 0
-    │       │           │       └── base: local #72 : ptr
+    │       │           │       └── base: local #38 : ptr
     │       │           ├── cases[0] > case 0[1] > scope:
-    │       │           │   ├── id: %77
+    │       │           │   ├── id: %41
     │       │           │   ├── body[0] > assign:
-    │       │           │   │   ├── place: #71
+    │       │           │   │   ├── place: #37
     │       │           │   │   └── value > binary:
     │       │           │   │       ├── type: i1
     │       │           │   │       ├── op: ==
@@ -486,40 +374,33 @@
     │       │           │   │       │   ├── fn: zane_text_equal
     │       │           │   │       │   ├── args[0] > deref:
     │       │           │   │       │   │   ├── type: handle
-    │       │           │   │       │   │   └── ptr: local #73 : ptr
-    │       │           │   │       │   └── args[1] > expand:
-    │       │           │   │       │       ├── type: handle
-    │       │           │   │       │       ├── label: @75
-    │       │           │   │       │       ├── result: #76
-    │       │           │   │       │       ├── body[0] > hold:
-    │       │           │   │       │       │   ├── local: #74
-    │       │           │   │       │       │   ├── scope: %77
-    │       │           │   │       │       │   ├── value: "abcd?" : handle
-    │       │           │   │       │       │   └── layout: %primitives$String
-    │       │           │   │       │       └── body[1] > assign:
-    │       │           │   │       │           ├── place: #76
-    │       │           │   │       │           └── value: local #74 : handle
+    │       │           │   │       │   │   └── ptr: local #39 : ptr
+    │       │           │   │       │   └── args[1] > held:
+    │       │           │   │       │       ├── local: #40
+    │       │           │   │       │       ├── scope: %41
+    │       │           │   │       │       ├── value: "abcd?" : handle
+    │       │           │   │       │       └── layout: %primitives$String
     │       │           │   │       └── right: 1 : i64
-    │       │           │   └── body[1]: leave @70
+    │       │           │   └── body[1]: leave @36
     │       │           ├── cases[1] > case 1[0] > let:
-    │       │           │   ├── local: #78
+    │       │           │   ├── local: #42
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <handle | void>
     │       │           │       ├── path: 1
-    │       │           │       └── base: local #72 : ptr
+    │       │           │       └── base: local #38 : ptr
     │       │           ├── cases[1] > case 1[1] > assign:
-    │       │           │   ├── place: #71
+    │       │           │   ├── place: #37
     │       │           │   └── value: false : i1
-    │       │           └── cases[1] > case 1[2]: leave @70
+    │       │           └── cases[1] > case 1[2]: leave @36
     │       ├── body[20] > overwrite:
-    │       │   ├── address: address of #69 : ptr
+    │       │   ├── address: address of #35 : ptr
     │       │   ├── value > case:
     │       │   │   ├── type: packed <handle | void>
     │       │   │   ├── index: 1
     │       │   │   └── payload: unit : void
     │       │   └── layout: texts$Tagged
     │       ├── body[21] > hold:
-    │       │   ├── local: #82
+    │       │   ├── local: #44
     │       │   ├── scope: %2
     │       │   ├── value > call:
     │       │   │   ├── type: {handle}
@@ -529,32 +410,25 @@
     │       ├── body[22] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: texts$rename(this texts$Person, %primitives$String)
-    │       │   ├── args[0]: address of #82 : ptr
+    │       │   ├── args[0]: address of #44 : ptr
     │       │   └── args[1] > runtime:
     │       │       ├── type: handle
     │       │       ├── fn: zane_text_join
     │       │       ├── args[0]: local #1 : handle
-    │       │       └── args[1] > expand:
-    │       │           ├── type: handle
-    │       │           ├── label: @84
-    │       │           ├── result: #85
-    │       │           ├── body[0] > hold:
-    │       │           │   ├── local: #83
-    │       │           │   ├── scope: %2
-    │       │           │   ├── value: "?" : handle
-    │       │           │   └── layout: %primitives$String
-    │       │           └── body[1] > assign:
-    │       │               ├── place: #85
-    │       │               └── value: local #83 : handle
+    │       │       └── args[1] > held:
+    │       │           ├── local: #45
+    │       │           ├── scope: %2
+    │       │           ├── value: "?" : handle
+    │       │           └── layout: %primitives$String
     │       ├── body[23] > hold:
-    │       │   ├── local: #89
+    │       │   ├── local: #47
     │       │   ├── scope: %2
     │       │   ├── value > case:
     │       │   │   ├── type: packed <{handle} | void>
     │       │   │   ├── index: 0
     │       │   │   └── payload > take:
     │       │   │       ├── type: {handle}
-    │       │   │       ├── address: address of #82 : ptr
+    │       │   │       ├── address: address of #44 : ptr
     │       │   │       └── layout: texts$Person
     │       │   └── layout: texts$Holder
     │       ├── body[24] > eval > call:
@@ -562,124 +436,103 @@
     │       │   ├── fn: texts$check(%primitives$Bool)
     │       │   └── args[0] > expand:
     │       │       ├── type: i1
-    │       │       ├── label: @90
-    │       │       ├── result: #91
+    │       │       ├── label: @48
+    │       │       ├── result: #49
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #92
-    │       │       │   └── value: address of #89 : ptr
+    │       │       │   ├── local: #50
+    │       │       │   └── value: address of #47 : ptr
     │       │       └── body[1] > switch:
     │       │           ├── value > deref:
     │       │           │   ├── type: packed <{handle} | void>
-    │       │           │   └── ptr: local #92 : ptr
+    │       │           │   └── ptr: local #50 : ptr
     │       │           ├── cases[0] > case 0[0] > let:
-    │       │           │   ├── local: #93
+    │       │           │   ├── local: #51
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <{handle} | void>
     │       │           │       ├── path: 0
-    │       │           │       └── base: local #92 : ptr
+    │       │           │       └── base: local #50 : ptr
     │       │           ├── cases[0] > case 0[1] > scope:
-    │       │           │   ├── id: %103
+    │       │           │   ├── id: %57
     │       │           │   ├── body[0] > assign:
-    │       │           │   │   ├── place: #91
+    │       │           │   │   ├── place: #49
     │       │           │   │   └── value > binary:
     │       │           │   │       ├── type: i1
     │       │           │   │       ├── op: ==
     │       │           │   │       ├── left > runtime:
     │       │           │   │       │   ├── type: i64
     │       │           │   │       │   ├── fn: zane_text_equal
-    │       │           │   │       │   ├── args[0] > expand:
-    │       │           │   │       │   │   ├── type: handle
-    │       │           │   │       │   │   ├── label: @101
-    │       │           │   │       │   │   ├── result: #102
-    │       │           │   │       │   │   ├── body[0] > hold:
-    │       │           │   │       │   │   │   ├── local: #100
-    │       │           │   │       │   │   │   ├── scope: %103
-    │       │           │   │       │   │   │   ├── value > expand:
-    │       │           │   │       │   │   │   │   ├── type: handle
-    │       │           │   │       │   │   │   │   ├── label: @94
-    │       │           │   │       │   │   │   │   ├── result: #95
-    │       │           │   │       │   │   │   │   └── body[0] > scope:
-    │       │           │   │       │   │   │   │       ├── id: %99
-    │       │           │   │       │   │   │   │       ├── body[0] > assign:
-    │       │           │   │       │   │   │   │       │   ├── place: #95
-    │       │           │   │       │   │   │   │       │   └── value > escape:
-    │       │           │   │       │   │   │   │       │       ├── exit: @94
-    │       │           │   │       │   │   │   │       │       ├── value > runtime:
-    │       │           │   │       │   │   │   │       │       │   ├── type: handle
-    │       │           │   │       │   │   │   │       │       │   ├── fn: zane_text_join
-    │       │           │   │       │   │   │   │       │       │   ├── args[0] > expand:
-    │       │           │   │       │   │   │   │       │       │   │   ├── type: handle
-    │       │           │   │       │   │   │   │       │       │   │   ├── label: @97
-    │       │           │   │       │   │   │   │       │       │   │   ├── result: #98
-    │       │           │   │       │   │   │   │       │       │   │   ├── body[0] > hold:
-    │       │           │   │       │   │   │   │       │       │   │   │   ├── local: #96
-    │       │           │   │       │   │   │   │       │       │   │   │   ├── scope: %99
-    │       │           │   │       │   │   │   │       │       │   │   │   ├── value: "hello, " : handle
-    │       │           │   │       │   │   │   │       │       │   │   │   └── layout: %primitives$String
-    │       │           │   │       │   │   │   │       │       │   │   └── body[1] > assign:
-    │       │           │   │       │   │   │   │       │       │   │       ├── place: #98
-    │       │           │   │       │   │   │   │       │       │   │       └── value: local #96 : handle
-    │       │           │   │       │   │   │   │       │       │   └── args[1] > deref:
-    │       │           │   │       │   │   │   │       │       │       ├── type: handle
-    │       │           │   │       │   │   │   │       │       │       └── ptr > offset:
-    │       │           │   │       │   │   │   │       │       │           ├── within: {handle}
-    │       │           │   │       │   │   │   │       │       │           ├── path: 0
-    │       │           │   │       │   │   │   │       │       │           └── base: local #93 : ptr
-    │       │           │   │       │   │   │   │       │       └── layout: %primitives$String
-    │       │           │   │       │   │   │   │       └── body[1]: leave @94
-    │       │           │   │       │   │   │   └── layout: %primitives$String
-    │       │           │   │       │   │   └── body[1] > assign:
-    │       │           │   │       │   │       ├── place: #102
-    │       │           │   │       │   │       └── value: local #100 : handle
-    │       │           │   │       │   └── args[1] > expand:
-    │       │           │   │       │       ├── type: handle
-    │       │           │   │       │       ├── label: @105
-    │       │           │   │       │       ├── result: #106
-    │       │           │   │       │       ├── body[0] > hold:
-    │       │           │   │       │       │   ├── local: #104
-    │       │           │   │       │       │   ├── scope: %103
-    │       │           │   │       │       │   ├── value: "hello, ab?" : handle
-    │       │           │   │       │       │   └── layout: %primitives$String
-    │       │           │   │       │       └── body[1] > assign:
-    │       │           │   │       │           ├── place: #106
-    │       │           │   │       │           └── value: local #104 : handle
+    │       │           │   │       │   ├── args[0] > held:
+    │       │           │   │       │   │   ├── local: #56
+    │       │           │   │       │   │   ├── scope: %57
+    │       │           │   │       │   │   ├── value > expand:
+    │       │           │   │       │   │   │   ├── type: handle
+    │       │           │   │       │   │   │   ├── label: @52
+    │       │           │   │       │   │   │   ├── result: #53
+    │       │           │   │       │   │   │   └── body[0] > scope:
+    │       │           │   │       │   │   │       ├── id: %55
+    │       │           │   │       │   │   │       ├── body[0] > assign:
+    │       │           │   │       │   │   │       │   ├── place: #53
+    │       │           │   │       │   │   │       │   └── value > escape:
+    │       │           │   │       │   │   │       │       ├── exit: @52
+    │       │           │   │       │   │   │       │       ├── value > runtime:
+    │       │           │   │       │   │   │       │       │   ├── type: handle
+    │       │           │   │       │   │   │       │       │   ├── fn: zane_text_join
+    │       │           │   │       │   │   │       │       │   ├── args[0] > held:
+    │       │           │   │       │   │   │       │       │   │   ├── local: #54
+    │       │           │   │       │   │   │       │       │   │   ├── scope: %55
+    │       │           │   │       │   │   │       │       │   │   ├── value: "hello, " : handle
+    │       │           │   │       │   │   │       │       │   │   └── layout: %primitives$String
+    │       │           │   │       │   │   │       │       │   └── args[1] > deref:
+    │       │           │   │       │   │   │       │       │       ├── type: handle
+    │       │           │   │       │   │   │       │       │       └── ptr > offset:
+    │       │           │   │       │   │   │       │       │           ├── within: {handle}
+    │       │           │   │       │   │   │       │       │           ├── path: 0
+    │       │           │   │       │   │   │       │       │           └── base: local #51 : ptr
+    │       │           │   │       │   │   │       │       └── layout: %primitives$String
+    │       │           │   │       │   │   │       └── body[1]: leave @52
+    │       │           │   │       │   │   └── layout: %primitives$String
+    │       │           │   │       │   └── args[1] > held:
+    │       │           │   │       │       ├── local: #58
+    │       │           │   │       │       ├── scope: %57
+    │       │           │   │       │       ├── value: "hello, ab?" : handle
+    │       │           │   │       │       └── layout: %primitives$String
     │       │           │   │       └── right: 1 : i64
-    │       │           │   └── body[1]: leave @90
+    │       │           │   └── body[1]: leave @48
     │       │           ├── cases[1] > case 1[0] > let:
-    │       │           │   ├── local: #107
+    │       │           │   ├── local: #59
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <{handle} | void>
     │       │           │       ├── path: 1
-    │       │           │       └── base: local #92 : ptr
+    │       │           │       └── base: local #50 : ptr
     │       │           ├── cases[1] > case 1[1] > assign:
-    │       │           │   ├── place: #91
+    │       │           │   ├── place: #49
     │       │           │   └── value: false : i1
-    │       │           └── cases[1] > case 1[2]: leave @90
+    │       │           └── cases[1] > case 1[2]: leave @48
     │       ├── body[25] > overwrite:
-    │       │   ├── address: address of #89 : ptr
+    │       │   ├── address: address of #47 : ptr
     │       │   ├── value > case:
     │       │   │   ├── type: packed <{handle} | void>
     │       │   │   ├── index: 1
     │       │   │   └── payload: unit : void
     │       │   └── layout: texts$Holder
     │       ├── body[26] > hold:
-    │       │   ├── local: #110
+    │       │   ├── local: #62
     │       │   ├── scope: %2
     │       │   ├── value > expand:
     │       │   │   ├── type: handle
-    │       │   │   ├── label: @108
-    │       │   │   ├── result: #109
+    │       │   │   ├── label: @60
+    │       │   │   ├── result: #61
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #109
+    │       │   │   │   ├── place: #61
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @108
+    │       │   │   │       ├── exit: @60
     │       │   │   │       ├── value > runtime:
     │       │   │   │       │   ├── type: handle
     │       │   │   │       │   ├── fn: zane_text_join
     │       │   │   │       │   ├── args[0]: local #1 : handle
     │       │   │   │       │   └── args[1]: local #1 : handle
     │       │   │   │       └── layout: %primitives$String
-    │       │   │   └── body[1]: leave @108
+    │       │   │   └── body[1]: leave @60
     │       │   └── layout: %primitives$String
     │       ├── body[27] > eval > call:
     │       │   ├── type: void
@@ -690,93 +543,72 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0] > expand:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── label: @120
-    │       │       │   │   ├── result: #121
-    │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   ├── local: #119
-    │       │       │   │   │   ├── scope: %2
-    │       │       │   │   │   ├── value > expand:
-    │       │       │   │   │   │   ├── type: handle
-    │       │       │   │   │   │   ├── label: @114
-    │       │       │   │   │   │   ├── result: #115
-    │       │       │   │   │   │   ├── body[0] > let:
-    │       │       │   │   │   │   │   ├── local: #116
-    │       │       │   │   │   │   │   └── value > call:
-    │       │       │   │   │   │   │       ├── type: <handle | handle | void>
-    │       │       │   │   │   │   │       ├── fn: texts$refuse(%primitives$String)
-    │       │       │   │   │   │   │       └── args[0] > expand:
-    │       │       │   │   │   │   │           ├── type: handle
-    │       │       │   │   │   │   │           ├── label: @112
-    │       │       │   │   │   │   │           ├── result: #113
-    │       │       │   │   │   │   │           ├── body[0] > hold:
-    │       │       │   │   │   │   │           │   ├── local: #111
-    │       │       │   │   │   │   │           │   ├── scope: %2
-    │       │       │   │   │   │   │           │   ├── value: "no" : handle
-    │       │       │   │   │   │   │           │   └── layout: %primitives$String
-    │       │       │   │   │   │   │           └── body[1] > assign:
-    │       │       │   │   │   │   │               ├── place: #113
-    │       │       │   │   │   │   │               └── value: local #111 : handle
-    │       │       │   │   │   │   └── body[1] > switch:
-    │       │       │   │   │   │       ├── value: local #116 : <handle | handle | void>
-    │       │       │   │   │   │       ├── cases[0] > case 0[0] > assign:
-    │       │       │   │   │   │       │   ├── place: #115
-    │       │       │   │   │   │       │   └── value > payload:
-    │       │       │   │   │   │       │       ├── type: handle
-    │       │       │   │   │   │       │       ├── index: 0
-    │       │       │   │   │   │       │       └── value: local #116 : <handle | handle | void>
-    │       │       │   │   │   │       ├── cases[0] > case 0[1]: leave @114
-    │       │       │   │   │   │       └── cases[1] > case 1[0] > scope:
-    │       │       │   │   │   │           ├── id: %118
-    │       │       │   │   │   │           ├── body[0] > hold:
-    │       │       │   │   │   │           │   ├── local: #117
-    │       │       │   │   │   │           │   ├── scope: %118
-    │       │       │   │   │   │           │   ├── value > payload:
-    │       │       │   │   │   │           │   │   ├── type: handle
-    │       │       │   │   │   │           │   │   ├── index: 1
-    │       │       │   │   │   │           │   │   └── value: local #116 : <handle | handle | void>
-    │       │       │   │   │   │           │   └── layout: %primitives$String
-    │       │       │   │   │   │           ├── body[1] > assign:
-    │       │       │   │   │   │           │   ├── place: #115
-    │       │       │   │   │   │           │   └── value > escape:
-    │       │       │   │   │   │           │       ├── exit: @114
-    │       │       │   │   │   │           │       ├── value > take:
-    │       │       │   │   │   │           │       │   ├── type: handle
-    │       │       │   │   │   │           │       │   ├── address: address of #117 : ptr
-    │       │       │   │   │   │           │       │   └── layout: %primitives$String
-    │       │       │   │   │   │           │       └── layout: %primitives$String
-    │       │       │   │   │   │           └── body[2]: leave @114
-    │       │       │   │   │   └── layout: %primitives$String
-    │       │       │   │   └── body[1] > assign:
-    │       │       │   │       ├── place: #121
-    │       │       │   │       └── value: local #119 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @123
-    │       │       │       ├── result: #124
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #122
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "no!" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #124
-    │       │       │           └── value: local #122 : handle
+    │       │       │   ├── args[0] > held:
+    │       │       │   │   ├── local: #69
+    │       │       │   │   ├── scope: %2
+    │       │       │   │   ├── value > expand:
+    │       │       │   │   │   ├── type: handle
+    │       │       │   │   │   ├── label: @64
+    │       │       │   │   │   ├── result: #65
+    │       │       │   │   │   ├── body[0] > let:
+    │       │       │   │   │   │   ├── local: #66
+    │       │       │   │   │   │   └── value > call:
+    │       │       │   │   │   │       ├── type: <handle | handle | void>
+    │       │       │   │   │   │       ├── fn: texts$refuse(%primitives$String)
+    │       │       │   │   │   │       └── args[0] > held:
+    │       │       │   │   │   │           ├── local: #63
+    │       │       │   │   │   │           ├── scope: %2
+    │       │       │   │   │   │           ├── value: "no" : handle
+    │       │       │   │   │   │           └── layout: %primitives$String
+    │       │       │   │   │   └── body[1] > switch:
+    │       │       │   │   │       ├── value: local #66 : <handle | handle | void>
+    │       │       │   │   │       ├── cases[0] > case 0[0] > assign:
+    │       │       │   │   │       │   ├── place: #65
+    │       │       │   │   │       │   └── value > payload:
+    │       │       │   │   │       │       ├── type: handle
+    │       │       │   │   │       │       ├── index: 0
+    │       │       │   │   │       │       └── value: local #66 : <handle | handle | void>
+    │       │       │   │   │       ├── cases[0] > case 0[1]: leave @64
+    │       │       │   │   │       └── cases[1] > case 1[0] > scope:
+    │       │       │   │   │           ├── id: %68
+    │       │       │   │   │           ├── body[0] > hold:
+    │       │       │   │   │           │   ├── local: #67
+    │       │       │   │   │           │   ├── scope: %68
+    │       │       │   │   │           │   ├── value > payload:
+    │       │       │   │   │           │   │   ├── type: handle
+    │       │       │   │   │           │   │   ├── index: 1
+    │       │       │   │   │           │   │   └── value: local #66 : <handle | handle | void>
+    │       │       │   │   │           │   └── layout: %primitives$String
+    │       │       │   │   │           ├── body[1] > assign:
+    │       │       │   │   │           │   ├── place: #65
+    │       │       │   │   │           │   └── value > escape:
+    │       │       │   │   │           │       ├── exit: @64
+    │       │       │   │   │           │       ├── value > take:
+    │       │       │   │   │           │       │   ├── type: handle
+    │       │       │   │   │           │       │   ├── address: address of #67 : ptr
+    │       │       │   │   │           │       │   └── layout: %primitives$String
+    │       │       │   │   │           │       └── layout: %primitives$String
+    │       │       │   │   │           └── body[2]: leave @64
+    │       │       │   │   └── layout: %primitives$String
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #70
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "no!" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[28] > hold:
-    │       │   ├── local: #125
+    │       │   ├── local: #71
     │       │   ├── scope: %2
     │       │   ├── value: "" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[29] > let:
-    │       │   ├── local: #126
+    │       │   ├── local: #72
     │       │   └── value: 1 : i64
     │       ├── body[30] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @128
+    │       │   ├── label: @74
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #127
+    │       │   │   ├── local: #73
     │       │   │   └── value: 10000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -785,63 +617,49 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #127 : i64
+    │       │   │   │   │   ├── left: local #73 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #126 : i64
+    │       │   │   │   │       └── value: local #72 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %134
+    │       │   │   │       ├── id: %78
     │       │   │   │       ├── body[0] > hold:
-    │       │   │   │       │   ├── local: #135
-    │       │   │   │       │   ├── scope: %134
+    │       │   │   │       │   ├── local: #79
+    │       │   │   │       │   ├── scope: %78
     │       │   │   │       │   ├── value > runtime:
     │       │   │   │       │   │   ├── type: handle
     │       │   │   │       │   │   ├── fn: zane_text_join
     │       │   │   │       │   │   ├── args[0]: local #1 : handle
-    │       │   │   │       │   │   └── args[1] > expand:
-    │       │   │   │       │   │       ├── type: handle
-    │       │   │   │       │   │       ├── label: @132
-    │       │   │   │       │   │       ├── result: #133
-    │       │   │   │       │   │       ├── body[0] > hold:
-    │       │   │   │       │   │       │   ├── local: #131
-    │       │   │   │       │   │       │   ├── scope: %134
-    │       │   │   │       │   │       │   ├── value: "y" : handle
-    │       │   │   │       │   │       │   └── layout: %primitives$String
-    │       │   │   │       │   │       └── body[1] > assign:
-    │       │   │   │       │   │           ├── place: #133
-    │       │   │   │       │   │           └── value: local #131 : handle
+    │       │   │   │       │   │   └── args[1] > held:
+    │       │   │   │       │   │       ├── local: #77
+    │       │   │   │       │   │       ├── scope: %78
+    │       │   │   │       │   │       ├── value: "y" : handle
+    │       │   │   │       │   │       └── layout: %primitives$String
     │       │   │   │       │   └── layout: %primitives$String
     │       │   │   │       └── body[1] > overwrite:
-    │       │   │   │           ├── address: address of #125 : ptr
+    │       │   │   │           ├── address: address of #71 : ptr
     │       │   │   │           ├── value > runtime:
     │       │   │   │           │   ├── type: handle
     │       │   │   │           │   ├── fn: zane_text_join
-    │       │   │   │           │   ├── args[0]: local #135 : handle
-    │       │   │   │           │   └── args[1] > expand:
-    │       │   │   │           │       ├── type: handle
-    │       │   │   │           │       ├── label: @137
-    │       │   │   │           │       ├── result: #138
-    │       │   │   │           │       ├── body[0] > hold:
-    │       │   │   │           │       │   ├── local: #136
-    │       │   │   │           │       │   ├── scope: %134
-    │       │   │   │           │       │   ├── value: "z" : handle
-    │       │   │   │           │       │   └── layout: %primitives$String
-    │       │   │   │           │       └── body[1] > assign:
-    │       │   │   │           │           ├── place: #138
-    │       │   │   │           │           └── value: local #136 : handle
+    │       │   │   │           │   ├── args[0]: local #79 : handle
+    │       │   │   │           │   └── args[1] > held:
+    │       │   │   │           │       ├── local: #80
+    │       │   │   │           │       ├── scope: %78
+    │       │   │   │           │       ├── value: "z" : handle
+    │       │   │   │           │       └── layout: %primitives$String
     │       │   │   │           └── layout: %primitives$String
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #126
+    │       │   │       ├── place: #72
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #126 : i64
+    │       │   │           ├── left: local #72 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @128
+    │       │   └── body[3]: leave @74
     │       ├── body[31] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: texts$check(%primitives$Bool)
@@ -851,19 +669,12 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #125 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @140
-    │       │       │       ├── result: #141
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #139
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "abyz" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #141
-    │       │       │           └── value: local #139 : handle
+    │       │       │   ├── args[0]: local #71 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #81
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "abyz" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       └── body[32] > return: unit : void
     ├── funcs[2] > func:
@@ -925,7 +736,7 @@
         ├── params[0]: local #1 : handle
         ├── ret: <handle | handle | void>
         └── body[0] > scope:
-            ├── id: %5
+            ├── id: %3
             └── body[0] > return > case:
                 ├── type: <handle | handle | void>
                 ├── index: 1
@@ -937,17 +748,10 @@
                     │   │   ├── type: handle
                     │   │   ├── fn: zane_text_join
                     │   │   ├── args[0]: local #1 : handle
-                    │   │   └── args[1] > expand:
-                    │   │       ├── type: handle
-                    │   │       ├── label: @3
-                    │   │       ├── result: #4
-                    │   │       ├── body[0] > hold:
-                    │   │       │   ├── local: #2
-                    │   │       │   ├── scope: %5
-                    │   │       │   ├── value: "!" : handle
-                    │   │       │   └── layout: %primitives$String
-                    │   │       └── body[1] > assign:
-                    │   │           ├── place: #4
-                    │   │           └── value: local #2 : handle
+                    │   │   └── args[1] > held:
+                    │   │       ├── local: #2
+                    │   │       ├── scope: %3
+                    │   │       ├── value: "!" : handle
+                    │   │       └── layout: %primitives$String
                     │   └── layout: %primitives$String
                     └── layout: %primitives$String

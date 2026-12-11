@@ -168,21 +168,14 @@
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @4
-    │       │       ├── result: #5
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #3
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #5
-    │       │           └── value: local #3 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #3
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$roaming()
@@ -190,21 +183,14 @@
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @7
-    │       │       ├── result: #8
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #6
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #8
-    │       │           └── value: local #6 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #4
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[5] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$order()
@@ -212,21 +198,14 @@
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @10
-    │       │       ├── result: #11
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #9
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #11
-    │       │           └── value: local #9 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #5
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$session()
@@ -234,21 +213,14 @@
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @13
-    │       │       ├── result: #14
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #12
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #14
-    │       │           └── value: local #12 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #6
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[9] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$listed()
@@ -256,21 +228,14 @@
     │       ├── body[10] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @16
-    │       │       ├── result: #17
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #15
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #17
-    │       │           └── value: local #15 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #7
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[11] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$spawned()
@@ -278,21 +243,14 @@
     │       ├── body[12] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @19
-    │       │       ├── result: #20
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #18
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #20
-    │       │           └── value: local #18 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #8
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[13] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$attempt(%primitives$I32)
@@ -306,118 +264,76 @@
     │       ├── body[15] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @22
-    │       │       ├── result: #23
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #21
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #23
-    │       │           └── value: local #21 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #9
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[16] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @25
-    │       │       ├── result: #26
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #24
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i64
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: handles$seen(%primitives$I64)
-    │       │       │   │       └── args[0]: 3 : i64
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #26
-    │       │           └── value: local #24 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #10
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: handles$seen(%primitives$I64)
+    │       │       │       └── args[0]: 3 : i64
+    │       │       └── layout: %primitives$String
     │       ├── body[17] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$save(this handles$Fs, %primitives$String)
     │       │   ├── args[0]: address of #1 : ptr
-    │       │   └── args[1] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @28
-    │       │       ├── result: #29
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #27
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value: "a.log" : handle
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #29
-    │       │           └── value: local #27 : handle
+    │       │   └── args[1] > held:
+    │       │       ├── local: #11
+    │       │       ├── scope: %2
+    │       │       ├── value: "a.log" : handle
+    │       │       └── layout: %primitives$String
     │       ├── body[18] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @31
-    │       │       ├── result: #32
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #30
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i64
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: handles$written(this handles$Fs)
-    │       │       │   │       └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #32
-    │       │           └── value: local #30 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #12
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: handles$written(this handles$Fs)
+    │       │       │       └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[19] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @34
-    │       │       ├── result: #35
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #33
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i64
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: handles$seen(%primitives$I64)
-    │       │       │   │       └── args[0]: 3 : i64
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #35
-    │       │           └── value: local #33 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #13
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: handles$seen(%primitives$I64)
+    │       │       │       └── args[0]: 3 : i64
+    │       │       └── layout: %primitives$String
     │       ├── body[20] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @37
-    │       │       ├── result: #38
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #36
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > call:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: handles$drain(this handles$Fs)
-    │       │       │   │   └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #38
-    │       │           └── value: local #36 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #14
+    │       │       ├── scope: %2
+    │       │       ├── value > call:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: handles$drain(this handles$Fs)
+    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       └── body[21] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: handles$settled()
@@ -440,24 +356,17 @@
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @4
-    │       │       ├── result: #5
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #3
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #5
-    │       │           └── value: local #3 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #3
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[3] > overwrite:
     │       │   ├── address: address of #1 : ptr
     │       │   ├── value > call:
@@ -469,24 +378,17 @@
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @7
-    │       │       ├── result: #8
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #6
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #8
-    │       │           └── value: local #6 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #4
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       └── body[5] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: handles$drain(this handles$Fs)
@@ -513,7 +415,7 @@
     │   ├── params[0]: local #1 : handle
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %5
+    │       ├── id: %3
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
@@ -521,18 +423,11 @@
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @3
-    │       │       ├── result: #4
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #2
-    │       │       │   ├── scope: %5
-    │       │       │   ├── value: "\n" : handle
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #4
-    │       │           └── value: local #2 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #2
+    │       │       ├── scope: %3
+    │       │       ├── value: "\n" : handle
+    │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void
     ├── funcs[5] > func:
     │   ├── symbol: handles$roaming()
@@ -571,24 +466,17 @@
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @6
-    │       │       ├── result: #7
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #5
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0]: address of #1 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #7
-    │       │           └── value: local #5 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #5
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0]: address of #1 : ptr
+    │       │       └── layout: %primitives$String
     │       └── body[4] > return: unit : void
     ├── funcs[6] > func:
     │   ├── symbol: handles$order()
@@ -624,24 +512,17 @@
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @6
-    │       │       ├── result: #7
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #5
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$stmtId(this handles$Stmt)
-    │       │       │   │       └── args[0]: address of #3 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #7
-    │       │           └── value: local #5 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #5
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$stmtId(this handles$Stmt)
+    │       │       │       └── args[0]: address of #3 : ptr
+    │       │       └── layout: %primitives$String
     │       └── body[4] > return: unit : void
     ├── funcs[7] > func:
     │   ├── symbol: handles$session()
@@ -766,27 +647,20 @@
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @16
-    │       │       ├── result: #17
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #15
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$stmtId(this handles$Stmt)
-    │       │       │   │       └── args[0] > offset:
-    │       │       │   │           ├── within: {{ptr, i64}, {ptr, i64}}
-    │       │       │   │           ├── path: 1
-    │       │       │   │           └── base: address of #8 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #17
-    │       │           └── value: local #15 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #15
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$stmtId(this handles$Stmt)
+    │       │       │       └── args[0] > offset:
+    │       │       │           ├── within: {{ptr, i64}, {ptr, i64}}
+    │       │       │           ├── path: 1
+    │       │       │           └── base: address of #8 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$renew(this handles$Session, %primitives$I32)
@@ -795,27 +669,20 @@
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @19
-    │       │       ├── result: #20
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #18
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0] > offset:
-    │       │       │   │           ├── within: {{ptr, i64}, {ptr, i64}}
-    │       │       │   │           ├── path: 0
-    │       │       │   │           └── base: address of #8 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #20
-    │       │           └── value: local #18 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #16
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0] > offset:
+    │       │       │           ├── within: {{ptr, i64}, {ptr, i64}}
+    │       │       │           ├── path: 0
+    │       │       │           └── base: address of #8 : ptr
+    │       │       └── layout: %primitives$String
     │       └── body[9] > return: unit : void
     ├── funcs[8] > func:
     │   ├── symbol: handles$listed()
@@ -831,77 +698,46 @@
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef<handles$Conn>
-    │       ├── body[1] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @5
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #3
-    │       │   │   └── value > call:
-    │       │   │       ├── type: {ptr, i64}
-    │       │   │       ├── fn: handles$connect(%primitives$I32)
-    │       │   │       └── args[0]: 10 : i32
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #4
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #4 : ptr
-    │       │       ├── value: local #3 : {ptr, i64}
-    │       │       └── layout: handles$Conn
-    │       ├── body[2] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @8
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #6
-    │       │   │   └── value > call:
-    │       │   │       ├── type: {ptr, i64}
-    │       │   │       ├── fn: handles$connect(%primitives$I32)
-    │       │   │       └── args[0]: 11 : i32
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #7
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #7 : ptr
-    │       │       ├── value: local #6 : {ptr, i64}
-    │       │       └── layout: handles$Conn
+    │       ├── body[1] > eval > push:
+    │       │   ├── list: address of #1 : ptr
+    │       │   ├── value > call:
+    │       │   │   ├── type: {ptr, i64}
+    │       │   │   ├── fn: handles$connect(%primitives$I32)
+    │       │   │   └── args[0]: 10 : i32
+    │       │   ├── stride: 16
+    │       │   └── layout: handles$Conn
+    │       ├── body[2] > eval > push:
+    │       │   ├── list: address of #1 : ptr
+    │       │   ├── value > call:
+    │       │   │   ├── type: {ptr, i64}
+    │       │   │   ├── fn: handles$connect(%primitives$I32)
+    │       │   │   └── args[0]: 11 : i32
+    │       │   ├── stride: 16
+    │       │   └── layout: handles$Conn
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @10
-    │       │       ├── result: #11
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #9
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0] > runtime:
-    │       │       │   │           ├── type: ptr
-    │       │       │   │           ├── fn: zane_list_at
-    │       │       │   │           ├── args[0]: address of #1 : ptr
-    │       │       │   │           ├── args[1]: 2 : i64
-    │       │       │   │           └── args[2]: 16 : i64
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #11
-    │       │           └── value: local #9 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #3
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0] > runtime:
+    │       │       │           ├── type: ptr
+    │       │       │           ├── fn: zane_list_at
+    │       │       │           ├── args[0]: address of #1 : ptr
+    │       │       │           ├── args[1]: 2 : i64
+    │       │       │           └── args[2]: 16 : i64
+    │       │       └── layout: %primitives$String
     │       ├── body[4] > let:
-    │       │   ├── local: #12
+    │       │   ├── local: #4
     │       │   └── value: 1 : i64
     │       ├── body[5] > let:
-    │       │   ├── local: #13
+    │       │   ├── local: #5
     │       │   └── value > call:
     │       │       ├── type: {ptr, i64}
     │       │       ├── fn: handles$connect(%primitives$I32)
@@ -911,97 +747,71 @@
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
     │       │   │   ├── args[0]: address of #1 : ptr
-    │       │   │   ├── args[1]: local #12 : i64
+    │       │   │   ├── args[1]: local #4 : i64
     │       │   │   └── args[2]: 16 : i64
-    │       │   ├── value: local #13 : {ptr, i64}
+    │       │   ├── value: local #5 : {ptr, i64}
     │       │   └── layout: handles$Conn
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @15
-    │       │       ├── result: #16
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #14
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0] > runtime:
-    │       │       │   │           ├── type: ptr
-    │       │       │   │           ├── fn: zane_list_at
-    │       │       │   │           ├── args[0]: address of #1 : ptr
-    │       │       │   │           ├── args[1]: 1 : i64
-    │       │       │   │           └── args[2]: 16 : i64
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #16
-    │       │           └── value: local #14 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #6
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0] > runtime:
+    │       │       │           ├── type: ptr
+    │       │       │           ├── fn: zane_list_at
+    │       │       │           ├── args[0]: address of #1 : ptr
+    │       │       │           ├── args[1]: 1 : i64
+    │       │       │           └── args[2]: 16 : i64
+    │       │       └── layout: %primitives$String
     │       ├── body[8] > hold:
-    │       │   ├── local: #17
+    │       │   ├── local: #7
     │       │   ├── scope: %2
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: ^%primitives$ListRef<handles$Conn>
-    │       ├── body[9] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @20
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #18
-    │       │   │   └── value > call:
-    │       │   │       ├── type: {ptr, i64}
-    │       │   │       ├── fn: handles$connect(%primitives$I32)
-    │       │   │       └── args[0]: 13 : i32
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #19
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #17 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #19 : ptr
-    │       │       ├── value: local #18 : {ptr, i64}
-    │       │       └── layout: handles$Conn
+    │       ├── body[9] > eval > push:
+    │       │   ├── list: address of #7 : ptr
+    │       │   ├── value > call:
+    │       │   │   ├── type: {ptr, i64}
+    │       │   │   ├── fn: handles$connect(%primitives$I32)
+    │       │   │   └── args[0]: 13 : i32
+    │       │   ├── stride: 16
+    │       │   └── layout: handles$Conn
     │       ├── body[10] > overwrite:
     │       │   ├── address: address of #1 : ptr
     │       │   ├── value > take:
     │       │   │   ├── type: handle16
-    │       │   │   ├── address: address of #17 : ptr
+    │       │   │   ├── address: address of #7 : ptr
     │       │   │   └── layout: %primitives$ListRef<handles$Conn>
     │       │   └── layout: %primitives$ListRef<handles$Conn>
     │       ├── body[11] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @22
-    │       │       ├── result: #23
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #21
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0] > runtime:
-    │       │       │   │           ├── type: ptr
-    │       │       │   │           ├── fn: zane_list_at
-    │       │       │   │           ├── args[0]: address of #1 : ptr
-    │       │       │   │           ├── args[1]: 1 : i64
-    │       │       │   │           └── args[2]: 16 : i64
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #23
-    │       │           └── value: local #21 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #8
+    │       │       ├── scope: %2
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0] > runtime:
+    │       │       │           ├── type: ptr
+    │       │       │           ├── fn: zane_list_at
+    │       │       │           ├── args[0]: address of #1 : ptr
+    │       │       │           ├── args[1]: 1 : i64
+    │       │       │           └── args[2]: 16 : i64
+    │       │       └── layout: %primitives$String
     │       └── body[12] > return: unit : void
     ├── funcs[9] > func:
     │   ├── symbol: handles$spawned()
@@ -1020,32 +830,25 @@
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @8
-    │       │       ├── result: #9
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #7
-    │       │       │   ├── scope: %4
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > expand:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── label: @5
-    │       │       │   │       ├── result: #6
-    │       │       │   │       ├── body[0]: join #2
-    │       │       │   │       └── body[1] > assign:
-    │       │       │   │           ├── place: #6
-    │       │       │   │           └── value > deref:
-    │       │       │   │               ├── type: i32
-    │       │       │   │               └── ptr: address of #3 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #9
-    │       │           └── value: local #7 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #7
+    │       │       ├── scope: %4
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > expand:
+    │       │       │       ├── type: i32
+    │       │       │       ├── label: @5
+    │       │       │       ├── result: #6
+    │       │       │       ├── body[0]: join #2
+    │       │       │       └── body[1] > assign:
+    │       │       │           ├── place: #6
+    │       │       │           └── value > deref:
+    │       │       │               ├── type: i32
+    │       │       │               └── ptr: address of #3 : ptr
+    │       │       └── layout: %primitives$String
     │       ├── body[2] > spawn:
-    │       │   ├── task: #11
+    │       │   ├── task: #9
     │       │   ├── scope: %4
     │       │   ├── thunk: zane.spawn.2
     │       │   ├── frame: {void, {ptr, i64}}
@@ -1059,10 +862,10 @@
     │   ├── params[0]: local #1 : i32
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %11
+    │       ├── id: %9
     │       ├── body[0] > hold:
-    │       │   ├── local: #10
-    │       │   ├── scope: %11
+    │       │   ├── local: #8
+    │       │   ├── scope: %9
     │       │   ├── value > expand:
     │       │   │   ├── type: {ptr, i64}
     │       │   │   ├── label: @2
@@ -1089,45 +892,31 @@
     │       │   │       │       ├── index: 1
     │       │   │       │       └── value: local #4 : <{ptr, i64} | void | void>
     │       │   │       └── cases[1] > case 1[1] > scope:
-    │       │   │           ├── id: %9
+    │       │   │           ├── id: %7
     │       │   │           ├── body[0] > eval > call:
     │       │   │           │   ├── type: void
     │       │   │           │   ├── fn: handles$show(%primitives$String)
-    │       │   │           │   └── args[0] > expand:
-    │       │   │           │       ├── type: handle
-    │       │   │           │       ├── label: @7
-    │       │   │           │       ├── result: #8
-    │       │   │           │       ├── body[0] > hold:
-    │       │   │           │       │   ├── local: #6
-    │       │   │           │       │   ├── scope: %9
-    │       │   │           │       │   ├── value: "no connection" : handle
-    │       │   │           │       │   └── layout: %primitives$String
-    │       │   │           │       └── body[1] > assign:
-    │       │   │           │           ├── place: #8
-    │       │   │           │           └── value: local #6 : handle
+    │       │   │           │   └── args[0] > held:
+    │       │   │           │       ├── local: #6
+    │       │   │           │       ├── scope: %7
+    │       │   │           │       ├── value: "no connection" : handle
+    │       │   │           │       └── layout: %primitives$String
     │       │   │           └── body[1] > return: unit : void
     │       │   └── layout: handles$Conn
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @13
-    │       │       ├── result: #14
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #12
-    │       │       │   ├── scope: %11
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i32
-    │       │       │   │   └── args[0] > call:
-    │       │       │   │       ├── type: i32
-    │       │       │   │       ├── fn: handles$connId(this handles$Conn)
-    │       │       │   │       └── args[0]: address of #10 : ptr
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #14
-    │       │           └── value: local #12 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #10
+    │       │       ├── scope: %9
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i32
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i32
+    │       │       │       ├── fn: handles$connId(this handles$Conn)
+    │       │       │       └── args[0]: address of #8 : ptr
+    │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void
     ├── funcs[11] > func:
     │   ├── symbol: handles$seen(%primitives$I64)
@@ -1195,18 +984,11 @@
     │       │   ├── fn: handles$write(this handles$Fs, handles$File, %primitives$String)
     │       │   ├── args[0]: local #1 : ptr
     │       │   ├── args[1]: address of #3 : ptr
-    │       │   └── args[2] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @6
-    │       │       ├── result: #7
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #5
-    │       │       │   ├── scope: %4
-    │       │       │   ├── value: "hello" : handle
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #7
-    │       │           └── value: local #5 : handle
+    │       │   └── args[2] > held:
+    │       │       ├── local: #5
+    │       │       ├── scope: %4
+    │       │       ├── value: "hello" : handle
+    │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void
     ├── funcs[13] > func:
     │   ├── symbol: handles$written(this handles$Fs)
@@ -1462,7 +1244,7 @@
     │                   └── base: local #1 : ptr
     └── funcs[26] > func:
         ├── symbol: zane.spawn.2
-        ├── params[0]: local #10 : ptr
+        ├── params[0]: local #8 : ptr
         ├── ret: void
         └── body[0] > eval > call:
             ├── type: void
@@ -1472,4 +1254,4 @@
                 └── ptr > offset:
                     ├── within: {void, {ptr, i64}}
                     ├── path: 1
-                    └── base: local #10 : ptr
+                    └── base: local #8 : ptr

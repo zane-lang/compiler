@@ -76,7 +76,13 @@ let layout ?(handles = fun _ -> false) symbol id body =
     let inner = match s with Stat.Repeat _ | Stat.While _ | Stat.Scope _ -> true | _ -> again in
     List.iter (expr again) es;
     List.iter (List.iter (stat inner)) bodies
-  and expr again e =
+  and expr again (e : Expr.t) =
+    (match e.Expr.node with
+    | Expr.Held { id = local; scope; value; layout } when scope = id ->
+        placed ~again;
+        if handles layout then holds := true;
+        place local (Ty.size_align value.Expr.ty)
+    | _ -> ());
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.iter (expr again) es;
     List.iter (List.iter (stat again)) bodies

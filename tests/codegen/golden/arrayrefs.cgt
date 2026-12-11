@@ -347,35 +347,26 @@
     │       │   │   │   ├── scope: %11
     │       │   │   │   ├── type: [100 x {i64, handle}]
     │       │   │   │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 100>
-    │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #34
-    │       │   │   │   └── value: 1 : i64
-    │       │   │   ├── body[2] > repeat:
+    │       │   │   ├── body[1] > repeat:
     │       │   │   │   ├── count: 100 : i64
+    │       │   │   │   ├── pass: #34
     │       │   │   │   ├── body[0] > let:
     │       │   │   │   │   ├── local: #35
     │       │   │   │   │   └── value > call value:
     │       │   │   │   │       ├── type: {i64, handle}
     │       │   │   │   │       ├── fn: function arrayrefs$main()$lambda1
     │       │   │   │   │       └── args[0]: local #34 : i64
-    │       │   │   │   ├── body[1] > place:
-    │       │   │   │   │   ├── address > runtime:
-    │       │   │   │   │   │   ├── type: ptr
-    │       │   │   │   │   │   ├── fn: zane_array_at
-    │       │   │   │   │   │   ├── args[0]: address of #33 : ptr
-    │       │   │   │   │   │   ├── args[1]: local #34 : i64
-    │       │   │   │   │   │   ├── args[2]: 100 : i64
-    │       │   │   │   │   │   └── args[3]: 32 : i64
-    │       │   │   │   │   ├── value: local #35 : {i64, handle}
-    │       │   │   │   │   └── layout: arrayrefs$Player
-    │       │   │   │   └── body[2] > assign:
-    │       │   │   │       ├── place: #34
-    │       │   │   │       └── value > binary:
-    │       │   │   │           ├── type: i64
-    │       │   │   │           ├── op: +
-    │       │   │   │           ├── left: local #34 : i64
-    │       │   │   │           └── right: 1 : i64
-    │       │   │   └── body[3] > assign:
+    │       │   │   │   └── body[1] > place:
+    │       │   │   │       ├── address > runtime:
+    │       │   │   │       │   ├── type: ptr
+    │       │   │   │       │   ├── fn: zane_array_at
+    │       │   │   │       │   ├── args[0]: address of #33 : ptr
+    │       │   │   │       │   ├── args[1]: local #34 : i64
+    │       │   │   │       │   ├── args[2]: 100 : i64
+    │       │   │   │       │   └── args[3]: 32 : i64
+    │       │   │   │       ├── value: local #35 : {i64, handle}
+    │       │   │   │       └── layout: arrayrefs$Player
+    │       │   │   └── body[2] > assign:
     │       │   │       ├── place: #37
     │       │   │       └── value > take:
     │       │   │           ├── type: [100 x {i64, handle}]
@@ -1024,35 +1015,26 @@
     │       │   │   │       │   │   │   ├── scope: %129
     │       │   │   │       │   │   │   ├── type: [4 x {i64, handle}]
     │       │   │   │       │   │   │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 4>
-    │       │   │   │       │   │   ├── body[1] > let:
-    │       │   │   │       │   │   │   ├── local: #125
-    │       │   │   │       │   │   │   └── value: 1 : i64
-    │       │   │   │       │   │   ├── body[2] > repeat:
+    │       │   │   │       │   │   ├── body[1] > repeat:
     │       │   │   │       │   │   │   ├── count: 4 : i64
+    │       │   │   │       │   │   │   ├── pass: #125
     │       │   │   │       │   │   │   ├── body[0] > let:
     │       │   │   │       │   │   │   │   ├── local: #126
     │       │   │   │       │   │   │   │   └── value > call value:
     │       │   │   │       │   │   │   │       ├── type: {i64, handle}
     │       │   │   │       │   │   │   │       ├── fn: function arrayrefs$main()$lambda3
     │       │   │   │       │   │   │   │       └── args[0]: local #125 : i64
-    │       │   │   │       │   │   │   ├── body[1] > place:
-    │       │   │   │       │   │   │   │   ├── address > runtime:
-    │       │   │   │       │   │   │   │   │   ├── type: ptr
-    │       │   │   │       │   │   │   │   │   ├── fn: zane_array_at
-    │       │   │   │       │   │   │   │   │   ├── args[0]: address of #124 : ptr
-    │       │   │   │       │   │   │   │   │   ├── args[1]: local #125 : i64
-    │       │   │   │       │   │   │   │   │   ├── args[2]: 4 : i64
-    │       │   │   │       │   │   │   │   │   └── args[3]: 32 : i64
-    │       │   │   │       │   │   │   │   ├── value: local #126 : {i64, handle}
-    │       │   │   │       │   │   │   │   └── layout: arrayrefs$Player
-    │       │   │   │       │   │   │   └── body[2] > assign:
-    │       │   │   │       │   │   │       ├── place: #125
-    │       │   │   │       │   │   │       └── value > binary:
-    │       │   │   │       │   │   │           ├── type: i64
-    │       │   │   │       │   │   │           ├── op: +
-    │       │   │   │       │   │   │           ├── left: local #125 : i64
-    │       │   │   │       │   │   │           └── right: 1 : i64
-    │       │   │   │       │   │   └── body[3] > assign:
+    │       │   │   │       │   │   │   └── body[1] > place:
+    │       │   │   │       │   │   │       ├── address > runtime:
+    │       │   │   │       │   │   │       │   ├── type: ptr
+    │       │   │   │       │   │   │       │   ├── fn: zane_array_at
+    │       │   │   │       │   │   │       │   ├── args[0]: address of #124 : ptr
+    │       │   │   │       │   │   │       │   ├── args[1]: local #125 : i64
+    │       │   │   │       │   │   │       │   ├── args[2]: 4 : i64
+    │       │   │   │       │   │   │       │   └── args[3]: 32 : i64
+    │       │   │   │       │   │   │       ├── value: local #126 : {i64, handle}
+    │       │   │   │       │   │   │       └── layout: arrayrefs$Player
+    │       │   │   │       │   │   └── body[2] > assign:
     │       │   │   │       │   │       ├── place: #128
     │       │   │   │       │   │       └── value > take:
     │       │   │   │       │   │           ├── type: [4 x {i64, handle}]

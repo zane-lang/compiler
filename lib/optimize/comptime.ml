@@ -75,7 +75,7 @@ let run ?(c = []) ?(clock = Eval.Live) ~arguments (p : Program.t) =
   if p.Program.comptime = [] then Ok (p, false)
   else
     let prog = Eval.program_of ~c p in
-    ignore (Constants.register prog p.Program.funcs);
+    ignore (Constants.register prog p);
     (* In the order lowering reached them. Once one is evaluated, its
        function gives its value at once, to a later one that calls it. *)
     let values = Hashtbl.create 16 in

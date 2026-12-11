@@ -16,35 +16,21 @@
         ├── params:
         ├── ret: void
         └── body[0] > scope:
-            ├── id: %4
+            ├── id: %2
             ├── body[0] > eval > runtime:
             │   ├── type: void
             │   ├── fn: zane_print
-            │   └── args[0] > expand:
-            │       ├── type: handle
-            │       ├── label: @2
-            │       ├── result: #3
-            │       ├── body[0] > hold:
-            │       │   ├── local: #1
-            │       │   ├── scope: %4
-            │       │   ├── value: "n[\n] t[\t] r[\r] zero[\000] backslash[\\] kept[\\q]" : handle
-            │       │   └── layout: %primitives$String
-            │       └── body[1] > assign:
-            │           ├── place: #3
-            │           └── value: local #1 : handle
+            │   └── args[0] > held:
+            │       ├── local: #1
+            │       ├── scope: %2
+            │       ├── value: "n[\n] t[\t] r[\r] zero[\000] backslash[\\] kept[\\q]" : handle
+            │       └── layout: %primitives$String
             ├── body[1] > eval > runtime:
             │   ├── type: void
             │   ├── fn: zane_print
-            │   └── args[0] > expand:
-            │       ├── type: handle
-            │       ├── label: @6
-            │       ├── result: #7
-            │       ├── body[0] > hold:
-            │       │   ├── local: #5
-            │       │   ├── scope: %4
-            │       │   ├── value: "n[\\n] t[\\t] r[\\r] zero[\\0] backslash[\\\\] kept[\\q]" : handle
-            │       │   └── layout: %primitives$String
-            │       └── body[1] > assign:
-            │           ├── place: #7
-            │           └── value: local #5 : handle
+            │   └── args[0] > held:
+            │       ├── local: #3
+            │       ├── scope: %2
+            │       ├── value: "n[\\n] t[\\t] r[\\r] zero[\\0] backslash[\\\\] kept[\\q]" : handle
+            │       └── layout: %primitives$String
             └── body[2] > return: unit : void

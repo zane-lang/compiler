@@ -55,6 +55,15 @@ let changes_expr ?(allowed = fun _ _ -> false) (facts : t) (e : Expr.t) =
   | Expr.Call_value _ | Expr.Box _ | Expr.Escape _ | Expr.Take _ | Expr.Copy _ -> true
   | Expr.Runtime { fn; _ } when (Runtime.facts fn).Runtime.inert -> false
   | Expr.Runtime { fn; args } -> not (allowed fn args)
+  (* A new list is made by the runtime. *)
+  | Expr.Make_list _ -> not (allowed Runtime.List_new [])
+  (* A push makes room by the runtime, then writes the value into the new
+     element, as [changes_stat] counts a write. *)
+  | Expr.Push { list; value; stride; _ } ->
+      (not (allowed Runtime.List_push [ list; { Expr.node = Expr.Int (Int64.of_int stride); ty = Ty.I64 } ]))
+      || not (scalar value.Expr.ty)
+  (* A borrowed value is held as [changes_stat] counts a hold. *)
+  | Expr.Held { value; _ } -> not (scalar value.Expr.ty)
   | _ -> false
 
 (* Whether [s] by itself may change a list's handle: by spawning or joining,

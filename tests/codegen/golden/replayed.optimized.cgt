@@ -28,7 +28,7 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %4
+    │       ├── id: %2
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
@@ -72,7 +72,7 @@
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "after\n" : handle
     │       ├── body[7] > let:
-    │       │   ├── local: #11
+    │       │   ├── local: #5
     │       │   └── value: 5 : i64
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
@@ -82,13 +82,13 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @80
-    │       │       │   ├── result: #81
+    │       │       │   ├── label: @62
+    │       │       │   ├── result: #63
     │       │       │   ├── body[0] > assign:
-    │       │       │   │   ├── place: #11
+    │       │       │   │   ├── place: #5
     │       │       │   │   └── value: 6 : i64
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #81
+    │       │       │       ├── place: #63
     │       │       │       └── value: 12 : i64
     │       │       └── right: 12 : i64
     │       ├── body[9] > eval > call:
@@ -100,10 +100,10 @@
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: replayed$slowly(this %primitives$I64)
-    │       │       │   └── args[0]: address of #11 : ptr
+    │       │       │   └── args[0]: address of #5 : ptr
     │       │       └── right: 6 : i64
     │       ├── body[10] > let:
-    │       │   ├── local: #15
+    │       │   ├── local: #9
     │       │   └── value > binary:
     │       │       ├── type: i64
     │       │       ├── op: +
@@ -113,7 +113,7 @@
     │       │       │   └── args[0]: 3000000 : i64
     │       │       └── right: -2999999 : i64
     │       ├── body[11] > let:
-    │       │   ├── local: #16
+    │       │   ├── local: #10
     │       │   └── value: 5 : i64
     │       ├── body[12] > eval > call:
     │       │   ├── type: void
@@ -127,67 +127,67 @@
     │       │       │   ├── left > call:
     │       │       │   │   ├── type: i64
     │       │       │   │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │       │   │   ├── args[0]: address of #16 : ptr
-    │       │       │   │   └── args[1]: local #15 : i64
-    │       │       │   └── right: local #16 : i64
+    │       │       │   │   ├── args[0]: address of #10 : ptr
+    │       │       │   │   └── args[1]: local #9 : i64
+    │       │       │   └── right: local #10 : i64
     │       │       └── right: 12 : i64
     │       ├── body[13] > let:
-    │       │   ├── local: #17
+    │       │   ├── local: #11
     │       │   └── value: 5 : i64
     │       ├── body[14] > eval > expand:
     │       │   ├── type: i1
-    │       │   ├── label: @19
-    │       │   ├── result: #20
+    │       │   ├── label: @13
+    │       │   ├── result: #14
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #18
+    │       │   │   ├── local: #12
     │       │   │   └── value > binary:
     │       │   │       ├── type: i1
     │       │   │       ├── op: ==
     │       │   │       ├── left > call:
     │       │   │       │   ├── type: i64
     │       │   │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   │       │   ├── args[0]: address of #17 : ptr
-    │       │   │       │   └── args[1]: local #15 : i64
+    │       │   │       │   ├── args[0]: address of #11 : ptr
+    │       │   │       │   └── args[1]: local #9 : i64
     │       │   │       └── right: 0 : i64
     │       │   ├── body[1] > if:
-    │       │   │   ├── cond: local #18 : i1
+    │       │   │   ├── cond: local #12 : i1
     │       │   │   └── body:
     │       │   ├── body[2] > assign:
-    │       │   │   ├── place: #20
-    │       │   │   └── value: local #18 : i1
-    │       │   └── body[3]: leave @19
+    │       │   │   ├── place: #14
+    │       │   │   └── value: local #12 : i1
+    │       │   └── body[3]: leave @13
     │       ├── body[15] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: replayed$check(%primitives$Bool)
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #17 : i64
+    │       │       ├── left: local #11 : i64
     │       │       └── right: 6 : i64
     │       ├── body[16] > let:
-    │       │   ├── local: #22
+    │       │   ├── local: #16
     │       │   └── value: 5 : i64
     │       ├── body[17] > let:
-    │       │   ├── local: #23
+    │       │   ├── local: #17
     │       │   └── value: 7 : i64
     │       ├── body[18] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #22 : ptr
-    │       │   └── args[1]: local #15 : i64
+    │       │   ├── args[0]: address of #16 : ptr
+    │       │   └── args[1]: local #9 : i64
     │       ├── body[19] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
     │       ├── body[20] > eval > expand:
     │       │   ├── type: i64
-    │       │   ├── label: @83
-    │       │   ├── result: #84
+    │       │   ├── label: @65
+    │       │   ├── result: #66
     │       │   ├── body[0] > assign:
-    │       │   │   ├── place: #23
+    │       │   │   ├── place: #17
     │       │   │   └── value: 8 : i64
     │       │   └── body[1] > assign:
-    │       │       ├── place: #84
+    │       │       ├── place: #66
     │       │       └── value: 8 : i64
     │       ├── body[21] > eval > runtime:
     │       │   ├── type: void
@@ -199,36 +199,36 @@
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #22 : i64
+    │       │       ├── left: local #16 : i64
     │       │       └── right: 6 : i64
     │       ├── body[23] > hold:
-    │       │   ├── local: #24
-    │       │   ├── scope: %4
+    │       │   ├── local: #18
+    │       │   ├── scope: %2
     │       │   ├── value: "hi" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[24] > overwrite:
-    │       │   ├── address: address of #24 : ptr
+    │       │   ├── address: address of #18 : ptr
     │       │   ├── value: "hi!" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[25] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #22 : ptr
-    │       │   └── args[1]: local #15 : i64
+    │       │   ├── args[0]: address of #16 : ptr
+    │       │   └── args[1]: local #9 : i64
     │       ├── body[26] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
     │       ├── body[27] > hold:
-    │       │   ├── local: #31
-    │       │   ├── scope: %4
+    │       │   ├── local: #21
+    │       │   ├── scope: %2
     │       │   ├── value > record:
     │       │   │   ├── type: {handle, i64}
     │       │   │   ├── members[0] > member 0: "x" : handle
     │       │   │   └── members[1] > member 1: 1 : i64
     │       │   └── layout: replayed$Named
     │       ├── body[28] > overwrite:
-    │       │   ├── address: address of #31 : ptr
+    │       │   ├── address: address of #21 : ptr
     │       │   ├── value > record:
     │       │   │   ├── type: {handle, i64}
     │       │   │   ├── members[0] > member 0: "x!" : handle
@@ -237,15 +237,15 @@
     │       ├── body[29] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #22 : ptr
-    │       │   └── args[1]: local #15 : i64
+    │       │   ├── args[0]: address of #16 : ptr
+    │       │   └── args[1]: local #9 : i64
     │       ├── body[30] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
     │       ├── body[31] > hold:
-    │       │   ├── local: #35
-    │       │   ├── scope: %4
+    │       │   ├── local: #23
+    │       │   ├── scope: %2
     │       │   ├── value > case:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── index: 1
@@ -259,7 +259,7 @@
     │       │   │           └── layout: replayed$Countdown
     │       │   └── layout: replayed$Countdown
     │       ├── body[32] > overwrite:
-    │       │   ├── address: address of #35 : ptr
+    │       │   ├── address: address of #23 : ptr
     │       │   ├── value > case:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── index: 1
@@ -282,46 +282,46 @@
     │       ├── body[33] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #22 : ptr
-    │       │   └── args[1]: local #15 : i64
+    │       │   ├── args[0]: address of #16 : ptr
+    │       │   └── args[1]: local #9 : i64
     │       ├── body[34] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
     │       ├── body[35] > hold:
-    │       │   ├── local: #46
-    │       │   ├── scope: %4
+    │       │   ├── local: #34
+    │       │   ├── scope: %2
     │       │   ├── value > record:
     │       │   │   ├── type: {i64}
     │       │   │   └── members[0] > member 0: 1 : i64
     │       │   └── layout: replayed$Counter
     │       ├── body[36] > hold:
-    │       │   ├── local: #50
-    │       │   ├── scope: %4
+    │       │   ├── local: #38
+    │       │   ├── scope: %2
     │       │   ├── value > expand:
     │       │   │   ├── type: {ref}
-    │       │   │   ├── label: @48
-    │       │   │   ├── result: #49
+    │       │   │   ├── label: @36
+    │       │   │   ├── result: #37
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #47
-    │       │   │   │   └── value: address of #46 : ptr
+    │       │   │   │   ├── local: #35
+    │       │   │   │   └── value: address of #34 : ptr
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #49
+    │       │   │   │   ├── place: #37
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @48
+    │       │   │   │       ├── exit: @36
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {ref}
     │       │   │   │       │   └── members[0] > member 0 > convert:
     │       │   │   │       │       ├── type: ref
-    │       │   │   │       │       └── value: local #47 : ptr
+    │       │   │   │       │       └── value: local #35 : ptr
     │       │   │   │       └── layout: replayed$Holder
-    │       │   │   └── body[2]: leave @48
+    │       │   │   └── body[2]: leave @36
     │       │   └── layout: replayed$Holder
     │       ├── body[37] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: replayed$poke(this replayed$Holder, %primitives$I64)
-    │       │   ├── args[0]: address of #50 : ptr
-    │       │   └── args[1]: local #15 : i64
+    │       │   ├── args[0]: address of #38 : ptr
+    │       │   └── args[1]: local #9 : i64
     │       ├── body[38] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: replayed$check(%primitives$Bool)
@@ -333,13 +333,13 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #46 : ptr
+    │       │       │       └── base: address of #34 : ptr
     │       │       └── right: 2 : i64
     │       ├── body[39] > let:
-    │       │   ├── local: #51
+    │       │   ├── local: #39
     │       │   └── value: 5 : i64
     │       ├── body[40] > assign:
-    │       │   ├── place: #51
+    │       │   ├── place: #39
     │       │   └── value: 6 : i64
     │       ├── body[41] > eval > call:
     │       │   ├── type: void
@@ -350,12 +350,12 @@
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │       │   ├── args[0]: address of #51 : ptr
-    │       │       │   └── args[1]: local #15 : i64
+    │       │       │   ├── args[0]: address of #39 : ptr
+    │       │       │   └── args[1]: local #9 : i64
     │       │       └── right: 7 : i64
     │       ├── body[42] > hold:
-    │       │   ├── local: #56
-    │       │   ├── scope: %4
+    │       │   ├── local: #42
+    │       │   ├── scope: %2
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: replayed$repeated(%primitives$String, %primitives$I64)
@@ -371,37 +371,30 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #56 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @61
-    │       │       │       ├── result: #62
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #60
-    │       │       │       │   ├── scope: %4
-    │       │       │       │   ├── value > call:
-    │       │       │       │   │   ├── type: handle
-    │       │       │       │   │   ├── fn: replayed$repeated(%primitives$String, %primitives$I64)
-    │       │       │       │   │   ├── args[0]: "0123456789" : handle
-    │       │       │       │   │   └── args[1]: 7000 : i64
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #62
-    │       │       │           └── value: local #60 : handle
+    │       │       │   ├── args[0]: local #42 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #44
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value > call:
+    │       │       │       │   ├── type: handle
+    │       │       │       │   ├── fn: replayed$repeated(%primitives$String, %primitives$I64)
+    │       │       │       │   ├── args[0]: "0123456789" : handle
+    │       │       │       │   └── args[1]: 7000 : i64
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[44] > eval > runtime:
     │       │   ├── type: i64
     │       │   ├── fn: zane_set_threads
     │       │   └── args[0]: 2 : i64
     │       ├── body[45] > let:
-    │       │   ├── local: #66
+    │       │   ├── local: #48
     │       │   └── value: 0 : i64
     │       ├── body[46] > eval > runtime:
     │       │   ├── type: i64
     │       │   ├── fn: zane_set_threads
     │       │   └── args[0]: 0 : i64
     │       ├── body[47] > assign:
-    │       │   ├── place: #66
+    │       │   ├── place: #48
     │       │   └── value: 1 : i64
     │       ├── body[48] > eval > runtime:
     │       │   ├── type: void
@@ -422,7 +415,7 @@
     │   ├── params[0]: local #1 : i64
     │   ├── ret: i64
     │   └── body[0] > scope:
-    │       ├── id: %5
+    │       ├── id: %3
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
@@ -439,7 +432,7 @@
     │   ├── body[0] > if:
     │   │   ├── cond: local #1 : i1
     │   │   └── body[0] > scope:
-    │   │       ├── id: %6
+    │   │       ├── id: %4
     │   │       └── body[0] > eval > runtime:
     │   │           ├── type: void
     │   │           ├── fn: zane_print
@@ -449,7 +442,7 @@
     │   │   │   ├── type: i1
     │   │   │   └── value: local #1 : i1
     │   │   └── body[0] > scope:
-    │   │       ├── id: %11
+    │   │       ├── id: %7
     │   │       └── body[0] > eval > runtime:
     │   │           ├── type: void
     │   │           ├── fn: zane_print
@@ -543,25 +536,25 @@
     │           │   ├── label: @6
     │           │   ├── body[0] > eval > expand:
     │           │   │   ├── type: i1
-    │           │   │   ├── label: @11
+    │           │   │   ├── label: @10
     │           │   │   ├── result: #9
     │           │   │   ├── body[0] > let:
-    │           │   │   │   ├── local: #10
+    │           │   │   │   ├── local: #11
     │           │   │   │   └── value > binary:
     │           │   │   │       ├── type: i1
     │           │   │   │       ├── op: ==
     │           │   │   │       ├── left: local #7 : i64
     │           │   │   │       └── right: 0 : i64
     │           │   │   ├── body[1] > if:
-    │           │   │   │   ├── cond: local #10 : i1
+    │           │   │   │   ├── cond: local #11 : i1
     │           │   │   │   ├── body[0] > assign:
     │           │   │   │   │   ├── place: #8
     │           │   │   │   │   └── value: 0 : i64
     │           │   │   │   └── body[1]: leave @5
     │           │   │   ├── body[2] > assign:
     │           │   │   │   ├── place: #9
-    │           │   │   │   └── value: local #10 : i1
-    │           │   │   └── body[3]: leave @11
+    │           │   │   │   └── value: local #11 : i1
+    │           │   │   └── body[3]: leave @10
     │           │   └── body[1]: leave @6
     │           ├── body[2] > assign:
     │           │   ├── place: #8
@@ -613,7 +606,7 @@
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %5
+    │       ├── id: %3
     │       ├── body[0] > overwrite:
     │       │   ├── address: local #1 : ptr
     │       │   ├── value > runtime:
@@ -642,7 +635,7 @@
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %5
+    │       ├── id: %3
     │       ├── body[0] > overwrite:
     │       │   ├── address > offset:
     │       │   │   ├── within: {handle, i64}
@@ -775,25 +768,25 @@
     │           │               │           │   │   ├── place: #17
     │           │               │           │   │   └── value > expand:
     │           │               │           │   │       ├── type: i64
-    │           │               │           │   │       ├── label: @21
+    │           │               │           │   │       ├── label: @19
     │           │               │           │   │       ├── result: #18
     │           │               │           │   │       ├── body[0] > let:
-    │           │               │           │   │       │   ├── local: #19
+    │           │               │           │   │       │   ├── local: #20
     │           │               │           │   │       │   └── value: address of #16 : ptr
     │           │               │           │   │       └── body[1] > switch:
     │           │               │           │   │           ├── value > deref:
     │           │               │           │   │           │   ├── type: <void | box32>
-    │           │               │           │   │           │   └── ptr: local #19 : ptr
+    │           │               │           │   │           │   └── ptr: local #20 : ptr
     │           │               │           │   │           ├── cases[0] > case 0[0] > let:
-    │           │               │           │   │           │   ├── local: #20
+    │           │               │           │   │           │   ├── local: #21
     │           │               │           │   │           │   └── value > offset:
     │           │               │           │   │           │       ├── within: <void | box32>
     │           │               │           │   │           │       ├── path: 0
-    │           │               │           │   │           │       └── base: local #19 : ptr
+    │           │               │           │   │           │       └── base: local #20 : ptr
     │           │               │           │   │           ├── cases[0] > case 0[1] > assign:
     │           │               │           │   │           │   ├── place: #18
     │           │               │           │   │           │   └── value: 0 : i64
-    │           │               │           │   │           ├── cases[0] > case 0[2]: leave @21
+    │           │               │           │   │           ├── cases[0] > case 0[2]: leave @19
     │           │               │           │   │           └── cases[1] > case 1[0]: leave @15
     │           │               │           │   └── body[1]: leave @14
     │           │               │           ├── body[2] > assign:

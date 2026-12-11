@@ -187,6 +187,8 @@ type state = {
   made : int Queue.t;
   (* The program's variables, latest first. *)
   mutable globals : Global.t list;
+  (* The package constants whose makers are lowered, latest first. *)
+  mutable makers : Constant.t list;
   (* The count of functions the compiler has made for spawned calls to verbs
      expanded where they are called. *)
   expanded : int ref;
@@ -332,6 +334,7 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     expanded = ref 0;
     intrinsics = ref 0;
     globals = [];
+    makers = [];
     defaults = Hashtbl.create 8;
     lambdas = [];
     marked = [];

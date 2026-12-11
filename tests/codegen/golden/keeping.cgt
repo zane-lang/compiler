@@ -473,7 +473,7 @@
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %60
+    │       │   │   │       ├── id: %58
     │       │   │   │       └── body[0] > assign:
     │       │   │   │           ├── place: #51
     │       │   │   │           └── value > binary:
@@ -482,18 +482,18 @@
     │       │   │   │               ├── left: local #51 : i64
     │       │   │   │               └── right > expand:
     │       │   │   │                   ├── type: i64
-    │       │   │   │                   ├── label: @62
-    │       │   │   │                   ├── result: #63
+    │       │   │   │                   ├── label: @60
+    │       │   │   │                   ├── result: #61
     │       │   │   │                   ├── body[0] > hold:
-    │       │   │   │                   │   ├── local: #61
-    │       │   │   │                   │   ├── scope: %60
+    │       │   │   │                   │   ├── local: #59
+    │       │   │   │                   │   ├── scope: %58
     │       │   │   │                   │   ├── value > call:
     │       │   │   │                   │   │   ├── type: {handle, handle16}
     │       │   │   │                   │   │   ├── fn: keeping$Item(%primitives$String)
     │       │   │   │                   │   │   └── args[0]: "x" : handle
     │       │   │   │                   │   └── layout: ^keeping$Item
     │       │   │   │                   ├── body[1] > assign:
-    │       │   │   │                   │   ├── place: #63
+    │       │   │   │                   │   ├── place: #61
     │       │   │   │                   │   └── value > convert:
     │       │   │   │                   │       ├── type: i64
     │       │   │   │                   │       └── value > member:
@@ -502,8 +502,8 @@
     │       │   │   │                   │           └── value > member:
     │       │   │   │                   │               ├── type: handle16
     │       │   │   │                   │               ├── index: 1
-    │       │   │   │                   │               └── value: local #61 : {handle, handle16}
-    │       │   │   │                   └── body[2]: leave @62
+    │       │   │   │                   │               └── value: local #59 : {handle, handle16}
+    │       │   │   │                   └── body[2]: leave @60
     │       │   │   └── body[1] > assign:
     │       │   │       ├── place: #52
     │       │   │       └── value > binary:
@@ -522,16 +522,16 @@
     │       │       ├── left: local #51 : i64
     │       │       └── right: 0 : i64
     │       ├── body[15] > let:
-    │       │   ├── local: #64
+    │       │   ├── local: #62
     │       │   └── value: 0 : i64
     │       ├── body[16] > let:
-    │       │   ├── local: #65
+    │       │   ├── local: #63
     │       │   └── value: 1 : i64
     │       ├── body[17] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @67
+    │       │   ├── label: @65
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #66
+    │       │   │   ├── local: #64
     │       │   │   └── value: 1000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -540,21 +540,21 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #66 : i64
+    │       │   │   │   │   ├── left: local #64 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #65 : i64
+    │       │   │   │   │       └── value: local #63 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %73
+    │       │   │   │       ├── id: %69
     │       │   │   │       └── body[0] > assign:
-    │       │   │   │           ├── place: #64
+    │       │   │   │           ├── place: #62
     │       │   │   │           └── value > binary:
     │       │   │   │               ├── type: i64
     │       │   │   │               ├── op: +
-    │       │   │   │               ├── left: local #64 : i64
+    │       │   │   │               ├── left: local #62 : i64
     │       │   │   │               └── right > call:
     │       │   │   │                   ├── type: i64
     │       │   │   │                   ├── fn: keeping$stash(^keeping$Item)
@@ -563,38 +563,38 @@
     │       │   │   │                       ├── fn: keeping$Item(%primitives$String)
     │       │   │   │                       └── args[0]: "y" : handle
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #65
+    │       │   │       ├── place: #63
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #65 : i64
+    │       │   │           ├── left: local #63 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @67
+    │       │   └── body[3]: leave @65
     │       ├── body[18] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: keeping$check(%primitives$Bool)
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #64 : i64
+    │       │       ├── left: local #62 : i64
     │       │       └── right: 1000 : i64
     │       ├── body[19] > hold:
-    │       │   ├── local: #74
+    │       │   ├── local: #70
     │       │   ├── scope: %4
     │       │   ├── value: "ada" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[20] > let:
-    │       │   ├── local: #75
+    │       │   ├── local: #71
     │       │   └── value: 0 : i64
     │       ├── body[21] > let:
-    │       │   ├── local: #76
+    │       │   ├── local: #72
     │       │   └── value: 1 : i64
     │       ├── body[22] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @78
+    │       │   ├── label: @74
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #77
+    │       │   │   ├── local: #73
     │       │   │   └── value: 1000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -603,88 +603,88 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #77 : i64
+    │       │   │   │   │   ├── left: local #73 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #76 : i64
+    │       │   │   │   │       └── value: local #72 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %83
+    │       │   │   │       ├── id: %79
     │       │   │   │       └── body[0] > assign:
-    │       │   │   │           ├── place: #75
+    │       │   │   │           ├── place: #71
     │       │   │   │           └── value > binary:
     │       │   │   │               ├── type: i64
     │       │   │   │               ├── op: +
-    │       │   │   │               ├── left: local #75 : i64
+    │       │   │   │               ├── left: local #71 : i64
     │       │   │   │               └── right > call value:
     │       │   │   │                   ├── type: i64
     │       │   │   │                   ├── fn: function keeping$weighing
     │       │   │   │                   └── args[0] > expand:
     │       │   │   │                       ├── type: {handle, handle16}
-    │       │   │   │                       ├── label: @81
-    │       │   │   │                       ├── result: #82
+    │       │   │   │                       ├── label: @77
+    │       │   │   │                       ├── result: #78
     │       │   │   │                       ├── body[0] > assign:
-    │       │   │   │                       │   ├── place: #82
+    │       │   │   │                       │   ├── place: #78
     │       │   │   │                       │   └── value > escape:
-    │       │   │   │                       │       ├── exit: @81
+    │       │   │   │                       │       ├── exit: @77
     │       │   │   │                       │       ├── value > record:
     │       │   │   │                       │       │   ├── type: {handle, handle16}
     │       │   │   │                       │       │   ├── members[0] > member 0 > copy:
     │       │   │   │                       │       │   │   ├── type: handle
-    │       │   │   │                       │       │   │   ├── value: local #74 : handle
+    │       │   │   │                       │       │   │   ├── value: local #70 : handle
     │       │   │   │                       │       │   │   └── layout: %primitives$String
     │       │   │   │                       │       │   └── members[1] > member 1 > runtime:
     │       │   │   │                       │       │       ├── type: handle16
     │       │   │   │                       │       │       ├── fn: zane_list_new
     │       │   │   │                       │       │       └── args:
     │       │   │   │                       │       └── layout: keeping$Item
-    │       │   │   │                       └── body[1]: leave @81
+    │       │   │   │                       └── body[1]: leave @77
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #76
+    │       │   │       ├── place: #72
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #76 : i64
+    │       │   │           ├── left: local #72 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @78
+    │       │   └── body[3]: leave @74
     │       ├── body[23] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: keeping$check(%primitives$Bool)
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #75 : i64
+    │       │       ├── left: local #71 : i64
     │       │       └── right: 0 : i64
     │       ├── body[24] > spawn:
-    │       │   ├── task: #87
+    │       │   ├── task: #83
     │       │   ├── scope: %4
     │       │   ├── thunk: zane.spawn.2
     │       │   ├── frame: {i64, ptr, {handle, handle16}}
     │       │   ├── args[0]: function keeping$weighing
     │       │   ├── args[1] > expand:
     │       │   │   ├── type: {handle, handle16}
-    │       │   │   ├── label: @84
-    │       │   │   ├── result: #85
+    │       │   │   ├── label: @80
+    │       │   │   ├── result: #81
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #85
+    │       │   │   │   ├── place: #81
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @84
+    │       │   │   │       ├── exit: @80
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {handle, handle16}
     │       │   │   │       │   ├── members[0] > member 0 > copy:
     │       │   │   │       │   │   ├── type: handle
-    │       │   │   │       │   │   ├── value: local #74 : handle
+    │       │   │   │       │   │   ├── value: local #70 : handle
     │       │   │   │       │   │   └── layout: %primitives$String
     │       │   │   │       │   └── members[1] > member 1 > runtime:
     │       │   │   │       │       ├── type: handle16
     │       │   │   │       │       ├── fn: zane_list_new
     │       │   │   │       │       └── args:
     │       │   │   │       └── layout: keeping$Item
-    │       │   │   └── body[1]: leave @84
-    │       │   ├── dest: #88
+    │       │   │   └── body[1]: leave @80
+    │       │   ├── dest: #84
     │       │   └── layout: %primitives$I64
     │       ├── body[25] > eval > call:
     │       │   ├── type: void
@@ -694,26 +694,26 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @89
-    │       │       │   ├── result: #90
-    │       │       │   ├── body[0]: join #87
+    │       │       │   ├── label: @85
+    │       │       │   ├── result: #86
+    │       │       │   ├── body[0]: join #83
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #90
+    │       │       │       ├── place: #86
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #88 : ptr
+    │       │       │           └── ptr: address of #84 : ptr
     │       │       └── right: 0 : i64
     │       ├── body[26] > let:
-    │       │   ├── local: #91
+    │       │   ├── local: #87
     │       │   └── value: 0 : i64
     │       ├── body[27] > let:
-    │       │   ├── local: #92
+    │       │   ├── local: #88
     │       │   └── value: 1 : i64
     │       ├── body[28] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @94
+    │       │   ├── label: @90
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #93
+    │       │   │   ├── local: #89
     │       │   │   └── value: 1000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -722,29 +722,29 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #93 : i64
+    │       │   │   │   │   ├── left: local #89 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #92 : i64
+    │       │   │   │   │       └── value: local #88 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %98
+    │       │   │   │       ├── id: %94
     │       │   │   │       ├── body[0] > hold:
-    │       │   │   │       │   ├── local: #97
-    │       │   │   │       │   ├── scope: %98
+    │       │   │   │       │   ├── local: #93
+    │       │   │   │       │   ├── scope: %94
     │       │   │   │       │   ├── value > call:
     │       │   │   │       │   │   ├── type: {handle, handle16}
     │       │   │   │       │   │   ├── fn: keeping$swap()
     │       │   │   │       │   │   └── args:
     │       │   │   │       │   └── layout: keeping$Item
     │       │   │   │       └── body[1] > assign:
-    │       │   │   │           ├── place: #91
+    │       │   │   │           ├── place: #87
     │       │   │   │           └── value > binary:
     │       │   │   │               ├── type: i64
     │       │   │   │               ├── op: +
-    │       │   │   │               ├── left: local #91 : i64
+    │       │   │   │               ├── left: local #87 : i64
     │       │   │   │               └── right > convert:
     │       │   │   │                   ├── type: i64
     │       │   │   │                   └── value > member:
@@ -753,33 +753,33 @@
     │       │   │   │                       └── value > member:
     │       │   │   │                           ├── type: handle16
     │       │   │   │                           ├── index: 1
-    │       │   │   │                           └── value: local #97 : {handle, handle16}
+    │       │   │   │                           └── value: local #93 : {handle, handle16}
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #92
+    │       │   │       ├── place: #88
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #92 : i64
+    │       │   │           ├── left: local #88 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @94
+    │       │   └── body[3]: leave @90
     │       ├── body[29] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: keeping$check(%primitives$Bool)
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #91 : i64
+    │       │       ├── left: local #87 : i64
     │       │       └── right: 0 : i64
     │       ├── body[30] > hold:
-    │       │   ├── local: #109
+    │       │   ├── local: #101
     │       │   ├── scope: %4
     │       │   ├── value > expand:
     │       │   │   ├── type: {handle, handle16}
-    │       │   │   ├── label: @107
-    │       │   │   ├── result: #108
+    │       │   │   ├── label: @99
+    │       │   │   ├── result: #100
     │       │   │   ├── body[0] > hold:
-    │       │   │   │   ├── local: #102
+    │       │   │   │   ├── local: #96
     │       │   │   │   ├── scope: %4
     │       │   │   │   ├── value > call:
     │       │   │   │   │   ├── type: {handle, handle16}
@@ -787,7 +787,7 @@
     │       │   │   │   │   └── args[0]: "ada" : handle
     │       │   │   │   └── layout: ^keeping$Item
     │       │   │   ├── body[1] > hold:
-    │       │   │   │   ├── local: #106
+    │       │   │   │   ├── local: #98
     │       │   │   │   ├── scope: %4
     │       │   │   │   ├── value > call:
     │       │   │   │   │   ├── type: {handle, handle16}
@@ -795,15 +795,15 @@
     │       │   │   │   │   └── args[0]: "grace" : handle
     │       │   │   │   └── layout: ^keeping$Item
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #108
+    │       │   │   │   ├── place: #100
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @107
+    │       │   │   │       ├── exit: @99
     │       │   │   │       ├── value > take:
     │       │   │   │       │   ├── type: {handle, handle16}
-    │       │   │   │       │   ├── address: address of #106 : ptr
+    │       │   │   │       │   ├── address: address of #98 : ptr
     │       │   │   │       │   └── layout: keeping$Item
     │       │   │   │       └── layout: keeping$Item
-    │       │   │   └── body[3]: leave @107
+    │       │   │   └── body[3]: leave @99
     │       │   └── layout: keeping$Item
     │       ├── body[31] > eval > call:
     │       │   ├── type: void
@@ -819,22 +819,15 @@
     │       │       │   │   └── ptr > offset:
     │       │       │   │       ├── within: {handle, handle16}
     │       │       │   │       ├── path: 0
-    │       │       │   │       └── base: address of #109 : ptr
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @111
-    │       │       │       ├── result: #112
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #110
-    │       │       │       │   ├── scope: %4
-    │       │       │       │   ├── value: "grace" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #112
-    │       │       │           └── value: local #110 : handle
+    │       │       │   │       └── base: address of #101 : ptr
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #102
+    │       │       │       ├── scope: %4
+    │       │       │       ├── value: "grace" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[32] > hold:
-    │       │   ├── local: #122
+    │       │   ├── local: #106
     │       │   ├── scope: %4
     │       │   ├── value > call:
     │       │   │   ├── type: handle
@@ -842,30 +835,16 @@
     │       │   │   └── args[0] > runtime:
     │       │   │       ├── type: handle
     │       │   │       ├── fn: zane_text_join
-    │       │   │       ├── args[0] > expand:
-    │       │   │       │   ├── type: handle
-    │       │   │       │   ├── label: @114
-    │       │   │       │   ├── result: #115
-    │       │   │       │   ├── body[0] > hold:
-    │       │   │       │   │   ├── local: #113
-    │       │   │       │   │   ├── scope: %4
-    │       │   │       │   │   ├── value: "ada" : handle
-    │       │   │       │   │   └── layout: %primitives$String
-    │       │   │       │   └── body[1] > assign:
-    │       │   │       │       ├── place: #115
-    │       │   │       │       └── value: local #113 : handle
-    │       │   │       └── args[1] > expand:
-    │       │   │           ├── type: handle
-    │       │   │           ├── label: @117
-    │       │   │           ├── result: #118
-    │       │   │           ├── body[0] > hold:
-    │       │   │           │   ├── local: #116
-    │       │   │           │   ├── scope: %4
-    │       │   │           │   ├── value: " lovelace" : handle
-    │       │   │           │   └── layout: %primitives$String
-    │       │   │           └── body[1] > assign:
-    │       │   │               ├── place: #118
-    │       │   │               └── value: local #116 : handle
+    │       │   │       ├── args[0] > held:
+    │       │   │       │   ├── local: #103
+    │       │   │       │   ├── scope: %4
+    │       │   │       │   ├── value: "ada" : handle
+    │       │   │       │   └── layout: %primitives$String
+    │       │   │       └── args[1] > held:
+    │       │   │           ├── local: #104
+    │       │   │           ├── scope: %4
+    │       │   │           ├── value: " lovelace" : handle
+    │       │   │           └── layout: %primitives$String
     │       │   └── layout: keeping$Label
     │       ├── body[33] > eval > call:
     │       │   ├── type: void
@@ -876,71 +855,50 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #122 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @124
-    │       │       │       ├── result: #125
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #123
-    │       │       │       │   ├── scope: %4
-    │       │       │       │   ├── value: "ada lovelace" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #125
-    │       │       │           └── value: local #123 : handle
+    │       │       │   ├── args[0]: local #106 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #107
+    │       │       │       ├── scope: %4
+    │       │       │       ├── value: "ada lovelace" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[34] > hold:
-    │       │   ├── local: #132
+    │       │   ├── local: #110
     │       │   ├── scope: %4
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: zane_text_join
-    │       │   │   ├── args[0] > expand:
-    │       │   │   │   ├── type: handle
-    │       │   │   │   ├── label: @127
-    │       │   │   │   ├── result: #128
-    │       │   │   │   ├── body[0] > hold:
-    │       │   │   │   │   ├── local: #126
-    │       │   │   │   │   ├── scope: %4
-    │       │   │   │   │   ├── value: "charles" : handle
-    │       │   │   │   │   └── layout: %primitives$String
-    │       │   │   │   └── body[1] > assign:
-    │       │   │   │       ├── place: #128
-    │       │   │   │       └── value: local #126 : handle
-    │       │   │   └── args[1] > expand:
-    │       │   │       ├── type: handle
-    │       │   │       ├── label: @130
-    │       │   │       ├── result: #131
-    │       │   │       ├── body[0] > hold:
-    │       │   │       │   ├── local: #129
-    │       │   │       │   ├── scope: %4
-    │       │   │       │   ├── value: " babbage" : handle
-    │       │   │       │   └── layout: %primitives$String
-    │       │   │       └── body[1] > assign:
-    │       │   │           ├── place: #131
-    │       │   │           └── value: local #129 : handle
+    │       │   │   ├── args[0] > held:
+    │       │   │   │   ├── local: #108
+    │       │   │   │   ├── scope: %4
+    │       │   │   │   ├── value: "charles" : handle
+    │       │   │   │   └── layout: %primitives$String
+    │       │   │   └── args[1] > held:
+    │       │   │       ├── local: #109
+    │       │   │       ├── scope: %4
+    │       │   │       ├── value: " babbage" : handle
+    │       │   │       └── layout: %primitives$String
     │       │   └── layout: %primitives$String
     │       ├── body[35] > hold:
-    │       │   ├── local: #135
+    │       │   ├── local: #113
     │       │   ├── scope: %4
     │       │   ├── value > expand:
     │       │   │   ├── type: handle
-    │       │   │   ├── label: @133
-    │       │   │   ├── result: #134
+    │       │   │   ├── label: @111
+    │       │   │   ├── result: #112
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #134
+    │       │   │   │   ├── place: #112
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @133
+    │       │   │   │       ├── exit: @111
     │       │   │   │       ├── value > copy:
     │       │   │   │       │   ├── type: handle
-    │       │   │   │       │   ├── value: local #132 : handle
+    │       │   │   │       │   ├── value: local #110 : handle
     │       │   │   │       │   └── layout: %primitives$String
     │       │   │   │       └── layout: keeping$Label
-    │       │   │   └── body[1]: leave @133
+    │       │   │   └── body[1]: leave @111
     │       │   └── layout: keeping$Label
     │       ├── body[36] > overwrite:
-    │       │   ├── address: address of #132 : ptr
+    │       │   ├── address: address of #110 : ptr
     │       │   ├── value: "x" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[37] > eval > call:
@@ -952,19 +910,12 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #135 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @137
-    │       │       │       ├── result: #138
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #136
-    │       │       │       │   ├── scope: %4
-    │       │       │       │   ├── value: "charles babbage" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #138
-    │       │       │           └── value: local #136 : handle
+    │       │       │   ├── args[0]: local #113 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #114
+    │       │       │       ├── scope: %4
+    │       │       │       ├── value: "charles babbage" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[38] > eval > call:
     │       │   ├── type: void
@@ -975,22 +926,15 @@
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #132 : handle
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @140
-    │       │       │       ├── result: #141
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #139
-    │       │       │       │   ├── scope: %4
-    │       │       │       │   ├── value: "x" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #141
-    │       │       │           └── value: local #139 : handle
+    │       │       │   ├── args[0]: local #110 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #115
+    │       │       │       ├── scope: %4
+    │       │       │       ├── value: "x" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[39] > hold:
-    │       │   ├── local: #142
+    │       │   ├── local: #116
     │       │   ├── scope: %4
     │       │   ├── value > call:
     │       │   │   ├── type: {handle16}
@@ -1011,7 +955,7 @@
     │       │       │       └── value > member:
     │       │       │           ├── type: handle16
     │       │       │           ├── index: 0
-    │       │       │           └── value: local #142 : {handle16}
+    │       │       │           └── value: local #116 : {handle16}
     │       │       └── right: 2 : i64
     │       └── body[41] > return: unit : void
     ├── funcs[2] > func:
@@ -1565,25 +1509,25 @@
     │   ├── params:
     │   ├── ret: {handle, handle16}
     │   └── body[0] > scope:
-    │       ├── id: %4
+    │       ├── id: %2
     │       ├── body[0] > hold:
-    │       │   ├── local: #5
-    │       │   ├── scope: %4
+    │       │   ├── local: #3
+    │       │   ├── scope: %2
     │       │   ├── value > call:
     │       │   │   ├── type: {handle, handle16}
     │       │   │   ├── fn: keeping$Item(%primitives$String)
     │       │   │   └── args[0]: "a" : handle
     │       │   └── layout: ^keeping$Item
     │       ├── body[1] > hold:
-    │       │   ├── local: #6
-    │       │   ├── scope: %4
+    │       │   ├── local: #4
+    │       │   ├── scope: %2
     │       │   ├── value > take:
     │       │   │   ├── type: {handle, handle16}
-    │       │   │   ├── address: address of #5 : ptr
+    │       │   │   ├── address: address of #3 : ptr
     │       │   │   └── layout: ^keeping$Item
     │       │   └── layout: ^keeping$Item
     │       ├── body[2] > overwrite:
-    │       │   ├── address: address of #5 : ptr
+    │       │   ├── address: address of #3 : ptr
     │       │   ├── value > call:
     │       │   │   ├── type: {handle, handle16}
     │       │   │   ├── fn: keeping$Item(%primitives$String)
@@ -1593,7 +1537,7 @@
     │           ├── exit: function
     │           ├── value > take:
     │           │   ├── type: {handle, handle16}
-    │           │   ├── address: address of #6 : ptr
+    │           │   ├── address: address of #4 : ptr
     │           │   └── layout: ^keeping$Item
     │           └── layout: ^keeping$Item
     ├── funcs[12] > func:
@@ -1649,26 +1593,14 @@
     │   ├── body[0] > let:
     │   │   ├── local: #3
     │   │   └── value: local #2 : {handle16}
-    │   ├── body[1] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @7
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #5
-    │   │   │   └── value: local #3 : {handle16}
-    │   │   ├── body[1] > let:
-    │   │   │   ├── local: #6
-    │   │   │   └── value > runtime:
-    │   │   │       ├── type: ptr
-    │   │   │       ├── fn: zane_list_push
-    │   │   │       ├── args[0] > offset:
-    │   │   │       │   ├── within: {handle16}
-    │   │   │       │   ├── path: 0
-    │   │   │       │   └── base: local #1 : ptr
-    │   │   │       └── args[1]: 16 : i64
-    │   │   └── body[2] > place:
-    │   │       ├── address: local #6 : ptr
-    │   │       ├── value: local #5 : {handle16}
-    │   │       └── layout: keeping$Node
+    │   ├── body[1] > eval > push:
+    │   │   ├── list > offset:
+    │   │   │   ├── within: {handle16}
+    │   │   │   ├── path: 0
+    │   │   │   └── base: local #1 : ptr
+    │   │   ├── value: local #3 : {handle16}
+    │   │   ├── stride: 16
+    │   │   └── layout: keeping$Node
     │   └── body[2] > return: unit : void
     ├── funcs[15] > func:
     │   ├── symbol: keeping$put(this keeping$Shelf, ^keeping$Item)
@@ -1678,111 +1610,75 @@
     │   ├── body[0] > let:
     │   │   ├── local: #3
     │   │   └── value: local #2 : {handle, handle16}
-    │   ├── body[1] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @7
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #5
-    │   │   │   └── value: local #3 : {handle, handle16}
-    │   │   ├── body[1] > let:
-    │   │   │   ├── local: #6
-    │   │   │   └── value > runtime:
-    │   │   │       ├── type: ptr
-    │   │   │       ├── fn: zane_list_push
-    │   │   │       ├── args[0] > offset:
-    │   │   │       │   ├── within: {handle16}
-    │   │   │       │   ├── path: 0
-    │   │   │       │   └── base: local #1 : ptr
-    │   │   │       └── args[1]: 40 : i64
-    │   │   └── body[2] > place:
-    │   │       ├── address: local #6 : ptr
-    │   │       ├── value: local #5 : {handle, handle16}
-    │   │       └── layout: keeping$Item
+    │   ├── body[1] > eval > push:
+    │   │   ├── list > offset:
+    │   │   │   ├── within: {handle16}
+    │   │   │   ├── path: 0
+    │   │   │   └── base: local #1 : ptr
+    │   │   ├── value: local #3 : {handle, handle16}
+    │   │   ├── stride: 40
+    │   │   └── layout: keeping$Item
     │   └── body[2] > return: unit : void
     ├── funcs[16] > func:
     │   ├── symbol: keeping$twice(this keeping$Node)
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %5
+    │       ├── id: %3
     │       ├── body[0] > hold:
-    │       │   ├── local: #6
-    │       │   ├── scope: %5
+    │       │   ├── local: #4
+    │       │   ├── scope: %3
     │       │   ├── value > call:
     │       │   │   ├── type: {handle, handle16}
     │       │   │   ├── fn: keeping$Item(%primitives$String)
     │       │   │   └── args[0]: "scratch" : handle
     │       │   └── layout: keeping$Item
-    │       ├── body[1] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @11
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #9
-    │       │   │   └── value > expand:
-    │       │   │       ├── type: {handle16}
-    │       │   │       ├── label: @7
-    │       │   │       ├── result: #8
-    │       │   │       ├── body[0] > assign:
-    │       │   │       │   ├── place: #8
-    │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @7
-    │       │   │       │       ├── value > record:
-    │       │   │       │       │   ├── type: {handle16}
-    │       │   │       │       │   └── members[0] > member 0 > runtime:
-    │       │   │       │       │       ├── type: handle16
-    │       │   │       │       │       ├── fn: zane_list_new
-    │       │   │       │       │       └── args:
-    │       │   │       │       └── layout: keeping$Node
-    │       │   │       └── body[1]: leave @7
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #10
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0] > offset:
-    │       │   │       │   ├── within: {handle16}
-    │       │   │       │   ├── path: 0
-    │       │   │       │   └── base: local #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #10 : ptr
-    │       │       ├── value: local #9 : {handle16}
-    │       │       └── layout: keeping$Node
-    │       ├── body[2] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @16
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #14
-    │       │   │   └── value > expand:
-    │       │   │       ├── type: {handle16}
-    │       │   │       ├── label: @12
-    │       │   │       ├── result: #13
-    │       │   │       ├── body[0] > assign:
-    │       │   │       │   ├── place: #13
-    │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @12
-    │       │   │       │       ├── value > record:
-    │       │   │       │       │   ├── type: {handle16}
-    │       │   │       │       │   └── members[0] > member 0 > runtime:
-    │       │   │       │       │       ├── type: handle16
-    │       │   │       │       │       ├── fn: zane_list_new
-    │       │   │       │       │       └── args:
-    │       │   │       │       └── layout: keeping$Node
-    │       │   │       └── body[1]: leave @12
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #15
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0] > offset:
-    │       │   │       │   ├── within: {handle16}
-    │       │   │       │   ├── path: 0
-    │       │   │       │   └── base: local #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #15 : ptr
-    │       │       ├── value: local #14 : {handle16}
-    │       │       └── layout: keeping$Node
+    │       ├── body[1] > eval > push:
+    │       │   ├── list > offset:
+    │       │   │   ├── within: {handle16}
+    │       │   │   ├── path: 0
+    │       │   │   └── base: local #1 : ptr
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {handle16}
+    │       │   │   ├── label: @5
+    │       │   │   ├── result: #6
+    │       │   │   ├── body[0] > assign:
+    │       │   │   │   ├── place: #6
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @5
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {handle16}
+    │       │   │   │       │   └── members[0] > member 0 > runtime:
+    │       │   │   │       │       ├── type: handle16
+    │       │   │   │       │       ├── fn: zane_list_new
+    │       │   │   │       │       └── args:
+    │       │   │   │       └── layout: keeping$Node
+    │       │   │   └── body[1]: leave @5
+    │       │   ├── stride: 16
+    │       │   └── layout: keeping$Node
+    │       ├── body[2] > eval > push:
+    │       │   ├── list > offset:
+    │       │   │   ├── within: {handle16}
+    │       │   │   ├── path: 0
+    │       │   │   └── base: local #1 : ptr
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {handle16}
+    │       │   │   ├── label: @7
+    │       │   │   ├── result: #8
+    │       │   │   ├── body[0] > assign:
+    │       │   │   │   ├── place: #8
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @7
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {handle16}
+    │       │   │   │       │   └── members[0] > member 0 > runtime:
+    │       │   │   │       │       ├── type: handle16
+    │       │   │   │       │       ├── fn: zane_list_new
+    │       │   │   │       │       └── args:
+    │       │   │   │       └── layout: keeping$Node
+    │       │   │   └── body[1]: leave @7
+    │       │   ├── stride: 16
+    │       │   └── layout: keeping$Node
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: keeping$check(%primitives$Bool)
@@ -1797,7 +1693,7 @@
     │       │       │       └── value > member:
     │       │       │           ├── type: handle16
     │       │       │           ├── index: 1
-    │       │       │           └── value: local #6 : {handle, handle16}
+    │       │       │           └── value: local #4 : {handle, handle16}
     │       │       └── right: 0 : i64
     │       └── body[4] > return: unit : void
     ├── funcs[17] > func:
@@ -1826,13 +1722,13 @@
     │                   └── base: local #39 : ptr
     └── funcs[18] > func:
         ├── symbol: zane.spawn.2
-        ├── params[0]: local #86 : ptr
+        ├── params[0]: local #82 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {i64, ptr, {handle, handle16}}
             │   ├── path: 0
-            │   └── base: local #86 : ptr
+            │   └── base: local #82 : ptr
             └── value > call value:
                 ├── type: i64
                 ├── fn > deref:
@@ -1840,10 +1736,10 @@
                 │   └── ptr > offset:
                 │       ├── within: {i64, ptr, {handle, handle16}}
                 │       ├── path: 1
-                │       └── base: local #86 : ptr
+                │       └── base: local #82 : ptr
                 └── args[0] > deref:
                     ├── type: {handle, handle16}
                     └── ptr > offset:
                         ├── within: {i64, ptr, {handle, handle16}}
                         ├── path: 2
-                        └── base: local #86 : ptr
+                        └── base: local #82 : ptr

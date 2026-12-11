@@ -101,10 +101,10 @@ let unrolled ~listed body =
   let calls (e : Expr.t) =
     match e.Expr.node with
     | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Box _ | Expr.Snapshot _ | Expr.Escape _ -> true
-    | Expr.Runtime { fn; _ } when (Cgt.Runtime.facts fn).Cgt.Runtime.inert -> false
-    | Expr.Runtime _ -> true
+    | Expr.Runtime _ | Expr.Make_list _ | Expr.Push _ ->
+        not (Option.fold ~none:false ~some:(fun fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.inert) (Expr.runtime_call e))
     | Expr.Math { fn; _ } -> library_math fn
-    | Expr.Take { layout; _ } | Expr.Copy { layout; _ } -> listed layout
+    | Expr.Take { layout; _ } | Expr.Copy { layout; _ } | Expr.Held { layout; _ } -> listed layout
     | _ -> false
   in
   let stops = function

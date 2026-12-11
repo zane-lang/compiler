@@ -1319,9 +1319,10 @@ a list nothing else in the loop can change gets room for every push from
 one `zane_list_room` before it, and each push is a store with no check of
 the room. A count whose bytes no block could hold stops the program there,
 out of memory, before any of those pushes. A loop leaves early when it returns or leaves an expansion around
-it (`Cgt.Traverse.leaves`); a verb expanded inside it, a written-out push
-or the counter step of `core`'s `to`, ends with a leave of its own
-expansion, which keeps the loop running. Nothing in such a loop pushes to, makes room in or removes from
+it (`Cgt.Traverse.leaves`); a verb expanded inside it, such as the
+counter step of `core`'s `to`, ends with a leave of its own expansion,
+which keeps the loop running. The push is an `Expr.Push` among the loop's
+statements, a node of its own, which `Loop_shapes.looped_pushes` matches. Nothing in such a loop pushes to, makes room in or removes from
 another list, spawns, or calls a function that could, which a
 whole-program analysis detects in an optimized build. A call into C could
 only through a function value C was given, so it counts as one that could
