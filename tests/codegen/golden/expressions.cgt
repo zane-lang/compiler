@@ -22,7 +22,7 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %15
+    │       ├── id: %13
     │       ├── body[0] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: expressions$check(%primitives$Bool)
@@ -66,47 +66,40 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @17
-    │       │       │   ├── result: #18
+    │       │       │   ├── label: @15
+    │       │       │   ├── result: #16
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #16
+    │       │       │   │   ├── local: #14
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: i64
     │       │       │   │       ├── fn: expressions$noted(%primitives$I64, %primitives$String)
     │       │       │   │       ├── args[0]: 21 : i64
-    │       │       │   │       └── args[1] > expand:
-    │       │       │   │           ├── type: handle
-    │       │       │   │           ├── label: @13
-    │       │       │   │           ├── result: #14
-    │       │       │   │           ├── body[0] > hold:
-    │       │       │   │           │   ├── local: #12
-    │       │       │   │           │   ├── scope: %15
-    │       │       │   │           │   ├── value: "once\n" : handle
-    │       │       │   │           │   └── layout: %primitives$String
-    │       │       │   │           └── body[1] > assign:
-    │       │       │   │               ├── place: #14
-    │       │       │   │               └── value: local #12 : handle
+    │       │       │   │       └── args[1] > held:
+    │       │       │   │           ├── local: #12
+    │       │       │   │           ├── scope: %13
+    │       │       │   │           ├── value: "once\n" : handle
+    │       │       │   │           └── layout: %primitives$String
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #18
+    │       │       │   │   ├── place: #16
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @25
-    │       │       │   │       ├── result: #26
+    │       │       │   │       ├── label: @23
+    │       │       │   │       ├── result: #24
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #21
-    │       │       │   │       │   └── value: local #16 : i64
+    │       │       │   │       │   ├── local: #19
+    │       │       │   │       │   └── value: local #14 : i64
     │       │       │   │       ├── body[1] > let:
-    │       │       │   │       │   ├── local: #24
-    │       │       │   │       │   └── value: local #16 : i64
+    │       │       │   │       │   ├── local: #22
+    │       │       │   │       │   └── value: local #14 : i64
     │       │       │   │       ├── body[2] > assign:
-    │       │       │   │       │   ├── place: #26
+    │       │       │   │       │   ├── place: #24
     │       │       │   │       │   └── value > binary:
     │       │       │   │       │       ├── type: i64
     │       │       │   │       │       ├── op: +
-    │       │       │   │       │       ├── left: local #21 : i64
-    │       │       │   │       │       └── right: local #24 : i64
-    │       │       │   │       └── body[3]: leave @25
-    │       │       │   └── body[2]: leave @17
+    │       │       │   │       │       ├── left: local #19 : i64
+    │       │       │   │       │       └── right: local #22 : i64
+    │       │       │   │       └── body[3]: leave @23
+    │       │       │   └── body[2]: leave @15
     │       │       └── right: 42 : i64
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
@@ -116,52 +109,38 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @35
-    │       │       │   ├── result: #36
+    │       │       │   ├── label: @29
+    │       │       │   ├── result: #30
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #30
+    │       │       │   │   ├── local: #26
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: i64
     │       │       │   │       ├── fn: expressions$noted(%primitives$I64, %primitives$String)
     │       │       │   │       ├── args[0]: 1 : i64
-    │       │       │   │       └── args[1] > expand:
-    │       │       │   │           ├── type: handle
-    │       │       │   │           ├── label: @28
-    │       │       │   │           ├── result: #29
-    │       │       │   │           ├── body[0] > hold:
-    │       │       │   │           │   ├── local: #27
-    │       │       │   │           │   ├── scope: %15
-    │       │       │   │           │   ├── value: "first\n" : handle
-    │       │       │   │           │   └── layout: %primitives$String
-    │       │       │   │           └── body[1] > assign:
-    │       │       │   │               ├── place: #29
-    │       │       │   │               └── value: local #27 : handle
+    │       │       │   │       └── args[1] > held:
+    │       │       │   │           ├── local: #25
+    │       │       │   │           ├── scope: %13
+    │       │       │   │           ├── value: "first\n" : handle
+    │       │       │   │           └── layout: %primitives$String
     │       │       │   ├── body[1] > let:
-    │       │       │   │   ├── local: #34
+    │       │       │   │   ├── local: #28
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: i64
     │       │       │   │       ├── fn: expressions$noted(%primitives$I64, %primitives$String)
     │       │       │   │       ├── args[0]: 2 : i64
-    │       │       │   │       └── args[1] > expand:
-    │       │       │   │           ├── type: handle
-    │       │       │   │           ├── label: @32
-    │       │       │   │           ├── result: #33
-    │       │       │   │           ├── body[0] > hold:
-    │       │       │   │           │   ├── local: #31
-    │       │       │   │           │   ├── scope: %15
-    │       │       │   │           │   ├── value: "second\n" : handle
-    │       │       │   │           │   └── layout: %primitives$String
-    │       │       │   │           └── body[1] > assign:
-    │       │       │   │               ├── place: #33
-    │       │       │   │               └── value: local #31 : handle
+    │       │       │   │       └── args[1] > held:
+    │       │       │   │           ├── local: #27
+    │       │       │   │           ├── scope: %13
+    │       │       │   │           ├── value: "second\n" : handle
+    │       │       │   │           └── layout: %primitives$String
     │       │       │   ├── body[2] > assign:
-    │       │       │   │   ├── place: #36
+    │       │       │   │   ├── place: #30
     │       │       │   │   └── value > binary:
     │       │       │   │       ├── type: i64
     │       │       │   │       ├── op: +
-    │       │       │   │       ├── left: local #30 : i64
-    │       │       │   │       └── right: local #34 : i64
-    │       │       │   └── body[3]: leave @35
+    │       │       │   │       ├── left: local #26 : i64
+    │       │       │   │       └── right: local #28 : i64
+    │       │       │   └── body[3]: leave @29
     │       │       └── right: 3 : i64
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
@@ -179,16 +158,16 @@
     │       │   ├── fn: expressions$starts()
     │       │   └── args:
     │       ├── body[5] > hold:
-    │       │   ├── local: #39
-    │       │   ├── scope: %15
+    │       │   ├── local: #33
+    │       │   ├── scope: %13
     │       │   ├── value > expand:
     │       │   │   ├── type: {handle16}
-    │       │   │   ├── label: @37
-    │       │   │   ├── result: #38
+    │       │   │   ├── label: @31
+    │       │   │   ├── result: #32
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #38
+    │       │   │   │   ├── place: #32
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @37
+    │       │   │   │       ├── exit: @31
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {handle16}
     │       │   │   │       │   └── members[0] > member 0 > runtime:
@@ -196,13 +175,13 @@
     │       │   │   │       │       ├── fn: zane_list_new
     │       │   │   │       │       └── args:
     │       │   │   │       └── layout: expressions$Row
-    │       │   │   └── body[1]: leave @37
+    │       │   │   └── body[1]: leave @31
     │       │   └── layout: expressions$Row
     │       ├── body[6] > eval > push:
     │       │   ├── list > offset:
     │       │   │   ├── within: {handle16}
     │       │   │   ├── path: 0
-    │       │   │   └── base: address of #39 : ptr
+    │       │   │   └── base: address of #33 : ptr
     │       │   ├── value: 7 : i64
     │       │   ├── stride: 8
     │       │   └── layout: %primitives$I64
@@ -215,16 +194,16 @@
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: expressions$first(expressions$Row)
-    │       │       │   └── args[0]: address of #39 : ptr
+    │       │       │   └── args[0]: address of #33 : ptr
     │       │       └── right: 7 : i64
     │       ├── body[8] > spawn:
-    │       │   ├── task: #41
-    │       │   ├── scope: %15
+    │       │   ├── task: #35
+    │       │   ├── scope: %13
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64, i64, i64}
     │       │   ├── args[0]: 4 : i64
     │       │   ├── args[1]: 5 : i64
-    │       │   ├── dest: #42
+    │       │   ├── dest: #36
     │       │   └── layout: %primitives$I64
     │       ├── body[9] > eval > call:
     │       │   ├── type: void
@@ -234,14 +213,14 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @43
-    │       │       │   ├── result: #44
-    │       │       │   ├── body[0]: join #41
+    │       │       │   ├── label: @37
+    │       │       │   ├── result: #38
+    │       │       │   ├── body[0]: join #35
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #44
+    │       │       │       ├── place: #38
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #42 : ptr
+    │       │       │           └── ptr: address of #36 : ptr
     │       │       └── right: 9 : i64
     │       └── body[10] > return: unit : void
     ├── funcs[2] > func:
@@ -392,26 +371,19 @@
     │       ├── type: void
     │       ├── label: @1
     │       └── body[0] > scope:
-    │           ├── id: %5
+    │           ├── id: %3
     │           ├── body[0] > spawn:
-    │           │   ├── task: #7
-    │           │   ├── scope: %5
+    │           │   ├── task: #5
+    │           │   ├── scope: %3
     │           │   ├── thunk: zane.spawn.2
     │           │   ├── frame: {i64, i64, handle}
     │           │   ├── args[0]: 1 : i64
-    │           │   ├── args[1] > expand:
-    │           │   │   ├── type: handle
-    │           │   │   ├── label: @3
-    │           │   │   ├── result: #4
-    │           │   │   ├── body[0] > hold:
-    │           │   │   │   ├── local: #2
-    │           │   │   │   ├── scope: %5
-    │           │   │   │   ├── value: "spawned\n" : handle
-    │           │   │   │   └── layout: %primitives$String
-    │           │   │   └── body[1] > assign:
-    │           │   │       ├── place: #4
-    │           │   │       └── value: local #2 : handle
-    │           │   ├── dest: #8
+    │           │   ├── args[1] > held:
+    │           │   │   ├── local: #2
+    │           │   │   ├── scope: %3
+    │           │   │   ├── value: "spawned\n" : handle
+    │           │   │   └── layout: %primitives$String
+    │           │   ├── dest: #6
     │           │   └── layout: %primitives$I64
     │           ├── body[1] > eval: unit : void
     │           └── body[2]: leave @1
@@ -510,13 +482,13 @@
     │       └── right: local #2 : i64
     ├── funcs[8] > func:
     │   ├── symbol: zane.spawn.1
-    │   ├── params[0]: local #40 : ptr
+    │   ├── params[0]: local #34 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {i64, i64, i64}
     │       │   ├── path: 0
-    │       │   └── base: local #40 : ptr
+    │       │   └── base: local #34 : ptr
     │       └── value > call:
     │           ├── type: i64
     │           ├── fn: expressions$plus(%primitives$I64, %primitives$I64)
@@ -525,22 +497,22 @@
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, i64, i64}
     │           │       ├── path: 1
-    │           │       └── base: local #40 : ptr
+    │           │       └── base: local #34 : ptr
     │           └── args[1] > deref:
     │               ├── type: i64
     │               └── ptr > offset:
     │                   ├── within: {i64, i64, i64}
     │                   ├── path: 2
-    │                   └── base: local #40 : ptr
+    │                   └── base: local #34 : ptr
     └── funcs[9] > func:
         ├── symbol: zane.spawn.2
-        ├── params[0]: local #6 : ptr
+        ├── params[0]: local #4 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {i64, i64, handle}
             │   ├── path: 0
-            │   └── base: local #6 : ptr
+            │   └── base: local #4 : ptr
             └── value > call:
                 ├── type: i64
                 ├── fn: expressions$noted(%primitives$I64, %primitives$String)
@@ -549,10 +521,10 @@
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, handle}
                 │       ├── path: 1
-                │       └── base: local #6 : ptr
+                │       └── base: local #4 : ptr
                 └── args[1] > deref:
                     ├── type: handle
                     └── ptr > offset:
                         ├── within: {i64, i64, handle}
                         ├── path: 2
-                        └── base: local #6 : ptr
+                        └── base: local #4 : ptr

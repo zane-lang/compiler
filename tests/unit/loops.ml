@@ -66,7 +66,7 @@ let list_pure () =
   in
   let call fn = C.Stat.Eval (e (C.Expr.Call { fn; args = [] }) C.Ty.Void) in
   let program funcs =
-    { C.Program.funcs; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none }
+    { C.Program.funcs; entry = None; comptime = []; layouts = []; globals = []; foreign = []; callbacks = []; exclusive = true; exports = []; plugin = false; list_facts = Cgt.List_pure.none; constants = [] }
   in
   let facts =
     Optimize__Loop_pushes.pure

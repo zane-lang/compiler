@@ -10,7 +10,7 @@ open Cgt.Nodes
    copied back to it included. *)
 let names id s =
   Cgt.Traverse.exists_in [ s ]
-    ~expr:(fun e -> match e.Expr.node with Expr.Local l | Expr.Address l -> l = id | _ -> false)
+    ~expr:(fun e -> match e.Expr.node with Expr.Local l | Expr.Address l | Expr.Held { id = l; _ } -> l = id | _ -> false)
     ~stat:(function
       | Stat.Assign { place; _ } -> place.Expr.local = id
       | Stat.Let { id = l; _ } | Stat.Hold { id = l; _ } | Stat.Reserve { id = l; _ } -> l = id
@@ -56,6 +56,7 @@ let light id body =
              (not (scalar e.Expr.ty)) || (Cgt.Ref32.frames () && List.exists addressed args)
          | Expr.Copy _ | Expr.Take _ | Expr.Escape _ -> not (scalar e.Expr.ty)
          | Expr.Convert _ -> Cgt.Ref32.frames () && e.Expr.ty = Ty.Ref
+         | Expr.Held { scope; value; _ } -> scope = id && not (scalar value.Expr.ty)
          | _ -> false)
        ~stat:(function
          | Stat.Spawn _ | Stat.Join _ -> true
@@ -82,7 +83,11 @@ let own_lists ~(list_facts : Cgt.List_pure.t) params body =
   List.iter (fun (id, _) -> Hashtbl.replace escaped id ()) params;
   (* Only a slot a scope holds a list's handle in itself: a reference
      reaches a list other references may reach too. *)
-  Cgt.Traverse.walk_stats ignore
+  Cgt.Traverse.walk_stats
+    (fun e ->
+      match e.Expr.node with
+      | Expr.Held { id; value = { Expr.ty = Ty.Handle | Ty.Handle16; _ }; _ } -> Hashtbl.replace lists id ()
+      | _ -> ())
     (function
       | Stat.Hold { id; value = { Expr.ty = Ty.Handle | Ty.Handle16; _ }; _ } | Stat.Reserve { id; ty = Ty.Handle | Ty.Handle16; _ } ->
           Hashtbl.replace lists id ()
@@ -193,7 +198,10 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
   else
     let bound = Hashtbl.create 16 in
     Cgt.Traverse.walk_stats
-      (fun e -> match e.Expr.node with Expr.Make_list { list; _ } -> Hashtbl.replace bound list () | _ -> ())
+      (fun e ->
+        match e.Expr.node with
+        | Expr.Make_list { list = id; _ } | Expr.Held { id; _ } -> Hashtbl.replace bound id ()
+        | _ -> ())
       (function
         | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Repeat { pass = Some id; _ } ->
             Hashtbl.replace bound id ()
@@ -385,6 +393,7 @@ let facts body =
       | Expr.Make_list { list; _ } ->
           Hashtbl.replace lets list { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }; ty = e.Expr.ty };
           Hashtbl.replace defined list ()
+      | Expr.Held { id; _ } -> Hashtbl.replace defined id ()
       | _ -> ())
     ignore body;
   let results = Hashtbl.create 16 in

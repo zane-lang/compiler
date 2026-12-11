@@ -610,6 +610,13 @@ module Expr = struct
        [Place]), or stored when there is none, as a folded list's plain
        values are. *)
     | Push of { list : t; value : t; stride : int; layout : Layout.t option }
+    (* A fresh value borrowed where it is read (L6): [value] runs and is
+       held in the local [id], in the arena [scope] as a [Hold] holds it,
+       so that arena's drain ends the value and returns its blocks. The
+       node's value is the local's, read in place. A value parameter or an
+       operand given a fresh owner is lowered this way (Lower.borrow), and
+       so is a value a fold makes again where such a borrow was. *)
+    | Held of { id : int; scope : int; value : t; layout : Layout.t }
 
   and binop = Add | Mul | Div | Eq | Less
 
@@ -734,6 +741,7 @@ module Expr = struct
     | Escape _ -> "Escape"
     | Make_list _ -> "Make_list"
     | Push _ -> "Push"
+    | Held _ -> "Held"
 
   let binop_to_string = function
     | Add -> "+"
@@ -788,8 +796,8 @@ module Stat = struct
         [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; body = body @ [ assign id next ] } ]
     | s -> [ s ]
 
-  (* The expansion a push and a new list stand for: the statements lowering
-     wrote before each was a node of its own. [fresh] gives ids nothing
+  (* The expansion a push, a borrowed value and a new list stand for: the
+     statements lowering wrote before each was a node of its own. [fresh] gives ids nothing
      else in the function uses. Codegen emits each node as its expansion. *)
   let push_expansion ~fresh ~list ~(value : Expr.t) ~stride ~layout : Expr.t =
     let v = fresh () and at = fresh () and label = fresh () in
@@ -808,6 +816,16 @@ module Stat = struct
       ]
     in
     { Expr.node = Expr.Expand { label; body; result = None }; ty = Ty.Void }
+
+  let held_expansion ~fresh ~id ~scope ~(value : Expr.t) ~layout : Expr.t =
+    let label = fresh () and result = fresh () in
+    let ty = value.Expr.ty in
+    {
+      Expr.node =
+        Expr.Expand
+          { label; body = [ Hold { id; scope; value; layout }; assign result { Expr.node = Expr.Local id; ty } ]; result = Some result };
+      ty;
+    }
 
   let list_expansion ~fresh ~list ~body (ty : Ty.t) : Expr.t =
     let label = fresh () and result = fresh () in
@@ -1084,6 +1102,14 @@ module List_facts = struct
   let none = { functions = Symbols.empty; handles = Symbols.empty; pushers = Symbols.empty; c_stays = false }
 end
 
+(* A package constant (L16): [maker], the function that makes its value the
+   first time a program reads it and gives the address of [value], the
+   variable that holds the value; [state] is the variable that marks how far
+   the making has got. *)
+module Constant = struct
+  type t = { maker : string; state : string; value : string }
+end
+
 module Program = struct
   type t = {
     funcs : Func.t list;
@@ -1099,5 +1125,9 @@ module Program = struct
        no entry and starts a runtime of its own (packages.md §8.1). *)
     plugin : bool;
     list_facts : List_facts.t;
+    (* The package constants lowering made makers for, which compile-time
+       evaluation makes as the program would (docs/design/optimization.md
+       O9). *)
+    constants : Constant.t list;
   }
 end

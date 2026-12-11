@@ -209,33 +209,26 @@
     │       │       │   │       └── value > deref:
     │       │       │   │           ├── type: handle
     │       │       │   │           └── ptr: address of #30 : ptr
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @34
-    │       │       │       ├── result: #35
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #33
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "hi!" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #35
-    │       │       │           └── value: local #33 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #33
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "hi!" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[13] > let:
-    │       │   ├── local: #36
+    │       │   ├── local: #34
     │       │   └── value: 10 : i64
     │       ├── body[14] > spawn:
-    │       │   ├── task: #38
+    │       │   ├── task: #36
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.7
     │       │   ├── frame: {i64, [3 x i64]}
     │       │   ├── args[0] > record:
     │       │   │   ├── type: [3 x i64]
     │       │   │   ├── members[0] > member 0: 1 : i64
-    │       │   │   ├── members[1] > member 1: local #36 : i64
+    │       │   │   ├── members[1] > member 1: local #34 : i64
     │       │   │   └── members[2] > member 2: 3 : i64
-    │       │   ├── dest: #39
+    │       │   ├── dest: #37
     │       │   └── layout: %primitives$I64
     │       ├── body[15] > eval > call:
     │       │   ├── type: void
@@ -245,14 +238,14 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @40
-    │       │       │   ├── result: #41
-    │       │       │   ├── body[0]: join #38
+    │       │       │   ├── label: @38
+    │       │       │   ├── result: #39
+    │       │       │   ├── body[0]: join #36
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #41
+    │       │       │       ├── place: #39
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #39 : ptr
+    │       │       │           └── ptr: address of #37 : ptr
     │       │       └── right: 14 : i64
     │       ├── body[16] > eval > call:
     │       │   ├── type: void
@@ -262,26 +255,26 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @43
-    │       │       │   ├── result: #44
+    │       │       │   ├── label: @41
+    │       │       │   ├── result: #42
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #42
+    │       │       │   │   ├── local: #40
     │       │       │   │   └── value > record:
     │       │       │   │       ├── type: [3 x i64]
     │       │       │   │       ├── members[0] > member 0: 1 : i64
-    │       │       │   │       ├── members[1] > member 1: local #36 : i64
+    │       │       │   │       ├── members[1] > member 1: local #34 : i64
     │       │       │   │       └── members[2] > member 2: 3 : i64
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #44
+    │       │       │   │   ├── place: #42
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @45
-    │       │       │   │       ├── result: #46
+    │       │       │   │       ├── label: @43
+    │       │       │   │       ├── result: #44
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #47
-    │       │       │   │       │   └── value: local #42 : [3 x i64]
+    │       │       │   │       │   ├── local: #45
+    │       │       │   │       │   └── value: local #40 : [3 x i64]
     │       │       │   │       ├── body[1] > assign:
-    │       │       │   │       │   ├── place: #46
+    │       │       │   │       │   ├── place: #44
     │       │       │   │       │   └── value > binary:
     │       │       │   │       │       ├── type: i64
     │       │       │   │       │       ├── op: +
@@ -293,7 +286,7 @@
     │       │       │   │       │       │   │   └── ptr > runtime:
     │       │       │   │       │       │   │       ├── type: ptr
     │       │       │   │       │       │   │       ├── fn: zane_array_at
-    │       │       │   │       │       │   │       ├── args[0]: address of #47 : ptr
+    │       │       │   │       │       │   │       ├── args[0]: address of #45 : ptr
     │       │       │   │       │       │   │       ├── args[1]: 1 : i64
     │       │       │   │       │       │   │       ├── args[2]: 3 : i64
     │       │       │   │       │       │   │       └── args[3]: 8 : i64
@@ -302,7 +295,7 @@
     │       │       │   │       │       │       └── ptr > runtime:
     │       │       │   │       │       │           ├── type: ptr
     │       │       │   │       │       │           ├── fn: zane_array_at
-    │       │       │   │       │       │           ├── args[0]: address of #47 : ptr
+    │       │       │   │       │       │           ├── args[0]: address of #45 : ptr
     │       │       │   │       │       │           ├── args[1]: 2 : i64
     │       │       │   │       │       │           ├── args[2]: 3 : i64
     │       │       │   │       │       │           └── args[3]: 8 : i64
@@ -311,23 +304,23 @@
     │       │       │   │       │           └── ptr > runtime:
     │       │       │   │       │               ├── type: ptr
     │       │       │   │       │               ├── fn: zane_array_at
-    │       │       │   │       │               ├── args[0]: address of #47 : ptr
+    │       │       │   │       │               ├── args[0]: address of #45 : ptr
     │       │       │   │       │               ├── args[1]: 3 : i64
     │       │       │   │       │               ├── args[2]: 3 : i64
     │       │       │   │       │               └── args[3]: 8 : i64
-    │       │       │   │       └── body[2]: leave @45
-    │       │       │   └── body[2]: leave @43
+    │       │       │   │       └── body[2]: leave @43
+    │       │       │   └── body[2]: leave @41
     │       │       └── right: 14 : i64
     │       ├── body[17] > let:
-    │       │   ├── local: #51
+    │       │   ├── local: #49
     │       │   └── value: true : i1
     │       ├── body[18] > spawn:
-    │       │   ├── task: #49
+    │       │   ├── task: #47
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.8
     │       │   ├── frame: {<i64 | handle | void>, i64}
     │       │   ├── args[0]: 7 : i64
-    │       │   ├── dest: #50
+    │       │   ├── dest: #48
     │       │   └── layout: outcome of %primitives$I64 ? %primitives$String
     │       ├── body[19] > eval > call:
     │       │   ├── type: void
@@ -337,62 +330,62 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @55
-    │       │       │   ├── result: #56
+    │       │       │   ├── label: @53
+    │       │       │   ├── result: #54
     │       │       │   ├── body[0] > eval > expand:
     │       │       │   │   ├── type: void
-    │       │       │   │   ├── label: @52
-    │       │       │   │   ├── body[0]: join #49
+    │       │       │   │   ├── label: @50
+    │       │       │   │   ├── body[0]: join #47
     │       │       │   │   └── body[1] > if:
-    │       │       │   │       ├── cond: local #51 : i1
+    │       │       │   │       ├── cond: local #49 : i1
     │       │       │   │       ├── body[0] > assign:
-    │       │       │   │       │   ├── place: #51
+    │       │       │   │       │   ├── place: #49
     │       │       │   │       │   └── value: false : i1
     │       │       │   │       └── body[1] > switch:
     │       │       │   │           ├── value > deref:
     │       │       │   │           │   ├── type: <i64 | handle | void>
-    │       │       │   │           │   └── ptr: address of #50 : ptr
+    │       │       │   │           │   └── ptr: address of #48 : ptr
     │       │       │   │           ├── cases[0] > case 0:
     │       │       │   │           └── cases[1] > case 1[0] > scope:
-    │       │       │   │               ├── id: %54
+    │       │       │   │               ├── id: %52
     │       │       │   │               ├── body[0] > hold:
-    │       │       │   │               │   ├── local: #53
-    │       │       │   │               │   ├── scope: %54
+    │       │       │   │               │   ├── local: #51
+    │       │       │   │               │   ├── scope: %52
     │       │       │   │               │   ├── value > take:
     │       │       │   │               │   │   ├── type: handle
     │       │       │   │               │   │   ├── address > offset:
     │       │       │   │               │   │   │   ├── within: <i64 | handle | void>
     │       │       │   │               │   │   │   ├── path: 1
-    │       │       │   │               │   │   │   └── base: address of #50 : ptr
+    │       │       │   │               │   │   │   └── base: address of #48 : ptr
     │       │       │   │               │   │   └── layout: %primitives$String
     │       │       │   │               │   └── layout: %primitives$String
     │       │       │   │               ├── body[1] > place:
-    │       │       │   │               │   ├── address: address of #50 : ptr
+    │       │       │   │               │   ├── address: address of #48 : ptr
     │       │       │   │               │   ├── value > case:
     │       │       │   │               │   │   ├── type: <i64 | handle | void>
     │       │       │   │               │   │   ├── index: 0
     │       │       │   │               │   │   └── payload: 0 : i64
     │       │       │   │               │   └── layout: outcome of %primitives$I64 ? %primitives$String
-    │       │       │   │               └── body[2]: leave @52
+    │       │       │   │               └── body[2]: leave @50
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #56
+    │       │       │       ├── place: #54
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
     │       │       │           └── ptr > offset:
     │       │       │               ├── within: <i64 | handle | void>
     │       │       │               ├── path: 0
-    │       │       │               └── base: address of #50 : ptr
+    │       │       │               └── base: address of #48 : ptr
     │       │       └── right: 0 : i64
     │       ├── body[20] > let:
-    │       │   ├── local: #60
+    │       │   ├── local: #58
     │       │   └── value: true : i1
     │       ├── body[21] > spawn:
-    │       │   ├── task: #58
+    │       │   ├── task: #56
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.9
     │       │   ├── frame: {<packed {handle, i1} | void | void>, i64}
     │       │   ├── args[0]: 1 : i64
-    │       │   ├── dest: #59
+    │       │   ├── dest: #57
     │       │   └── layout: outcome of spawned$Tagged ? %primitives$Unit
     │       ├── body[22] > eval > call:
     │       │   ├── type: void
@@ -402,31 +395,31 @@
     │       │       ├── index: 1
     │       │       └── value > expand:
     │       │           ├── type: packed {handle, i1}
-    │       │           ├── label: @66
-    │       │           ├── result: #67
+    │       │           ├── label: @62
+    │       │           ├── result: #63
     │       │           ├── body[0] > eval > expand:
     │       │           │   ├── type: void
-    │       │           │   ├── label: @61
-    │       │           │   ├── body[0]: join #58
+    │       │           │   ├── label: @59
+    │       │           │   ├── body[0]: join #56
     │       │           │   └── body[1] > if:
-    │       │           │       ├── cond: local #60 : i1
+    │       │           │       ├── cond: local #58 : i1
     │       │           │       ├── body[0] > assign:
-    │       │           │       │   ├── place: #60
+    │       │           │       │   ├── place: #58
     │       │           │       │   └── value: false : i1
     │       │           │       └── body[1] > switch:
     │       │           │           ├── value > deref:
     │       │           │           │   ├── type: <packed {handle, i1} | void | void>
-    │       │           │           │   └── ptr: address of #59 : ptr
+    │       │           │           │   └── ptr: address of #57 : ptr
     │       │           │           ├── cases[0] > case 0:
     │       │           │           ├── cases[1] > case 1[0] > eval > take:
     │       │           │           │   ├── type: void
     │       │           │           │   ├── address > offset:
     │       │           │           │   │   ├── within: <packed {handle, i1} | void | void>
     │       │           │           │   │   ├── path: 1
-    │       │           │           │   │   └── base: address of #59 : ptr
+    │       │           │           │   │   └── base: address of #57 : ptr
     │       │           │           │   └── layout: %primitives$Unit
     │       │           │           ├── cases[1] > case 1[1] > place:
-    │       │           │           │   ├── address: address of #59 : ptr
+    │       │           │           │   ├── address: address of #57 : ptr
     │       │           │           │   ├── value > case:
     │       │           │           │   │   ├── type: <packed {handle, i1} | void | void>
     │       │           │           │   │   ├── index: 0
@@ -436,15 +429,15 @@
     │       │           │           │   │       ├── args[0]: "none" : handle
     │       │           │           │   │       └── args[1]: false : i1
     │       │           │           │   └── layout: outcome of spawned$Tagged ? %primitives$Unit
-    │       │           │           └── cases[1] > case 1[2]: leave @61
+    │       │           │           └── cases[1] > case 1[2]: leave @59
     │       │           └── body[1] > assign:
-    │       │               ├── place: #67
+    │       │               ├── place: #63
     │       │               └── value > deref:
     │       │                   ├── type: packed {handle, i1}
     │       │                   └── ptr > offset:
     │       │                       ├── within: <packed {handle, i1} | void | void>
     │       │                       ├── path: 0
-    │       │                       └── base: address of #59 : ptr
+    │       │                       └── base: address of #57 : ptr
     │       ├── body[23] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: spawned$check(%primitives$Bool)
@@ -459,31 +452,31 @@
     │       │       │   │   ├── index: 0
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: packed {handle, i1}
-    │       │       │   │       ├── label: @73
-    │       │       │   │       ├── result: #74
+    │       │       │   │       ├── label: @67
+    │       │       │   │       ├── result: #68
     │       │       │   │       ├── body[0] > eval > expand:
     │       │       │   │       │   ├── type: void
-    │       │       │   │       │   ├── label: @68
-    │       │       │   │       │   ├── body[0]: join #58
+    │       │       │   │       │   ├── label: @64
+    │       │       │   │       │   ├── body[0]: join #56
     │       │       │   │       │   └── body[1] > if:
-    │       │       │   │       │       ├── cond: local #60 : i1
+    │       │       │   │       │       ├── cond: local #58 : i1
     │       │       │   │       │       ├── body[0] > assign:
-    │       │       │   │       │       │   ├── place: #60
+    │       │       │   │       │       │   ├── place: #58
     │       │       │   │       │       │   └── value: false : i1
     │       │       │   │       │       └── body[1] > switch:
     │       │       │   │       │           ├── value > deref:
     │       │       │   │       │           │   ├── type: <packed {handle, i1} | void | void>
-    │       │       │   │       │           │   └── ptr: address of #59 : ptr
+    │       │       │   │       │           │   └── ptr: address of #57 : ptr
     │       │       │   │       │           ├── cases[0] > case 0:
     │       │       │   │       │           ├── cases[1] > case 1[0] > eval > take:
     │       │       │   │       │           │   ├── type: void
     │       │       │   │       │           │   ├── address > offset:
     │       │       │   │       │           │   │   ├── within: <packed {handle, i1} | void | void>
     │       │       │   │       │           │   │   ├── path: 1
-    │       │       │   │       │           │   │   └── base: address of #59 : ptr
+    │       │       │   │       │           │   │   └── base: address of #57 : ptr
     │       │       │   │       │           │   └── layout: %primitives$Unit
     │       │       │   │       │           ├── cases[1] > case 1[1] > place:
-    │       │       │   │       │           │   ├── address: address of #59 : ptr
+    │       │       │   │       │           │   ├── address: address of #57 : ptr
     │       │       │   │       │           │   ├── value > case:
     │       │       │   │       │           │   │   ├── type: <packed {handle, i1} | void | void>
     │       │       │   │       │           │   │   ├── index: 0
@@ -493,38 +486,31 @@
     │       │       │   │       │           │   │       ├── args[0]: "none" : handle
     │       │       │   │       │           │   │       └── args[1]: false : i1
     │       │       │   │       │           │   └── layout: outcome of spawned$Tagged ? %primitives$Unit
-    │       │       │   │       │           └── cases[1] > case 1[2]: leave @68
+    │       │       │   │       │           └── cases[1] > case 1[2]: leave @64
     │       │       │   │       └── body[1] > assign:
-    │       │       │   │           ├── place: #74
+    │       │       │   │           ├── place: #68
     │       │       │   │           └── value > deref:
     │       │       │   │               ├── type: packed {handle, i1}
     │       │       │   │               └── ptr > offset:
     │       │       │   │                   ├── within: <packed {handle, i1} | void | void>
     │       │       │   │                   ├── path: 0
-    │       │       │   │                   └── base: address of #59 : ptr
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @76
-    │       │       │       ├── result: #77
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #75
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "kept" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #77
-    │       │       │           └── value: local #75 : handle
+    │       │       │   │                   └── base: address of #57 : ptr
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #69
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "kept" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[24] > let:
-    │       │   ├── local: #81
+    │       │   ├── local: #73
     │       │   └── value: true : i1
     │       ├── body[25] > spawn:
-    │       │   ├── task: #79
+    │       │   ├── task: #71
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.10
     │       │   ├── frame: {<packed {handle, i1} | void | void>, i64}
     │       │   ├── args[0]: 9 : i64
-    │       │   ├── dest: #80
+    │       │   ├── dest: #72
     │       │   └── layout: outcome of spawned$Tagged ? %primitives$Unit
     │       ├── body[26] > eval > call:
     │       │   ├── type: void
@@ -540,31 +526,31 @@
     │       │       │   │   ├── index: 0
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: packed {handle, i1}
-    │       │       │   │       ├── label: @87
-    │       │       │   │       ├── result: #88
+    │       │       │   │       ├── label: @77
+    │       │       │   │       ├── result: #78
     │       │       │   │       ├── body[0] > eval > expand:
     │       │       │   │       │   ├── type: void
-    │       │       │   │       │   ├── label: @82
-    │       │       │   │       │   ├── body[0]: join #79
+    │       │       │   │       │   ├── label: @74
+    │       │       │   │       │   ├── body[0]: join #71
     │       │       │   │       │   └── body[1] > if:
-    │       │       │   │       │       ├── cond: local #81 : i1
+    │       │       │   │       │       ├── cond: local #73 : i1
     │       │       │   │       │       ├── body[0] > assign:
-    │       │       │   │       │       │   ├── place: #81
+    │       │       │   │       │       │   ├── place: #73
     │       │       │   │       │       │   └── value: false : i1
     │       │       │   │       │       └── body[1] > switch:
     │       │       │   │       │           ├── value > deref:
     │       │       │   │       │           │   ├── type: <packed {handle, i1} | void | void>
-    │       │       │   │       │           │   └── ptr: address of #80 : ptr
+    │       │       │   │       │           │   └── ptr: address of #72 : ptr
     │       │       │   │       │           ├── cases[0] > case 0:
     │       │       │   │       │           ├── cases[1] > case 1[0] > eval > take:
     │       │       │   │       │           │   ├── type: void
     │       │       │   │       │           │   ├── address > offset:
     │       │       │   │       │           │   │   ├── within: <packed {handle, i1} | void | void>
     │       │       │   │       │           │   │   ├── path: 1
-    │       │       │   │       │           │   │   └── base: address of #80 : ptr
+    │       │       │   │       │           │   │   └── base: address of #72 : ptr
     │       │       │   │       │           │   └── layout: %primitives$Unit
     │       │       │   │       │           ├── cases[1] > case 1[1] > place:
-    │       │       │   │       │           │   ├── address: address of #80 : ptr
+    │       │       │   │       │           │   ├── address: address of #72 : ptr
     │       │       │   │       │           │   ├── value > case:
     │       │       │   │       │           │   │   ├── type: <packed {handle, i1} | void | void>
     │       │       │   │       │           │   │   ├── index: 0
@@ -574,30 +560,23 @@
     │       │       │   │       │           │   │       ├── args[0]: "none" : handle
     │       │       │   │       │           │   │       └── args[1]: false : i1
     │       │       │   │       │           │   └── layout: outcome of spawned$Tagged ? %primitives$Unit
-    │       │       │   │       │           └── cases[1] > case 1[2]: leave @82
+    │       │       │   │       │           └── cases[1] > case 1[2]: leave @74
     │       │       │   │       └── body[1] > assign:
-    │       │       │   │           ├── place: #88
+    │       │       │   │           ├── place: #78
     │       │       │   │           └── value > deref:
     │       │       │   │               ├── type: packed {handle, i1}
     │       │       │   │               └── ptr > offset:
     │       │       │   │                   ├── within: <packed {handle, i1} | void | void>
     │       │       │   │                   ├── path: 0
-    │       │       │   │                   └── base: address of #80 : ptr
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @90
-    │       │       │       ├── result: #91
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #89
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "none" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #91
-    │       │       │           └── value: local #89 : handle
+    │       │       │   │                   └── base: address of #72 : ptr
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #79
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "none" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[27] > hold:
-    │       │   ├── local: #92
+    │       │   ├── local: #80
     │       │   ├── scope: %2
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
@@ -605,74 +584,74 @@
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef<spawned$Record>
     │       ├── body[28] > eval > push:
-    │       │   ├── list: address of #92 : ptr
+    │       │   ├── list: address of #80 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: packed {i64, i1}
-    │       │   │   ├── label: @95
-    │       │   │   ├── result: #96
+    │       │   │   ├── label: @83
+    │       │   │   ├── result: #84
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #93
+    │       │   │   │   ├── local: #81
     │       │   │   │   └── value: 1 : i64
     │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #94
+    │       │   │   │   ├── local: #82
     │       │   │   │   └── value: true : i1
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #96
+    │       │   │   │   ├── place: #84
     │       │   │   │   └── value > record:
     │       │   │   │       ├── type: packed {i64, i1}
-    │       │   │   │       ├── members[0] > member 0: local #93 : i64
-    │       │   │   │       └── members[1] > member 1: local #94 : i1
-    │       │   │   └── body[3]: leave @95
+    │       │   │   │       ├── members[0] > member 0: local #81 : i64
+    │       │   │   │       └── members[1] > member 1: local #82 : i1
+    │       │   │   └── body[3]: leave @83
     │       │   ├── stride: 9
     │       │   └── layout: spawned$Record
     │       ├── body[29] > eval > push:
-    │       │   ├── list: address of #92 : ptr
+    │       │   ├── list: address of #80 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: packed {i64, i1}
-    │       │   │   ├── label: @99
-    │       │   │   ├── result: #100
+    │       │   │   ├── label: @87
+    │       │   │   ├── result: #88
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #97
+    │       │   │   │   ├── local: #85
     │       │   │   │   └── value: 2 : i64
     │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #98
+    │       │   │   │   ├── local: #86
     │       │   │   │   └── value: false : i1
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #100
+    │       │   │   │   ├── place: #88
     │       │   │   │   └── value > record:
     │       │   │   │       ├── type: packed {i64, i1}
-    │       │   │   │       ├── members[0] > member 0: local #97 : i64
-    │       │   │   │       └── members[1] > member 1: local #98 : i1
-    │       │   │   └── body[3]: leave @99
+    │       │   │   │       ├── members[0] > member 0: local #85 : i64
+    │       │   │   │       └── members[1] > member 1: local #86 : i1
+    │       │   │   └── body[3]: leave @87
     │       │   ├── stride: 9
     │       │   └── layout: spawned$Record
     │       ├── body[30] > if:
     │       │   ├── cond: true : i1
     │       │   └── body[0] > scope:
-    │       │       ├── id: %106
+    │       │       ├── id: %94
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #102
+    │       │       │   ├── local: #90
     │       │       │   └── value: 2 : i64
     │       │       ├── body[1] > let:
-    │       │       │   ├── local: #103
+    │       │       │   ├── local: #91
     │       │       │   └── value > offset:
     │       │       │       ├── within: packed {i64, i1}
     │       │       │       ├── path: 0
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_list_at
-    │       │       │           ├── args[0]: address of #92 : ptr
-    │       │       │           ├── args[1]: local #102 : i64
+    │       │       │           ├── args[0]: address of #80 : ptr
+    │       │       │           ├── args[1]: local #90 : i64
     │       │       │           └── args[2]: 9 : i64
     │       │       └── body[2] > spawn:
-    │       │           ├── task: #105
-    │       │           ├── scope: %106
+    │       │           ├── task: #93
+    │       │           ├── scope: %94
     │       │           ├── thunk: zane.spawn.11
     │       │           ├── frame: {void, ptr, i64}
-    │       │           ├── args[0]: local #103 : ptr
+    │       │           ├── args[0]: local #91 : ptr
     │       │           └── args[1] > snapshot:
     │       │               ├── type: i64
-    │       │               └── ptr: local #103 : ptr
+    │       │               └── ptr: local #91 : ptr
     │       ├── body[31] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: spawned$check(%primitives$Bool)
@@ -687,38 +666,38 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_list_at
-    │       │       │           ├── args[0]: address of #92 : ptr
+    │       │       │           ├── args[0]: address of #80 : ptr
     │       │       │           ├── args[1]: 2 : i64
     │       │       │           └── args[2]: 9 : i64
     │       │       └── right: 3 : i64
     │       ├── body[32] > let:
-    │       │   ├── local: #110
+    │       │   ├── local: #98
     │       │   └── value: 1 : i64
     │       ├── body[33] > if:
     │       │   ├── cond: true : i1
     │       │   └── body[0] > scope:
-    │       │       ├── id: %114
+    │       │       ├── id: %102
     │       │       └── body[0] > spawn:
-    │       │           ├── task: #113
-    │       │           ├── scope: %114
+    │       │           ├── task: #101
+    │       │           ├── scope: %102
     │       │           ├── thunk: zane.spawn.12
     │       │           ├── frame: {void, ptr}
-    │       │           └── args[0]: address of #110 : ptr
+    │       │           └── args[0]: address of #98 : ptr
     │       ├── body[34] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: spawned$check(%primitives$Bool)
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #110 : i64
+    │       │       ├── left: local #98 : i64
     │       │       └── right: 5 : i64
     │       ├── body[35] > spawn:
-    │       │   ├── task: #116
+    │       │   ├── task: #104
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.13
     │       │   ├── frame: {ptr}
     │       │   ├── args:
-    │       │   ├── dest: #117
+    │       │   ├── dest: #105
     │       │   └── layout: %primitives$I64[this spawned$Counter, %primitives$I64]
     │       ├── body[36] > eval > call:
     │       │   ├── type: void
@@ -730,76 +709,76 @@
     │       │       │   ├── type: i64
     │       │       │   ├── fn > expand:
     │       │       │   │   ├── type: ptr
-    │       │       │   │   ├── label: @118
-    │       │       │   │   ├── result: #119
-    │       │       │   │   ├── body[0]: join #116
+    │       │       │   │   ├── label: @106
+    │       │       │   │   ├── result: #107
+    │       │       │   │   ├── body[0]: join #104
     │       │       │   │   └── body[1] > assign:
-    │       │       │   │       ├── place: #119
+    │       │       │   │       ├── place: #107
     │       │       │   │       └── value > deref:
     │       │       │   │           ├── type: ptr
-    │       │       │   │           └── ptr: address of #117 : ptr
-    │       │       │   ├── args[0]: address of #110 : ptr
+    │       │       │   │           └── ptr: address of #105 : ptr
+    │       │       │   ├── args[0]: address of #98 : ptr
     │       │       │   └── args[1]: 2 : i64
     │       │       └── right: 7 : i64
     │       ├── body[37] > return: unit : void
     │       ├── body[38] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @120
-    │       │   ├── body[0]: join #49
+    │       │   ├── label: @108
+    │       │   ├── body[0]: join #47
     │       │   └── body[1] > if:
-    │       │       ├── cond: local #51 : i1
+    │       │       ├── cond: local #49 : i1
     │       │       ├── body[0] > assign:
-    │       │       │   ├── place: #51
+    │       │       │   ├── place: #49
     │       │       │   └── value: false : i1
     │       │       └── body[1] > switch:
     │       │           ├── value > deref:
     │       │           │   ├── type: <i64 | handle | void>
-    │       │           │   └── ptr: address of #50 : ptr
+    │       │           │   └── ptr: address of #48 : ptr
     │       │           ├── cases[0] > case 0:
     │       │           └── cases[1] > case 1[0] > scope:
-    │       │               ├── id: %122
+    │       │               ├── id: %110
     │       │               ├── body[0] > hold:
-    │       │               │   ├── local: #121
-    │       │               │   ├── scope: %122
+    │       │               │   ├── local: #109
+    │       │               │   ├── scope: %110
     │       │               │   ├── value > take:
     │       │               │   │   ├── type: handle
     │       │               │   │   ├── address > offset:
     │       │               │   │   │   ├── within: <i64 | handle | void>
     │       │               │   │   │   ├── path: 1
-    │       │               │   │   │   └── base: address of #50 : ptr
+    │       │               │   │   │   └── base: address of #48 : ptr
     │       │               │   │   └── layout: %primitives$String
     │       │               │   └── layout: %primitives$String
     │       │               ├── body[1] > place:
-    │       │               │   ├── address: address of #50 : ptr
+    │       │               │   ├── address: address of #48 : ptr
     │       │               │   ├── value > case:
     │       │               │   │   ├── type: <i64 | handle | void>
     │       │               │   │   ├── index: 0
     │       │               │   │   └── payload: 0 : i64
     │       │               │   └── layout: outcome of %primitives$I64 ? %primitives$String
-    │       │               └── body[2]: leave @120
+    │       │               └── body[2]: leave @108
     │       ├── body[39] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @123
-    │       │   ├── body[0]: join #58
+    │       │   ├── label: @111
+    │       │   ├── body[0]: join #56
     │       │   └── body[1] > if:
-    │       │       ├── cond: local #60 : i1
+    │       │       ├── cond: local #58 : i1
     │       │       ├── body[0] > assign:
-    │       │       │   ├── place: #60
+    │       │       │   ├── place: #58
     │       │       │   └── value: false : i1
     │       │       └── body[1] > switch:
     │       │           ├── value > deref:
     │       │           │   ├── type: <packed {handle, i1} | void | void>
-    │       │           │   └── ptr: address of #59 : ptr
+    │       │           │   └── ptr: address of #57 : ptr
     │       │           ├── cases[0] > case 0:
     │       │           ├── cases[1] > case 1[0] > eval > take:
     │       │           │   ├── type: void
     │       │           │   ├── address > offset:
     │       │           │   │   ├── within: <packed {handle, i1} | void | void>
     │       │           │   │   ├── path: 1
-    │       │           │   │   └── base: address of #59 : ptr
+    │       │           │   │   └── base: address of #57 : ptr
     │       │           │   └── layout: %primitives$Unit
     │       │           ├── cases[1] > case 1[1] > place:
-    │       │           │   ├── address: address of #59 : ptr
+    │       │           │   ├── address: address of #57 : ptr
     │       │           │   ├── value > case:
     │       │           │   │   ├── type: <packed {handle, i1} | void | void>
     │       │           │   │   ├── index: 0
@@ -809,30 +788,30 @@
     │       │           │   │       ├── args[0]: "none" : handle
     │       │           │   │       └── args[1]: false : i1
     │       │           │   └── layout: outcome of spawned$Tagged ? %primitives$Unit
-    │       │           └── cases[1] > case 1[2]: leave @123
+    │       │           └── cases[1] > case 1[2]: leave @111
     │       └── body[40] > eval > expand:
     │           ├── type: void
-    │           ├── label: @128
-    │           ├── body[0]: join #79
+    │           ├── label: @114
+    │           ├── body[0]: join #71
     │           └── body[1] > if:
-    │               ├── cond: local #81 : i1
+    │               ├── cond: local #73 : i1
     │               ├── body[0] > assign:
-    │               │   ├── place: #81
+    │               │   ├── place: #73
     │               │   └── value: false : i1
     │               └── body[1] > switch:
     │                   ├── value > deref:
     │                   │   ├── type: <packed {handle, i1} | void | void>
-    │                   │   └── ptr: address of #80 : ptr
+    │                   │   └── ptr: address of #72 : ptr
     │                   ├── cases[0] > case 0:
     │                   ├── cases[1] > case 1[0] > eval > take:
     │                   │   ├── type: void
     │                   │   ├── address > offset:
     │                   │   │   ├── within: <packed {handle, i1} | void | void>
     │                   │   │   ├── path: 1
-    │                   │   │   └── base: address of #80 : ptr
+    │                   │   │   └── base: address of #72 : ptr
     │                   │   └── layout: %primitives$Unit
     │                   ├── cases[1] > case 1[1] > place:
-    │                   │   ├── address: address of #80 : ptr
+    │                   │   ├── address: address of #72 : ptr
     │                   │   ├── value > case:
     │                   │   │   ├── type: <packed {handle, i1} | void | void>
     │                   │   │   ├── index: 0
@@ -842,7 +821,7 @@
     │                   │   │       ├── args[0]: "none" : handle
     │                   │   │       └── args[1]: false : i1
     │                   │   └── layout: outcome of spawned$Tagged ? %primitives$Unit
-    │                   └── cases[1] > case 1[2]: leave @128
+    │                   └── cases[1] > case 1[2]: leave @114
     ├── funcs[2] > func:
     │   ├── symbol: zane.intrinsic.1
     │   ├── params[0]: local #1 : ptr
@@ -918,36 +897,22 @@
     │   ├── params:
     │   ├── ret: handle
     │   └── body[0] > scope:
-    │       ├── id: %4
+    │       ├── id: %2
     │       └── body[0] > return > escape:
     │           ├── exit: function
     │           ├── value > runtime:
     │           │   ├── type: handle
     │           │   ├── fn: zane_text_join
-    │           │   ├── args[0] > expand:
-    │           │   │   ├── type: handle
-    │           │   │   ├── label: @2
-    │           │   │   ├── result: #3
-    │           │   │   ├── body[0] > hold:
-    │           │   │   │   ├── local: #1
-    │           │   │   │   ├── scope: %4
-    │           │   │   │   ├── value: "hi" : handle
-    │           │   │   │   └── layout: %primitives$String
-    │           │   │   └── body[1] > assign:
-    │           │   │       ├── place: #3
-    │           │   │       └── value: local #1 : handle
-    │           │   └── args[1] > expand:
-    │           │       ├── type: handle
-    │           │       ├── label: @6
-    │           │       ├── result: #7
-    │           │       ├── body[0] > hold:
-    │           │       │   ├── local: #5
-    │           │       │   ├── scope: %4
-    │           │       │   ├── value: "!" : handle
-    │           │       │   └── layout: %primitives$String
-    │           │       └── body[1] > assign:
-    │           │           ├── place: #7
-    │           │           └── value: local #5 : handle
+    │           │   ├── args[0] > held:
+    │           │   │   ├── local: #1
+    │           │   │   ├── scope: %2
+    │           │   │   ├── value: "hi" : handle
+    │           │   │   └── layout: %primitives$String
+    │           │   └── args[1] > held:
+    │           │       ├── local: #3
+    │           │       ├── scope: %2
+    │           │       ├── value: "!" : handle
+    │           │       └── layout: %primitives$String
     │           └── layout: %primitives$String
     ├── funcs[8] > func:
     │   ├── symbol: zane.expanded.5
@@ -1025,7 +990,7 @@
     │   ├── params[0]: local #1 : i64
     │   ├── ret: <packed {handle, i1} | void | void>
     │   └── body[0] > scope:
-    │       ├── id: %6
+    │       ├── id: %4
     │       ├── body[0] > if:
     │       │   ├── cond > binary:
     │       │   │   ├── type: i1
@@ -1047,30 +1012,16 @@
     │               │   ├── args[0] > runtime:
     │               │   │   ├── type: handle
     │               │   │   ├── fn: zane_text_join
-    │               │   │   ├── args[0] > expand:
-    │               │   │   │   ├── type: handle
-    │               │   │   │   ├── label: @4
-    │               │   │   │   ├── result: #5
-    │               │   │   │   ├── body[0] > hold:
-    │               │   │   │   │   ├── local: #3
-    │               │   │   │   │   ├── scope: %6
-    │               │   │   │   │   ├── value: "ke" : handle
-    │               │   │   │   │   └── layout: %primitives$String
-    │               │   │   │   └── body[1] > assign:
-    │               │   │   │       ├── place: #5
-    │               │   │   │       └── value: local #3 : handle
-    │               │   │   └── args[1] > expand:
-    │               │   │       ├── type: handle
-    │               │   │       ├── label: @8
-    │               │   │       ├── result: #9
-    │               │   │       ├── body[0] > hold:
-    │               │   │       │   ├── local: #7
-    │               │   │       │   ├── scope: %6
-    │               │   │       │   ├── value: "pt" : handle
-    │               │   │       │   └── layout: %primitives$String
-    │               │   │       └── body[1] > assign:
-    │               │   │           ├── place: #9
-    │               │   │           └── value: local #7 : handle
+    │               │   │   ├── args[0] > held:
+    │               │   │   │   ├── local: #3
+    │               │   │   │   ├── scope: %4
+    │               │   │   │   ├── value: "ke" : handle
+    │               │   │   │   └── layout: %primitives$String
+    │               │   │   └── args[1] > held:
+    │               │   │       ├── local: #5
+    │               │   │       ├── scope: %4
+    │               │   │       ├── value: "pt" : handle
+    │               │   │       └── layout: %primitives$String
     │               │   └── args[1]: true : i1
     │               └── layout: spawned$Tagged
     ├── funcs[11] > func:
@@ -1230,13 +1181,13 @@
     │           └── args:
     ├── funcs[22] > func:
     │   ├── symbol: zane.spawn.7
-    │   ├── params[0]: local #37 : ptr
+    │   ├── params[0]: local #35 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {i64, [3 x i64]}
     │       │   ├── path: 0
-    │       │   └── base: local #37 : ptr
+    │       │   └── base: local #35 : ptr
     │       └── value > call:
     │           ├── type: i64
     │           ├── fn: zane.expanded.5
@@ -1245,16 +1196,16 @@
     │               └── ptr > offset:
     │                   ├── within: {i64, [3 x i64]}
     │                   ├── path: 1
-    │                   └── base: local #37 : ptr
+    │                   └── base: local #35 : ptr
     ├── funcs[23] > func:
     │   ├── symbol: zane.spawn.8
-    │   ├── params[0]: local #48 : ptr
+    │   ├── params[0]: local #46 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {<i64 | handle | void>, i64}
     │       │   ├── path: 0
-    │       │   └── base: local #48 : ptr
+    │       │   └── base: local #46 : ptr
     │       └── value > call:
     │           ├── type: <i64 | handle | void>
     │           ├── fn: zane.expanded.6
@@ -1263,16 +1214,16 @@
     │               └── ptr > offset:
     │                   ├── within: {<i64 | handle | void>, i64}
     │                   ├── path: 1
-    │                   └── base: local #48 : ptr
+    │                   └── base: local #46 : ptr
     ├── funcs[24] > func:
     │   ├── symbol: zane.spawn.9
-    │   ├── params[0]: local #57 : ptr
+    │   ├── params[0]: local #55 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {<packed {handle, i1} | void | void>, i64}
     │       │   ├── path: 0
-    │       │   └── base: local #57 : ptr
+    │       │   └── base: local #55 : ptr
     │       └── value > call:
     │           ├── type: <packed {handle, i1} | void | void>
     │           ├── fn: spawned$tagged(%primitives$I64)
@@ -1281,16 +1232,16 @@
     │               └── ptr > offset:
     │                   ├── within: {<packed {handle, i1} | void | void>, i64}
     │                   ├── path: 1
-    │                   └── base: local #57 : ptr
+    │                   └── base: local #55 : ptr
     ├── funcs[25] > func:
     │   ├── symbol: zane.spawn.10
-    │   ├── params[0]: local #78 : ptr
+    │   ├── params[0]: local #70 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {<packed {handle, i1} | void | void>, i64}
     │       │   ├── path: 0
-    │       │   └── base: local #78 : ptr
+    │       │   └── base: local #70 : ptr
     │       └── value > call:
     │           ├── type: <packed {handle, i1} | void | void>
     │           ├── fn: spawned$tagged(%primitives$I64)
@@ -1299,10 +1250,10 @@
     │               └── ptr > offset:
     │                   ├── within: {<packed {handle, i1} | void | void>, i64}
     │                   ├── path: 1
-    │                   └── base: local #78 : ptr
+    │                   └── base: local #70 : ptr
     ├── funcs[26] > func:
     │   ├── symbol: zane.spawn.11
-    │   ├── params[0]: local #104 : ptr
+    │   ├── params[0]: local #92 : ptr
     │   ├── ret: void
     │   ├── body[0] > eval > call:
     │   │   ├── type: void
@@ -1310,7 +1261,7 @@
     │   │   └── args[0] > offset:
     │   │       ├── within: {void, ptr, i64}
     │   │       ├── path: 2
-    │   │       └── base: local #104 : ptr
+    │   │       └── base: local #92 : ptr
     │   └── body[1] > eval > runtime:
     │       ├── type: void
     │       ├── fn: zane_writeback
@@ -1319,16 +1270,16 @@
     │       │   └── ptr > offset:
     │       │       ├── within: {void, ptr, i64}
     │       │       ├── path: 1
-    │       │       └── base: local #104 : ptr
+    │       │       └── base: local #92 : ptr
     │       ├── args[1] > offset:
     │       │   ├── within: {void, ptr, i64}
     │       │   ├── path: 2
-    │       │   └── base: local #104 : ptr
+    │       │   └── base: local #92 : ptr
     │       ├── args[2]: 8 : i64
     │       └── args[3]: layout %primitives$I64
     ├── funcs[27] > func:
     │   ├── symbol: zane.spawn.12
-    │   ├── params[0]: local #112 : ptr
+    │   ├── params[0]: local #100 : ptr
     │   ├── ret: void
     │   └── body[0] > eval > call:
     │       ├── type: void
@@ -1338,16 +1289,16 @@
     │           └── ptr > offset:
     │               ├── within: {void, ptr}
     │               ├── path: 1
-    │               └── base: local #112 : ptr
+    │               └── base: local #100 : ptr
     └── funcs[28] > func:
         ├── symbol: zane.spawn.13
-        ├── params[0]: local #115 : ptr
+        ├── params[0]: local #103 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {ptr}
             │   ├── path: 0
-            │   └── base: local #115 : ptr
+            │   └── base: local #103 : ptr
             └── value > call:
                 ├── type: ptr
                 ├── fn: spawned$maker()

@@ -917,6 +917,8 @@ let rec expr run fr (e : Expr.t) : v =
       written_out (fun () -> expr run fr (Stat.list_expansion ~fresh:written ~list ~body e.Expr.ty))
   | Expr.Push { list; value; stride; layout } ->
       written_out (fun () -> expr run fr (Stat.push_expansion ~fresh:written ~list ~value ~stride ~layout))
+  | Expr.Held { id; scope; value; layout } ->
+      written_out (fun () -> expr run fr (Stat.held_expansion ~fresh:written ~id ~scope ~value ~layout))
 
 and stats run fr body = List.iter (stat run fr) body
 

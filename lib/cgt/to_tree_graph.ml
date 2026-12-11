@@ -181,6 +181,15 @@ let rec expr (e : Expr.t) =
         (fields
            ([ ("list", expr list); ("value", expr value); ("stride", Leaf (string_of_int stride)) ]
            @ match l with Some l -> [ ("layout", layout l) ] | None -> []))
+  | Expr.Held { id; scope; value; layout = l } ->
+      group "held"
+        (fields
+           [
+             ("local", Leaf (Printf.sprintf "#%d" id));
+             ("scope", Leaf (Printf.sprintf "%%%d" scope));
+             ("value", expr value);
+             ("layout", layout l);
+           ])
 
 and stat = function
   | Stat.Let { id; value } ->

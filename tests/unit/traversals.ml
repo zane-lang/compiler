@@ -222,8 +222,9 @@ let cgt_tag : C.Expr.node -> int = function
   | C.Expr.Foreign_call _ -> 29
   | C.Expr.Make_list _ -> 30
   | C.Expr.Push _ -> 31
+  | C.Expr.Held _ -> 32
 
-let cgt_count = 32
+let cgt_count = 33
 
 let cgt_stat_tag : C.Stat.t -> int = function
   | C.Stat.Let _ -> 0
@@ -291,6 +292,7 @@ let cgt_samples () =
     (C.Expr.Make_list { list = 1; body }, ([], [ body ]), [ 1 ], [ 1 ]);
     (* The value runs before the list makes room for it. *)
     parts (C.Expr.Push { list = a; value = c; stride = 8; layout = Some "l" }) ([ c; a ], []);
+    (C.Expr.Held { id = 1; scope = 2; value = a; layout = "l" }, ([ a ], []), [ 1; 2 ], [ 1 ]);
   ]
 
 let cgt_stat_samples () =

@@ -27,6 +27,7 @@ let expr_parts (e : Expr.t) : Expr.t list * Stat.t list list =
   | Expr.Take { address; _ } -> ([ address ], [])
   (* The value runs before the list makes room for it. *)
   | Expr.Push { list; value; _ } -> ([ value; list ], [])
+  | Expr.Held { value; _ } -> ([ value ], [])
 
 let stat_parts (s : Stat.t) : Expr.t list * Stat.t list list =
   match s with
@@ -113,6 +114,7 @@ let map_expr_parts me ms (e : Expr.t) : Expr.t =
     | Expr.Push p ->
         let value = me p.value in
         Expr.Push { p with value; list = me p.list }
+    | Expr.Held h -> Expr.Held { h with value = me h.value }
   in
   { e with Expr.node }
 
@@ -169,6 +171,7 @@ let expr_ids (e : Expr.t) : int list =
   | Expr.Local i | Expr.Address i -> [ i ]
   | Expr.Expand { label; result; _ } -> label :: Option.to_list result
   | Expr.Make_list { list; _ } -> [ list ]
+  | Expr.Held { id; scope; _ } -> [ id; scope ]
   | Expr.Escape { exit; _ } -> Option.to_list exit
   | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Call _
   | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _
@@ -196,6 +199,7 @@ let expr_binds (e : Expr.t) : int list =
   match e.Expr.node with
   | Expr.Expand { label; result; _ } -> label :: Option.to_list result
   | Expr.Make_list { list; _ } -> [ list ]
+  | Expr.Held { id; _ } -> [ id ]
   | Expr.Local _ | Expr.Address _ | Expr.Escape _ | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit
   | Expr.Deref _ | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _
   | Expr.Flip _ | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
@@ -242,6 +246,7 @@ let renamed_expr f (e : Expr.t) : Expr.t =
     | Expr.Address i -> Expr.Address (f i)
     | Expr.Expand x -> Expr.Expand { x with label = f x.label; result = Option.map f x.result }
     | Expr.Make_list m -> Expr.Make_list { m with list = f m.list }
+    | Expr.Held h -> Expr.Held { h with id = f h.id; scope = f h.scope }
     | Expr.Escape x -> Expr.Escape { x with exit = Option.map f x.exit }
     | ( Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Call _
       | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _
@@ -256,9 +261,10 @@ let rec rename f stats = List.map (rename_stat f) stats
 and rename_stat f s = map_stat_parts (rename_expr f) (rename f) (renamed_stat f s)
 and rename_expr f e = map_expr_parts (rename_expr f) (rename f) (renamed_expr f e)
 
-(* [stats] with each push, new list and pass counter written out as the
-   statements and expansions they stand for (Stat.explicit,
-   Stat.push_expansion, Stat.list_expansion), [fresh] giving the ids they
+(* [stats] with each push, borrowed value, new list and pass counter
+   written out as the statements and expansions they stand for
+   (Stat.explicit, Stat.push_expansion, Stat.held_expansion,
+   Stat.list_expansion), [fresh] giving the ids they
    need. For a pass that rewrites a loop statement by statement, such as
    one that gives each local of a copy its own storage. *)
 let rec expanded ~fresh stats = List.concat_map (expanded_stat ~fresh) stats
@@ -274,6 +280,8 @@ and expanded_expr ~fresh (e : Expr.t) =
   | Expr.Make_list { list; body } -> Stat.list_expansion ~fresh ~list ~body:(expanded ~fresh body) e.Expr.ty
   | Expr.Push { list; value; stride; layout } ->
       Stat.push_expansion ~fresh ~list:(expanded_expr ~fresh list) ~value:(expanded_expr ~fresh value) ~stride ~layout
+  | Expr.Held { id; scope; value; layout } ->
+      Stat.held_expansion ~fresh ~id ~scope ~value:(expanded_expr ~fresh value) ~layout
   | _ -> map_expr_parts (expanded_expr ~fresh) (expanded ~fresh) e
 
 (* [stats] as [expanded] writes them out, with ids below 0, for a pass that

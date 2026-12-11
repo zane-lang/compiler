@@ -71,18 +71,11 @@
     │       ├── body[0] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: constants$say(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @20
-    │       │       ├── result: #21
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #1
-    │       │       │   ├── scope: %2
-    │       │       │   ├── value: "main\n" : handle
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #21
-    │       │           └── value: local #1 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #1
+    │       │       ├── scope: %2
+    │       │       ├── value: "main\n" : handle
+    │       │       └── layout: %primitives$String
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: constants$check(%primitives$Bool)
@@ -146,21 +139,14 @@
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: constants$greeting
     │       │       │   │       └── args:
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @6
-    │       │       │       ├── result: #7
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #5
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "hello\n" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #7
-    │       │       │           └── value: local #5 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #5
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "hello\n" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[5] > let:
-    │       │   ├── local: #8
+    │       │   ├── local: #6
     │       │   └── value > call:
     │       │       ├── type: ptr
     │       │       ├── fn: constants$ada
@@ -176,7 +162,7 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {handle, i64}
     │       │       │       ├── path: 1
-    │       │       │       └── base: local #8 : ptr
+    │       │       │       └── base: local #6 : ptr
     │       │       └── right: 36 : i64
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
@@ -186,23 +172,23 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @10
-    │       │       │   ├── result: #11
+    │       │       │   ├── label: @8
+    │       │       │   ├── result: #9
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #9
+    │       │       │   │   ├── local: #7
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: constants$ada
     │       │       │   │       └── args:
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #11
+    │       │       │   │   ├── place: #9
     │       │       │   │   └── value > deref:
     │       │       │   │       ├── type: i64
     │       │       │   │       └── ptr > offset:
     │       │       │   │           ├── within: {handle, i64}
     │       │       │   │           ├── path: 1
-    │       │       │   │           └── base: local #9 : ptr
-    │       │       │   └── body[2]: leave @10
+    │       │       │   │           └── base: local #7 : ptr
+    │       │       │   └── body[2]: leave @8
     │       │       └── right: 36 : i64
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
@@ -222,18 +208,11 @@
     │       │       │   │           ├── type: ptr
     │       │       │   │           ├── fn: constants$ada
     │       │       │   │           └── args:
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @13
-    │       │       │       ├── result: #14
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #12
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "ada" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #14
-    │       │       │           └── value: local #12 : handle
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #10
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "ada" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[9] > eval > call:
     │       │   ├── type: void
@@ -264,12 +243,12 @@
     │       │       │               └── args:
     │       │       └── right: 0 : i64
     │       ├── body[10] > spawn:
-    │       │   ├── task: #16
+    │       │   ├── task: #12
     │       │   ├── scope: %2
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64}
     │       │   ├── args:
-    │       │   ├── dest: #17
+    │       │   ├── dest: #13
     │       │   └── layout: %primitives$I64
     │       ├── body[11] > eval > call:
     │       │   ├── type: void
@@ -279,14 +258,14 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @18
-    │       │       │   ├── result: #19
-    │       │       │   ├── body[0]: join #16
+    │       │       │   ├── label: @14
+    │       │       │   ├── result: #15
+    │       │       │   ├── body[0]: join #12
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #19
+    │       │       │       ├── place: #15
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #17 : ptr
+    │       │       │           └── ptr: address of #13 : ptr
     │       │       └── right: 94 : i64
     │       └── body[12] > return: unit : void
     ├── funcs[2] > func:
@@ -470,18 +449,11 @@
     │       ├── body[0] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: constants$say(%primitives$String)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @4
-    │       │       ├── result: #5
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #2
-    │       │       │   ├── scope: %3
-    │       │       │   ├── value: "made\n" : handle
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #5
-    │       │           └── value: local #2 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #2
+    │       │       ├── scope: %3
+    │       │       ├── value: "made\n" : handle
+    │       │       └── layout: %primitives$String
     │       └── body[1] > return: local #1 : i64
     ├── funcs[10] > func:
     │   ├── symbol: constants$greeting
@@ -497,36 +469,22 @@
     │   │   │   │   └── args[0]: global constants$greeting.state
     │   │   │   └── right: 1 : i64
     │   │   └── body[0] > scope:
-    │   │       ├── id: %4
+    │   │       ├── id: %2
     │   │       ├── body[0] > store:
     │   │       │   ├── address: global constants$greeting.value
     │   │       │   └── value > runtime:
     │   │       │       ├── type: handle
     │   │       │       ├── fn: zane_text_join
-    │   │       │       ├── args[0] > expand:
-    │   │       │       │   ├── type: handle
-    │   │       │       │   ├── label: @2
-    │   │       │       │   ├── result: #3
-    │   │       │       │   ├── body[0] > hold:
-    │   │       │       │   │   ├── local: #1
-    │   │       │       │   │   ├── scope: %4
-    │   │       │       │   │   ├── value: "hel" : handle
-    │   │       │       │   │   └── layout: %primitives$String
-    │   │       │       │   └── body[1] > assign:
-    │   │       │       │       ├── place: #3
-    │   │       │       │       └── value: local #1 : handle
-    │   │       │       └── args[1] > expand:
-    │   │       │           ├── type: handle
-    │   │       │           ├── label: @6
-    │   │       │           ├── result: #7
-    │   │       │           ├── body[0] > hold:
-    │   │       │           │   ├── local: #5
-    │   │       │           │   ├── scope: %4
-    │   │       │           │   ├── value: "lo\n" : handle
-    │   │       │           │   └── layout: %primitives$String
-    │   │       │           └── body[1] > assign:
-    │   │       │               ├── place: #7
-    │   │       │               └── value: local #5 : handle
+    │   │       │       ├── args[0] > held:
+    │   │       │       │   ├── local: #1
+    │   │       │       │   ├── scope: %2
+    │   │       │       │   ├── value: "hel" : handle
+    │   │       │       │   └── layout: %primitives$String
+    │   │       │       └── args[1] > held:
+    │   │       │           ├── local: #3
+    │   │       │           ├── scope: %2
+    │   │       │           ├── value: "lo\n" : handle
+    │   │       │           └── layout: %primitives$String
     │   │       └── body[1] > eval > runtime:
     │   │           ├── type: void
     │   │           ├── fn: zane_constant_end
@@ -614,13 +572,13 @@
     │   └── body[1] > return: global constants$origin.value
     └── funcs[14] > func:
         ├── symbol: zane.spawn.1
-        ├── params[0]: local #15 : ptr
+        ├── params[0]: local #11 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {i64}
             │   ├── path: 0
-            │   └── base: local #15 : ptr
+            │   └── base: local #11 : ptr
             └── value > call:
                 ├── type: i64
                 ├── fn: constants$peek()

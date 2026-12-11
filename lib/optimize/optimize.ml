@@ -9,7 +9,7 @@ open Cgt.Nodes
 let run ?(c = []) (p : Program.t) =
   let p = Peel.program p in
   let prog = Eval.program_of ~c p in
-  Constants.find prog p.Program.funcs;
+  Constants.find prog p;
   let failed = Value.Key.create 64 in
   (* Callees first, a spawned call's thunk and a function named as a value
      among them, each folded body replacing its original, so that a

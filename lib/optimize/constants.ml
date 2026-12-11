@@ -9,43 +9,21 @@
 open Cgt.Nodes
 module V = Value
 
-(* A maker's shape, as lowering builds it: make the value the first time,
-   then give its variable's address. *)
-let maker (f : Func.t) =
-  match f.Func.body with
-  | [
-   Stat.If
-     {
-       cond =
-         {
-           Expr.node =
-             Expr.Binary
-               {
-                 op = Expr.Eq;
-                 left =
-                   {
-                     Expr.node =
-                       Expr.Runtime
-                         {
-                           fn = Cgt.Runtime.Constant_begin;
-                           args = [ { Expr.node = Expr.Global state; _ } ];
-                         };
-                     _;
-                   };
-                 _;
-               };
-           _;
-         };
-       _;
-     };
-   Stat.Return { Expr.node = Expr.Global value; _ };
-  ] ->
-      Some { Eval.maker = f.Func.symbol; state; value; known = None }
-  | _ -> None
-
-(* Every constant of [funcs], by its two variables, none of them computed yet. *)
-let register (prog : Eval.program) (funcs : Func.t list) =
-  let all = List.filter_map maker funcs in
+(* Every constant of [p] whose maker [p] has a body for, by its two
+   variables, none of them computed yet. *)
+let register (prog : Eval.program) (p : Program.t) =
+  let bodies = Hashtbl.create 64 in
+  List.iter
+    (fun (f : Func.t) -> if f.Func.linkage <> Linkage.Imported then Hashtbl.replace bodies f.Func.symbol ())
+    p.Program.funcs;
+  let all =
+    List.filter_map
+      (fun (c : Constant.t) ->
+        if Hashtbl.mem bodies c.Constant.maker then
+          Some { Eval.maker = c.Constant.maker; state = c.Constant.state; value = c.Constant.value; known = None }
+        else None)
+      p.Program.constants
+  in
   List.iter
     (fun (k : Eval.constant) ->
       Hashtbl.replace prog.Eval.constants k.Eval.state k;
@@ -53,8 +31,8 @@ let register (prog : Eval.program) (funcs : Func.t list) =
     all;
   all
 
-let find (prog : Eval.program) (funcs : Func.t list) =
-  let all = register prog funcs in
+let find (prog : Eval.program) (p : Program.t) =
+  let all = register prog p in
   let made (k : Eval.constant) =
     let run = Eval.start ~making:k.Eval.state prog in
     match

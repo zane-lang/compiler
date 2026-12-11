@@ -35,9 +35,22 @@ let func (f : Func.t) =
     (function Stat.Assign { place; _ } -> Hashtbl.replace barred place.Expr.local () | _ -> ())
     f.Func.body;
   let freed = Hashtbl.create 4 in
+  let top = ref (largest_id f.Func.body) in
+  let fresh () =
+    incr top;
+    !top
+  in
   let body =
     map_stats
-      (fun _ -> None)
+      (fun e ->
+        match e.Expr.node with
+        (* A borrowed text becomes a `let` in the expansion it stands for. *)
+        | Expr.Held { id; scope; value = { Expr.node = Expr.Text _; _ } as value; _ } when not (Hashtbl.mem barred id) ->
+            Hashtbl.replace freed scope ();
+            let label = fresh () and result = fresh () in
+            let body = [ Stat.Let { id; value }; Stat.assign result { Expr.node = Expr.Local id; ty = value.Expr.ty } ] in
+            Some { e with Expr.node = Expr.Expand { label; body; result = Some result } }
+        | _ -> None)
       (function
         | Stat.Hold { id; scope; value = { Expr.node = Expr.Text _; _ } as value; _ } when not (Hashtbl.mem barred id) ->
             Hashtbl.replace freed scope ();
@@ -60,7 +73,9 @@ let func (f : Func.t) =
         ~stat:(function Stat.Spawn _ | Stat.Reserve _ -> true | _ -> false)
     in
     let holds id body =
-      exists_in body ~expr:(fun _ -> false) ~stat:(function
+      exists_in body
+        ~expr:(fun e -> match e.Expr.node with Expr.Held { scope; _ } -> scope = id | _ -> false)
+        ~stat:(function
         | Stat.Hold { scope; _ } | Stat.Reserve { scope; _ } | Stat.Spawn { scope; _ } -> scope = id
         | _ -> false)
     in

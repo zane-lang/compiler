@@ -62,6 +62,8 @@ let changes_expr ?(allowed = fun _ _ -> false) (facts : t) (e : Expr.t) =
   | Expr.Push { list; value; stride; _ } ->
       (not (allowed Runtime.List_push [ list; { Expr.node = Expr.Int (Int64.of_int stride); ty = Ty.I64 } ]))
       || not (scalar value.Expr.ty)
+  (* A borrowed value is held as [changes_stat] counts a hold. *)
+  | Expr.Held { value; _ } -> not (scalar value.Expr.ty)
   | _ -> false
 
 (* Whether [s] by itself may change a list's handle: by spawning or joining,

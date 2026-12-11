@@ -59,9 +59,11 @@ A construct that a back-end pass looks for is a node of its own, so a pass
 matches the node rather than the statements lowering happens to write for
 it, and a change to those statements cannot silently turn an optimization
 off. A push onto a list is `Expr.Push`, a new list with the pushes that
-fill it is `Expr.Make_list`, and a counted loop's pass number is the `pass`
-of `Stat.Repeat`. Each stands for statements written out in
-`Cgt.Nodes.Stat` (`push_expansion`, `list_expansion`, `explicit`), and
+fill it is `Expr.Make_list`, a fresh value that a borrow parameter reads
+in a slot of the caller's arena is `Expr.Held`, and a counted loop's pass
+number is the `pass` of `Stat.Repeat`. Each stands for statements written
+out in `Cgt.Nodes.Stat` (`push_expansion`, `list_expansion`,
+`held_expansion`, `explicit`), and
 codegen and the evaluator run a node as those statements, so each node
 computes what its statements compute. A pass that copies a loop's body or
 splits its passes between two loops (`Strip`, `Interleave`, `Memo`)
@@ -70,7 +72,9 @@ statements (`Cgt.Traverse.size`), so each pass with a budget accepts the
 code it accepted before the node existed. Every pass that copies code with fresh ids
 renames them through `Cgt.Traverse` (`expr_ids`, `stat_ids`, `rename`),
 which match every constructor, and `tests/unit/traversals.ml` checks the
-ids of each.
+ids of each. Lowering also lists each package constant's maker and two
+variables in `Program.constants` (L16), so compile-time evaluation finds the
+makers in that list rather than by the shape of their bodies.
 
 ---
 
@@ -191,7 +195,9 @@ functions that act on the console or runtime ignore the subject.
 
 A call site that mints a reference for an `&T` parameter, or moves an owner
 into a `^T` one, does so with an explicit CGT operation (§3), not inside the
-call.
+call. A fresh value passed to a borrow parameter is an `Expr.Held`
+(`Lower.borrow`): the value sits in a slot of the caller's arena, whose
+drain ends the blocks it owns, and the call reads it there.
 
 A function also lists its locals that hold a value type. No reference names
 one ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md)

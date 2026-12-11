@@ -45,7 +45,7 @@ let constant (e : Expr.t) =
 let template (f : Func.t) bail : Stat.t list option =
   let costly ss =
     Cgt.Traverse.exists_in ss
-      ~expr:(fun e -> match e.Expr.node with Expr.Call _ | Expr.Call_value _ -> true | _ -> false)
+      ~expr:(fun e -> match e.Expr.node with Expr.Call _ | Expr.Call_value _ | Expr.Held _ -> true | _ -> false)
       ~stat:(function
         | Stat.Repeat _ | Stat.While _ | Stat.Spawn _ | Stat.Join _ | Stat.Scope _ | Stat.Hold _ | Stat.Reserve _ -> true
         | _ -> false)
@@ -101,6 +101,8 @@ let template (f : Func.t) bail : Stat.t list option =
     | Expr.Make_list _ when not (returned || reads Cgt.Runtime.List_new) -> raise Unfit
     (* A push stores into the list's new element. *)
     | Expr.Push _ -> raise Unfit
+    (* A borrowed value is held, as a [Hold] is. *)
+    | Expr.Held _ -> raise Unfit
     | _ -> ());
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.iter (check_expr ~returned) es;

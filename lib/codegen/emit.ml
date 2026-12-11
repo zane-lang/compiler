@@ -464,6 +464,9 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
   (* A push too. *)
   | Expr.Push { list; value; stride; layout } ->
       expr env fr b (Stat.push_expansion ~fresh:(written fr) ~list ~value ~stride ~layout)
+  (* And a borrowed value. *)
+  | Expr.Held { id; scope; value; layout } ->
+      expr env fr b (Stat.held_expansion ~fresh:(written fr) ~id ~scope ~value ~layout)
 
 (* A call (docs/design/lowering.md §9). Each argument passes as its type
    requires: as itself; as words, through a slot of words; or by address, a
@@ -600,6 +603,8 @@ and in_memory env fr b (e : Expr.t) =
       | `Stored p -> p
       | _ -> Diagnostic.bug "codegen: a result passed by address came back otherwise")
   | Expr.Make_list { list; body } -> in_memory env fr b (Stat.list_expansion ~fresh:(written fr) ~list ~body e.Expr.ty)
+  | Expr.Held { id; scope; value; layout } ->
+      in_memory env fr b (Stat.held_expansion ~fresh:(written fr) ~id ~scope ~value ~layout)
   | Expr.Expand { result = Some id; _ } -> (
       ignore (expr env fr b e);
       match Hashtbl.find_opt fr.locals id with

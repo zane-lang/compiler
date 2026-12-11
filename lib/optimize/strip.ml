@@ -112,7 +112,8 @@ let fits taken (body : Stat.t list) =
             when List.mem len [ 2L; 4L; 8L; 16L ] ->
               n := Some (Int64.to_int len)
           | Expr.Math { fn = Cgt.Math.Bit_and; _ } -> masks := true
-          | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Box _ | Expr.Snapshot _ | Expr.Escape _ ->
+          | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Box _ | Expr.Snapshot _ | Expr.Escape _
+          | Expr.Held _ ->
               unfit := true
           | _ -> ())
         (function

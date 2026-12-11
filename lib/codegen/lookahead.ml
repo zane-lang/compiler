@@ -243,7 +243,10 @@ let readable body =
 let bound_in body =
   let bound = Hashtbl.create 16 in
   Cgt.Traverse.walk_stats
-    (fun e -> match e.Expr.node with Expr.Make_list { list; _ } -> Hashtbl.replace bound list () | _ -> ())
+    (fun e ->
+      match e.Expr.node with
+      | Expr.Make_list { list = id; _ } | Expr.Held { id; _ } -> Hashtbl.replace bound id ()
+      | _ -> ())
     (function
       | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Repeat { pass = Some id; _ } ->
           Hashtbl.replace bound id ()

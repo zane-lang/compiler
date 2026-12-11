@@ -370,8 +370,9 @@ A list made this way gets its block in the region of the innermost scope,
 where a call's result arrives too, and then arrives or escapes from there like
 any other value. Its handle sits in the expansion's own slot, which is in no
 scope's chunks, and the runtime places the block of such a list in the
-innermost scope's region. An expansion that gives back the value a `Hold` in it
-made is replaced by one that holds the value made again in the same scope,
+innermost scope's region. A borrowed value (`Expr.Held`), and an expansion
+that gives back the value a `Hold` in it made, is replaced by one that holds
+the value made again in the same scope,
 with the same layout, so the scope's drain still ends its block; an
 expansion with any other hold in it whose value owns a block is left as it
 is, since the hold may end a block the value shares. An `Escape` stays
@@ -386,8 +387,8 @@ Spawned calls never race (`concurrency.md` §4), and running them in turn is
 one of the orders the spec allows (§3.7). Outputs made by spawned calls are
 replayed in that order.
 
-**O9. Package constants fold first.** A constant's maker (`lowering.md` L16)
-is run as the program runs it the first time the constant is read. A
+**O9. Package constants fold first.** A constant's maker (`lowering.md` L16),
+which lowering lists in `Program.constants`, is run as the program runs it the first time the constant is read. A
 constant whose maker finishes with no output has a known value, and since
 making one may read another, the search repeats until a pass finds no new
 one. A read of a known constant then folds wherever it is, like a known

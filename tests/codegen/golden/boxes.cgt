@@ -455,7 +455,7 @@
     │       │       │   └── body[2]: leave @42
     │       │       └── right: 1 : i64
     │       ├── body[9] > hold:
-    │       │   ├── local: #61
+    │       │   ├── local: #53
     │       │   ├── scope: %2
     │       │   ├── value > case:
     │       │   │   ├── type: packed <i64 | box32>
@@ -491,15 +491,15 @@
     │       │   │           └── layout: boxes$Pair
     │       │   └── layout: boxes$Tree
     │       ├── body[10] > hold:
-    │       │   ├── local: #62
+    │       │   ├── local: #54
     │       │   ├── scope: %2
     │       │   ├── value > copy:
     │       │   │   ├── type: packed <i64 | box32>
-    │       │   │   ├── value: local #61 : packed <i64 | box32>
+    │       │   │   ├── value: local #53 : packed <i64 | box32>
     │       │   │   └── layout: boxes$Tree
     │       │   └── layout: boxes$Tree
     │       ├── body[11] > overwrite:
-    │       │   ├── address: address of #61 : ptr
+    │       │   ├── address: address of #53 : ptr
     │       │   ├── value > case:
     │       │   │   ├── type: packed <i64 | box32>
     │       │   │   ├── index: 0
@@ -513,29 +513,29 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @65
-    │       │       │   ├── result: #66
+    │       │       │   ├── label: @57
+    │       │       │   ├── result: #58
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #67
-    │       │       │   │   └── value: address of #62 : ptr
+    │       │       │   │   ├── local: #59
+    │       │       │   │   └── value: address of #54 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: packed <i64 | box32>
-    │       │       │       │   └── ptr: local #67 : ptr
+    │       │       │       │   └── ptr: local #59 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #68
+    │       │       │       │   ├── local: #60
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: packed <i64 | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #67 : ptr
+    │       │       │       │       └── base: local #59 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #66
+    │       │       │       │   ├── place: #58
     │       │       │       │   └── value > deref:
     │       │       │       │       ├── type: i64
-    │       │       │       │       └── ptr: local #68 : ptr
-    │       │       │       ├── cases[0] > case 0[2]: leave @65
+    │       │       │       │       └── ptr: local #60 : ptr
+    │       │       │       ├── cases[0] > case 0[2]: leave @57
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #69
+    │       │       │       │   ├── local: #61
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -543,9 +543,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: packed <i64 | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #67 : ptr
+    │       │       │       │               └── base: local #59 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #66
+    │       │       │       │   ├── place: #58
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -557,7 +557,7 @@
     │       │       │       │       │       ├── index: 0
     │       │       │       │       │       └── value > deref:
     │       │       │       │       │           ├── type: {packed <i64 | box32>, packed <i64 | box32>}
-    │       │       │       │       │           └── ptr: local #69 : ptr
+    │       │       │       │       │           └── ptr: local #61 : ptr
     │       │       │       │       └── right > call:
     │       │       │       │           ├── type: i64
     │       │       │       │           ├── fn: boxes$total(boxes$Tree)
@@ -566,8 +566,8 @@
     │       │       │       │               ├── index: 1
     │       │       │       │               └── value > deref:
     │       │       │       │                   ├── type: {packed <i64 | box32>, packed <i64 | box32>}
-    │       │       │       │                   └── ptr: local #69 : ptr
-    │       │       │       └── cases[1] > case 1[2]: leave @65
+    │       │       │       │                   └── ptr: local #61 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @57
     │       │       └── right: 6 : i64
     │       ├── body[13] > eval > call:
     │       │   ├── type: void
@@ -577,29 +577,29 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @72
-    │       │       │   ├── result: #73
+    │       │       │   ├── label: @64
+    │       │       │   ├── result: #65
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #74
-    │       │       │   │   └── value: address of #61 : ptr
+    │       │       │   │   ├── local: #66
+    │       │       │   │   └── value: address of #53 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: packed <i64 | box32>
-    │       │       │       │   └── ptr: local #74 : ptr
+    │       │       │       │   └── ptr: local #66 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #75
+    │       │       │       │   ├── local: #67
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: packed <i64 | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #74 : ptr
+    │       │       │       │       └── base: local #66 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #73
+    │       │       │       │   ├── place: #65
     │       │       │       │   └── value > deref:
     │       │       │       │       ├── type: i64
-    │       │       │       │       └── ptr: local #75 : ptr
-    │       │       │       ├── cases[0] > case 0[2]: leave @72
+    │       │       │       │       └── ptr: local #67 : ptr
+    │       │       │       ├── cases[0] > case 0[2]: leave @64
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #76
+    │       │       │       │   ├── local: #68
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -607,9 +607,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: packed <i64 | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #74 : ptr
+    │       │       │       │               └── base: local #66 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #73
+    │       │       │       │   ├── place: #65
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -621,7 +621,7 @@
     │       │       │       │       │       ├── index: 0
     │       │       │       │       │       └── value > deref:
     │       │       │       │       │           ├── type: {packed <i64 | box32>, packed <i64 | box32>}
-    │       │       │       │       │           └── ptr: local #76 : ptr
+    │       │       │       │       │           └── ptr: local #68 : ptr
     │       │       │       │       └── right > call:
     │       │       │       │           ├── type: i64
     │       │       │       │           ├── fn: boxes$total(boxes$Tree)
@@ -630,11 +630,11 @@
     │       │       │       │               ├── index: 1
     │       │       │       │               └── value > deref:
     │       │       │       │                   ├── type: {packed <i64 | box32>, packed <i64 | box32>}
-    │       │       │       │                   └── ptr: local #76 : ptr
-    │       │       │       └── cases[1] > case 1[2]: leave @72
+    │       │       │       │                   └── ptr: local #68 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @64
     │       │       └── right: 0 : i64
     │       ├── body[14] > hold:
-    │       │   ├── local: #83
+    │       │   ├── local: #71
     │       │   ├── scope: %2
     │       │   ├── value > case:
     │       │   │   ├── type: <void | box32>
@@ -671,27 +671,27 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @86
-    │       │       │   ├── result: #87
+    │       │       │   ├── label: @74
+    │       │       │   ├── result: #75
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #88
-    │       │       │   │   └── value: address of #83 : ptr
+    │       │       │   │   ├── local: #76
+    │       │       │   │   └── value: address of #71 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: <void | box32>
-    │       │       │       │   └── ptr: local #88 : ptr
+    │       │       │       │   └── ptr: local #76 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #89
+    │       │       │       │   ├── local: #77
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: <void | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #88 : ptr
+    │       │       │       │       └── base: local #76 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #87
+    │       │       │       │   ├── place: #75
     │       │       │       │   └── value: 0 : i64
-    │       │       │       ├── cases[0] > case 0[2]: leave @86
+    │       │       │       ├── cases[0] > case 0[2]: leave @74
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #90
+    │       │       │       │   ├── local: #78
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -699,9 +699,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: <void | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #88 : ptr
+    │       │       │       │               └── base: local #76 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #87
+    │       │       │       │   ├── place: #75
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -712,20 +712,20 @@
     │       │       │       │           └── args[0] > offset:
     │       │       │       │               ├── within: packed {handle, <void | box32>}
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #90 : ptr
-    │       │       │       └── cases[1] > case 1[2]: leave @86
+    │       │       │       │               └── base: local #78 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @74
     │       │       └── right: 2 : i64
     │       ├── body[16] > hold:
-    │       │   ├── local: #91
+    │       │   ├── local: #79
     │       │   ├── scope: %2
     │       │   ├── value > take:
     │       │   │   ├── type: <void | box32>
-    │       │   │   ├── address: address of #83 : ptr
+    │       │   │   ├── address: address of #71 : ptr
     │       │   │   └── layout: boxes$Chain
     │       │   └── layout: boxes$Chain
     │       ├── body[17] > let:
-    │       │   ├── local: #92
-    │       │   └── value: address of #91 : ptr
+    │       │   ├── local: #80
+    │       │   └── value: address of #79 : ptr
     │       ├── body[18] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: boxes$check(%primitives$Bool)
@@ -734,36 +734,36 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @94
-    │       │       │   ├── result: #95
+    │       │       │   ├── label: @82
+    │       │       │   ├── result: #83
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #93
-    │       │       │   │   └── value: local #92 : ptr
+    │       │       │   │   ├── local: #81
+    │       │       │   │   └── value: local #80 : ptr
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #95
+    │       │       │   │   ├── place: #83
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @96
-    │       │       │   │       ├── result: #97
+    │       │       │   │       ├── label: @84
+    │       │       │   │       ├── result: #85
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #98
-    │       │       │   │       │   └── value: local #93 : ptr
+    │       │       │   │       │   ├── local: #86
+    │       │       │   │       │   └── value: local #81 : ptr
     │       │       │   │       └── body[1] > switch:
     │       │       │   │           ├── value > deref:
     │       │       │   │           │   ├── type: <void | box32>
-    │       │       │   │           │   └── ptr: local #98 : ptr
+    │       │       │   │           │   └── ptr: local #86 : ptr
     │       │       │   │           ├── cases[0] > case 0[0] > let:
-    │       │       │   │           │   ├── local: #99
+    │       │       │   │           │   ├── local: #87
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: <void | box32>
     │       │       │   │           │       ├── path: 0
-    │       │       │   │           │       └── base: local #98 : ptr
+    │       │       │   │           │       └── base: local #86 : ptr
     │       │       │   │           ├── cases[0] > case 0[1] > assign:
-    │       │       │   │           │   ├── place: #97
+    │       │       │   │           │   ├── place: #85
     │       │       │   │           │   └── value: 0 : i64
-    │       │       │   │           ├── cases[0] > case 0[2]: leave @96
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @84
     │       │       │   │           ├── cases[1] > case 1[0] > let:
-    │       │       │   │           │   ├── local: #100
+    │       │       │   │           │   ├── local: #88
     │       │       │   │           │   └── value > convert:
     │       │       │   │           │       ├── type: ptr
     │       │       │   │           │       └── value > deref:
@@ -771,9 +771,9 @@
     │       │       │   │           │           └── ptr > offset:
     │       │       │   │           │               ├── within: <void | box32>
     │       │       │   │           │               ├── path: 1
-    │       │       │   │           │               └── base: local #98 : ptr
+    │       │       │   │           │               └── base: local #86 : ptr
     │       │       │   │           ├── cases[1] > case 1[1] > assign:
-    │       │       │   │           │   ├── place: #97
+    │       │       │   │           │   ├── place: #85
     │       │       │   │           │   └── value > binary:
     │       │       │   │           │       ├── type: i64
     │       │       │   │           │       ├── op: +
@@ -784,9 +784,9 @@
     │       │       │   │           │           └── args[0] > offset:
     │       │       │   │           │               ├── within: packed {handle, <void | box32>}
     │       │       │   │           │               ├── path: 1
-    │       │       │   │           │               └── base: local #100 : ptr
-    │       │       │   │           └── cases[1] > case 1[2]: leave @96
-    │       │       │   └── body[2]: leave @94
+    │       │       │   │           │               └── base: local #88 : ptr
+    │       │       │   │           └── cases[1] > case 1[2]: leave @84
+    │       │       │   └── body[2]: leave @82
     │       │       └── right: 2 : i64
     │       ├── body[19] > eval > call:
     │       │   ├── type: void
@@ -804,23 +804,23 @@
     │       │       │   │       ├── path: 0
     │       │       │   │       └── base > expand:
     │       │       │   │           ├── type: ptr
-    │       │       │   │           ├── label: @101
-    │       │       │   │           ├── result: #102
+    │       │       │   │           ├── label: @89
+    │       │       │   │           ├── result: #90
     │       │       │   │           ├── body[0] > reserve:
-    │       │       │   │           │   ├── local: #104
+    │       │       │   │           │   ├── local: #92
     │       │       │   │           │   ├── scope: %2
     │       │       │   │           │   ├── type: packed {handle, <void | box32>}
     │       │       │   │           │   └── layout: boxes$Link
     │       │       │   │           ├── body[1] > let:
-    │       │       │   │           │   ├── local: #103
-    │       │       │   │           │   └── value: address of #91 : ptr
+    │       │       │   │           │   ├── local: #91
+    │       │       │   │           │   └── value: address of #79 : ptr
     │       │       │   │           ├── body[2] > switch:
     │       │       │   │           │   ├── value > deref:
     │       │       │   │           │   │   ├── type: <void | box32>
-    │       │       │   │           │   │   └── ptr: local #103 : ptr
+    │       │       │   │           │   │   └── ptr: local #91 : ptr
     │       │       │   │           │   ├── cases[0] > case 0:
     │       │       │   │           │   ├── cases[1] > case 1[0] > assign:
-    │       │       │   │           │   │   ├── place: #102
+    │       │       │   │           │   │   ├── place: #90
     │       │       │   │           │   │   └── value > convert:
     │       │       │   │           │   │       ├── type: ptr
     │       │       │   │           │   │       └── value > deref:
@@ -828,15 +828,15 @@
     │       │       │   │           │   │           └── ptr > offset:
     │       │       │   │           │   │               ├── within: <void | box32>
     │       │       │   │           │   │               ├── path: 1
-    │       │       │   │           │   │               └── base: local #103 : ptr
-    │       │       │   │           │   └── cases[1] > case 1[1]: leave @101
+    │       │       │   │           │   │               └── base: local #91 : ptr
+    │       │       │   │           │   └── cases[1] > case 1[1]: leave @89
     │       │       │   │           ├── body[3] > let:
-    │       │       │   │           │   ├── local: #105
+    │       │       │   │           │   ├── local: #93
     │       │       │   │           │   └── value: unit : void
     │       │       │   │           └── body[4] > scope:
-    │       │       │   │               ├── id: %109
+    │       │       │   │               ├── id: %95
     │       │       │   │               ├── body[0] > place:
-    │       │       │   │               │   ├── address: address of #104 : ptr
+    │       │       │   │               │   ├── address: address of #92 : ptr
     │       │       │   │               │   ├── value > call:
     │       │       │   │               │   │   ├── type: packed {handle, <void | box32>}
     │       │       │   │               │   │   ├── fn: boxes$Link(%primitives$String, ^boxes$Chain)
@@ -847,21 +847,14 @@
     │       │       │   │               │   │       └── payload: unit : void
     │       │       │   │               │   └── layout: boxes$Link
     │       │       │   │               ├── body[1] > assign:
-    │       │       │   │               │   ├── place: #102
-    │       │       │   │               │   └── value: address of #104 : ptr
-    │       │       │   │               └── body[2]: leave @101
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @111
-    │       │       │       ├── result: #112
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #110
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "a" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #112
-    │       │       │           └── value: local #110 : handle
+    │       │       │   │               │   ├── place: #90
+    │       │       │   │               │   └── value: address of #92 : ptr
+    │       │       │   │               └── body[2]: leave @89
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #96
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "a" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[20] > eval > call:
     │       │   ├── type: void
@@ -879,21 +872,21 @@
     │       │       │   │       ├── path: 0
     │       │       │   │       └── base > expand:
     │       │       │   │           ├── type: ptr
-    │       │       │   │           ├── label: @113
-    │       │       │   │           ├── result: #114
+    │       │       │   │           ├── label: @97
+    │       │       │   │           ├── result: #98
     │       │       │   │           ├── body[0] > reserve:
-    │       │       │   │           │   ├── local: #116
+    │       │       │   │           │   ├── local: #100
     │       │       │   │           │   ├── scope: %2
     │       │       │   │           │   ├── type: packed {handle, <void | box32>}
     │       │       │   │           │   └── layout: boxes$Link
     │       │       │   │           ├── body[1] > let:
-    │       │       │   │           │   ├── local: #115
+    │       │       │   │           │   ├── local: #99
     │       │       │   │           │   └── value > expand:
     │       │       │   │           │       ├── type: ptr
-    │       │       │   │           │       ├── label: @123
-    │       │       │   │           │       ├── result: #124
+    │       │       │   │           │       ├── label: @105
+    │       │       │   │           │       ├── result: #106
     │       │       │   │           │       ├── body[0] > hold:
-    │       │       │   │           │       │   ├── local: #122
+    │       │       │   │           │       │   ├── local: #104
     │       │       │   │           │       │   ├── scope: %2
     │       │       │   │           │       │   ├── value > case:
     │       │       │   │           │       │   │   ├── type: <void | box32>
@@ -901,15 +894,15 @@
     │       │       │   │           │       │   │   └── payload: unit : void
     │       │       │   │           │       │   └── layout: boxes$Chain
     │       │       │   │           │       └── body[1] > assign:
-    │       │       │   │           │           ├── place: #124
-    │       │       │   │           │           └── value: address of #122 : ptr
+    │       │       │   │           │           ├── place: #106
+    │       │       │   │           │           └── value: address of #104 : ptr
     │       │       │   │           ├── body[2] > switch:
     │       │       │   │           │   ├── value > deref:
     │       │       │   │           │   │   ├── type: <void | box32>
-    │       │       │   │           │   │   └── ptr: local #115 : ptr
+    │       │       │   │           │   │   └── ptr: local #99 : ptr
     │       │       │   │           │   ├── cases[0] > case 0:
     │       │       │   │           │   ├── cases[1] > case 1[0] > assign:
-    │       │       │   │           │   │   ├── place: #114
+    │       │       │   │           │   │   ├── place: #98
     │       │       │   │           │   │   └── value > convert:
     │       │       │   │           │   │       ├── type: ptr
     │       │       │   │           │   │       └── value > deref:
@@ -917,15 +910,15 @@
     │       │       │   │           │   │           └── ptr > offset:
     │       │       │   │           │   │               ├── within: <void | box32>
     │       │       │   │           │   │               ├── path: 1
-    │       │       │   │           │   │               └── base: local #115 : ptr
-    │       │       │   │           │   └── cases[1] > case 1[1]: leave @113
+    │       │       │   │           │   │               └── base: local #99 : ptr
+    │       │       │   │           │   └── cases[1] > case 1[1]: leave @97
     │       │       │   │           ├── body[3] > let:
-    │       │       │   │           │   ├── local: #117
+    │       │       │   │           │   ├── local: #101
     │       │       │   │           │   └── value: unit : void
     │       │       │   │           └── body[4] > scope:
-    │       │       │   │               ├── id: %121
+    │       │       │   │               ├── id: %103
     │       │       │   │               ├── body[0] > place:
-    │       │       │   │               │   ├── address: address of #116 : ptr
+    │       │       │   │               │   ├── address: address of #100 : ptr
     │       │       │   │               │   ├── value > call:
     │       │       │   │               │   │   ├── type: packed {handle, <void | box32>}
     │       │       │   │               │   │   ├── fn: boxes$Link(%primitives$String, ^boxes$Chain)
@@ -936,34 +929,27 @@
     │       │       │   │               │   │       └── payload: unit : void
     │       │       │   │               │   └── layout: boxes$Link
     │       │       │   │               ├── body[1] > assign:
-    │       │       │   │               │   ├── place: #114
-    │       │       │   │               │   └── value: address of #116 : ptr
-    │       │       │   │               └── body[2]: leave @113
-    │       │       │   └── args[1] > expand:
-    │       │       │       ├── type: handle
-    │       │       │       ├── label: @126
-    │       │       │       ├── result: #127
-    │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #125
-    │       │       │       │   ├── scope: %2
-    │       │       │       │   ├── value: "none" : handle
-    │       │       │       │   └── layout: %primitives$String
-    │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #127
-    │       │       │           └── value: local #125 : handle
+    │       │       │   │               │   ├── place: #98
+    │       │       │   │               │   └── value: address of #100 : ptr
+    │       │       │   │               └── body[2]: leave @97
+    │       │       │   └── args[1] > held:
+    │       │       │       ├── local: #107
+    │       │       │       ├── scope: %2
+    │       │       │       ├── value: "none" : handle
+    │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
     │       ├── body[21] > hold:
-    │       │   ├── local: #136
+    │       │   ├── local: #116
     │       │   ├── scope: %2
     │       │   ├── value > expand:
     │       │   │   ├── type: packed {i64, <void | box32>}
-    │       │   │   ├── label: @134
-    │       │   │   ├── result: #135
+    │       │   │   ├── label: @114
+    │       │   │   ├── result: #115
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #128
+    │       │   │   │   ├── local: #108
     │       │   │   │   └── value: 1 : i64
     │       │   │   ├── body[1] > hold:
-    │       │   │   │   ├── local: #133
+    │       │   │   │   ├── local: #113
     │       │   │   │   ├── scope: %2
     │       │   │   │   ├── value > case:
     │       │   │   │   │   ├── type: <void | box32>
@@ -973,13 +959,13 @@
     │       │   │   │   │       └── value > box:
     │       │   │   │   │           ├── value > expand:
     │       │   │   │   │           │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │   │           │   ├── label: @131
-    │       │   │   │   │           │   ├── result: #132
+    │       │   │   │   │           │   ├── label: @111
+    │       │   │   │   │           │   ├── result: #112
     │       │   │   │   │           │   ├── body[0] > let:
-    │       │   │   │   │           │   │   ├── local: #129
+    │       │   │   │   │           │   │   ├── local: #109
     │       │   │   │   │           │   │   └── value: 2 : i64
     │       │   │   │   │           │   ├── body[1] > hold:
-    │       │   │   │   │           │   │   ├── local: #130
+    │       │   │   │   │           │   │   ├── local: #110
     │       │   │   │   │           │   │   ├── scope: %2
     │       │   │   │   │           │   │   ├── value > case:
     │       │   │   │   │           │   │   │   ├── type: <void | box32>
@@ -987,41 +973,196 @@
     │       │   │   │   │           │   │   │   └── payload: unit : void
     │       │   │   │   │           │   │   └── layout: ^boxes$Storey
     │       │   │   │   │           │   ├── body[2] > assign:
-    │       │   │   │   │           │   │   ├── place: #132
+    │       │   │   │   │           │   │   ├── place: #112
     │       │   │   │   │           │   │   └── value > escape:
-    │       │   │   │   │           │   │       ├── exit: @131
+    │       │   │   │   │           │   │       ├── exit: @111
     │       │   │   │   │           │   │       ├── value > record:
     │       │   │   │   │           │   │       │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │   │           │   │       │   ├── members[0] > member 0: local #129 : i64
+    │       │   │   │   │           │   │       │   ├── members[0] > member 0: local #109 : i64
     │       │   │   │   │           │   │       │   └── members[1] > member 1 > take:
     │       │   │   │   │           │   │       │       ├── type: <void | box32>
-    │       │   │   │   │           │   │       │       ├── address: address of #130 : ptr
+    │       │   │   │   │           │   │       │       ├── address: address of #110 : ptr
     │       │   │   │   │           │   │       │       └── layout: boxes$Storey
     │       │   │   │   │           │   │       └── layout: boxes$Tower
-    │       │   │   │   │           │   └── body[3]: leave @131
+    │       │   │   │   │           │   └── body[3]: leave @111
     │       │   │   │   │           └── layout: boxes$Tower
     │       │   │   │   └── layout: ^boxes$Storey
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #135
+    │       │   │   │   ├── place: #115
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @134
+    │       │   │   │       ├── exit: @114
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │       │   ├── members[0] > member 0: local #128 : i64
+    │       │   │   │       │   ├── members[0] > member 0: local #108 : i64
     │       │   │   │       │   └── members[1] > member 1 > take:
     │       │   │   │       │       ├── type: <void | box32>
-    │       │   │   │       │       ├── address: address of #133 : ptr
+    │       │   │   │       │       ├── address: address of #113 : ptr
     │       │   │   │       │       └── layout: boxes$Storey
     │       │   │   │       └── layout: boxes$Tower
-    │       │   │   └── body[3]: leave @134
+    │       │   │   └── body[3]: leave @114
     │       │   └── layout: boxes$Tower
     │       ├── body[22] > let:
-    │       │   ├── local: #137
+    │       │   ├── local: #117
     │       │   └── value > offset:
     │       │       ├── within: packed {i64, <void | box32>}
     │       │       ├── path: 1
-    │       │       └── base: address of #136 : ptr
+    │       │       └── base: address of #116 : ptr
     │       ├── body[23] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: boxes$check(%primitives$Bool)
+    │       │   └── args[0] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @119
+    │       │       │   ├── result: #120
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #118
+    │       │       │   │   └── value: local #117 : ptr
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #120
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @121
+    │       │       │   │       ├── result: #122
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #123
+    │       │       │   │       │   └── value: local #118 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: <void | box32>
+    │       │       │   │           │   └── ptr: local #123 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #124
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: <void | box32>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #123 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #122
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @121
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #125
+    │       │       │   │           │   └── value > convert:
+    │       │       │   │           │       ├── type: ptr
+    │       │       │   │           │       └── value > deref:
+    │       │       │   │           │           ├── type: box32
+    │       │       │   │           │           └── ptr > offset:
+    │       │       │   │           │               ├── within: <void | box32>
+    │       │       │   │           │               ├── path: 1
+    │       │       │   │           │               └── base: local #123 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │   ├── place: #122
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: +
+    │       │       │   │           │       ├── left: 1 : i64
+    │       │       │   │           │       └── right > call:
+    │       │       │   │           │           ├── type: i64
+    │       │       │   │           │           ├── fn: boxes$levels(this boxes$Storey)
+    │       │       │   │           │           └── args[0] > offset:
+    │       │       │   │           │               ├── within: packed {i64, <void | box32>}
+    │       │       │   │           │               ├── path: 1
+    │       │       │   │           │               └── base: local #125 : ptr
+    │       │       │   │           └── cases[1] > case 1[2]: leave @121
+    │       │       │   └── body[2]: leave @119
+    │       │       └── right: 1 : i64
+    │       ├── body[24] > overwrite:
+    │       │   ├── address: address of #116 : ptr
+    │       │   ├── value > expand:
+    │       │   │   ├── type: packed {i64, <void | box32>}
+    │       │   │   ├── label: @136
+    │       │   │   ├── result: #137
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #126
+    │       │   │   │   └── value: 5 : i64
+    │       │   │   ├── body[1] > hold:
+    │       │   │   │   ├── local: #135
+    │       │   │   │   ├── scope: %2
+    │       │   │   │   ├── value > case:
+    │       │   │   │   │   ├── type: <void | box32>
+    │       │   │   │   │   ├── index: 1
+    │       │   │   │   │   └── payload > convert:
+    │       │   │   │   │       ├── type: box32
+    │       │   │   │   │       └── value > box:
+    │       │   │   │   │           ├── value > expand:
+    │       │   │   │   │           │   ├── type: packed {i64, <void | box32>}
+    │       │   │   │   │           │   ├── label: @133
+    │       │   │   │   │           │   ├── result: #134
+    │       │   │   │   │           │   ├── body[0] > let:
+    │       │   │   │   │           │   │   ├── local: #127
+    │       │   │   │   │           │   │   └── value: 6 : i64
+    │       │   │   │   │           │   ├── body[1] > hold:
+    │       │   │   │   │           │   │   ├── local: #132
+    │       │   │   │   │           │   │   ├── scope: %2
+    │       │   │   │   │           │   │   ├── value > case:
+    │       │   │   │   │           │   │   │   ├── type: <void | box32>
+    │       │   │   │   │           │   │   │   ├── index: 1
+    │       │   │   │   │           │   │   │   └── payload > convert:
+    │       │   │   │   │           │   │   │       ├── type: box32
+    │       │   │   │   │           │   │   │       └── value > box:
+    │       │   │   │   │           │   │   │           ├── value > expand:
+    │       │   │   │   │           │   │   │           │   ├── type: packed {i64, <void | box32>}
+    │       │   │   │   │           │   │   │           │   ├── label: @130
+    │       │   │   │   │           │   │   │           │   ├── result: #131
+    │       │   │   │   │           │   │   │           │   ├── body[0] > let:
+    │       │   │   │   │           │   │   │           │   │   ├── local: #128
+    │       │   │   │   │           │   │   │           │   │   └── value: 7 : i64
+    │       │   │   │   │           │   │   │           │   ├── body[1] > hold:
+    │       │   │   │   │           │   │   │           │   │   ├── local: #129
+    │       │   │   │   │           │   │   │           │   │   ├── scope: %2
+    │       │   │   │   │           │   │   │           │   │   ├── value > case:
+    │       │   │   │   │           │   │   │           │   │   │   ├── type: <void | box32>
+    │       │   │   │   │           │   │   │           │   │   │   ├── index: 0
+    │       │   │   │   │           │   │   │           │   │   │   └── payload: unit : void
+    │       │   │   │   │           │   │   │           │   │   └── layout: ^boxes$Storey
+    │       │   │   │   │           │   │   │           │   ├── body[2] > assign:
+    │       │   │   │   │           │   │   │           │   │   ├── place: #131
+    │       │   │   │   │           │   │   │           │   │   └── value > escape:
+    │       │   │   │   │           │   │   │           │   │       ├── exit: @130
+    │       │   │   │   │           │   │   │           │   │       ├── value > record:
+    │       │   │   │   │           │   │   │           │   │       │   ├── type: packed {i64, <void | box32>}
+    │       │   │   │   │           │   │   │           │   │       │   ├── members[0] > member 0: local #128 : i64
+    │       │   │   │   │           │   │   │           │   │       │   └── members[1] > member 1 > take:
+    │       │   │   │   │           │   │   │           │   │       │       ├── type: <void | box32>
+    │       │   │   │   │           │   │   │           │   │       │       ├── address: address of #129 : ptr
+    │       │   │   │   │           │   │   │           │   │       │       └── layout: boxes$Storey
+    │       │   │   │   │           │   │   │           │   │       └── layout: boxes$Tower
+    │       │   │   │   │           │   │   │           │   └── body[3]: leave @130
+    │       │   │   │   │           │   │   │           └── layout: boxes$Tower
+    │       │   │   │   │           │   │   └── layout: ^boxes$Storey
+    │       │   │   │   │           │   ├── body[2] > assign:
+    │       │   │   │   │           │   │   ├── place: #134
+    │       │   │   │   │           │   │   └── value > escape:
+    │       │   │   │   │           │   │       ├── exit: @133
+    │       │   │   │   │           │   │       ├── value > record:
+    │       │   │   │   │           │   │       │   ├── type: packed {i64, <void | box32>}
+    │       │   │   │   │           │   │       │   ├── members[0] > member 0: local #127 : i64
+    │       │   │   │   │           │   │       │   └── members[1] > member 1 > take:
+    │       │   │   │   │           │   │       │       ├── type: <void | box32>
+    │       │   │   │   │           │   │       │       ├── address: address of #132 : ptr
+    │       │   │   │   │           │   │       │       └── layout: boxes$Storey
+    │       │   │   │   │           │   │       └── layout: boxes$Tower
+    │       │   │   │   │           │   └── body[3]: leave @133
+    │       │   │   │   │           └── layout: boxes$Tower
+    │       │   │   │   └── layout: ^boxes$Storey
+    │       │   │   ├── body[2] > assign:
+    │       │   │   │   ├── place: #137
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @136
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: packed {i64, <void | box32>}
+    │       │   │   │       │   ├── members[0] > member 0: local #126 : i64
+    │       │   │   │       │   └── members[1] > member 1 > take:
+    │       │   │   │       │       ├── type: <void | box32>
+    │       │   │   │       │       ├── address: address of #135 : ptr
+    │       │   │   │       │       └── layout: boxes$Storey
+    │       │   │   │       └── layout: boxes$Tower
+    │       │   │   └── body[3]: leave @136
+    │       │   └── layout: boxes$Tower
+    │       ├── body[25] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: boxes$check(%primitives$Bool)
     │       │   └── args[0] > binary:
@@ -1033,7 +1174,7 @@
     │       │       │   ├── result: #140
     │       │       │   ├── body[0] > let:
     │       │       │   │   ├── local: #138
-    │       │       │   │   └── value: local #137 : ptr
+    │       │       │   │   └── value: local #117 : ptr
     │       │       │   ├── body[1] > assign:
     │       │       │   │   ├── place: #140
     │       │       │   │   └── value > expand:
@@ -1082,161 +1223,6 @@
     │       │       │   │           │               └── base: local #145 : ptr
     │       │       │   │           └── cases[1] > case 1[2]: leave @141
     │       │       │   └── body[2]: leave @139
-    │       │       └── right: 1 : i64
-    │       ├── body[24] > overwrite:
-    │       │   ├── address: address of #136 : ptr
-    │       │   ├── value > expand:
-    │       │   │   ├── type: packed {i64, <void | box32>}
-    │       │   │   ├── label: @156
-    │       │   │   ├── result: #157
-    │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #146
-    │       │   │   │   └── value: 5 : i64
-    │       │   │   ├── body[1] > hold:
-    │       │   │   │   ├── local: #155
-    │       │   │   │   ├── scope: %2
-    │       │   │   │   ├── value > case:
-    │       │   │   │   │   ├── type: <void | box32>
-    │       │   │   │   │   ├── index: 1
-    │       │   │   │   │   └── payload > convert:
-    │       │   │   │   │       ├── type: box32
-    │       │   │   │   │       └── value > box:
-    │       │   │   │   │           ├── value > expand:
-    │       │   │   │   │           │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │   │           │   ├── label: @153
-    │       │   │   │   │           │   ├── result: #154
-    │       │   │   │   │           │   ├── body[0] > let:
-    │       │   │   │   │           │   │   ├── local: #147
-    │       │   │   │   │           │   │   └── value: 6 : i64
-    │       │   │   │   │           │   ├── body[1] > hold:
-    │       │   │   │   │           │   │   ├── local: #152
-    │       │   │   │   │           │   │   ├── scope: %2
-    │       │   │   │   │           │   │   ├── value > case:
-    │       │   │   │   │           │   │   │   ├── type: <void | box32>
-    │       │   │   │   │           │   │   │   ├── index: 1
-    │       │   │   │   │           │   │   │   └── payload > convert:
-    │       │   │   │   │           │   │   │       ├── type: box32
-    │       │   │   │   │           │   │   │       └── value > box:
-    │       │   │   │   │           │   │   │           ├── value > expand:
-    │       │   │   │   │           │   │   │           │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │   │           │   │   │           │   ├── label: @150
-    │       │   │   │   │           │   │   │           │   ├── result: #151
-    │       │   │   │   │           │   │   │           │   ├── body[0] > let:
-    │       │   │   │   │           │   │   │           │   │   ├── local: #148
-    │       │   │   │   │           │   │   │           │   │   └── value: 7 : i64
-    │       │   │   │   │           │   │   │           │   ├── body[1] > hold:
-    │       │   │   │   │           │   │   │           │   │   ├── local: #149
-    │       │   │   │   │           │   │   │           │   │   ├── scope: %2
-    │       │   │   │   │           │   │   │           │   │   ├── value > case:
-    │       │   │   │   │           │   │   │           │   │   │   ├── type: <void | box32>
-    │       │   │   │   │           │   │   │           │   │   │   ├── index: 0
-    │       │   │   │   │           │   │   │           │   │   │   └── payload: unit : void
-    │       │   │   │   │           │   │   │           │   │   └── layout: ^boxes$Storey
-    │       │   │   │   │           │   │   │           │   ├── body[2] > assign:
-    │       │   │   │   │           │   │   │           │   │   ├── place: #151
-    │       │   │   │   │           │   │   │           │   │   └── value > escape:
-    │       │   │   │   │           │   │   │           │   │       ├── exit: @150
-    │       │   │   │   │           │   │   │           │   │       ├── value > record:
-    │       │   │   │   │           │   │   │           │   │       │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │   │           │   │   │           │   │       │   ├── members[0] > member 0: local #148 : i64
-    │       │   │   │   │           │   │   │           │   │       │   └── members[1] > member 1 > take:
-    │       │   │   │   │           │   │   │           │   │       │       ├── type: <void | box32>
-    │       │   │   │   │           │   │   │           │   │       │       ├── address: address of #149 : ptr
-    │       │   │   │   │           │   │   │           │   │       │       └── layout: boxes$Storey
-    │       │   │   │   │           │   │   │           │   │       └── layout: boxes$Tower
-    │       │   │   │   │           │   │   │           │   └── body[3]: leave @150
-    │       │   │   │   │           │   │   │           └── layout: boxes$Tower
-    │       │   │   │   │           │   │   └── layout: ^boxes$Storey
-    │       │   │   │   │           │   ├── body[2] > assign:
-    │       │   │   │   │           │   │   ├── place: #154
-    │       │   │   │   │           │   │   └── value > escape:
-    │       │   │   │   │           │   │       ├── exit: @153
-    │       │   │   │   │           │   │       ├── value > record:
-    │       │   │   │   │           │   │       │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │   │           │   │       │   ├── members[0] > member 0: local #147 : i64
-    │       │   │   │   │           │   │       │   └── members[1] > member 1 > take:
-    │       │   │   │   │           │   │       │       ├── type: <void | box32>
-    │       │   │   │   │           │   │       │       ├── address: address of #152 : ptr
-    │       │   │   │   │           │   │       │       └── layout: boxes$Storey
-    │       │   │   │   │           │   │       └── layout: boxes$Tower
-    │       │   │   │   │           │   └── body[3]: leave @153
-    │       │   │   │   │           └── layout: boxes$Tower
-    │       │   │   │   └── layout: ^boxes$Storey
-    │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #157
-    │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @156
-    │       │   │   │       ├── value > record:
-    │       │   │   │       │   ├── type: packed {i64, <void | box32>}
-    │       │   │   │       │   ├── members[0] > member 0: local #146 : i64
-    │       │   │   │       │   └── members[1] > member 1 > take:
-    │       │   │   │       │       ├── type: <void | box32>
-    │       │   │   │       │       ├── address: address of #155 : ptr
-    │       │   │   │       │       └── layout: boxes$Storey
-    │       │   │   │       └── layout: boxes$Tower
-    │       │   │   └── body[3]: leave @156
-    │       │   └── layout: boxes$Tower
-    │       ├── body[25] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: boxes$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left > expand:
-    │       │       │   ├── type: i64
-    │       │       │   ├── label: @159
-    │       │       │   ├── result: #160
-    │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #158
-    │       │       │   │   └── value: local #137 : ptr
-    │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #160
-    │       │       │   │   └── value > expand:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @161
-    │       │       │   │       ├── result: #162
-    │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #163
-    │       │       │   │       │   └── value: local #158 : ptr
-    │       │       │   │       └── body[1] > switch:
-    │       │       │   │           ├── value > deref:
-    │       │       │   │           │   ├── type: <void | box32>
-    │       │       │   │           │   └── ptr: local #163 : ptr
-    │       │       │   │           ├── cases[0] > case 0[0] > let:
-    │       │       │   │           │   ├── local: #164
-    │       │       │   │           │   └── value > offset:
-    │       │       │   │           │       ├── within: <void | box32>
-    │       │       │   │           │       ├── path: 0
-    │       │       │   │           │       └── base: local #163 : ptr
-    │       │       │   │           ├── cases[0] > case 0[1] > assign:
-    │       │       │   │           │   ├── place: #162
-    │       │       │   │           │   └── value: 0 : i64
-    │       │       │   │           ├── cases[0] > case 0[2]: leave @161
-    │       │       │   │           ├── cases[1] > case 1[0] > let:
-    │       │       │   │           │   ├── local: #165
-    │       │       │   │           │   └── value > convert:
-    │       │       │   │           │       ├── type: ptr
-    │       │       │   │           │       └── value > deref:
-    │       │       │   │           │           ├── type: box32
-    │       │       │   │           │           └── ptr > offset:
-    │       │       │   │           │               ├── within: <void | box32>
-    │       │       │   │           │               ├── path: 1
-    │       │       │   │           │               └── base: local #163 : ptr
-    │       │       │   │           ├── cases[1] > case 1[1] > assign:
-    │       │       │   │           │   ├── place: #162
-    │       │       │   │           │   └── value > binary:
-    │       │       │   │           │       ├── type: i64
-    │       │       │   │           │       ├── op: +
-    │       │       │   │           │       ├── left: 1 : i64
-    │       │       │   │           │       └── right > call:
-    │       │       │   │           │           ├── type: i64
-    │       │       │   │           │           ├── fn: boxes$levels(this boxes$Storey)
-    │       │       │   │           │           └── args[0] > offset:
-    │       │       │   │           │               ├── within: packed {i64, <void | box32>}
-    │       │       │   │           │               ├── path: 1
-    │       │       │   │           │               └── base: local #165 : ptr
-    │       │       │   │           └── cases[1] > case 1[2]: leave @161
-    │       │       │   └── body[2]: leave @159
     │       │       └── right: 2 : i64
     │       ├── body[26] > eval > call:
     │       │   ├── type: void
@@ -1249,10 +1235,10 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: packed {i64, <void | box32>}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #136 : ptr
+    │       │       │       └── base: address of #116 : ptr
     │       │       └── right: 5 : i64
     │       ├── body[27] > hold:
-    │       │   ├── local: #166
+    │       │   ├── local: #146
     │       │   ├── scope: %2
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
@@ -1260,7 +1246,7 @@
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef<boxes$Solo>
     │       ├── body[28] > eval > push:
-    │       │   ├── list: address of #166 : ptr
+    │       │   ├── list: address of #146 : ptr
     │       │   ├── value > call:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── fn: boxes$Solo(boxes$Knot)
@@ -1291,7 +1277,7 @@
     │       │   ├── stride: 4
     │       │   └── layout: boxes$Solo
     │       ├── body[29] > hold:
-    │       │   ├── local: #176
+    │       │   ├── local: #150
     │       │   ├── scope: %2
     │       │   ├── value > copy:
     │       │   │   ├── type: <void | box32>
@@ -1300,7 +1286,7 @@
     │       │   │   │   └── ptr > runtime:
     │       │   │   │       ├── type: ptr
     │       │   │   │       ├── fn: zane_list_at
-    │       │   │   │       ├── args[0]: address of #166 : ptr
+    │       │   │   │       ├── args[0]: address of #146 : ptr
     │       │   │   │       ├── args[1]: 1 : i64
     │       │   │   │       └── args[2]: 4 : i64
     │       │   │   └── layout: boxes$Solo
@@ -1313,36 +1299,36 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @178
-    │       │       │   ├── result: #179
+    │       │       │   ├── label: @152
+    │       │       │   ├── result: #153
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #177
-    │       │       │   │   └── value: local #176 : <void | box32>
+    │       │       │   │   ├── local: #151
+    │       │       │   │   └── value: local #150 : <void | box32>
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #179
+    │       │       │   │   ├── place: #153
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @180
-    │       │       │   │       ├── result: #181
+    │       │       │   │       ├── label: @154
+    │       │       │   │       ├── result: #155
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #182
-    │       │       │   │       │   └── value: address of #177 : ptr
+    │       │       │   │       │   ├── local: #156
+    │       │       │   │       │   └── value: address of #151 : ptr
     │       │       │   │       └── body[1] > switch:
     │       │       │   │           ├── value > deref:
     │       │       │   │           │   ├── type: <void | box32>
-    │       │       │   │           │   └── ptr: local #182 : ptr
+    │       │       │   │           │   └── ptr: local #156 : ptr
     │       │       │   │           ├── cases[0] > case 0[0] > let:
-    │       │       │   │           │   ├── local: #183
+    │       │       │   │           │   ├── local: #157
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: <void | box32>
     │       │       │   │           │       ├── path: 0
-    │       │       │   │           │       └── base: local #182 : ptr
+    │       │       │   │           │       └── base: local #156 : ptr
     │       │       │   │           ├── cases[0] > case 0[1] > assign:
-    │       │       │   │           │   ├── place: #181
+    │       │       │   │           │   ├── place: #155
     │       │       │   │           │   └── value: 0 : i64
-    │       │       │   │           ├── cases[0] > case 0[2]: leave @180
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @154
     │       │       │   │           ├── cases[1] > case 1[0] > let:
-    │       │       │   │           │   ├── local: #184
+    │       │       │   │           │   ├── local: #158
     │       │       │   │           │   └── value > convert:
     │       │       │   │           │       ├── type: ptr
     │       │       │   │           │       └── value > deref:
@@ -1350,9 +1336,9 @@
     │       │       │   │           │           └── ptr > offset:
     │       │       │   │           │               ├── within: <void | box32>
     │       │       │   │           │               ├── path: 1
-    │       │       │   │           │               └── base: local #182 : ptr
+    │       │       │   │           │               └── base: local #156 : ptr
     │       │       │   │           ├── cases[1] > case 1[1] > assign:
-    │       │       │   │           │   ├── place: #181
+    │       │       │   │           │   ├── place: #155
     │       │       │   │           │   └── value > binary:
     │       │       │   │           │       ├── type: i64
     │       │       │   │           │       ├── op: +
@@ -1362,15 +1348,15 @@
     │       │       │   │           │           ├── fn: boxes$knots(boxes$Knot)
     │       │       │   │           │           └── args[0] > deref:
     │       │       │   │           │               ├── type: <void | box32>
-    │       │       │   │           │               └── ptr: local #184 : ptr
-    │       │       │   │           └── cases[1] > case 1[2]: leave @180
-    │       │       │   └── body[2]: leave @178
+    │       │       │   │           │               └── ptr: local #158 : ptr
+    │       │       │   │           └── cases[1] > case 1[2]: leave @154
+    │       │       │   └── body[2]: leave @152
     │       │       └── right: 2 : i64
     │       ├── body[31] > let:
-    │       │   ├── local: #185
+    │       │   ├── local: #159
     │       │   └── value: 1 : i64
     │       ├── body[32] > let:
-    │       │   ├── local: #186
+    │       │   ├── local: #160
     │       │   └── value > call:
     │       │       ├── type: <void | box32>
     │       │       ├── fn: boxes$Solo(boxes$Knot)
@@ -1382,10 +1368,10 @@
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
-    │       │   │   ├── args[0]: address of #166 : ptr
-    │       │   │   ├── args[1]: local #185 : i64
+    │       │   │   ├── args[0]: address of #146 : ptr
+    │       │   │   ├── args[1]: local #159 : i64
     │       │   │   └── args[2]: 4 : i64
-    │       │   ├── value: local #186 : <void | box32>
+    │       │   ├── value: local #160 : <void | box32>
     │       │   └── layout: boxes$Solo
     │       ├── body[34] > eval > call:
     │       │   ├── type: void
@@ -1395,36 +1381,36 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @191
-    │       │       │   ├── result: #192
+    │       │       │   ├── label: @163
+    │       │       │   ├── result: #164
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #190
-    │       │       │   │   └── value: local #176 : <void | box32>
+    │       │       │   │   ├── local: #162
+    │       │       │   │   └── value: local #150 : <void | box32>
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #192
+    │       │       │   │   ├── place: #164
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @193
-    │       │       │   │       ├── result: #194
+    │       │       │   │       ├── label: @165
+    │       │       │   │       ├── result: #166
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #195
-    │       │       │   │       │   └── value: address of #190 : ptr
+    │       │       │   │       │   ├── local: #167
+    │       │       │   │       │   └── value: address of #162 : ptr
     │       │       │   │       └── body[1] > switch:
     │       │       │   │           ├── value > deref:
     │       │       │   │           │   ├── type: <void | box32>
-    │       │       │   │           │   └── ptr: local #195 : ptr
+    │       │       │   │           │   └── ptr: local #167 : ptr
     │       │       │   │           ├── cases[0] > case 0[0] > let:
-    │       │       │   │           │   ├── local: #196
+    │       │       │   │           │   ├── local: #168
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: <void | box32>
     │       │       │   │           │       ├── path: 0
-    │       │       │   │           │       └── base: local #195 : ptr
+    │       │       │   │           │       └── base: local #167 : ptr
     │       │       │   │           ├── cases[0] > case 0[1] > assign:
-    │       │       │   │           │   ├── place: #194
+    │       │       │   │           │   ├── place: #166
     │       │       │   │           │   └── value: 0 : i64
-    │       │       │   │           ├── cases[0] > case 0[2]: leave @193
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @165
     │       │       │   │           ├── cases[1] > case 1[0] > let:
-    │       │       │   │           │   ├── local: #197
+    │       │       │   │           │   ├── local: #169
     │       │       │   │           │   └── value > convert:
     │       │       │   │           │       ├── type: ptr
     │       │       │   │           │       └── value > deref:
@@ -1432,9 +1418,9 @@
     │       │       │   │           │           └── ptr > offset:
     │       │       │   │           │               ├── within: <void | box32>
     │       │       │   │           │               ├── path: 1
-    │       │       │   │           │               └── base: local #195 : ptr
+    │       │       │   │           │               └── base: local #167 : ptr
     │       │       │   │           ├── cases[1] > case 1[1] > assign:
-    │       │       │   │           │   ├── place: #194
+    │       │       │   │           │   ├── place: #166
     │       │       │   │           │   └── value > binary:
     │       │       │   │           │       ├── type: i64
     │       │       │   │           │       ├── op: +
@@ -1444,18 +1430,18 @@
     │       │       │   │           │           ├── fn: boxes$knots(boxes$Knot)
     │       │       │   │           │           └── args[0] > deref:
     │       │       │   │           │               ├── type: <void | box32>
-    │       │       │   │           │               └── ptr: local #197 : ptr
-    │       │       │   │           └── cases[1] > case 1[2]: leave @193
-    │       │       │   └── body[2]: leave @191
+    │       │       │   │           │               └── ptr: local #169 : ptr
+    │       │       │   │           └── cases[1] > case 1[2]: leave @165
+    │       │       │   └── body[2]: leave @163
     │       │       └── right: 2 : i64
     │       ├── body[35] > let:
-    │       │   ├── local: #198
+    │       │   ├── local: #170
     │       │   └── value: 1 : i64
     │       ├── body[36] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @200
+    │       │   ├── label: @172
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #199
+    │       │   │   ├── local: #171
     │       │   │   └── value: 1000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -1464,18 +1450,18 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #199 : i64
+    │       │   │   │   │   ├── left: local #171 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #198 : i64
+    │       │   │   │   │       └── value: local #170 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %204
+    │       │   │   │       ├── id: %176
     │       │   │   │       ├── body[0] > hold:
-    │       │   │   │       │   ├── local: #203
-    │       │   │   │       │   ├── scope: %204
+    │       │   │   │       │   ├── local: #175
+    │       │   │   │       │   ├── scope: %176
     │       │   │   │       │   ├── value > case:
     │       │   │   │       │   │   ├── type: <void | box32>
     │       │   │   │       │   │   ├── index: 1
@@ -1496,24 +1482,24 @@
     │       │   │   │       │   │           └── layout: boxes$Countdown
     │       │   │   │       │   └── layout: boxes$Countdown
     │       │   │   │       ├── body[1] > let:
-    │       │   │   │       │   ├── local: #205
+    │       │   │   │       │   ├── local: #177
     │       │   │   │       │   └── value > copy:
     │       │   │   │       │       ├── type: <void | box32>
-    │       │   │   │       │       ├── value: local #203 : <void | box32>
+    │       │   │   │       │       ├── value: local #175 : <void | box32>
     │       │   │   │       │       └── layout: boxes$Countdown
     │       │   │   │       └── body[2] > overwrite:
-    │       │   │   │           ├── address: address of #203 : ptr
-    │       │   │   │           ├── value: local #205 : <void | box32>
+    │       │   │   │           ├── address: address of #175 : ptr
+    │       │   │   │           ├── value: local #177 : <void | box32>
     │       │   │   │           └── layout: boxes$Countdown
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #198
+    │       │   │       ├── place: #170
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #198 : i64
+    │       │   │           ├── left: local #170 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @200
+    │       │   └── body[3]: leave @172
     │       └── body[37] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: boxes$depth(boxes$Countdown)

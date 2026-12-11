@@ -75,7 +75,15 @@ let wide (f : Func.t) =
         Hashtbl.replace bound list (List.hd inner);
         List.iter (stat inner) body
     | _ -> ());
-    List.iter (expr chain) (children e)
+    match e.Expr.node with
+    (* A borrowed value binds its local in a run of its own, the expansion
+       it stands for (Stat.held_expansion), and its value runs there. *)
+    | Expr.Held { id; value; _ } ->
+        incr serial;
+        let inner = !serial :: chain in
+        Hashtbl.replace bound id (List.hd inner);
+        expr inner value
+    | _ -> List.iter (expr chain) (children e)
   in
   run [] f.Func.body;
   let w = Hashtbl.create 16 in
@@ -110,7 +118,8 @@ let reach (f : Func.t) =
      through it writes what it points into, which [writes] counts. *)
   let lets = Hashtbl.create 16 and barred = Hashtbl.create 16 in
   iter_stats f.Func.body
-    ~expr:(fun e -> match e.Expr.node with Expr.Address i -> Hashtbl.replace barred i () | _ -> ())
+    ~expr:(fun e ->
+      match e.Expr.node with Expr.Address i | Expr.Held { id = i; _ } -> Hashtbl.replace barred i () | _ -> ())
     ~stat:(function
       | Stat.Let { id; _ } ->
           Hashtbl.replace lets id (1 + Option.value ~default:0 (Hashtbl.find_opt lets id))
@@ -198,7 +207,7 @@ let writes ~reach ?expr stats =
     match e.Expr.node with
     | Expr.Address i -> Hashtbl.replace w i ()
     | Expr.Local p -> pointed p
-    | Expr.Expand { result = Some r; _ } -> Hashtbl.replace w r ()
+    | Expr.Expand { result = Some r; _ } | Expr.Held { id = r; _ } -> Hashtbl.replace w r ()
     (* A new list is made by the runtime. *)
     | Expr.Make_list { list; _ } ->
         Hashtbl.replace w list ();
@@ -397,6 +406,7 @@ let frame (env : known) =
    expansion holds the value it makes there too. *)
 let held_result (e : Expr.t) =
   match e.Expr.node with
+  | Expr.Held { scope; layout; _ } -> Some (scope, layout)
   | Expr.Expand { body; result = Some r; _ } ->
       let gives h = function
         | Stat.Assign { place = { local; path = []; deref = false; _ }; value = { Expr.node = Expr.Local x; _ } } ->
@@ -423,19 +433,9 @@ let kept_held fn (e : Expr.t) c (value : Expr.t) =
   else
     match held_result e with
     | Some (scope, layout) ->
-        let h = fresh fn and r = fresh fn and label = fresh fn in
+        let h = fresh fn in
         Hashtbl.replace fn.holds h (scope, layout);
-        let ty = value.Expr.ty in
-        {
-          Expr.node =
-            Expr.Expand
-              {
-                label;
-                body = [ Stat.Hold { id = h; scope; value; layout }; Stat.assign r { Expr.node = Expr.Local h; ty } ];
-                result = Some r;
-              };
-          ty;
-        }
+        { Expr.node = Expr.Held { id = h; scope; value; layout }; ty = value.Expr.ty }
     | None when holds_any e -> V.stop "a block a hold in the expression ends"
     | None -> value
 
@@ -505,7 +505,7 @@ let last_named stats =
           match e.Expr.node with
           | Expr.Local id | Expr.Address id -> see id
           | Expr.Expand { result = Some r; _ } -> see r
-          | Expr.Make_list { list; _ } -> see list
+          | Expr.Make_list { list; _ } | Expr.Held { id = list; _ } -> see list
           | _ -> ())
         ~stat:(function
           | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Join id ->
@@ -528,7 +528,7 @@ let binds_ref stats =
   iter_stats stats
     ~expr:(fun e ->
       match e.Expr.node with
-      | Expr.Expand { result = Some _; _ } | Expr.Make_list _ -> see e.Expr.ty
+      | Expr.Expand { result = Some _; _ } | Expr.Make_list _ | Expr.Held _ -> see e.Expr.ty
       (* A push holds the new element's address while it moves the value
          in (Stat.push_expansion). *)
       | Expr.Push _ -> see Ty.Ptr
@@ -700,7 +700,7 @@ let settle fn (env : known) (e : Expr.t) =
           acts := true
       | _ -> ());
   match e.Expr.node with
-  | Expr.Expand _ | Expr.Make_list _ -> ()
+  | Expr.Expand _ | Expr.Make_list _ | Expr.Held _ -> ()
   | _ when (not !acts) || Materialize.literal e || known_value e <> None -> ()
   | _ -> forget env (writes ~reach:fn.reach ~expr:e [])
 
@@ -746,6 +746,29 @@ let rec expr fn (env : known) (e : Expr.t) : Expr.t =
       | None -> (
           let e = { e with Expr.node = Expr.Make_list { list; body = block fn env body } } in
           match if costly body then None else tried e with Some replaced -> replaced | None -> e))
+  (* A borrowed value is tried as the expansion it stands for is: whole,
+     and again once its value is folded and its hold recorded as a [Hold]
+     statement's is. *)
+  | Expr.Held h -> (
+      let before = Hashtbl.copy env in
+      let tried e =
+        match attempt fn before e with
+        | Some replaced ->
+            Hashtbl.reset env;
+            Hashtbl.iter (Hashtbl.replace env) before;
+            Some replaced
+        | None -> None
+      in
+      match if costly [ Stat.Eval h.value ] then None else tried e with
+      | Some replaced -> replaced
+      | None -> (
+          let value =
+            match stat fn env (Stat.Hold { id = h.id; scope = h.scope; value = h.value; layout = h.layout }) with
+            | [ Stat.Hold { value; _ } ] -> value
+            | _ -> Diagnostic.bug "fold: a borrowed value's hold folded into something else"
+          in
+          let e = { e with Expr.node = Expr.Held { h with value } } in
+          match if costly [ Stat.Eval value ] then None else tried e with Some replaced -> replaced | None -> e))
   | _ ->
       let e = map_children fn env e in
       if candidate fn env e then Option.value ~default:e (attempt fn env e) else e
@@ -963,15 +986,13 @@ let func prog failed (f : Func.t) =
           Hashtbl.replace plain id ()
       | _ -> ());
     let reach = reach f in
-    let held = Hashtbl.create 16 in
-    iter_stats f.Func.body ~expr:nothing ~stat:(function
-      | Stat.Hold { id; layout; _ }
-        when List.mem id f.Func.values && not (Hashtbl.mem reach.escaped id) ->
-          Hashtbl.replace held id layout
-      | _ -> ());
-    let holds = Hashtbl.create 16 in
-    iter_stats f.Func.body ~expr:nothing ~stat:(function
-      | Stat.Hold { id; scope; layout; _ } -> Hashtbl.replace holds id (scope, layout)
-      | _ -> ());
+    let held = Hashtbl.create 16 and holds = Hashtbl.create 16 in
+    let hold id scope layout =
+      if List.mem id f.Func.values && not (Hashtbl.mem reach.escaped id) then Hashtbl.replace held id layout;
+      Hashtbl.replace holds id (scope, layout)
+    in
+    iter_stats f.Func.body
+      ~expr:(fun e -> match e.Expr.node with Expr.Held { id; scope; layout; _ } -> hold id scope layout | _ -> ())
+      ~stat:(function Stat.Hold { id; scope; layout; _ } -> hold id scope layout | _ -> ());
     let fn = { prog; failed; next = largest f; plain; held; wide = wide f; reach; holds } in
     { f with Func.body = block fn (Hashtbl.create 16) f.Func.body }

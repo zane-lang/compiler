@@ -381,15 +381,8 @@ and borrow st ctx span (e : T.Expr.t) =
   if held st span e.T.Expr.ty && not (is_place e) then begin
     let value = expr st ctx e in
     let id = fresh st in
-    let label = fresh st in
-    let result = fresh st in
-    let body =
-      [
-        bind st ctx.scope span e.T.Expr.ty id value;
-        Stat.assign result { Expr.node = Expr.Local id; ty = value.Expr.ty };
-      ]
-    in
-    { Expr.node = Expr.Expand { label; body; result = Some result }; ty = value.Expr.ty }
+    let t = e.T.Expr.ty in
+    { Expr.node = Expr.Held { id; scope = arena st ctx.scope; value; layout = layout st span t }; ty = value.Expr.ty }
   end
   else value_of st ctx e
 

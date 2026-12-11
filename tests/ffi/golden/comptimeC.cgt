@@ -84,40 +84,26 @@
     │   ├── params[0]: local #1 : i64
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %5
+    │       ├── id: %3
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @3
-    │       │       ├── result: #4
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #2
-    │       │       │   ├── scope: %5
-    │       │       │   ├── value > runtime:
-    │       │       │   │   ├── type: handle
-    │       │       │   │   ├── fn: zane_text_i64
-    │       │       │   │   └── args[0]: local #1 : i64
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #4
-    │       │           └── value: local #2 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #2
+    │       │       ├── scope: %3
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0]: local #1 : i64
+    │       │       └── layout: %primitives$String
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0] > expand:
-    │       │       ├── type: handle
-    │       │       ├── label: @7
-    │       │       ├── result: #8
-    │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #6
-    │       │       │   ├── scope: %5
-    │       │       │   ├── value: "\n" : handle
-    │       │       │   └── layout: %primitives$String
-    │       │       └── body[1] > assign:
-    │       │           ├── place: #8
-    │       │           └── value: local #6 : handle
+    │       │   └── args[0] > held:
+    │       │       ├── local: #4
+    │       │       ├── scope: %3
+    │       │       ├── value: "\n" : handle
+    │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: comptimeC$bump(this comptimeC$Counter)
