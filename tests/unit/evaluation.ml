@@ -358,6 +358,17 @@ let kept_store () =
     | _ -> ());
   check "a store inside a folded expression is kept" !stored
 
+(* An expansion with a borrowed value inside it holds a value in a scope,
+   so folding it to a value that owns a block would leave the block
+   undrained; one with no hold inside it holds nothing. *)
+let nested_holds () =
+  let held = e (C.Expr.Held { id = 3; scope = 2; value = i64 1L; layout = "l" }) C.Ty.I64 in
+  let expansion value =
+    e (C.Expr.Expand { label = 4; body = [ C.Stat.assign 5 value ]; result = Some 5 }) C.Ty.I64
+  in
+  check "an expansion with a borrowed value inside it holds" (Fold.holds_any (expansion held));
+  check "an expansion with no hold inside it holds nothing" (not (Fold.holds_any (expansion (i64 1L))))
+
 (* A loop over a known local leaves only what it wrote. *)
 let folded_function () =
   let local = e (C.Expr.Local 1) C.Ty.I64 in
@@ -555,6 +566,7 @@ let run () =
   formatted_scalars ();
   stored_in_place ();
   kept_store ();
+  nested_holds ();
   folded_function ();
   reached_locals ();
   boxes_stored_back ();
