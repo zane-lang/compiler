@@ -1571,7 +1571,9 @@ branch, so the `sdiv` starts as soon as its operands are ready.
 ### LLVM intrinsics for exact math and truncation
 
 - **Builds:** every build
-- **Where:** `lib/codegen/emit.ml`, `lib/cgt/math.ml`
+- **Where:** `lib/cgt/machine.ml` (`math`, `convert`),
+  `lib/codegen/emit.ml` (`machine`), `lib/codegen/emit_runtime.ml`
+  (`llvm_intrinsic`)
 - **Design:** [`design/lowering.md`](design/lowering.md) L17, §9, "Integer
   division by zero, and a float truncated out of range"
 - **Effect:** not measured

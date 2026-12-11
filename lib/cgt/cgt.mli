@@ -6,7 +6,8 @@ module Nodes = Nodes
 (** The C runtime's functions that emitted code calls. *)
 module Runtime = Runtime
 
-(** The math functions of `@math$`, and which of them are exact. *)
+(** The math functions of `@math$`; [Machine.math] maps each to its
+    operation. *)
 module Math = Math
 
 (** The machine a scalar node runs on: the one operation each scalar node
