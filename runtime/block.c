@@ -162,6 +162,50 @@ static int zane_decimal_text(char *buffer) {
 	return (int)strlen(buffer);
 }
 
+/* Rounds an exact tie in candidate, printf's text of value with `digits`
+   significant digits, to the even digit, as glibc's printf and the
+   compile-time evaluator round it. MSVCRT's printf rounds a tie away from
+   zero, and both texts read back as value, so without this a Windows build
+   could print 446295.13 for the F32 446295.125 where every other build
+   prints 446295.12. Value m * 2^e2, with m odd, has an exact decimal
+   expansion of exponent - e2 + 1 significant digits, where exponent is its
+   decimal exponent, and only a value with e2 < 0 ends in a 5; it lies
+   halfway between two texts of `digits` digits exactly when its expansion
+   has digits + 1 significant digits. An integer can also sit on a tie,
+   but no such candidate reads back as the integer, so the caller rejects
+   it whichever way printf rounded it. The function leaves every other
+   candidate as printf wrote it, so it changes nothing where printf already
+   rounds ties to even. */
+static void zane_even_tie(char *candidate, double value, int digits) {
+	char *last = NULL, *first = NULL;
+	int shown = 0;
+	for (char *c = candidate; *c && *c != 'e'; c++) {
+		if (*c < '0' || *c > '9') continue;
+		if (!first && *c != '0') first = c;
+		if (first) {
+			shown++;
+			last = c;
+		}
+	}
+	/* Fewer digits than asked for: printf dropped a trailing 0, which is
+	   even. A lone leading 1 is a carry into the next power of ten, which
+	   both roundings give. */
+	if (shown != digits || !((*last - '0') & 1) || (last == first && *last == '1')) return;
+	char text[64];
+	snprintf(text, sizeof text, "%.16e", value);
+	/* 17 significant digits never round a double up to the next power of
+	   ten, so this exponent is the value's own. */
+	int exponent = (int)strtol(strchr(text, 'e') + 1, NULL, 10);
+	int e2;
+	uint64_t m = (uint64_t)ldexp(frexp(fabs(value), &e2), 53);
+	e2 -= 53;
+	while (m && !(m & 1)) {
+		m >>= 1;
+		e2++;
+	}
+	if (e2 < 0 && exponent - e2 == digits) (*last)--;
+}
+
 static int zane_format_float(char *buffer, size_t room, double value, int single) {
 	if (isnan(value)) return snprintf(buffer, room, "nan");
 	if (isinf(value)) return snprintf(buffer, room, signbit(value) ? "-inf" : "inf");
@@ -187,6 +231,7 @@ static int zane_format_float(char *buffer, size_t room, double value, int single
 #endif
 			if (length < 0 || (size_t)length >= sizeof candidate)
 				zane_broken("formatting a float");
+			zane_even_tie(candidate, value, precision);
 			length = zane_decimal_text(candidate);
 			char *end;
 #ifdef _WIN32
