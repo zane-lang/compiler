@@ -266,8 +266,12 @@ type run = {
   (* Whether the step budget, the call depth and the output cap can stop
      the run: true for every fold, false for a `comptime` run and for a
      test that compares a whole program's run with the program's output
-     (tests/unit/agreement.ml). *)
+     (tests/differential/agreement.ml). *)
   bounded : bool;
+  (* Called on each expression and each statement the run evaluates:
+     tests/differential/agreement.ml counts a node as tested only when its
+     run reached it. Builds never set it. *)
+  visit : ((Expr.t -> unit) * (Stat.t -> unit)) option;
 }
 
 type frame = { locals : Locals.t; outer : (int -> (const * Ty.t) option) option }
@@ -275,10 +279,11 @@ type frame = { locals : Locals.t; outer : (int -> (const * Ty.t) option) option 
 exception Left of int
 exception Returned of v
 
-let start ?making ?explicit ?(bounded = Option.is_none explicit) prog =
+let start ?making ?explicit ?(bounded = Option.is_none explicit) ?visit prog =
   {
     explicit;
     bounded;
+    visit;
     prog;
     steps = budget;
     depth = 0;
@@ -721,6 +726,7 @@ let written_ids = ref 0
 
 let rec expr run fr (e : Expr.t) : v =
   tick run;
+  Option.iter (fun (f, _) -> f e) run.visit;
   match e.Expr.node with
   (* A literal holds what LLVM's constant of its type holds. *)
   | Expr.Int i -> VInt (Machine.wrap e.Expr.ty i)
@@ -859,6 +865,7 @@ and written_out f =
 
 and stat run fr (s : Stat.t) =
   tick run;
+  Option.iter (fun (_, f) -> f s) run.visit;
   match s with
   | Stat.Let { id; value } ->
       let v = expr run fr value in

@@ -31,11 +31,12 @@
      lowering and evaluation take about 10 seconds, which is why this test
      has a directory of its own rather than a place in tests/unit.
 
-   The coverage gate: every Expr and Stat constructor, and every machine
-   operation (Cgt.Machine.all), must appear in some program whose evaluated
-   and native outputs matched, apart from [not_reached], each with the
-   reason. A constructor or
-   an operation added later fails the gate until the corpus reaches it. *)
+   The coverage gate: the evaluator must have evaluated every Expr and Stat
+   constructor, and every machine operation (Cgt.Machine.all), in some run
+   whose output matched the native output, apart from [not_reached], each
+   with the reason. A node in a branch or function that no run reached
+   does not count. A constructor or an operation added later fails the
+   gate until the corpus reaches it. *)
 
 module C = Cgt.Nodes
 module Machine = Cgt.Machine
@@ -280,24 +281,6 @@ let lowered dir =
 
 (* What the evaluator gives for the program's run: the text it prints, or
    why it stopped. *)
-let evaluated ~bounded (cgt : C.Program.t) =
-  let prog = Eval.program_of cgt in
-  let run = Eval.start ~bounded prog in
-  match cgt.C.Program.entry with
-  | None -> Error "no entry"
-  | Some main -> (
-      match Eval.call run main [] with
-      | exception Value.Stop why -> Error why
-      | exception Eval.Writes why -> Error why
-      | exception Stack_overflow -> Error "the evaluator's own stack"
-      | _ ->
-          let printed (o : Eval.output) =
-            match (o.Eval.fn, o.Eval.args) with
-            | Cgt.Runtime.Print, [ (Value.Text s, _) ] -> s
-            | _ -> ""
-          in
-          Ok (String.concat "" (List.rev_map printed run.Eval.outputs)))
-
 (* What the executable at [exe] prints, and whether it ended normally. *)
 let printed exe =
   let out_read, out_write = Unix.pipe ~cloexec:true () in
@@ -384,23 +367,46 @@ let not_reached =
 
 let covered = Hashtbl.create 128
 
-let cover (cgt : C.Program.t) =
-  let see k = Hashtbl.replace covered k () in
+(* A visitor for [Eval.start] that records in [seen] the constructor of
+   each node the run evaluates, and the machine operation of each scalar
+   node. *)
+let visitor seen =
+  let see k = Hashtbl.replace seen k () in
   let see_op i = Option.iter (fun (i : Machine.instr) -> see (op_name i.Machine.op)) i in
-  List.iter
-    (fun (f : C.Func.t) ->
-      Cgt.Traverse.walk_stats
-        (fun e ->
-          see (C.Expr.kind e.C.Expr.node);
-          match e.C.Expr.node with
-          | C.Expr.Binary { op; left; _ } -> see_op (Machine.binary op left.C.Expr.ty)
-          | C.Expr.Flip v -> see_op (Machine.flip v.C.Expr.ty)
-          | C.Expr.Convert v -> see_op (Machine.convert v.C.Expr.ty e.C.Expr.ty)
-          | C.Expr.Math { fn; _ } -> see_op (Some (Machine.math fn e.C.Expr.ty))
-          | _ -> ())
-        (fun s -> see (stat_kind s))
-        f.C.Func.body)
-    cgt.C.Program.funcs
+  ( (fun (e : C.Expr.t) ->
+      see (C.Expr.kind e.C.Expr.node);
+      match e.C.Expr.node with
+      | C.Expr.Binary { op; left; _ } -> see_op (Machine.binary op left.C.Expr.ty)
+      | C.Expr.Flip v -> see_op (Machine.flip v.C.Expr.ty)
+      | C.Expr.Convert v -> see_op (Machine.convert v.C.Expr.ty e.C.Expr.ty)
+      | C.Expr.Math { fn; _ } -> see_op (Some (Machine.math fn e.C.Expr.ty))
+      | _ -> ()),
+    fun s -> see (stat_kind s) )
+
+(* Count what a run evaluated as covered, once its output matched the
+   native output. *)
+let cover seen = Hashtbl.iter (fun k () -> Hashtbl.replace covered k ()) seen
+
+(* What the evaluator prints for [cgt]'s main, and the node constructors
+   and machine operations the run evaluated. *)
+let evaluated ~bounded (cgt : C.Program.t) =
+  let prog = Eval.program_of cgt in
+  let seen = Hashtbl.create 64 in
+  let run = Eval.start ~bounded ~visit:(visitor seen) prog in
+  match cgt.C.Program.entry with
+  | None -> Error "no entry"
+  | Some main -> (
+      match Eval.call run main [] with
+      | exception Value.Stop why -> Error why
+      | exception Eval.Writes why -> Error why
+      | exception Stack_overflow -> Error "the evaluator's own stack"
+      | _ ->
+          let printed (o : Eval.output) =
+            match (o.Eval.fn, o.Eval.args) with
+            | Cgt.Runtime.Print, [ (Value.Text s, _) ] -> s
+            | _ -> ""
+          in
+          Ok (String.concat "" (List.rev_map printed run.Eval.outputs), seen))
 
 (* [cgt] with each Repeat written as the While it computes the same as:
    the count taken once into a local, and a pass while 0 is less than what
@@ -456,7 +462,7 @@ let scalar_program s =
   | Ok cgt -> (
       match time (s.name ^ " evaluated") (fun () -> evaluated ~bounded:false cgt) with
       | Error why -> check (s.name ^ " program is evaluated to the end: it stops at " ^ why) false
-      | Ok expected ->
+      | Ok (expected, seen) ->
           let agreed = ref true in
           List.iter
             (fun optimize ->
@@ -475,12 +481,12 @@ let scalar_program s =
                       false
                   end)
             [ false; true ];
-          if !agreed then cover cgt;
+          if !agreed then cover seen;
           if s.name = "I64" then begin
             let rewritten = whiles cgt in
             match evaluated ~bounded:false rewritten with
             | Error why -> check ("I64 program with While loops is evaluated to the end: it stops at " ^ why) false
-            | Ok text ->
+            | Ok (text, seen) ->
                 check "I64 program with While loops evaluates as with Repeat" (text = expected);
                 let exe = Filename.concat scratch "I64.whiles.exe" in
                 match Driver.executable ~optimize:false ~link:[] rewritten exe with
@@ -488,7 +494,7 @@ let scalar_program s =
                 | Ok () ->
                     let out, _ = printed exe in
                     check ("I64 program with While loops agrees with the evaluator: " ^ first_difference text out) (out = text);
-                    if out = text then cover rewritten
+                    if out = text then cover seen
           end;
           Printf.printf "%s: %d results\n%!" s.name (List.length (String.split_on_char '\n' expected) - 1))
 
@@ -503,10 +509,10 @@ let fixture name =
     | Ok cgt -> (
         match time name (fun () -> evaluated ~bounded:true cgt) with
         | Error why -> `Skipped why
-        | Ok text ->
+        | Ok (text, seen) ->
             let expected = In_channel.with_open_bin golden In_channel.input_all in
             if text = expected then begin
-              cover cgt;
+              cover seen;
               `Agreed
             end
             else `Failed (first_difference text expected))

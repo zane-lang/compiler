@@ -512,9 +512,10 @@ programs' `main` in the evaluator and requires their native builds,
 unoptimized and optimized without stage 5, to print the same text: generated
 programs that put every scalar operation through all pairs of about 24 edge
 values per type, and the codegen fixtures that run to the end in the
-evaluator. Its coverage gate requires every CGT constructor and every
-machine operation to appear in a program whose evaluated and native outputs
-matched, apart from a stated list.
+evaluator. Its coverage gate requires the evaluator to have evaluated every
+CGT constructor and every machine operation in a run whose output matched
+the native output, apart from a stated list; a node that no run reached
+does not count.
 
 `tests/unit/` checks the evaluator's arithmetic against codegen's, its math
 functions, the intrinsic classes, a value written as code and read back, calls, outputs,
