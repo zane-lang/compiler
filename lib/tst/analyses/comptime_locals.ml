@@ -410,24 +410,17 @@ let analyse env multi exiting ~params (body : T.Block.t) (m : T.Expr.t) (inner :
    when it names any. *)
 let rec body env multi exiting ~params (root : T.Block.t) =
   let found = ref [] in
-  let rec stats (b : T.Block.t) =
-    List.iter (fun s -> List.iter expr (Traverse.stat_exprs s)) b.T.Block.stats
-  and expr (e : T.Expr.t) =
-    (match e.T.Expr.node with
-    | T.Expr.Comptime inner -> (
-        match analyse env multi exiting ~params root e inner with
-        | [] -> ()
-        | computes -> found := (inner, computes) :: !found)
-    | T.Expr.Lambda { params; body = lb } -> found := body env multi exiting ~params lb @ !found
-    | _ -> ());
-    List.iter
-      (function
-        | Traverse.Same x -> expr x
-        | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> stats b
-        | Traverse.Lambda _ -> ())
-      (Traverse.parts e)
-  in
-  stats root;
+  (* A lambda's body is a body of its own, with its own parameters. *)
+  Traverse.iter ~lambdas:false
+    ~expr:(fun (e : T.Expr.t) ->
+      match e.T.Expr.node with
+      | T.Expr.Comptime inner -> (
+          match analyse env multi exiting ~params root e inner with
+          | [] -> ()
+          | computes -> found := (inner, computes) :: !found)
+      | T.Expr.Lambda { params; body = lb } -> found := body env multi exiting ~params lb @ !found
+      | _ -> ())
+    (`Block root);
   List.rev !found
 
 (* Every body of the program, defaults included. A value has no parameters.

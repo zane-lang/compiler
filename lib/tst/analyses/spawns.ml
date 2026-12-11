@@ -169,22 +169,6 @@ let rec beside (e : T.Expr.t) =
   | T.Expr.Case_read { target; handler; _ } -> Traverse.Handler handler.T.Handler.body :: beside target
   | _ -> []
 
-(* Every statement and expression in [b], lambdas and handlers included. *)
-let rec scan_block ~stat ~expr (b : T.Block.t) = List.iter (scan_stat ~stat ~expr) b.T.Block.stats
-
-and scan_stat ~stat ~expr s =
-  stat s;
-  List.iter (scan_expr ~stat ~expr) (Traverse.stat_exprs s)
-
-and scan_expr ~stat ~expr e =
-  expr e;
-  List.iter
-    (function
-      | Traverse.Same x -> scan_expr ~stat ~expr x
-      | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b ->
-          scan_block ~stat ~expr b)
-    (Traverse.parts e)
-
 (* The `&` local a statement binds again, if any. *)
 let rebinding (s : T.Stat.t) =
   match s.T.Stat.node with
@@ -195,7 +179,7 @@ let rebinding (s : T.Stat.t) =
 
 let rebinds (b : T.Block.t) =
   let found = ref false in
-  scan_block ~stat:(fun s -> if Option.is_some (rebinding s) then found := true) ~expr:ignore b;
+  Traverse.iter ~stat:(fun s -> if Option.is_some (rebinding s) then found := true) (`Block b);
   !found
 
 let is_mut_call env (e : T.Expr.t) =
@@ -280,16 +264,16 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
   let spawned (e : T.Expr.t) =
     let inner = match e.T.Expr.node with T.Expr.Spawn inner -> inner | _ -> e in
     List.iter
-      (scan_block
-         ~stat:(fun s ->
-           Option.iter (fun (l : T.Local.t) -> Hashtbl.replace restless l.T.Local.id l) (rebinding s))
-         ~expr:ignore)
+      (fun b ->
+        Traverse.iter
+          ~stat:(fun s -> Option.iter (fun (l : T.Local.t) -> Hashtbl.replace restless l.T.Local.id l) (rebinding s))
+          (`Block b))
       (handlers inner)
   in
   let scan ~stat ~expr =
     match code with
-    | Bodies.Block body -> scan_block ~stat ~expr body
-    | Bodies.Value _ | Bodies.Entries _ -> List.iter (scan_expr ~stat ~expr) values
+    | Bodies.Block body -> Traverse.iter ~stat ~expr (`Block body)
+    | Bodies.Value _ | Bodies.Entries _ -> List.iter (fun v -> Traverse.iter ~stat ~expr (`Expr v)) values
   in
   scan
     ~stat:(fun s ->

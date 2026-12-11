@@ -32,10 +32,7 @@ let text = function
   | T.Expr.Var (T.Name_ref.Number_param { value = Ty.Known n; _ }) -> string_of_int n
   | _ -> ""
 
-let rec block env (b : T.Block.t) =
-  List.iter (fun s -> List.iter (expr env) (Traverse.stat_exprs s)) b.T.Block.stats
-
-and expr env (e : T.Expr.t) =
+let expr env (e : T.Expr.t) =
   (* A scalar's plain constructor, from its concept or from another scalar,
      builds the scalar its signature returns. A named one, such as
      `I32.wrap`, takes no literal. *)
@@ -50,19 +47,18 @@ and expr env (e : T.Expr.t) =
             (Printf.sprintf "`%s` is out of range for `%s`" (text v.T.Expr.node) r.Intrinsic.spelling)
     | _ -> ()
   in
-  (match e.T.Expr.node with
+  match e.T.Expr.node with
   | T.Expr.Construct { ctor; args = [ T.Arg.Value v ]; _ } | T.Expr.Coerce { ctor; value = v } -> check ctor v
-  | _ -> ());
-  List.iter
-    (function
-      | Traverse.Same x -> expr env x
-      | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b -> block env b)
-    (Traverse.parts e)
+  | _ -> ()
 
 (* Every body, defaults included: a call that leaves an entry out uses the
    entry's default. *)
 let run env (p : T.Program.t) =
   List.iter
     (fun (b : Bodies.t) ->
-      Bodies.within env b (fun () -> Bodies.walk ~block:(block env) ~value:(expr env) b))
+      Bodies.within env b (fun () ->
+          Bodies.walk
+            ~block:(fun body -> Traverse.iter ~expr:(expr env) (`Block body))
+            ~value:(fun v -> Traverse.iter ~expr:(expr env) (`Expr v))
+            b))
     (Bodies.all p)

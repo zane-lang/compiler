@@ -240,17 +240,15 @@ let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
         given
   | S.Intrinsic _ -> ()
 
-let rec block w (b : T.Block.t) = List.iter (stat w) b.T.Block.stats
-
-and stat w (s : T.Stat.t) =
-  (match s.T.Stat.node with
+(* The work at each statement and each expression; Traverse.iter visits
+   them, lambdas included. *)
+let stat w (s : T.Stat.t) =
+  match s.T.Stat.node with
   | T.Stat.Let { local; value } -> bind w local (into w local.T.Local.ty value)
-  | T.Stat.Assign { target; value } ->
-      Option.iter (fun l -> bind w l (into w target.T.Expr.ty value)) (root target)
-  | _ -> ());
-  List.iter (expr w) (Traverse.stat_exprs s)
+  | T.Stat.Assign { target; value } -> Option.iter (fun l -> bind w l (into w target.T.Expr.ty value)) (root target)
+  | _ -> ()
 
-and expr w (e : T.Expr.t) =
+let expr w (e : T.Expr.t) =
   (match e.T.Expr.node with
   | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } -> call w callee args
   | T.Expr.Call_value { callee; _ } ->
@@ -294,11 +292,6 @@ and expr w (e : T.Expr.t) =
       | Traverse.Block b ->
           List.iter (fun (l : T.Local.t) -> bind w l (if reaches w.env l.T.Local.ty then node w e else constant)) (Bindings.block b)
       | _ -> ())
-    (Traverse.parts e);
-  List.iter
-    (function
-      | Traverse.Same x -> expr w x
-      | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b -> block w b)
     (Traverse.parts e)
 
 (* A body walked until no local's provenance changes, then once more to
@@ -311,7 +304,7 @@ let walk env summaries ~report decl params (body : [ `Block of T.Block.t | `Expr
     (fun (p : T.Parameter.t) ->
       Hashtbl.replace w.provs p.T.Parameter.local.T.Local.id (Needs (Ints.singleton p.T.Parameter.index)))
     params;
-  let once w = match body with `Block b -> block w b | `Expr e -> expr w e in
+  let once w = Traverse.iter ~stat:(stat w) ~expr:(expr w) body in
   while w.changed do
     w.changed <- false;
     w.needs <- Ints.empty;

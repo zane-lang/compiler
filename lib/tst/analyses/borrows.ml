@@ -83,25 +83,15 @@ let equal_places a b =
    repointing, in any order. *)
 let bindings start =
   let found = ref [] in
-  let rec block (b : T.Block.t) = List.iter stat b.T.Block.stats
-  and stat (s : T.Stat.t) =
-    (match s.T.Stat.node with
-    | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; id; _ }; value } ->
-        found := (id, value) :: !found
-    | T.Stat.Assign
-        { target = { T.Expr.ty = Ty.Reference _; node = T.Expr.Var (T.Name_ref.Local l); _ }; value }
-      ->
-        found := (l.T.Local.id, value) :: !found
-    | _ -> ());
-    List.iter expr (Traverse.stat_exprs s)
-  and expr (e : T.Expr.t) =
-    List.iter
-      (function
-        | Traverse.Same x -> expr x
-        | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b -> block b)
-      (Traverse.parts e)
-  in
-  (match start with `Block b -> block b | `Expr e -> expr e);
+  Traverse.iter
+    ~stat:(fun (s : T.Stat.t) ->
+      match s.T.Stat.node with
+      | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; id; _ }; value } -> found := (id, value) :: !found
+      | T.Stat.Assign { target = { T.Expr.ty = Ty.Reference _; node = T.Expr.Var (T.Name_ref.Local l); _ }; value }
+        ->
+          found := (l.T.Local.id, value) :: !found
+      | _ -> ())
+    start;
   List.rev !found
 
 let behind_references = Spawns.behind_references
@@ -196,23 +186,13 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   List.iter
     (fun ((l : T.Local.t), _) -> if Ty.is_roaming l.T.Local.ty then Hashtbl.replace owned l.T.Local.id ())
     params;
-  (let rec block (b : T.Block.t) = List.iter stat b.T.Block.stats
-   and stat (s : T.Stat.t) =
-     (match s.T.Stat.node with
-     | T.Stat.Let { local; _ } -> (
-         match local.T.Local.ty with
-         | Ty.Reference _ -> ()
-         | _ -> Hashtbl.replace owned local.T.Local.id ())
-     | _ -> ());
-     List.iter expr (Traverse.stat_exprs s)
-   and expr (e : T.Expr.t) =
-     List.iter
-       (function
-         | Traverse.Same x -> expr x
-         | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b -> block b)
-       (Traverse.parts e)
-   in
-   match start with `Block b -> block b | `Expr e -> expr e);
+  Traverse.iter
+    ~stat:(fun (s : T.Stat.t) ->
+      match s.T.Stat.node with
+      | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; _ }; _ } -> ()
+      | T.Stat.Let { local; _ } -> Hashtbl.replace owned local.T.Local.id ()
+      | _ -> ())
+    start;
   (* A place the body owns cannot sit inside an argument the caller passed,
      and the caller is responsible for keeping the subject and a borrowed
      parameter apart from the places the call writes. *)
@@ -588,20 +568,13 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         | Some s -> List.iter (check_arm pos s) m.T.Match.arms)
       m.T.Match.scrutinees
   in
-  let rec block (b : T.Block.t) = List.iter stat b.T.Block.stats
-  and stat (s : T.Stat.t) = List.iter expr (Traverse.stat_exprs s)
-  and expr (e : T.Expr.t) =
-    check_call e;
-    (match e.T.Expr.node with T.Expr.Match m -> check_match m | _ -> ());
-    List.iter
-      (function
-        | Traverse.Same x -> expr x
-        | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> block b
-        (* A lambda has a frame of its own, walked as its own body. *)
-        | Traverse.Lambda b -> block b)
-      (Traverse.parts e)
-  in
-  (match start with `Block b -> block b | `Expr e -> expr e);
+  (* A lambda's body is checked here too, though it has a frame of its own:
+     its calls borrow as any call does. *)
+  Traverse.iter
+    ~expr:(fun e ->
+      check_call e;
+      match e.T.Expr.node with T.Expr.Match m -> check_match m | _ -> ())
+    start;
   !needs
 
 (* A body's parameters, each by its index in the signature. *)

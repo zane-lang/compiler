@@ -1,23 +1,38 @@
 (* Walking the typed syntax tree: the parts of each expression and statement,
    each tagged with the context it runs in. An analysis that walks the tree
    by [parts] keeps only its own decisions, such as which parts it walks
-   into and its work at each node. The analyses that collect facts walk this
-   way (bindings, borrows, comptime_locals, exits, expansions,
-   literal_ranges, pool_elements, repeats, spawns), and so do the checker's
-   comptime check (`comptime_check.ml`) and lowering's searches of a body:
-   its size when a call expands (`Cgt.Verbs`), and its lambdas and worker
-   pools (`Cgt.Program`).
+   into and its work at each node.
+
+   The four flow analyses (moves, references, read_only, scopes) depend on
+   the order a construct's parts run in, on which locals each construct
+   binds and on which parameter each argument fills, so they run on the
+   shared walk in lib/tst/analyses/flow.ml and supply hooks to it. The
+   analyses that collect facts depend on none of that, and walk the tree
+   here:
+
+   - [iter] visits every statement and expression, each before its parts.
+     Borrows, spawns' search for rebound locals, literal_ranges,
+     pool_elements and comptime_locals' search for comptime expressions
+     visit the tree with it.
+   - The other collecting walks follow [parts] themselves, because each
+     carries a context into a part or stops early: comptime_locals' [free]
+     stops at a nested comptime expression and [writes] at the parts its
+     caller walks; exits stops at an exit and returns what it found;
+     expansions carries the callees already expanded; repeats and spawns
+     carry whether a block argument runs more than once; pool_elements'
+     [results] collects the values of a frame's returns; Bindings carries
+     the body each lambda's parameters belong to.
+
+   The checker's comptime check (`comptime_check.ml`) and lowering's
+   searches of a body walk by [parts] too: its size when a call expands
+   (`Cgt.Verbs`), and its lambdas and worker pools (`Cgt.Program`).
 
    [handler] gives the handler of a call, a match or a case read.
-   [Bindings] holds the rules for which locals each construct binds. The four flow
-   analyses (moves, references, read_only, scopes) keep a full walk of
-   their own, because each fixes for itself the order a call's arguments
-   run in and which parameter type each argument meets. Step 11 of
-   the remediation plan of the December 2026 audit (audit F06) replaces the
-   four walks with one shared walk with per-analysis hooks.
-   `just check-central-modules` fails when any other analysis in
-   `lib/tst/analyses/` names every expression constructor, the mark of a
-   walk of its own (`.github/scripts/central-modules`). *)
+   [Bindings] holds the rules for which locals each construct binds.
+   `just check-central-modules` fails when an analysis in
+   `lib/tst/analyses/` other than flow.ml names every expression
+   constructor, the mark of a walk of its own
+   (`.github/scripts/central-modules`). *)
 
 module T = Nodes
 
@@ -92,3 +107,22 @@ let stat_exprs (s : T.Stat.t) =
   | T.Stat.Expr e | T.Stat.Spawn e | T.Stat.Abort e | T.Stat.Return e | T.Stat.Resolve e -> [ e ]
   | T.Stat.Let { value; _ } -> [ value ]
   | T.Stat.Assign { target; value } -> [ target; value ]
+
+(* Visits every statement and expression in [start], each before its parts,
+   in written order: [stat] at each statement and [expr] at each
+   expression. A lambda's body is visited unless [lambdas] is false. *)
+let iter ?(lambdas = true) ?(stat = fun _ -> ()) ?(expr = fun _ -> ()) start =
+  let rec block (b : T.Block.t) = List.iter visit_stat b.T.Block.stats
+  and visit_stat s =
+    stat s;
+    List.iter visit_expr (stat_exprs s)
+  and visit_expr e =
+    expr e;
+    List.iter
+      (function
+        | Same x -> visit_expr x
+        | Lambda b -> if lambdas then block b
+        | Arm b | Handler b | Block b -> block b)
+      (parts e)
+  in
+  match start with `Block b -> block b | `Expr e -> visit_expr e
