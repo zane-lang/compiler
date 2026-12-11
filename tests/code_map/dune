@@ -33,3 +33,43 @@
   (= %{system} linux))
  (action
   (diff golden/graph.expected graph.actual)))
+
+; The manifest of fixtures/defaults.ml's matches and the default arms the
+; check reports in it, for the two types that file declares: each function
+; there is one rule of what counts as a default arm (tools/code_map/matches.ml).
+; The check exits 1, as it does for any unexplained default arm.
+
+(rule
+ (enabled_if
+  (= %{system} linux))
+ (deps
+  (alias fixtures/check)
+  fixtures/defaults.ml)
+ (targets matches.actual defaults.actual)
+ (action
+  (with-stdout-to
+   matches.actual
+   (with-stderr-to
+    defaults.actual
+    (with-accepted-exit-codes
+     1
+     (run
+      %{exe:../../tools/code_map/code_map.exe}
+      --root
+      ../..
+      --build
+      ../..
+      --matches
+      --check-defaults
+      --match-types
+      "tests/code_map/fixtures/Defaults#t:Tree.node=Defaults.Tree.node,tests/code_map/fixtures/Defaults#t:kind=Defaults.kind"
+      tests/code_map/fixtures))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (= %{system} linux))
+ (action
+  (progn
+   (diff golden/matches.expected matches.actual)
+   (diff golden/defaults.expected defaults.actual))))

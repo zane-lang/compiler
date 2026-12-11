@@ -1,0 +1,41 @@
+# Match sites
+
+<!-- Written by `just match-sites` (tools/code_map/matches.ml); do not edit. -->
+
+Each section lists the items whose matches test the constructors of one of
+the compiler's tree types. A new constructor reaches an item without a
+default arm as a compile error, since OCaml stops on a match that misses a
+constructor. It reaches an item with a default arm silently, through that
+arm, so those items come first: each needs reading when the type gains a
+constructor. CONTRIBUTING.md, "List the constructors a match decides on",
+states the rule for default arms, and `just check-match-sites` checks this
+file against the code.
+
+## `Defaults.Tree.node`
+
+### With a default arm (6)
+
+- `first` in `tests/code_map/fixtures/defaults.ml`
+- `inner` in `tests/code_map/fixtures/defaults.ml`
+- `leaves` in `tests/code_map/fixtures/defaults.ml`
+- `named` in `tests/code_map/fixtures/defaults.ml`
+- `record` in `tests/code_map/fixtures/defaults.ml`
+- `wildcard` in `tests/code_map/fixtures/defaults.ml`
+
+### Without a default arm (2)
+
+- `exhaustive` in `tests/code_map/fixtures/defaults.ml`
+- `payload` in `tests/code_map/fixtures/defaults.ml`
+
+## `Defaults.kind`
+
+### With a default arm (4)
+
+- `both` in `tests/code_map/fixtures/defaults.ml`
+- `commented_above` in `tests/code_map/fixtures/defaults.ml`
+- `commented_same_line` in `tests/code_map/fixtures/defaults.ml`
+- `other_comment` in `tests/code_map/fixtures/defaults.ml`
+
+### Without a default arm (1)
+
+- `guarded` in `tests/code_map/fixtures/defaults.ml`

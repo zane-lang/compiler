@@ -52,6 +52,15 @@ code-map *ARGS:
 	dune build @check ./tools/code_map/code_map.exe
 	_build/default/tools/code_map/code_map.exe -o reports/code-map/index.html {{ARGS}}
 
+# The manifest of the matches over the compiler's tree types
+# (CONTRIBUTING.md, "List the constructors a match decides on"), read from the
+# same `.cmt` files as the code map.
+[group('build')]
+[doc('Rewrite docs/match-sites.md, the items that match on constructors of the tree types')]
+match-sites:
+	dune build @check ./tools/code_map/code_map.exe
+	_build/default/tools/code_map/code_map.exe --matches -o docs/match-sites.md lib bin
+
 # --- Grammar ----------------------------------------------------------------
 
 [group('grammar')]
@@ -210,6 +219,25 @@ check-file-sizes:
 [doc('No pass goes around Tst.Entries, Tst.Intrinsics or Tst.Traverse, or writes a record a view of Tst.Env hands out, outside the listed exceptions')]
 check-central-modules:
 	.github/scripts/central-modules
+
+# The back end's default arms are decided in the step after this one; until
+# then its directories are exempt from the comment rule.
+[group('check')]
+[doc('docs/match-sites.md matches the code, and every default arm over the tree types states why it is conservative')]
+[script]
+check-match-sites:
+	dune build @check ./tools/code_map/code_map.exe
+	written=$(mktemp)
+	trap 'rm -f "$written"' EXIT
+	status=0
+	_build/default/tools/code_map/code_map.exe --matches --check-defaults \
+		--exempt lib/cgt --exempt lib/codegen --exempt lib/optimize \
+		-o "$written" lib bin || status=1
+	if ! diff -u docs/match-sites.md "$written"; then
+		echo "docs/match-sites.md is out of date; run \`just match-sites\` and commit it" >&2
+		status=1
+	fi
+	exit $status
 
 [group('check')]
 [doc('Hand-written OCaml, C and Python nested at most five deep')]

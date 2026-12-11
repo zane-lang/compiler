@@ -141,9 +141,29 @@ and modref env prefix expr =
   match expr.mod_desc with
   | Tmod_structure structure -> Known (build env prefix structure)
   | Tmod_ident (path, _) -> Alias (env, path)
+  (* `module rec Expr : sig ... end = Expr` declares its types in the
+     signature; its body names the module itself, so only the signature
+     holds them. *)
+  | Tmod_constraint ({ mod_desc = Tmod_ident _; _ }, _, Tmodtype_explicit { mty_desc = Tmty_signature sg; _ }, _)
+    ->
+      Known (build_sig env prefix sg)
   | Tmod_constraint (inner, _, _, _) -> modref env prefix inner
   | Tmod_functor (_, body) -> modref env prefix body
   | _ -> Known (empty ())
+
+and build_sig env prefix (sg : signature) =
+  let m = empty () in
+  List.iter
+    (fun item ->
+      match item.sig_desc with
+      | Tsig_value vd -> declare env m m.values ~namespace:"v" ~kind:"value" ~prefix vd.val_id vd.val_loc
+      | Tsig_type (_, decls) ->
+          List.iter
+            (fun d -> declare env m m.types ~namespace:"t" ~kind:"type" ~prefix d.typ_id d.typ_loc)
+            decls
+      | _ -> ())
+    sg.sig_items;
+  m
 
 let new_env units unit =
   {
