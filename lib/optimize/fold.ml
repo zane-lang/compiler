@@ -422,7 +422,9 @@ let held_result (e : Expr.t) =
 
 let holds_any (e : Expr.t) =
   let found = ref false in
-  iter_stats [ Stat.Eval e ] ~expr:nothing ~stat:(function Stat.Hold _ -> found := true | _ -> ());
+  iter_stats [ Stat.Eval e ]
+    ~expr:(function { Expr.node = Expr.Held _; _ } -> found := true | _ -> ())
+    ~stat:(function Stat.Hold _ -> found := true | _ -> ());
   !found
 
 (* A value that owns a block, made again in place of [e]: held as [e] held
