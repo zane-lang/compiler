@@ -942,8 +942,9 @@ type Name_ref.t =
   signature's parameter, its position in the signature, the body's local,
   and whether it is the subject. A parameter that picks the instance has no
   row. A body's row and a call's argument at the same position belong
-  together (`Call.bind`), so an analysis's summary of a verb is keyed by
-  signature position, which a call reads without renumbering.
+  together: a row's `index` and a call pass's `Call.pass.index` count the
+  signature's parameters alike, so an analysis's summary of a verb is keyed
+  by signature position, which a call reads without renumbering.
 - Calling a lambda-variable is a separate `Call_value` node, since there is no
   declaration to name.
 - The SST kept `Call_form` because a method and a function resolve differently

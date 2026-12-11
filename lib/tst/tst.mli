@@ -27,7 +27,8 @@ module Decimal = Decimal
 
 (** The parts of each expression and statement of the tree, which the
     collecting analyses and lowering's searches walk it by; the four flow
-    analyses keep a walk of their own (the module's header lists them). *)
+    analyses run on the shared walk in [lib/tst/analyses/flow.ml] instead
+    (the module's header lists every walk). *)
 module Traverse = Traverse
 
 (** The bodies of the tree, each with its declaration, signature,

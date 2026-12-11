@@ -92,8 +92,8 @@ INTRINSIC_SPELLINGS = {
     ),
 }
 
-# File: reason. Step 11 (audit F06) replaces these walks with one shared walk
-# with per-analysis hooks, which removes every entry here.
+# File: reason. The flow analyses run on the one shared walk, which names
+# every constructor; every other analysis walks by Traverse.
 OWN_WALKS = {
     "lib/tst/analyses/flow.ml": "the shared walk of the flow analyses, which every flow analysis runs on",
 }
