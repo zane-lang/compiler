@@ -43,11 +43,14 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `semantics.ml` | The passes, run in order |
 
 `just check-central-modules` holds the claims of `model/entries.ml`,
-`model/intrinsics.ml` and `model/traverse.ml`: it fails when a pass binds a
-literal's payload outside `model/entries.ml`, when a checker module, pass,
-analysis or lowering module writes an intrinsic's spelling, or when an
-analysis names every expression constructor, except in the files
-`.github/scripts/central-modules` lists, each with its reason.
+`model/intrinsics.ml`, `model/traverse.ml` and `model/env.ml`: it fails when
+a pass binds a literal's payload outside `model/entries.ml`, when a checker
+module, pass, analysis or lowering module writes an intrinsic's spelling,
+when an analysis names every expression constructor, or when a module
+assigns a mutable field of a record that a view of `Env` hands out (a
+package, a type's or an alias's entry) outside the pass that fills it,
+except in the files `.github/scripts/central-modules` lists, each with its
+reason.
 
 Rules are cited against spec commit
 [`e0b4249`](https://github.com/zane-lang/spec/tree/e0b4249), the current

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the claims that three central modules of the checker make in their headers.
+"""Hold the claims that four central modules of the checker make in their headers.
 
 Each check reads the OCaml source as text, with comments removed, so it sees
 only what the code writes, not what it means. A text check is no proof: it
@@ -38,6 +38,14 @@ not stay listed.
    keeps a full walk of its own. A flow analysis supplies hooks to the shared
    walk (lib/tst/analyses/flow.ml), and a collecting analysis walks the tree
    by Traverse.parts: each names only the constructors it acts on.
+
+4. Tst.Env (lib/tst/model/env.ml). A pass reads the groups of the passes
+   before it through views that have no way to write (docs/design/semantics.md
+   §3), but a view hands out the records it holds: a package
+   (`decls`, `export_lines`), a type's entry (`definition`, `reference`) and
+   an alias's entry (`target`, `resolving`), whose fields are mutable. Outside
+   the files listed in VIEW_RECORD_WRITES, which are the passes that fill
+   those records, no file assigns one of these fields.
 """
 
 import os
@@ -97,6 +105,19 @@ INTRINSIC_SPELLINGS = {
 OWN_WALKS = {
     "lib/tst/analyses/flow.ml": "the shared walk of the flow analyses, which every flow analysis runs on",
 }
+
+# File: (matches, the pass that fills the record). The record types that the
+# views of Tst.Env hand out keep their mutable fields; only the pass that
+# fills each one assigns them.
+VIEW_RECORD_WRITES = {
+    "lib/tst/passes/collect.ml": (3, "passes 1 and 2 file each declaration under its package and note its export lines"),
+    "lib/tst/passes/type_decls.ml": (
+        8,
+        "pass 3 defines each type and resolves each alias; a later pass asking for an alias's target "
+        "finds it resolved, since pass 3 resolves every alias",
+    ),
+}
+VIEW_RECORD_WRITE = re.compile(r"\.(?:decls|export_lines|definition|reference|target|resolving)\s*<-")
 
 # The passes that hold the claim. In the checker and the analyses, a string
 # that is an intrinsic namespace's name counts too. The back end (lowering,
@@ -282,6 +303,14 @@ def main():
         {f: v for f, v in INTRINSIC_SPELLINGS.items() if f.startswith(("lib/cgt/", "lib/optimize/", "lib/codegen/"))},
     )
     failed |= own_walks()
+    failed |= counted(
+        "a record a view of Tst.Env hands out is written outside the pass that fills it; "
+        "the passes after it read the record only",
+        tracked("lib/*.ml", "bin/*.ml", "tools/*.ml"),
+        VIEW_RECORD_WRITE,
+        False,
+        VIEW_RECORD_WRITES,
+    )
     if failed:
         sys.exit(1)
     print("The central modules' claims hold.")
