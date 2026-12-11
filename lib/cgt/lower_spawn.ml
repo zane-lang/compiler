@@ -21,82 +21,53 @@ open Build
    verb and set of literals. A block argument cannot be spawned (concurrency.md
    §3.1), and an array literal's elements are values the spawn makes, so the
    array literal's parameter becomes a parameter the function takes, of the
-   array's type. So does each value interpolated into a string literal
-   (types.md §2.8), also one that is an element of an array literal of
-   literals: the function takes a string for the value, and the literal it
-   is given reads that parameter. *)
+   array's type. So does each leaf of any other literal it is given
+   (Capture.walk), such as a value interpolated into a string literal
+   (types.md §2.8) or a map literal's key or value (generics.md §8.7), also
+   in a literal that is an entry of an array or map literal: the function
+   takes the leaf's value, and the literal it is given reads that
+   parameter. *)
 let specialized st ctx span (v : verb) args =
-  let concept (p : T.Local.t) = match p.T.Local.ty with Tty.Concept c -> Some c | _ -> None in
   let pairs = List.map (fun ((p : T.Parameter.t), a) -> (p.T.Parameter.local, a)) (bound span v args) in
-  (* A literal given to the spawned call, rewritten to read parameters of
-     the function, which run where the call is spawned: each value
-     interpolated into a string literal (types.md §2.8), and each key and
-     value of a map literal (generics.md §8.7), also where the literal is an
-     element of an array literal of literals. [ty] is the concept type the
-     literal is given as. Returns the parameters, then the literal. *)
-  let rec lifted ty (lit : T.Expr.t) =
-    match lit.T.Expr.node with
-    | T.Expr.Text_lit pieces ->
-        let prim = Tst.Intrinsics.prim Tst.Intrinsic.String in
-        let piece = function
-          | T.Expr.Interpolation (v : T.Expr.t) ->
-              let l = { T.Local.id = -fresh st; name = interpolated_name; ty = prim; span = v.T.Expr.span } in
-              ( [ Either.Right (l, T.Arg.Value v) ],
-                T.Expr.Interpolation { v with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = prim } )
-          | f -> ([], f)
-        in
-        let held = List.map piece pieces in
-        (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
-    | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
-        let entry part e = param (Option.value ~default:Tty.Error (Tst.Entries.ty part ty)) e in
-        Option.value ~default:([], lit) (Tst.Entries.fold_map entry lit)
-    | _ -> ([], lit)
-  (* An entry of type [t] of a literal given to the spawned call: a
-     parameter of the function, run where the call is spawned, unless the
-     entry is a literal itself, which stays one. *)
-  and param t (e : T.Expr.t) =
-    match t with
-    | Tty.Concept _ -> lifted t (literal_of ctx e)
-    | _ ->
-        let l = { T.Local.id = -fresh st; name = entry_name; ty = t; span = e.T.Expr.span } in
-        ([ Either.Right (l, T.Arg.Value e) ], { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })
+  (* A leaf of a literal given to the spawned call (Capture.walk): a
+     parameter of the function, whose argument runs where the call is
+     spawned. A leaf held already is read from its slot there. *)
+  let param (leaf : Capture.leaf) =
+    let l = { T.Local.id = -fresh st; name = leaf.Capture.name; ty = leaf.Capture.ty; span = leaf.Capture.source.T.Expr.span } in
+    ([ Either.Right (l, T.Arg.Value leaf.Capture.source) ], l)
   in
-  let given (p : T.Local.t) (lit : T.Expr.t) =
-    let params, lit = lifted p.T.Local.ty lit in
-    Either.Left (p.T.Local.id, lit) :: params
+  (* The array literal's parameter becomes one of the array's type, which
+     the function takes, made from the argument where the call is spawned. *)
+  let made (p : T.Local.t) arg elem count =
+    let arr = array_type elem count in
+    let ctor =
+      Tst.Call.intrinsic_ref (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal) ~where:(fun s ->
+          Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret
+          && match Tst.Call.takes s with Some (Tty.Concept (Tty.Array_lit _)) -> true | _ -> false)
+    in
+    let a = match arg with T.Arg.Value a -> a | T.Arg.Block _ -> Diagnostic.bug ~span "lowering expected an array literal here" in
+    let built = { a with T.Expr.node = T.Expr.Construct { ctor; args = [ arg ]; handler = None }; ty = arr } in
+    [ Either.Right ({ p with T.Local.ty = arr }, T.Arg.Value built) ]
   in
   let literals, kept =
     List.partition_map Fun.id
     @@ List.concat_map
       (fun ((p : T.Local.t), arg) ->
-        match (concept p, arg) with
-        | Some Tty.Text_lit, T.Arg.Value a when interpolates (literal_of ctx a) -> (
-            let lit = literal_of ctx a in
-            match lit.T.Expr.node with
-            | T.Expr.Text_lit _ -> given p lit
-            | _ -> Diagnostic.bug ~span "lowering expected a string literal here")
-        | Some (Tty.Array_lit (t, _)), T.Arg.Value a when not (stored_elements t) ->
-            given p (literal_of ctx a)
-        | Some (Tty.Map_lit _), T.Arg.Value a -> (
-            let lit = literal_of ctx a in
-            match lit.T.Expr.node with
-            | T.Expr.Map_lit _ -> given p lit
-            | _ -> Diagnostic.bug ~span "lowering expected a map literal here")
-        | _ -> [ (match (concept p, arg) with
-        | Some (Tty.Array_lit (t, n)), T.Arg.Value a ->
-            let arr = array_type t n in
-            let ctor =
-              Tst.Call.intrinsic_ref (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal) ~where:(fun s ->
-                  Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret
-                  && match Tst.Call.takes s with Some (Tty.Concept (Tty.Array_lit _)) -> true | _ -> false)
-            in
-            let built = T.Expr.Construct { ctor; args = [ arg ]; handler = None } in
-            let built = { a with T.Expr.node = built; ty = arr } in
-            Right ({ p with T.Local.ty = arr }, T.Arg.Value built)
-        | Some (Tty.Integer_lit | Tty.Decimal_lit | Tty.Text_lit), T.Arg.Value a ->
-            Left (p.T.Local.id, literal_of ctx a)
-        | Some _, _ -> Diagnostic.bug ~span "lowering expected a literal here"
-        | None, _ -> Right (p, arg)) ])
+        match Capture.classify ctx span p arg with
+        | Capture.Value _ -> [ Either.Right (p, arg) ]
+        | Capture.Block -> refuse span "a call that takes a block cannot be spawned (concurrency.md §3.1)"
+        | Capture.Array { elem; count; _ } -> made p arg elem count
+        (* A parameter of stored elements takes the array, however the
+           argument holds it: written, or made into its array already. *)
+        | (Capture.Held _ | Capture.Written _) as c -> (
+            match (Capture.stored_array p.T.Local.ty, c) with
+            | Some (elem, count), _ -> made p arg elem count
+            (* Any other literal is bound where the function's body reads
+               it, with each of its leaves a parameter of the function. *)
+            | None, Capture.Written lit ->
+                let params, lit = Capture.walk ctx span ~store:param lit in
+                Either.Left (p.T.Local.id, lit) :: params
+            | None, _ -> refuse span "lowering cannot spawn this call: a literal it is given is held in storage"))
       pairs
   in
   let rec text (_, (e : T.Expr.t)) =
@@ -126,7 +97,7 @@ let specialized st ctx span (v : verb) args =
   in
   let key = Printf.sprintf "expanded %s(%s)" v.key (String.concat ", " (List.map text literals)) in
   (* A parameter the function still takes keeps its row, at its new
-     position and type; one lifted out of a literal is new. *)
+     position and type; one captured out of a literal (Capture.walk) is new. *)
   let params =
     List.mapi
       (fun index (l : T.Local.t) ->

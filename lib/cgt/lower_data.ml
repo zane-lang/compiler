@@ -63,7 +63,7 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
       in
       { Expr.node = Expr.Expand { label; body; result = Some result }; ty = lowered }
   (* A literal that an expanded verb or a spawned call made into its array
-     where it was written (Lower_calls.held_argument): each element is read
+     where it was written (Lower_calls.held_argument, Lower_spawn.specialized): each element is read
      out of that array in turn, as a local, and pushed. *)
   | T.Expr.Var (T.Name_ref.Local held) -> (
       match (Tst.Entries.ty T.Part.Elements lit.T.Expr.ty, Tst.Entries.count lit.T.Expr.ty) with
@@ -105,24 +105,19 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
    (generics.md §8.7): a new list, and one `push` per entry written, in
    written order, of the entry's key or value; then the list moves out into
    wherever the call's value goes. The literal's entries were held in slots
-   where it is written (Lower_calls.captured), so reading the keys and the
+   where it is written (Capture.walk), so reading the keys and the
    values of one literal evaluates no entry twice. A literal written
    straight into the call still runs the side it does not read: each entry's
    other half is evaluated in its place and held in a slot of this scope,
    which drops it. *)
 let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t =
   let lit = literal_of ctx v in
-  (* An entry held in a slot already has run; any other runs here. An
-     entry that is a literal itself is no storage: only what it holds runs,
-     an interpolated value or a stored element. *)
+  (* The leaves of an entry not read (Capture.walk), each held in a slot of
+     this scope, which drops it: a leaf held in a slot already has run, and
+     an entry that is a literal itself is no storage, so only what it holds
+     runs, an interpolated value or a stored element. *)
   let run part (e : T.Expr.t) =
-    match (Tst.Entries.ty part lit.T.Expr.ty, e.T.Expr.node) with
-    | _, T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> []
-    | Some (Tty.Concept _), _ -> fst (Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) (literal_of ctx e))
-    | Some t, _ ->
-        let id = fresh st in
-        [ bind st ctx.scope span t id (w.moved st ctx span t e) ]
-    | None, _ -> Diagnostic.bug ~span "lowering expected a map literal's type here"
+    fst (Capture.entry ctx span ~store:(Lower_calls.hold w st ctx span ~into:(Hashtbl.create 4)) lit.T.Expr.ty part e)
   in
   match lit.T.Expr.node with
   | T.Expr.Map_lit _ ->
@@ -378,14 +373,16 @@ let named_store st ctx v (p : T.Local.t) (e : T.Expr.t) id =
 (* One entry of a field constructor called out of slot order: the lets that
    store the entry's value as it runs, and the value passed in its slot. A
    literal for a constructor expanded where it is called (L11) is passed
-   unchanged, with the values interpolated into it captured in its turn. *)
+   unchanged, with its leaves captured in its turn (Capture.walk). *)
 let store_entry w st ctx span v ~out (slot, (e : T.Expr.t)) =
   let p = param_at span v slot in
-  match p.T.Local.ty with
-  | Tty.Concept _ when expands v ->
+  match Capture.classify ctx span p (T.Arg.Value e) with
+  (* An array literal of stored elements is captured as any other literal
+     is: the expansion makes its array from the slots (Lower_calls.bind_argument). *)
+  | Capture.Array _ | Capture.Held _ | Capture.Written _ | Capture.Block ->
       let lets, lit = Lower_calls.captured w st ctx span ~into:ctx.env (literal_of ctx e) in
       (slot, lets, `Arg (T.Arg.Value (if lets = [] then e else lit)))
-  | _ ->
+  | Capture.Value _ ->
       let value = Lower_calls.argument w st ctx span v p e in
       let id = fresh st in
       let named =

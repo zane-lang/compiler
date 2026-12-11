@@ -1,6 +1,6 @@
 ; Direct tests of the helpers the stages share: the traversals of the TST and
 ; the CGT (traversals.ml), the components of each type (type_children.ml), the members of each type, the walk over them and the one table the checker and lowering read (type_members.ml) and the predicates over a layout (layout_predicates.ml), types and their substitution, signatures and what
-; each parameter marks, the view of each call that the checker resolved (call_view.ml), the entries of a literal (Tst.Entries), overload
+; each parameter marks, the view of each call that the checker resolved (call_view.ml), the one capture plan of a literal given to a concept-typed parameter, through an ordinary call and a spawn (capture_plans.ml), the entries of a literal (Tst.Entries), overload
 ; ranking, lowering's type layouts, the runtime's ABI and what its structs
 ; measure (tests/runtime/abi), what stage 5's evaluator makes of the tree,
 ; what LLVM is told about each runtime function, each intrinsic's row and each

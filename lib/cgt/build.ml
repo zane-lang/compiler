@@ -95,12 +95,9 @@ let loaded_ref ~slot (read : Expr.t) =
 let stored_ref ~slot (value : Expr.t) =
   if slot then { Expr.node = Expr.Convert value; ty = Nodes.Ty.Ref } else value
 
-(* `@primitives$Array<T, n>`, and whether an expression is an array
-   literal. *)
+(* `@primitives$Array<T, n>`. *)
 let array_type t n =
   Tty.prim_ty Tst.Intrinsic.Array ~args:[ Tty.Type t; Tty.Number n ]
-
-let is_array_lit (e : T.Expr.t) = match e.T.Expr.node with T.Expr.Array_lit _ -> true | _ -> false
 
 (* Whether an array literal's elements have storage. Elements that are
    themselves literals, as in a `@concepts$Array<@concepts$Int, n>`

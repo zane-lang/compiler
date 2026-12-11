@@ -50,8 +50,9 @@ let escape_pieces pieces =
    way. *)
 let interpolated_name = "\\%"
 
-(* The name of a slot that holds a map literal's key or value, run where
-   the literal is written (Lower_calls.captured). *)
+(* The name of a slot that holds an array literal's element or a map
+   literal's key or value, run where the literal is written
+   (Capture.walk). *)
 let entry_name = "{}"
 
 let interpolates (e : T.Expr.t) =
@@ -105,8 +106,9 @@ let rec literal_of ctx (e : T.Expr.t) =
    conversion reads the slot and no element runs twice. Any other literal
    is itself. *)
 and element_reads ctx (lit : T.Expr.t) =
-  match (lit.T.Expr.node, lit.T.Expr.ty) with
-  | T.Expr.Var (T.Name_ref.Local l), Tst.Ty.Concept (Tst.Ty.Array_lit (t, Tst.Ty.Known n)) -> (
+  let ty = lit.T.Expr.ty in
+  match (lit.T.Expr.node, ty, Tst.Entries.ty T.Part.Elements ty, Tst.Entries.count ty) with
+  | T.Expr.Var (T.Name_ref.Local l), Tst.Ty.Concept (Tst.Ty.Array_lit _), Some t, Some (Tst.Ty.Known n) -> (
       match lookup ctx lit.T.Expr.span l with
       | Slot _ | Pointer _ ->
           let at node ty = { lit with T.Expr.node; ty } in
@@ -122,7 +124,7 @@ and element_reads ctx (lit : T.Expr.t) =
             Tst.Call.intrinsic_ref Tst.Intrinsic.Subscript ~name:"[]" ~where:(fun s ->
                 match Tst.Call.takes s with Some t -> Tst.Ty.is_prim Tst.Intrinsic.Array t | None -> false)
           in
-          at (T.Expr.Array_lit (List.init n (fun i -> at (T.Expr.Subscript { target = array; impl; args = [ index i ] }) t))) lit.T.Expr.ty
+          Tst.Entries.array lit (List.init n (fun i -> at (T.Expr.Subscript { target = array; impl; args = [ index i ] }) t))
       | _ -> lit)
   | _ -> lit
 
