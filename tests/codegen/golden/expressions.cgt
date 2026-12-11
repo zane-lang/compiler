@@ -198,26 +198,14 @@
     │       │   │   │       └── layout: expressions$Row
     │       │   │   └── body[1]: leave @37
     │       │   └── layout: expressions$Row
-    │       ├── body[6] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @42
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #40
-    │       │   │   └── value: 7 : i64
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #41
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0] > offset:
-    │       │   │       │   ├── within: {handle16}
-    │       │   │       │   ├── path: 0
-    │       │   │       │   └── base: address of #39 : ptr
-    │       │   │       └── args[1]: 8 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #41 : ptr
-    │       │       ├── value: local #40 : i64
-    │       │       └── layout: %primitives$I64
+    │       ├── body[6] > eval > push:
+    │       │   ├── list > offset:
+    │       │   │   ├── within: {handle16}
+    │       │   │   ├── path: 0
+    │       │   │   └── base: address of #39 : ptr
+    │       │   ├── value: 7 : i64
+    │       │   ├── stride: 8
+    │       │   └── layout: %primitives$I64
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: expressions$check(%primitives$Bool)
@@ -230,13 +218,13 @@
     │       │       │   └── args[0]: address of #39 : ptr
     │       │       └── right: 7 : i64
     │       ├── body[8] > spawn:
-    │       │   ├── task: #44
+    │       │   ├── task: #41
     │       │   ├── scope: %15
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64, i64, i64}
     │       │   ├── args[0]: 4 : i64
     │       │   ├── args[1]: 5 : i64
-    │       │   ├── dest: #45
+    │       │   ├── dest: #42
     │       │   └── layout: %primitives$I64
     │       ├── body[9] > eval > call:
     │       │   ├── type: void
@@ -246,14 +234,14 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @46
-    │       │       │   ├── result: #47
-    │       │       │   ├── body[0]: join #44
+    │       │       │   ├── label: @43
+    │       │       │   ├── result: #44
+    │       │       │   ├── body[0]: join #41
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #47
+    │       │       │       ├── place: #44
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #45 : ptr
+    │       │       │           └── ptr: address of #42 : ptr
     │       │       └── right: 9 : i64
     │       └── body[10] > return: unit : void
     ├── funcs[2] > func:
@@ -522,13 +510,13 @@
     │       └── right: local #2 : i64
     ├── funcs[8] > func:
     │   ├── symbol: zane.spawn.1
-    │   ├── params[0]: local #43 : ptr
+    │   ├── params[0]: local #40 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {i64, i64, i64}
     │       │   ├── path: 0
-    │       │   └── base: local #43 : ptr
+    │       │   └── base: local #40 : ptr
     │       └── value > call:
     │           ├── type: i64
     │           ├── fn: expressions$plus(%primitives$I64, %primitives$I64)
@@ -537,13 +525,13 @@
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, i64, i64}
     │           │       ├── path: 1
-    │           │       └── base: local #43 : ptr
+    │           │       └── base: local #40 : ptr
     │           └── args[1] > deref:
     │               ├── type: i64
     │               └── ptr > offset:
     │                   ├── within: {i64, i64, i64}
     │                   ├── path: 2
-    │                   └── base: local #43 : ptr
+    │                   └── base: local #40 : ptr
     └── funcs[9] > func:
         ├── symbol: zane.spawn.2
         ├── params[0]: local #6 : ptr

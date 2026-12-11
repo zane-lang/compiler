@@ -2195,49 +2195,37 @@
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
     │       │   │   │       ├── id: %12
-    │       │   │   │       └── body[0] > eval > expand:
-    │       │   │   │           ├── type: void
-    │       │   │   │           ├── label: @18
-    │       │   │   │           ├── body[0] > let:
-    │       │   │   │           │   ├── local: #16
-    │       │   │   │           │   └── value > runtime:
+    │       │   │   │       └── body[0] > eval > push:
+    │       │   │   │           ├── list: address of #2 : ptr
+    │       │   │   │           ├── value > runtime:
+    │       │   │   │           │   ├── type: handle
+    │       │   │   │           │   ├── fn: zane_text_join
+    │       │   │   │           │   ├── args[0] > expand:
+    │       │   │   │           │   │   ├── type: handle
+    │       │   │   │           │   │   ├── label: @10
+    │       │   │   │           │   │   ├── result: #11
+    │       │   │   │           │   │   ├── body[0] > hold:
+    │       │   │   │           │   │   │   ├── local: #9
+    │       │   │   │           │   │   │   ├── scope: %12
+    │       │   │   │           │   │   │   ├── value: "w" : handle
+    │       │   │   │           │   │   │   └── layout: %primitives$String
+    │       │   │   │           │   │   └── body[1] > assign:
+    │       │   │   │           │   │       ├── place: #11
+    │       │   │   │           │   │       └── value: local #9 : handle
+    │       │   │   │           │   └── args[1] > expand:
     │       │   │   │           │       ├── type: handle
-    │       │   │   │           │       ├── fn: zane_text_join
-    │       │   │   │           │       ├── args[0] > expand:
-    │       │   │   │           │       │   ├── type: handle
-    │       │   │   │           │       │   ├── label: @10
-    │       │   │   │           │       │   ├── result: #11
-    │       │   │   │           │       │   ├── body[0] > hold:
-    │       │   │   │           │       │   │   ├── local: #9
-    │       │   │   │           │       │   │   ├── scope: %12
-    │       │   │   │           │       │   │   ├── value: "w" : handle
-    │       │   │   │           │       │   │   └── layout: %primitives$String
-    │       │   │   │           │       │   └── body[1] > assign:
-    │       │   │   │           │       │       ├── place: #11
-    │       │   │   │           │       │       └── value: local #9 : handle
-    │       │   │   │           │       └── args[1] > expand:
-    │       │   │   │           │           ├── type: handle
-    │       │   │   │           │           ├── label: @14
-    │       │   │   │           │           ├── result: #15
-    │       │   │   │           │           ├── body[0] > hold:
-    │       │   │   │           │           │   ├── local: #13
-    │       │   │   │           │           │   ├── scope: %12
-    │       │   │   │           │           │   ├── value: "!" : handle
-    │       │   │   │           │           │   └── layout: %primitives$String
-    │       │   │   │           │           └── body[1] > assign:
-    │       │   │   │           │               ├── place: #15
-    │       │   │   │           │               └── value: local #13 : handle
-    │       │   │   │           ├── body[1] > let:
-    │       │   │   │           │   ├── local: #17
-    │       │   │   │           │   └── value > runtime:
-    │       │   │   │           │       ├── type: ptr
-    │       │   │   │           │       ├── fn: zane_list_push
-    │       │   │   │           │       ├── args[0]: address of #2 : ptr
-    │       │   │   │           │       └── args[1]: 24 : i64
-    │       │   │   │           └── body[2] > place:
-    │       │   │   │               ├── address: local #17 : ptr
-    │       │   │   │               ├── value: local #16 : handle
-    │       │   │   │               └── layout: %primitives$String
+    │       │   │   │           │       ├── label: @14
+    │       │   │   │           │       ├── result: #15
+    │       │   │   │           │       ├── body[0] > hold:
+    │       │   │   │           │       │   ├── local: #13
+    │       │   │   │           │       │   ├── scope: %12
+    │       │   │   │           │       │   ├── value: "!" : handle
+    │       │   │   │           │       │   └── layout: %primitives$String
+    │       │   │   │           │       └── body[1] > assign:
+    │       │   │   │           │           ├── place: #15
+    │       │   │   │           │           └── value: local #13 : handle
+    │       │   │   │           ├── stride: 24
+    │       │   │   │           └── layout: %primitives$String
     │       │   │   └── body[1] > assign:
     │       │   │       ├── place: #4
     │       │   │       └── value > binary:

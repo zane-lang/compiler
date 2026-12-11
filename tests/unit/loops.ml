@@ -26,6 +26,34 @@ let looped_pushes () =
   check "not when the loop may return"
     (looped [ push (e (C.Expr.Int 3L) C.Ty.I64); C.Stat.Return (e C.Expr.Unit C.Ty.Void) ] = [])
 
+(* A new list's statement followed by pushes onto it is a run whose room
+   is made at its first push (Loop_shapes.runs): a new list with no pushes
+   of its own (Expr.Make_list) or the runtime's empty list, then pushes
+   (Expr.Push). A pass counter, written out (Stat.explicit), is the loop's
+   counter, stepping by one. *)
+let push_runs () =
+  let module C = Cgt.Nodes in
+  let e node ty = { C.Expr.node; ty } in
+  let push value =
+    C.Stat.Eval (e (C.Expr.Push { list = e (C.Expr.Address 1) C.Ty.Ptr; value; stride = 8; layout = None }) C.Ty.Void)
+  in
+  let three = e (C.Expr.Int 3L) C.Ty.I64 in
+  let made body = C.Stat.Let { id = 1; value = e (C.Expr.Make_list { list = 9; body }) C.Ty.Handle16 } in
+  let runs = Codegen__Loop_shapes.runs in
+  check "a new list's two pushes are a run" (runs [ made []; push three; push three ] = [ (1, 2) ]);
+  check "and the runtime's empty list's"
+    (runs
+       [ C.Stat.Let { id = 1; value = e (C.Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }) C.Ty.Handle16 }; push three; push three ]
+    = [ (1, 2) ]);
+  check "not a list made with pushes of its own" (runs [ made [ push three ]; push three; push three ] = []);
+  check "not one push" (runs [ made []; push three ] = []);
+  let loop = C.Stat.Repeat { count = three; pass = Some 5; body = [ C.Stat.Eval three ] } in
+  match C.Stat.explicit loop with
+  | [ C.Stat.Let { id = 5; _ }; C.Stat.Repeat { pass = None; body; _ } ] ->
+      let f = Codegen__Loop_shapes.facts body in
+      check "a pass counter written out is the loop's counter, stepping by one" (Codegen__Loop_shapes.counter f body = Some (5, 1))
+  | _ -> check "a pass counter is written out as a let and a step" false
+
 (* A function cannot change a list's count when nothing it runs can
    (Loop_pushes.pure). An imported function's body is another object's, so
    its empty body proves nothing, and it is never taken to be one; nor is a

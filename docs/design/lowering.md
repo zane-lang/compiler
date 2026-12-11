@@ -55,6 +55,23 @@ is where rewrites such as inlining and constant folding are easiest to state.
 SSA form is LLVM's job: every CGT local is a stack slot, and `mem2reg` promotes
 the slots that can live in registers.
 
+A construct that a back-end pass looks for is a node of its own, so a pass
+matches the node rather than the statements lowering happens to write for
+it, and a change to those statements cannot silently turn an optimization
+off. A push onto a list is `Expr.Push`, a new list with the pushes that
+fill it is `Expr.Make_list`, and a counted loop's pass number is the `pass`
+of `Stat.Repeat`. Each stands for statements written out in
+`Cgt.Nodes.Stat` (`push_expansion`, `list_expansion`, `explicit`), and
+codegen and the evaluator run a node as those statements, so each node
+computes what its statements compute. A pass that copies a loop's body or
+splits its passes between two loops (`Strip`, `Interleave`, `Memo`)
+writes the pass counter out first; a size or cost counts each node as its
+statements (`Cgt.Traverse.size`), so each pass with a budget accepts the
+code it accepted before the node existed. Every pass that copies code with fresh ids
+renames them through `Cgt.Traverse` (`expr_ids`, `stat_ids`, `rename`),
+which match every constructor, and `tests/unit/traversals.ml` checks the
+ids of each.
+
 ---
 
 ## 2. What the CGT holds
@@ -266,10 +283,10 @@ A block's binder `(name);` is bound where the block is spliced in, before the
 block's first statement, to the value the intrinsic passes
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/control-flow.md) §2.5, §4.1). `@controlflow$branch` passes `@primitives$Unit`,
 so its binder holds a Unit value that costs nothing. `@controlflow$repeat`
-passes the pass number: when the block has a binder, `Lower.repeat` declares
-a counter that starts at 1, binds the binder to it at the top of each pass,
-and adds 1 at the bottom; a block without a binder gets no counter, and its
-loop is a plain `Repeat`. `@controlflow$run` runs its block once, binding the
+passes the pass number: when the block has a binder, the loop's `pass` is a
+local of its own that holds 1 on the first pass and one more on each later
+one, and the binder reads it in place; a block without a binder gives the
+loop no `pass`. `@controlflow$run` runs its block once, binding the
 binder to the value as a value argument binds a parameter of the block's
 type (`Lower_calls.bind_value`): an owner is borrowed in place and an `&`
 value is held as itself. A block without a binder still evaluates the value
@@ -1227,7 +1244,8 @@ test passing.
   as much as C's `realloc` does within a few percent. A new list followed
   by a run of pushes, with nothing else naming it or able to leave until
   the last, has room
-  for the whole run made at its first push (`Loop_shapes.runs`), in that first
+  for the whole run made at its first push (`Loop_shapes.runs`, over a
+`Make_list` with no pushes or a `List_new`, then `Push` statements), in that first
   block when the run fits in it and by `zane_list_reserve` otherwise, and
   the run's other pushes are stores with no check of the room. A list never
   shrinks: a removal moves the element out of its place and closes the list over it,

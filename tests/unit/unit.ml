@@ -1575,6 +1575,7 @@ let () =
   disposed_modules ();
   repeated_builds ();
   Loops.looped_pushes ();
+  Loops.push_runs ();
   Loops.list_pure ();
   Loops.invariant_lists ();
   Loops.searches ();

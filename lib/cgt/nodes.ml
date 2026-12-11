@@ -691,8 +691,8 @@ module Expr = struct
 
   (* The runtime function a node calls itself, its parts aside: a call into
      the runtime, a push, which makes room by [List_push], and a new list,
-     which [List_new] makes. A pass that asks what a node may do through
-     the runtime ([Runtime.facts]) asks it of this function. *)
+     which [List_new] makes. A pass that reads a node's runtime facts
+     ([Runtime.facts]) reads them for this function. *)
   let runtime_call (e : t) =
     match e.node with
     | Runtime { fn; _ } -> Some fn
@@ -788,8 +788,8 @@ module Stat = struct
         [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; body = body @ [ assign id next ] } ]
     | s -> [ s ]
 
-  (* What a push and a new list do, as the statements and expansion lowering
-     wrote before they were nodes of their own: [fresh] gives ids nothing
+  (* The expansion a push and a new list stand for: the statements lowering
+     wrote before each was a node of its own. [fresh] gives ids nothing
      else in the function uses. Codegen emits each node as its expansion. *)
   let push_expansion ~fresh ~list ~(value : Expr.t) ~stride ~layout : Expr.t =
     let v = fresh () and at = fresh () and label = fresh () in

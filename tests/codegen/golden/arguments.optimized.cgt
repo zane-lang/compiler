@@ -1170,23 +1170,11 @@
     │       │   │   └── value: 20 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count: 20 : i64
-    │       │   │   ├── body[0] > eval > expand:
-    │       │   │   │   ├── type: void
-    │       │   │   │   ├── label: @182
-    │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #180
-    │       │   │   │   │   └── value: "more" : handle
-    │       │   │   │   ├── body[1] > let:
-    │       │   │   │   │   ├── local: #181
-    │       │   │   │   │   └── value > runtime:
-    │       │   │   │   │       ├── type: ptr
-    │       │   │   │   │       ├── fn: zane_list_push
-    │       │   │   │   │       ├── args[0]: address of #16 : ptr
-    │       │   │   │   │       └── args[1]: 24 : i64
-    │       │   │   │   └── body[2] > place:
-    │       │   │   │       ├── address: local #181 : ptr
-    │       │   │   │       ├── value: "more" : handle
-    │       │   │   │       └── layout: %primitives$String
+    │       │   │   ├── body[0] > eval > push:
+    │       │   │   │   ├── list: address of #16 : ptr
+    │       │   │   │   ├── value: "more" : handle
+    │       │   │   │   ├── stride: 24
+    │       │   │   │   └── layout: %primitives$String
     │       │   │   └── body[1] > assign:
     │       │   │       ├── place: #175
     │       │   │       └── value > binary:

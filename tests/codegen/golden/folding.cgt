@@ -706,37 +706,25 @@
     │       │       │   ├── fn: folding$sum(&%primitives$ListRef<%primitives$I64>)
     │       │       │   └── args[0]: address of #62 : ptr
     │       │       └── right: 10 : i64
-    │       ├── body[32] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @65
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #63
-    │       │   │   └── value: 10 : i64
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #64
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #62 : ptr
-    │       │   │       └── args[1]: 8 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #64 : ptr
-    │       │       ├── value: local #63 : i64
-    │       │       └── layout: %primitives$I64
+    │       ├── body[32] > eval > push:
+    │       │   ├── list: address of #62 : ptr
+    │       │   ├── value: 10 : i64
+    │       │   ├── stride: 8
+    │       │   └── layout: %primitives$I64
     │       ├── body[33] > let:
-    │       │   ├── local: #66
+    │       │   ├── local: #63
     │       │   └── value: 1 : i64
     │       ├── body[34] > let:
-    │       │   ├── local: #67
+    │       │   ├── local: #64
     │       │   └── value: 7 : i64
     │       ├── body[35] > store:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
     │       │   │   ├── args[0]: address of #62 : ptr
-    │       │   │   ├── args[1]: local #66 : i64
+    │       │   │   ├── args[1]: local #63 : i64
     │       │   │   └── args[2]: 8 : i64
-    │       │   └── value: local #67 : i64
+    │       │   └── value: local #64 : i64
     │       ├── body[36] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: folding$check(%primitives$Bool)
@@ -749,7 +737,7 @@
     │       │       │   └── args[0]: address of #62 : ptr
     │       │       └── right: 26 : i64
     │       ├── body[37] > hold:
-    │       │   ├── local: #68
+    │       │   ├── local: #65
     │       │   ├── scope: %12
     │       │   ├── value > call:
     │       │   │   ├── type: handle16
@@ -767,10 +755,10 @@
     │       │       │   ├── fn: zane_text_equal
     │       │       │   ├── args[0] > expand:
     │       │       │   │   ├── type: handle
-    │       │       │   │   ├── label: @70
-    │       │       │   │   ├── result: #71
+    │       │       │   │   ├── label: @67
+    │       │       │   │   ├── result: #68
     │       │       │   │   ├── body[0] > hold:
-    │       │       │   │   │   ├── local: #69
+    │       │       │   │   │   ├── local: #66
     │       │       │   │   │   ├── scope: %12
     │       │       │   │   │   ├── value > runtime:
     │       │       │   │   │   │   ├── type: handle
@@ -780,7 +768,7 @@
     │       │       │   │   │   │   │   └── ptr > runtime:
     │       │       │   │   │   │   │       ├── type: ptr
     │       │       │   │   │   │   │       ├── fn: zane_list_at
-    │       │       │   │   │   │   │       ├── args[0]: address of #68 : ptr
+    │       │       │   │   │   │   │       ├── args[0]: address of #65 : ptr
     │       │       │   │   │   │   │       ├── args[1]: 1 : i64
     │       │       │   │   │   │   │       └── args[2]: 24 : i64
     │       │       │   │   │   │   └── args[1] > deref:
@@ -788,43 +776,31 @@
     │       │       │   │   │   │       └── ptr > runtime:
     │       │       │   │   │   │           ├── type: ptr
     │       │       │   │   │   │           ├── fn: zane_list_at
-    │       │       │   │   │   │           ├── args[0]: address of #68 : ptr
+    │       │       │   │   │   │           ├── args[0]: address of #65 : ptr
     │       │       │   │   │   │           ├── args[1]: 2 : i64
     │       │       │   │   │   │           └── args[2]: 24 : i64
     │       │       │   │   │   └── layout: %primitives$String
     │       │       │   │   └── body[1] > assign:
-    │       │       │   │       ├── place: #71
-    │       │       │   │       └── value: local #69 : handle
+    │       │       │   │       ├── place: #68
+    │       │       │   │       └── value: local #66 : handle
     │       │       │   └── args[1] > expand:
     │       │       │       ├── type: handle
-    │       │       │       ├── label: @73
-    │       │       │       ├── result: #74
+    │       │       │       ├── label: @70
+    │       │       │       ├── result: #71
     │       │       │       ├── body[0] > hold:
-    │       │       │       │   ├── local: #72
+    │       │       │       │   ├── local: #69
     │       │       │       │   ├── scope: %12
     │       │       │       │   ├── value: "folded" : handle
     │       │       │       │   └── layout: %primitives$String
     │       │       │       └── body[1] > assign:
-    │       │       │           ├── place: #74
-    │       │       │           └── value: local #72 : handle
+    │       │       │           ├── place: #71
+    │       │       │           └── value: local #69 : handle
     │       │       └── right: 1 : i64
-    │       ├── body[39] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @77
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #75
-    │       │   │   └── value: "!" : handle
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #76
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #68 : ptr
-    │       │   │       └── args[1]: 24 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #76 : ptr
-    │       │       ├── value: local #75 : handle
-    │       │       └── layout: %primitives$String
+    │       ├── body[39] > eval > push:
+    │       │   ├── list: address of #65 : ptr
+    │       │   ├── value: "!" : handle
+    │       │   ├── stride: 24
+    │       │   └── layout: %primitives$String
     │       ├── body[40] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: folding$check(%primitives$Bool)
@@ -836,10 +812,10 @@
     │       │       │   └── value > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #68 : handle16
+    │       │       │       └── value: local #65 : handle16
     │       │       └── right: 3 : i64
     │       ├── body[41] > hold:
-    │       │   ├── local: #78
+    │       │   ├── local: #72
     │       │   ├── scope: %12
     │       │   ├── value > call:
     │       │   │   ├── type: <void | box32>
@@ -854,27 +830,27 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @81
-    │       │       │   ├── result: #82
+    │       │       │   ├── label: @75
+    │       │       │   ├── result: #76
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #83
-    │       │       │   │   └── value: address of #78 : ptr
+    │       │       │   │   ├── local: #77
+    │       │       │   │   └── value: address of #72 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: <void | box32>
-    │       │       │       │   └── ptr: local #83 : ptr
+    │       │       │       │   └── ptr: local #77 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #84
+    │       │       │       │   ├── local: #78
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: <void | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #83 : ptr
+    │       │       │       │       └── base: local #77 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #82
+    │       │       │       │   ├── place: #76
     │       │       │       │   └── value: 0 : i64
-    │       │       │       ├── cases[0] > case 0[2]: leave @81
+    │       │       │       ├── cases[0] > case 0[2]: leave @75
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #85
+    │       │       │       │   ├── local: #79
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -882,9 +858,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: <void | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #83 : ptr
+    │       │       │       │               └── base: local #77 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #82
+    │       │       │       │   ├── place: #76
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -894,11 +870,11 @@
     │       │       │       │           ├── fn: folding$depth(folding$Countdown)
     │       │       │       │           └── args[0] > deref:
     │       │       │       │               ├── type: <void | box32>
-    │       │       │       │               └── ptr: local #85 : ptr
-    │       │       │       └── cases[1] > case 1[2]: leave @81
+    │       │       │       │               └── ptr: local #79 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @75
     │       │       └── right: 3 : i64
     │       ├── body[43] > overwrite:
-    │       │   ├── address: address of #78 : ptr
+    │       │   ├── address: address of #72 : ptr
     │       │   ├── value > case:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── index: 1
@@ -907,7 +883,7 @@
     │       │   │       └── value > box:
     │       │   │           ├── value > copy:
     │       │   │           │   ├── type: <void | box32>
-    │       │   │           │   ├── value: local #78 : <void | box32>
+    │       │   │           │   ├── value: local #72 : <void | box32>
     │       │   │           │   └── layout: folding$Countdown
     │       │   │           └── layout: folding$Countdown
     │       │   └── layout: folding$Countdown
@@ -919,27 +895,27 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @88
-    │       │       │   ├── result: #89
+    │       │       │   ├── label: @82
+    │       │       │   ├── result: #83
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #90
-    │       │       │   │   └── value: address of #78 : ptr
+    │       │       │   │   ├── local: #84
+    │       │       │   │   └── value: address of #72 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: <void | box32>
-    │       │       │       │   └── ptr: local #90 : ptr
+    │       │       │       │   └── ptr: local #84 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #91
+    │       │       │       │   ├── local: #85
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: <void | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #90 : ptr
+    │       │       │       │       └── base: local #84 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #89
+    │       │       │       │   ├── place: #83
     │       │       │       │   └── value: 0 : i64
-    │       │       │       ├── cases[0] > case 0[2]: leave @88
+    │       │       │       ├── cases[0] > case 0[2]: leave @82
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #92
+    │       │       │       │   ├── local: #86
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -947,9 +923,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: <void | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #90 : ptr
+    │       │       │       │               └── base: local #84 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #89
+    │       │       │       │   ├── place: #83
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -959,8 +935,8 @@
     │       │       │       │           ├── fn: folding$depth(folding$Countdown)
     │       │       │       │           └── args[0] > deref:
     │       │       │       │               ├── type: <void | box32>
-    │       │       │       │               └── ptr: local #92 : ptr
-    │       │       │       └── cases[1] > case 1[2]: leave @88
+    │       │       │       │               └── ptr: local #86 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @82
     │       │       └── right: 4 : i64
     │       ├── body[45] > eval > call:
     │       │   ├── type: void
@@ -970,24 +946,24 @@
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @95
-    │       │       │   ├── result: #96
+    │       │       │   ├── label: @89
+    │       │       │   ├── result: #90
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #93
+    │       │       │   │   ├── local: #87
     │       │       │   │   └── value: function folding$main()$lambda1
     │       │       │   ├── body[1] > let:
-    │       │       │   │   ├── local: #94
+    │       │       │   │   ├── local: #88
     │       │       │   │   └── value: 2 : i64
     │       │       │   ├── body[2] > assign:
-    │       │       │   │   ├── place: #96
+    │       │       │   │   ├── place: #90
     │       │       │   │   └── value > call value:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: local #93 : ptr
+    │       │       │   │       ├── fn: local #87 : ptr
     │       │       │   │       └── args[0] > call value:
     │       │       │   │           ├── type: i64
-    │       │       │   │           ├── fn: local #93 : ptr
-    │       │       │   │           └── args[0]: local #94 : i64
-    │       │       │   └── body[3]: leave @95
+    │       │       │   │           ├── fn: local #87 : ptr
+    │       │       │   │           └── args[0]: local #88 : i64
+    │       │       │   └── body[3]: leave @89
     │       │       └── right: 18 : i64
     │       ├── body[46] > eval > call:
     │       │   ├── type: void
@@ -1301,27 +1277,15 @@
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
-    │       │   │   │   └── body[0] > eval > expand:
-    │       │   │   │       ├── type: void
-    │       │   │   │       ├── label: @11
-    │       │   │   │       ├── body[0] > let:
-    │       │   │   │       │   ├── local: #9
-    │       │   │   │       │   └── value > binary:
-    │       │   │   │       │       ├── type: i64
-    │       │   │   │       │       ├── op: *
-    │       │   │   │       │       ├── left: local #4 : i64
-    │       │   │   │       │       └── right: local #4 : i64
-    │       │   │   │       ├── body[1] > let:
-    │       │   │   │       │   ├── local: #10
-    │       │   │   │       │   └── value > runtime:
-    │       │   │   │       │       ├── type: ptr
-    │       │   │   │       │       ├── fn: zane_list_push
-    │       │   │   │       │       ├── args[0]: address of #2 : ptr
-    │       │   │   │       │       └── args[1]: 8 : i64
-    │       │   │   │       └── body[2] > place:
-    │       │   │   │           ├── address: local #10 : ptr
-    │       │   │   │           ├── value: local #9 : i64
-    │       │   │   │           └── layout: %primitives$I64
+    │       │   │   │   └── body[0] > eval > push:
+    │       │   │   │       ├── list: address of #2 : ptr
+    │       │   │   │       ├── value > binary:
+    │       │   │   │       │   ├── type: i64
+    │       │   │   │       │   ├── op: *
+    │       │   │   │       │   ├── left: local #4 : i64
+    │       │   │   │       │   └── right: local #4 : i64
+    │       │   │   │       ├── stride: 8
+    │       │   │   │       └── layout: %primitives$I64
     │       │   │   └── body[1] > assign:
     │       │   │       ├── place: #4
     │       │   │       └── value > binary:
@@ -1332,16 +1296,16 @@
     │       │   ├── body[2] > eval: unit : void
     │       │   └── body[3]: leave @6
     │       ├── body[3] > let:
-    │       │   ├── local: #12
+    │       │   ├── local: #9
     │       │   └── value: 0 : i64
     │       ├── body[4] > let:
-    │       │   ├── local: #13
+    │       │   ├── local: #10
     │       │   └── value: 1 : i64
     │       ├── body[5] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @15
+    │       │   ├── label: @12
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #14
+    │       │   │   ├── local: #11
     │       │   │   └── value > convert:
     │       │   │       ├── type: i64
     │       │   │       └── value > member:
@@ -1355,37 +1319,37 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #14 : i64
+    │       │   │   │   │   ├── left: local #11 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #13 : i64
+    │       │   │   │   │       └── value: local #10 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > assign:
-    │       │   │   │       ├── place: #12
+    │       │   │   │       ├── place: #9
     │       │   │   │       └── value > binary:
     │       │   │   │           ├── type: i64
     │       │   │   │           ├── op: +
-    │       │   │   │           ├── left: local #12 : i64
+    │       │   │   │           ├── left: local #9 : i64
     │       │   │   │           └── right > deref:
     │       │   │   │               ├── type: i64
     │       │   │   │               └── ptr > runtime:
     │       │   │   │                   ├── type: ptr
     │       │   │   │                   ├── fn: zane_list_at
     │       │   │   │                   ├── args[0]: address of #2 : ptr
-    │       │   │   │                   ├── args[1]: local #13 : i64
+    │       │   │   │                   ├── args[1]: local #10 : i64
     │       │   │   │                   └── args[2]: 8 : i64
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #13
+    │       │   │       ├── place: #10
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #13 : i64
+    │       │   │           ├── left: local #10 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @15
-    │       └── body[6] > return: local #12 : i64
+    │       │   └── body[3]: leave @12
+    │       └── body[6] > return: local #9 : i64
     ├── funcs[11] > func:
     │   ├── symbol: folding$boxed(%primitives$I64)
     │   ├── params[0]: local #1 : i64
@@ -1523,23 +1487,11 @@
     │   │   │   │   └── right: 1 : i64
     │   │   │   ├── body[0] > if:
     │   │   │   │   ├── cond: true : i1
-    │   │   │   │   └── body[0] > eval > expand:
-    │   │   │   │       ├── type: void
-    │   │   │   │       ├── label: @11
-    │   │   │   │       ├── body[0] > let:
-    │   │   │   │       │   ├── local: #9
-    │   │   │   │       │   └── value: local #4 : i64
-    │   │   │   │       ├── body[1] > let:
-    │   │   │   │       │   ├── local: #10
-    │   │   │   │       │   └── value > runtime:
-    │   │   │   │       │       ├── type: ptr
-    │   │   │   │       │       ├── fn: zane_list_push
-    │   │   │   │       │       ├── args[0]: address of #2 : ptr
-    │   │   │   │       │       └── args[1]: 8 : i64
-    │   │   │   │       └── body[2] > place:
-    │   │   │   │           ├── address: local #10 : ptr
-    │   │   │   │           ├── value: local #9 : i64
-    │   │   │   │           └── layout: %primitives$I64
+    │   │   │   │   └── body[0] > eval > push:
+    │   │   │   │       ├── list: address of #2 : ptr
+    │   │   │   │       ├── value: local #4 : i64
+    │   │   │   │       ├── stride: 8
+    │   │   │   │       └── layout: %primitives$I64
     │   │   │   └── body[1] > assign:
     │   │   │       ├── place: #4
     │   │   │       └── value > binary:
@@ -1624,40 +1576,16 @@
     │   │       ├── type: handle16
     │   │       ├── fn: zane_list_new
     │   │       └── args:
-    │   ├── body[1] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @5
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #3
-    │   │   │   └── value: "fold" : handle
-    │   │   ├── body[1] > let:
-    │   │   │   ├── local: #4
-    │   │   │   └── value > runtime:
-    │   │   │       ├── type: ptr
-    │   │   │       ├── fn: zane_list_push
-    │   │   │       ├── args[0]: address of #1 : ptr
-    │   │   │       └── args[1]: 24 : i64
-    │   │   └── body[2] > place:
-    │   │       ├── address: local #4 : ptr
-    │   │       ├── value: local #3 : handle
-    │   │       └── layout: %primitives$String
-    │   ├── body[2] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @8
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #6
-    │   │   │   └── value: "ed" : handle
-    │   │   ├── body[1] > let:
-    │   │   │   ├── local: #7
-    │   │   │   └── value > runtime:
-    │   │   │       ├── type: ptr
-    │   │   │       ├── fn: zane_list_push
-    │   │   │       ├── args[0]: address of #1 : ptr
-    │   │   │       └── args[1]: 24 : i64
-    │   │   └── body[2] > place:
-    │   │       ├── address: local #7 : ptr
-    │   │       ├── value: local #6 : handle
-    │   │       └── layout: %primitives$String
+    │   ├── body[1] > eval > push:
+    │   │   ├── list: address of #1 : ptr
+    │   │   ├── value: "fold" : handle
+    │   │   ├── stride: 24
+    │   │   └── layout: %primitives$String
+    │   ├── body[2] > eval > push:
+    │   │   ├── list: address of #1 : ptr
+    │   │   ├── value: "ed" : handle
+    │   │   ├── stride: 24
+    │   │   └── layout: %primitives$String
     │   └── body[3] > return > escape:
     │       ├── exit: function
     │       ├── value: local #1 : handle16

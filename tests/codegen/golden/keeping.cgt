@@ -1649,26 +1649,14 @@
     │   ├── body[0] > let:
     │   │   ├── local: #3
     │   │   └── value: local #2 : {handle16}
-    │   ├── body[1] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @7
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #5
-    │   │   │   └── value: local #3 : {handle16}
-    │   │   ├── body[1] > let:
-    │   │   │   ├── local: #6
-    │   │   │   └── value > runtime:
-    │   │   │       ├── type: ptr
-    │   │   │       ├── fn: zane_list_push
-    │   │   │       ├── args[0] > offset:
-    │   │   │       │   ├── within: {handle16}
-    │   │   │       │   ├── path: 0
-    │   │   │       │   └── base: local #1 : ptr
-    │   │   │       └── args[1]: 16 : i64
-    │   │   └── body[2] > place:
-    │   │       ├── address: local #6 : ptr
-    │   │       ├── value: local #5 : {handle16}
-    │   │       └── layout: keeping$Node
+    │   ├── body[1] > eval > push:
+    │   │   ├── list > offset:
+    │   │   │   ├── within: {handle16}
+    │   │   │   ├── path: 0
+    │   │   │   └── base: local #1 : ptr
+    │   │   ├── value: local #3 : {handle16}
+    │   │   ├── stride: 16
+    │   │   └── layout: keeping$Node
     │   └── body[2] > return: unit : void
     ├── funcs[15] > func:
     │   ├── symbol: keeping$put(this keeping$Shelf, ^keeping$Item)
@@ -1678,26 +1666,14 @@
     │   ├── body[0] > let:
     │   │   ├── local: #3
     │   │   └── value: local #2 : {handle, handle16}
-    │   ├── body[1] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @7
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #5
-    │   │   │   └── value: local #3 : {handle, handle16}
-    │   │   ├── body[1] > let:
-    │   │   │   ├── local: #6
-    │   │   │   └── value > runtime:
-    │   │   │       ├── type: ptr
-    │   │   │       ├── fn: zane_list_push
-    │   │   │       ├── args[0] > offset:
-    │   │   │       │   ├── within: {handle16}
-    │   │   │       │   ├── path: 0
-    │   │   │       │   └── base: local #1 : ptr
-    │   │   │       └── args[1]: 40 : i64
-    │   │   └── body[2] > place:
-    │   │       ├── address: local #6 : ptr
-    │   │       ├── value: local #5 : {handle, handle16}
-    │   │       └── layout: keeping$Item
+    │   ├── body[1] > eval > push:
+    │   │   ├── list > offset:
+    │   │   │   ├── within: {handle16}
+    │   │   │   ├── path: 0
+    │   │   │   └── base: local #1 : ptr
+    │   │   ├── value: local #3 : {handle, handle16}
+    │   │   ├── stride: 40
+    │   │   └── layout: keeping$Item
     │   └── body[2] > return: unit : void
     ├── funcs[16] > func:
     │   ├── symbol: keeping$twice(this keeping$Node)
@@ -1713,76 +1689,52 @@
     │       │   │   ├── fn: keeping$Item(%primitives$String)
     │       │   │   └── args[0]: "scratch" : handle
     │       │   └── layout: keeping$Item
-    │       ├── body[1] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @11
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #9
-    │       │   │   └── value > expand:
-    │       │   │       ├── type: {handle16}
-    │       │   │       ├── label: @7
-    │       │   │       ├── result: #8
-    │       │   │       ├── body[0] > assign:
-    │       │   │       │   ├── place: #8
-    │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @7
-    │       │   │       │       ├── value > record:
-    │       │   │       │       │   ├── type: {handle16}
-    │       │   │       │       │   └── members[0] > member 0 > runtime:
-    │       │   │       │       │       ├── type: handle16
-    │       │   │       │       │       ├── fn: zane_list_new
-    │       │   │       │       │       └── args:
-    │       │   │       │       └── layout: keeping$Node
-    │       │   │       └── body[1]: leave @7
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #10
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0] > offset:
-    │       │   │       │   ├── within: {handle16}
-    │       │   │       │   ├── path: 0
-    │       │   │       │   └── base: local #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #10 : ptr
-    │       │       ├── value: local #9 : {handle16}
-    │       │       └── layout: keeping$Node
-    │       ├── body[2] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @16
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #14
-    │       │   │   └── value > expand:
-    │       │   │       ├── type: {handle16}
-    │       │   │       ├── label: @12
-    │       │   │       ├── result: #13
-    │       │   │       ├── body[0] > assign:
-    │       │   │       │   ├── place: #13
-    │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @12
-    │       │   │       │       ├── value > record:
-    │       │   │       │       │   ├── type: {handle16}
-    │       │   │       │       │   └── members[0] > member 0 > runtime:
-    │       │   │       │       │       ├── type: handle16
-    │       │   │       │       │       ├── fn: zane_list_new
-    │       │   │       │       │       └── args:
-    │       │   │       │       └── layout: keeping$Node
-    │       │   │       └── body[1]: leave @12
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #15
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0] > offset:
-    │       │   │       │   ├── within: {handle16}
-    │       │   │       │   ├── path: 0
-    │       │   │       │   └── base: local #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #15 : ptr
-    │       │       ├── value: local #14 : {handle16}
-    │       │       └── layout: keeping$Node
+    │       ├── body[1] > eval > push:
+    │       │   ├── list > offset:
+    │       │   │   ├── within: {handle16}
+    │       │   │   ├── path: 0
+    │       │   │   └── base: local #1 : ptr
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {handle16}
+    │       │   │   ├── label: @7
+    │       │   │   ├── result: #8
+    │       │   │   ├── body[0] > assign:
+    │       │   │   │   ├── place: #8
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @7
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {handle16}
+    │       │   │   │       │   └── members[0] > member 0 > runtime:
+    │       │   │   │       │       ├── type: handle16
+    │       │   │   │       │       ├── fn: zane_list_new
+    │       │   │   │       │       └── args:
+    │       │   │   │       └── layout: keeping$Node
+    │       │   │   └── body[1]: leave @7
+    │       │   ├── stride: 16
+    │       │   └── layout: keeping$Node
+    │       ├── body[2] > eval > push:
+    │       │   ├── list > offset:
+    │       │   │   ├── within: {handle16}
+    │       │   │   ├── path: 0
+    │       │   │   └── base: local #1 : ptr
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {handle16}
+    │       │   │   ├── label: @9
+    │       │   │   ├── result: #10
+    │       │   │   ├── body[0] > assign:
+    │       │   │   │   ├── place: #10
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @9
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {handle16}
+    │       │   │   │       │   └── members[0] > member 0 > runtime:
+    │       │   │   │       │       ├── type: handle16
+    │       │   │   │       │       ├── fn: zane_list_new
+    │       │   │   │       │       └── args:
+    │       │   │   │       └── layout: keeping$Node
+    │       │   │   └── body[1]: leave @9
+    │       │   ├── stride: 16
+    │       │   └── layout: keeping$Node
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: keeping$check(%primitives$Bool)

@@ -1125,23 +1125,11 @@
     │       │   └── layout: %primitives$List<%primitives$I64>
     │       ├── body[1] > repeat:
     │       │   ├── count: local #1 : i64
-    │       │   └── body[0] > eval > expand:
-    │       │       ├── type: void
-    │       │       ├── label: @7
-    │       │       ├── body[0] > let:
-    │       │       │   ├── local: #5
-    │       │       │   └── value: local #1 : i64
-    │       │       ├── body[1] > let:
-    │       │       │   ├── local: #6
-    │       │       │   └── value > runtime:
-    │       │       │       ├── type: ptr
-    │       │       │       ├── fn: zane_list_push
-    │       │       │       ├── args[0]: address of #2 : ptr
-    │       │       │       └── args[1]: 8 : i64
-    │       │       └── body[2] > place:
-    │       │           ├── address: local #6 : ptr
-    │       │           ├── value: local #5 : i64
-    │       │           └── layout: %primitives$I64
+    │       │   └── body[0] > eval > push:
+    │       │       ├── list: address of #2 : ptr
+    │       │       ├── value: local #1 : i64
+    │       │       ├── stride: 8
+    │       │       └── layout: %primitives$I64
     │       └── body[2] > return > binary:
     │           ├── type: i64
     │           ├── op: *

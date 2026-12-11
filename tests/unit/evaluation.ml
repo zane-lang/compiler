@@ -171,6 +171,33 @@ let materialized () =
   let b = Value.Record [| Value.Int 200L; Value.Int 7L |] in
   check "a struct holding a byte is code and back" (Option.bind (Materialize.expr bytes b) Materialize.const = Some b)
 
+(* A loop's pass counter holds 1 on its first pass and one more on each
+   later one, and a new list holds what its pushes add, in order: each node
+   computes what the statements it stands for compute (Cgt.Nodes.Stat). *)
+let written_nodes () =
+  let sum = e (C.Expr.Local 1) C.Ty.I64 and pass = e (C.Expr.Local 2) C.Ty.I64 in
+  let add = e (C.Expr.Binary { op = C.Expr.Add; left = sum; right = pass }) C.Ty.I64 in
+  let summed =
+    func "summed" []
+      [
+        C.Stat.Let { id = 1; value = i64 0L };
+        C.Stat.Repeat { count = i64 4L; pass = Some 2; body = [ C.Stat.assign 1 add ] };
+        C.Stat.Return sum;
+      ]
+  in
+  let run = Eval.start (program [ summed ]) in
+  check "a loop's pass counter counts its passes from 1" (Eval.call run "summed" [] = Value.VInt 10L);
+  let list = C.Ty.Handle16 in
+  let push v =
+    C.Stat.Eval (e (C.Expr.Push { list = e (C.Expr.Address 3) C.Ty.Ptr; value = i64 v; stride = 8; layout = None }) C.Ty.Void)
+  in
+  let made = e (C.Expr.Make_list { list = 3; body = [ push 4L; push 5L ] }) list in
+  check "a new list holds its pushes in order"
+    (Materialize.const made = Some (Value.List { stride = 8; element = C.Ty.I64; layout = None; items = [ Value.Int 4L; Value.Int 5L ] }));
+  let c = Value.List { stride = 8; element = C.Ty.I64; layout = None; items = [ Value.Int 4L; Value.Int 5L ] } in
+  check "a folded list is a new list and back"
+    (Option.bind (Materialize.expr ~fresh:(let n = ref 10 in fun () -> incr n; !n) list c) Materialize.const = Some c)
+
 (* Calls run, outputs are kept in order, a call made again is remembered
    when a loop or work that grows with a value is reachable from it, and a budget spent or a constant made where it is read stops the run. *)
 let evaluated () =
@@ -520,6 +547,7 @@ let run () =
   folded_math ();
   parsed_numbers ();
   materialized ();
+  written_nodes ();
   evaluated ();
   formatted_scalars ();
   stored_in_place ();

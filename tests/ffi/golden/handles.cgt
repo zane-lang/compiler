@@ -831,55 +831,31 @@
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef<handles$Conn>
-    │       ├── body[1] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @5
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #3
-    │       │   │   └── value > call:
-    │       │   │       ├── type: {ptr, i64}
-    │       │   │       ├── fn: handles$connect(%primitives$I32)
-    │       │   │       └── args[0]: 10 : i32
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #4
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #4 : ptr
-    │       │       ├── value: local #3 : {ptr, i64}
-    │       │       └── layout: handles$Conn
-    │       ├── body[2] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @8
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #6
-    │       │   │   └── value > call:
-    │       │   │       ├── type: {ptr, i64}
-    │       │   │       ├── fn: handles$connect(%primitives$I32)
-    │       │   │       └── args[0]: 11 : i32
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #7
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #1 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #7 : ptr
-    │       │       ├── value: local #6 : {ptr, i64}
-    │       │       └── layout: handles$Conn
+    │       ├── body[1] > eval > push:
+    │       │   ├── list: address of #1 : ptr
+    │       │   ├── value > call:
+    │       │   │   ├── type: {ptr, i64}
+    │       │   │   ├── fn: handles$connect(%primitives$I32)
+    │       │   │   └── args[0]: 10 : i32
+    │       │   ├── stride: 16
+    │       │   └── layout: handles$Conn
+    │       ├── body[2] > eval > push:
+    │       │   ├── list: address of #1 : ptr
+    │       │   ├── value > call:
+    │       │   │   ├── type: {ptr, i64}
+    │       │   │   ├── fn: handles$connect(%primitives$I32)
+    │       │   │   └── args[0]: 11 : i32
+    │       │   ├── stride: 16
+    │       │   └── layout: handles$Conn
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
     │       │   └── args[0] > expand:
     │       │       ├── type: handle
-    │       │       ├── label: @10
-    │       │       ├── result: #11
+    │       │       ├── label: @4
+    │       │       ├── result: #5
     │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #9
+    │       │       │   ├── local: #3
     │       │       │   ├── scope: %2
     │       │       │   ├── value > runtime:
     │       │       │   │   ├── type: handle
@@ -895,13 +871,13 @@
     │       │       │   │           └── args[2]: 16 : i64
     │       │       │   └── layout: %primitives$String
     │       │       └── body[1] > assign:
-    │       │           ├── place: #11
-    │       │           └── value: local #9 : handle
+    │       │           ├── place: #5
+    │       │           └── value: local #3 : handle
     │       ├── body[4] > let:
-    │       │   ├── local: #12
+    │       │   ├── local: #6
     │       │   └── value: 1 : i64
     │       ├── body[5] > let:
-    │       │   ├── local: #13
+    │       │   ├── local: #7
     │       │   └── value > call:
     │       │       ├── type: {ptr, i64}
     │       │       ├── fn: handles$connect(%primitives$I32)
@@ -911,19 +887,19 @@
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
     │       │   │   ├── args[0]: address of #1 : ptr
-    │       │   │   ├── args[1]: local #12 : i64
+    │       │   │   ├── args[1]: local #6 : i64
     │       │   │   └── args[2]: 16 : i64
-    │       │   ├── value: local #13 : {ptr, i64}
+    │       │   ├── value: local #7 : {ptr, i64}
     │       │   └── layout: handles$Conn
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)
     │       │   └── args[0] > expand:
     │       │       ├── type: handle
-    │       │       ├── label: @15
-    │       │       ├── result: #16
+    │       │       ├── label: @9
+    │       │       ├── result: #10
     │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #14
+    │       │       │   ├── local: #8
     │       │       │   ├── scope: %2
     │       │       │   ├── value > runtime:
     │       │       │   │   ├── type: handle
@@ -939,41 +915,29 @@
     │       │       │   │           └── args[2]: 16 : i64
     │       │       │   └── layout: %primitives$String
     │       │       └── body[1] > assign:
-    │       │           ├── place: #16
-    │       │           └── value: local #14 : handle
+    │       │           ├── place: #10
+    │       │           └── value: local #8 : handle
     │       ├── body[8] > hold:
-    │       │   ├── local: #17
+    │       │   ├── local: #11
     │       │   ├── scope: %2
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: ^%primitives$ListRef<handles$Conn>
-    │       ├── body[9] > eval > expand:
-    │       │   ├── type: void
-    │       │   ├── label: @20
-    │       │   ├── body[0] > let:
-    │       │   │   ├── local: #18
-    │       │   │   └── value > call:
-    │       │   │       ├── type: {ptr, i64}
-    │       │   │       ├── fn: handles$connect(%primitives$I32)
-    │       │   │       └── args[0]: 13 : i32
-    │       │   ├── body[1] > let:
-    │       │   │   ├── local: #19
-    │       │   │   └── value > runtime:
-    │       │   │       ├── type: ptr
-    │       │   │       ├── fn: zane_list_push
-    │       │   │       ├── args[0]: address of #17 : ptr
-    │       │   │       └── args[1]: 16 : i64
-    │       │   └── body[2] > place:
-    │       │       ├── address: local #19 : ptr
-    │       │       ├── value: local #18 : {ptr, i64}
-    │       │       └── layout: handles$Conn
+    │       ├── body[9] > eval > push:
+    │       │   ├── list: address of #11 : ptr
+    │       │   ├── value > call:
+    │       │   │   ├── type: {ptr, i64}
+    │       │   │   ├── fn: handles$connect(%primitives$I32)
+    │       │   │   └── args[0]: 13 : i32
+    │       │   ├── stride: 16
+    │       │   └── layout: handles$Conn
     │       ├── body[10] > overwrite:
     │       │   ├── address: address of #1 : ptr
     │       │   ├── value > take:
     │       │   │   ├── type: handle16
-    │       │   │   ├── address: address of #17 : ptr
+    │       │   │   ├── address: address of #11 : ptr
     │       │   │   └── layout: %primitives$ListRef<handles$Conn>
     │       │   └── layout: %primitives$ListRef<handles$Conn>
     │       ├── body[11] > eval > call:
@@ -981,10 +945,10 @@
     │       │   ├── fn: handles$show(%primitives$String)
     │       │   └── args[0] > expand:
     │       │       ├── type: handle
-    │       │       ├── label: @22
-    │       │       ├── result: #23
+    │       │       ├── label: @13
+    │       │       ├── result: #14
     │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #21
+    │       │       │   ├── local: #12
     │       │       │   ├── scope: %2
     │       │       │   ├── value > runtime:
     │       │       │   │   ├── type: handle
@@ -1000,8 +964,8 @@
     │       │       │   │           └── args[2]: 16 : i64
     │       │       │   └── layout: %primitives$String
     │       │       └── body[1] > assign:
-    │       │           ├── place: #23
-    │       │           └── value: local #21 : handle
+    │       │           ├── place: #14
+    │       │           └── value: local #12 : handle
     │       └── body[12] > return: unit : void
     ├── funcs[9] > func:
     │   ├── symbol: handles$spawned()

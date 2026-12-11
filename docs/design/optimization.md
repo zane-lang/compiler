@@ -124,7 +124,7 @@ writes:
 | `@math$` approximate functions, and `fma` on an `F32` | `Math` | input |
 | `String` `+ ==`, `String(…)` | `Text_join`, `Text_equal`, `Text` | computed |
 | `parseI64`, `parseF64`, `parseF64At` | `Parse_i64`, `Parse_f64`, `Parse_f64_at` | computed |
-| `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `push`, `size`, `[]` | `List_new`, `List_push`, `Member`, `List_at` | computed |
+| `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `push`, `size`, `[]` | `List_new`, `Make_list`, `Push`, `Member`, `List_at` | computed |
 | `remove`, `swapRemove` | `List_at` and a `Take`, then `List_remove` or `List_swap_remove` | computed |
 | `appendRange`, `appendOwn`, `copyRange`, `sort`, `sortBy`, `sameRange`, `hashRange` | `List_append`, `List_copy`, `List_sort`, `List_sort_by`, `List_same`, `List_hash` | input |
 | `hashBytes`, `byteSet`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |
@@ -356,7 +356,7 @@ budget.
 | string | `Text`: the program's own bytes, room 0 (`lowering.md` §9) |
 | struct, array, sum | `Record`, `Case` of folded members |
 | boxed member | `Box` of its folded payload |
-| list | an expansion that makes the list with `List_new` and pushes each folded element, placed with the element's layout; 16 or more elements that are all one value built of scalars are pushed by a loop, one push inside it |
+| list | a `Make_list` whose body pushes each folded element (`Push`), placed with the element's layout; 16 or more elements that are all one value built of scalars are pushed by a loop, one push inside it |
 | function value | `Function` |
 
 A long list of one element is built by a loop because of its size: a run of

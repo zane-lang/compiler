@@ -36,8 +36,10 @@ interleaved computes the same results as running them in turn.
 
 **Shape.**
 
-- Its counter is found as `Loop_shapes.counter` finds it, stepping by 1,
-  and nothing before the end of the walk half leaves the loop itself: a
+- Its counter is found as `Loop_shapes.counter` finds it, stepping by 1:
+  the loop's `pass`, written out first (`Stat.explicit`), or a local its
+  body steps itself, as `to` steps its subject. Nothing before the end of
+  the walk half leaves the loop itself: a
   `return` from the function, a `leave` of a block outside the loop and a
   `?` handler that aborts or returns sit in the retire half, or are staged
   into it (I3). The body may leave expansions inside it, which is how a

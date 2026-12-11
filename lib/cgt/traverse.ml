@@ -278,8 +278,8 @@ and expanded_expr ~fresh (e : Expr.t) =
 
 (* [stats] as [expanded] writes them out, with ids below 0, for a pass that
    only measures or queries code: a size or a cost counts what a push, a new
-   list or a pass counter runs, so a budget admits the same code as when
-   lowering wrote each out itself. *)
+   list or a pass counter runs, so a pass with a budget accepts the same
+   code as when lowering wrote each out itself. *)
 let as_written stats =
   let next = ref 0 in
   expanded

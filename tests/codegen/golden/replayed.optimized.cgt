@@ -543,25 +543,25 @@
     │           │   ├── label: @6
     │           │   ├── body[0] > eval > expand:
     │           │   │   ├── type: i1
-    │           │   │   ├── label: @11
+    │           │   │   ├── label: @10
     │           │   │   ├── result: #9
     │           │   │   ├── body[0] > let:
-    │           │   │   │   ├── local: #10
+    │           │   │   │   ├── local: #11
     │           │   │   │   └── value > binary:
     │           │   │   │       ├── type: i1
     │           │   │   │       ├── op: ==
     │           │   │   │       ├── left: local #7 : i64
     │           │   │   │       └── right: 0 : i64
     │           │   │   ├── body[1] > if:
-    │           │   │   │   ├── cond: local #10 : i1
+    │           │   │   │   ├── cond: local #11 : i1
     │           │   │   │   ├── body[0] > assign:
     │           │   │   │   │   ├── place: #8
     │           │   │   │   │   └── value: 0 : i64
     │           │   │   │   └── body[1]: leave @5
     │           │   │   ├── body[2] > assign:
     │           │   │   │   ├── place: #9
-    │           │   │   │   └── value: local #10 : i1
-    │           │   │   └── body[3]: leave @11
+    │           │   │   │   └── value: local #11 : i1
+    │           │   │   └── body[3]: leave @10
     │           │   └── body[1]: leave @6
     │           ├── body[2] > assign:
     │           │   ├── place: #8
@@ -775,25 +775,25 @@
     │           │               │           │   │   ├── place: #17
     │           │               │           │   │   └── value > expand:
     │           │               │           │   │       ├── type: i64
-    │           │               │           │   │       ├── label: @21
+    │           │               │           │   │       ├── label: @19
     │           │               │           │   │       ├── result: #18
     │           │               │           │   │       ├── body[0] > let:
-    │           │               │           │   │       │   ├── local: #19
+    │           │               │           │   │       │   ├── local: #20
     │           │               │           │   │       │   └── value: address of #16 : ptr
     │           │               │           │   │       └── body[1] > switch:
     │           │               │           │   │           ├── value > deref:
     │           │               │           │   │           │   ├── type: <void | box32>
-    │           │               │           │   │           │   └── ptr: local #19 : ptr
+    │           │               │           │   │           │   └── ptr: local #20 : ptr
     │           │               │           │   │           ├── cases[0] > case 0[0] > let:
-    │           │               │           │   │           │   ├── local: #20
+    │           │               │           │   │           │   ├── local: #21
     │           │               │           │   │           │   └── value > offset:
     │           │               │           │   │           │       ├── within: <void | box32>
     │           │               │           │   │           │       ├── path: 0
-    │           │               │           │   │           │       └── base: local #19 : ptr
+    │           │               │           │   │           │       └── base: local #20 : ptr
     │           │               │           │   │           ├── cases[0] > case 0[1] > assign:
     │           │               │           │   │           │   ├── place: #18
     │           │               │           │   │           │   └── value: 0 : i64
-    │           │               │           │   │           ├── cases[0] > case 0[2]: leave @21
+    │           │               │           │   │           ├── cases[0] > case 0[2]: leave @19
     │           │               │           │   │           └── cases[1] > case 1[0]: leave @15
     │           │               │           │   └── body[1]: leave @14
     │           │               │           ├── body[2] > assign:

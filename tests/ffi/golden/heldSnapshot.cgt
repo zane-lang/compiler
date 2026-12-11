@@ -57,26 +57,14 @@
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : i64
     │   ├── ret: void
-    │   ├── body[0] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @5
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #3
-    │   │   │   └── value: local #2 : i64
-    │   │   ├── body[1] > let:
-    │   │   │   ├── local: #4
-    │   │   │   └── value > runtime:
-    │   │   │       ├── type: ptr
-    │   │   │       ├── fn: zane_list_push
-    │   │   │       ├── args[0] > offset:
-    │   │   │       │   ├── within: {handle16}
-    │   │   │       │   ├── path: 0
-    │   │   │       │   └── base: local #1 : ptr
-    │   │   │       └── args[1]: 8 : i64
-    │   │   └── body[2] > place:
-    │   │       ├── address: local #4 : ptr
-    │   │       ├── value: local #3 : i64
-    │   │       └── layout: %primitives$I64
+    │   ├── body[0] > eval > push:
+    │   │   ├── list > offset:
+    │   │   │   ├── within: {handle16}
+    │   │   │   ├── path: 0
+    │   │   │   └── base: local #1 : ptr
+    │   │   ├── value: local #2 : i64
+    │   │   ├── stride: 8
+    │   │   └── layout: %primitives$I64
     │   └── body[1] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: heldSnapshot$at
