@@ -384,12 +384,11 @@ let hooks env w =
     | T.Expr.Coerce_elements { ctor; path; value } ->
         let steps = List.map (fun _ -> Elem) path in
         store env e.T.Expr.ty (under steps (one w ctor (navigate (get value) steps)))
-    (* The literal holds copies of its interpolated values (types.md §2.8),
-       and a lambda captures nothing (concurrency.md §5.2). *)
-    | T.Expr.Var _ | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Bool_lit _ | T.Expr.Text_lit _
-    | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Foreign_global _ | T.Expr.Invalid | T.Expr.Map_read _
-    | T.Expr.Lambda _ ->
-        Taint.empty
+    (* Every other value carries no reference: a literal holds copies of its
+       interpolated values (types.md §2.8), a lambda captures nothing
+       (concurrency.md §5.2), and a map read yields a copy. The coverage test
+       in tests/unit/traversals.ml lists these constructors. *)
+    | _ -> Taint.empty
   in
   let call _ (e : T.Expr.t) get =
     match e.T.Expr.node with
