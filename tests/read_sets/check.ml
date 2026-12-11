@@ -51,21 +51,33 @@ let rows doc =
                let last = List.nth cells (List.length cells - 2) in
                Some (modules, List.sort_uniq compare (all_matches tag 1 last)))
 
-let compile ~ocamlc ~include_dir ~source =
-  let out = Filename.remove_extension source ^ ".log" in
-  let command =
-    Filename.quote_command ocamlc ~stdout:out ~stderr:out
-      [ "-c"; "-I"; include_dir; "-o"; Filename.remove_extension source ^ ".cmo"; source ]
-  in
-  let code = Sys.command command in
-  (code, read_file out)
+(* Writes [text] to [source] in the current directory, compiles it, and
+   returns the compiler's exit code and output. The source and every file the
+   compiler wrote are removed afterwards, whether the compile succeeds or
+   raises. *)
+let compile ~ocamlc ~include_dir ~source text =
+  let base = Filename.remove_extension source in
+  let out = base ^ ".log" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun f -> try Sys.remove f with Sys_error _ -> ())
+        [ source; out; base ^ ".cmo"; base ^ ".cmi" ])
+    (fun () ->
+      Out_channel.with_open_bin source (fun oc -> output_string oc text);
+      let command =
+        Filename.quote_command ocamlc ~stdout:out ~stderr:out
+          [ "-c"; "-I"; include_dir; "-o"; base ^ ".cmo"; source ]
+      in
+      let code = Sys.command command in
+      (code, read_file out))
 
 let contains s sub =
   match Str.search_forward (Str.regexp_string sub) s 0 with _ -> true | exception Not_found -> false
 
 let () =
   match Sys.argv with
-  | [| _; ocamlc; env_cmo; semantics; probes |] ->
+  | [| _; ocamlc; env_cmo; semantics; probe_dir |] ->
       let include_dir = Filename.dirname env_cmo in
       (* The table's rows, as witnesses that must compile. *)
       let rows = rows (read_file semantics) in
@@ -82,23 +94,21 @@ let () =
                    modules)
                rows)
       in
-      Out_channel.with_open_bin "table.ml" (fun oc -> output_string oc witnesses);
-      (match compile ~ocamlc ~include_dir ~source:"table.ml" with
+      (match compile ~ocamlc ~include_dir ~source:"table.ml" witnesses with
       | 0, _ -> ()
       | _, log -> fail "the read-set table in %s does not match the [reads] types:\n%s\n%s" semantics witnesses log);
       (* Each probe must fail with the message its first line names. *)
-      let probes = Sys.readdir probes |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".ml") |> List.sort compare in
+      let probes = Sys.readdir probe_dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".ml") |> List.sort compare in
       if probes = [] then fail "no probes found";
       List.iter
         (fun name ->
-          let text = read_file (Filename.concat (Sys.argv.(4)) name) in
+          let text = read_file (Filename.concat probe_dir name) in
           let first = List.hd (String.split_on_char '\n' text) in
           let expect = Str.regexp "(\\* expect: \\(.*\\) \\*)" in
           if not (Str.string_match expect first 0) then fail "%s: the first line names no expected message" name
           else
             let expected = Str.matched_group 1 first in
-            Out_channel.with_open_bin name (fun oc -> output_string oc text);
-            match compile ~ocamlc ~include_dir ~source:name with
+            match compile ~ocamlc ~include_dir ~source:name text with
             | 0, _ -> fail "%s compiled, and it must not: %s" name expected
             | _, log when contains log expected -> ()
             | _, log -> fail "%s failed without the expected message %S:\n%s" name expected log)
