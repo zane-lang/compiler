@@ -174,6 +174,12 @@ type fold = Computed | Output | Input
    a call marked `comptime` must not write (Optimize.Comptime_writes). *)
 type write = Prints | Sets_threads | Writes_files
 
+(* The capability-backed state a call reads (spec effects.md §5.3), which
+   no implicit fold may read and which a call marked `comptime` reads from
+   the build machine (docs/design/comptime.md K6): the program's arguments,
+   the monotonic clock, and the program's files. *)
+type read = Reads_arguments | Reads_clock | Reads_files
+
 (* Where an interleaved loop may call a function (Codegen.Interleave): an
    element's address [Anywhere] in the copies, a push, its room and the
    range check only on the path that retires an element ([Retiring]), and
@@ -226,6 +232,9 @@ type facts = {
      computes a result has made every constant the result depends on. *)
   memoizable : bool;
   writes : write option;
+  (* The capability-backed state a call reads. Every function that reads
+     some is [Input], since only the running program has it. *)
+  reads : read option;
   attributes : attributes;
 }
 
@@ -261,6 +270,7 @@ let fn name signature =
     fold = Computed;
     memoizable = true;
     writes = None;
+    reads = None;
     attributes = bare;
   }
 
@@ -317,14 +327,14 @@ let facts = function
   | Constant_begin -> fn "zane_constant_begin" (I64, [ Ptr ])
   | Constant_end -> fn "zane_constant_end" (Void, [ Ptr; Ptr; Ptr ])
   | Writeback -> { (fn "zane_writeback" (Void, [ Ptr; Ptr; I64; Ptr ])) with memoizable = false }
-  | Arguments -> { (fn "zane_arguments" (Void, [ Ptr ])) with fold = Input; memoizable = false }
-  | Monotonic_ns -> { (fn "zane_monotonic_ns" (I64, [])) with fold = Input; memoizable = false }
-  | File_read -> { (fn "zane_file_read" (Void, [ Ptr; Ptr; Ptr ])) with fold = Input; memoizable = false }
+  | Arguments -> { (fn "zane_arguments" (Void, [ Ptr ])) with fold = Input; memoizable = false; reads = Some Reads_arguments }
+  | Monotonic_ns -> { (fn "zane_monotonic_ns" (I64, [])) with fold = Input; memoizable = false; reads = Some Reads_clock }
+  | File_read -> { (fn "zane_file_read" (Void, [ Ptr; Ptr; Ptr ])) with fold = Input; memoizable = false; reads = Some Reads_files }
   | File_write -> { (fn "zane_file_write" (I64, [ Ptr; Ptr; I64 ])) with fold = Input; memoizable = false; writes = Some Writes_files }
-  | File_kind -> { (fn "zane_file_kind" (I64, [ Ptr ])) with fold = Input; memoizable = false }
+  | File_kind -> { (fn "zane_file_kind" (I64, [ Ptr ])) with fold = Input; memoizable = false; reads = Some Reads_files }
   | File_remove -> { (fn "zane_file_remove" (I64, [ Ptr; I64 ])) with fold = Input; memoizable = false; writes = Some Writes_files }
   | Dir_make -> { (fn "zane_dir_make" (I64, [ Ptr ])) with fold = Input; memoizable = false; writes = Some Writes_files }
-  | Dir_list -> { (fn "zane_dir_list" (Void, [ Ptr; Ptr; Ptr ])) with fold = Input; memoizable = false }
+  | Dir_list -> { (fn "zane_dir_list" (Void, [ Ptr; Ptr; Ptr ])) with fold = Input; memoizable = false; reads = Some Reads_files }
   | File_rename -> { (fn "zane_file_rename" (I64, [ Ptr; Ptr ])) with fold = Input; memoizable = false; writes = Some Writes_files }
   | Parse_i64 -> { (fn "zane_parse_i64" (I64, [ Ptr; Ptr ])) with quiet = true }
   | Parse_f64 -> { (fn "zane_parse_f64" (I64, [ Ptr; Ptr ])) with quiet = true }

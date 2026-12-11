@@ -15,8 +15,15 @@ open Cgt.Nodes
 open Value
 module Machine = Cgt.Machine
 
-(* A run's effects that the running program must still perform, in order (O4). *)
-type output = Print of string | Set_threads of int64 | Set_threads_auto
+(* A run's effects that the running program must still perform, in order
+   (O4): each call of a runtime function whose fold is [Output] on its row
+   of [Cgt.Runtime.facts], with its arguments and their types, and the
+   call's type, so that the call can be made again where the folded code
+   was. *)
+type output = { fn : Cgt.Runtime.fn; args : (const * Ty.t) list; ty : Ty.t }
+
+(* The bytes of text an output's arguments hold. *)
+let output_text o = List.fold_left (fun n (c, _) -> match c with Text s -> n + String.length s | _ -> n) 0 o.args
 
 (* A run of a call marked `comptime` (docs/design/comptime.md): it is not
    optional, so no budget, depth or output cap ends it, and it may read
@@ -327,21 +334,23 @@ let bytes run n = if n >= 64 then spend run (n / 64)
    free, and a run whose outputs weigh more than a folded result may
    materialize to stops (O6). A call's outputs are part of its run's, so a
    call whose outputs pass the cap stops before it can be remembered. *)
-let charge_outputs run ~count ~text =
-  if count > 0 && Option.is_some run.explicit then
-    raise (Writes "a call it makes prints or sets the runtime's threads");
+(* What an output writes, as Comptime_writes describes it. *)
+let output_writes o =
+  match (Cgt.Runtime.facts o.fn).Cgt.Runtime.writes with
+  | Some w -> Comptime_writes.describe (Comptime_writes.Writes w)
+  | None -> "makes an output"
+
+let charge_outputs run ?(first : output option) ~count ~text () =
+  (match (first, run.explicit) with
+  | Some o, Some _ when count > 0 -> raise (Writes ("a call it makes " ^ output_writes o))
+  | _ -> ());
   bytes run (text + count);
   run.output_count <- run.output_count + count;
   run.output_bytes <- run.output_bytes + text;
   if run.output_bytes + run.output_count > max_size then stop "output too large to fold"
 
 let output run o =
-  (match (run.explicit, o) with
-  | None, _ -> ()
-  | Some _, Print _ -> raise (Writes "it prints to the console")
-  | Some _, (Set_threads _ | Set_threads_auto) -> raise (Writes "it sets the runtime's threads"));
-  let text = match o with Print s -> String.length s | Set_threads _ | Set_threads_auto -> 0 in
-  charge_outputs run ~count:1 ~text;
+  charge_outputs run ~first:o ~count:1 ~text:(output_text o) ();
   run.outputs <- o :: run.outputs
 let sized run (t : Ty.t) =
   let n = size_steps t in
@@ -735,8 +744,17 @@ let rec expr run fr (e : Expr.t) : v =
       let args = List.map (expr run fr) args in
       match f with VFunc s -> call run s args | _ -> stop "a call through no function")
   | Expr.Runtime { fn; args } ->
-      let args = List.map (expr run fr) args in
-      runtime run fn args
+      let values = List.map (expr run fr) args in
+      let result = runtime run fn values in
+      (* A call whose output the running program must still make is
+         recorded, to be made again where the folded code was (O4). *)
+      if Intrinsics.classify fn = Intrinsics.Output then begin
+        let arg (a : Expr.t) v =
+          match export v with Some c -> (c, a.Expr.ty) | None -> stop "an output of a value it cannot make again"
+        in
+        output run { fn; args = List.map2 arg args values; ty = e.Expr.ty }
+      end;
+      result
   (* A call into C runs C's code (docs/design/ffi.md F16), its arguments
      laid out in C's memory as codegen lays them out (F18). *)
   | Expr.Foreign_call { thunk; args } ->
@@ -1006,7 +1024,7 @@ and foreign run thunk args ret =
   match Hashtbl.find_opt run.prog.c.C_cross.thunks thunk with
   | None -> stop "a call into C with no thunk in the program"
   | Some f when f.Foreign.capability && f.Foreign.writes && Option.is_some run.explicit ->
-      raise (Writes "it calls a `mut` method on a foreign capability, which writes outside state")
+      raise (Writes ("it " ^ Comptime_writes.describe (Comptime_writes.Calls_mut f.Foreign.c_function)))
   | Some f when f.Foreign.capability && Option.is_some run.explicit ->
       Option.iter (fun x -> x.reads <- x.reads + 1) run.explicit;
       C_cross.call run.prog.c (c_run run) f args ret
@@ -1052,7 +1070,7 @@ and call run fn args =
       in
       match Option.bind key (Key.find_opt run.prog.memo) with
       | Some m ->
-          charge_outputs run ~count:m.count ~text:m.text;
+          charge_outputs run ?first:(match m.outputs with o :: _ -> Some o | [] -> None) ~count:m.count ~text:m.text ();
           run.outputs <- List.rev_append m.outputs run.outputs;
           import m.result
       | None ->
@@ -1082,11 +1100,22 @@ and call run fn args =
           | _ -> ());
           result)
 
+(* A runtime function run as its C body computes, by its row of
+   [Cgt.Runtime.facts]: a call that writes capability-backed state is
+   refused inside a `comptime` call (Comptime_writes has already refused
+   it, so this guards against a gap in that search); one that reads such
+   state reads the build machine's counterpart inside a `comptime` call,
+   and stops any other run, as every other [Input] does. *)
 and runtime run (fn : Cgt.Runtime.fn) args =
+  let facts = Cgt.Runtime.facts fn in
+  (match (facts.Cgt.Runtime.writes, run.explicit) with
+  | Some w, Some _ -> raise (Writes ("it " ^ Comptime_writes.describe (Comptime_writes.Writes w)))
+  | _ -> ());
+  let reads = Option.is_some facts.Cgt.Runtime.reads && Option.is_some run.explicit in
   match (Intrinsics.classify fn, fn, args) with
-  | _, Cgt.Runtime.Arguments, [] when Option.is_some run.explicit -> build_arguments run
-  | _, Cgt.Runtime.Monotonic_ns, [] when Option.is_some run.explicit -> monotonic_ns run
-  | _, Cgt.Runtime.File_read, [ path; status ] when Option.is_some run.explicit -> (
+  | _, Cgt.Runtime.Arguments, [] when reads -> build_arguments run
+  | _, Cgt.Runtime.Monotonic_ns, [] when reads -> monotonic_ns run
+  | _, Cgt.Runtime.File_read, [ path; status ] when reads -> (
       match file_read run (text_of path) with
       | Ok text ->
           bytes run (String.length text);
@@ -1094,8 +1123,8 @@ and runtime run (fn : Cgt.Runtime.fn) args =
       | Error code ->
           store (ptr_of status) Ty.I64 (VInt code);
           VText "")
-  | _, Cgt.Runtime.File_kind, [ path ] when Option.is_some run.explicit -> VInt (file_kind run (text_of path))
-  | _, Cgt.Runtime.Dir_list, [ path; status ] when Option.is_some run.explicit -> (
+  | _, Cgt.Runtime.File_kind, [ path ] when reads -> VInt (file_kind run (text_of path))
+  | _, Cgt.Runtime.Dir_list, [ path; status ] when reads -> (
       match dir_list run (text_of path) with
       | Ok list -> list
       | Error code ->
@@ -1117,15 +1146,10 @@ and runtime run (fn : Cgt.Runtime.fn) args =
       stop "a C-held object's scope, which lives across a host's calls"
   | Intrinsics.Input, _, _ -> stop "an input, which only the running program has"
   | _, Cgt.Runtime.Print, [ text ] ->
-      output run (Print (text_of text));
+      ignore (text_of text);
       VUnit
-  | _, Cgt.Runtime.Set_threads, [ count ] ->
-      let n = int_of count in
-      output run (Set_threads n);
-      VInt (if Int64.compare n 1L < 0 then 0L else 1L)
-  | _, Cgt.Runtime.Set_threads_auto, [] ->
-      output run Set_threads_auto;
-      VUnit
+  | _, Cgt.Runtime.Set_threads, [ count ] -> VInt (if Int64.compare (int_of count) 1L < 0 then 0L else 1L)
+  | _, Cgt.Runtime.Set_threads_auto, [] -> VUnit
   | _, Cgt.Runtime.Text_expect, [] -> VInt 0L
   (* A fold reads C's bytes out of C's memory (F18), so it copies them
      whichever allocator gave them. *)

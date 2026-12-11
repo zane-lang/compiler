@@ -13,6 +13,13 @@ open Cgt_terms
 
 let stops f = match f () with _ -> false | exception Value.Stop _ -> true
 
+(* The texts printed, as the outputs a run keeps: each a call of the
+   runtime's `print`. *)
+let printed texts =
+  List.map
+    (fun s -> { Eval.fn = Cgt.Runtime.Print; args = [ (Value.Text s, C.Ty.Handle) ]; ty = C.Ty.Void })
+    texts
+
 (* The evaluator's arithmetic is codegen's (lib/codegen/emit.ml). *)
 (* An F32 literal rounds once, from the decimal straight to the single
    (Tst.Decimal): where the double nearest the literal is the midpoint of two
@@ -244,7 +251,7 @@ let evaluated () =
   check "as is a small body that reserves a large aggregate" (asked "zeroes");
   let run = Eval.start prog in
   check "a call gives its result" (Eval.call run "twice" [ Value.VInt 21L ] = Value.VInt 42L);
-  check "outputs are kept in the order made" (List.rev run.Eval.outputs = Eval.[ Print "a"; Print "b" ]);
+  check "outputs are kept in the order made" (List.rev run.Eval.outputs = printed [ "a"; "b" ]);
   check "a call is remembered by its arguments" (Value.Key.mem prog.Eval.memo ("twice", [ Value.Int 21L ]));
   ignore (Eval.call run "long" [ Value.VInt 1L ]);
   check "as is a call to a large body, though it neither loops nor calls"
@@ -279,7 +286,7 @@ let evaluated () =
      | exception Value.Stop _ -> false);
   let again = Eval.start prog in
   ignore (Eval.call again "twice" [ Value.VInt 21L ]);
-  check "a remembered call outputs again" (List.rev again.Eval.outputs = Eval.[ Print "a"; Print "b" ]);
+  check "a remembered call outputs again" (List.rev again.Eval.outputs = printed [ "a"; "b" ]);
   let forever = C.Stat.Repeat { count = i64 Int64.max_int; pass = None; body = [] } in
   let fr = { Eval.locals = Eval.Locals.create (); outer = None } in
   check "a spent budget stops the run" (stops (fun () -> Eval.stat (Eval.start prog) fr forever));
