@@ -21,34 +21,11 @@ module S = Signature
 
 type state = Settled | Roaming | Borrowed | Contingent | Fresh
 
-(* The facts an analysis records about the body of the function it is in:
-   which locals are the subject, ordinary parameters, and match binders. *)
-type t = {
-  subjects : (int, unit) Hashtbl.t;
-  params : (int, unit) Hashtbl.t;
-  binders : (int, unit) Hashtbl.t;
-  (* A declared subscript's place, by declaration: its `this` and the place
-     its body projects (functions.md §2.9). *)
-  projections : (int, int * T.Expr.t) Hashtbl.t;
-}
-
-let create projections =
-  {
-    subjects = Hashtbl.create 2;
-    params = Hashtbl.create 8;
-    binders = Hashtbl.create 8;
-    projections;
-  }
-
-let subject s (l : T.Local.t) = Hashtbl.replace s.subjects l.T.Local.id ()
-let param s (l : T.Local.t) = Hashtbl.replace s.params l.T.Local.id ()
-let binder s (l : T.Local.t) = Hashtbl.replace s.binders l.T.Local.id ()
-
-(* A body's parameters: its subject, and each other parameter. *)
-let parameters s (ps : T.Parameter.t list) =
-  List.iter
-    (fun (p : T.Parameter.t) -> if p.T.Parameter.subject then subject s p.T.Parameter.local else param s p.T.Parameter.local)
-    ps
+(* The binding table of the program, which marks the subjects, the
+   parameters and the match binders, and each declared subscript's place,
+   by declaration: its `this` and the place its body projects
+   (functions.md §2.9). *)
+type t = { bindings : Bindings.t; projections : (int, int * T.Expr.t) Hashtbl.t }
 
 (* The place each declared subscript's body projects, read from the
    declaration, or from any instance of a generic subscript: the projected
@@ -69,17 +46,18 @@ let projections (p : T.Program.t) =
    owner a store may move from nor a place a reference may name. *)
 let fixed base = match base with Fresh -> Contingent | s -> s
 
-(* A local's own state: a binder is contingent, a subject is borrowed, and
-   any other local's state follows from its type and whether it is a
-   parameter. *)
+(* A local's own state: a match binder is contingent, a subject is
+   borrowed, and any other local's state follows from its type and whether
+   its caller lends it. *)
 let local_state s (l : T.Local.t) =
-  if Hashtbl.mem s.binders l.T.Local.id then Contingent
-  else if Hashtbl.mem s.subjects l.T.Local.id then Borrowed
-  else
-    match l.T.Local.ty with
-    | Ty.Roaming _ -> Roaming
-    | Ty.Reference _ -> Settled
-    | _ -> if Hashtbl.mem s.params l.T.Local.id then Borrowed else Settled
+  match Bindings.kind s.bindings l with
+  | Some Bindings.Pattern_binder -> Contingent
+  | _ when Bindings.is_subject s.bindings l -> Borrowed
+  | _ -> (
+      match l.T.Local.ty with
+      | Ty.Roaming _ -> Roaming
+      | Ty.Reference _ -> Settled
+      | _ -> if Bindings.is_lent s.bindings l then Borrowed else Settled)
 
 (* [inside] maps a subscript body's `this` to the state of the place the
    subscript was called on, while that body's projection is followed. *)
@@ -133,38 +111,7 @@ let rec field_path (e : T.Expr.t) =
       Option.map (fun (l, path) -> (l, path @ [ field ])) (field_path target)
   | _ -> None
 
-(* Every body's subjects, parameters and match binders at once, for a pass
-   after semantics that looks up a place's state: lowering looks up the state of
-   an overwritten place holding a foreign handle (docs/design/ffi.md F12).
-   Each local's id is unique in the program, so the locals of two bodies
-   never collide. *)
-let of_program (p : T.Program.t) =
-  let s = create (projections p) in
-  let params has_this ps =
-    List.iteri (fun i (l : T.Local.t) -> if i = 0 && has_this then subject s l else param s l) ps
-  in
-  let rec block (b : T.Block.t) =
-    Option.iter (param s) b.T.Block.binder;
-    List.iter (fun st -> List.iter expr (Traverse.stat_exprs st)) b.T.Block.stats
-  and expr (e : T.Expr.t) =
-    (match e.T.Expr.node with
-    | T.Expr.Match m ->
-        List.iter
-          (fun (a : T.Arm.t) ->
-            List.iter (fun (p : T.Pattern.t) -> Option.iter (binder s) p.T.Pattern.binder) a.T.Arm.patterns)
-          m.T.Match.arms
-    | T.Expr.Lambda l ->
-        params (match e.T.Expr.ty with Ty.Verb v -> Option.is_some v.Ty.this_ | _ -> false) l.T.Lambda.params
-    | _ -> ());
-    List.iter
-      (function
-        | Traverse.Same x -> expr x
-        | Traverse.Arm b | Traverse.Handler b | Traverse.Block b | Traverse.Lambda b -> block b)
-      (Traverse.parts e)
-  in
-  List.iter
-    (fun (b : Bodies.t) ->
-      parameters s (Bodies.params b);
-      Bodies.walk ~block ~value:expr b)
-    (Bodies.all p);
-  s
+(* Every body's place states at once, for the analyses and for a pass after
+   semantics that looks up a place's state: lowering looks up the state of
+   an overwritten place holding a foreign handle (docs/design/ffi.md F12). *)
+let of_program (p : T.Program.t) = { bindings = Bindings.of_program p; projections = projections p }

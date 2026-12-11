@@ -114,7 +114,7 @@ let mint env w (v : T.Expr.t) =
          may still move; settle it first by moving it into an owner declared without `^`"
   | States.Borrowed, _
     when match States.field_path v with
-         | Some (l, _) -> Hashtbl.mem w.states.States.subjects l.T.Local.id
+         | Some (l, _) -> Bindings.is_subject w.states.States.bindings l
          | None -> false ->
       say
         "`this` is a borrow, never a source of a reference; a verb that hands out a reference \
@@ -151,8 +151,7 @@ let rec through env w (e : T.Expr.t) =
       let param_root =
         match target.T.Expr.node with
         | T.Expr.Var (T.Name_ref.Local l) ->
-            Hashtbl.mem w.states.States.params l.T.Local.id
-            || Hashtbl.mem w.states.States.subjects l.T.Local.id
+            Bindings.is_lent w.states.States.bindings l || Bindings.is_subject w.states.States.bindings l
         | _ -> false
       in
       if Ty.is_ref target.T.Expr.ty && not param_root then
@@ -192,9 +191,6 @@ let rec expr env w (e : T.Expr.t) =
       List.iter (expr env w) m.T.Match.scrutinees;
       List.iter
         (fun (a : T.Arm.t) ->
-          List.iter
-            (fun (p : T.Pattern.t) -> Option.iter (States.binder w.states) p.T.Pattern.binder)
-            a.T.Arm.patterns;
           (* A `return` in an arm gives the arm's value (docs/design/semantics.md
              §9). *)
           let verb = w.ret in
@@ -248,13 +244,12 @@ and handler_block env w ty (h : T.Handler.t) =
   w.resolve <- (match w.resolve with _ :: r -> r | [] -> [])
 
 and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
-  let has_this, ret, abort =
+  let ret, abort =
     match e.T.Expr.ty with
-    | Ty.Verb v -> (Option.is_some v.Ty.this_, v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
-    | _ -> (false, Ty.Error, Ty.Error)
+    | Ty.Verb v -> (v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
+    | _ -> (Ty.Error, Ty.Error)
   in
   let saved = (w.ret, w.abort, w.resolve) in
-  params w has_this l.T.Lambda.params;
   w.ret <- ret;
   w.abort <- abort;
   w.resolve <- [];
@@ -265,9 +260,6 @@ and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
   w.resolve <- s
 
 and block env w (b : T.Block.t) =
-  (* A block argument's binder borrows, as a parameter does
-     (control-flow.md §2.5). *)
-  Option.iter (States.param w.states) b.T.Block.binder;
   List.iter (stat env w) b.T.Block.stats
 
 and stat env w (s : T.Stat.t) =
@@ -294,41 +286,30 @@ and stat env w (s : T.Stat.t) =
       expr env w e;
       match w.resolve with ty :: _ -> store env w ty e | [] -> ())
 
-and params w has_this (ps : T.Local.t list) =
-  List.iteri
-    (fun i (p : T.Local.t) ->
-      if i = 0 && has_this then States.subject w.states p else States.param w.states p)
-    ps
-
 (* ---------------------------------------------------------------------- *)
 (* Declarations                                                           *)
 (* ---------------------------------------------------------------------- *)
 
-let fresh ?(abort = Ty.Error) projections ret =
-  { states = States.create projections; ret; abort; resolve = [] }
+let fresh ?(abort = Ty.Error) states ret = { states; ret; abort; resolve = [] }
 
-let verb env projections (sg : S.t) ps run =
-  let w = fresh ?abort:sg.S.abort projections sg.S.ret in
-  States.parameters w.states ps;
-  run w
+let verb states (sg : S.t) run = run (fresh ?abort:sg.S.abort states sg.S.ret)
 
-let run env (p : T.Program.t) =
-  let projections = States.projections p in
+let run env states (p : T.Program.t) =
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
-      | Bodies.Verb { signature; params; body } ->
-          Bodies.within env b (fun () -> verb env projections signature params (fun w -> block env w body))
+      | Bodies.Verb { signature; body; _ } ->
+          Bodies.within env b (fun () -> verb states signature (fun w -> block env w body))
       (* A subscript's body is a place, which it hands back without storing
          it anywhere (functions.md §2.9). *)
-      | Bodies.Subscript { signature; params; place } ->
-          Bodies.within env b (fun () -> verb env projections signature params (fun w -> expr env w place))
+      | Bodies.Subscript { signature; place; _ } ->
+          Bodies.within env b (fun () -> verb states signature (fun w -> expr env w place))
       | Bodies.Constant { ty; value; _ } ->
-          let w = fresh projections ty in
+          let w = fresh states ty in
           expr env w value;
           store env w ty value
       | Bodies.Enum_map { ty; entries; _ } ->
-          let w = fresh projections ty in
+          let w = fresh states ty in
           List.iter
             (fun (_, v) ->
               expr env w v;
@@ -337,7 +318,7 @@ let run env (p : T.Program.t) =
       (* A default is stored in its slot by each call that leaves its entry
          out, so it is checked once here as that store. *)
       | Bodies.Default { ty; value; _ } ->
-          let w = fresh projections ty in
+          let w = fresh states ty in
           expr env w value;
           store env w ty value)
     (Bodies.all p)

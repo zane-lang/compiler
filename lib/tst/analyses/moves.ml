@@ -136,7 +136,7 @@ let move env w (v : T.Expr.t) =
     | States.Settled, T.Expr.Field _ ->
         say "a field of a settled owner, which is overwritten in place and never moved out,"
     | States.Settled, _ -> say "this settled place"
-    | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) when Hashtbl.mem w.states.States.subjects l.T.Local.id ->
+    | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) when Bindings.is_subject w.states.States.bindings l ->
         Env.error env v.T.Expr.span
           "`this` is a borrow of the object the method was called on, and a method never moves it"
     | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) ->
@@ -229,10 +229,7 @@ let rec expr env ?(into = Ty.Error) w (e : T.Expr.t) =
       List.iter (expr env w) m.T.Match.scrutinees;
       List.iter
         (fun (a : T.Arm.t) ->
-          let binders =
-            List.filter_map (fun (p : T.Pattern.t) -> p.T.Pattern.binder) a.T.Arm.patterns
-          in
-          List.iter (States.binder w.states) binders;
+          let binders = Bindings.arm a in
           (* A `return` in an arm gives the arm's value (docs/design/semantics.md
              §9). *)
           let verb = w.ret in
@@ -342,16 +339,15 @@ and opt_handler env w ty = Option.iter (handler_block env w ty)
 
 and handler_block env w ty (h : T.Handler.t) =
   w.resolve <- ty :: w.resolve;
-  block env ~bind:(Option.to_list h.T.Handler.binder) w h.T.Handler.body;
+  block env ~bind:(Bindings.handler h) w h.T.Handler.body;
   w.resolve <- (match w.resolve with _ :: r -> r | [] -> [])
 
 and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
-  let has_this, ret, abort =
+  let ret, abort =
     match e.T.Expr.ty with
-    | Ty.Verb v -> (Option.is_some v.Ty.this_, v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
-    | _ -> (false, Ty.Error, Ty.Error)
+    | Ty.Verb v -> (v.Ty.ret, Option.value ~default:Ty.Error v.Ty.abort)
+    | _ -> (Ty.Error, Ty.Error)
   in
-  params w has_this l.T.Lambda.params;
   let saved = (w.ret, w.abort, w.resolve) in
   w.ret <- ret;
   w.abort <- abort;
@@ -365,9 +361,7 @@ and lambda env w (e : T.Expr.t) (l : T.Lambda.t) =
 (* A block is its own scope: every local it declares, [bind] included, belongs
    to that block. A block argument's binder borrows the value its callee
    passes, as a parameter borrows its argument (control-flow.md §2.5). *)
-and block env ?(bind = []) w (b : T.Block.t) =
-  Option.iter (States.param w.states) b.T.Block.binder;
-  scoped w ~bind:(Option.to_list b.T.Block.binder @ bind) (fun () -> stats env w b)
+and block env ?(bind = []) w (b : T.Block.t) = scoped w ~bind:(Bindings.block b @ bind) (fun () -> stats env w b)
 
 and stats env w (b : T.Block.t) = List.iter (stat env w) b.T.Block.stats
 
@@ -411,23 +405,17 @@ and refill env w (target : T.Expr.t) (l : T.Local.t) path =
            "%s is spent, and a store that refills it must be in the block that declares %s"
            (Env.quote (dotted (l.T.Local.name :: path))) (Env.quote l.T.Local.name))
 
-and params w has_this (ps : T.Local.t list) =
-  List.iteri
-    (fun i (p : T.Local.t) ->
-      if i = 0 && has_this then States.subject w.states p else States.param w.states p)
-    ps
-
 (* ---------------------------------------------------------------------- *)
 (* Declarations                                                           *)
 (* ---------------------------------------------------------------------- *)
 
-let fresh ?(abort = Ty.Error) projections blocks ret =
+let fresh ?(abort = Ty.Error) states blocks ret =
   {
     blocks;
     declared = Hashtbl.create 32;
     spent = Hashtbl.create 8;
     partly = Hashtbl.create 4;
-    states = States.create projections;
+    states;
     block = 0;
     ret;
     abort;
@@ -437,27 +425,25 @@ let fresh ?(abort = Ty.Error) projections blocks ret =
 
 (* A body's top block declares its parameters; [run] walks the body's code
    in it. *)
-let verb env projections blocks (sg : S.t) (ps : T.Parameter.t list) run =
-  let w = fresh ?abort:sg.S.abort projections blocks sg.S.ret in
-  States.parameters w.states ps;
+let verb states blocks (sg : S.t) (ps : T.Parameter.t list) run =
+  let w = fresh ?abort:sg.S.abort states blocks sg.S.ret in
   scoped w ~bind:(List.map (fun (p : T.Parameter.t) -> p.T.Parameter.local) ps) (fun () -> run w)
 
-let run env (p : T.Program.t) =
-  let projections = States.projections p in
+let run env states (p : T.Program.t) =
   (* Blocks are numbered across the whole run. *)
   let blocks = ref 0 in
-  let fresh = fresh projections blocks in
+  let fresh = fresh states blocks in
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
-          Bodies.within env b (fun () -> verb env projections blocks signature params (fun w -> stats env w body))
+          Bodies.within env b (fun () -> verb states blocks signature params (fun w -> stats env w body))
       (* A subscript's body is a place, not a value the subscript hands
          over (functions.md §2.9): the place is read in the body's top
          block, where its parameters are declared, and moves nothing out. *)
       | Bodies.Subscript { signature; params; place } ->
           Bodies.within env b (fun () ->
-              verb env projections blocks signature params (fun w -> expr env w place))
+              verb states blocks signature params (fun w -> expr env w place))
       | Bodies.Constant { ty; export; value; _ } ->
           let w = fresh ty in
           (match (export, value.T.Expr.node) with
