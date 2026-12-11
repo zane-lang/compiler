@@ -131,6 +131,8 @@ let scope_of_local w (l : T.Local.t) =
 let result w (e : T.Expr.t) =
   Option.value ~default:Names.empty (Hashtbl.find_opt w.results e.T.Expr.span)
 
+(* Default: only [Reference] marks a reference; every other type, a new one included, carries a name
+   only as [Read_only.carries] decides. *)
 let carries env t = match t with Ty.Reference _ -> true | t -> Read_only.carries env t
 let keep env t n = if carries env t then n else Names.empty
 
@@ -149,6 +151,8 @@ let rec place env w (e : T.Expr.t) =
   | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
     ->
       if Ty.is_ref target.T.Expr.ty then names env w target else place env w target
+  (* Default: any other node, a new one included, names places only through the reference it may be.
+     *)
   | _ -> if Ty.is_ref e.T.Expr.ty then names env w e else Names.empty
 
 (* The names of an expression's value, before any store. *)
@@ -180,6 +184,8 @@ and names env w (e : T.Expr.t) =
           (Option.value ~default:[] (Call.of_expr e))
     | T.Expr.Call_value _ | T.Expr.Op _ | T.Expr.Flip _ | T.Expr.Coerce _ | T.Expr.Coerce_elements _ ->
         passed env w (Option.value ~default:[] (Call.of_expr e))
+    (* Default: only call forms pass arguments that may name places; any other node, a new one
+       included, names none of its own, and the walk visits its parts. *)
     | _ -> Names.empty)
     (* A match's arms, and a handler's `resolve`, were walked before the
        store computed the names: the names they handed on are kept under the
@@ -261,6 +267,8 @@ let rec destination w (e : T.Expr.t) =
   | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
     ->
       destination w target
+  (* Default: only a local or a projection of one has a destination; any other node, a new one
+     included, has none, so nothing is reported against it. *)
   | _ -> None
 
 (* ---------------------------------------------------------------------- *)
@@ -333,6 +341,8 @@ and root_local w (e : T.Expr.t) =
   | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
     when not (Ty.is_ref target.T.Expr.ty) ->
       root_local w target
+  (* Default: only a local or a projection of an owner has a root local; any other node, a new one
+     included, has none. *)
   | _ -> None
 
 let record w (e : T.Expr.t) n =
@@ -348,6 +358,8 @@ let record w (e : T.Expr.t) n =
 let abort_binder (m : T.Expr.t) =
   match m.T.Expr.node with
   | T.Expr.Match { handler = Some h; _ } -> ( match Bindings.handler h with b :: _ -> Some b | [] -> None)
+  (* Default: only a match with a handler has an abort binder; any other node, a new one included,
+     binds none. *)
   | _ -> None
 
 (* A call that can abort and has no handler is in the value position of an
@@ -364,7 +376,10 @@ let unhandled env w (fr : Flow.frame) (e : T.Expr.t) =
     | T.Expr.Flip { impl = r; _ } ->
         Option.is_some r.T.Verb_ref.signature.S.abort
     | T.Expr.Call_value { callee; _ } -> (
+        (* Default: a callable value has a function type, or an unknown type after an error; any
+           other type, a new one included, declares no abort. *)
         match callee.T.Expr.ty with Ty.Verb v -> Option.is_some v.Ty.abort | _ -> false)
+    (* Default: only call forms can abort; any other node, a new one included, does not. *)
     | _ -> false
   in
   match fr.Flow.unhandled with
@@ -422,6 +437,8 @@ let hooks env w =
             check env w call Caller
               (Printf.sprintf "the binder of the caller's block %s" (Env.quote l.T.Local.name))
               (names env w { call with T.Expr.ty = t })
+        (* Default: only a local of the caller's block binder is checked here; any other value, a
+           new node included, is checked as a result. *)
         | _ -> ())
     | Flow.Return (Flow.Result ty) -> check env w v Caller "the caller's result" (stored env w ty v)
     | Flow.Return (Flow.Arm { match_; _ }) -> record w match_ (stored env w match_.T.Expr.ty v)
@@ -439,12 +456,15 @@ let hooks env w =
     (match e.T.Expr.node with
     | T.Expr.Call { callee = r; args; _ } | T.Expr.Construct { ctor = r; args; _ } -> rest env w r args
     | T.Expr.Call_value { callee; args; _ } -> (
+        (* Default: a callable value has a function type, or an unknown type after an error, which
+           passes nothing to check. *)
         match callee.T.Expr.ty with Ty.Verb v -> rest_value env w v args | _ -> ())
     | T.Expr.Op { left; right; impl; swapped; _ } ->
         let args = if swapped then [ right; left ] else [ left; right ] in
         rest env w impl (List.map (fun a -> T.Arg.Value a) args)
     | T.Expr.Flip { impl = r; value; _ } | T.Expr.Coerce { ctor = r; value } | T.Expr.Coerce_elements { ctor = r; value; _ } ->
         rest env w r [ T.Arg.Value value ]
+    (* Default: only call forms pass arguments; any other node, a new one included, passes none. *)
     | _ -> ());
     if Option.is_none (Traverse.handler e) then unhandled env w fr e
   in
@@ -459,6 +479,8 @@ let hooks env w =
         List.iter
           (fun (i, b) -> Option.iter (fun s -> add w b (names env w s)) (List.nth_opt m.T.Match.scrutinees i))
           (Bindings.arm_positions a)
+    (* Default: only a match's arms bind scrutinees; any other node, a new one included, binds none
+       here. *)
     | _ -> ()
   in
   (* The handler's binder holds the value the call aborted with, which may
@@ -490,6 +512,8 @@ let hooks env w =
         List.iter
           (fun (p : T.Local.t) -> if not (Ty.is_roaming p.T.Local.ty) then Hashtbl.replace w.params p.T.Local.id (-1))
           l.T.Lambda.params
+    (* Default: only a lambda takes parameters from outside the body; any other node, a new one
+       included, takes none. *)
     | _ -> ());
     run ()
   in

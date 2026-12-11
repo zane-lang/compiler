@@ -66,6 +66,8 @@ let rec concepts_in (t : Ty.t) =
   | Ty.Verb v ->
       (* A block runs only inside the call it is passed to, so no function
          value takes one (control-flow.md §2.1). *)
+      (* Default: only a block concept is a block parameter; any other parameter type, a new one
+         included, is not one. *)
       List.filter (function Ty.Concept (Ty.Block _) -> true | _ -> false)
         (List.map Ty.strip_mode v.Ty.params)
       @ List.map snd (List.concat_map param_concepts (Option.to_list v.Ty.this_ @ v.Ty.params))
@@ -174,6 +176,8 @@ let check_marker env span (marked : Ty.t) =
                "%s is a value type, and `^` marks only a roaming owner of a reference type; a \
                 value is never owned, only copied"
                (quote (Ty.to_string inner)))
+      (* Default: a marked reference type, or any other type, a new one included, raises no mode
+         error here; the type's own checks apply to it. *)
       | _ -> ())
 
 (* A reference-typed result is a roaming owner or a reference, written `^T`
@@ -184,7 +188,7 @@ let check_marker env span (marked : Ty.t) =
 let bare_reference env (t : Ty.t) =
   match t with
   | Ty.Reference _ | Ty.Roaming _ | Ty.Param _ | Ty.Error -> false
-  | t -> is_reference env t
+  | (Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ | Ty.Veiled _) as t -> is_reference env t
 
 let check_result env span what (t : Ty.t) =
   if bare_reference env t then
@@ -232,6 +236,8 @@ let rec filled_references env (raw : Ty.t) (inst : Ty.t) =
   | Ty.Reference (Ty.Param _), Ty.Reference x -> if is_value env x then [ (x, Under_reference) ] else []
   (* [inst] is [raw] with its parameters filled in, and an `&` type that
      fills `^` is that `&` type, so a `^` here may meet an `&` there. *)
+  (* Default: the remaining modes are listed in the next arm; a mode marker on one side and another
+     type on the other has no references to pair. *)
   | (Ty.Reference r | Ty.Roaming r), (Ty.Reference i | Ty.Roaming i) -> filled_references env r i
   (* Every other component keeps the mode it writes: a literal's entries
      are passed in the mode its entry type writes, a binder holds its value
@@ -240,6 +246,8 @@ let rec filled_references env (raw : Ty.t) (inst : Ty.t) =
      like the others, though no `&T` reaches one: verb_signatures.ml
      rejects a marked `&T` anywhere but a parameter's own type and an
      array literal's element. *)
+  (* Default: the first component lists every constructor; [Ty.zip] pairs it with the instance's
+     parts and gives none for a head it cannot pair, a new type included. *)
   | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error), _ -> (
       match Ty.zip raw inst with
       | Some (pairs, _) -> List.concat_map (fun (r, i) -> filled_references env r i) pairs
@@ -265,6 +273,8 @@ let rec modes_agree env (expected : Ty.t) (actual : Ty.t) =
   (* A function type anywhere inside the two types is held to the same
      rule, so each pair of components is compared; two types of different
      heads are unification's to reject, not this check's. *)
+  (* Default: the first component lists every constructor; [Ty.zip] pairs it with the other type's
+     parts and gives none for a head it cannot pair, a new type included. *)
   | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error), _ -> (
       match Ty.zip (Ty.strip_mode expected) (Ty.strip_mode actual) with
       | Some (pairs, _) -> List.for_all (fun (e, a) -> modes_agree env e a) pairs
@@ -292,6 +302,8 @@ let rec bare_results env ~top (raw : Ty.t) (inst : Ty.t) =
           @ (match (r.Ty.abort, i.Ty.abort) with Some r, Some i -> here r i | _ -> [])
           @ List.concat_map inside pairs
       | None -> [])
+  (* Default: the first component lists every constructor; [Ty.zip] pairs it with the instance's
+     parts and gives none for a head it cannot pair, a new type included. *)
   | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error), _ -> (
       match Ty.zip raw inst with Some (pairs, _) -> List.concat_map inside pairs | None -> [])
 
@@ -384,6 +396,8 @@ let wrong_kind env (t : Ty.t) : wrong_kind option =
     (* An array or a list is a value type, which holds only values. *)
     | Types.Element (Types.Array | Types.List), _ when holds_reference env x ->
         Some { path = steps path; bad = x; slot = Value_slot }
+    (* Default: only the slots above hold a misplaced reference; any other step or member type, a
+       new one included, is not wrong. *)
     | _ -> None
   in
   match t with
@@ -399,6 +413,7 @@ let wrong_kind env (t : Ty.t) : wrong_kind option =
 
 let describe_wrong_kind { path; bad; slot } =
   (* An `&` type is a reference, not a reference type (memory.md §2.4). *)
+  (* Default: only [Reference] marks a reference; every other type is named as a reference type. *)
   let what = match bad with Ty.Reference _ -> "a reference" | _ -> "a reference type" in
   match slot with
   | Under_reference ->
@@ -568,6 +583,8 @@ let type_argument env span (t : Ty.t) =
   | Ty.Roaming inner when not (Ty.contains_failure inner) ->
       misplaced_roaming env span "a type argument" t;
       Ty.Error
+  (* Default: only a misplaced `^` is rejected; any other type argument, a new type included, stands
+     as written. *)
   | t -> t
 
 (* [param] is set on a value parameter's own type, the only place a marked
@@ -1041,6 +1058,8 @@ let check_distinct_cycles env () =
               match type_info_of_id env tid with
               | Some { definition = Some (Distinct rhs); _ } -> follow (tid :: seen) rhs
               | _ -> false)
+        (* Default: only a named type can lead back to the declaration; any other type, a new one
+           included, cannot form a cycle of distinct types. *)
         | _ -> false
       in
       match info.definition with
@@ -1277,6 +1296,8 @@ let check_value_downstream env () =
                       `#` mould may hold one"
                      (quote info.tid.name) (quote name))
             | Ty.Param _ | Ty.Error -> ()
+            (* Default: any other member type, a new one included, is a reference only when
+               [is_reference] says it is one, and is reported then. *)
             | _ ->
                 if is_reference env t then
                   error env info.decl.span

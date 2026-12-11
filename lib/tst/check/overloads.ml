@@ -116,6 +116,8 @@ let held_literal dst (arg : Pending.t) =
     )
     when not (Ty.is_ref t) ->
       Pending.Value { e with T.Expr.ty = Ty.Concept (Ty.Array_lit (element, n)) }
+  (* Default: only an array literal of owners passed to `&T` elements changes its type; any other
+     argument, a new node or type included, is passed as it is. *)
   | _ -> arg
 
 (* The literal elements of an `ArrayRef` or a `ListRef` are stored, so
@@ -158,6 +160,8 @@ let literal_length ~open_ subst pattern actual =
   match (pattern, actual) with
   | Ty.Concept (Ty.Array_lit (_, n)), Ty.Concept (Ty.Array_lit (_, m)) -> (
       match Ty.unify_number ~open_ subst n m with Some subst -> subst | None -> subst)
+  (* Default: only two array literals have lengths to unify; any other pair, a new type included,
+     leaves the substitution as it was. *)
   | _ -> subst
 
 (* A destination type an entry of a literal converts to: one with no
@@ -172,6 +176,8 @@ let entry_parts src dst =
     match (src, dst) with
     | Ty.Concept (Ty.Array_lit (_, n)), Ty.Concept (Ty.Array_lit (_, m)) -> Ty.number_equal n m
     | Ty.Concept (Ty.Map_lit _), Ty.Concept (Ty.Map_lit _) -> true
+    (* Default: only two array literals of one length or two map literals have one shape; any other
+       pair, a new type included, does not, so no conversion is offered. *)
     | _ -> false
   in
   let parts = Entries.parts dst in
@@ -203,8 +209,11 @@ let rec conversions env site_errors (a : actual) ~what ~src ~dst =
   if Ty.agrees src dst then Some []
   else
     match (entry_parts src dst, dst) with
+    (* Default: a literal with parts converts part by part, whatever the parameter's type. *)
     | Some parts, _ -> List.fold_left in_part (Some []) parts
     | None, Ty.Concept _ -> None
+    (* Default: a value that is not a literal, against a parameter that is not a concept, a new type
+       included, converts only through an implicit constructor. *)
     | None, _ -> (
         match implicit_constructors env ~src ~dst with
         | [ found ] -> Some [ ([], dst, found) ]
@@ -236,6 +245,8 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
       in
       let* e = Entries.map_opt entry e in
       Some { e with T.Expr.ty = dst }
+  (* Default: any other value, a new node or type included, converts only through the conversions
+     [conversions] finds. *)
   | _ ->
       let* convs = conversions env site_errors a ~what ~src ~dst in
       let wrap (value : T.Expr.t) (path, leaf, ((s, subst) as found)) =
@@ -253,6 +264,8 @@ let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
   match (a.aty, dst) with
   | Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _), Ty.Concept (Ty.Array_lit _ | Ty.Map_lit _) ->
       Option.map (fun e -> Some (Pending.Value e)) (convert_expr env site_errors a ~what:"element" ~src:a.aty ~dst e)
+  (* Default: only an array or map literal passed to an array or map literal converts element by
+     element; any other pair, a new type included, does not. *)
   | _ -> None
 
 (* [t], a parameter's type or its pattern, as an argument is held
@@ -262,6 +275,8 @@ let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
 let held_pattern subst t =
   match (t, Ty.subst subst t) with
   | Ty.Roaming _, (Ty.Reference _ as r) -> Ty.strip_mode r
+  (* Default: only a roaming parameter filled with a reference holds the reference; every other
+     parameter, a new type included, holds its own type without its mode. *)
   | _ -> Ty.strip_mode t
 
 let block_params = S.block_params
@@ -270,6 +285,8 @@ let block_params = S.block_params
 let held ~kept (p : S.param) (a : actual) =
   match (p.pattern, a.aty) with
   | Ty.Param q, Ty.Reference _ when List.mem q.id kept -> a.aty
+  (* Default: only a kept block parameter filled with a reference holds the reference; every other
+     pairing holds the argument as [Ty.held_as] decides. *)
   | _ -> Ty.held_as ~dst:p.ty ~src:a.aty
 
 (* First every argument at a marked occurrence fixes the parameter it
@@ -419,6 +436,8 @@ let typed_block env id binder =
    type arguments. *)
 let finish_blocks env (o : candidate) : outcome =
   let binder (p : S.param) =
+    (* Default: only a block concept types a binder; any other parameter type, a new one included,
+       gives an unknown binder, which every check accepts silently after the error that made it. *)
     match Ty.strip_mode (Ty.subst o.subst p.ty) with Ty.Concept (Ty.Block t) -> t | _ -> Ty.Error
   in
   (* [converted] holds one entry for each of the signature's parameters
@@ -539,12 +558,16 @@ let request_coercions env (o : outcome) =
         match Verbs.signature (Env.verbs env) id with
         | Some s -> ignore (request env s (List.map (fun ((p : Ty.param), a) -> (p.id, a)) instance) e.T.Expr.span)
         | None -> ())
+    (* Default: only a conversion through a generic constructor needs an instance; every other node,
+       a new one included, requests none here. *)
     | _ -> ());
     match e.T.Expr.node with
     (* A map literal passed on whose keys and values both convert. *)
     | T.Expr.Coerce_elements { value; _ } -> requested value
     (* A literal whose entries were each converted. *)
     | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> List.iter (fun (_, entry) -> requested entry) (Entries.entries e)
+    (* Default: conversion inserts its nodes only in the argument itself and in the entries of the
+       literals it converts; any other node, a new one included, holds none. *)
     | _ -> ()
   in
   List.iter (function Some (T.Arg.Value e) -> requested e | _ -> ()) o.converted
@@ -583,6 +606,8 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
             let ctor_name = function
               | Ty.Named (tid, _) -> tid.Ty.name
               | Ty.Intrinsic { namespace; name; _ } -> "@" ^ namespace ^ "$" ^ name
+              (* Default: only named and intrinsic types are written as a constructor's name; any
+                 other type, a new one included, is written as [Ty.to_string] writes it. *)
               | t -> Ty.to_string t
             in
             let literal =

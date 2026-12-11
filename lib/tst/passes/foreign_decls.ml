@@ -31,6 +31,8 @@ let handle_of env (t : Ty.t) =
       match Type_decls.type_info_of_id env tid with
       | Some { definition = Some (Handle h); _ } -> Some (tid, h)
       | _ -> None)
+  (* Default: only a named type can be a foreign handle; any other type, a new one included, is not
+     one, and the crossing check rejects it. *)
   | _ -> None
 
 let is_capability (h : Nodes.Handle.t) = h.Nodes.Handle.free = None
@@ -50,6 +52,8 @@ let rec c_held ?(seen = []) env (t : Ty.t) =
           c_held ~seen:(tid :: seen) env (Ty.instantiate params args rhs)
       | Some { definition = Some (Struct _ | Variant _); _ } -> Type_decls.is_reference env t
       | _ -> false)
+  (* Default: only a named type can be a reference type C holds; any other type, a new one included,
+     is not held, the answer lowering's [c_held] gives too. *)
   | _ -> false
 
 (* The struct a handle's `cType` names in [iface], by its identity: a typedef
@@ -271,6 +275,8 @@ let rec value_struct env ?(path = []) ?(budget = ref 100_000) ?(checked = Hashtb
           Hashtbl.replace checked t found;
           found
       | _ -> None)
+  (* Default: only a named value type can be a C-compatible struct; any other type, a new one
+     included, is not one, and the crossing check rejects it. *)
   | _ -> None
 
 and field_compatible env ~path ~budget ~checked t =
@@ -287,10 +293,15 @@ let list_of t = match Ty.prim_args Intrinsic.List t with Some [ Ty.Type e ] -> s
 
 let crossing env (t : Ty.t) =
   match (t, Ty.prim t) with
+  (* Default: the primitive decides the crossing, whatever the type's head. *)
   | _, Some (Intrinsic.Bool, []) -> Some Bool
+  (* Default: the primitive decides the crossing, whatever the type's head. *)
   | _, Some (Intrinsic.Unit, []) -> Some Unit
+  (* Default: the primitive decides the crossing, whatever the type's head. *)
   | _, Some (Intrinsic.String, []) -> Some Bytes
   | Ty.Verb v, _ -> Some (Function v)
+  (* Default: any other type, a new one included, crosses only as one of the shapes below, and a
+     type that is none of them does not cross. *)
   | t, _ -> (
       match (scalar_of t, array_of t, list_of t, value_struct env t, handle_of env t) with
       | Some s, _, _, _, _ -> Some (Scalar s)
@@ -534,8 +545,11 @@ and function_param env (t : Ty.t) =
   | Ty.Reference _, _ -> false
   | Ty.Roaming _, Some (Handle (tid, _)) -> data_handle tid
   | Ty.Roaming _, _ -> false
+  (* Default: a bare value of these crossings is passed whatever its type's head. *)
   | _, Some (Scalar _ | Bool | Value _ | Bytes | Array _ | Span _) -> true
+  (* Default: a bare data handle is passed whatever its type's head. *)
   | _, Some (Handle (tid, _)) -> data_handle tid
+  (* Default: any other type, a new one included, is not one C may pass to a function value. *)
   | _ -> false
 
 (* Whether a function value may give C a value of [t] (§3.6): a scalar, a
@@ -605,12 +619,14 @@ let check_form env (v : verb) =
       | Ty.Concept _ -> error env span "a foreign verb takes no concept-typed parameter and no block (ffi.md §3.1)"
       | Ty.Reference _ | Ty.Roaming _ ->
           error env span "a foreign verb's parameter is written bare: C borrows what it is passed (ffi.md §3.4, §4.4)"
-      | _ -> ())
+      | Ty.Named _ | Ty.Intrinsic _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> ())
     (match s.S.kind with S.Method -> List.tl s.S.params | _ -> s.S.params)
     v.param_spans;
   let handle_result = Option.is_some (handle_of env s.S.ret) in
   (match (s.S.ret, handle_result) with
   | Ty.Reference _, _ -> error env (ret_span v) "a foreign verb returns a handle as a new roaming owner, written `^` (ffi.md §3.5)"
+  (* Default: only an `&` result is rejected here; every other result type, a new one included, is
+     checked by its crossing. *)
   | _ -> ());
   match s.S.abort with
   | None -> ()
