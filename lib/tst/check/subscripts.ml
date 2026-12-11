@@ -17,10 +17,10 @@ open Members
 
 (* A subscript's body typed at one set of arguments, with its parameters as
    locals. *)
-let subscript_body env (d : decl) (s : S.t) subst =
+let subscript_body ~walk env (d : decl) (s : S.t) subst =
   match d.kind with
   | Verb { N.Verb_decl.node = N.Verb_decl.Subscript { value; _ }; _ } ->
-      let ctx, params = verb_context env d s subst in
+      let ctx, params = verb_context ~walk env d s subst in
       let v = expr env ctx value in
       let rec is_place (e : T.Expr.t) =
         match e.T.Expr.node with
@@ -43,7 +43,7 @@ let subscript_key id subst (s : S.t) =
   string_of_int id ^ ":"
   ^ String.concat "," (List.map (fun (_, a) -> Ty.arg_to_string a) (binding_args s subst))
 
-let subscript_result env ?args (d : decl) (s : S.t) subst at =
+let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
   let key = subscript_key d.id subst s in
   match Hashtbl.find_opt env.instances.subscript_results key with
   | Some (Some t) -> t
@@ -52,7 +52,7 @@ let subscript_result env ?args (d : decl) (s : S.t) subst at =
       Ty.Error
   | None -> (
       Hashtbl.replace env.instances.subscript_results key None;
-      let body () = subscript_body env d s subst in
+      let body () = subscript_body ~walk env d s subst in
       let checked = if subst <> [] then in_instance env ?args s subst at body else body () in
       match checked with
       | Some (locals, v) ->
@@ -93,7 +93,7 @@ let subscript env ctx span target args =
           let ty =
             match o.sig_.owner with
             | S.Intrinsic _ -> Ty.subst o.subst o.sig_.ret
-            | S.Declared id -> subscript_result env ~args:o.converted (Names.decl env.names id) o.sig_ o.subst span
+            | S.Declared id -> subscript_result ~walk:ctx.walk env ~args:o.converted (Names.decl env.names id) o.sig_ o.subst span
           in
           let args = List.filter_map (function Some (T.Arg.Value e) -> Some e | _ -> None) (List.tl o.converted) in
           mk (T.Expr.Subscript { target; impl = verb_ref o.sig_ o.subst; args }) ty span

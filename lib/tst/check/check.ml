@@ -28,20 +28,21 @@
      and [Statements].
 
    A module earlier in the list types a subexpression or a nested block
-   through [Walk], since [Expressions] and [Statements] come last. This
-   module installs the two functions in [Walk], and [Program], which runs the
-   walk over every body of the build, reaches the walk through this module,
-   so the walk is always installed before it runs. The modules the walk reads
+   through [Walk], since [Expressions] and [Statements] come last. [Walk]
+   calls the two functions the context carries ([Context.walk]): this
+   module builds that record, and every entry point below that starts a body
+   hands it to the body's first context. [Program], which runs the walk over
+   every body of the build, starts each body through this module. The modules the walk reads
    but that are not part of it sit beside it: [Context], [Instances],
    [Overloads], [Termination], [Coverage] and [Supplied]. *)
 
-let () =
-  Walk.expr_ref := Expressions.expr;
-  Walk.block_in_ref := Statements.block_in
-
+let walk = { Context.expr = Expressions.expr; block_in = Statements.block_in }
 let expr = Expressions.expr
 let block_in = Statements.block_in
-let verb_context = Verb_context.verb_context
+let verb_context env = Verb_context.verb_context ~walk env
+let package_context env = Constants.package_context ~walk env
+let constant_type env = Constants.constant_type ~walk env
+let constant_value env = Constants.value ~walk env
 let subscript_key = Subscripts.subscript_key
-let subscript_result = Subscripts.subscript_result
-let subscript_body = Subscripts.subscript_body
+let subscript_result env = Subscripts.subscript_result ~walk env
+let subscript_body env = Subscripts.subscript_body ~walk env

@@ -21,7 +21,7 @@ open Context
 (* A constant's value, an enum-map entry and an exported lambda are typed in
    the context of their package, with no locals and no generic parameters.
    An exported constant is root-package code ([Exports]). *)
-let package_context env (d : decl) =
+let package_context ~walk env (d : decl) =
   {
     file = d.file;
     package = d.package;
@@ -33,18 +33,19 @@ let package_context env (d : decl) =
     resolve_target = No_resolve;
     is_mut = false;
     building = None;
+    walk;
   }
 
 (* The typed value of constant [d], typed the first time a program asks for
    it; [None] while it is being typed, and for a declaration that is not a
    constant. *)
-let rec value env (d : decl) =
+let rec value ~walk env (d : decl) =
   match (d.kind, Hashtbl.find_opt env.constant_values d.id) with
   | Constant _, Some v -> v
   | Constant { name; type_; value; _ }, None ->
       Hashtbl.replace env.constant_values d.id None;
-      let ctx = package_context env d in
-      let declared = if Declarations.bare_generic env ctx type_ then None else Some (constant_type env d) in
+      let ctx = package_context ~walk env d in
+      let declared = if Declarations.bare_generic env ctx type_ then None else Some (constant_type ~walk env d) in
       let s = Declarations.symbol env ctx ~what:"a constant" ~roaming:false ?declared name type_ value in
       (* A cycle through the value has settled the type already, as an error. *)
       if Verbs.constant_type env.verbs d.id = None then Verbs.set_constant_type env.verbs d.id s.declared;
@@ -53,11 +54,11 @@ let rec value env (d : decl) =
   | _ -> None
 
 (* Constant [d]'s type. *)
-and constant_type env (d : decl) =
+and constant_type ~walk env (d : decl) =
   match (Verbs.constant_type env.verbs d.id, d.kind) with
   | Some ty, _ -> ty
   | None, Constant { name; type_; _ } ->
-      let ctx = package_context env d in
+      let ctx = package_context ~walk env d in
       let ty =
         (* The written type is checked as storage where it is first
            resolved, so every reader of the constant, its own value
@@ -76,7 +77,7 @@ and constant_type env (d : decl) =
           Ty.Error
         end
         else begin
-          ignore (value env d);
+          ignore (value ~walk env d);
           Option.value ~default:Ty.Error (Verbs.constant_type env.verbs d.id)
         end
       in
