@@ -503,7 +503,9 @@ only a list whose elements are each one byte.
 
 `refusedInInstance` is the refusal of `textOfInts` inside an instance of a
 generic verb, so its error carries the instance's chain as a note, as an
-error pass 5 or an analysis finds inside an instance does.
+error pass 5 or an analysis finds inside an instance does. `refusedInLambda`
+makes the same refusal in a lambda written in the instance, which lowering
+lifts out and lowers after the instance's body.
 
 `appendOwners` is one too: `@primitives$appendRange` on a `List<String>`.
 The runtime copies the range's bytes, so lowering takes only elements that

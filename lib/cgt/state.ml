@@ -11,18 +11,14 @@ open Nodes
 
 (* [refuse] raises [Refusal] with the span and message alone. The body of
    the verb being lowered renders it through the verb's provenance
-   ([rendered]), as pass 5 renders its own errors (Tst.Provenance), and
-   raises [Refused] with the diagnostic, which bodies around it let through,
-   so the innermost verb names the instance. *)
+   ([rendered], below), as pass 5 renders its own errors (Tst.Provenance),
+   and raises [Refused] with the diagnostic, which bodies around it let
+   through, so the innermost verb names the instance. *)
 exception Refusal of Source.Span.t * string
 exception Refused of Diagnostic.t
 
 let refuse span message = raise (Refusal (span, message))
 let render provenance span message = fst (Tst.Provenance.report provenance span message)
-
-(* [lower ()] with a refusal rendered through [provenance]. *)
-let rendered provenance lower =
-  try lower () with Refusal (span, message) -> raise (Refused (render provenance span message))
 
 (* The internal errors every part of lowering raises when the tree breaks an
    invariant pass 5 holds, each worded once. *)
@@ -264,6 +260,10 @@ type state = {
      only if a callee can drop a fresh owner moved into it: by function and
      arena, the callees and `^T` parameters the arena is for (Regions). *)
   mutable current : string;
+  (* The provenance of the innermost verb being lowered ([rendered]), which
+     a verb lifted out of its body, a lambda or a spawned call's wrapper,
+     carries, since it is lowered after that body. *)
+  mutable provenance : Tst.Provenance.t;
   wants : (string * int, (string * int) list) Hashtbl.t;
   (* Whether the build is a library's object, whether a package's verbs are
      exported from it for other objects to link against
@@ -376,6 +376,7 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     aborts = Tty.Error;
     spawned = [];
     current = "";
+    provenance = Tst.Provenance.Plain;
     wants = Hashtbl.create 16;
     library;
     import_bodies;
@@ -397,6 +398,22 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     thunks = [];
     places = None;
   }
+
+(* [lower ()] at [provenance]: a refusal it raises is rendered through
+   [provenance], and a verb it lifts out carries [provenance]. *)
+let rendered st provenance lower =
+  let outer = st.provenance in
+  st.provenance <- provenance;
+  match lower () with
+  | v ->
+      st.provenance <- outer;
+      v
+  | exception Refusal (span, message) ->
+      st.provenance <- outer;
+      raise (Refused (render provenance span message))
+  | exception e ->
+      st.provenance <- outer;
+      raise e
 
 let fresh st =
   st.next <- st.next + 1;

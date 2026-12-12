@@ -78,8 +78,20 @@ def design_sections():
     return found
 
 
+# A backslash that continues a string on the next line, with the next
+# line's indentation.
+CONTINUATION = re.compile(r"\\\r?\n\s*")
+
+
+def blank(m):
+    """[m] as spaces, its line breaks kept, so offsets stay the source's."""
+    return re.sub(r"[^\n]", " ", m.group(0))
+
+
 def strings(source):
-    """Each string literal outside comments, as (offset, text)."""
+    """Each string literal outside comments, as (offset, text). A string in a
+    comment is still read as one, as the OCaml lexer reads it, so a quote in
+    a comment opens a string there too."""
     i, depth, n = 0, 0, len(source)
     while i < n:
         if source.startswith("(*", i):
@@ -91,10 +103,12 @@ def strings(source):
             while j < n and source[j] != '"':
                 j += 2 if source[j] == "\\" else 1
             if not depth:
-                yield i, re.sub(r"\\\n\s*", "", source[i + 1 : j])
+                yield i, CONTINUATION.sub("", source[i + 1 : j])
             i = j + 1
-        elif not depth and source.startswith("'\"'", i):
+        elif source.startswith("'\"'", i):
             i += 3
+        elif source.startswith("'\\\"'", i):
+            i += 4
         else:
             i += 1
 
@@ -104,24 +118,26 @@ def numbers(listed):
 
 
 def citations(source):
-    """Each citation in [source], as (offset, document, section, is_design)."""
-    flat = re.sub(r"\\\n\s*", " ", source)
-    # Offsets in [flat] stay close enough to name the line: a continuation
-    # only shortens a line's whitespace.
+    """Each citation in [source], as (offset, document, section, kind): kind
+    "free" for a free-text citation of the specification, "cite" for a
+    `Cite` call's, "design" for a design note's."""
+    # A continuation is blanked, not removed, so a citation it splits still
+    # matches and every offset is the source's.
+    flat = CONTINUATION.sub(blank, source)
     for m in FREE_SPEC.finditer(flat):
         for number in re.findall(NUMBER, m.group(2)):
-            yield m.start(), m.group(1), number, False
+            yield m.start(), m.group(1), number, "free"
     for m in FREE_DESIGN.finditer(flat):
-        yield m.start(), m.group(1), m.group(2).lstrip("§ "), True
+        yield m.start(), m.group(1), m.group(2).lstrip("§ "), "design"
     for m in CITE_SPEC.finditer(source):
         for number in numbers(m.group(2)):
-            yield m.start(), m.group(1), number, False
+            yield m.start(), m.group(1), number, "cite"
     for m in CITE_SPECS.finditer(source):
         for pair in CITE_PAIR.finditer(m.group(1)):
             for number in numbers(pair.group(2)):
-                yield m.start(), pair.group(1), number, False
+                yield m.start(), pair.group(1), number, "cite"
     for m in CITE_DESIGN.finditer(source):
-        yield m.start(), m.group(1), m.group(2), True
+        yield m.start(), m.group(1), m.group(2), "design"
 
 
 def main():
@@ -135,10 +151,15 @@ def main():
         rel = path.relative_to(ROOT).as_posix()
         source = path.read_text(encoding="utf-8")
         line = lambda offset: source.count("\n", 0, offset) + 1
-        for offset, doc, number, is_design in citations(source):
-            if is_design:
+        for offset, doc, number, kind in citations(source):
+            if kind == "design":
                 if (doc, number) not in design:
                     failures.append(f"{rel}:{line(offset)}: docs/design/{doc} has no {number}")
+            elif kind == "cite" and doc not in spec_docs:
+                # A free-text citation may name a document of this
+                # repository or another; a `Cite` call names the
+                # specification's.
+                failures.append(f"{rel}:{line(offset)}: the specification has no document {doc}")
             elif doc in spec_docs and (doc, number) not in spec:
                 if (rel, doc, number) in KNOWN_STALE:
                     still_stale.add((rel, doc, number))

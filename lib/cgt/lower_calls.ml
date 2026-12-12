@@ -89,7 +89,7 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
              is, and an `&` element is where the reference is held, which
              the caller reads (Lower.expr, Subscript). *)
           let place =
-            match w.storage st inner span e with
+            match rendered st v.provenance (fun () -> w.storage st inner span e) with
             | Some p -> p
             | None -> Diagnostic.bug ~span "lowering expected a subscript's body to name a place"
           in
@@ -744,7 +744,7 @@ and expand w st ctx span v args handler ret =
       (* Default: only a [Leave] of the label leaves it; any other statement does not. *)
       ~stat:(function Stat.Leave l -> l = label | _ -> false)
   in
-  match binds @ rendered v.provenance (fun () -> w.block st inner v.body) with
+  match binds @ rendered st v.provenance (fun () -> w.block st inner v.body) with
   | [ Stat.Assign { place = { local; path = []; deref = false; _ }; value }; Stat.Leave l ]
     when Some local = result && l = label && not (named value) ->
       value

@@ -130,7 +130,7 @@ let func st (v : verb) : Func.t =
     let body =
       match Hashtbl.find_opt st.foreign_verbs v.key with
       | Some f -> Lower_foreign.body st ctx env span v f
-      | None -> rendered v.provenance (fun () -> block ~enter st ctx v.body)
+      | None -> rendered st v.provenance (fun () -> block ~enter st ctx v.body)
     in
     { Func.symbol = symbol st v; linkage; params = given; places; ret = returned o; body; values = st.values }
   end
