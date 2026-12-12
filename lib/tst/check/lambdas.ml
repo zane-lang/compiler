@@ -79,6 +79,8 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
            "the subject is written %s, and it is always a borrow, so neither `^` nor `&` is \
             written on `this`"
            (quote (Ty.to_string t)))
+  (* Default: only a subject written with a mode is reported; a subject of any other type, a new one
+     included, or no subject, is accepted. *)
   | _ -> ());
   Type_decls.check_function_types env span (Ty.Verb v);
   mk

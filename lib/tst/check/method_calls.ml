@@ -18,6 +18,8 @@ open Function_calls
 (* The methods named [text] whose subject is a type parameter
    (generics.md §3.7) that the file writes bare: the methods of its own
    package, and those an import spells [text] (functions.md §6.1, step 3). *)
+(* Default: only a type parameter first parameter makes a verb apply to any subject; any other type,
+   a new one included, does not. *)
 let any_type (s : S.t) = match s.S.params with { S.ty = Ty.Param _; _ } :: _ -> true | _ -> false
 
 let any_subject env ctx text =
@@ -109,6 +111,8 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
                else "this function value is not `mut`, so it is called with `:`")
           else if m then write_subject env ctx subject;
           call_value env ~flow ~as_method:true ctx span fn actuals handle
+      (* Default: only a local function value with a subject is called as a method here; any other
+         value, a new node or type included, is looked up as a method by name. *)
       | _ ->
           let home_stage =
             match Verb_signatures.home subject.aty with Some h -> named_in h text | None -> []

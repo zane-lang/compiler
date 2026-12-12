@@ -494,7 +494,11 @@ let resolve_head env scope (name : N.Name_type.t) : head =
       match List.assoc_opt text scope.params with
       | Some arg ->
           (match (List.assoc_opt text scope.generics, arg) with
+          (* Default: only a generic or a type or number parameter records a use; any other bound
+             argument, a new type included, has none to record. *)
           | Some p, _ | None, (Ty.Type (Ty.Param p) | Ty.Number (Ty.Number_param p)) -> Uses.param (Env.uses env) id.N.Name.span p
+          (* Default: any other bound argument with no generic of that name, a new type included,
+             records no use. *)
           | None, _ -> ());
           Bound arg
       | None -> (
@@ -1138,6 +1142,8 @@ let check_growing_arguments env () =
       | Ty.Number (Ty.Known _) -> []
     in
     let bare =
+      (* Default: only a type or number parameter is a bare argument; any other argument, a new type
+         included, is not. *)
       match arg with Ty.Type (Ty.Param _) | Ty.Number (Ty.Number_param _) -> true | _ -> false
     in
     List.iter

@@ -69,8 +69,8 @@ let comptime env ctx span (call : N.Verb_call.t) =
   let checked =
     match (call.N.Verb_call.node, e.T.Expr.node) with
     | _, T.Expr.Invalid -> false
-    (* Default: any checked call that is not a mut method call goes on to the arms below, whatever
-       node it is. *)
+    (* Default: a `!` call is refused whatever node checking gave it, since a comptime call never
+       writes a subject; a call checked into a new node is refused for the same reason. *)
     | N.Verb_call.Call { form = N.Call_form.Method { is_mut = true }; _ }, _ ->
         error env span
           "a `comptime` call writes no subject, so a `!` call is never marked; mark a `:` call or a function call";

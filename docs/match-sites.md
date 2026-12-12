@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (108)
+### With a default arm (115)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -52,8 +52,10 @@ file against the code.
 - `specialized` in `lib/cgt/lower_spawn.ml`
 - `wrapped` in `lib/cgt/lower_spawn.ml`
 - `constants_in_order` in `lib/cgt/program.ml`
+- `library_roots` in `lib/cgt/program.ml`
 - `name_lambdas` in `lib/cgt/program.ml`
 - `prepare` in `lib/cgt/program.ml`
+- `program` in `lib/cgt/program.ml`
 - `spawned` in `lib/cgt/program.ml`
 - `written_back` in `lib/cgt/program.ml`
 - `owned_place` in `lib/cgt/type_layout.ml`
@@ -63,6 +65,7 @@ file against the code.
 - `tally` in `lib/cgt/verbs.ml`
 - `bound_by` in `lib/tst/analyses/bindings.ml`
 - `of_program` in `lib/tst/analyses/bindings.ml`
+- `bindings` in `lib/tst/analyses/borrows.ml`
 - `walk` in `lib/tst/analyses/borrows.ml`
 - `body` in `lib/tst/analyses/comptime_locals.ml`
 - `exiting_call` in `lib/tst/analyses/comptime_locals.ml`
@@ -84,6 +87,7 @@ file against the code.
 - `pass` in `lib/tst/analyses/moves.ml`
 - `reads_only` in `lib/tst/analyses/moves.ml`
 - `run` in `lib/tst/analyses/moves.ml`
+- `call` in `lib/tst/analyses/pool_elements.ml`
 - `expr` in `lib/tst/analyses/pool_elements.ml`
 - `node` in `lib/tst/analyses/pool_elements.ml`
 - `root` in `lib/tst/analyses/pool_elements.ml`
@@ -105,6 +109,7 @@ file against the code.
 - `beside` in `lib/tst/analyses/spawns.ml`
 - `is_mut_call` in `lib/tst/analyses/spawns.ml`
 - `passed` in `lib/tst/analyses/spawns.ml`
+- `rebinding` in `lib/tst/analyses/spawns.ml`
 - `through_reference` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `contingent_step` in `lib/tst/analyses/states.ml`
@@ -117,24 +122,19 @@ file against the code.
 - `no_reads` in `lib/tst/check/comptime_check.ml`
 - `reading` in `lib/tst/check/comptime_check.ml`
 - `call_value` in `lib/tst/check/function_calls.ml`
+- `method_call` in `lib/tst/check/method_calls.ml`
 - `negated_literal` in `lib/tst/check/operator_calls.ml`
+- `bind_explicit` in `lib/tst/check/overloads.ml`
 - `convert_expr` in `lib/tst/check/overloads.ml`
+- `held_literal` in `lib/tst/check/overloads.ml`
 - `request_coercions` in `lib/tst/check/overloads.ml`
 - `place_root` in `lib/tst/check/places.ml`
 - `subscript_body` in `lib/tst/check/subscripts.ml`
-- `rows` in `lib/tst/model/entries.ml`
 
-### Without a default arm (14)
+### Without a default arm (7)
 
-- `library_roots` in `lib/cgt/program.ml`
-- `program` in `lib/cgt/program.ml`
-- `bindings` in `lib/tst/analyses/borrows.ml`
-- `call` in `lib/tst/analyses/pool_elements.ml`
-- `rebinding` in `lib/tst/analyses/spawns.ml`
-- `method_call` in `lib/tst/check/method_calls.ml`
-- `bind_explicit` in `lib/tst/check/overloads.ml`
-- `held_literal` in `lib/tst/check/overloads.ml`
 - `of_expr` in `lib/tst/model/call.ml`
+- `rows` in `lib/tst/model/entries.ml`
 - `handler` in `lib/tst/model/traverse.ml`
 - `parts` in `lib/tst/model/traverse.ml`
 - `projected` in `lib/tst/model/traverse.ml`
@@ -143,9 +143,14 @@ file against the code.
 
 ## `Tst.Nodes.Stat.node`
 
-### With a default arm (8)
+### With a default arm (13)
 
+- `payload_pieces` in `lib/cgt/lower.ml`
+- `returns_path` in `lib/cgt/lower_calls.ml`
+- `subscript` in `lib/cgt/lower_calls.ml`
+- `fill` in `lib/cgt/lower_data.ml`
 - `spawned` in `lib/cgt/program.ml`
+- `size` in `lib/cgt/verbs.ml`
 - `stored` in `lib/cgt/verbs.ml`
 - `tally` in `lib/cgt/verbs.ml`
 - `bindings` in `lib/tst/analyses/borrows.ml`
@@ -154,14 +159,9 @@ file against the code.
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `stays` in `lib/tst/check/comptime_check.ml`
 
-### Without a default arm (19)
+### Without a default arm (14)
 
-- `payload_pieces` in `lib/cgt/lower.ml`
 - `stat` in `lib/cgt/lower.ml`
-- `returns_path` in `lib/cgt/lower_calls.ml`
-- `subscript` in `lib/cgt/lower_calls.ml`
-- `fill` in `lib/cgt/lower_data.ml`
-- `size` in `lib/cgt/verbs.ml`
 - `of_program` in `lib/tst/analyses/bindings.ml`
 - `declared_at` in `lib/tst/analyses/comptime_locals.ml`
 - `free` in `lib/tst/analyses/comptime_locals.ml`
@@ -178,7 +178,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (112)
+### With a default arm (123)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -199,7 +199,9 @@ file against the code.
 - `export_signature` in `lib/cgt/lower_foreign.ml`
 - `lambda` in `lib/cgt/lower_lambda.ml`
 - `spawn` in `lib/cgt/lower_spawn.ml`
+- `specialized` in `lib/cgt/lower_spawn.ml`
 - `verb_result` in `lib/cgt/lower_workers.ml`
+- `c_held_shared` in `lib/cgt/program.ml`
 - `func` in `lib/cgt/program.ml`
 - `laid_out` in `lib/cgt/program.ml`
 - `written_back` in `lib/cgt/program.ml`
@@ -209,8 +211,10 @@ file against the code.
 - `shape` in `lib/cgt/type_layout.ml`
 - `type_definition` in `lib/language_server/server.ml`
 - `lambda_has_subject` in `lib/tst/analyses/bindings.ml`
+- `bindings` in `lib/tst/analyses/borrows.ml`
 - `roles` in `lib/tst/analyses/borrows.ml`
 - `walk` in `lib/tst/analyses/borrows.ml`
+- `subject` in `lib/tst/analyses/comptime_locals.ml`
 - `lambda_frame` in `lib/tst/analyses/flow.ml`
 - `owning` in `lib/tst/analyses/moves.ml`
 - `expr` in `lib/tst/analyses/pool_elements.ml`
@@ -219,6 +223,8 @@ file against the code.
 - `hooks` in `lib/tst/analyses/scopes.ml`
 - `unhandled` in `lib/tst/analyses/scopes.ml`
 - `behind_references` in `lib/tst/analyses/spawns.ml`
+- `is_mut_call` in `lib/tst/analyses/spawns.ml`
+- `rebinding` in `lib/tst/analyses/spawns.ml`
 - `through_reference` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `constructor_call` in `lib/tst/check/constructor_calls.ml`
@@ -238,6 +244,8 @@ file against the code.
 - `match_` in `lib/tst/check/matches.ml`
 - `member` in `lib/tst/check/members.ml`
 - `type_member` in `lib/tst/check/members.ml`
+- `any_type` in `lib/tst/check/method_calls.ml`
+- `method_call` in `lib/tst/check/method_calls.ml`
 - `name_value` in `lib/tst/check/name_values.ml`
 - `flip` in `lib/tst/check/operator_calls.ml`
 - `conversions` in `lib/tst/check/overloads.ml`
@@ -278,37 +286,32 @@ file against the code.
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
 - `bare_results` in `lib/tst/passes/type_decls.ml`
 - `check_distinct_cycles` in `lib/tst/passes/type_decls.ml`
+- `check_growing_arguments` in `lib/tst/passes/type_decls.ml`
 - `check_marker` in `lib/tst/passes/type_decls.ml`
 - `check_value_downstream` in `lib/tst/passes/type_decls.ml`
 - `concepts_in` in `lib/tst/passes/type_decls.ml`
 - `describe_wrong_kind` in `lib/tst/passes/type_decls.ml`
 - `filled_references` in `lib/tst/passes/type_decls.ml`
 - `modes_agree` in `lib/tst/passes/type_decls.ml`
+- `resolve_head` in `lib/tst/passes/type_decls.ml`
 - `type_argument` in `lib/tst/passes/type_decls.ml`
 - `wrong_kind` in `lib/tst/passes/type_decls.ml`
 - `build` in `lib/tst/passes/verb_signatures.ml`
 - `check_constructor_target` in `lib/tst/passes/verb_signatures.ml`
+- `check_modes` in `lib/tst/passes/verb_signatures.ml`
 - `check_overload_set` in `lib/tst/passes/verb_signatures.ml`
 - `enum_map` in `lib/tst/passes/verb_signatures.ml`
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (44)
+### Without a default arm (33)
 
-- `specialized` in `lib/cgt/lower_spawn.ml`
-- `c_held_shared` in `lib/cgt/program.ml`
 - `ty_` in `lib/cgt/symbol.ml`
 - `mode` in `lib/tst/analyses/bindings.ml`
-- `bindings` in `lib/tst/analyses/borrows.ml`
-- `subject` in `lib/tst/analyses/comptime_locals.ml`
 - `carries` in `lib/tst/analyses/read_only.ml`
 - `store` in `lib/tst/analyses/references.ml`
 - `unsettable_handle` in `lib/tst/analyses/references.ml`
-- `is_mut_call` in `lib/tst/analyses/spawns.ml`
-- `rebinding` in `lib/tst/analyses/spawns.ml`
 - `local_state` in `lib/tst/analyses/states.ml`
-- `any_type` in `lib/tst/check/method_calls.ml`
-- `method_call` in `lib/tst/check/method_calls.ml`
 - `fits` in `lib/tst/index.ml`
 - `block_params` in `lib/tst/model/signature.ml`
 - `canonical` in `lib/tst/model/ty.ml`
@@ -330,19 +333,16 @@ file against the code.
 - `members` in `lib/tst/model/types.ml`
 - `bare_reference` in `lib/tst/passes/type_decls.ml`
 - `check_function_types` in `lib/tst/passes/type_decls.ml`
-- `check_growing_arguments` in `lib/tst/passes/type_decls.ml`
 - `param_concepts` in `lib/tst/passes/type_decls.ml`
 - `report_kinds` in `lib/tst/passes/type_decls.ml`
-- `resolve_head` in `lib/tst/passes/type_decls.ml`
 - `stray_reference` in `lib/tst/passes/type_decls.ml`
 - `check_implicit_source` in `lib/tst/passes/verb_signatures.ml`
-- `check_modes` in `lib/tst/passes/verb_signatures.ml`
 - `home` in `lib/tst/passes/verb_signatures.ml`
 - `type_key` in `lib/tst/passes/verb_signatures.ml`
 
 ## `Cgt.Nodes.Expr.node`
 
-### With a default arm (106)
+### With a default arm (111)
 
 - `changes_expr` in `lib/cgt/list_pure.ml`
 - `expand` in `lib/cgt/lower_calls.ml`
@@ -399,6 +399,8 @@ file against the code.
 - `unrolled` in `lib/codegen/loop_copies.ml`
 - `versioned` in `lib/codegen/loop_copies.ml`
 - `affine` in `lib/codegen/loop_shapes.ml`
+- `around` in `lib/codegen/loop_shapes.ml`
+- `counter` in `lib/codegen/loop_shapes.ml`
 - `depth` in `lib/codegen/loop_shapes.ml`
 - `element` in `lib/codegen/loop_shapes.ml`
 - `facts` in `lib/codegen/loop_shapes.ml`
@@ -406,10 +408,12 @@ file against the code.
 - `idle_counter` in `lib/codegen/loop_shapes.ml`
 - `invariant_lists` in `lib/codegen/loop_shapes.ml`
 - `light` in `lib/codegen/loop_shapes.ml`
+- `looped_pushes` in `lib/codegen/loop_shapes.ml`
 - `may_grow` in `lib/codegen/loop_shapes.ml`
 - `members_only` in `lib/codegen/loop_shapes.ml`
 - `names` in `lib/codegen/loop_shapes.ml`
 - `own_lists` in `lib/codegen/loop_shapes.ml`
+- `push_of` in `lib/codegen/loop_shapes.ml`
 - `ranged_accesses` in `lib/codegen/loop_shapes.ml`
 - `scans` in `lib/codegen/loop_shapes.ml`
 - `slot_of` in `lib/codegen/loop_shapes.ml`
@@ -438,6 +442,7 @@ file against the code.
 - `wide` in `lib/optimize/fold.ml`
 - `writes` in `lib/optimize/fold.ml`
 - `func` in `lib/optimize/literal_locals.ml`
+- `func` in `lib/optimize/loop_pushes.ml`
 - `grows_expr` in `lib/optimize/loop_pushes.ml`
 - `pure` in `lib/optimize/loop_pushes.ml`
 - `push_function` in `lib/optimize/loop_pushes.ml`
@@ -451,7 +456,7 @@ file against the code.
 - `addressed` in `lib/optimize/strip.ml`
 - `fits` in `lib/optimize/strip.ml`
 
-### Without a default arm (13)
+### Without a default arm (8)
 
 - `Expr.kind` in `lib/cgt/nodes.ml`
 - `expr` in `lib/cgt/to_tree_graph.ml`
@@ -460,16 +465,11 @@ file against the code.
 - `expr_parts` in `lib/cgt/traverse.ml`
 - `map_expr_parts` in `lib/cgt/traverse.ml`
 - `renamed_expr` in `lib/cgt/traverse.ml`
-- `around` in `lib/codegen/loop_shapes.ml`
-- `counter` in `lib/codegen/loop_shapes.ml`
-- `looped_pushes` in `lib/codegen/loop_shapes.ml`
-- `push_of` in `lib/codegen/loop_shapes.ml`
 - `expr` in `lib/optimize/eval.ml`
-- `func` in `lib/optimize/loop_pushes.ml`
 
 ## `Cgt.Nodes.Stat.t`
 
-### With a default arm (74)
+### With a default arm (81)
 
 - `changes_stat` in `lib/cgt/list_pure.ml`
 - `expand` in `lib/cgt/lower_calls.ml`
@@ -497,6 +497,7 @@ file against the code.
 - `leaves` in `lib/cgt/traverse.ml`
 - `unwritten` in `lib/codegen/emit.ml`
 - `layout` in `lib/codegen/frames.ml`
+- `attempt` in `lib/codegen/interleave.ml`
 - `closed` in `lib/codegen/interleave.ml`
 - `func` in `lib/codegen/interleave.ml`
 - `holds_walk` in `lib/codegen/interleave.ml`
@@ -511,6 +512,7 @@ file against the code.
 - `unrolled` in `lib/codegen/loop_copies.ml`
 - `versioned` in `lib/codegen/loop_copies.ml`
 - `around` in `lib/codegen/loop_shapes.ml`
+- `counter` in `lib/codegen/loop_shapes.ml`
 - `facts` in `lib/codegen/loop_shapes.ml`
 - `invariant_lists` in `lib/codegen/loop_shapes.ml`
 - `light` in `lib/codegen/loop_shapes.ml`
@@ -523,13 +525,16 @@ file against the code.
 - `searches` in `lib/codegen/loop_shapes.ml`
 - `pool_locals` in `lib/codegen/pool_cache.ml`
 - `reached` in `lib/optimize/comptime_writes.ml`
+- `stat` in `lib/optimize/eval.ml`
 - `weigh` in `lib/optimize/eval.ml`
 - `binds_ref` in `lib/optimize/fold.ml`
 - `costly` in `lib/optimize/fold.ml`
+- `expr` in `lib/optimize/fold.ml`
 - `func` in `lib/optimize/fold.ml`
 - `held_result` in `lib/optimize/fold.ml`
 - `holds_any` in `lib/optimize/fold.ml`
 - `known_input` in `lib/optimize/fold.ml`
+- `known_value` in `lib/optimize/fold.ml`
 - `last_named` in `lib/optimize/fold.ml`
 - `leaves` in `lib/optimize/fold.ml`
 - `reach` in `lib/optimize/fold.ml`
@@ -540,13 +545,15 @@ file against the code.
 - `func` in `lib/optimize/literal_locals.ml`
 - `func` in `lib/optimize/loop_pushes.ml`
 - `grows_stat` in `lib/optimize/loop_pushes.ml`
+- `push_function` in `lib/optimize/loop_pushes.ml`
+- `const` in `lib/optimize/materialize.ml`
 - `run` in `lib/optimize/optimize.ml`
 - `instantiate` in `lib/optimize/peel.ml`
 - `template` in `lib/optimize/peel.ml`
 - `fits` in `lib/optimize/strip.ml`
 - `func` in `lib/optimize/strip.ml`
 
-### Without a default arm (15)
+### Without a default arm (8)
 
 - `stat` in `lib/cgt/regions.ml`
 - `stat` in `lib/cgt/to_tree_graph.ml`
@@ -556,17 +563,10 @@ file against the code.
 - `stat_ids` in `lib/cgt/traverse.ml`
 - `stat_parts` in `lib/cgt/traverse.ml`
 - `stat` in `lib/codegen/emit.ml`
-- `attempt` in `lib/codegen/interleave.ml`
-- `counter` in `lib/codegen/loop_shapes.ml`
-- `stat` in `lib/optimize/eval.ml`
-- `expr` in `lib/optimize/fold.ml`
-- `known_value` in `lib/optimize/fold.ml`
-- `push_function` in `lib/optimize/loop_pushes.ml`
-- `const` in `lib/optimize/materialize.ml`
 
 ## `Cgt.Nodes.Ty.t`
 
-### With a default arm (55)
+### With a default arm (57)
 
 - `box_block` in `lib/cgt/build.ml`
 - `boxed_value` in `lib/cgt/build.ml`
@@ -609,6 +609,7 @@ file against the code.
 - `zero` in `lib/codegen/interleave.ml`
 - `integer` in `lib/codegen/lookahead.ml`
 - `members_only` in `lib/codegen/loop_shapes.ml`
+- `own_lists` in `lib/codegen/loop_shapes.ml`
 - `memo` in `lib/codegen/memos.ml`
 - `c_modules` in `lib/driver/driver.ml`
 - `call` in `lib/optimize/c_cross.ml`
@@ -620,11 +621,12 @@ file against the code.
 - `stat` in `lib/optimize/eval.ml`
 - `const` in `lib/optimize/materialize.ml`
 - `expr` in `lib/optimize/materialize.ml`
+- `fits` in `lib/optimize/strip.ml`
 - `elements_at` in `lib/optimize/value.ml`
 - `locate` in `lib/optimize/value.ml`
 - `ty_at` in `lib/optimize/value.ml`
 
-### Without a default arm (11)
+### Without a default arm (9)
 
 - `Ty.children` in `lib/cgt/nodes.ml`
 - `Ty.count_scalars` in `lib/cgt/nodes.ml`
@@ -633,7 +635,5 @@ file against the code.
 - `Ty.to_string` in `lib/cgt/nodes.ml`
 - `pieces` in `lib/codegen/call_pieces.ml`
 - `access` in `lib/codegen/emit_runtime.ml`
-- `own_lists` in `lib/codegen/loop_shapes.ml`
 - `size_steps` in `lib/optimize/eval.ml`
-- `fits` in `lib/optimize/strip.ml`
 - `zero` in `lib/optimize/value.ml`

@@ -59,6 +59,8 @@ let find_multi summaries (b : Bodies.t) =
           (function
             | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
                 match param l.T.Local.id with Some p -> mark id p | None -> ())
+            (* Default: only a local passed as an argument can be a parameter passed again; any
+               other argument, a new node included, marks nothing. *)
             | _ -> ())
           args
     (* Default: only these calls pass locals to parameters; any other node, a new one included,
@@ -79,6 +81,8 @@ let find_multi summaries (b : Bodies.t) =
                        §4.4). *)
                     if Hashtbl.mem passes p then mark id p else Hashtbl.replace passes p ()
                 | None -> ())
+            (* Default: only a local passed as an argument can be a parameter passed again; any
+               other argument, a new node included, marks nothing. *)
             | _ -> ())
           args
     | None -> ());

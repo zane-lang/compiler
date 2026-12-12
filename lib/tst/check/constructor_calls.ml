@@ -284,7 +284,8 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
        again. *)
     | Type_decls.Bound (Ty.Type (Ty.Veiled _ as t)) -> `Veiled t
     | Type_decls.Bound (Ty.Type t) when Ty.contains_error t -> `None
-    (* Default: any other bound type, a new one included, is built as a type with no member. *)
+    (* Default: any other bound type, a new one included, is built as written, with no open type
+       parameters; the call's member, kept apart, still selects a case or a named constructor. *)
     | Type_decls.Bound (Ty.Type t) -> `Type (t, [])
     | Type_decls.Bound (Ty.Number _) ->
         error env span "a number parameter has no constructor";

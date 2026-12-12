@@ -133,8 +133,8 @@ let record_callee env at (s : S.t) =
    that returns `^T`, are values of type `T`. Whether a place holds a roaming
    owner is read from the local's or the signature's declared type. *)
 let mk node ty span =
-  (* Default: only a roaming type has a mode to remove; every other type, a new one included, is
-     kept as it is. *)
+  (* Default: only the roaming mode is removed; a reference type keeps its `&`, which is part of
+     the value's type, and every other type, a new one included, is kept as it is. *)
   let ty = match ty with Ty.Roaming t -> t | t -> t in
   { T.Expr.node; ty; span }
 let invalid span = mk T.Expr.Invalid Ty.Error span

@@ -7,3 +7,5 @@ tests/code_map/fixtures/defaults.ml:33: first: a default arm over Defaults.Tree.
 tests/code_map/fixtures/defaults.ml:36: both: a default arm over Defaults.kind has no `(* Default: ... *)` comment
 tests/code_map/fixtures/defaults.ml:48: inner: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
 tests/code_map/fixtures/defaults.ml:63: other_comment: a default arm over Defaults.kind has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:66: nested: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:69: quoted: a default arm over Defaults.kind has no `(* Default: ... *)` comment

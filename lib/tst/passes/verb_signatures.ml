@@ -644,6 +644,8 @@ let check_modes env (d : decl) (s : S.t) =
            "the subject is written %s, and it is always a borrow of the object the method is \
             called on, so neither `^` nor `&` is written on `this`"
            (quote (Ty.to_string t)))
+  (* Default: only a method or subscript subject written with a mode is reported; any other subject
+     type, a new one included, is accepted. *)
   | _ -> ());
   List.iter (fun (p : S.param) -> Type_decls.check_function_types env d.span p.S.ty) s.params;
   match s.kind with

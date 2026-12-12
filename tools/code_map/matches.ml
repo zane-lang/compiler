@@ -8,19 +8,19 @@
    An arm is a default arm of a type when its pattern holds a catch-all (`_`,
    a variable, or `p as x` around one) at a position where another arm of
    the same match tests a constructor of that type: at the same position, or
-   below it through tuple components and record fields only, since a
-   catch-all on a tuple or a record stands for a catch-all in each of its
-   parts. So `| _ ->`, `| other ->`, `| _ :: rest ->` after
-   `| Stat.Leave _ :: rest ->` and `| Some _ ->` after `| Some (Expr.Var _) ->`
-   are default arms; a catch-all in a constructor's own fields, as in
+   anywhere below it, since a catch-all stands for every value at its
+   position, the constructors nested in that value included. A record field
+   the pattern leaves out counts as a catch-all on that field. So `| _ ->`,
+   `| other ->`, `| _ :: rest ->` after `| Stat.Leave _ :: rest ->`,
+   `| Some _ ->` after `| Some (Expr.Var _) ->` and `| _ ->` after
+   `| Some (Expr.Var _) ->` are default arms; a catch-all in a constructor's own fields, as in
    `| Expr.Call { args = _; _ } ->`, is not, unless another arm tests a
    constructor at that field. An arm with a `when` guard is not a default
    arm, because the guard, not the pattern, selects the values that reach it.
 
    A default arm is commented when a comment whose text starts with
-   `Default:` sits on the arm's first line, or ends on the line just above
-   it. The
-   comment states why the default is conservative for every constructor it
+   `Default:` sits on the arm's first line, outside a string literal, or ends
+   on the line just above it. The comment states why the default is conservative for every constructor it
    covers, including ones added later. *)
 
 open Typedtree
@@ -42,16 +42,16 @@ type default = { line : int; types : string list; commented : bool }
    default arms. *)
 type site = { owner : string; file : string; line : int; types : string list; defaults : default list }
 
-(* A position in a pattern: the steps from the pattern's root. A product step
-   (a tuple component or a record field) is one a catch-all spreads through. *)
+(* A position in a pattern: the steps from the pattern's root, each a tuple
+   component or record field ([Product]) or a constructor's argument
+   ([Into]). *)
 type step = Product of string | Into of string
 
-let rec through_products = function [] -> true | Product _ :: rest -> through_products rest | Into _ :: _ -> false
-
-(* Whether a catch-all at [at] covers a constructor tested at [tested]. *)
+(* Whether a catch-all at [at] covers a constructor tested at [tested]: [at]
+   is [tested] or a position above it. *)
 let rec covers at tested =
   match (at, tested) with
-  | [], rest -> through_products rest
+  | [], _ -> true
   | a :: at, b :: tested -> a = b && covers at tested
   | _ :: _, [] -> false
 
@@ -110,6 +110,18 @@ let contains ~sub s =
   let rec at i = i + n <= m && (String.sub s i n = sub || at (i + 1)) in
   at 0
 
+(* Whether the line [s] holds [marker] outside a string literal. *)
+let marked s =
+  let n = String.length marker and m = String.length s in
+  let rec scan i quoted =
+    if i + n > m then false
+    else if quoted then
+      match s.[i] with '\\' -> scan (i + 2) true | '"' -> scan (i + 1) false | _ -> scan (i + 1) true
+    else if s.[i] = '"' then scan (i + 1) true
+    else String.sub s i n = marker || scan (i + 1) false
+  in
+  scan 0 false
+
 (* Whether the arm starting at [line] (1-based) carries the comment: on that
    line, or as a comment that ends on the line above and opens with the
    marker. *)
@@ -117,9 +129,9 @@ let commented ~root file line =
   let lines = lines ~root file in
   let get i = if i >= 1 && i <= Array.length lines then String.trim lines.(i - 1) else "" in
   let rec opening i = if i < 1 then None else if contains ~sub:"(*" (get i) then Some i else opening (i - 1) in
-  contains ~sub:marker (get line)
+  marked (get line)
   || String.ends_with ~suffix:"*)" (get (line - 1))
-     && match opening (line - 1) with Some i -> contains ~sub:marker (get i) | None -> false
+     && match opening (line - 1) with Some i -> marked (get i) | None -> false
 
 (* The target types a catch-all of the arm [catch_alls] stands for: those
    another arm tests at a position the catch-all covers. *)

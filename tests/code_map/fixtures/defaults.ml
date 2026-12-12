@@ -61,3 +61,9 @@ let other_comment = function
   | Small -> 1
   (* Not small. *)
   | _ -> 0
+
+(* A catch-all at the root covers a constructor nested under another one. *)
+let nested (t : Tree.node option) = match t with Some (Tree.Leaf n) -> n | _ -> 0
+
+(* The marker inside a string literal is no comment. *)
+let quoted k = match k with Large -> "" | _ -> "(* Default: not a comment *)"

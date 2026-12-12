@@ -218,6 +218,8 @@ let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
       (function
         | T.Arg.Value { T.Expr.node = T.Expr.Lambda { body; _ }; _ } ->
             if not (List.memq body w.steps) then w.steps <- body :: w.steps
+        (* Default: only a lambda argument is a step this check follows; any other argument, a new
+           node included, adds no step. *)
         | _ -> ())
       a;
     List.iter

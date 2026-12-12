@@ -97,6 +97,8 @@ let bind_explicit (p : Ty.param) (a : actual) subst =
   | Ty.Number_kind, Pending.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Number_param { value; _ }); _ } ->
       bind (Ty.Number value)
   | _, Pending.Value { T.Expr.ty; _ } when Ty.unknown ty -> Some subst
+  (* Default: any other parameter and argument pair, a new node included, binds nothing, and
+     overload resolution rejects the candidate. *)
   | _ -> None
 
 (* Every element, when no element is missing. *)

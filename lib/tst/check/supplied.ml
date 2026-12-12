@@ -110,6 +110,8 @@ let pool_method env span (o : outcome) =
           let publish =
             match v.Ty.params with
             | [ _; Ty.Verb { Ty.params = [ e ]; ret; _ } ] -> [ Some (T.Arg.Value (pool_publish env span e ret)) ]
+            (* Default: a publish verb whose parameters have another shape, a new type included,
+               supplies no publish conversion. *)
             | _ -> []
           in
           { o with sig_ = full; converted = o.converted @ (Some (T.Arg.Value test) :: publish) }
