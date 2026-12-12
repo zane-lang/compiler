@@ -43,10 +43,9 @@ type reads =
   | `Interfaces
   | `Local_ids
   | `Names
-  | `Note
-  | `Origin
   | `Param_ids
   | `Pending_blocks
+  | `Provenance
   | `Set_constant_types
   | `Set_foreign_locals
   | `Types

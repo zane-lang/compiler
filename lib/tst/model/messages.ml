@@ -11,6 +11,11 @@ module S = Signature
 (* An identifier, a type or a spelling as a message shows it. *)
 let quote s = "`" ^ s ^ "`"
 
+(* The file and line of a second location, for a message that points at
+   two places. *)
+let where (span : Source.Span.t) =
+  Printf.sprintf "%s:%d" span.Source.Span.start_.Lexing.pos_fname span.Source.Span.start_.Lexing.pos_lnum
+
 (* Several implicit constructors convert [src] to [dst] (types.md §4),
    and the message lists [candidates]. [each] names what is converted
    element by element, as in "each entry". *)

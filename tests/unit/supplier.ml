@@ -1,6 +1,6 @@
 (* The one rule that finds the argument that supplied a type
-   (Type_decls.supplier, generics.md §3.6), and Ty.mentions, which the
-   wrong-kind question asks it. A wrong-kind type is supplied by the first
+   (Type_decls.supplier, generics.md §3.6), and Ty.mentions, the predicate
+   a check of a wrong-kind type passes it. A wrong-kind type is supplied by the first
    argument whose type holds it at any depth outside a function type, the
    passing mode ignored; an argument whose type holds it only inside a
    function type supplies nothing, and with no supplier the caller reports

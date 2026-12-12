@@ -17,11 +17,10 @@ open Context
    deep. Uses on separate chains, however many, are not counted together. *)
 let instance_limit = 64
 
-(* The first few links of a chain, outermost first, by the names of their
-   declarations. *)
-let describe_chain env chain =
+(* The first few links of a chain of declarations, outermost first, by
+   their names. *)
+let describe_chain env links =
   let rec take n = function x :: rest when n > 0 -> x :: take (n - 1) rest | _ -> [] in
-  let links = List.rev chain in
   let shown = take 4 links in
   let name id =
     match Verbs.signature (Env.verbs env) id with Some (s : S.t) -> quote s.name | None -> "?"
@@ -37,22 +36,11 @@ let binding_args (s : S.t) (subst : Ty.subst) =
         | None -> Type_decls.param_arg p ))
     s.generics
 
-let describe_link (s : S.t) subst =
-  Printf.sprintf "in %s with %s" (quote s.name)
-    (String.concat ", "
-       (List.map (fun ((p : Ty.param), a) -> p.name ^ " = " ^ Ty.arg_to_string a) (binding_args s subst)))
-
-let describe_instance (s : S.t) subst at = Printf.sprintf "%s, required at %s" (describe_link s subst) (where at)
-
-(* Where an instance requested at [at] reports its errors, and the path
-   from there: the origin of the chain it extends, or outside every
-   instance [origin], the argument a concept type was read from, falling
-   back to [at] itself (generics.md §3.6, §3.8). *)
-let origin_and_path ?origin requests (s : S.t) subst at =
-  match !(requests.current_path) with
-  | Some (origin, path) ->
-      (origin, path @ [ Printf.sprintf "which calls %s at %s, %s" (quote s.name) (where at) (describe_link s subst) ])
-  | None -> (Option.value ~default:at origin, [ describe_link s subst ])
+(* The link of a chain that an instance of [s] at [subst], required at
+   [at], adds (Provenance). *)
+let link (s : S.t) subst at =
+  let decl = match s.owner with S.Declared id -> Some id | _ -> None in
+  { Provenance.decl; name = s.name; args = binding_args s subst; at }
 
 (* The types that [p]'s argument fills [s]'s type parameters with under
    [subst]: the parameter [p] binds as `T Type`, and each parameter its
@@ -103,20 +91,20 @@ let concept_origin ?within ?concept (s : S.t) subst args =
       | Some o -> Some o
       | None -> any)
 
-(* Runs [f], which types an instance at once instead of from the queue, as a
-   generic subscript's body is typed where a call reaches it: the instance
-   extends the chain it is asked for in, and reports its errors at that
-   chain's origin. The declaration-site check runs without requests, so
-   there the checker notes the instance only. *)
-let in_instance env ?(args = []) (s : S.t) subst at f =
+(* The provenance inside an instance of [s] at [subst], required at [at]
+   from [env]'s provenance ([Provenance.enter]). A chain begun outside every
+   instance has its origin at [origin] when given, else at the argument that
+   supplied a concept type, else at [at]. The declaration-site check runs
+   without requests, so there the instance is reported in place. *)
+let instance_provenance env ?origin ?(args = []) (s : S.t) subst at =
+  let l = link s subst at in
   match (Env.instances env).requests with
-  | None -> with_note env (describe_instance s subst at) f
-  | Some requests ->
-      let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
-      let saved = !(requests.current_path) in
-      requests.current_path := Some (origin, path);
-      Fun.protect ~finally:(fun () -> requests.current_path := saved) @@ fun () ->
-      at_origin env origin @@ fun () -> with_note env (describe_path path) f
+  | None -> Provenance.Instance { origin = None; chain = [ l ] }
+  | Some _ ->
+      let origin =
+        match origin with Some o -> o | None -> Option.value ~default:at (concept_origin s subst args)
+      in
+      Provenance.enter (Env.provenance env) l ~origin
 
 let verb_ref (s : S.t) subst =
   { T.Verb_ref.owner = s.owner; name = s.name; signature = s; instance = binding_args s subst }
@@ -148,9 +136,9 @@ let check_result env ?(args = []) (s : S.t) subst at =
       let t = Ty.subst subst raw in
       let concept = Option.map snd (Type_decls.rejected place t) in
       let origin = concept_origin ~within:[ raw ] ?concept s subst args in
-      match
-        Type_decls.storage env ~roaming:true ~note:(describe_link s subst) (Option.value ~default:at origin) place t
-      with
+      let site = Option.value ~default:at origin in
+      let env = Env.within env (instance_provenance env ~origin:site s subst at) in
+      match Type_decls.storage env ~roaming:true site place t with
       | Ty.Error -> false
       (* Default: any storage type other than the error type, a new one included, is accepted. *)
       | _ -> true)
@@ -210,7 +198,7 @@ let request env ?(args = []) (s : S.t) subst at =
         if not (Hashtbl.mem requests.instance_keys key || Hashtbl.mem requests.runaway id) then begin
           Hashtbl.add requests.instance_keys key ();
           Hashtbl.replace requests.instantiated id ();
-          let chain = id :: !(requests.current_chain) in
+          let chain = Provenance.decls (Env.provenance env) @ [ id ] in
           let count = List.length (List.filter (Int.equal id) chain) in
           if count > instance_limit then begin
             (* Reported once: the instances still waiting on this
@@ -223,20 +211,18 @@ let request env ?(args = []) (s : S.t) subst at =
                  (quote s.name) instance_limit (describe_chain env chain));
             true
           end
-          else
-            let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
+          else begin
             Stack.push
               {
                 p_decl = Names.decl (Env.names env) id;
                 p_sig = s;
                 p_subst = subst;
                 p_at = at;
-                p_chain = !(requests.current_chain);
-                p_origin = origin;
-                p_path = path;
+                p_provenance = instance_provenance env ~args s subst at;
               }
               requests.pending;
             true
+          end
         end
         else true
   | _ -> true

@@ -1,0 +1,14 @@
+package bad;
+
+/// An error an analysis finds inside an instance names the chain of
+/// instances that led to it, and the call outside every instance that began
+/// the chain (docs/design/semantics.md D12): here `Hold`'s instance stores the
+/// borrow `stowed` lent it, reached from `stowed` through `stow`.
+type Hold<T Type> = #struct { item T; }
+Hold<T>(item T Type) => init{ item; }
+^Hold<T> stow(item T Type) => Hold(item);
+
+Unit stowed(kite &Kite) {
+	held ^Hold<Kite> = stow(kite);
+	return Unit();
+}

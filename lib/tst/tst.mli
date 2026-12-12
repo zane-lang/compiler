@@ -90,6 +90,10 @@ module Index = Index
 (** The diagnostic messages that the front end and lowering both report. *)
 module Messages = Messages
 
+(** Where a diagnostic about generic code is reported, and the note it
+    carries: the chain of instances an instance body came from. *)
+module Provenance = Provenance
+
 (** The program as `zanec --decls` (without [bodies]) and `--tst` print it. *)
 val to_node : bodies:bool -> Nodes.Program.t -> Tree_graph.node
 

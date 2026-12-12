@@ -330,7 +330,7 @@ let walk env summaries ~report decl params (body : [ `Block of T.Block.t | `Expr
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 let run (env : reads Env.t) (p : T.Program.t) =
@@ -341,12 +341,10 @@ let run (env : reads Env.t) (p : T.Program.t) =
   let bodies =
     List.concat_map
       (fun (b : Bodies.t) ->
-        let within f = Bodies.within env b f in
+        let env = Bodies.env env b in
         match Bodies.code b with
-        | Bodies.Block body ->
-            [ (Some b.Bodies.decl, Bodies.params b, `Block body, within) ]
-        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, Bodies.params b, `Expr v, within)) (Bodies.values b))
+        | Bodies.Block body -> [ (Some b.Bodies.decl, Bodies.params b, `Block body, env) ]
+        | Bodies.Value _ | Bodies.Entries _ -> List.map (fun v -> (None, Bodies.params b, `Expr v, env)) (Bodies.values b))
       (Bodies.all p)
   in
-  Fixpoint.settle summaries bodies (fun ~report (decl, params, body, within) ->
-      within (fun () -> walk env summaries ~report decl params body))
+  Fixpoint.settle summaries bodies (fun ~report (decl, params, body, env) -> walk env summaries ~report decl params body)

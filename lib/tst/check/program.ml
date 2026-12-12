@@ -127,7 +127,7 @@ let subscript_declaration env (d : decl) (s : S.t) =
     let key = subscript_key d.id [] s in
     let params, value =
       match Hashtbl.find_opt (Env.instances env).subscript_instances key with
-      | Some (_, _, ps, v) -> (ps, Some v)
+      | Some (_, _, ps, v, _) -> (ps, Some v)
       | None -> ([], None)
     in
     T.Decl.Subscript { signature = { s with ret = ty }; params; value }
@@ -219,7 +219,7 @@ let check_instance env (p : pending) =
               args = binding_args p.p_sig p.p_subst;
               params;
               body = T.Instance.Block body;
-              note = Some (describe_instance p.p_sig p.p_subst p.p_at);
+              provenance = Provenance.in_place p.p_provenance;
             }
             :: !((Env.instances env).checked)
       | None -> ())
@@ -229,13 +229,14 @@ let check_instance env (p : pending) =
    use failing for one type argument, so it is dropped: one mistake, one
    diagnostic (D4). *)
 let merge_veiled env =
-  let veiled = !(Env.veiled_diagnostics env) in
-  let spans = List.map (fun (d : Diagnostic.t) -> d.location) veiled in
-  let same d =
-    List.exists (fun (r, body) -> r == d && List.mem (Diagnostic.Location.Span body) spans) !(Env.relocated env)
+  let reports = !(Env.reports env) in
+  let spans =
+    List.filter_map (fun (r : Env.report) -> if r.veiled then Some r.diagnostic.Diagnostic.location else None) reports
   in
-  Env.diagnostics env := veiled @ List.filter (fun d -> not (same d)) !(Env.diagnostics env);
-  Env.veiled_diagnostics env := []
+  let same (r : Env.report) =
+    match r.about with Some body -> List.mem (Diagnostic.Location.Span body) spans | None -> false
+  in
+  Env.reports env := List.filter_map (fun (r : Env.report) -> if same r then None else Some { r with veiled = false }) reports
 
 let run (env : Context.reads Env.t) : T.Program.t =
   let requests =
@@ -260,14 +261,7 @@ let run (env : Context.reads Env.t) : T.Program.t =
      instance its branches would have requested. *)
   while not (Stack.is_empty requests.pending) do
     let p = Stack.pop requests.pending in
-    requests.current_chain := p.p_decl.id :: p.p_chain;
-    requests.current_path := Some (p.p_origin, p.p_path);
-    Fun.protect ~finally:(fun () ->
-        requests.current_chain := [];
-        requests.current_path := None)
-    @@ fun () ->
-    at_origin env p.p_origin @@ fun () ->
-    with_note env (describe_path p.p_path) (fun () -> check_instance env p)
+    check_instance (Env.within env p.p_provenance) p
   done;
   (* D12 checks a generic body once per instantiation. Each generic body is
      also checked once where it is declared, with every type parameter
@@ -283,7 +277,7 @@ let run (env : Context.reads Env.t) : T.Program.t =
      without requests, so it requests no instances. *)
   let instantiated_subscripts = Hashtbl.create 16 in
   Hashtbl.iter
-    (fun _ ((t : S.t), _, _, _) ->
+    (fun _ ((t : S.t), _, _, _, _) ->
       match t.S.owner with S.Declared id -> Hashtbl.replace instantiated_subscripts id () | _ -> ())
     (Env.instances env).subscript_instances;
   let instantiated (d : decl) (s : S.t) =
@@ -306,20 +300,19 @@ let run (env : Context.reads Env.t) : T.Program.t =
                     | Ty.Number_kind -> None)
                   s.S.generics
               in
-              let check env note =
-                with_note env note (fun () ->
-                    match s.S.kind with
-                    | S.Subscript -> ignore (subscript_body env d s subst)
-                    | _ -> ignore (check_body env d s subst))
+              let check env instantiated =
+                let env = Env.within env (Provenance.Declared { name = s.S.name; instantiated }) in
+                match s.S.kind with
+                | S.Subscript -> ignore (subscript_body env d s subst)
+                | _ -> ignore (check_body env d s subst)
               in
               if instantiated d s then
                 (* Its instances report the rest, so only the uses of veiled
                    values leave the fork. *)
                 Env.quietly env (fun quiet ->
-                    check quiet (Printf.sprintf "in %s" (quote s.S.name));
-                    let veiled = (Env.veiled_diagnostics env) in
-                    veiled := !(Env.veiled_diagnostics quiet) @ !veiled)
-              else check env (Printf.sprintf "in %s, which nothing instantiates" (quote s.S.name))
+                    check quiet true;
+                    Env.reports env := List.filter (fun (r : Env.report) -> r.veiled) !(Env.reports quiet) @ !(Env.reports env))
+              else check env false
           | _ -> ())
         (package env name).decls)
     (Names.package_order (Env.names env));
@@ -327,7 +320,7 @@ let run (env : Context.reads Env.t) : T.Program.t =
   (* Generic subscripts were instantiated as their call sites were typed. *)
   let subscript_bodies =
     Hashtbl.fold
-      (fun _ (s, subst, params, (v : T.Expr.t)) acc ->
+      (fun _ (s, subst, params, (v : T.Expr.t), provenance) acc ->
         match s.S.owner with
         | S.Declared id when s.S.generics <> [] ->
             {
@@ -336,7 +329,7 @@ let run (env : Context.reads Env.t) : T.Program.t =
               args = binding_args s subst;
               params;
               body = T.Instance.Place v;
-              note = None;
+              provenance;
             }
             :: acc
         | _ -> acc)

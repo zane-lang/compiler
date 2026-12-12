@@ -1023,7 +1023,7 @@ escape_value e
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 (* Every verb's needs first, to a fixed point, since verbs may call each
@@ -1036,13 +1036,12 @@ let run (env : reads Env.t) ~multi (p : T.Program.t) =
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
-        let within f = Bodies.within env b f in
+        let env = Bodies.env env b in
         match (b.Bodies.form, Bodies.code b) with
-        | Bodies.Subscript _, code | _, (Bodies.Block _ as code) -> [ (Some b.Bodies.decl, Bodies.params b, code, within) ]
-        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, Bodies.params b, Bodies.Value v, within)) (Bodies.values b))
+        | Bodies.Subscript _, code | _, (Bodies.Block _ as code) -> [ (Some b.Bodies.decl, Bodies.params b, code, env) ]
+        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, Bodies.params b, Bodies.Value v, env)) (Bodies.values b))
       (Bodies.all p)
   in
-  Fixpoint.settle summaries verbs (fun ~report (decl, params, body, within) ->
-      within (fun () ->
-          let needs = walk_body env multi summaries ~report ~params body in
-          Option.iter (fun d -> Fixpoint.add summaries d needs) decl))
+  Fixpoint.settle summaries verbs (fun ~report (decl, params, body, env) ->
+      let needs = walk_body env multi summaries ~report ~params body in
+      Option.iter (fun d -> Fixpoint.add summaries d needs) decl)

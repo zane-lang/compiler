@@ -211,12 +211,14 @@ The tags name the parts of the environment:
   environment. Passes 1 to 4 write their own group through the tables
   `Semantics.check` passes them as an argument.
 - `` `Diagnostics``: report an error, and read or rewrite what the check has
-  reported. Reporting reads the origin and the note: the origin holds the span
-  an error is reported at, and the note holds the text added to its message.
+  reported. Reporting renders the error through the environment's provenance
+  (`Provenance.report`), which determines the span the error is reported at
+  and the note added to its message.
 - `` `Uses``: record what each name resolves to, for the language server.
 - `` `Pending_blocks``: the block arguments of the calls being checked.
-- `` `Origin``, `` `Note``: set the origin errors are reported at and the
-  note they carry, while a generic instance is checked.
+- `` `Provenance``: read the provenance, and make an environment with
+  another, as a check does when it enters a generic body or instance
+  (`Env.within`).
 - `` `Decl_ids``, `` `Param_ids``, `` `Local_ids``, `` `Block_ids``: number a
   new declaration, type or number parameter, local or deferred block.
 - `` `Interfaces``: read each package's C interface (`ffi.md`).
@@ -237,9 +239,9 @@ tags:
 | 3, Types | `Type_decls.reads` | `Diagnostics`, `Names`, `Param_ids`, `Types`, `Uses` |
 | 4, Signatures | `Verb_signatures.reads` | `Diagnostics`, `Interfaces`, `Names`, `Param_ids`, `Types`, `Uses`, `Verbs` |
 | 4, the C interface's declarations | `Foreign_decls.reads` | `Diagnostics`, `Interfaces`, `Names`, `Types`, `Verbs` |
-| 5, Bodies | `Context.reads` | `Block_ids`, `Constant_values`, `Diagnostics`, `Instances`, `Interfaces`, `Local_ids`, `Names`, `Note`, `Origin`, `Param_ids`, `Pending_blocks`, `Set_constant_types`, `Set_foreign_locals`, `Types`, `Uses`, `Verbs` |
-| The analyses that follow places through types | `Read_only.reads`, `References.reads`, `Moves.reads`, `Scopes.reads`, `Spawns.reads`, `Pool_elements.reads`, `Borrows.reads` | `Diagnostics`, `Note`, `Types` |
-| Literal ranges | `Literal_ranges.reads` | `Diagnostics`, `Note` |
+| 5, Bodies | `Context.reads` | `Block_ids`, `Constant_values`, `Diagnostics`, `Instances`, `Interfaces`, `Local_ids`, `Names`, `Param_ids`, `Pending_blocks`, `Provenance`, `Set_constant_types`, `Set_foreign_locals`, `Types`, `Uses`, `Verbs` |
+| The analyses that follow places through types | `Read_only.reads`, `References.reads`, `Moves.reads`, `Scopes.reads`, `Spawns.reads`, `Pool_elements.reads`, `Borrows.reads` | `Diagnostics`, `Provenance`, `Types` |
+| Literal ranges | `Literal_ranges.reads` | `Diagnostics`, `Provenance` |
 | Exits and expansions | `Exits.reads`, `Expansions.reads` | `Diagnostics` |
 | Compile-time locals | `Comptime_locals.reads` | `Diagnostics`, `Foreign_locals`, `Types` |
 | The index, after the check | `Index.reads` | `Names`, `Types`, `Verbs` |
@@ -248,8 +250,8 @@ Pass 4 and pass 5 read the packages' C interfaces: pass 4 checks each
 foreign verb against its C function, and pass 5 checks a foreign variable's
 declaration. The analyses read pass 3's types, to follow a place through its
 type, and nothing of passes 1, 2 and 4. An analysis that checks an instance's
-body sets the instance's note (`Bodies.within`), so its errors name the
-instance. `tests/read_sets` holds this table to the types: it requires a
+body walks it in an environment at the instance's provenance (`Bodies.env`),
+so its errors name the instance. `tests/read_sets` holds this table to the types: it requires a
 row for every module of `lib/tst` that declares a `reads` type, compiles one
 type-equality witness per row, and compiles a set of probes that must not
 compile (a read outside a pass's list, a field read around its accessor, a
@@ -281,15 +283,15 @@ resolves it for real, and pass 5 checks an instantiated generic body where it
 is declared. Each runs through `Env.quietly`, which gives the check a fork of
 `Env.t` with a fresh `per_check` group and the capabilities of its caller, no
 more. That group holds everything a check
-produces: its diagnostics, the errors it relocated to an instance's origin,
-its uses of veiled values, the block arguments waiting for their call, and
-the uses it recorded, which a fork never records. A field added to the group
+produces: its diagnostics, each with the place in a body it is about when
+it is reported at an instance's origin and marked when it is a use of a
+veiled value, the block arguments waiting for their call, and the uses it
+recorded, which a fork never records. A field added to the group
 is reset by every speculative check. The fork shares the rest of `Env.t`, each
 part for its own reason:
 
-- the origin an error is reported at and the note it carries describe where
-  the check runs, not what it produces, and the functions that set them
-  restore them however the check ends;
+- the provenance describes where the check runs, not what it produces; it
+  is immutable, and `Env.within` makes a new environment with another;
 - the counters keep every declaration, parameter, local and deferred block a
   fork numbers distinct from those numbered outside it;
 - the tables and the pass groups hold facts about the program, the same
@@ -299,8 +301,7 @@ part for its own reason:
 The fork never writes the caller's `per_check`, so the caller's state is the
 same afterwards even when the check raises, and a fork inside a fork leaves
 the outer fork's `per_check` as it was. Two forks of one check on two domains
-at once each keep their own `per_check`, but they share the origin and the
-note, so two such forks must not set either one at the same time. The check of an instantiated body at its declaration passes its uses of
+at once each keep their own `per_check` and run at their own provenance. The check of an instantiated body at its declaration passes its uses of
 veiled values on to the caller, since only those are its own to report
 (§8). An analysis that walks a body repeatedly until its places stop growing
 silences the rounds before its last with `Fixpoint.without_reports`, a flag of
@@ -951,7 +952,8 @@ flows down.** The spec supports this directly:
   that holds one. Each is reported at the argument the concept type was
   read from, a value or a block written at the call, the literal `2` here (for a result that holds two concept
   types, the argument that supplied the concept type the message names),
-  with the chain of instances from there (`Instances.concept_origin`).
+  with the chain of instances from there (`Instances.concept_origin`, which
+  asks `Type_decls.supplier`).
   `Type_decls.storage` writes the message, so the instance draws the
   message a declaration of the same type draws, and the call is then typed as an error, so a declaration it initializes
   reports nothing more.
@@ -1145,11 +1147,17 @@ is checked once per distinct set of arguments, memoized by `(Decl_id, args)`,
 and the TST holds one body per instance. The declaration-site check, below,
 reports the errors that hold for every `T`. An error that only an instance exposes
 is reported at the origin of the instance's type arguments, with the chain of
-calls from there.
+calls from there. The instance's provenance (`Provenance.t`) holds that chain
+and origin: pass 5 makes it once, when it requests the instance, each check of
+the instance runs in an environment that carries it (`Env.within`), and
+`Provenance.report` renders every diagnostic through it. The note names each
+instance along the chain with its type arguments and each call that reached
+the next; a chain of more than four instances shows its first three and its
+last.
 
 An instance asked for while another is checked extends that one's chain of
 instantiations: `main` calling `f<Int>`, whose body calls `g<Pair<Int>>`, is
-the chain `f`, `g`. A declaration that occurs more than 64 times along one
+the chain `f`, `g`. A generic subscript's instance joins the chain too. A declaration that occurs more than 64 times along one
 chain is reported where the call that would extend it is written, with the
 first links of the chain: `f<T>` calling `f<Pair<T>>` asks for a new instance
 at every step and never reaches a fixed set. Since instances are memoized, a
@@ -1483,7 +1491,8 @@ only reject more, never let a write through.
 **Where a wrong-kind type argument is reported** (`generics.md` §3.6). An
 explicit argument, in a type written anywhere, is reported where it is
 written. An inferred one is reported at the value argument it was read from,
-when the instance's own signature puts it in a value mould's field; that
+when the instance's own signature puts it in a value mould's field, or holds
+it deeper inside the type of that argument; that
 instance is then not made, so nothing inside a forwarding verb reports it
 again. A mistake that only a generic body's own code makes, and that its
 signature does not show, is found in the instance. Pass 5 reports it at the
@@ -1492,9 +1501,12 @@ that began its chain, and the message names the path from there: each
 instance along the chain, where the previous instance calls it, and the place in
 the body (`generics.md` §3.8). A generic subscript's instance, which pass 5
 types where a call first reaches it instead of from the queue, extends the
-chain and reports at its origin the same way. The analyses after pass 5 report such a
-mistake inside the instance, with a note that names the instance and the
-call that required it.
+chain and reports at its origin the same way. The analyses after pass 5 and
+lowering report such a mistake inside the instance, with a note that names
+the chain and the call that began it. One rule finds the argument that
+supplied a type, for a wrong-kind type and a concept type alike
+(`Type_decls.supplier`): the first argument that fills a type parameter with
+a type that holds it.
 
 **Where `^` is written, beyond what the spec shows.**
 - A function type's `^T` result over a type parameter is filled by a value

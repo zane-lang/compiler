@@ -375,33 +375,33 @@ let frame (sg : S.t) = Flow.body ~ret:sg.S.ret ~abort:(Option.value ~default:Ty.
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 (* A body's top block declares its parameters. *)
 let run (env : reads Env.t) states (p : T.Program.t) =
   (* Blocks are numbered across the whole run. *)
   let blocks = ref 0 in
-  let walk () =
+  let walk env =
     let w = fresh states blocks in
     (w, hooks env w)
   in
   let value ty dest v =
-    let _, h = walk () in
+    let _, h = walk env in
     Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) dest v
   in
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
-          Bodies.within env b (fun () -> Flow.verb (snd (walk ())) (frame signature) params body)
+          Flow.verb (snd (walk (Bodies.env env b))) (frame signature) params body
       (* A subscript's body is a place, not a value the subscript hands
          over (functions.md §2.9): the place is read in the body's top
          block, where its parameters are declared, and moves nothing out. *)
       | Bodies.Subscript { signature; params; place } ->
-          Bodies.within env b (fun () -> Flow.place (snd (walk ())) (frame signature) params place)
+          Flow.place (snd (walk (Bodies.env env b))) (frame signature) params place
       | Bodies.Constant { ty; export; value = v; _ } ->
-          let w, h = walk () in
+          let w, h = walk env in
           (match (export, v.T.Expr.node) with
           | Some _, T.Expr.Lambda l ->
               List.iter

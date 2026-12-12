@@ -25,11 +25,7 @@ module Span = Source.Span
 (* Diagnostics                                                            *)
 (* ---------------------------------------------------------------------- *)
 
-(* The file and line of a second location, for a message that points at
-   two places. *)
-let where (span : Span.t) =
-  Printf.sprintf "%s:%d" span.Span.start_.Lexing.pos_fname
-    span.Span.start_.Lexing.pos_lnum
+let where = Messages.where
 
 let quote = Messages.quote
 
@@ -191,22 +187,16 @@ type enum_map = {
   map_ty : Ty.t;
 }
 
-(* A generic instance that pass 5 still has to check (D12), with the
-   declarations of the instances being checked when it was requested,
-   innermost first: the chain of instantiations that led to it. *)
+(* A generic instance that pass 5 still has to check (D12), with its
+   provenance: the chain of instances that led to it, this one last, and
+   the origin of their type arguments, where an error the instance exposes
+   is reported (generics.md §3.6, §3.8). *)
 type pending = {
   p_decl : decl;
   p_sig : Signature.t;
   p_subst : Ty.subst;
   p_at : Span.t;
-  p_chain : int list;
-  (* The call outside every instance that began this instance's chain: the
-     origin of its type arguments, where an error the instance exposes is
-     reported (generics.md §3.6, §3.8). *)
-  p_origin : Span.t;
-  (* The path from [p_origin] to this instance: each instance along the
-     chain, with its arguments and where the previous instance calls it. *)
-  p_path : string list;
+  p_provenance : Provenance.t;
 }
 
 (* ---------------------------------------------------------------------- *)
@@ -269,18 +259,14 @@ type verbs = {
 
 (* Pass 5 ([Program]) requests generic instances while it checks bodies: the
    instances recorded, by key, the declarations instantiated at all, the
-   declarations whose chain of instantiations ran past the limit, the
-   instances still to check, and the chain of the instance being checked
-   (empty outside an instance). *)
+   declarations whose chain of instantiations ran past the limit, and the
+   instances still to check. The instance being checked is the environment's
+   provenance ([Core.within]). *)
 type requests = {
   instance_keys : (string, unit) Hashtbl.t;
   instantiated : (int, unit) Hashtbl.t;
   runaway : (int, unit) Hashtbl.t;
   pending : pending Stack.t;
-  current_chain : int list ref;
-  (* The origin and path of the instance being checked, which an instance it
-     requests extends. *)
-  current_path : (Span.t * string list) option ref;
 }
 
 (* Pass 5 ([Program] and [Check]): the instance requests, while instances may
@@ -294,7 +280,8 @@ type instances = {
   requests : requests option;
   checked : Nodes.Instance.t list ref;
   subscript_results : (string, Ty.t option) Hashtbl.t;
-  subscript_instances : (string, Signature.t * Ty.subst * Nodes.Parameter.t list * Nodes.Expr.t) Hashtbl.t;
+  subscript_instances :
+    (string, Signature.t * Ty.subst * Nodes.Parameter.t list * Nodes.Expr.t * Provenance.t) Hashtbl.t;
   defaults : Nodes.Defaults.t list ref;
 }
 
@@ -408,23 +395,23 @@ end = struct
   let foreign_verb t id = Hashtbl.find_opt t.foreign_verbs id
 end
 
+(* One diagnostic a check reported. [about] is the place the error is about
+   when the diagnostic is reported elsewhere, at an instance's origin
+   ([Provenance.report]). [veiled] marks a forbidden use of a veiled value
+   (generics.md §3.8): the check a generic body gets where it is declared
+   keeps only these for an instantiated body, whose instances report every
+   other error, and an instance's error about the place of one of these is
+   the same mistake (Program). *)
+type report = { diagnostic : Diagnostic.t; about : Span.t option; veiled : bool }
+
 (* What one check produces for its caller, as opposed to the context it runs
-   in: the diagnostics, the errors relocated to an origin, the uses of veiled
-   values, the block arguments still waiting for their call, and the names
-   the check resolved. A speculative check ([quietly]) gets a fresh one, so a
-   field added here is reset by every speculative check without any caller
-   naming it. *)
+   in: the diagnostics, the block arguments still waiting for their call,
+   and the names the check resolved. A speculative check ([quietly]) gets a
+   fresh one, so a field added here is reset by every speculative check
+   without any caller naming it. *)
 type per_check = {
-  diagnostics : Diagnostic.t list ref;
-  (* Each error reported at an origin, with the place in the body it is
-     about. *)
-  relocated : (Diagnostic.t * Span.t) list ref;
-  (* The forbidden uses of veiled values (generics.md §3.8), kept apart from
-     [diagnostics] until the check a generic body gets where it is declared
-     has run: that check keeps only these for an instantiated body, whose
-     instances report every other error, and an instance's error at the
-     span of one of these is the same mistake (Program). *)
-  veiled_diagnostics : Diagnostic.t list ref;
+  (* Newest first. *)
+  reports : report list ref;
   (* The block arguments deferred by calls still being checked, newest
      first ([Overloads.defer_block]). *)
   pending_blocks : deferred_block list ref;
@@ -436,7 +423,7 @@ type per_check = {
 (* What a check produces, before it has produced anything. It records the
    names it resolves only when given a recording [uses]. *)
 let fresh_per_check ?(uses = Uses.create false) () =
-  { diagnostics = ref []; relocated = ref []; veiled_diagnostics = ref []; pending_blocks = ref []; uses }
+  { reports = ref []; pending_blocks = ref []; uses }
 
 (* The parameters [Intrinsics] made when it loaded. *)
 let intrinsic_params = !Ty.next_param
@@ -478,8 +465,6 @@ let requests () =
     instantiated = Hashtbl.create 32;
     runaway = Hashtbl.create 4;
     pending = Stack.create ();
-    current_chain = ref [];
-    current_path = ref None;
   }
 
 (* Pass 5's tables as the pass starts: instances may be requested. *)
@@ -510,15 +495,15 @@ let empty_instances () =
      their own group through the tables [Semantics.check] hands them as an
      argument, not through the environment.
    - [`Diagnostics]: report an error ([error], [veiled_error]) and read or
-     rewrite what has been reported. Reporting reads the origin and the note:
-     the origin holds the span an error is reported at, and the note holds
-     the text added to its message.
+     rewrite what has been reported. Reporting renders the error through the
+     environment's provenance ([Provenance.report]), which determines the
+     span it is reported at and the note added to its message.
    - [`Uses]: record the names the check resolves ([uses]).
    - [`Pending_blocks]: queue and type the block arguments of the calls
      being checked ([pending_blocks]).
-   - [`Origin], [`Note]: set the origin errors are reported at
-     ([at_origin], [error_here]) and the note they carry ([with_note],
-     [in_instance]).
+   - [`Provenance]: read the provenance ([provenance]) and make an
+     environment with another ([within], [error_here]), as a check does
+     when it enters a generic body or instance.
    - [`Decl_ids], [`Param_ids], [`Local_ids], [`Block_ids]: number a new
      declaration, type parameter, local or deferred block.
    - [`Interfaces]: read each package's C interface ([interface]).
@@ -539,8 +524,7 @@ type base =
   [ `Diagnostics
   | `Uses
   | `Pending_blocks
-  | `Origin
-  | `Note
+  | `Provenance
   | `Decl_ids
   | `Param_ids
   | `Local_ids
@@ -576,24 +560,25 @@ module Core : sig
   (* Pass 5 closes its queue of instance requests before it checks the
      generic verbs nothing instantiates. *)
   val without_requests : ([> `Instances ] as 'c) t -> 'c t
-  val diagnostics : [> `Diagnostics ] t -> Diagnostic.t list ref
-  val relocated : [> `Diagnostics ] t -> (Diagnostic.t * Span.t) list ref
-  val veiled_diagnostics : [> `Diagnostics ] t -> Diagnostic.t list ref
+  val reports : [> `Diagnostics ] t -> report list ref
+
+  (* The diagnostics reported so far. *)
+  val diagnostics : [> `Diagnostics ] t -> Diagnostic.t list
   val uses : [> `Uses ] t -> Uses.t
   val pending_blocks : [> `Pending_blocks ] t -> deferred_block list ref
 
   (* Everything a check has produced, for a test that inspects it. *)
   val produced : [> `Diagnostics | `Uses | `Pending_blocks ] t -> per_check
-  val origin : [> `Origin ] t -> Span.t option
-  val note : [> `Note ] t -> string option
+  val provenance : [> `Provenance ] t -> Provenance.t
 
-  (* The error a check reports at [span]: relocated to the origin, with the
-     note, inside an instance. *)
+  (* [env] running at the provenance [p], sharing everything else. *)
+  val within : ([> `Provenance ] as 'c) t -> Provenance.t -> 'c t
+
+  (* The error a check reports at [span], rendered through the provenance:
+     inside an instance, at its origin and with the chain as a note. *)
   val error : [> `Diagnostics ] t -> Span.t -> string -> unit
   val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
-  val at_origin : [> `Origin ] t -> Span.t -> (unit -> 'a) -> 'a
-  val error_here : [> `Origin | `Diagnostics ] t -> Span.t -> string -> unit
-  val with_note : [> `Note ] t -> string -> (unit -> 'a) -> 'a
+  val error_here : [> `Provenance | `Diagnostics ] t -> Span.t -> string -> unit
   val fresh_decl_id : [> `Decl_ids ] t -> int
   val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
   val fresh_local_id : [> `Local_ids ] t -> int
@@ -612,14 +597,10 @@ end = struct
      one missing. *)
   type -'caps t = {
     per_check : per_check;
-    (* Set while a generic instance's body is typed: the origin of its type
-       arguments, where its errors are reported, each naming the path from
-       there to the place in the body it is about (generics.md §3.8). *)
-    origin : Span.t option ref;
-    (* The note an error carries: set while a generic instance is being
-       checked, so an error inside the instance's body names the
-       instantiation that exposed it (D12). *)
-    note : string option ref;
+    (* Where the check is running: in a generic body or instance, an error
+       is reported at the instance's origin or names the body
+       ([Provenance.report], D12). *)
+    provenance : Provenance.t;
     counters : counters;
     (* The declarations and definitions in each package's C code, by package
        identity (docs/design/ffi.md F6), which foreign verbs are checked
@@ -647,8 +628,7 @@ end = struct
   let start ?uses ?(interfaces = []) () =
     {
       per_check = fresh_per_check ?uses ();
-      origin = ref None;
-      note = ref None;
+      provenance = Provenance.Plain;
       counters = { next_decl = ref 0; next_param = ref intrinsic_params; next_local = ref 0; next_block = ref 0 };
       interfaces = Hashtbl.of_seq (List.to_seq interfaces);
       foreign_locals = Hashtbl.create 4;
@@ -670,52 +650,27 @@ end = struct
   let set_constant_type env id ty = Hashtbl.replace (group "verbs" env.verbs).constant_types id ty
   let instances env = group "instances" env.instances
   let without_requests env = { env with instances = Some { (instances env) with requests = None } }
-  let diagnostics env = env.per_check.diagnostics
-  let relocated env = env.per_check.relocated
-  let veiled_diagnostics env = env.per_check.veiled_diagnostics
+  let reports env = env.per_check.reports
+  let diagnostics env = List.map (fun r -> r.diagnostic) !(env.per_check.reports)
   let uses env = env.per_check.uses
   let pending_blocks env = env.per_check.pending_blocks
   let produced env = env.per_check
-  let origin env = !(env.origin)
-  let note env = !(env.note)
+  let provenance env = env.provenance
+  let within env p = { env with provenance = p }
 
-  let error env span message =
-    let c = env.per_check in
-    match (!(env.origin), !(env.note)) with
-    | Some origin, Some n ->
-        let d = Diagnostic.error origin (message ^ " (" ^ n ^ ", at " ^ where span ^ ")") in
-        c.relocated := (d, span) :: !(c.relocated);
-        c.diagnostics := d :: !(c.diagnostics)
-    | _ ->
-        let message = match !(env.note) with None -> message | Some n -> message ^ " (" ^ n ^ ")" in
-        c.diagnostics := Diagnostic.error span message :: !(c.diagnostics)
+  let add env ?(veiled = false) p span message =
+    let diagnostic, about = Provenance.report p span message in
+    env.per_check.reports := { diagnostic; about; veiled } :: !(env.per_check.reports)
+
+  let error env span message = add env env.provenance span message
 
   (* A use of a veiled value that generics.md §3.8 forbids: reported where
      the generic body writes it, whether or not anything instantiates it. *)
-  let veiled_error env span message =
-    let message = match !(env.note) with None -> message | Some n -> message ^ " (" ^ n ^ ")" in
-    env.per_check.veiled_diagnostics := Diagnostic.error span message :: !(env.per_check.veiled_diagnostics)
-
-  (* Runs [f] while an instance whose type arguments come from [origin] is
-     typed, so its errors are reported there. *)
-  let at_origin env origin f =
-    let saved = !(env.origin) in
-    env.origin := Some origin;
-    Fun.protect ~finally:(fun () -> env.origin := saved) f
+  let veiled_error env span message = add env ~veiled:true (Provenance.in_place env.provenance) span message
 
   (* An error reported where [span] is even inside an instance: one about
      the chain of instantiations itself (D12). *)
-  let error_here env span message =
-    let saved = !(env.origin) in
-    env.origin := None;
-    Fun.protect ~finally:(fun () -> env.origin := saved) (fun () -> error env span message)
-
-  (* Runs [f] with [note] set, and restores the previous note however [f]
-     ends. *)
-  let with_note env n f =
-    let saved = !(env.note) in
-    env.note := Some n;
-    Fun.protect ~finally:(fun () -> env.note := saved) f
+  let error_here env span message = add env (Provenance.in_place env.provenance) span message
 
   let next c =
     incr c;
@@ -732,23 +687,21 @@ end = struct
   let constant_values env = env.constant_values
 
   (* Runs [f] on a fork of [env] whose [per_check] is fresh, so nothing [f]
-     produces reaches the caller: its diagnostics, relocated errors, uses of
-     veiled values and deferred blocks stay in the fork, and it records no
+     produces reaches the caller: its diagnostics, uses of veiled values and
+     deferred blocks stay in the fork, and it records no
      names. The fork has the capabilities of [env], no more. The fork writes
      nothing the caller's [per_check] holds, so the caller's [per_check] is
      the same afterwards however [f] ends, and a fork inside a fork leaves
      the outer fork's [per_check] as it was. Two forks of one [env] on two
-     domains at once keep their own [per_check] too, but they share
-     [origin] and [note] (below), so they must not set either one at the
-     same time. A caller that keeps part of the fork's [per_check] reads it
-     from the fork [f] is given (Program passes on the uses of veiled
-     values).
+     domains at once keep their own [per_check] too. A caller that keeps
+     part of the fork's [per_check] reads it from the fork [f] is given
+     (Program passes on the uses of veiled values).
 
      The fork shares the rest of [env], each for its own reason:
-     - [origin] and [note] are where [f] runs, not what it produces: an error
-       [f] reports names the instance [f] is checked in, and every function
-       that sets one ([at_origin], [error_here], [with_note]) restores it with
-       [Fun.protect].
+     - [provenance] is where [f] runs, not what it produces: an error [f]
+       reports names the instance [f] is checked in. It is immutable, and
+       [within] makes a new environment with another, so no fork changes
+       the provenance of another.
      - [counters]: a declaration, parameter, local or deferred block numbered
        inside [f] stays distinct from every one numbered outside it, so an id
        [f] makes can never stand for another; [Overloads.with_call_blocks],
@@ -776,19 +729,9 @@ let create ?uses () =
 (* Reading them                                                           *)
 (* ---------------------------------------------------------------------- *)
 
-(* Runs [f] with an instance's note, if it has one. *)
-let in_instance env (i : Nodes.Instance.t) f =
-  match i.Nodes.Instance.note with Some n -> with_note env n f | None -> f ()
-
-(* A path of instances as a note: its first links and its last, when it is
-   long. *)
-let describe_path links =
-  let shown =
-    match List.length links with
-    | n when n > 4 -> List.filteri (fun i _ -> i < 3) links @ [ "..."; List.nth links (n - 1) ]
-    | _ -> links
-  in
-  String.concat "; " shown
+(* [env] inside an instance the tree holds, at the instance's provenance,
+   which reports in place. *)
+let in_instance env (i : Nodes.Instance.t) = within env i.Nodes.Instance.provenance
 
 let package env name = Names.package (names env) name
 

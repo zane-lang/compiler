@@ -126,12 +126,12 @@ let rejected place (t : Ty.t) =
    or [Ty.Error] once [t] is reported, so a rejected type draws no second
    diagnostic (D4). Every place that holds storage checks its type here, so
    the rule has one message: it names the concept type, the type that holds
-   it, and the place. [of_] names the declaration the place belongs to, and
-   [note] how the place came about, such as the instance that made it.
+   it, and the place. [of_] names the declaration the place belongs to; an
+   instance that made the place is the provenance of [env] (Instances).
    [roaming] is true when the storage may be a roaming owner: a local and a
    verb's result or abort type may, and a field, a constant or a type's
    definition may not (syntax.md §2.3). *)
-let storage env ?(roaming = false) ?of_ ?note span place (t : Ty.t) =
+let storage env ?(roaming = false) ?of_ span place (t : Ty.t) =
   let of_ = match of_ with Some name -> Printf.sprintf " of %s" (quote name) | None -> "" in
   let where =
     match place with
@@ -146,8 +146,7 @@ let storage env ?(roaming = false) ?of_ ?note span place (t : Ty.t) =
           Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string holder)) (quote (Ty.to_string c))
       in
       error env span
-        (Printf.sprintf "%s, which is never storage, so it cannot be %s%s" held where
-           (match note with Some n -> Printf.sprintf " (%s)" n | None -> ""));
+        (Printf.sprintf "%s, which is never storage, so it cannot be %s" held where);
       Ty.Error
   | None -> (
       match place with
@@ -446,7 +445,7 @@ let describe_wrong_kind { path; bad; slot } =
    fills one with a type for which [holds] holds. A wrong-kind type is
    supplied by the argument whose type mentions it ([Ty.mentions]), and a
    concept type by the argument whose type stores one ([concepts_in]).
-   Instances asks it of a call's arguments, and [report_kinds] of a written
+   Instances calls it on a call's arguments, and [report_kinds] on a written
    type's arguments. *)
 let supplier ~holds (candidates : (Span.t * Ty.t list) list) =
   List.find_map (fun (span, filled) -> if List.exists holds filled then Some span else None) candidates

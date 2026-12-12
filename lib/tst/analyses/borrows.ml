@@ -645,7 +645,7 @@ let roles (params : T.Parameter.t list) =
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 (* Every verb's needs first, to a fixed point, since verbs may call each
@@ -663,15 +663,14 @@ let run (env : reads Env.t) (p : T.Program.t) =
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
-        let within f = Bodies.within env b f in
+        let env = Bodies.env env b in
         match (b.Bodies.form, Bodies.code b) with
-        | Bodies.Subscript { place; _ }, _ when Option.is_none b.Bodies.instance -> [ (None, [], `Expr place, within) ]
-        | Bodies.Subscript { place; _ }, _ -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Expr place, within) ]
-        | _, Bodies.Block body -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, within) ]
-        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, [], `Expr v, within)) (Bodies.values b))
+        | Bodies.Subscript { place; _ }, _ when Option.is_none b.Bodies.instance -> [ (None, [], `Expr place, env) ]
+        | Bodies.Subscript { place; _ }, _ -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Expr place, env) ]
+        | _, Bodies.Block body -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, env) ]
+        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, [], `Expr v, env)) (Bodies.values b))
       (Bodies.all p)
   in
-  Fixpoint.settle summaries verbs (fun ~report (decl, params, start, within) ->
-      within (fun overlaps ->
-          let needs = walk env summaries ~report ~params start in
-          Option.iter (fun d -> Fixpoint.add summaries d needs) decl))
+  Fixpoint.settle summaries verbs (fun ~report (decl, params, start, env) ->
+      let needs = walk env summaries ~report ~params start in
+      Option.iter (fun d -> Fixpoint.add summaries d needs) decl)

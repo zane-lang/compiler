@@ -505,7 +505,7 @@ let bodies check =
       args = [];
       params = [];
       body = T.Instance.Block instance_body;
-      note = None;
+      provenance = Tst.Provenance.Plain;
     }
   in
   (* A generic subscript's instance holds its place, as a declared

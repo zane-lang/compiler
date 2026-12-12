@@ -604,18 +604,18 @@ let bodies env (p : T.Program.t) =
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
           let frame = Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort) in
-          [ (Some b.Bodies.decl, params, fun h -> Bodies.within env b (fun () -> Flow.verb h frame params body)) ]
+          [ (Some b.Bodies.decl, params, Bodies.env env b, fun h -> Flow.verb h frame params body) ]
       | Bodies.Subscript _ -> []
       | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ ->
           List.map
-            (fun v -> (None, [], fun h -> Flow.value h (Flow.body ~ret:Ty.Error ~abort:Ty.Error) Flow.Nowhere v))
+            (fun v -> (None, [], env, fun h -> Flow.value h (Flow.body ~ret:Ty.Error ~abort:Ty.Error) Flow.Nowhere v))
             (Bodies.values b))
     (Bodies.all p)
 
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 (* Summaries first, to a fixed point, since verbs may call each other in a
@@ -623,4 +623,4 @@ type reads =
 let run (env : reads Env.t) (p : T.Program.t) =
   let summaries = Fixpoint.create ~empty:Rests.empty ~union:Rests.union ~equal:Rests.equal in
   let bodies = bodies env p in
-  Fixpoint.settle summaries bodies (fun ~report (d, ps, b) -> walk env summaries ~report d ps b)
+  Fixpoint.settle summaries bodies (fun ~report (d, ps, env, b) -> walk env summaries ~report d ps b)

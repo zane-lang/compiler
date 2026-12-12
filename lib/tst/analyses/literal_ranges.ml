@@ -60,16 +60,16 @@ let expr env (e : T.Expr.t) =
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note ]
+  | `Provenance ]
 
 (* Every body, defaults included: a call that leaves an entry out uses the
    entry's default. *)
 let run (env : reads Env.t) (p : T.Program.t) =
   List.iter
     (fun (b : Bodies.t) ->
-      Bodies.within env b (fun () ->
-          Bodies.walk
-            ~block:(fun body -> Traverse.iter ~expr:(expr env) (`Block body))
-            ~value:(fun v -> Traverse.iter ~expr:(expr env) (`Expr v))
-            b))
+      let env = Bodies.env env b in
+      Bodies.walk
+        ~block:(fun body -> Traverse.iter ~expr:(expr env) (`Block body))
+        ~value:(fun v -> Traverse.iter ~expr:(expr env) (`Expr v))
+        b)
     (Bodies.all p)

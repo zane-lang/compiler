@@ -4,7 +4,10 @@
 ; directory:
 ;
 ; - model/     the tree and its building blocks: [Nodes], [Ty], [Signature],
-;              [Env], [Scope], the identifiers visible at a declaration,
+;              [Env], [Provenance], where a check runs and how its
+;              diagnostics are reported inside a generic instance,
+;              [Messages], the diagnostics more than one module reports,
+;              [Scope], the identifiers visible at a declaration,
 ;              [Intrinsic], the closed variants of the intrinsics
 ;              and their rows, and [Intrinsics], [Intrinsic_docs], which describes
 ;              each intrinsic for the language server, [Traverse], which lists the
