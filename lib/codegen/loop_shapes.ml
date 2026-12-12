@@ -10,11 +10,15 @@ open Cgt.Nodes
    copied back to it included. *)
 let names id s =
   Cgt.Traverse.exists_in [ s ]
+    (* Default: only a local, an address and [Held] name a local directly; [exists_in] reaches the
+       parts of any other expression, a new node included. *)
     ~expr:(fun e -> match e.Expr.node with Expr.Local l | Expr.Address l | Expr.Held { id = l; _ } -> l = id | _ -> false)
     ~stat:(function
       | Stat.Assign { place; _ } -> place.Expr.local = id
       | Stat.Let { id = l; _ } | Stat.Hold { id = l; _ } | Stat.Reserve { id = l; _ } -> l = id
       | Stat.Spawn { dest; _ } -> dest = Some id
+      (* Default: only an assignment, a let, a hold, a reservation and a spawn name a local
+         directly; the expressions in any other statement are checked one by one. *)
       | _ -> false)
 
 (* Whether [e] makes a new, empty list: the runtime's call, or a new list
@@ -22,6 +26,8 @@ let names id s =
 let fresh_list (e : Expr.t) =
   match e.Expr.node with
   | Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] } | Expr.Make_list { body = []; _ } -> true
+  (* Default: only the runtime's new-list call and a new list with no pushes make an empty list; any
+     other expression is not one. *)
   | _ -> false
 
 (* Experimental (docs/experiments/goose-comparison): unless
@@ -57,18 +63,27 @@ let light id body =
          | Expr.Copy _ | Expr.Take _ | Expr.Escape _ -> not (scalar e.Expr.ty)
          | Expr.Convert _ -> Cgt.Ref32.frames () && e.Expr.ty = Ty.Ref
          | Expr.Held { scope; value; _ } -> scope = id && not (scalar value.Expr.ty)
-         | _ -> false)
+         | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Unit | Expr.Local _ | Expr.Address _
+         | Expr.Deref _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _
+         | Expr.Expand _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _
+         | Expr.Offset _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ ->
+             false)
        ~stat:(function
          | Stat.Spawn _ | Stat.Join _ -> true
          | Stat.Hold { scope; value; _ } -> scope = id && not (scalar value.Expr.ty)
          | Stat.Reserve { scope; ty; _ } -> scope = id && not (scalar ty)
-         | _ -> false))
+         | Stat.Let _ | Stat.Scope _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _ | Stat.If _
+         | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Leave _ | Stat.Store _
+         | Stat.Overwrite _ | Stat.Place _ ->
+             false))
 
 (* The local whose slot [e], an address made of offsets into a slot, is in. *)
 let rec slot_of (e : Expr.t) =
   match e.Expr.node with
   | Expr.Address x -> Some x
   | Expr.Offset { base; _ } -> slot_of base
+  (* Default: only an address and an offset from one are made of a slot; any other address is not,
+     so its list is not held in a register. *)
   | _ -> None
 
 (* The locals of [body], a function's, that are lists only it reaches: no
@@ -87,10 +102,13 @@ let own_lists ~(list_facts : Cgt.List_pure.t) params body =
     (fun e ->
       match e.Expr.node with
       | Expr.Held { id; value = { Expr.ty = Ty.Handle | Ty.Handle16; _ }; _ } -> Hashtbl.replace lists id ()
+      (* Default: only [Held] holds a list's handle; any other expression holds none. *)
       | _ -> ())
     (function
       | Stat.Hold { id; value = { Expr.ty = Ty.Handle | Ty.Handle16; _ }; _ } | Stat.Reserve { id; ty = Ty.Handle | Ty.Handle16; _ } ->
           Hashtbl.replace lists id ()
+      (* Default: only a hold and a reservation of a handle hold a list's handle; any other
+         statement holds none. *)
       | _ -> ())
     body;
   (* A local bound once to the address of a slot or of a member in it, as
@@ -98,12 +116,15 @@ let own_lists ~(list_facts : Cgt.List_pure.t) params body =
      slot's address. *)
   let assigned = Hashtbl.create 8 and aliases = Hashtbl.create 8 in
   Cgt.Traverse.walk_stats ignore
+    (* Default: only [Assign] assigns a local; any other statement assigns none. *)
     (function Stat.Assign { place; _ } -> Hashtbl.replace assigned place.Expr.local () | _ -> ())
     body;
   Cgt.Traverse.walk_stats ignore
     (function
       | Stat.Let { id; value } when not (Hashtbl.mem assigned id) ->
           Option.iter (Hashtbl.replace aliases id) (slot_of value)
+      (* Default: only a let of a local assigned nowhere can alias a slot; any other statement
+         aliases none. *)
       | _ -> ())
     body;
   let rec expr ~safe (e : Expr.t) =
@@ -132,6 +153,8 @@ let own_lists ~(list_facts : Cgt.List_pure.t) params body =
     | Expr.Push { list; value; _ } ->
         expr ~safe:false value;
         expr ~safe:true list
+    (* Default: any other expression hands its parts on as unsafe uses, which keeps a slot a new
+       node reaches out of a register. *)
     | _ ->
         let es, bodies = Cgt.Traverse.expr_parts e in
         List.iter (expr ~safe:false) es;
@@ -143,6 +166,7 @@ let own_lists ~(list_facts : Cgt.List_pure.t) params body =
         expr ~safe:true address;
         expr ~safe:false value
     | Stat.Let { id; value } when Hashtbl.mem aliases id -> expr ~safe:true value
+    (* Default: any other statement hands its expressions on as unsafe uses. *)
     | _ -> List.iter (expr ~safe:false) es);
     List.iter (List.iter stat) bodies
   in
@@ -155,11 +179,13 @@ let rec depth (e : Expr.t) =
   match e.Expr.node with
   | Expr.Runtime { fn = Cgt.Runtime.List_at; args = l :: _ } -> 1 + depth l
   | Expr.Offset { base; _ } -> depth base
+  (* Default: only an element read and an offset add depth; any other address is depth 0. *)
   | _ -> 0
 
 (* Whether the address [e] is reached through an element of a list. *)
 let through_element e = depth e > 0
 
+(* Default: only a runtime call reads an element; any other address is not one. *)
 let element (a : Expr.t) = match a.Expr.node with Expr.Runtime _ -> true | _ -> false
 
 (* Whether the address [a] reaches no variant's payload: each offset in it
@@ -172,11 +198,14 @@ let rec members_only (a : Expr.t) =
     | i :: rest -> (
         match t with
         | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> ( match List.nth_opt ts i with Some t -> path t rest | None -> false)
+        (* Default: only a struct, bare or packed, has members to follow; a path into any other type
+           reaches a payload or nothing, so the address is not hoisted. *)
         | _ -> false)
   in
   match a.Expr.node with
   | Expr.Offset { base; within; path = p } -> path within p && members_only base
   | Expr.Runtime { fn = Cgt.Runtime.List_at; args = l :: _ } -> members_only l
+  (* Default: only an offset and an element read go further; any other address ends the path. *)
   | _ -> true
 
 (* Experimental (docs/experiments/goose-comparison): unless
@@ -201,11 +230,14 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
       (fun e ->
         match e.Expr.node with
         | Expr.Make_list { list = id; _ } | Expr.Held { id; _ } -> Hashtbl.replace bound id ()
+        (* Default: only a new list and [Held] bind a local; any other expression binds none. *)
         | _ -> ())
       (function
         | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Repeat { pass = Some id; _ } ->
             Hashtbl.replace bound id ()
         | Stat.Assign { place; _ } -> Hashtbl.replace bound place.Expr.local ()
+        (* Default: only a let, a hold, a reservation, a pass counter and an assignment bind a
+           local; any other statement binds none. *)
         | _ -> ())
       body;
     (* The locals whose slot's address the body uses other than to read
@@ -216,6 +248,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
       match e.Expr.node with
       | Expr.Address x -> if not read then Hashtbl.replace addressed x ()
       | Expr.Deref a -> expr ~read:true a
+      (* Default: any other expression takes the address of what its parts name, which keeps a new
+         node's addressed locals from being fixed. *)
       | _ ->
           let es, bodies = Cgt.Traverse.expr_parts e in
           List.iter (expr ~read:false) es;
@@ -244,8 +278,12 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
             | Expr.Local x -> (
                 match Hashtbl.find_opt names x with
                 | Some ({ Expr.node = Expr.Local y; _ } as a) when fixed y -> Some a
+                (* Default: only a constant and a fixed local are an invariant index; any other
+                   index, a new node included, is not, so the element is not hoisted. *)
                 | Some _ -> None
                 | None -> if fixed x then Some index else None)
+            (* Default: only a constant and a fixed local are an invariant index; any other index, a
+               new node included, is not, so the element is not hoisted. *)
             | _ -> None
           in
           match (address list, invariant) with
@@ -257,13 +295,18 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
           List.find_map
             (function
               | Stat.Assign { place; value } when place.Expr.local = r && not place.Expr.deref -> Some value
+              (* Default: only an assignment to the expansion's result gives its address. *)
               | _ -> None)
             body
           |> Fun.flip Option.bind address
+      (* Default: only an address, a local, an offset, an invariant element read and an expansion's
+         result have an address computed before the loop; any other expression, a new node included,
+         has none, so it is not hoisted. *)
       | _ -> None
     in
     let assigned = Hashtbl.create 8 in
     Cgt.Traverse.walk_stats ignore
+      (* Default: only [Assign] assigns a local; any other statement assigns none. *)
       (function Stat.Assign { place; _ } -> Hashtbl.replace assigned place.Expr.local () | _ -> ())
       body;
     (* A local can name an address made from locals bound inside its own
@@ -274,6 +317,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
         (function
           | Stat.Let { id; value } when not (Hashtbl.mem assigned id || Hashtbl.mem names id) ->
               Option.iter (Hashtbl.replace names id) (address value)
+          (* Default: only a let of a local assigned nowhere names an address; any other statement
+             names none. *)
           | _ -> ())
         body;
       if Hashtbl.length names > before then gather ()
@@ -283,6 +328,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
     let slot_of (e : Expr.t) =
       match e.Expr.node with
       | Expr.Local x -> Option.bind (Hashtbl.find_opt names x) slot_of
+      (* Default: only a local names the address of another local; any other expression is looked up
+         as it is. *)
       | _ -> slot_of e
     in
     let allowed fn (args : Expr.t list) =
@@ -303,6 +350,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
               Hashtbl.replace changed x ();
               true
           | _ -> false)
+      (* Default: only a call of a function that pushes onto a list of the loop's own is that push;
+         any other expression is checked by [changes_expr]. *)
       | _ -> false
     in
     let changes =
@@ -319,6 +368,9 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
           | Expr.Call _ | Expr.Foreign_call _ -> true
           | Expr.Runtime _ | Expr.Make_list _ | Expr.Push _ ->
               not (Option.fold ~none:false ~some:(fun fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.inert) (Expr.runtime_call e))
+          (* Default: only a call, a call into C and a runtime call that is not inert act; any other
+             expression does not, which keeps an element read through the runtime inside the loop.
+             *)
           | _ -> false)
         ~stat:(fun _ -> false)
     in
@@ -329,6 +381,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
         | Expr.Address x | Expr.Local x -> Some x
         | Expr.Offset { base; _ } -> root base
         | Expr.Runtime { fn = Cgt.Runtime.List_at; args = list :: _ } -> root list
+        (* Default: only an address, a local, an offset and an element read have a root slot; any
+           other expression has none, so its list counts as changed. *)
         | _ -> None
       in
       let lists = ref [] in
@@ -340,6 +394,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
               | Some a when not (List.mem a !lists || match root a with Some x -> Hashtbl.mem changed x | None -> true) ->
                   lists := a :: !lists
               | _ -> ())
+          (* Default: only an element read names a list to hoist; any other expression names none.
+             *)
           | _ -> ())
         ignore body;
       (* A list before the elements of it that are read, and an element
@@ -383,8 +439,13 @@ let facts body =
               Hashtbl.replace lets id value;
               match List.rev stepped with
               | Stat.Assign { place; value } :: _ -> Hashtbl.add assigns id (place, value)
+              (* Default: only a step that assigns gives the counter a value; any other last
+                 statement gives none. *)
               | _ -> ())
+          (* Default: only a let then a step is a written-out counter. *)
           | _ -> ())
+      (* Default: only a pass counter is a written-out counter; any other statement defines nothing
+         more. *)
       | _ -> ())
     body;
   Cgt.Traverse.walk_stats
@@ -394,6 +455,7 @@ let facts body =
           Hashtbl.replace lets list { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] }; ty = e.Expr.ty };
           Hashtbl.replace defined list ()
       | Expr.Held { id; _ } -> Hashtbl.replace defined id ()
+      (* Default: only a new list and [Held] define a local; any other expression defines none. *)
       | _ -> ())
     ignore body;
   let results = Hashtbl.create 16 in
@@ -405,9 +467,12 @@ let facts body =
             | Stat.Let _ :: rest -> first rest
             | Stat.Assign { place = { Expr.local; path = []; deref = false; _ }; value } :: _ when local = r ->
                 Hashtbl.replace results r value
+            (* Default: only an assignment to the result among the first statements gives the
+               result; any other statement ends the search. *)
             | _ -> ()
           in
           first eb
+      (* Default: only an expansion with a result has one to record. *)
       | _ -> ())
     ignore body;
   { lets; assigns; defined; results }
@@ -435,11 +500,14 @@ let rec affine f counter (e : Expr.t) =
       | _ -> None)
   | Expr.Binary { op = Expr.Mul; left; right } -> (
       match (affine f counter left, affine f counter right) with
+      (* Default: only a product by a constant on either side is affine. *)
       | Some (a, l), Some (0, ({ Expr.node = Expr.Int k; _ } as r))
       | Some (0, ({ Expr.node = Expr.Int k; _ } as r)), Some (a, l) ->
           Some (a * Int64.to_int k, i64 (Expr.Binary { op = Expr.Mul; left = l; right = r }))
+      (* Default: only a product by a constant on either side is affine. *)
       | _ -> None)
   | Expr.Flip v -> Option.map (fun (a, base) -> (-a, i64 (Expr.Flip base))) (affine f counter v)
+  (* Default: only a product by a constant on either side is affine. *)
   | _ -> None
 
 (* The loop's counter and how far it moves each time round: the local its
@@ -453,7 +521,9 @@ let counter f body =
       | Some (0, { Expr.node = Expr.Binary { op = Expr.Add; left = { Expr.node = Expr.Local y; _ }; right = { Expr.node = Expr.Int c; _ } }; _ })
         when y = x ->
           Some (x, Int64.to_int c)
+      (* Default: only a step by a constant makes a counter. *)
       | _ -> None)
+  (* Default: only a body whose last statement assigns the counter has one. *)
   | _ -> None
 
 (* Experimental (docs/experiments/goose-comparison): with
@@ -476,10 +546,13 @@ let ranged_accesses body lists names =
         (fun e ->
           match e.Expr.node with
           | Expr.Runtime { fn = Cgt.Runtime.List_at; args = [ l; index; _ ] } -> (
+              (* Default: only a local names another address; any other list expression is its own
+                 key. *)
               let key = match l.Expr.node with Expr.Local x -> Option.value ~default:l (Hashtbl.find_opt names x) | _ -> l in
               match affine f counter index with
               | Some (a, first) when abs a <= 1 && List.mem key lists -> found := (e, key, a, first) :: !found
               | _ -> ())
+          (* Default: only an element read is a candidate; any other expression is not. *)
           | _ -> ())
         ignore body;
       !found
@@ -514,12 +587,17 @@ let scans body =
           | [ _ ], None when Hashtbl.mem f.results y -> atom (depth + 1) (Hashtbl.find f.results y)
           | _ -> e)
       | Expr.Expand { result = Some r; _ } -> atom (depth + 1) { e with Expr.node = Expr.Local r }
+      (* Default: only a local and an expansion's result stand for another value; any other
+         expression is itself. *)
       | _ -> e
   in
   let constant (e : Expr.t) =
     match (atom 0 e).Expr.node with
     | Expr.Int _ -> true
+    (* Default: only a constant, bare or negated, is constant; any other expression is not. *)
     | Expr.Flip v -> ( match (atom 0 v).Expr.node with Expr.Int _ -> true | _ -> false)
+    (* Default: only a constant, bare or negated, is constant; any other expression, a new node
+       included, is not. *)
     | _ -> false
   in
   (* [e] with a constant added on either side, as the other side. *)
@@ -527,6 +605,7 @@ let scans body =
     match (atom 0 e).Expr.node with
     | Expr.Binary { op = Expr.Add; left; right } when constant right -> Some (atom 0 left)
     | Expr.Binary { op = Expr.Add; left; right } when constant left -> Some (atom 0 right)
+    (* Default: only a sum with a constant side has a past value; any other expression has none. *)
     | _ -> None
   in
   let steps y =
@@ -534,6 +613,8 @@ let scans body =
     &&
     match Hashtbl.find_all f.assigns y with
     | [ ({ Expr.path = []; deref = false; _ }, value) ] when not (Hashtbl.mem f.defined y) -> (
+        (* Default: only a step from the local's own past value steps the local; any other value
+           does not. *)
         match past value with Some { Expr.node = Expr.Local x; _ } -> x = y | _ -> false)
     | _ -> false
   in
@@ -542,12 +623,14 @@ let scans body =
     let e = atom 0 e in
     match e.Expr.node with
     | Expr.Local y -> steps y
+    (* Default: only a local, or a sum of one and a constant, steps; any other index does not. *)
     | _ -> ( match past e with Some { Expr.node = Expr.Local y; _ } -> steps y | _ -> false)
   in
   Cgt.Traverse.exists_in body
     ~expr:(fun e ->
       match e.Expr.node with
       | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; args = _ :: i :: _ } -> index i
+      (* Default: only an element read has an index; any other expression has none. *)
       | _ -> false)
     ~stat:(fun _ -> false)
 
@@ -585,6 +668,8 @@ let idle_counter body =
   | Some (x, _) ->
       let uses = ref 0 in
       Cgt.Traverse.walk_stats
+        (* Default: only a local and an address of the counter count as uses; any other expression
+           counts none. *)
         (fun e -> match e.Expr.node with Expr.Local y | Expr.Address y when y = x -> incr uses | _ -> ())
         ignore body;
       !uses <= 1
@@ -592,12 +677,14 @@ let idle_counter body =
            ~expr:(fun e ->
              match e.Expr.node with
              | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; _ } -> true
+             (* Default: only an element read reads an element; any other expression does not. *)
              | _ -> false)
            ~stat:(fun _ -> false)
   | None -> false
 
 let searches body =
   Cgt.Traverse.leaves body
+  (* Default: only [Repeat] and [While] are loops; any other statement is not. *)
   && (not (Cgt.Traverse.exists_in body ~expr:(fun _ -> false) ~stat:(function Stat.Repeat _ | Stat.While _ -> true | _ -> false)))
   && (scans body || idle_counter body)
 
@@ -612,6 +699,8 @@ let push_of id (s : Stat.t) =
   | Stat.Eval { Expr.node = Expr.Push { list = { Expr.node = Expr.Address l; _ }; value; stride; _ }; _ }
     when l = id && not (names id (Stat.Eval value) || leaving [ Stat.Eval value ]) ->
       Some (Int64.of_int stride)
+  (* Default: only a push onto [id] whose value cannot leave and names [id] nowhere is a push of the
+     run. *)
   | _ -> None
 
 (* The runs of pushes in [body], each as the list's local and the pushes in
@@ -632,6 +721,7 @@ let runs body =
     | (Stat.Hold { id; value; _ } | Stat.Let { id; value }) :: rest when fresh_list value ->
         let n = length id 0 rest in
         scan (if n >= 2 then (id, n) :: acc else acc) rest
+    (* Default: any other statement does not start a run. *)
     | _ :: rest -> scan acc rest
     | [] -> acc
   in
@@ -654,7 +744,11 @@ let may_grow ~(list_facts : Cgt.List_pure.t) s =
       | Expr.Call { fn; _ } -> not (Cgt.List_pure.pure list_facts fn)
       | Expr.Call_value _ -> true
       | Expr.Foreign_call _ -> not list_facts.Cgt.List_pure.c_stays
+      (* Default: any other node grows a list only through the runtime function that
+         [Expr.runtime_call] names, which lists every node that calls the runtime. *)
       | _ -> ( match Expr.runtime_call e with Some fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows | None -> false))
+    (* Default: only a spawn, a join and an overwrite can grow a list as a statement; the
+       expressions in any other statement are checked one by one. *)
     ~stat:(function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false)
 
 (* What [s], a push onto [id], runs besides making room in the list: where
@@ -664,6 +758,7 @@ let around id (s : Stat.t) =
   match s with
   | Stat.Eval { Expr.node = Expr.Push { list = { Expr.node = Expr.Address l; _ }; value; _ }; _ } when l = id ->
       [ Stat.Eval value ]
+  (* Default: only a push onto [id] runs anything besides making room. *)
   | _ -> []
 
 let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
@@ -674,6 +769,8 @@ let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
         (List.filter_map
            (function
              | Stat.Eval { Expr.node = Expr.Push { list = { Expr.node = Expr.Address l; _ }; _ }; _ } -> Some l
+             (* Default: only a push names a list the loop pushes onto; any other statement names
+                none. *)
              | _ -> None)
            body)
     in
