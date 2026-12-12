@@ -63,11 +63,27 @@ let alone ~outside (f : Func.t) =
     (Traverse.exists_in f.Func.body
        ~expr:(fun e ->
          match (Expr.runtime_call e, e.Expr.node) with
+         (* Default: a node that calls the runtime is alone only when the runtime function computes.
+            *)
          | Some fn, _ -> not (computes fn)
          | None, Expr.Global symbol -> program_value symbol || Hashtbl.mem outside symbol
          | None, (Expr.Function _ | Expr.Call_value _ | Expr.Foreign_call _) -> true
-         | None, _ -> false)
-       ~stat:(function Stat.Spawn _ | Stat.Join _ -> true | _ -> false))
+         (* [Expr.runtime_call] names a runtime function for each of these,
+            so the first arm takes them. *)
+         | None, (Expr.Runtime _ | Expr.Push _ | Expr.Make_list _) -> true
+         | ( None,
+             ( Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _ | Expr.Address _
+             | Expr.Deref _ | Expr.Call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _
+             | Expr.Expand _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
+             | Expr.Take _ | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Snapshot _ | Expr.Escape _
+             | Expr.Held _ ) ) ->
+             false)
+       ~stat:(function
+         | Stat.Spawn _ | Stat.Join _ -> true
+         | Stat.Let _ | Stat.Hold _ | Stat.Scope _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _ | Stat.If _
+         | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Leave _ | Stat.Store _ | Stat.Overwrite _
+         | Stat.Place _ | Stat.Reserve _ ->
+             false))
 
 (* Each function [f] calls, with whether the call is inside a loop. A loop
    whose count is a constant below one never runs its body, so a call there
@@ -78,15 +94,20 @@ let calls (f : Func.t) =
   and stat looped (s : Stat.t) =
     let es, bodies = Traverse.stat_parts s in
     (* A worker's condition calls its step on every pass. *)
+    (* Default: only a worker's [while] calls its condition on every pass; any other statement's
+       expressions run where the statement is. *)
     List.iter (expr (match s with Stat.While _ -> true | _ -> looped)) es;
     let inner =
       match s with
       | Stat.Repeat { count = { Expr.node = Expr.Int n; _ }; _ } -> Int64.compare n 0L > 0
+      (* Default: only a loop with a constant count below one never runs its body. *)
       | Stat.Repeat _ | Stat.While _ -> true
+      (* Default: only [Repeat] and [While] loop; any other statement runs its body where it is. *)
       | _ -> looped
     in
     List.iter (stats inner) bodies
   and expr looped (e : Expr.t) =
+    (* Default: only a direct call is recorded; any other expression calls nothing directly. *)
     (match e.Expr.node with Expr.Call { fn; _ } -> found := (fn, looped) :: !found | _ -> ());
     let es, bodies = Traverse.expr_parts e in
     List.iter (expr looped) es;
@@ -162,12 +183,16 @@ let weight funcs remembered =
   and stats times ss = List.fold_left (fun n st -> n + stat times st) 0 ss
   and stat times (st : Stat.t) =
     let es, bodies = Traverse.stat_parts st in
+    (* Default: only [Repeat] and [While] run their bodies more than once; any other statement does
+       not. *)
     let inner = match st with Stat.Repeat _ | Stat.While _ -> min 100_000 (times * 8) | _ -> times in
     times + List.fold_left (fun n e -> n + expr times e) 0 es + List.fold_left (fun n b -> n + stats inner b) 0 bodies
   and expr times (e : Expr.t) =
     let own =
       match e.Expr.node with
       | Expr.Call { fn; _ } when not (Hashtbl.mem remembered fn) -> times * of_func fn
+      (* Default: only a call of a function that is not memoized adds the callee's cost; any other
+         expression costs its own share. *)
       | _ -> times
     in
     let es, bodies = Traverse.expr_parts e in
@@ -202,18 +227,25 @@ let operations funcs =
     let inner =
       match st with
       | Stat.Repeat { count = { Expr.node = Expr.Int n; _ }; _ } -> cap (times * Int64.to_int (Int64.max 0L (Int64.min n 100_000L)))
+      (* Default: only [Repeat] and [While] run their bodies more than once; any other statement
+         does not. *)
       | Stat.Repeat _ | Stat.While _ -> cap (times * 8)
+      (* Default: only [Repeat] and [While] run their bodies more than once; any other statement
+         does not. *)
       | _ -> times
     in
     let own =
       match st with
       | Stat.Let _ | Stat.Scope _ | Stat.Eval _ | Stat.Return _ | Stat.Leave _ -> 0
       | Stat.Assign { place; _ } when not place.Expr.deref -> 0
+      (* Default: only a let, a scope, an evaluation, a return, a leave and a plain assignment cost
+         nothing of their own; any other statement, a new one included, costs one operation. *)
       | _ -> times
     in
     (* A switch runs one of its cases, so it costs at most its most expensive
    case. *)
     let within = List.map (stats inner) bodies in
+    (* Default: only a switch runs one body of several; any other statement runs all its bodies. *)
     let body = match st with Stat.Switch _ -> List.fold_left max 0 within | _ -> List.fold_left ( + ) 0 within in
     cap (own + List.fold_left (fun n e -> n + expr times e) 0 es + body)
   and expr times (e : Expr.t) =
@@ -223,6 +255,7 @@ let operations funcs =
       | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Function _ | Expr.Global _ | Expr.Layout _ ->
           0
       | Expr.Call { fn; _ } -> cap (times * (1 + of_func fn))
+      (* Default: any other expression, a new node included, costs one operation. *)
       | _ -> times
     in
     let es, bodies = Traverse.expr_parts e in
@@ -287,6 +320,8 @@ let least funcs remembered =
         let n = Int64.to_int (Int64.min n 100_000L) in
         let all = if f >= inf / n then inf else n * f in
         (1 +. c +. all, join cx (after (1 +. c) x))
+    (* Default: a loop whose count is not a positive constant may not run its body, so its body adds
+       no fall-through cost. *)
     | Stat.If { cond; body } | Stat.Repeat { count = cond; body } | Stat.While { cond; body } ->
         let c, cx = expr cond in
         let _, x = stats body in
@@ -297,6 +332,7 @@ let least funcs remembered =
         let fall = List.fold_left (fun n (f, _) -> min n f) inf each in
         let exit = List.fold_left (fun n (_, x) -> join n x) [] each in
         ((1 +. v) +. (if each = [] then 0 else fall), join vx (after (1 +. v) exit))
+    (* Default: any other statement costs its parts and one more. *)
     | _ ->
         let es, bodies = Traverse.stat_parts st in
         let fall, exit = parts es bodies in
@@ -307,12 +343,15 @@ let least funcs remembered =
         let fall, exit = stats body in
         let ended = match List.assoc_opt (Some label) exit with Some c -> min fall c | None -> fall in
         (1 +. ended, List.remove_assoc (Some label) exit)
+    (* Default: any other expression costs its parts and one more. *)
     | _ ->
         let es, bodies = Traverse.expr_parts e in
         let fall, exit = parts es bodies in
         let own =
           match e.Expr.node with
           | Expr.Call { fn; _ } when not (Hashtbl.mem remembered fn) -> of_func fn
+          (* Default: only a call of a function that is not memoized adds the callee's cost; any
+             other expression costs one. *)
           | _ -> 1
         in
         (own +. fall, exit)
@@ -368,6 +407,8 @@ let called_in remembered outside body =
       match e.Expr.node with
       | Expr.Call { fn; _ } when Hashtbl.mem remembered fn && outside fn && not (List.mem fn !found) ->
           found := fn :: !found
+      (* Default: only a call of a memoized function outside the caller's cycle is recorded; any
+         other expression is not. *)
       | _ -> ())
     (fun _ -> ())
     body;
@@ -400,6 +441,7 @@ let version remembered outside next body =
     match e.Expr.node with
     | Expr.Call { fn; args } when List.mem fn hs ->
         Some { e with Expr.node = Expr.Call { fn = fn ^ suffix_plain; args = List.map (Traverse.map_expr (plain hs) (fun _ -> None)) args } }
+    (* Default: only a call of a memoized function changes; any other expression keeps its form. *)
     | _ -> None
   in
   let rec stats body = Traverse.map_stats (fun _ -> None) loop body
@@ -447,6 +489,8 @@ let version remembered outside next body =
                     body = off;
                   };
               ])
+    (* Default: only a counted loop that calls memoized functions changes; any other statement keeps
+       its form. *)
     | _ -> None
   in
   stats body
@@ -513,6 +557,8 @@ let plan (p : Program.t) =
     match e.Expr.node with
     | Expr.Call { fn; args } when Hashtbl.mem remembered fn && same fn s ->
         Some { e with Expr.node = Expr.Call { fn = fn ^ suffix_plain; args = List.map (Traverse.map_expr (plain_expr s) (fun _ -> None)) args } }
+    (* Default: only a call into the caller's own cycle changes; any other expression keeps its
+       form. *)
     | _ -> None
   in
   let plain_of s body = Traverse.map_stats (plain_expr s) (fun _ -> None) body in
