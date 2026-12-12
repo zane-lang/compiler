@@ -57,7 +57,9 @@ let wide (f : Func.t) =
     | Stat.Repeat { pass = Some id; _ } -> Hashtbl.replace bound id (List.hd chain)
     | Stat.Assign { place; _ } -> named := (place.Expr.local, chain) :: !named
     | Stat.Join task -> named := (task, chain) :: !named
-    | _ -> ());
+    | Stat.Scope _ | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.Repeat { pass = None; _ } | Stat.While _
+    | Stat.Switch _ | Stat.Leave _ | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ ->
+        ());
     let es, bodies = Traverse.stat_parts s in
     List.iter (expr chain) es;
     List.iter (run chain) bodies
@@ -74,6 +76,8 @@ let wide (f : Func.t) =
         let inner = !serial :: chain in
         Hashtbl.replace bound list (List.hd inner);
         List.iter (stat inner) body
+    (* Default: only a local, an address, an expansion and a new list name or bind a local directly;
+       any other expression binds none, and its parts are walked below. *)
     | _ -> ());
     match e.Expr.node with
     (* A borrowed value binds its local in a run of its own, the expansion
@@ -83,6 +87,8 @@ let wide (f : Func.t) =
         let inner = !serial :: chain in
         Hashtbl.replace bound id (List.hd inner);
         expr inner value
+    (* Default: only [Held] binds its local in a run of its own; any other expression walks its
+       children in the run it is in. *)
     | _ -> List.iter (expr chain) (children e)
   in
   run [] f.Func.body;
@@ -119,6 +125,7 @@ let reach (f : Func.t) =
   let lets = Hashtbl.create 16 and barred = Hashtbl.create 16 in
   iter_stats f.Func.body
     ~expr:(fun e ->
+      (* Default: only an address and [Held] bar a pointer local; any other expression bars none. *)
       match e.Expr.node with Expr.Address i | Expr.Held { id = i; _ } -> Hashtbl.replace barred i () | _ -> ())
     ~stat:(function
       | Stat.Let { id; _ } ->
@@ -126,6 +133,8 @@ let reach (f : Func.t) =
       | Stat.Assign { place; _ } when not place.Expr.deref ->
           Hashtbl.replace barred place.Expr.local ()
       | Stat.Hold { id; _ } | Stat.Reserve { id; _ } -> Hashtbl.replace barred id ()
+      (* Default: only a let counts toward a pointer local, and only a plain assignment, a hold and
+         a reservation bar one; any other statement does neither. *)
       | _ -> ());
   let points = Hashtbl.create 16 in
   let rec target (e : Expr.t) =
@@ -133,6 +142,8 @@ let reach (f : Func.t) =
     | Expr.Address i -> Some i
     | Expr.Local p -> Hashtbl.find_opt points p
     | Expr.Offset { base; _ } -> target base
+    (* Default: only an address, a local and an offset point into a local; any other value does not,
+       so the pointer stands for nothing. *)
     | _ -> None
   in
   iter_stats f.Func.body ~expr:nothing ~stat:(function
@@ -141,6 +152,8 @@ let reach (f : Func.t) =
            && Hashtbl.find_opt lets id = Some 1
            && not (Hashtbl.mem barred id) ->
         Option.iter (Hashtbl.replace points id) (target value)
+    (* Default: only a single let of a pointer can make a pointer local; any other statement makes
+       none. *)
     | _ -> ());
   let escaped = Hashtbl.create 16 and kept = Hashtbl.create 16 in
   (* [used] is whether an address in this position is used where it is
@@ -172,6 +185,8 @@ let reach (f : Func.t) =
     | Expr.Push { list; value; _ } ->
         expr false value;
         expr false list
+    (* Default: any other expression uses its parts as unused values, which keeps an address a new
+       node reaches escaped. *)
     | _ ->
         let es, bodies = Traverse.expr_parts e in
         List.iter (expr false) es;
@@ -185,6 +200,7 @@ let reach (f : Func.t) =
     | Stat.Place { address; value; _ } ->
         expr true address;
         expr false value
+    (* Default: any other statement uses its expressions as unused values. *)
     | _ ->
         let es, bodies = Traverse.stat_parts s in
         List.iter (expr false) es;
@@ -215,7 +231,11 @@ let writes ~reach ?expr stats =
     (* A push calls the runtime and stores through the address it gives. *)
     | Expr.Push _ -> through := true
     | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Take _ -> through := true
-    | _ -> ()
+    | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Math _
+    | Expr.Binary _ | Expr.Flip _ | Expr.Convert _ | Expr.Expand { result = None; _ } | Expr.Record _
+    | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Copy _ | Expr.Box _ | Expr.Layout _
+    | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Escape _ ->
+        ()
   in
   let on_stat = function
     | Stat.Assign { place; _ } ->
@@ -231,7 +251,9 @@ let writes ~reach ?expr stats =
         through := true
     | Stat.Repeat { pass = Some id; _ } -> Hashtbl.replace w id ()
     | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ -> through := true
-    | _ -> ()
+    | Stat.Scope _ | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.Repeat { pass = None; _ } | Stat.While _
+    | Stat.Switch _ | Stat.Leave _ | Stat.Join _ ->
+        ()
   in
   Option.iter (iter_expr ~expr:on_expr ~stat:on_stat) expr;
   iter_stats ~expr:on_expr ~stat:on_stat stats;
@@ -240,6 +262,7 @@ let writes ~reach ?expr stats =
 
 let leaves label stats =
   let found = ref false in
+  (* Default: only a [Leave] of [label] leaves the expansion; any other statement does not. *)
   iter_stats stats ~expr:nothing ~stat:(function Stat.Leave l when l = label -> found := true | _ -> ());
   !found
 
@@ -282,13 +305,19 @@ let forget (env : known) ids = Hashtbl.iter (fun i () -> Hashtbl.remove env i) i
    expansion the fold made, which outputs and then gives a constant. *)
 let known_value (e : Expr.t) =
   match (Materialize.const e, e.Expr.node) with
+  (* Default: a constant has its own value; only an expansion that ends by assigning a constant to
+     its result has one otherwise. *)
   | Some c, _ -> Some c
   | None, Expr.Expand { label; body; result = Some r } -> (
       match List.rev body with
       | Stat.Assign { place = { local; deref = false; path = []; _ }; value } :: _
         when local = r && not (leaves label body) ->
           Materialize.const value
+      (* Default: only an expansion that ends by assigning a constant to its result has a known
+         value. *)
       | _ -> None)
+  (* Default: only an expansion that ends by assigning a constant to its result has a known value.
+     *)
   | None, _ -> None
 
 (* Whether an expression is what [attempt] replaces code with: outputs and
@@ -304,8 +333,11 @@ let replayed (e : Expr.t) =
              | Stat.Assign { place = { deref = false; path = []; _ }; value }
              | Stat.Overwrite { address = { Expr.node = Expr.Address _; _ }; value; _ } ->
                  Materialize.literal value
+             (* Default: only an output, a plain assignment and an overwrite of a local with literal
+                values are replayed; any other statement is not. *)
              | _ -> false)
            body
+  (* Default: only an expansion is a replay; any other expression is not. *)
   | _ -> false
 
 (* Whether an input of an expression is known: a constant, a local whose
@@ -319,8 +351,11 @@ let rec known_input (env : known) (e : Expr.t) =
       known_value e <> None
       &&
       match List.rev body with
+      (* Default: only an evaluation before the last statement is an output; any other statement is
+         not. *)
       | _ :: before -> List.for_all (function Stat.Eval _ -> true | _ -> false) before
       | [] -> true)
+  (* Default: any other expression is known when it is a literal. *)
   | _ -> Materialize.literal e)
   ||
   match e.Expr.node with
@@ -329,6 +364,8 @@ let rec known_input (env : known) (e : Expr.t) =
   | Expr.Offset { base; _ } -> known_input env base
   | Expr.Call { args; _ } | Expr.Runtime { args; _ } when e.Expr.ty = Ty.Ptr ->
       List.for_all (known_input env) args
+  (* Default: only a local, an address, a global, a layout, a function, an offset and a pointer call
+     on known values are known inputs; any other expression, a new node included, is not. *)
   | _ -> false
 
 (* Whether a run of statements still calls or loops after it was folded,
@@ -337,7 +374,11 @@ let costly stats =
   let found = ref false in
   iter_stats stats
     ~expr:(fun e ->
+      (* Default: only a call and a call through a value cost more than a lookup; any other
+         expression does not. *)
       match e.Expr.node with Expr.Call _ | Expr.Call_value _ -> found := true | _ -> ())
+    (* Default: only a loop, a spawn and a join cost more than a lookup; any other statement does
+       not. *)
     ~stat:(function Stat.Repeat _ | Stat.While _ | Stat.Spawn _ | Stat.Join _ -> found := true | _ -> ());
   !found
 
@@ -361,6 +402,7 @@ let call_key (e : Expr.t) =
   | Expr.Call { fn; args } ->
       let consts = List.map Materialize.const args in
       if List.for_all Option.is_some consts then Some (fn, List.map Option.get consts) else None
+  (* Default: only a direct call has a key; any other expression has none. *)
   | _ -> None
 
 (* What a run that finished did to the function being folded, as
@@ -411,19 +453,26 @@ let held_result (e : Expr.t) =
       let gives h = function
         | Stat.Assign { place = { local; path = []; deref = false; _ }; value = { Expr.node = Expr.Local x; _ } } ->
             local = r && x = h
+        (* Default: only an assignment of the hold's local to the result gives the hold back. *)
         | _ -> false
       in
       List.find_map
         (function
           | Stat.Hold { id; scope; layout; _ } when List.exists (gives id) body -> Some (scope, layout)
+          (* Default: only a hold the expansion gives back has a scope; any other statement has
+             none. *)
           | _ -> None)
         body
+  (* Default: only [Held] and an expansion can give back a held value; any other expression gives
+     none. *)
   | _ -> None
 
 let holds_any (e : Expr.t) =
   let found = ref false in
   iter_stats [ Stat.Eval e ]
+    (* Default: only [Held] holds a value; any other expression holds none. *)
     ~expr:(function { Expr.node = Expr.Held _; _ } -> found := true | _ -> ())
+    (* Default: only [Hold] holds a value; any other statement holds none. *)
     ~stat:(function Stat.Hold _ -> found := true | _ -> ());
   !found
 
@@ -455,6 +504,8 @@ let attempt fn (env : known) (e : Expr.t) : Expr.t option =
     | Expr.Local _ | Expr.Deref _ | Expr.Snapshot _ | Expr.Member _ | Expr.Payload _
       when V.owns_block c ->
         V.stop "a read of a value that owns a block"
+    (* Default: only a read of a value that owns a block is cheaper than a value made again; any
+       other expression is replaced. *)
     | _ -> ());
     let value =
       match Materialize.expr ~fresh:(fun () -> fresh fn) e.Expr.ty c with
@@ -508,6 +559,8 @@ let last_named stats =
           | Expr.Local id | Expr.Address id -> see id
           | Expr.Expand { result = Some r; _ } -> see r
           | Expr.Make_list { list; _ } | Expr.Held { id = list; _ } -> see list
+          (* Default: only a local, an address, an expansion's result, a new list and [Held] name a
+             local directly; any other expression names none. *)
           | _ -> ())
         ~stat:(function
           | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Join id ->
@@ -517,6 +570,8 @@ let last_named stats =
               see task;
               Option.iter see dest
           | Stat.Repeat { pass = Some id; _ } -> see id
+          (* Default: only a let, a hold, a reservation, a join, an assignment, a spawn and a pass
+             counter name a local; any other statement names none. *)
           | _ -> ()))
     stats;
   last
@@ -534,12 +589,16 @@ let binds_ref stats =
       (* A push holds the new element's address while it moves the value
          in (Stat.push_expansion). *)
       | Expr.Push _ -> see Ty.Ptr
+      (* Default: only an expansion with a result, a new list, [Held] and a push bind a local that
+         holds an address; any other expression binds none. *)
       | _ -> ())
     ~stat:(function
       | Stat.Let { value; _ } | Stat.Hold { value; _ } -> see value.Expr.ty
       | Stat.Reserve { ty; _ } -> see ty
       (* A push holds the new element's address while it moves the value
          in (Stat.push_expansion). *)
+      (* Default: only a let, a hold and a reservation bind a local; any other statement binds none.
+         *)
       | _ -> ());
   !found
 
@@ -688,6 +747,7 @@ let candidate fn (env : known) (e : Expr.t) =
   (* A value on its way out of arenas keeps its way out: its parts fold
      inside it. *)
   | Expr.Address _ | Expr.Global _ | Expr.Layout _ | Expr.Function _ | Expr.Escape _ -> false
+  (* Default: any other expression is worth trying when its children are known inputs. *)
   | _ -> List.for_all (known_input env) (children e)
 
 (* An expression left in the tree that calls or moves: what it writes is
@@ -700,10 +760,16 @@ let settle fn (env : known) (e : Expr.t) =
       match e.Expr.node with
       | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Take _ | Expr.Push _ ->
           acts := true
-      | _ -> ());
+      | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _ | Expr.Address _
+      | Expr.Deref _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _ | Expr.Expand _
+      | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Copy _
+      | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Escape _
+      | Expr.Make_list _ | Expr.Held _ ->
+          ());
   match e.Expr.node with
   | Expr.Expand _ | Expr.Make_list _ | Expr.Held _ -> ()
   | _ when (not !acts) || Materialize.literal e || known_value e <> None -> ()
+  (* Default: any other expression that acts and does not fold makes what it writes unknown. *)
   | _ -> forget env (writes ~reach:fn.reach ~expr:e [])
 
 let rec expr fn (env : known) (e : Expr.t) : Expr.t =
@@ -767,10 +833,12 @@ let rec expr fn (env : known) (e : Expr.t) : Expr.t =
           let value =
             match stat fn env (Stat.Hold { id = h.id; scope = h.scope; value = h.value; layout = h.layout }) with
             | [ Stat.Hold { value; _ } ] -> value
+            (* Default: folding one hold gives one hold back. *)
             | _ -> Diagnostic.bug "fold: a borrowed value's hold folded into something else"
           in
           let e = { e with Expr.node = Expr.Held { h with value } } in
           match if costly [ Stat.Eval value ] then None else tried e with Some replaced -> replaced | None -> e))
+  (* Default: any other expression folds its children and is then tried itself. *)
   | _ ->
       let e = map_children fn env e in
       if candidate fn env e then Option.value ~default:e (attempt fn env e) else e
@@ -832,6 +900,8 @@ and stat fn (env : known) (s : Stat.t) : Stat.t list =
     (match s with
     | Stat.Let { id; _ } | Stat.Hold { id; _ } -> Hashtbl.remove w id
     | Stat.Assign { place; _ } when not place.Expr.deref -> Hashtbl.remove w place.Expr.local
+    (* Default: only a let, a hold and a plain assignment write their own local, which stays known;
+       any other statement keeps every write. *)
     | _ -> ());
     forget env w;
     [ s ]
@@ -902,6 +972,7 @@ and stat fn (env : known) (s : Stat.t) : Stat.t list =
       (* Outputs with no value to give are statements of their own. *)
       | Expr.Expand { body; result = None; _ } when replayed e -> body
       | _ when replayed e -> [ Stat.Eval e ]
+      (* Default: any other evaluation is left in the tree. *)
       | _ -> residual (Stat.Eval e))
   | Stat.Return e -> residual (Stat.Return (ex e))
   | Stat.If { cond; body } -> (
@@ -965,6 +1036,7 @@ and stat fn (env : known) (s : Stat.t) : Stat.t list =
       | Expr.Address id, Some c ->
           Hashtbl.replace env id (c, value.Expr.ty);
           s
+      (* Default: only an overwrite of a whole local with a known value keeps the local known. *)
       | _ -> s)
   | Stat.Place p ->
       let address = ex p.address in
@@ -986,6 +1058,8 @@ let func prog failed (f : Func.t) =
     iter_stats f.Func.body ~expr:nothing ~stat:(function
       | Stat.Let { id; value } when not (Ty.holds_address value.Expr.ty) ->
           Hashtbl.replace plain id ()
+      (* Default: only a let of a plain value marks a plain local; any other statement marks none.
+         *)
       | _ -> ());
     let reach = reach f in
     let held = Hashtbl.create 16 and holds = Hashtbl.create 16 in
@@ -994,7 +1068,9 @@ let func prog failed (f : Func.t) =
       Hashtbl.replace holds id (scope, layout)
     in
     iter_stats f.Func.body
+      (* Default: only [Held] holds a value; any other expression holds none. *)
       ~expr:(fun e -> match e.Expr.node with Expr.Held { id; scope; layout; _ } -> hold id scope layout | _ -> ())
+      (* Default: only [Hold] holds a value; any other statement holds none. *)
       ~stat:(function Stat.Hold { id; scope; layout; _ } -> hold id scope layout | _ -> ());
     let fn = { prog; failed; next = largest f; plain; held; wide = wide f; reach; holds } in
     { f with Func.body = block fn (Hashtbl.create 16) f.Func.body }
