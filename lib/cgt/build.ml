@@ -79,11 +79,15 @@ let ptr node = { Expr.node; ty = Nodes.Ty.Ptr }
 let box_block at =
   match Type_layout.box_type () with
   | Nodes.Ty.Ptr -> ptr (Expr.Deref at)
+  (* Default: a box type other than a pointer is an integer encoding of one, which the read converts
+     from. *)
   | t -> ptr (Expr.Convert { Expr.node = Expr.Deref at; ty = t })
 
 let boxed_value (block : Expr.t) =
   match Type_layout.box_type () with
   | Nodes.Ty.Ptr -> block
+  (* Default: a box type other than a pointer is an integer encoding of one, which the block
+     converts to. *)
   | t -> { Expr.node = Expr.Convert block; ty = t }
 
 (* A reference read from a member, element or payload slot, and a reference
@@ -104,6 +108,7 @@ let array_type t n =
    parameter, have none: the literal is passed on as written, as a lone
    `@concepts$Int` is, and becomes storage only once its elements are
    converted to a fixed element type. *)
+(* Default: only a concept type is not storage yet; any other type, a new one included, is. *)
 let stored_elements t = match t with Tty.Concept _ -> false | _ -> true
 
 (* A value of type [t] leaving the arenas an exit drains: an owner, or a
@@ -135,4 +140,6 @@ let primitive_op span op t (l : Expr.t) (r : Expr.t) =
       let yes = { Expr.node = Expr.Int 1L; ty = Nodes.Ty.I64 } in
       { Expr.node = Expr.Binary { op = Expr.Eq; left = same; right = yes }; ty = t }
   | Nodes.Ty.Handle, _ -> Diagnostic.bug ~span "lowering: `@primitives$String` has no such operator"
+  (* Default: any other type takes the machine's own binary operation; only a string, handled above,
+     needs a call. *)
   | _ -> { Expr.node = Expr.Binary { op = binop span op; left = l; right = r }; ty = t }

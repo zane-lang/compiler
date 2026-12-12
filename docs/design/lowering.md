@@ -72,7 +72,8 @@ statements (`Cgt.Traverse.size`), so each pass with a budget accepts the
 code it accepted before the node existed. Every pass that copies code with fresh ids
 renames them through `Cgt.Traverse` (`expr_ids`, `stat_ids`, `rename`),
 which match every constructor, and `tests/unit/traversals.ml` checks the
-ids of each. Lowering also lists each package constant's maker and two
+ids of each, and checks that `Cgt.Traverse.expanded` leaves none of the
+four nodes in code, whatever node holds one. Lowering also lists each package constant's maker and two
 variables in `Program.constants` (L16), so compile-time evaluation finds the
 makers in that list rather than by the shape of their bodies.
 

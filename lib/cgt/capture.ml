@@ -54,11 +54,15 @@ let stored_array (ty : Tty.t) =
       match (Tst.Entries.ty T.Part.Elements ty, Tst.Entries.count ty) with
       | Some elem, Some count when Build.stored_elements elem -> Some (elem, count)
       | _ -> None)
+  (* Default: only an array type with stored elements and a known count is a stored array; any other
+     type is not. *)
   | _ -> None
 
 (* How the argument [a] is passed to the parameter [p]. *)
 let classify ctx span (p : T.Local.t) (a : T.Arg.t) =
   match (a, p.T.Local.ty) with
+  (* Default: only a block argument, or one given to a block concept, is code; any other argument is
+     a value or a literal, below. *)
   | T.Arg.Block _, _ | T.Arg.Value _, Tty.Concept (Tty.Block _) -> Block
   | T.Arg.Value e, Tty.Concept _ -> (
       let lit = literal_of ctx e in
@@ -66,7 +70,10 @@ let classify ctx span (p : T.Local.t) (a : T.Arg.t) =
       | Some (elem, count), T.Expr.Array_lit _ -> Array { elem; count; written = e }
       | _, T.Expr.Var (T.Name_ref.Local l) -> (
           match lookup ctx span l with (Slot _ | Pointer _) as b -> Held b | _ -> Written lit)
+      (* Default: only a local held in a slot or a pointer is captured as held; any other binding is
+         written out. *)
       | _ -> Written lit)
+  (* Default: any other literal is written out. *)
   | T.Arg.Value e, _ -> Value e
 
 (* One leaf of a literal: the value an interpolation or an entry holds,
@@ -83,6 +90,7 @@ let leaf name ty (source : T.Expr.t) =
   let held =
     match source.T.Expr.node with
     | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = name -> Some l
+    (* Default: only the entry local is a leaf; any other expression is not. *)
     | _ -> None
   in
   { name; ty; source; held }
@@ -116,6 +124,8 @@ let rec walk ctx span ~store (lit : T.Expr.t) =
       (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
   | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
       Option.value ~default:([], lit) (Tst.Entries.fold_map (entry ctx span ~store lit.T.Expr.ty) lit)
+  (* Default: only a text, array or map literal has entries to walk; any other literal stands as it
+     is. *)
   | _ -> ([], lit)
 
 (* The entry [e] of [part] of a literal of type [ty], walked as [walk]
@@ -123,6 +133,8 @@ let rec walk ctx span ~store (lit : T.Expr.t) =
 and entry ctx span ~store ty part (e : T.Expr.t) =
   match Tst.Entries.ty part ty with
   | Some (Tty.Concept _) -> walk ctx span ~store (literal_of ctx e)
+  (* Default: an entry of a concept type is walked as a literal; any other type is stored in a leaf.
+     *)
   | Some t ->
       let out, l = store (leaf entry_name t e) in
       (out, { e with T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = t })

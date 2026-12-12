@@ -31,7 +31,9 @@ let rec floats (t : Ty.t) =
   | Ty.F32 | Ty.F64 -> 1
   | Ty.Struct ts -> List.fold_left (fun n t -> n + floats t) 0 ts
   | Ty.Array (t, n) -> n * floats t
-  | _ -> 0
+  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.Handle | Ty.Handle16 | Ty.Ptr | Ty.Ref | Ty.Box32
+  | Ty.Sum _ | Ty.Packed _ ->
+      0
 
 (* The registers a value may take and still pass as itself, which is what
    the target's C calling convention gives one aggregate: 2 on x86-64
@@ -58,4 +60,4 @@ let results triple =
 
 let aggregate = function
   | Ty.Struct _ | Ty.Sum _ | Ty.Array _ | Ty.Handle | Ty.Handle16 | Ty.Packed _ -> true
-  | _ -> false
+  | Ty.Void | Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 | Ty.Ptr | Ty.Ref | Ty.Box32 -> false

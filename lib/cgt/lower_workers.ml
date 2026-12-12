@@ -110,6 +110,7 @@ let funnel_thunk st span ~event ~result =
 let verb_result span (t : Tty.t) =
   match Tty.strip_mode t with
   | Tty.Verb v -> v.Tty.ret
+  (* Default: a function value of any type other than a verb is a compiler bug, reported as one. *)
   | _ -> Diagnostic.bug ~span "lowering expected a function value here"
 
 let parts span t =

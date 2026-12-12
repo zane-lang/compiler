@@ -110,6 +110,7 @@ let memo env (m : Cgt.Memo.t) =
     | Ty.F64 -> [ Llvm.build_bitcast (Llvm.build_freeze v "" b) i64 "" b ]
     | Ty.F32 -> [ Llvm.build_zext (Llvm.build_bitcast (Llvm.build_freeze v "" b) (Llvm.i32_type ctx) "" b) i64 "" b ]
     | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.concat (List.mapi (fun i t -> flatten t (Llvm.build_extractvalue v i "" b)) ts)
+    (* Default: a remembered value of any other type is a compiler bug, reported as one. *)
     | _ -> Diagnostic.bug "codegen: a remembered value that is not scalars"
   in
   let rec rebuild (t : Ty.t) ws =
@@ -126,6 +127,7 @@ let memo env (m : Cgt.Memo.t) =
             (Llvm.build_insertvalue v x i "" b, ws))
           (Llvm.undef (lltype env t), ws)
           (List.mapi (fun i t -> (i, t)) ts)
+    (* Default: a remembered value of any other type is a compiler bug, reported as one. *)
     | _ -> Diagnostic.bug "codegen: a remembered value that is not scalars"
   in
   let of_value t v =

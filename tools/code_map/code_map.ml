@@ -2,7 +2,7 @@
 
    code_map [--root DIR] [--build DIR] [--include-tests] [--json]
             [--repo-url URL] [--rev REV] [-o FILE] [DIR...]
-   code_map --matches [--check-defaults] [--exempt DIR ...]
+   code_map --matches [--check-defaults]
             [--match-types ID=NAME,...] [--root DIR] [--build DIR] [-o FILE] [DIR...]
 
    It reads the directories named (by default lib/, bin/ and runtime/, plus
@@ -16,8 +16,7 @@
    With --matches it writes the manifest of the matches over the compiler's
    tree types instead (Matches, docs/match-sites.md), and with
    --check-defaults it also lists each default arm over those types that has
-   no `(* Default: ... *)` comment, outside the --exempt directories, and
-   exits 1 if there is one. --match-types replaces the six types with others,
+   no `(* Default: ... *)` comment, and exits 1 if there is one. --match-types replaces the six types with others,
    for the tool's own tests.
 
    It runs on Linux only, the system CI writes the map on; anywhere else it
@@ -25,7 +24,7 @@
 
 let usage =
   "code_map [--root DIR] [--build DIR] [--include-tests] [--json] [--repo-url URL] [--rev REV] [-o FILE] [DIR...]\n\
-   code_map --matches [--check-defaults] [--exempt DIR ...] [--match-types ID=NAME,...] [-o FILE] [DIR...]"
+   code_map --matches [--check-defaults] [--match-types ID=NAME,...] [-o FILE] [DIR...]"
 
 (* `./runtime/` and `runtime` name the same directory; the walks and the
    file ids use the second form. *)
@@ -59,11 +58,11 @@ let write ~root ~build ~scan ~json ~repo_url ~rev ~output =
 
 (* Writes the manifest of [targets]' match sites; with [check], reports the
    default arms that lack the comment and answers whether there were none. *)
-let write_matches ~root ~build ~scan ~targets ~check ~exempt ~output =
+let write_matches ~root ~build ~scan ~targets ~check ~output =
   let units = Units.find ~build ~root scan in
   let ocaml = Ocaml_items.extract (Graph.create ()) ~root ~targets units in
   output_text output (Matches.manifest ~types:targets ocaml.sites);
-  let missing = if check then Matches.unexplained ~types:targets ~exempt ocaml.sites else [] in
+  let missing = if check then Matches.unexplained ~types:targets ocaml.sites else [] in
   List.iter prerr_endline missing;
   missing = []
 
@@ -80,7 +79,7 @@ let () =
   let root = ref "." and build = ref "_build/default" and include_tests = ref false in
   let json = ref false and repo_url = ref "" and rev = ref "" and output = ref "" in
   let dirs = ref [] in
-  let matches = ref false and check = ref false and exempt = ref [] and types = ref "" in
+  let matches = ref false and check = ref false and types = ref "" in
   Arg.parse
     [
       ("--root", Arg.Set_string root, "DIR the repository (default .)");
@@ -92,7 +91,6 @@ let () =
       ("-o", Arg.Set_string output, "FILE where to write (default standard output)");
       ("--matches", Arg.Set matches, " write the manifest of the match sites instead (docs/match-sites.md)");
       ("--check-defaults", Arg.Set check, " with --matches, fail on a default arm without its comment");
-      ("--exempt", Arg.String (fun dir -> exempt := scan_dir dir :: !exempt), "DIR with --check-defaults, skip DIR");
       ("--match-types", Arg.Set_string types, "ID=NAME,... with --matches, the types to look for");
     ]
     (fun dir -> dirs := dir :: !dirs)
@@ -112,8 +110,7 @@ let () =
       let targets = if !types = "" then Matches.targets else parse_types !types in
       if
         not
-          (write_matches ~root:!root ~build:!build ~scan ~targets ~check:!check ~exempt:!exempt
-             ~output:!output)
+          (write_matches ~root:!root ~build:!build ~scan ~targets ~check:!check ~output:!output)
       then exit 1)
     else
       write ~root:!root ~build:!build ~scan ~json:!json ~repo_url:!repo_url ~rev:!rev

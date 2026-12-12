@@ -70,12 +70,15 @@ let exists_in stats ~expr ~stat =
 let leaves stats =
   let inside = Hashtbl.create 8 in
   walk_stats
+    (* Default: only an expansion has a label a [Leave] can name; any other node defines none. *)
     (fun e -> match e.Expr.node with Expr.Expand { label; _ } -> Hashtbl.replace inside label () | _ -> ())
     ignore stats;
   exists_in stats ~expr:(fun _ -> false) ~stat:(function
     | Stat.Return _ -> true
     | Stat.Leave l -> not (Hashtbl.mem inside l)
-    | _ -> false)
+    | Stat.Let _ | Stat.Hold _ | Stat.Scope _ | Stat.Assign _ | Stat.Eval _ | Stat.If _
+      | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Store _ | Stat.Overwrite _
+      | Stat.Place _ | Stat.Reserve _ | Stat.Spawn _ | Stat.Join _ -> false)
 
 (* A node with [me] applied to each expression directly in it and [ms] to
    each statement list directly in it, in the order [expr_parts] and
@@ -174,9 +177,12 @@ let expr_ids (e : Expr.t) : int list =
   | Expr.Held { id; scope; _ } -> [ id; scope ]
   | Expr.Escape { exit; _ } -> Option.to_list exit
   | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Call _
-  | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _
-  | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _
-  | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Push _ ->
+  | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _
+    | Expr.Flip _
+  | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
+    | Expr.Take _
+  | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _
+    | Expr.Push _ ->
       []
 
 let stat_ids (s : Stat.t) : int list =
@@ -188,7 +194,8 @@ let stat_ids (s : Stat.t) : int list =
   | Stat.Repeat { pass; _ } -> Option.to_list pass
   | Stat.Leave l | Stat.Join l -> [ l ]
   | Stat.Spawn { task; scope; dest; _ } -> task :: scope :: Option.to_list dest
-  | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _ | Stat.Switch _ | Stat.Store _ | Stat.Overwrite _
+  | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _ | Stat.Switch _ | Stat.Store _
+    | Stat.Overwrite _
   | Stat.Place _ ->
       []
 
@@ -200,10 +207,14 @@ let expr_binds (e : Expr.t) : int list =
   | Expr.Expand { label; result; _ } -> label :: Option.to_list result
   | Expr.Make_list { list; _ } -> [ list ]
   | Expr.Held { id; _ } -> [ id ]
-  | Expr.Local _ | Expr.Address _ | Expr.Escape _ | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit
-  | Expr.Deref _ | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _
-  | Expr.Flip _ | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
-  | Expr.Take _ | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Push _ ->
+  | Expr.Local _ | Expr.Address _ | Expr.Escape _ | Expr.Int _ | Expr.Float _ | Expr.Bool _
+    | Expr.Text _ | Expr.Unit
+  | Expr.Deref _ | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _
+    | Expr.Math _ | Expr.Binary _
+  | Expr.Flip _ | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _
+    | Expr.Offset _
+  | Expr.Take _ | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _
+    | Expr.Snapshot _ | Expr.Push _ ->
       []
 
 let stat_binds (s : Stat.t) : int list =
@@ -211,7 +222,8 @@ let stat_binds (s : Stat.t) : int list =
   | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Scope { id; _ } -> [ id ]
   | Stat.Repeat { pass; _ } -> Option.to_list pass
   | Stat.Spawn { task; dest; _ } -> task :: Option.to_list dest
-  | Stat.Assign _ | Stat.Leave _ | Stat.Join _ | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _
+  | Stat.Assign _ | Stat.Leave _ | Stat.Join _ | Stat.Eval _ | Stat.Return _ | Stat.If _
+    | Stat.While _
   | Stat.Switch _ | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ ->
       []
 
@@ -235,7 +247,8 @@ let renamed_stat f (s : Stat.t) : Stat.t =
   | Stat.Leave l -> Stat.Leave (f l)
   | Stat.Join l -> Stat.Join (f l)
   | Stat.Spawn sp -> Stat.Spawn { sp with task = f sp.task; scope = f sp.scope; dest = Option.map f sp.dest }
-  | ( Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _ | Stat.Switch _ | Stat.Store _ | Stat.Overwrite _
+  | ( Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.While _ | Stat.Switch _ | Stat.Store _
+    | Stat.Overwrite _
     | Stat.Place _ ) as s ->
       s
 
@@ -248,10 +261,14 @@ let renamed_expr f (e : Expr.t) : Expr.t =
     | Expr.Make_list m -> Expr.Make_list { m with list = f m.list }
     | Expr.Held h -> Expr.Held { h with id = f h.id; scope = f h.scope }
     | Expr.Escape x -> Expr.Escape { x with exit = Option.map f x.exit }
-    | ( Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Call _
-      | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _
-      | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _
-      | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Push _ ) as n ->
+    | ( Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _
+      | Expr.Call _
+      | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _
+        | Expr.Flip _
+      | Expr.Convert _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _
+        | Expr.Offset _ | Expr.Take _
+      | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _
+        | Expr.Push _ ) as n ->
         n
   in
   { e with Expr.node }
@@ -273,6 +290,8 @@ and expanded_stat ~fresh (s : Stat.t) =
   let ex = expanded_expr ~fresh and ss = expanded ~fresh in
   match s with
   | Stat.Repeat { pass = Some _; _ } -> List.map (map_stat_parts ex ss) (Stat.explicit s)
+  (* Default: only a loop with a step between passes is written out here; [map_stat_parts] carries
+     every other statement, a new one included, through with its parts expanded. *)
   | s -> [ map_stat_parts ex ss s ]
 
 and expanded_expr ~fresh (e : Expr.t) =
@@ -282,6 +301,8 @@ and expanded_expr ~fresh (e : Expr.t) =
       Stat.push_expansion ~fresh ~list:(expanded_expr ~fresh list) ~value:(expanded_expr ~fresh value) ~stride ~layout
   | Expr.Held { id; scope; value; layout } ->
       Stat.held_expansion ~fresh ~id ~scope ~value:(expanded_expr ~fresh value) ~layout
+  (* Default: [map_expr_parts] carries every other node, a new one included, through with its parts
+     expanded. *)
   | _ -> map_expr_parts (expanded_expr ~fresh) (expanded ~fresh) e
 
 (* [stats] as [expanded] writes them out, with ids below 0, for a pass that

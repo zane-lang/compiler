@@ -110,6 +110,8 @@ let llvm_intrinsic env b (t : Ty.t) base args =
     | Ty.I64 -> "i64"
     | Ty.F32 -> "f32"
     | Ty.F64 -> "f64"
+    (* Default: LLVM's math intrinsics exist only for these four types; any other type here is a
+       compiler bug, reported as one. *)
     | _ -> Diagnostic.bug ("codegen: a math function on " ^ Ty.to_string t)
   in
   let name = "llvm." ^ base ^ "." ^ suffix in

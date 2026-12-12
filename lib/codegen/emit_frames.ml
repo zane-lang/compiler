@@ -309,13 +309,17 @@ let place env b t p v l =
      loop of pushes. *)
   | (Ty.Struct ts | Ty.Packed (Ty.Struct ts))
     when Sys.getenv_opt "ZANE_LOOP_PUSHES" <> Some "0"
+         (* Default: only a scalar member is stored on its own; a struct with a member of any other
+            type, a new one included, is stored whole, which is always correct. *)
          && List.for_all (function Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> true | _ -> false) ts ->
+      (* Default: only a packed struct's members are unaligned; any other struct's are aligned. *)
       let name = match t with Ty.Packed _ -> unaligned_name | _ -> "" in
       List.iteri
         (fun i m ->
           let at = Llvm.build_struct_gep (lltype env t) p i name b in
           ignore (access env m (Llvm.build_store (Llvm.build_extractvalue v i "" b) at b)))
         ts
+  (* Default: any other type, a new one included, is stored whole, which is always correct. *)
   | _ -> ignore (access env t (Llvm.build_store v p b)));
   if listed env l then ignore (call_runtime env b Cgt.Runtime.Arrive [| p; layout env l |])
 
@@ -336,6 +340,8 @@ let rec store_fields env b (t : Ty.t) v p =
           if m <> Ty.Void then
             store_fields env b m (Llvm.build_extractvalue v i "" b) (Llvm.build_struct_gep st p i "" b))
         ts
+  (* Default: only a struct has members to store one by one; a value of any other type is stored
+     whole. *)
   | _ -> ignore (Llvm.build_store v p b)
 
 let has_terminator b =

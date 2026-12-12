@@ -96,6 +96,8 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
           ptr
             (Expr.Expand
                { label; body = binds @ [ Stat.assign result place ]; result = Some result })
+      (* Default: a declared subscript names a single place; anything else is a compiler bug, and
+         stops the build. *)
       | _ -> Diagnostic.bug ~span "lowering: a declared subscript with no single place to name")
   | _ -> Diagnostic.bug ~span "lowering: a subscript of no owner it knows"
 
@@ -120,6 +122,8 @@ let plain_value st t =
   && (not (Tty.is_roaming t))
   && (not (Types.is_reference st.types t))
   && (not (Types.pooled st.types t))
+  (* Default: only a concept type is not a plain value; every other type that passes the checks
+     above is one. *)
   && match t with Tty.Concept _ -> false | _ -> true
 
 (* A verb whose body returns a member path of one of its parameters, as
@@ -135,6 +139,8 @@ let returns_path st (v : verb) =
       | T.Expr.Var (T.Name_ref.Local l) ->
           Option.map (fun i -> (i, fields))
             (List.find_index (fun (p : T.Local.t) -> p.T.Local.id = l.T.Local.id) (locals v))
+      (* Default: only a field path that starts at a parameter is a path into the arguments; any
+         other expression is not. *)
       | _ -> None
   in
   match v.body.T.Block.stats with
@@ -145,6 +151,8 @@ let returns_path st (v : verb) =
          && Tty.strip_mode e.T.Expr.ty = Tty.strip_mode v.signature.S.ret
          && List.for_all (fun (p : T.Local.t) -> plain_value st p.T.Local.ty) (locals v) ->
       path e []
+  (* Default: only a function whose body returns a path into its plain parameters returns a path;
+     any other function does not. *)
   | _ -> None
 
 (* Whether reading a local runs nothing: a local bound to a spawned call
@@ -162,6 +170,8 @@ let settled ctx (l : T.Local.t) =
 let rec inert st ctx (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Var (T.Name_ref.Local l) -> (
+      (* Default: only a concept-typed local can hold code, which is never inert; every other local
+         is inert when settled. *)
       match l.T.Local.ty with Tty.Concept _ -> false | _ -> settled ctx l)
   | T.Expr.Var (T.Name_ref.Global _) -> true
   | T.Expr.Field { target; _ } -> inert st ctx target
@@ -175,6 +185,7 @@ let rec inert st ctx (e : T.Expr.t) =
   | T.Expr.Construct { ctor = { owner = S.Intrinsic _; _ }; args; handler = None } ->
       inert_args st ctx args
   | T.Expr.Coerce { ctor = { owner = S.Intrinsic _; _ }; value = a } -> inert st ctx a
+  (* Default: any other expression is inert when it is lent. *)
   | _ -> Option.is_some (lent st ctx e)
 
 (* Whether every argument is [inert]: a block argument runs code that may
@@ -197,6 +208,8 @@ and lent st ctx (e : T.Expr.t) : T.Expr.t option =
         Some (id, instance, passed r [ T.Arg.Value value ])
     | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler = None } ->
         Some (id, instance, passed r args)
+    (* Default: only a declared function's call without a handler can lend; any other expression
+       lends nothing. *)
     | _ -> None
   in
   let* v = verb_of st id instance in
@@ -229,6 +242,8 @@ and place_path st ctx (e : T.Expr.t) =
     | T.Expr.Field { target; _ } when not (snapshots st e) ->
         Option.map (fun _ -> e) (owner_path st ctx target)
     | T.Expr.Field { target; _ } -> Option.map (fun _ -> e) (place_path st ctx target)
+    (* Default: only a subscript, a case read and a field are place paths; any other expression is
+       not. *)
     | _ -> None
 
 (* A lent conversion's place may also be a member of an owner (a
@@ -244,6 +259,8 @@ and owner_path st ctx (e : T.Expr.t) =
     match e.T.Expr.node with
     | T.Expr.Var (T.Name_ref.Local l) -> if settled ctx l then Some e else None
     | T.Expr.Field { target; _ } -> Option.map (fun _ -> e) (owner_path st ctx target)
+    (* Default: only a settled local and a field of one are owner paths; any other expression is
+       not. *)
     | _ -> None
 
 (* The arguments of a direct, unspawned call to [v], each a lent
@@ -321,6 +338,8 @@ and call_value w st ctx span (callee : T.Expr.t) args handler =
             (Stat.Let { id; value = fn } :: lets)
             (invoke w ~fn:read st ctx span v (arguments w ~direct:false st ctx span v args) handler)
       | _ -> invoke w ~fn st ctx span v (arguments w ~direct:false st ctx span v args) handler)
+  (* Default: only a verb-typed value is called; any other type is a compiler bug, and stops the
+     build. *)
   | _ -> Diagnostic.bug ~span "lowering expected a function value here"
 
 (* A `!` call whose subject is reached through a subscript (memory.md §2.12):
@@ -425,6 +444,8 @@ and subscripted (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Subscript _ -> true
   | T.Expr.Field { target; _ } | T.Expr.Case_read { target; _ } -> subscripted target
+  (* Default: only a subscript, or a field or case read of one, is subscripted; any other expression
+     is not. *)
   | _ -> false
 
 (* A place's operands, its subscripts' indices, run now into slots of their
@@ -450,6 +471,7 @@ and pinned w st ctx span (e : T.Expr.t) : Stat.t list * T.Expr.t =
       in
       let args = List.map snd held in
       (pins @ List.map fst held, { e with T.Expr.node = T.Expr.Subscript { s with target; args } })
+  (* Default: only a subscript pins its arguments; any other expression pins nothing. *)
   | _ -> ([], e)
 
 and arguments w ?direct st ctx span v args =
@@ -567,6 +589,8 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
               bind p (Code c);
               []
           | _ -> Diagnostic.bug ~span "lowering expected a block here")
+      (* Default: a block argument is a local bound to code; anything else is a compiler bug, and
+         stops the build. *)
       | _ -> Diagnostic.bug ~span "lowering expected a block here")
   (* An array literal's elements are values the caller's code
      names, so the array is made here, where the call is written,
@@ -648,6 +672,8 @@ and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t)
       let id = fresh st in
       bind p (slot st p.T.Local.ty id);
       [ Build.bind st ctx.scope span p.T.Local.ty id value ]
+  (* Default: any other argument is lent: as a reference to it for a reference parameter, borrowed
+     otherwise. *)
   | a ->
       let value =
         if Tty.is_ref p.T.Local.ty then w.reference_to st ctx span a
@@ -712,7 +738,10 @@ and expand w st ctx span v args handler ret =
      does. *)
   let named value =
     Traverse.exists_in [ Stat.Eval value ]
+      (* Default: only an [Escape] can leave the label from an expression; any other expression does
+         not. *)
       ~expr:(fun e -> match e.Expr.node with Expr.Escape { exit; _ } -> exit = Some label | _ -> false)
+      (* Default: only a [Leave] of the label leaves it; any other statement does not. *)
       ~stat:(function Stat.Leave l -> l = label | _ -> false)
   in
   match binds @ w.block st inner v.body with
@@ -729,4 +758,5 @@ and expand w st ctx span v args handler ret =
     ]
     when x = id && Some local = result && l = label && not (named value) ->
       value
+  (* Default: any other body stays an expansion. *)
   | body -> { Expr.node = Expr.Expand { label; body; result }; ty = t }

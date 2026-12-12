@@ -60,6 +60,8 @@ let machine env fr b (i : Machine.instr) args =
   let intrinsic = llvm_intrinsic env b i.Machine.gives in
   let no = Llvm.const_int (Llvm.i1_type env.ctx) 0 in
   let count c =
+    (* Default: Machine gives a shift or rotation only an integer type, so every type but [I32] is
+       64 bits wide here. *)
     let width = match i.Machine.gives with Ty.I32 -> 32 | _ -> 64 in
     Llvm.build_and c (Llvm.const_int (lltype env i.Machine.gives) (width - 1)) "" b
   in
@@ -121,6 +123,8 @@ let machine env fr b (i : Machine.instr) args =
   | Machine.Fptrunc, [ v ] -> Llvm.build_fptrunc v target "" b
   | Machine.Same, [ v ] -> v
   | Machine.Fptosi_sat, [ v ] ->
+      (* Default: a saturating conversion goes between [I32], [I64], [F32] and [F64] only, so [F64]
+         takes the rest. *)
       let suffix = function Ty.I32 -> "i32" | Ty.I64 -> "i64" | Ty.F32 -> "f32" | _ -> "f64" in
       let name = Printf.sprintf "llvm.fptosi.sat.%s.%s" (suffix i.Machine.gives) (suffix i.Machine.on) in
       let fty = Llvm.function_type target [| Llvm.type_of v |] in
@@ -161,6 +165,8 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       (* A place inside a packed type may be at any byte: its address is
          named so that `unaligned` marks what reads and writes it. *)
       let gep t p i =
+        (* Default: only a packed type is laid out unaligned; any other type is aligned unless its
+           pointer is marked unaligned. *)
         let packed = (match t with Ty.Packed _ -> true | _ -> false) || is_unaligned p in
         Llvm.build_struct_gep (lltype env t) p i (if packed then unaligned_name else "") b
       in
@@ -174,6 +180,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
             | Ty.Sum ts when Option.is_some (Ty.byte_niche ts) -> (p, List.nth ts i)
             | Ty.Sum ts when Ty.niche ts -> (gep t p 0, List.nth ts i)
             | Ty.Sum ts | Ty.Packed (Ty.Sum ts) -> (gep t p 1, List.nth ts i)
+            (* Default: an offset into any other type is a compiler bug, and stops the build. *)
             | _ -> Diagnostic.bug "codegen: an offset through something not a struct")
           (base, within) path
       in
@@ -182,6 +189,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       let p = value_of env fr b address in
       match e.Expr.ty with
       | Ty.Void -> None
+      (* Default: only [Void] has no value; every other type is read through its pointer. *)
       | t ->
           let v = Llvm.build_load (lltype env t) p "" b in
           Option.iter
@@ -215,6 +223,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       let p = value_of env fr b p in
       match e.Expr.ty with
       | Ty.Void -> None
+      (* Default: only [Void] has no value; every other type is read through its pointer. *)
       | t ->
           let lt = lltype env t in
           let out = alloca env fr lt in
@@ -259,7 +268,9 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
   | Expr.Deref p -> (
       let p = expr env fr b p in
       match (e.Expr.ty, p) with
+      (* Default: only a void type or a missing pointer gives no value. *)
       | Ty.Void, _ | _, None -> None
+      (* Default: every other type is loaded through its pointer. *)
       | t, Some p -> Some (access env t (Llvm.build_load (lltype env t) p "" b)))
   | Expr.Record members ->
       Some
@@ -278,11 +289,17 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
     when List.mem_assoc a fr.hoisted && not (Loop_shapes.through_element a) ->
       let count = snd (List.assoc a fr.hoisted) in
       Some (if e.Expr.ty = Ty.I32 then Llvm.build_trunc count (Llvm.i32_type env.ctx) "" b else count)
+  (* Default: a member of any value other than a hoisted list's count is extracted from the value.
+     *)
   | Expr.Member { value; index } -> (
       match (e.Expr.ty, expr env fr b value) with
+      (* Default: only a void type or a missing value gives no value. *)
       | Ty.Void, _ | _, None -> None
+      (* Default: every other type extracts the member. *)
       | _, Some v -> Some (Llvm.build_extractvalue v index "" b))
+  (* Default: only a sum with a spare byte has a byte niche; any other type has none. *)
   | Expr.Case { index; payload } when (match e.Expr.ty with Ty.Sum ts -> Option.is_some (Ty.byte_niche ts) | _ -> false) -> (
+      (* Default: only a sum has cases; the guard above lets no other type in. *)
       let ts = match e.Expr.ty with Ty.Sum ts -> ts | _ -> [] in
       let n = Option.get (Ty.byte_niche ts) in
       let t = lltype env e.Expr.ty in
@@ -311,6 +328,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
         ignore (Llvm.build_store (Llvm.const_int i8 (n.first + rank)) (byte_at env b tmp n.at) b);
         Some (Llvm.build_load t tmp "" b)
       end)
+  (* Default: only a sum can have a niche; any other type has none. *)
   | Expr.Case { index; payload } when (match e.Expr.ty with Ty.Sum ts -> Ty.niche ts | _ -> false) ->
       let t = lltype env e.Expr.ty in
       let word =
@@ -321,6 +339,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       Some (Llvm.build_insertvalue (Llvm.undef t) word 0 "" b)
   | Expr.Case { index; payload } ->
       let t = lltype env e.Expr.ty in
+      (* Default: only a packed type is laid out unaligned; any other type is aligned. *)
       let packed = match e.Expr.ty with Ty.Packed _ -> true | _ -> false in
       let tmp = alloca env fr t in
       let tag = Llvm.build_struct_gep t tmp 0 "" b in
@@ -332,20 +351,28 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
           ignore (Llvm.build_store p at b)
       | None -> ());
       Some (Llvm.build_load t tmp "" b)
+  (* Default: only a sum with a spare byte has a byte niche; any other type has none. *)
   | Expr.Payload { value; _ } when (match value.Expr.ty with Ty.Sum ts -> Option.is_some (Ty.byte_niche ts) | _ -> false) -> (
       match (e.Expr.ty, expr env fr b value) with
+      (* Default: only a void type or a missing value gives no value. *)
       | Ty.Void, _ | _, None -> None
+      (* Default: every other type reads the payload through a slot. *)
       | t, Some v ->
           let tmp = alloca env fr (Llvm.type_of v) in
           ignore (Llvm.build_store v tmp b);
           Some (Llvm.build_load (lltype env t) tmp "" b))
+  (* Default: only a sum can have a niche; any other type has none. *)
   | Expr.Payload { value; _ } when (match value.Expr.ty with Ty.Sum ts -> Ty.niche ts | _ -> false) -> (
       match (e.Expr.ty, expr env fr b value) with
+      (* Default: only a void type or a missing value gives no value. *)
       | Ty.Void, _ | _, None -> None
+      (* Default: every other type extracts the payload. *)
       | _, Some v -> Some (Llvm.build_extractvalue v 0 "" b))
   | Expr.Payload { value; _ } -> (
       match (e.Expr.ty, expr env fr b value) with
+      (* Default: only a void type or a missing value gives no value. *)
       | Ty.Void, _ | _, None -> None
+      (* Default: every other type reads the payload member. *)
       | t, Some v ->
           let sum = Llvm.type_of v in
           let tmp = alloca env fr sum in
@@ -357,9 +384,13 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       | `Value v -> Some v
       | `Stored p -> Some (Llvm.build_load (lltype env e.Expr.ty) p "" b)
       | `Nothing -> None)
+  (* Default: only a prefetch of a local index with a constant stride takes this path; any other
+     prefetch goes to the general runtime call below. *)
   | Expr.Runtime { fn = Cgt.Runtime.Prefetch; args = [ list; { Expr.node = Expr.Local i; ty }; { Expr.node = Expr.Int stride; _ } ] } ->
       prefetch env fr b [ { Lookahead.list; index = Lookahead.Read (i, ty); stride = Int64.to_int stride } ];
       None
+  (* Default: an element read takes the cached path only for a list the loop read before it; any
+     other element read is checked as usual. *)
   | Expr.Runtime { fn = (Cgt.Runtime.List_at | Cgt.Runtime.Array_at) as fn; args } ->
       let cached =
         match (fn, args) with
@@ -372,6 +403,8 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
               | Expr.Offset o -> { e with Expr.node = Expr.Offset { o with base = key o.base } }
               | Expr.Runtime { fn = Cgt.Runtime.List_at; args = [ list; index; stride ] } ->
                   { e with Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_at; args = [ key list; key index; stride ] } }
+              (* Default: only a local, an offset and an element read name part of a hoisted
+                 address; any other expression is its own key. *)
               | _ -> e
             in
             List.assoc_opt (key l) fr.hoisted
@@ -379,6 +412,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       in
       let unchecked = cached <> None && List.memq e fr.unchecked in
       Some (element ?cached ~unchecked env fr b fn (List.filter_map (expr env fr b) args))
+  (* Default: a removal from any list takes the list, the index and the stride. *)
   | Expr.Runtime { fn = (Cgt.Runtime.List_remove _ | Cgt.Runtime.List_swap_remove _) as fn; args } -> (
       match List.filter_map (expr env fr b) args with
       | [ list; index; stride ] ->
@@ -387,10 +421,14 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       | _ -> Diagnostic.bug "codegen: a removal with the wrong arguments")
   (* A new list is empty and owns no block (runtime/list.c). *)
   | Expr.Runtime { fn = Cgt.Runtime.List_new; args = [] } -> Some (Llvm.const_null (lltype env e.Expr.ty))
+  (* Default: a push takes a run's path only when it pushes onto a slot; any other push is emitted
+     as usual. *)
   | Expr.Runtime { fn = Cgt.Runtime.List_push; args } -> (
       let run =
         match args with
         | { Expr.node = Expr.Address id; _ } :: _ -> Option.map (fun r -> (id, r)) (Hashtbl.find_opt fr.runs id)
+        (* Default: only a push onto a slot can be part of a run; any other list is pushed onto as
+           usual. *)
         | _ -> None
       in
       match List.filter_map (expr env fr b) args with
@@ -421,6 +459,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
     when Pool_cache.held x ->
       let rec pairs k = function
         | o :: { Expr.node = Expr.Int l; _ } :: rest when k > 0 -> (value_of env fr b o, Int64.to_int l) :: pairs (k - 1) rest
+        (* Default: only an offset followed by a constant is a pair; anything else ends the list. *)
         | _ -> []
       in
       let node = value_of env fr b node in
@@ -429,6 +468,8 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
   | Expr.Runtime { fn = Cgt.Runtime.Pool_new; args = [ out ] } when Pool_cache.unchecked () ->
       Pool_cache.fresh env.ctx env.m b (value_of env fr b out);
       None
+  (* Default: any other runtime call goes through the runtime's own function, which reaches a new
+     runtime function too. *)
   | Expr.Runtime { fn; args = given } -> (
       let f, fty = runtime env fn in
       let args = given in
@@ -437,6 +478,8 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
           (fun (a : Expr.t) ->
             match (a.Expr.ty, expr env fr b a) with
             | (Ty.Handle | Ty.Handle16), Some v -> Some (spill env fr b v)
+            (* Default: only a handle is passed through a slot; any other argument is passed as its
+               value. *)
             | _, v -> v)
           args
       in
@@ -450,6 +493,8 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
               let out = alloca env fr t in
               ignore (Llvm.build_call fty f (Array.of_list (out :: args)) "" b);
               Some (Llvm.build_load t out "" b)
+          (* Default: only [Void] gives no result and only a handle comes back through a slot; every
+             other type is the call's own result. *)
           | _ -> Some (Llvm.build_call fty f (Array.of_list args) "" b)))
   | Expr.Foreign_call { thunk; args } -> foreign_call env fr b thunk args e.Expr.ty
   | Expr.Math { fn; args } ->
@@ -478,6 +523,8 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       match expr env fr b value with
       | Some v -> Some (Llvm.build_zext v env.i64 "" b)
       | None -> Diagnostic.bug "codegen: a conversion of no value")
+  (* Default: any other conversion goes through [Machine.convert], which stops on a pair of types
+     without one. *)
   | Expr.Convert value -> (
       match expr env fr b value with
       | Some v ->
@@ -519,6 +566,8 @@ and call ?into env fr b (e : Expr.t) =
         let f = value_of env fr b fn in
         let a = abi env (List.map (fun (a : Expr.t) -> a.Expr.ty) args) e.Expr.ty in
         (f, abi_type env a, a, args)
+    (* Default: only a call and a call through a value reach this function; any other node is a
+       compiler bug, and stops the build. *)
     | _ -> Diagnostic.bug "codegen: a call that is not one"
   in
   let rec pass passings (args : Expr.t list) =
@@ -597,6 +646,8 @@ and foreign_call env fr b thunk (args : Expr.t list) (ret : Ty.t) =
         zero env b p (fst (size_align t));
         store_fields env b t v p;
         p
+    (* Default: only a handle and a struct need a slot of their own shape; [spill] stores a
+       value of every other type unchanged. *)
     | _ -> spill env fr b v
   in
   let slots = List.mapi slot_of args in
@@ -607,12 +658,15 @@ and foreign_call env fr b thunk (args : Expr.t list) (ret : Ty.t) =
       let at = Llvm.build_in_bounds_gep table_type table [| Llvm.const_int env.i64 0; Llvm.const_int env.i64 i |] "" b in
       ignore (Llvm.build_store s at b))
     slots;
+  (* Default: only [I1] is widened to a byte for C; every other type keeps its own type. *)
   let result_type = match ret with Ty.I1 -> i8 | t -> lltype env t in
   let result =
     match ret with
     | Ty.Void -> Llvm.const_null env.ptr
+    (* Default: every other type needs a zeroed result slot. *)
     | _ ->
         let p = alloca env fr result_type in
+        (* Default: only [I1] is one byte here; every other type takes its own size. *)
         zero env b p (match ret with Ty.I1 -> 1 | t -> fst (size_align t));
         p
   in
@@ -620,6 +674,8 @@ and foreign_call env fr b thunk (args : Expr.t list) (ret : Ty.t) =
   match ret with
   | Ty.Void -> None
   | Ty.I1 -> Some (Llvm.build_icmp Llvm.Icmp.Ne (Llvm.build_load i8 result "" b) (Llvm.const_int i8 0) "" b)
+  (* Default: only [Void] gives no result and only [I1] is a byte to compare; every other type is
+     loaded as it is. *)
   | _ -> Some (Llvm.build_load result_type result "" b)
 
 (* The address of a slot holding [e]'s value, for a parameter passed by
@@ -643,6 +699,7 @@ and in_memory env fr b (e : Expr.t) =
       match Hashtbl.find_opt fr.locals id with
       | Some (slot, _) -> slot
       | None -> Diagnostic.bug "codegen: an expansion's result has no slot")
+  (* Default: any other value is stored in a fresh slot of this frame first. *)
   | _ -> spill env fr b (value_of env fr b e)
 
 (* A value as [n] words, through a slot of words it is stored in. *)
@@ -735,6 +792,7 @@ and stat env fr b (s : Stat.t) =
   | Stat.Let { id; value = { Expr.node = Expr.Call _ | Expr.Call_value _; ty } as value }
     when returning env ty = Address ->
       ignore (call ~into:(slot env fr id (lltype env ty)) env fr b value)
+  (* Default: any other let stores its value in the local's slot. *)
   | Stat.Let { id; value } -> (
       match expr env fr b value with
       | Some v -> ignore (Llvm.build_store v (slot env fr id (Llvm.type_of v)) b)
@@ -749,6 +807,8 @@ and stat env fr b (s : Stat.t) =
                 match t with
                 | Ty.Struct ts -> (Llvm.build_struct_gep (lltype env t) p i (if is_unaligned p then unaligned_name else "") b, List.nth ts i)
                 | Ty.Packed (Ty.Struct ts) -> (Llvm.build_struct_gep (lltype env t) p i unaligned_name b, List.nth ts i)
+                (* Default: a member path through any other type is a compiler bug, and stops the
+                   build. *)
                 | _ -> Diagnostic.bug "codegen: a member path through something not a struct")
               (base, place.Expr.ty) place.Expr.path
           in
@@ -772,12 +832,16 @@ and stat env fr b (s : Stat.t) =
             let other = Llvm.build_icmp Llvm.Icmp.Ult rank (Llvm.const_int i32 n.count) "" b in
             let past = Llvm.build_zext (Llvm.build_icmp Llvm.Icmp.Uge rank (Llvm.const_int i32 n.case) "" b) i32 "" b in
             Llvm.build_select other (Llvm.build_add rank past "" b) (Llvm.const_int i32 n.case) "" b
+        (* Default: only a sum with a spare byte has a byte niche; any other sum reads its tag from
+           member 0. *)
         | _ -> Llvm.build_extractvalue v 0 "" b
       in
       let tag =
         match value.Expr.ty with
         | Ty.Sum ts when Ty.niche ts ->
             Llvm.build_zext (Llvm.build_icmp Llvm.Icmp.Ne tag (Llvm.const_int (Llvm.i32_type env.ctx) 0) "" b) (Llvm.i32_type env.ctx) "" b
+        (* Default: only a sum with a niche turns a pointer word into a tag; any other sum keeps the
+           tag read above. *)
         | _ -> tag
       in
       let after = block env fr and otherwise = block env fr in
@@ -809,10 +873,14 @@ and stat env fr b (s : Stat.t) =
         | Address, Some dest, (Expr.Call _ | Expr.Call_value _) ->
             ignore (call ~into:dest env fr b e);
             None
+        (* Default: a value other than a call, returned by address, is stored in the caller's slot.
+           *)
         | Address, Some dest, _ ->
             Option.iter (fun v -> ignore (Llvm.build_store v dest b)) (expr env fr b e);
             None
+        (* Default: a value returned as words is packed into words. *)
         | Words n, _, _ -> Option.map (packed_words env fr b n) (expr env fr b e)
+        (* Default: any other value is returned as itself. *)
         | _ -> expr env fr b e
       in
       Option.iter (Pool_cache.flush env.ctx b) !Pool_cache.current;
@@ -847,6 +915,7 @@ and stat env fr b (s : Stat.t) =
       ignore (call ~into:slot env fr b value);
       hold env fr b slot l;
       Hashtbl.replace fr.locals id (slot, lltype env ty)
+  (* Default: any other hold stores its value in the slot. *)
   | Stat.Hold { id; scope; value; layout = l } -> (
       match expr env fr b value with
       | None -> ()
@@ -986,6 +1055,8 @@ and stat env fr b (s : Stat.t) =
                     let v = value_of env fr b { a with Expr.node = Expr.Offset { o with base = { base with Expr.node = Expr.Local id } } } in
                     Hashtbl.remove fr.locals id;
                     v
+                (* Default: only an element read and an offset through one are read with a check;
+                   [value_of] reads any other address without one. *)
                 | _ -> value_of env fr b a
               in
               (* In an optimized build, a list an enclosing loop read before
@@ -1122,6 +1193,7 @@ and stat env fr b (s : Stat.t) =
                [| field; n i.Expr.size; layout env i.Expr.value_layout; n (if Option.is_some i.Expr.copy then 1 else 0) |]))
         island;
       ignore (Llvm.build_store at (slot env fr task env.ptr) b);
+      (* Default: only a struct frame carries a result; any other frame carries none. *)
       let result = match frame with Ty.Struct (r :: _) -> r | _ -> Ty.Void in
       let home, bytes =
         match dest with
@@ -1156,6 +1228,8 @@ let unwritten env (f : Func.t) addressed =
     (match s with
     | Stat.Assign { place; _ } when (not place.Expr.deref) && List.mem place.Expr.local addressed ->
         bad place.Expr.local
+    (* Default: only an assignment can write a parameter's own slot; any other statement writes
+       none, and its expressions are checked below. *)
     | _ -> ());
     let es, bodies = Cgt.Traverse.stat_parts s in
     List.iter expr es;
@@ -1165,6 +1239,8 @@ let unwritten env (f : Func.t) addressed =
     | Expr.Take { address = { Expr.node = Expr.Address id; _ }; layout = l }
       when List.mem id addressed && Option.is_some (Walks.vacater (walks env) l) ->
         bad id
+    (* Default: only a take that vacates a parameter's slot writes it; any other expression writes
+       none, and its parts are checked below. *)
     | _ -> ());
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.iter expr es;

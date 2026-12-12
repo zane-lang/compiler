@@ -123,6 +123,8 @@ let rec one_byte ?(flags = false) (t : Nodes.Ty.t) =
   | Nodes.Ty.I8 -> true
   | Nodes.Ty.I1 -> flags
   | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> one_byte ~flags t
+  (* Default: only a byte, a flag and a struct of one of them is one byte; any other type, a new one
+     included, is not, and the caller refuses it. *)
   | _ -> false
 
 (* A list operand lent to the runtime, as a local: returns the pins of its
@@ -335,6 +337,8 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
         | Nodes.Ty.Void | Nodes.Ty.I1 | Nodes.Ty.I8 | Nodes.Ty.I32 | Nodes.Ty.I64 | Nodes.Ty.F32 | Nodes.Ty.F64 -> true
         | Nodes.Ty.Struct ts | Nodes.Ty.Sum ts -> List.for_all plain ts
         | Nodes.Ty.Array (t, _) | Nodes.Ty.Packed t -> plain t
+        (* Default: any other type, a handle or a new type included, may own a block, so [append]
+           refuses it. *)
         | _ -> false
       in
       let append ?at list from start count =
@@ -388,6 +392,8 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
         match t with
         | Nodes.Ty.I1 | Nodes.Ty.I8 | Nodes.Ty.I32 | Nodes.Ty.I64 -> true
         | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> plain t
+        (* Default: any other type, a float, a handle or a new type included, is not an integer, so
+           [stride_of] refuses it. *)
         | _ -> false
       in
       let stride_of list =
@@ -450,6 +456,8 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
         | Nodes.Ty.I32 -> Some 32
         | Nodes.Ty.I64 -> Some 64
         | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> width t
+        (* Default: any other type, a new one included, has no width the runtime sorts by, so the
+           compiler refuses the call. *)
         | _ -> None
       in
       let of_list (l : T.Expr.t) = Option.bind (Types.element (Tty.strip_mode l.T.Expr.ty)) (fun t -> width (ty st span t)) in
@@ -472,6 +480,8 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
         | Nodes.Ty.I64 -> Some 1L
         | Nodes.Ty.I8 -> Some 2L
         | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> kind t
+        (* Default: any other type, a new one included, has no kind the runtime sorts, so the
+           compiler refuses the call. *)
         | _ -> None
       in
       let k =

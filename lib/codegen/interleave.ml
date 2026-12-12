@@ -92,6 +92,7 @@ let zero (t : Ty.t) =
   | Ty.F64 | Ty.F32 -> Some { Expr.node = Expr.Float 0.; ty = t }
   | Ty.I1 -> Some { Expr.node = Expr.Bool false; ty = t }
   | Ty.Void -> None
+  (* Default: a slot of any other type has no zero to start from, so the loop is left alone. *)
   | _ -> refuse __LOC__
 
 (* Whether [e] reads a list's element, itself or through the [let]s in
@@ -105,18 +106,22 @@ let reads_element lets e =
         | Expr.Local y when not (Hashtbl.mem seen y) ->
             Hashtbl.replace seen y ();
             List.exists reads (Hashtbl.find_all lets y)
+        (* Default: only an element read, itself or through a local's [let], reads an element; any
+           other expression does not. *)
         | _ -> false)
   in
   reads e
 
 let mentions x e =
   Cgt.Traverse.exists_in [ Stat.Eval e ] ~stat:(fun _ -> false) ~expr:(fun e ->
+      (* Default: only a local names [x]; any other expression does not. *)
       match e.Expr.node with Expr.Local y -> y = x | _ -> false)
 
 (* Whether [count] and [body] are a walk: a loop with no loop inside it
    that assigns a local from an element it reads and reads an element at
    an index made of that local. *)
 let is_walk body =
+  (* Default: only [Repeat] and [While] are loops; any other statement is not. *)
   (not (Cgt.Traverse.exists_in body ~expr:(fun _ -> false) ~stat:(function Stat.Repeat _ | Stat.While _ -> true | _ -> false)))
   &&
   let lets = Hashtbl.create 8 and cursors = ref [] in
@@ -124,6 +129,8 @@ let is_walk body =
     (function
       | Stat.Let { id; value } -> Hashtbl.add lets id value
       | Stat.Assign { place = { Expr.local; path = []; deref = false; _ }; value } -> cursors := (local, value) :: !cursors
+      (* Default: only a let and a plain assignment are recorded; any other statement records
+         nothing. *)
       | _ -> ())
     body;
   List.exists
@@ -132,12 +139,15 @@ let is_walk body =
       && Cgt.Traverse.exists_in body ~stat:(fun _ -> false) ~expr:(fun e ->
              match e.Expr.node with
              | Expr.Runtime { fn = Cgt.Runtime.List_at; args = [ _; index; _ ] } -> mentions c index
+             (* Default: only an element read can index by the cursor; any other expression does
+                not. *)
              | _ -> false))
     !cursors
 
 let holds_walk stats =
   Cgt.Traverse.exists_in stats ~expr:(fun _ -> false) ~stat:(function
     | Stat.Repeat { body; _ } -> is_walk body
+    (* Default: only [Repeat] can hold the walk; any other statement does not. *)
     | _ -> false)
 
 (* One level of the path from the loop's body down to its walk: the
@@ -169,6 +179,8 @@ let rec path_of stats =
       match e.Expr.node with
       | Expr.Expand { body; _ } when holds_walk body -> e
       | Expr.Expand _ -> refuse __LOC__
+      (* Default: the walk is reached only through nodes with no body of their own; any other node
+         is searched through its single part that holds the walk. *)
       | _ -> (
           let es, bodies = Cgt.Traverse.expr_parts e in
           if bodies <> [] then refuse __LOC__;
@@ -176,6 +188,8 @@ let rec path_of stats =
     in
     let hole = find value in
     let rest = Cgt.Traverse.map_expr (fun x -> if x == hole then Some { x with Expr.node = Expr.Unit } else None) (fun _ -> None) value in
+    (* Default: any other statement inside the value is not the value itself, so it counts as an
+       effect. *)
     if Cgt.Traverse.exists_in [ Stat.Eval rest ] ~stat:(function Stat.Eval x when x == rest -> false | _ -> true) ~expr:(fun x ->
            match x.Expr.node with
            | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Expand _ | Expr.Take _ | Expr.Escape _ | Expr.Box _
@@ -183,6 +197,8 @@ let rec path_of stats =
                true
            | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; _ } -> false
            | Expr.Runtime _ -> true
+           (* Default: every other node only computes; a call, an expansion, a move and a runtime
+              call that is not an element read are effects. *)
            | _ -> false)
     then refuse __LOC__;
     let wrap v = wrap (Cgt.Traverse.map_expr (fun x -> if x == hole then Some v else None) (fun _ -> None) value) in
@@ -190,6 +206,7 @@ let rec path_of stats =
     | Expr.Expand { label; body; result } ->
         let p = path_of body in
         { p with levels = level :: p.levels; opened = { label; result; ty = hole.Expr.ty; wrap } :: p.opened }
+    (* Default: only an expansion can hold the walk; any other node leaves the loop alone. *)
     | _ -> refuse __LOC__
   in
   match s with
@@ -197,6 +214,8 @@ let rec path_of stats =
   | Stat.Let { id; value } -> enter value (fun v -> [ Stat.Let { id; value = v } ])
   | Stat.Assign { place; value } -> enter value (fun v -> [ Stat.Assign { place; value = v } ])
   | Stat.Eval value -> enter value (fun v -> [ Stat.Eval v ])
+  (* Default: only a loop, a let, an assignment and an evaluation can hold the walk; any other
+     statement leaves the loop alone. *)
   | _ -> refuse __LOC__
 
 (* [stats] with each [Leave] of a label [exits] maps to an exit code
@@ -206,6 +225,8 @@ let redirect exits exit label stats =
     (fun _ -> None)
     (function
       | Stat.Leave l when List.mem_assoc l exits -> Some [ Stat.assign exit (i64 (List.assoc l exits)); Stat.Leave label ]
+      (* Default: only a [Leave] of a mapped label is redirected; any other statement keeps its
+         form. *)
       | _ -> None)
     stats
 
@@ -218,10 +239,13 @@ let closed stats =
     match s with
     | Stat.Leave l -> List.mem l open_
     | Stat.Return _ -> false
+    (* Default: only a [Leave] and a [Return] can end statements early; any other statement is
+       closed when its parts are. *)
     | _ ->
         let es, bodies = Cgt.Traverse.stat_parts s in
         List.for_all (expr open_) es && List.for_all (go open_) bodies
   and expr open_ e =
+    (* Default: only an expansion opens a label; any other expression opens none. *)
     let open_ = match e.Expr.node with Expr.Expand { label; _ } -> label :: open_ | _ -> open_ in
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.for_all (expr open_) es && List.for_all (go open_) bodies
@@ -237,6 +261,8 @@ let rec root names (e : Expr.t) =
   | Expr.Address y -> Slot y
   | Expr.Local y -> ( match Hashtbl.find_opt names y with Some a -> root names a | None -> Pointer y)
   | Expr.Offset { base; _ } -> root names base
+  (* Default: only an address, a local and an offset have a root; any other list leaves the loop
+     alone. *)
   | _ -> refuse __LOC__
 
 (* Whether the copies may call [fn], on the path that retires an element
@@ -273,11 +299,20 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Take _ | Expr.Escape _ | Expr.Snapshot _
       | Expr.Box _ | Expr.Copy _ | Expr.Global _ ->
           refuse __LOC__
-      | _ -> ())
+      (* [Cgt.Traverse.expanded] writes out every new list, push and held
+         value, so none is left in [body]. *)
+      | Expr.Make_list _ | Expr.Push _ | Expr.Held _ -> refuse __LOC__
+      | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _ | Expr.Address _
+      | Expr.Deref _ | Expr.Runtime _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _
+      | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Layout _
+      | Expr.Function _ ->
+          ())
     (function
       | Stat.Let { id; value } -> Hashtbl.replace bound id value.Expr.ty
       | Stat.Hold _ | Stat.Reserve _ | Stat.Scope _ | Stat.Spawn _ | Stat.Join _ | Stat.Return _ -> refuse __LOC__
-      | _ -> ())
+      | Stat.Assign _ | Stat.Eval _ | Stat.If _ | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Leave _
+      | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ ->
+          ())
     body;
   Hashtbl.replace bound x x_ty;
   (* A result read outside its own expansion would be shared between copies. *)
@@ -285,7 +320,10 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     (match e.Expr.node with
     | (Expr.Local y | Expr.Address y) when Hashtbl.mem inner_results y && not (List.mem (Hashtbl.find inner_results y) open_) ->
         refuse __LOC__
+    (* Default: only a local and an address can read an inner result; any other expression reads
+       none, and its parts are checked below. *)
     | _ -> ());
+    (* Default: only an expansion opens a label; any other expression opens none. *)
     let open_ = match e.Expr.node with Expr.Expand { label; _ } -> label :: open_ | _ -> open_ in
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.iter (outside_reads open_) es;
@@ -295,6 +333,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     | Stat.Assign { place; _ } when Hashtbl.mem inner_results place.Expr.local
                                     && not (List.mem (Hashtbl.find inner_results place.Expr.local) open_) ->
         refuse __LOC__
+    (* Default: only an assignment can write an inner result; any other statement writes none, and
+       its expressions are checked below. *)
     | _ -> ());
     let es, bodies = Cgt.Traverse.stat_parts s in
     List.iter (outside_reads open_) es;
@@ -338,6 +378,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     (function
       | Stat.Assign { place = { Expr.local; _ }; value = { Expr.node = Expr.Int m; _ } } when local = exit ->
           Hashtbl.replace used (Int64.to_int m) ()
+      (* Default: only an assignment of a constant to the exit code uses an exit; any other
+         statement uses none. *)
       | _ -> ())
     (prefix @ trip);
   let exit_codes = List.sort compare (Hashtbl.fold (fun m () a -> m :: a) used []) in
@@ -353,6 +395,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
           { id; value = { Expr.node = Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.List_push | Cgt.Runtime.Array_at; args = l :: _ }; _ } }
         ->
           Hashtbl.replace names id l
+      (* Default: only a let of an address, an offset or an element names a list; any other
+         statement names none. *)
       | _ -> ())
     body;
   let reads = Hashtbl.create 8 and read_lists = ref [] in
@@ -363,11 +407,15 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       | Expr.Runtime { fn; args } ->
           if not (fn_ok ~retire:false fn) then refuse __LOC__;
           read_lists := root names (List.hd args) :: !read_lists
+      (* Default: every node with an effect is refused for the whole body at [bound]; any other
+         expression reads nothing that is checked here. *)
       | _ -> ())
     (function
       | Stat.Assign { place; _ } -> if place.Expr.deref || not (mine place.Expr.local) then refuse __LOC__
       | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ -> refuse __LOC__
-      | _ -> ())
+      | Stat.Let _ | Stat.Hold _ | Stat.Scope _ | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.Repeat _
+      | Stat.While _ | Stat.Switch _ | Stat.Leave _ | Stat.Reserve _ | Stat.Spawn _ | Stat.Join _ ->
+          ())
     walk_half;
   let written_lists = ref [] in
   let writes_slot y = if (not (mine y)) && Hashtbl.mem reads y then refuse __LOC__ in
@@ -380,6 +428,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
           | Cgt.Runtime.List_push | Cgt.Runtime.List_reserve | Cgt.Runtime.List_room ->
               written_lists := root names (List.hd args) :: !written_lists
           | _ -> ())
+      (* Default: every node with an effect is refused for the whole body at [bound]; any other
+         expression writes no list. *)
       | _ -> ())
     (function
       | Stat.Assign { place; _ } when place.Expr.deref -> written_lists := Pointer place.Expr.local :: !written_lists
@@ -388,7 +438,10 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
           match address.Expr.node with
           | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; args = l :: _ } ->
               written_lists := root names l :: !written_lists
+          (* Default: any other address is written through its root. *)
           | _ -> written_lists := root names address :: !written_lists)
+      (* Default: only an assignment and a write through an address write; any other statement
+         writes nothing here. *)
       | _ -> ())
     retire_all;
   let param y = List.mem_assoc y params in
@@ -409,6 +462,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
      gives the same bits in any order of the same terms, `a = a + e` or, as
      an expansion leaves it, `t = a + e` then `a = t`. *)
   let combining (e : Expr.t) a =
+    (* Default: only a local names [a]; any other expression does not. *)
     let of_a x = match x.Expr.node with Expr.Local y -> y = a | _ -> false in
     match e.Expr.node with
     | Expr.Binary { op = (Expr.Add | Expr.Mul) as op; left; right } when of_a left && not (mentions a right) -> Some (`B op)
@@ -416,6 +470,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     | Expr.Math { fn = (Cgt.Math.Bit_and | Bit_or | Bit_xor | Min | Max) as fn; args = [ l; r ] }
       when (of_a l && not (mentions a r)) || (of_a r && not (mentions a l)) ->
         Some (`M fn)
+    (* Default: only an add, a multiplication, a bitwise operation, [min] and [max] with [a] on one
+       side combine in any order; any other value does not. *)
     | _ -> None
   in
   let order_free =
@@ -429,6 +485,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
             if not (List.mem value.Expr.ty [ Ty.I64; Ty.I32 ]) then ok := false;
             Hashtbl.replace accumulators a ()
         | Stat.Assign { place = { Expr.local = a; _ }; _ } when not (mine a) -> ok := false
+        (* Default: only an assignment writes an outer local; any other statement writes none. *)
         | _ -> ())
       retire_all;
     (* A local that holds `a + e` on its way to `a`, mapped to that `a`. It
@@ -438,6 +495,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       (function
         | (Stat.Assign { place = { Expr.local = t; _ }; value } | Stat.Let { id = t; value }) when mine t ->
             Hashtbl.iter (fun a () -> if combining value a <> None then Hashtbl.replace temps t a) accumulators
+        (* Default: only an assignment and a let can hold a temp; any other statement holds none. *)
         | _ -> ())
       retire_all;
     (* An accumulator may be read only as the `a` of `a op e` written to `a`
@@ -451,6 +509,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     let rec visit (e : Expr.t) =
       (match e.Expr.node with
       | (Expr.Local y | Expr.Address y) when Hashtbl.mem accumulators y -> ok := false
+      (* Default: only a local and an address read an accumulator; any other expression reads none,
+         and its parts are checked below. *)
       | _ -> ());
       let es, bodies = Cgt.Traverse.expr_parts e in
       List.iter visit es;
@@ -461,6 +521,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       | Some op ->
           note a op;
           let es, bodies = Cgt.Traverse.expr_parts value in
+          (* Default: only the accumulator itself is skipped; any other part is checked. *)
           List.iter (fun (x : Expr.t) -> match x.Expr.node with Expr.Local y when y = a -> () | _ -> visit x) es;
           List.iter (List.iter stat) bodies
     and stat s =
@@ -474,9 +535,11 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
               let es, bodies = Cgt.Traverse.expr_parts value in
               List.iter visit es;
               List.iter (List.iter stat) bodies
+          (* Default: any other value written to [a] has to combine [a]. *)
           | _ -> update a value)
       | (Stat.Assign { place = { Expr.local = t; _ }; value } | Stat.Let { id = t; value }) when Hashtbl.mem temps t ->
           update (Hashtbl.find temps t) value
+      (* Default: any other statement is checked part by part. *)
       | _ ->
           let es, bodies = Cgt.Traverse.stat_parts s in
           List.iter visit es;
@@ -488,6 +551,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     let temp_of (e : Expr.t) =
       match e.Expr.node with
       | Expr.Local t | Expr.Address t | Expr.Expand { result = Some t; _ } -> Hashtbl.find_opt temps t
+      (* Default: only a local, an address and an expansion's result can name a temp; any other
+         expression names none. *)
       | _ -> None
     in
     let rec temp_expr (e : Expr.t) =
@@ -500,6 +565,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     and temp_stat s =
       match s with
       | Stat.Assign { place = { Expr.local = a; _ }; value } when temp_of value = Some a -> inside value
+      (* Default: any other statement is checked part by part. *)
       | _ ->
           let es, bodies = Cgt.Traverse.stat_parts s in
           List.iter temp_expr es;
@@ -517,6 +583,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
           { fn = Cgt.Runtime.List_at; args = [ l; ({ Expr.node = Expr.Local c; _ } as i); ({ Expr.node = Expr.Int _; _ } as s) ] }
         when Hashtbl.mem bound c && not (List.exists (fun (l', i', s') -> l' = l && i' = i && s' = s) !fetches) ->
           fetches := (l, i, s) :: !fetches
+      (* Default: only an element read at a bound cursor with a constant stride is fetched; any
+         other expression is not. *)
       | _ -> ())
     ignore p.trip;
   let fetched = List.rev !fetches in
@@ -528,10 +596,12 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
   let named_in stats =
     let t = Hashtbl.create 16 in
     Cgt.Traverse.walk_stats
+      (* Default: only a local and an address name a local; any other expression names none. *)
       (fun e -> match e.Expr.node with Expr.Local y | Expr.Address y -> Hashtbl.replace t y () | _ -> ())
       (function
         | Stat.Let { id; _ } -> Hashtbl.replace t id ()
         | Stat.Assign { place; _ } -> Hashtbl.replace t place.Expr.local ()
+        (* Default: only a let and an assignment bind a local; any other statement binds none. *)
         | _ -> ())
       stats;
     t
@@ -574,6 +644,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       | Expr.Local y -> { e with Expr.node = Expr.Local (id y) }
       | Expr.Address y -> { e with Expr.node = Expr.Address (id y) }
       | Expr.Expand x -> { e with Expr.node = Expr.Expand { x with label = id x.label; result = Option.map id x.result } }
+      (* Default: only a local, an address and an expansion name an id to rename; any other
+         expression keeps its form, its parts renamed above. *)
       | _ -> e
     and sts stats = List.map st stats
     and st s =
@@ -582,6 +654,8 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       | Stat.Let { id = y; value } -> Stat.Let { id = id y; value }
       | Stat.Assign { place; value } -> Stat.Assign { place = { place with Expr.local = id place.Expr.local }; value }
       | Stat.Leave l -> Stat.Leave (id l)
+      (* Default: a hold, a reservation and a spawn are refused, and a pass counter runs to its end
+         within one statement, so any other statement keeps its ids. *)
       | s -> s
     in
     sts stats
@@ -591,6 +665,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
   let total = fresh () and x0 = fresh () and next = fresh () and oldest = fresh () and turn = fresh () in
   let gate = fresh () and driver = fresh () in
   let g y = local y Ty.I64 in
+  (* Default: copying one evaluation gives one evaluation back. *)
   let copy_expr s e = match copy s [ Stat.Eval e ] with [ Stat.Eval e ] -> e | _ -> refuse __LOC__ in
   let prefetch s =
     List.map
@@ -647,12 +722,15 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     List.concat
       (List.init w (fun s ->
            Hashtbl.fold (fun y t acc -> match zero t with Some z -> set s y z :: acc | None -> acc) per_slot []
+           (* Default: only an assignment becomes a let; any other statement keeps its form. *)
            |> List.map (function Stat.Assign { place; value } -> Stat.Let { id = place.Expr.local; value } | s -> s)))
   in
   (* The gate: enough iterations to fill the slots, and enough data for
      the walks to miss. *)
   let walked =
     List.sort_uniq compare
+      (* Default: a fetch's stride is a constant, which [fetches] checks; any other stride counts as
+         0 bytes. *)
       (List.map (fun (l, _, s) -> (l, match s.Expr.node with Expr.Int k -> Int64.to_int k | _ -> 0)) fetched)
   in
   let count_of l =
@@ -662,6 +740,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
     else { Expr.node = Expr.Member { value = handle; index = 1 }; ty = Ty.I64 }
   in
   let bytes = List.fold_left (fun acc (l, stride) -> add acc (mul (count_of l) (i64 stride))) (i64 0) walked in
+  (* Default: only a constant walk count can be long; any other count is not. *)
   let long = order_free && match p.walk_count.Expr.node with Expr.Int k -> Int64.to_int k >= long_walk | _ -> false in
   let big = if long then { Expr.node = Expr.Bool true; ty = Ty.I1 } else { Expr.node = Expr.Flip (less bytes (i64 gate_bytes)); ty = Ty.I1 } in
   let cond = both { Expr.node = Expr.Flip (less (g total) (i64 (2 * w))); ty = Ty.I1 } big in
@@ -695,6 +774,7 @@ let attempt (f : Func.t) ~fresh count body =
       with Refused at ->
         if reporting () && holds_walk body then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
         None)
+  (* Default: only a loop whose last statement steps a counter of [I64] is interleaved. *)
   | _ -> None
 
 (* [f] with each counted loop that qualifies made to interleave, unless
@@ -716,9 +796,12 @@ let func (f : Func.t) =
           let tried =
             match Stat.explicit s with
             | [ set; Stat.Repeat { body = stepped; _ } ] -> Option.map (fun ss -> set :: ss) (attempt f ~fresh count stepped)
+            (* Default: only a let then a step is a written-out counter; [attempt] takes any other
+               loop unchanged. *)
             | _ -> attempt f ~fresh count body
           in
           match tried with Some ss -> ss | None -> [ Stat.Repeat { count; pass; body = stats body } ])
+      (* Default: any other statement is walked part by part. *)
       | _ -> [ Cgt.Traverse.map_stat_parts expr stats s ]
     and expr e = Cgt.Traverse.map_expr_parts expr stats e in
     { f with Func.body = stats f.Func.body }

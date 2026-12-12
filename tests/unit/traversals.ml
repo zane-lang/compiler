@@ -385,6 +385,41 @@ let cgt check =
         (let r = CP.renamed_stat (fun i -> i + 100) s in
          CP.stat_ids r = List.map (fun i -> i + 100) ids && same_parts (CP.stat_parts r) expected))
     stats;
+  (* [CP.expanded] writes out every new list, push, held value and loop
+     with a step between passes, wherever it sits, so a pass that reads
+     expanded code (Interleave, Cgt.Traverse's measures) meets none of
+     them. Every part of each sample is replaced by a new list, and every
+     body by one that evaluates a new list, so the check covers each
+     constructor as the holder of one, in an operand and in a body. *)
+  let next = ref 1000 in
+  let fresh () =
+    incr next;
+    !next
+  in
+  let unexpanded =
+    CP.exists_in
+      ~expr:(fun e ->
+        match e.C.Expr.node with
+        | C.Expr.Make_list _ | C.Expr.Push _ | C.Expr.Held _ -> true
+        | _ -> false)
+      ~stat:(function C.Stat.Repeat { pass = Some _; _ } -> true | _ -> false)
+  in
+  let made () = { C.Expr.node = C.Expr.Make_list { list = 1; body = cbody () }; ty = C.Ty.Handle } in
+  let held_body _ = [ C.Stat.Eval (made ()) ] in
+  List.iter
+    (fun (node, _, _, _) ->
+      let e = CP.map_expr_parts (fun _ -> made ()) held_body { C.Expr.node; ty = C.Ty.I64 } in
+      check
+        (Printf.sprintf "Cgt.Traverse.expanded writes out expression constructor %d" (cgt_tag node))
+        (not (unexpanded (CP.expanded ~fresh [ C.Stat.Eval e ]))))
+    (cgt_samples ());
+  List.iter
+    (fun (s, _, _, _) ->
+      let s = CP.map_stat_parts (fun _ -> made ()) held_body s in
+      check
+        (Printf.sprintf "Cgt.Traverse.expanded writes out statement constructor %d" (cgt_stat_tag s))
+        (not (unexpanded (CP.expanded ~fresh [ s ]))))
+    (cgt_stat_samples ());
   (* A walk reaches every node once, outermost first. *)
   let inner = cleaf () in
   let body = [ C.Stat.If { cond = inner; body = [ C.Stat.Eval { inner with C.Expr.node = C.Expr.Deref inner } ] } ] in

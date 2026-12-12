@@ -120,6 +120,7 @@ module Ty = struct
         (below_limit (times (round_up size align) n), align)
     | Packed (Struct ts) -> (List.fold_left (fun size t -> below_limit (add size (fst (size_align t)))) 0 ts, 1)
     | Packed (Sum ts) -> (below_limit (add 1 (room ts)), 1)
+    (* Default: a packed form of any other type is laid out as that type is. *)
     | Packed t -> size_align t
 
   (* A packed sum's payload room in bytes: the size of its widest case. *)
@@ -176,6 +177,7 @@ module Ty = struct
     match t with
     | I1 -> Some { path = Some []; at = 0; first = 2; free = 254 }
     | Struct ts | Packed (Struct ts) ->
+        (* Default: only a packed type lays its members out packed; any other struct is aligned. *)
         let packed = match t with Packed _ -> true | _ -> false in
         let rec go i at = function
           | [] -> None
@@ -192,6 +194,7 @@ module Ty = struct
         match byte_niche ts with
         | Some n when n.first + n.count < 256 -> Some { path = None; at = n.at; first = n.first + n.count; free = n.free - n.count }
         | _ -> None)
+    (* Default: only a boolean, a struct and a sum have spare values; any other type has none. *)
     | _ -> None
 
   (* Where a struct's members go, given their types in declaration order:
@@ -228,6 +231,8 @@ module Ty = struct
     | Struct _ when (try fst (size_align (Packed t)) < fst (size_align t) with Too_large -> false) -> Packed t
     | Sum ts when List.length ts <= 256 && not (niche ts) && (try Option.is_none (byte_niche ts) with Too_large -> false) ->
         Packed t
+    (* Default: only a struct that C would pad and a small sum without a niche are packed; any
+       other type keeps its form. *)
     | t -> t
 
   (* [xs], given one for each of the members [ts] in declaration order,
@@ -265,9 +270,11 @@ module Ty = struct
   let member_offsets = function
     | Struct ts -> offsets ts
     | Packed (Struct ts) -> packed_offsets ts
+    (* Default: only a struct, packed or not, has member offsets; any other type has none. *)
     | _ -> []
 
   (* A struct's members, packed or not. *)
+  (* Default: only a struct, packed or not, has members; any other type has none. *)
   let members = function Struct ts | Packed (Struct ts) -> ts | _ -> []
 
   (* A bare [Sum]'s payload starts after its tag (see [size_align]); a
@@ -281,6 +288,8 @@ module Ty = struct
   let payload_at = function
     | Packed _ -> 1
     | Sum ts when niche ts || Option.is_some (byte_niche ts) -> 0
+    (* Default: only a sum with a niche keeps its payload at offset 0; any other sum has it after
+       the tag. *)
     | _ -> payload_offset
 
   (* ------------------------------------------------------------------ *)
@@ -657,6 +666,8 @@ module Expr = struct
     | Runtime { fn; _ } -> Some fn
     | Push _ -> Some Runtime.List_push
     | Make_list _ -> Some Runtime.List_new
+    (* Default: only a runtime call, a push and a new list call the runtime; any other node does
+       not, and a new node that calls it belongs here. *)
     | _ -> None
 
   (* A node's constructor, for a message about the node. *)
@@ -746,6 +757,8 @@ module Stat = struct
         let i64 node = { Expr.node; ty = Ty.I64 } in
         let next = i64 (Expr.Binary { op = Expr.Add; left = i64 (Expr.Local id); right = i64 (Expr.Int 1L) }) in
         [ Let { id; value = i64 (Expr.Int 1L) }; Repeat { count; pass = None; body = body @ [ assign id next ] } ]
+    (* Default: only a loop with a pass counter is written out; any other statement is already
+       explicit. *)
     | s -> [ s ]
 
   (* The expansion a push, a borrowed value and a new list stand for: the

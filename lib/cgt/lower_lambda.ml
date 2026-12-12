@@ -12,6 +12,7 @@ open Verbs
    why a lambda's body may not exit (control-flow.md §4.2). *)
 let lambda ?(export = false) st span t (l : T.Lambda.t) =
   match (List.assq_opt l.T.Lambda.body st.lambdas, t) with
+  (* Default: a lambda with no name is a compiler bug, whatever its type. *)
   | None, _ -> Diagnostic.bug ~span "lowering: a lambda it gave no name"
   | Some s, Tty.Verb fv ->
       let key = "lambda " ^ s in
@@ -31,4 +32,5 @@ let lambda ?(export = false) st span t (l : T.Lambda.t) =
          (packages.md §8.5), which no function value C calls passes. *)
       if export then Option.iter entry (Lower_foreign.export_signature st span fv);
       s
+  (* Default: a named lambda of any type other than a verb is a compiler bug, reported as one. *)
   | Some _, _ -> Diagnostic.bug ~span "lowering expected a function type here"

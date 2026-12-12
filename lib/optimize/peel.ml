@@ -37,7 +37,11 @@ let constant (e : Expr.t) =
          | Expr.Local _ | Expr.Address _ | Expr.Call _ | Expr.Call_value _ | Expr.Box _ | Expr.Runtime _
          | Expr.Make_list _ | Expr.Push _ ->
              true
-         | _ -> false)
+         | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Deref _ | Expr.Foreign_call _
+         | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _ | Expr.Expand _ | Expr.Record _
+         | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _ | Expr.Copy _
+         | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Escape _ | Expr.Held _ ->
+             false)
        ~stat:(fun _ -> false))
 
 (* The kept part of [f]'s body, with each arm that calls or loops replaced
@@ -45,9 +49,14 @@ let constant (e : Expr.t) =
 let template (f : Func.t) bail : Stat.t list option =
   let costly ss =
     Cgt.Traverse.exists_in ss
+      (* Default: only a call, a call through a value and [Held] make an arm leave for the call; any
+         other expression stays in the copy, where [check_expr] refuses one with an effect. *)
       ~expr:(fun e -> match e.Expr.node with Expr.Call _ | Expr.Call_value _ | Expr.Held _ -> true | _ -> false)
       ~stat:(function
         | Stat.Repeat _ | Stat.While _ | Stat.Spawn _ | Stat.Join _ | Stat.Scope _ | Stat.Hold _ | Stat.Reserve _ -> true
+        (* Default: only a loop, a spawn, a join, a scope, a hold and a reservation make an arm
+           leave for the call; any other statement stays in the copy, where [check_stat] refuses one
+           with an effect. *)
         | _ -> false)
   in
   (* An arm that calls or loops leaves for the call. A list is cut at its
@@ -61,6 +70,7 @@ let template (f : Func.t) bail : Stat.t list option =
   and inside (e : Expr.t) =
     match e.Expr.node with
     | Expr.Expand x -> Some { e with node = Expr.Expand { x with body = prune x.body } }
+    (* Default: only an expansion has a body to cut; any other value cannot be kept in part. *)
     | _ -> None
   and prune_stat (s : Stat.t) =
     match s with
@@ -72,6 +82,8 @@ let template (f : Func.t) bail : Stat.t list option =
     | Stat.Assign { place; value } -> Option.map (fun value -> Stat.Assign { place; value }) (inside value)
     | Stat.Eval e -> Option.map (fun e -> Stat.Eval e) (inside e)
     | Stat.Return e -> Option.map (fun e -> Stat.Return e) (inside e)
+    (* Default: only a let, an assignment, an evaluation and a return can keep a costly value in
+       part; any other statement is cut. *)
     | _ -> None
   in
   let bails ss = Cgt.Traverse.exists_in ss ~expr:(fun _ -> false) ~stat:(fun s -> s = Stat.Leave bail) in
@@ -84,10 +96,13 @@ let template (f : Func.t) bail : Stat.t list option =
       (function
         | Stat.If { body; _ } -> if not (bails body) then found := true
         | Stat.Switch { cases; _ } -> if List.exists (fun (_, b) -> not (bails b)) cases then found := true
+        (* Default: only an [if] and a [switch] have arms that can get out; any other statement has
+           none. *)
         | _ -> ())
       kept;
     !found || not (bails kept)
   in
+  (* Default: only a body that is one scope is unwrapped; any other body is used as it is. *)
   let body = match f.Func.body with [ Stat.Scope { body; _ } ] -> body | body -> body in
   let kept = prune body in
   (* Effects only inside a returned value, and nothing a scope would own. *)
@@ -95,7 +110,8 @@ let template (f : Func.t) bail : Stat.t list option =
   let rec check_expr ~returned (e : Expr.t) =
     (match e.Expr.node with
     | Expr.Escape { value; _ } when returned && constant value -> ()
-    | Expr.Call _ | Expr.Call_value _ | Expr.Escape _ | Expr.Box _ | Expr.Copy _ | Expr.Take _ | Expr.Snapshot _ ->
+    | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Escape _ | Expr.Box _ | Expr.Copy _ | Expr.Take _
+    | Expr.Snapshot _ ->
         raise Unfit
     | Expr.Runtime { fn; _ } when not (returned || reads fn) -> raise Unfit
     | Expr.Make_list _ when not (returned || reads Cgt.Runtime.List_new) -> raise Unfit
@@ -103,7 +119,11 @@ let template (f : Func.t) bail : Stat.t list option =
     | Expr.Push _ -> raise Unfit
     (* A borrowed value is held, as a [Hold] is. *)
     | Expr.Held _ -> raise Unfit
-    | _ -> ());
+    | Expr.Runtime _ | Expr.Make_list _ | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit
+    | Expr.Local _ | Expr.Address _ | Expr.Deref _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _
+    | Expr.Expand _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
+    | Expr.Layout _ | Expr.Function _ | Expr.Global _ ->
+        ());
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.iter (check_expr ~returned) es;
     List.iter (check_stats ~returned) bodies
@@ -119,7 +139,7 @@ let template (f : Func.t) bail : Stat.t list option =
     (* A write through a pointer reaches the caller's place, which the call
        made after a bail would write again. *)
     | Stat.Assign { place; _ } when place.Expr.deref -> raise Unfit
-    | s ->
+    | (Stat.Let _ | Stat.Assign _ | Stat.Eval _ | Stat.If _ | Stat.Switch _ | Stat.Leave _) as s ->
         let es, bodies = Cgt.Traverse.stat_parts s in
         List.iter (check_expr ~returned) es;
         List.iter (check_stats ~returned) bodies
@@ -146,10 +166,12 @@ let instantiate rename ~out ~result (kept : Stat.t list) =
         match result with
         | Some (r, ty) -> [ Stat.Assign { place = { local = r; deref = false; ty; path = [] }; value = e }; Stat.Leave out ]
         | None -> [ Stat.Eval e; Stat.Leave out ])
+    (* Default: any other statement is renamed and copied part by part. *)
     | s -> [ Cgt.Traverse.map_stat_parts expr stats (Cgt.Traverse.renamed_stat rename s) ]
   and expr (e : Expr.t) : Expr.t =
     match e.Expr.node with
     | Expr.Escape { value; _ } when constant value -> expr value
+    (* Default: any other expression is renamed and copied part by part. *)
     | _ -> Cgt.Traverse.map_expr_parts expr stats (Cgt.Traverse.renamed_expr rename e)
   in
   stats kept
@@ -197,6 +219,8 @@ let rewrite copies (f : Func.t) : Func.t =
               @ fallback
             in
             Some { e with node = Expr.Expand { label = out; body; result = Option.map fst result } })
+    (* Default: the peel tries the copy first only for a call of the function to itself;
+       any other expression keeps its form. *)
     | _ -> None
   in
   let body = Cgt.Traverse.map_stats fe (fun _ -> None) f.Func.body in

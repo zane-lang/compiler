@@ -78,6 +78,7 @@ let exact = function
       true
   | _ -> false
 
+(* Default: only [I32] and [I64] are integers here; every other type is not. *)
 let integer = function Ty.I32 | Ty.I64 -> true | _ -> false
 
 (* Where the member [path] starts in a value of [ty], in bytes. *)
@@ -102,6 +103,8 @@ let reads_element (f : Loop_shapes.facts) y e =
       | Expr.Local y when not (Hashtbl.mem seen y) ->
           Hashtbl.replace seen y ();
           List.exists reads (Hashtbl.find_all f.lets y)
+      (* Default: only an element read, itself or through a local's [let], reads an element; any
+         other expression does not. *)
       | _ -> false)
   in
   reads e
@@ -111,9 +114,11 @@ let assigned_outside_loops body =
   let found = Hashtbl.create 16 in
   let rec stats ss = List.iter stat ss
   and stat (s : Stat.t) =
+    (* Default: only [Assign] assigns a local; any other statement assigns none. *)
     (match s with Stat.Assign { place; _ } -> Hashtbl.replace found place.Expr.local () | _ -> ());
     match s with
     | Stat.Repeat _ | Stat.While _ -> ()
+    (* Default: any other statement is walked part by part, its own loops included. *)
     | _ ->
         let es, bodies = Cgt.Traverse.stat_parts s in
         List.iter expr es;
@@ -171,6 +176,9 @@ let resolve (f : Loop_shapes.facts) ~outside ~list (x, ahead) (e : Expr.t) =
         if List.for_all Option.is_some vs then Some (Math (fn, e.Expr.ty, List.map Option.get vs)) else None
     | Expr.Convert v when integer e.Expr.ty && integer v.Expr.ty -> Option.map (fun a -> Convert (a, e.Expr.ty)) (go v)
     | Expr.Deref p when integer e.Expr.ty -> element p e.Expr.ty
+    (* Default: only a constant, a local, a sum, a product, a negation, an exact math function, an
+       integer conversion and an element read are worked out ahead; any other expression, a new node
+       included, is not. *)
     | _ -> None
   and both make l r = match (go l, go r) with Some a, Some b -> Some (make a b) | _ -> None
   and through y v =
@@ -210,10 +218,12 @@ let resolve (f : Loop_shapes.facts) ~outside ~list (x, ahead) (e : Expr.t) =
           match (list l, go index) with
           | Some l, Some index -> Some (Load { list = l; index; stride = Int64.to_int stride; offset; ty })
           | _ -> None)
+      (* Default: only an element read at a constant stride is a load; any other base is not. *)
       | _ -> None
     in
     match p.Expr.node with
     | Expr.Offset { base; within; path } -> Option.bind (member_offset within path) (read base)
+    (* Default: only an offset adds a member's offset; any other address is read at offset 0. *)
     | _ -> read p 0
   in
   go e
@@ -225,6 +235,8 @@ let resolve (f : Loop_shapes.facts) ~outside ~list (x, ahead) (e : Expr.t) =
 let heavy body =
   Cgt.Traverse.exists_in body ~expr:(fun _ -> false) ~stat:(function
     | Stat.If _ | Stat.Switch _ | Stat.Repeat _ | Stat.While _ -> true
+    (* Default: only an [if], a [switch] and a loop make a body heavy; any other statement does not.
+       *)
     | _ -> false)
 
 (* Whether the top of a loop with [body] may read a list's handle that the
@@ -236,8 +248,21 @@ let heavy body =
 let readable body =
   not
     (Cgt.Traverse.exists_in body
-       ~expr:(fun e -> match e.Expr.node with Expr.Take _ | Expr.Escape _ -> true | _ -> false)
-       ~stat:(function Stat.Spawn _ | Stat.Join _ -> true | _ -> false))
+       ~expr:(fun e ->
+         match e.Expr.node with
+         | Expr.Take _ | Expr.Escape _ -> true
+         | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _ | Expr.Address _
+         | Expr.Deref _ | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Math _
+         | Expr.Binary _ | Expr.Flip _ | Expr.Convert _ | Expr.Expand _ | Expr.Record _ | Expr.Member _
+         | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Copy _ | Expr.Box _ | Expr.Layout _
+         | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ | Expr.Make_list _ | Expr.Push _ | Expr.Held _ ->
+             false)
+       ~stat:(function
+         | Stat.Spawn _ | Stat.Join _ -> true
+         | Stat.Let _ | Stat.Hold _ | Stat.Scope _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _ | Stat.If _
+         | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Leave _ | Stat.Store _ | Stat.Overwrite _
+         | Stat.Place _ | Stat.Reserve _ ->
+             false))
 
 (* The locals [body] binds or assigns. *)
 let bound_in body =
@@ -246,11 +271,14 @@ let bound_in body =
     (fun e ->
       match e.Expr.node with
       | Expr.Make_list { list = id; _ } | Expr.Held { id; _ } -> Hashtbl.replace bound id ()
+      (* Default: only a new list and [Held] bind a local; any other expression binds none. *)
       | _ -> ())
     (function
       | Stat.Let { id; _ } | Stat.Hold { id; _ } | Stat.Reserve { id; _ } | Stat.Repeat { pass = Some id; _ } ->
           Hashtbl.replace bound id ()
       | Stat.Assign { place; _ } -> Hashtbl.replace bound place.Expr.local ()
+      (* Default: only a let, a hold, a reservation, a pass counter and an assignment bind a local;
+         any other statement binds none. *)
       | _ -> ())
     body;
   bound
@@ -265,6 +293,8 @@ let rec members_only (a : Expr.t) =
   match a.Expr.node with
   | Expr.Offset { base; within; path } -> Option.is_some (member_offset within path) && members_only base
   | Expr.Address _ | Expr.Local _ -> true
+  (* Default: only an offset into members, an address and a local are members only; any other
+     address is not. *)
   | _ -> false
 
 (* The address of a list's handle, when it is made of slots bound before
@@ -278,6 +308,8 @@ let list_address bound names (l : Expr.t) =
     | Expr.Local y -> ( match Hashtbl.find_opt names y with Some a -> Some a | None -> unbound y)
     | Expr.Offset ({ base; _ } as o) ->
         Option.map (fun base -> { l with Expr.node = Expr.Offset { o with base } }) (address base)
+    (* Default: only an address, a local and an offset make a list's address; any other expression,
+       a new node included, does not. *)
     | _ -> None
   in
   Option.bind (address l) (fun a -> if members_only a then Some a else None)
@@ -309,6 +341,8 @@ let targets body names =
           match e.Expr.node with
           | Expr.Runtime { fn = Cgt.Runtime.List_at; args = [ l; index; { Expr.node = Expr.Int stride; _ } ] } ->
               target l index stride
+          (* Default: only an element read at a constant stride is fetched ahead; any other
+             expression is not. *)
           | _ -> ())
         ignore body;
       List.rev !found

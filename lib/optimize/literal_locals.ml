@@ -31,7 +31,10 @@ let func (f : Func.t) =
       match e.Expr.node with
       | Expr.Address v -> Hashtbl.replace barred v ()
       | Expr.Take { address = { Expr.node = Expr.Address v; _ }; _ } -> Hashtbl.replace barred v ()
+      (* Default: only an address and a take from a slot bar a local; any other expression bars
+         none. *)
       | _ -> ())
+    (* Default: only an assignment bars a local; any other statement bars none. *)
     (function Stat.Assign { place; _ } -> Hashtbl.replace barred place.Expr.local () | _ -> ())
     f.Func.body;
   let freed = Hashtbl.create 4 in
@@ -50,11 +53,15 @@ let func (f : Func.t) =
             let label = fresh () and result = fresh () in
             let body = [ Stat.Let { id; value }; Stat.assign result { Expr.node = Expr.Local id; ty = value.Expr.ty } ] in
             Some { e with Expr.node = Expr.Expand { label; body; result = Some result } }
+        (* Default: only a borrowed text whose slot nothing lends, moves or stores becomes a let;
+           any other expression keeps its form. *)
         | _ -> None)
       (function
         | Stat.Hold { id; scope; value = { Expr.node = Expr.Text _; _ } as value; _ } when not (Hashtbl.mem barred id) ->
             Hashtbl.replace freed scope ();
             Some [ Stat.Let { id; value } ]
+        (* Default: only a held text whose slot nothing lends, moves or stores becomes a let; any
+           other statement keeps its form. *)
         | _ -> None)
       f.Func.body
   in
@@ -64,25 +71,46 @@ let func (f : Func.t) =
       exists_in body
         ~expr:(fun e ->
           match (Expr.runtime_call e, e.Expr.node) with
+          (* Default: a node that calls the runtime calls out only when the runtime function is not
+             one that reads. *)
           | Some fn, _ -> not (List.mem fn reads)
           (* An argument that holds an address can be an owner moved into
              the callee. *)
           | None, Expr.Call { args; _ } -> List.exists (fun (a : Expr.t) -> Ty.holds_address a.Expr.ty) args
           | None, (Expr.Call_value _ | Expr.Foreign_call _) -> true
-          | None, _ -> false)
-        ~stat:(function Stat.Spawn _ | Stat.Reserve _ -> true | _ -> false)
+          (* [Expr.runtime_call] names a runtime function for each of
+             these, so the first arm takes them. *)
+          | None, (Expr.Runtime _ | Expr.Push _ | Expr.Make_list _) -> true
+          | ( None,
+              ( Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _ | Expr.Address _
+              | Expr.Deref _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _ | Expr.Expand _
+              | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _
+              | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _
+              | Expr.Escape _ | Expr.Held _ ) ) ->
+              false)
+        ~stat:(function
+          | Stat.Spawn _ | Stat.Reserve _ -> true
+          | Stat.Let _ | Stat.Hold _ | Stat.Scope _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _ | Stat.If _
+          | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Leave _ | Stat.Store _ | Stat.Overwrite _
+          | Stat.Place _ | Stat.Join _ ->
+              false)
     in
     let holds id body =
       exists_in body
+        (* Default: only [Held] can hold a value in the arena; any other expression holds none. *)
         ~expr:(fun e -> match e.Expr.node with Expr.Held { scope; _ } -> scope = id | _ -> false)
         ~stat:(function
         | Stat.Hold { scope; _ } | Stat.Reserve { scope; _ } | Stat.Spawn { scope; _ } -> scope = id
+        (* Default: only a hold, a reservation and a spawn can use the arena; any other statement
+           uses none. *)
         | _ -> false)
     in
     let rec drop (s : Stat.t) =
       match s with
       | Stat.Scope { id; body } when Hashtbl.mem freed id && (not (holds id body)) && not (calls body) ->
           Some (map_stats (fun _ -> None) drop body)
+      (* Default: only a freed scope that holds nothing and calls nothing is dropped; any other
+         statement keeps its scope. *)
       | _ -> None
     in
     { f with Func.body = map_stats (fun _ -> None) drop body }

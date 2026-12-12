@@ -43,6 +43,8 @@ let specialized st ctx span (v : verb) args =
     let ctor =
       Tst.Call.intrinsic_ref (Tst.Intrinsic.Construct Tst.Intrinsic.Array_literal) ~where:(fun s ->
           Tty.is_prim Tst.Intrinsic.Array s.Tst.Signature.ret
+          (* Default: only an array literal concept is the argument type sought; any other type is
+             not. *)
           && match Tst.Call.takes s with Some (Tty.Concept (Tty.Array_lit _)) -> true | _ -> false)
     in
     let a = match arg with T.Arg.Value a -> a | T.Arg.Block _ -> Diagnostic.bug ~span "lowering expected an array literal here" in
@@ -84,6 +86,8 @@ let specialized st ctx span (v : verb) args =
            never share a key. *)
         String.concat " "
           (List.map (function T.Expr.Fragment s -> Printf.sprintf "%S" s | T.Expr.Interpolation _ -> "\\%") pieces)
+    (* Default: the checker gives a spawn's specialization only a literal here, so anything else is
+       a compiler bug and stops the build. *)
     | _ -> Diagnostic.bug ~span "lowering expected a literal here"
   and rows_text opening between closing e =
     let row entries = String.concat ", " (List.map entry_text entries) in
@@ -93,6 +97,8 @@ let specialized st ctx span (v : verb) args =
   and entry_text (e : T.Expr.t) =
     match e.T.Expr.node with
     | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.name = entry_name -> "_"
+    (* Default: only the entry local stands for a hole; any other expression is written out as its
+       literal. *)
     | _ -> text (0, literal_of ctx e)
   in
   let key = Printf.sprintf "expanded %s(%s)" v.key (String.concat ", " (List.map text literals)) in
@@ -128,6 +134,8 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
   let is_mut =
     match args with
     | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } :: _ -> false
+    (* Default: a call with a subject writes it when the verb is [mut], unless the subject is an
+       intrinsic name. *)
     | _ :: _ -> s.S.is_mut
     | [] -> false
   in
@@ -136,6 +144,8 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
       (fun i arg ->
         match arg with
         | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } as a) -> (None, a)
+        (* Default: only an intrinsic name is passed as it is; any other argument is bound to a
+           fresh local. *)
         | T.Arg.Value a ->
             let id = -1 - i and ty = a.T.Expr.ty and span = a.T.Expr.span in
             let name = if i = 0 && is_mut then "this" else string_of_int i in
@@ -402,5 +412,9 @@ let rec spawn w st ctx span (e : T.Expr.t) =
               in
               ((Stat.Let { id; value = fn } :: lets) @ stats, future)
           | _ -> spawn_call w st ctx span v (Some fn) ~writes:fv.Tty.is_mut args handler)
+      (* Default: only a verb-typed value can be spawned; any other type is a compiler bug, and
+         stops the build. *)
       | _ -> Diagnostic.bug ~span "lowering expected a function value here")
+  (* Default: the checker accepts a spawn only of a call, so any other expression is a compiler bug
+     and stops the build. *)
   | _ -> Diagnostic.bug ~span "lowering: a spawn of something not a call"

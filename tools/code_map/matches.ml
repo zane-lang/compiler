@@ -221,22 +221,19 @@ let manifest ~types sites =
   Buffer.contents b
 
 (* The default arms without the comment, as `file:line: message` lines in
-   file and line order, for files under none of the [exempt] directories. *)
-let unexplained ~types ~exempt sites =
-  let exempt_file file = List.exists (fun dir -> String.starts_with ~prefix:(dir ^ "/") file) exempt in
+   file and line order. *)
+let unexplained ~types sites =
   List.concat_map
     (fun s ->
-      if exempt_file s.file then []
-      else
-        List.filter_map
-          (fun (d : default) ->
-            if d.commented then None
-            else
-              Some
-                ( (s.file, d.line),
-                  Printf.sprintf "%s:%d: %s: a default arm over %s has no `(* Default: ... *)` comment"
-                    s.file d.line (item_name s.owner)
-                    (String.concat ", " (List.map (name types) d.types)) ))
-          s.defaults)
+      List.filter_map
+        (fun (d : default) ->
+          if d.commented then None
+          else
+            Some
+              ( (s.file, d.line),
+                Printf.sprintf "%s:%d: %s: a default arm over %s has no `(* Default: ... *)` comment"
+                  s.file d.line (item_name s.owner)
+                  (String.concat ", " (List.map (name types) d.types)) ))
+        s.defaults)
     sites
   |> List.sort_uniq compare |> List.map snd

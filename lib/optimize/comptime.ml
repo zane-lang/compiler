@@ -16,6 +16,8 @@ module V = Value
 let site (e : Expr.t) =
   match e.Expr.node with
   | Expr.Call_value { fn = { Expr.node = Expr.Function s; _ }; args = [] } -> Some s
+  (* Default: only a call of a function of no parameters is a lifted comptime site; any other node,
+     a new one included, is not. *)
   | _ -> None
 
 let failed span message = Diagnostic.error span message

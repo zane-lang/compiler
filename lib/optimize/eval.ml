@@ -139,9 +139,16 @@ let rec weigh funcs e =
             match x.Expr.node with
             | Expr.Call { fn; _ } -> call_remembers fn
             | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Copy _ | Expr.Make_list _ | Expr.Push _ -> true
+            (* Default: only a call to a function [call_remembers] marks, a call through a
+               value, a runtime call, a call into C, a copy, a new list and a push make a
+               function worth remembering; any other expression only adds its size. *)
             | _ -> false)
           ~stat:(fun st ->
+            (* Default: only a reservation adds its type's size; any other statement counts one
+               step. *)
             large (1 + match st with Stat.Reserve { ty; _ } -> size_steps ty | _ -> 0)
+            (* Default: only a loop, a spawn and an overwrite make a function worth remembering; any
+               other statement only adds its size. *)
             || match st with Stat.Repeat _ | Stat.While _ | Stat.Spawn _ | Stat.Overwrite _ -> true | _ -> false)
       in
       e.remembers <- Known (r, !nodes);
@@ -572,6 +579,8 @@ let offset (p : ptr) within path =
         | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> (Member i :: steps, List.nth ts i)
         | (Ty.Sum ts | Ty.Packed (Ty.Sum ts)) when List.nth ts i = Ty.Void -> (steps, Ty.Void)
         | Ty.Sum ts | Ty.Packed (Ty.Sum ts) -> (Payload i :: steps, List.nth ts i)
+        (* Default: an offset through any other type stops the evaluation, and the expression is not
+           folded. *)
         | _ -> stop "an offset through something not a struct")
       ([], within) path
   in
@@ -614,6 +623,8 @@ let float_text (t : Ty.t) f =
     let same text =
       match t with
       | Ty.F32 -> Int32.bits_of_float f = Int32.bits_of_float (Tst.Decimal.to_single text)
+      (* Default: only [F32] reads its text as a single; every other float type reads it as a
+         double. *)
       | _ -> Int64.bits_of_float f = Int64.bits_of_float (float_of_string text)
     in
     let limit = if t = Ty.F32 then 9 else 17 in
@@ -747,6 +758,7 @@ let rec expr run fr (e : Expr.t) : v =
       (* An address read out of a place is lent, though the place may hold
          it as a box: what owns a box is the value the box is in. *)
       | Ty.Ptr -> ( match load (ptr_of p) with VPtr q -> VPtr { q with owned = false } | v -> v)
+      (* Default: any other type of value is loaded as it is. *)
       | t ->
           sized run t;
           load (ptr_of p))
@@ -816,6 +828,7 @@ let rec expr run fr (e : Expr.t) : v =
       let p = ptr_of (expr run fr address) in
       match e.Expr.ty with
       | Ty.Void -> VUnit
+      (* Default: only [Void] has no value; every other type is loaded. *)
       | t ->
           sized run t;
           let v = load p in
@@ -911,6 +924,8 @@ and stat run fr (s : Stat.t) =
           sized run value.Expr.ty;
           bind fr id value.Expr.ty v;
           stat run fr looped
+      (* Default: a pass counter is always written out as a let then the loop; anything else stops
+         the evaluation. *)
       | _ -> stop "a loop's counter that is not written out")
   | Stat.Return e -> raise (Returned (expr run fr e))
   | Stat.If { cond; body } -> if bool_of (expr run fr cond) then stats run fr body
@@ -997,6 +1012,7 @@ and stat run fr (s : Stat.t) =
       ignore (call run thunk [ Value.at frame_cell ]);
       Option.iter
         (fun id ->
+          (* Default: only a struct frame carries a result; any other frame carries none. *)
           let t = match frame with Ty.Struct (r :: _) -> r | _ -> Ty.Void in
           bind fr id t (read_path frame_cell.value [ Member 0 ]))
         dest

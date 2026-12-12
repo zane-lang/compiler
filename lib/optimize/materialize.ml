@@ -24,6 +24,8 @@ let rec plain (e : Expr.t) =
   | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Unit -> true
   | Expr.Record ms -> List.for_all (fun (_, m) -> plain m) ms
   | Expr.Case { payload; _ } -> plain payload
+  (* Default: any other node, a new one included, may own a block or differ each time, so the list
+     is pushed one element at a time. *)
   | _ -> false
 
 (* [fresh] gives a number for each new local and label a list needs, which
@@ -76,6 +78,7 @@ let rec expr ?fresh (t : Ty.t) (c : V.const) : Expr.t option =
               let values = List.map (expr ~fresh element) items in
               if List.for_all Option.is_some values then made (List.map (fun v -> push (Option.get v)) values)
               else None)
+  (* Default: a value of any other type is not made again, and the expression stays as it is. *)
   | _ -> None
 
 (* A struct's members, or an array's elements, each at its index. *)
@@ -101,6 +104,8 @@ let rec const (e : Expr.t) : V.const option =
         match e.Expr.ty with
         | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.length ts
         | Ty.Array (_, n) -> n
+        (* Default: only a struct and an array have a count of fields; any other type gives none,
+           and the record is not read. *)
         | _ -> -1
       in
       let given = List.map (fun (i, m) -> (i, const m)) ms in
@@ -120,6 +125,8 @@ let rec const (e : Expr.t) : V.const option =
             match const value with
             | Some c -> items ((stride, value.Expr.ty, layout, c) :: acc) rest
             | None -> None)
+        (* Default: any other statement in a new list's body, a new one included, is not a push of a
+           constant, so the list is not read. *)
         | _ -> None
       in
       let items =
@@ -128,6 +135,7 @@ let rec const (e : Expr.t) : V.const option =
             Option.map
               (fun one -> List.concat (List.init (Int64.to_int n) (fun _ -> one)))
               (items [] body)
+        (* Default: any other body is read push by push. *)
         | _ -> items [] body
       in
       Option.map
@@ -137,6 +145,7 @@ let rec const (e : Expr.t) : V.const option =
           | (stride, element, layout, _) :: _ ->
               V.List { stride; element; layout; items = List.map (fun (_, _, _, c) -> c) items })
         items
+  (* Default: any other node, a new one included, has no constant value here. *)
   | _ -> None
 
 let literal e = Option.is_some (const e)

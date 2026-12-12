@@ -36,10 +36,20 @@ let own ~foreign stats =
   Cgt.Traverse.walk_stats
     (fun (e : Expr.t) ->
       match (Expr.runtime_call e, e.Expr.node) with
+      (* Default: the runtime's facts record the writes of every runtime function, so the node
+         beside one needs no test. *)
       | Some fn, _ -> Option.iter (fun w -> note (Writes w)) (Cgt.Runtime.facts fn).Cgt.Runtime.writes
       | None, Expr.Foreign_call { thunk; _ } ->
           Option.iter (fun c -> note (Calls_mut c)) (writes_capability ~foreign thunk)
-      | None, _ -> ())
+      (* A runtime call, a push and a new list are listed with [None] only
+         to keep the match exhaustive: [Expr.runtime_call] names a runtime
+         function for each of them, so the first row takes them. *)
+      | None, (Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _
+        | Expr.Address _ | Expr.Deref _ | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _
+        | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _ | Expr.Expand _ | Expr.Record _
+        | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _ | Expr.Copy _
+        | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _
+        | Expr.Escape _ | Expr.Make_list _ | Expr.Push _ | Expr.Held _) -> ())
     (fun _ -> ())
     stats;
   !found
@@ -55,8 +65,17 @@ let reached stats =
     (fun (e : Expr.t) ->
       match e.Expr.node with
       | Expr.Call { fn; _ } | Expr.Function fn -> found := fn :: !found
-      | _ -> ())
-    (function Stat.Spawn { thunk; _ } -> found := thunk :: !found | _ -> ())
+      | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _
+        | Expr.Address _ | Expr.Deref _ | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _
+        | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _ | Expr.Expand _ | Expr.Record _
+        | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _ | Expr.Take _ | Expr.Copy _
+        | Expr.Box _ | Expr.Layout _ | Expr.Global _ | Expr.Snapshot _ | Expr.Escape _
+        | Expr.Make_list _ | Expr.Push _ | Expr.Held _ -> ())
+    (function
+      | Stat.Spawn { thunk; _ } -> found := thunk :: !found
+      | Stat.Let _ | Stat.Hold _ | Stat.Scope _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _
+        | Stat.If _ | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Leave _ | Stat.Store _
+        | Stat.Overwrite _ | Stat.Place _ | Stat.Reserve _ | Stat.Join _ -> ())
     stats;
   List.rev !found
 

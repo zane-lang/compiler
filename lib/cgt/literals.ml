@@ -56,6 +56,7 @@ let interpolated_name = "\\%"
 let entry_name = "{}"
 
 let interpolates (e : T.Expr.t) =
+  (* Default: only a text literal can interpolate; any other node, a new one included, does not. *)
   match e.T.Expr.node with T.Expr.Text_lit pieces -> Option.is_none (text_of pieces) | _ -> false
 
 let lookup ctx span (l : T.Local.t) =
@@ -84,6 +85,7 @@ let rec literal_of ctx (e : T.Expr.t) =
       match lit.T.Expr.node with
       | T.Expr.Integer_lit s -> { e with T.Expr.node = T.Expr.Integer_lit (Tst.Intrinsics.negated_digits s) }
       | T.Expr.Decimal_lit s -> { e with T.Expr.node = T.Expr.Decimal_lit (Tst.Intrinsics.negated_digits s) }
+      (* Default: only a number literal is negated in place; any other literal stays the call. *)
       | _ -> e)
   (* The caller's literal, each entry [path] reaches wrapped in the
      conversion. [ty] is the converted type of the literal at each level. *)
@@ -99,6 +101,7 @@ let rec literal_of ctx (e : T.Expr.t) =
             | None -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array or map literal here")
       in
       apply path e.T.Expr.ty value
+  (* Default: any other expression, a new one included, is not a literal and stays itself. *)
   | _ -> e
 
 (* An array literal of stored elements that a call already made into an
@@ -126,6 +129,7 @@ and element_reads ctx (lit : T.Expr.t) =
           in
           Tst.Entries.array lit (List.init n (fun i -> at (T.Expr.Subscript { target = array; impl; args = [ index i ] }) t))
       | _ -> lit)
+  (* Default: any other literal, a new one included, is itself. *)
   | _ -> lit
 
 (* A numeric literal's digits, without the `'` that only separates groups of
@@ -161,4 +165,6 @@ let literal ctx span (r : Tst.Intrinsic.t) (c : Tst.Intrinsic.construct) (arg : 
       { Expr.node = Expr.Text (Option.get (text_of pieces)); ty = Nodes.Ty.Handle }
   | Tst.Intrinsic.Text_literal { escaped = true }, T.Expr.Text_lit pieces when Option.is_some (text_of pieces) ->
       { Expr.node = Expr.Text (escaped (Option.get (text_of pieces))); ty = Nodes.Ty.Handle }
+  (* Default: any other pairing of a literal intrinsic and its operand is a compiler bug, reported
+     as one. *)
   | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not its literal" spelling)
