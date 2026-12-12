@@ -31,6 +31,9 @@ let pool_locals (f : Func.t) : int list =
     | Expr.Call { args; _ } | Expr.Runtime { args; _ } -> args
     | Expr.Call_value { args; _ } -> args
     | Expr.Push { list; _ } -> [ list ]
+    (* Default: only these nodes are counted as handing their operands on; a local any other node, a
+       new one included, uses is counted in [locals] but not in [passed], so [fits] refuses the
+       pool. *)
     | _ -> []
   in
   Cgt.Traverse.walk_stats
@@ -40,13 +43,19 @@ let pool_locals (f : Func.t) : int list =
       | Expr.Address x -> addressed := x :: !addressed
       | Expr.Runtime { fn = Cgt.Runtime.Pool_push; args = { Expr.node = Expr.Local x; _ } :: _ } ->
           pushed := x :: !pushed
+      (* Default: only these three nodes are recorded; any other node, a new one included, records
+         nothing here, and [fits] refuses a pool local that it reads without handing on. *)
       | _ -> ());
       List.iter
+        (* Default: only a local is handed on as itself; any other operand hands no pool local on.
+           *)
         (fun (a : Expr.t) -> match a.Expr.node with Expr.Local x -> passed := x :: !passed | _ -> ())
         (args_of e))
     (function
       | Stat.Let { id; value = { Expr.node = Expr.Local x; _ } } -> lets := (id, x) :: !lets
       | Stat.Assign { place; _ } -> assigned := place.local :: !assigned
+      (* Default: only a binding of one local to another and an assignment are recorded; a local any
+         other statement uses is counted in [locals] alone, so [fits] refuses the pool. *)
       | _ -> ())
     f.Func.body;
   let rec close ids =
@@ -75,6 +84,8 @@ let current : t option ref = ref None
 let held x = match !current with Some c -> List.mem x c.ids | None -> false
 
 (* Tests whether a call or a runtime function is handed the pool. *)
+(* Default: only a local can hold the pool's address; any other operand does not hand the pool on.
+   *)
 let handed (args : Expr.t list) = List.exists (fun (a : Expr.t) -> match a.Expr.node with Expr.Local x -> held x | _ -> false) args
 
 (* The slots read from the pool, as the function starts and after anything

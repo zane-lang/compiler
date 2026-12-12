@@ -396,10 +396,11 @@ let apply { op; on = t; gives } args =
      here on purpose, so the evaluator gives up on the expression rather
      than compute a value the machine would not. *)
   | _ -> raise No_meaning
-(* Default: only [Ptr], [Ref] and [Box32] hold an address; every other type is a scalar. *)
 
 (* Whether [instr] keeps an address as it is, which the evaluator, holding
    no address's bits, does for every encoding of one. *)
+(* Default: only [Ptr], [Ref] and [Box32] hold an address; any other type, a new one included, is a
+   scalar the evaluator can compute. *)
 let keeps_address { on; _ } = match on with Ty.Ptr | Ty.Ref | Ty.Box32 -> true | _ -> false
 
 (* Every operation, for the tests: each [Library] function once. *)

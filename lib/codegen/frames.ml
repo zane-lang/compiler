@@ -69,11 +69,21 @@ let layout ?(handles = fun _ -> false) symbol id body =
         if align > 8 then
           Diagnostic.bug (Printf.sprintf "frames: `%s` spawns a call whose frame is aligned past a word" symbol);
         place t (Ty.add task bytes, 8);
+        (* Default: a spawned call's frame starts with its result; a frame of any other type holds
+           none. *)
         let result = match frame with Ty.Struct (r :: _) -> r | _ -> Ty.Void in
         Option.iter (fun d -> place d (Ty.size_align result)) dest
-    | _ -> ());
+    | Stat.Hold _ | Stat.Reserve _ | Stat.Spawn _ | Stat.Let _ | Stat.Scope _ | Stat.Assign _
+      | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.Repeat _ | Stat.While _ | Stat.Switch _
+      | Stat.Leave _ | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ | Stat.Join _ -> ());
     let es, bodies = Cgt.Traverse.stat_parts s in
-    let inner = match s with Stat.Repeat _ | Stat.While _ | Stat.Scope _ -> true | _ -> again in
+    let inner =
+      match s with
+      | Stat.Repeat _ | Stat.While _ | Stat.Scope _ -> true
+      | Stat.Let _ | Stat.Hold _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _ | Stat.If _
+        | Stat.Switch _ | Stat.Leave _ | Stat.Store _ | Stat.Overwrite _ | Stat.Place _
+        | Stat.Reserve _ | Stat.Spawn _ | Stat.Join _ -> again
+    in
     List.iter (expr again) es;
     List.iter (List.iter (stat inner)) bodies
   and expr again (e : Expr.t) =
@@ -82,7 +92,12 @@ let layout ?(handles = fun _ -> false) symbol id body =
         placed ~again;
         if handles layout then holds := true;
         place local (Ty.size_align value.Expr.ty)
-    | _ -> ());
+    | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _
+      | Expr.Address _ | Expr.Deref _ | Expr.Call _ | Expr.Call_value _ | Expr.Runtime _
+      | Expr.Foreign_call _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _
+      | Expr.Expand _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
+      | Expr.Take _ | Expr.Copy _ | Expr.Box _ | Expr.Layout _ | Expr.Function _ | Expr.Global _
+      | Expr.Snapshot _ | Expr.Escape _ | Expr.Make_list _ | Expr.Push _ | Expr.Held _ -> ());
     let es, bodies = Cgt.Traverse.expr_parts e in
     List.iter (expr again) es;
     List.iter (List.iter (stat again)) bodies

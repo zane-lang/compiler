@@ -64,7 +64,10 @@ let changes_expr ?(allowed = fun _ _ -> false) (facts : t) (e : Expr.t) =
       || not (scalar value.Expr.ty)
   (* A borrowed value is held as [changes_stat] counts a hold. *)
   | Expr.Held { value; _ } -> not (scalar value.Expr.ty)
-  | _ -> false
+  | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _
+    | Expr.Address _ | Expr.Deref _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _
+    | Expr.Expand _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
+    | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Snapshot _ -> false
 
 (* Whether [s] by itself may change a list's handle: by spawning or joining,
    or by writing a value holding a handle anywhere but a local's own slot. *)
@@ -75,7 +78,8 @@ let changes_stat (s : Stat.t) =
   | Stat.Store { value; _ } | Stat.Place { value; _ } | Stat.Overwrite { value; _ } -> not (scalar value.Expr.ty)
   | Stat.Hold { value; _ } -> not (scalar value.Expr.ty)
   | Stat.Reserve { ty; _ } -> not (scalar ty)
-  | _ -> false
+  | Stat.Let _ | Stat.Scope _ | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.Repeat _
+    | Stat.While _ | Stat.Switch _ | Stat.Leave _ -> false
 
 (* Whether anything in [body] [changes_expr] or [changes_stat]. *)
 let changes ?allowed facts body = Traverse.exists_in body ~expr:(changes_expr ?allowed facts) ~stat:changes_stat

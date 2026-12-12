@@ -71,6 +71,8 @@ let rec write prog c (p : M.ptr) (t : Ty.t) (v : v) =
           scalar C_ir.Ptr
             (view c ~size:(s * n) ~align:(snd (Ty.size_align e)) (fun a ->
                  Array.iteri (fun i x -> write prog c { M.alloc = a; off = i * s } e x) elems))
+      (* Default: any other address is one the evaluator cannot hand C, so it stops and leaves the
+         call to run. *)
       | _ -> stop "an address C cannot read")
   (* An empty string or list, as a result slot starts out. *)
   | Ty.Handle, VNull ->
@@ -91,6 +93,8 @@ let rec write prog c (p : M.ptr) (t : Ty.t) (v : v) =
   | Ty.Array (e, _), VRecord a ->
       let s = stride e in
       Array.iteri (fun i x -> write prog c (at (i * s)) e x) a
+  (* Default: any other value is one the evaluator cannot hand C, so it stops and leaves the call to
+     run. *)
   | _ -> stop "a value C cannot take"
 
 (* The C entry of the function value [symbol] (F11). *)
@@ -142,6 +146,8 @@ let rec read c (p : M.ptr) (t : Ty.t) =
   | Ty.Array (e, n) ->
       let s = stride e in
       VRecord (Array.init n (fun i -> read c (at (i * s)) e))
+  (* Default: any other result type is one the evaluator cannot read back, so it stops and leaves
+     the call to run. *)
   | _ -> stop "a result C cannot give"
 
 (* A slot of [t]'s C layout holding [v], its padding bytes zero, as
@@ -168,6 +174,7 @@ let call prog c (f : Foreign.t) (args : (v * Ty.t) list) (ret : Ty.t) =
   let slots = List.map (fun (v, t) -> slot prog c t v) args in
   let table = M.alloc M.Stack ~size:(8 * max 1 (List.length slots)) ~align:8 in
   List.iteri (fun i s -> M.store table (8 * i) C_ir.Ptr (pointer s)) slots;
+  (* Default: a result of any type but [Void] has a slot of its own. *)
   let result = match ret with Ty.Void -> None | t -> Some (slot prog c t (Value.zero t)) in
   let result_arg = match result with Some r -> pointer r | None -> M.Null in
   ignore (C_eval.call c (C_ir.labelled ir f.Foreign.thunk) [ pointer { M.alloc = table; off = 0 }; result_arg ]);

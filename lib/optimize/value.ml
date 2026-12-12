@@ -113,11 +113,13 @@ let rec read_path v path =
 (* The type a path leads to. *)
 let rec ty_at (t : Ty.t) path =
   match (path, t) with
+  (* Default: an empty path leads to the type it starts at, whatever that type is. *)
   | [], t -> t
   | Member i :: rest, Ty.Struct ts when i < List.length ts -> ty_at (List.nth ts i) rest
   | Member _ :: rest, Ty.Array (e, _) -> ty_at e rest
   | Payload i :: rest, Ty.Sum ts when i < List.length ts -> ty_at (List.nth ts i) rest
   | path, Ty.Packed t -> ty_at t path
+  (* Default: a path through any other type is a compiler bug, and the evaluator stops. *)
   | _ -> stop "a path through a type that has no such part"
 
 (* A value's own structs, arrays and cases, so that what holds it can be
@@ -183,6 +185,7 @@ let locate (t : Ty.t) (v : v) (p : Layout.position) =
             if wanted <> None && wanted <> Some tag then None
             else go (List.nth ts tag) payload (off - at) (base + at) (Payload tag :: path)
         | _ -> stop "a sum that holds no case")
+    (* Default: a layout position at any other value stops the evaluator. *)
     | _ -> stop "a layout position at no handle or box"
   in
   go t v p.Layout.offset 0 []
@@ -192,6 +195,7 @@ let locate (t : Ty.t) (v : v) (p : Layout.position) =
 let elements_at t v at =
   match (ty_at t at, read_path v at) with
   | Ty.Array (e, _), VRecord a -> (e, a)
+  (* Default: an array position at any other value stops the evaluator. *)
   | _ -> stop "an array position at no array"
 
 (* Every position of [layout] present in [v], with the path to it. *)

@@ -21,7 +21,12 @@ let run ?(c = []) (p : Program.t) =
       (fun e ->
         match e.Expr.node with
         | Expr.Call { fn; _ } | Expr.Function fn -> found := fn :: !found
+        (* Default: only a direct call and a function's value name a function; any other node, a new
+           one included, names none. A callee missed here is folded later, and its caller runs its
+           original body, which gives the same value. *)
         | _ -> ())
+      (* Default: only a spawn names a function among the statements; any other statement, a new one
+         included, names none. *)
       (function Stat.Spawn { thunk; _ } -> found := thunk :: !found | _ -> ())
       f.Func.body;
     !found

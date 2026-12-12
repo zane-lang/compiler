@@ -130,6 +130,8 @@ let rec lltype env (t : Ty.t) =
           in
           let room = match pieces with [ t ] -> t | ts -> Llvm.packed_struct_type env.ctx (Array.of_list ts) in
           Llvm.packed_struct_type env.ctx [| tag; room |])
+  (* Default: the packed structs and sums above have a packed layout of their own; any other packed
+     type, a new one included, takes its inner type's LLVM type. *)
   | Ty.Packed t -> lltype env t
 
 (* [t]'s layout with the [Bool] at [path] a byte. *)
@@ -138,8 +140,10 @@ and with_byte env t path =
   | [], Ty.I1 -> Llvm.i8_type env.ctx
   | i :: rest, (Ty.Struct ts | Ty.Packed (Ty.Struct ts)) ->
       let ms = Array.of_list (List.mapi (fun j m -> if j = i then with_byte env m rest else stored env m) ts) in
+      (* Default: only a packed struct is a packed LLVM struct; any other struct is a plain one. *)
       (match t with Ty.Packed _ -> Llvm.packed_struct_type env.ctx ms | _ -> Llvm.struct_type env.ctx ms)
   | _ :: rest, Ty.Array (e, n) -> array_type (with_byte env e rest) n
+  (* Default: a path that reaches no [Bool], whatever the type, leaves the layout as it is. *)
   | _ -> lltype env t
 
 (* A `Unit` member takes no room, but keeps its index. *)

@@ -26,6 +26,8 @@ let leaves_early = Cgt.Traverse.leaves
 let indexes (e : Expr.t) =
   match e.Expr.node with
   | Expr.Runtime { fn = Cgt.Runtime.List_at | Cgt.Runtime.Array_at; _ } -> true
+  (* Default: only a read of a list's or an array's element has a check IRCE can take out of a loop;
+     any other node, a new one included, has none. *)
   | _ -> false
 
 (* Whether a loop with [body] in the function [symbol] is emitted twice
@@ -53,6 +55,8 @@ let count_call_sites ~tiered (funcs : Func.t list) =
         (fun e ->
           match e.Expr.node with
           | Expr.Call { fn; _ } -> Hashtbl.replace call_sites fn (1 + Option.value ~default:0 (Hashtbl.find_opt call_sites fn))
+          (* Default: only a direct call names the function it calls; any other node, a new one
+             included, adds no call site. *)
           | _ -> ())
         (fun _ -> ())
         f.Func.body)
@@ -65,7 +69,12 @@ let versioned ~symbol body =
   && (not
         (Cgt.Traverse.exists_in body
            ~expr:(fun e ->
+             (* Default: only a direct call to this function or to a function with one caller keeps
+                the loop from being versioned; any other node, a new one included, leaves it free.
+                *)
              match e.Expr.node with Expr.Call { fn; _ } -> fn = symbol || single_caller fn | _ -> false)
+           (* Default: only a loop, a spawn or a join stops versioning; any other statement, a new
+              one included, leaves the loop free. Versioning changes speed, never behaviour. *)
            ~stat:(function Stat.Repeat _ | Stat.While _ | Stat.Spawn _ | Stat.Join _ -> true | _ -> false)))
   && Cgt.Traverse.exists_in body
        ~expr:indexes ~stat:(fun _ -> false)
@@ -103,12 +112,17 @@ let unrolled ~listed body =
         not (Option.fold ~none:false ~some:(fun fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.inert) (Expr.runtime_call e))
     | Expr.Math { fn; _ } -> library_math fn
     | Expr.Take { layout; _ } | Expr.Copy { layout; _ } | Expr.Held { layout; _ } -> listed layout
+    (* Default: the nodes above call or touch a block; any other node, a new one included, counts as
+       cheap. Unrolling changes speed, never behaviour, so a new node that calls costs time at
+       worst. *)
     | _ -> false
   in
   let stops = function
     | Stat.Repeat _ | Stat.While _ | Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true
     | Stat.Scope { id; body } -> not (light id body)
     | Stat.Hold { layout; _ } | Stat.Reserve { layout; _ } | Stat.Place { layout; _ } -> listed layout
+    (* Default: the statements above stop unrolling; any other statement, a new one included, lets
+       it go on. Unrolling changes speed, never behaviour. *)
     | _ -> false
   in
   leaves_early body && not (Cgt.Traverse.exists_in body ~expr:calls ~stat:stops)
