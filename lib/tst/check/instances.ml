@@ -54,56 +54,54 @@ let origin_and_path ?origin requests (s : S.t) subst at =
       (origin, path @ [ Printf.sprintf "which calls %s at %s, %s" (quote s.name) (where at) (describe_link s subst) ])
   | None -> (Option.value ~default:at origin, [ describe_link s subst ])
 
-(* The span of the argument that [s]'s type parameter [bad] was read from,
-   given the call's converted arguments, one for each of [s]'s parameters: a
-   `T Type` argument for it, or a value or block whose parameter's type
-   writes it (generics.md §3.6). [None] when no argument of this call fixes
-   it, as when a generic verb forwards its own parameter, and when the
-   request comes from no call's arguments, as an implicit constructor's or a
-   literal's does. *)
-let origin_of (s : S.t) (args : T.Arg.t option list) (reads : S.param -> bool) =
+(* The types that [p]'s argument fills [s]'s type parameters with under
+   [subst]: the parameter [p] binds as `T Type`, and each parameter its
+   pattern writes, among the parameters [within] mentions when it is given
+   (generics.md §3.6). *)
+let filled ?within (s : S.t) subst (p : S.param) =
+  let mentioned (q : Ty.param) ts = List.exists (fun t -> List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) (Ty.free_params t)) ts in
+  List.filter_map
+    (fun (q : Ty.param) ->
+      match List.assoc_opt q.id subst with
+      | Some (Ty.Type x)
+        when Option.fold ~none:true ~some:(mentioned q) within
+             && (p.S.binds = Some q || mentioned q [ p.S.pattern ]) ->
+          Some x
+      | _ -> None)
+    s.generics
+
+(* The span of the argument of a call to [s] that supplied a type for which
+   [holds] holds ([Type_decls.supplier]), given the call's converted
+   arguments, one for each of [s]'s parameters. [None] when no argument of
+   this call supplies it, as when a generic verb forwards its own parameter,
+   and when the request comes from no call's arguments, as an implicit
+   constructor's or a literal's does. *)
+let supplier ?within (s : S.t) subst (args : T.Arg.t option list) holds =
   match args with
   | [] -> None
   | _ ->
       if List.length args <> List.length s.params then Call.mismatch s.S.name s.S.params args;
-      List.find_map
-        (fun ((p : S.param), a) ->
-          match a with
-          | Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span
-          | Some (T.Arg.Block b) when reads p -> Some b.T.Block.span
-          | _ -> None)
-        (List.combine s.params args)
-
-(* Whether [p]'s argument fixes a type parameter of [s] that [subst] fills
-   with a type for which [bad] holds, among the parameters [within]
-   mentions when it is given. *)
-let reads_bad ?within (s : S.t) subst bad (p : S.param) =
-  let considered (q : Ty.param) =
-    match within with
-    | None -> true
-    | Some ts -> List.exists (fun t -> List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) (Ty.free_params t)) ts
-  in
-  List.exists
-    (fun (q : Ty.param) ->
-      considered q
-      &&
-      match List.assoc_opt q.id subst with
-      | Some (Ty.Type x) ->
-          bad x && (p.S.binds = Some q || List.exists (fun r -> r.Ty.id = q.id) (Ty.free_params p.S.pattern))
-      | _ -> false)
-    s.generics
+      Type_decls.supplier ~holds
+        (List.filter_map
+           (fun ((p : S.param), a) ->
+             match a with
+             | Some (T.Arg.Value e) -> Some (e.T.Expr.span, filled ?within s subst p)
+             | Some (T.Arg.Block b) -> Some (b.T.Block.span, filled ?within s subst p)
+             | None -> None)
+           (List.combine s.params args))
 
 (* Where an instance of [s] reports a concept type it stores: the argument
    the concept type was read from, among the parameters [within] mentions
    when it is given. With [concept], the argument that supplied that
    concept type, or else any argument that supplied one. *)
 let concept_origin ?within ?concept (s : S.t) subst args =
-  let any = origin_of s args (reads_bad ?within s subst (fun t -> Option.is_some (Type_decls.concept_in t))) in
+  let any = supplier ?within s subst args (fun t -> Option.is_some (Type_decls.concept_in t)) in
   match concept with
   | None -> any
   | Some c -> (
-      let supplies t = List.exists (Ty.same c) (Type_decls.concepts_in t) in
-      match origin_of s args (reads_bad ?within s subst supplies) with Some o -> Some o | None -> any)
+      match supplier ?within s subst args (fun t -> List.exists (Ty.same c) (Type_decls.concepts_in t)) with
+      | Some o -> Some o
+      | None -> any)
 
 (* Runs [f], which types an instance at once instead of from the queue, as a
    generic subscript's body is typed where a call reaches it: the instance
@@ -189,9 +187,7 @@ let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
   match found with
   | None -> true
   | Some ({ Type_decls.bad; _ } as f) ->
-      let origin =
-        origin_of s args (reads_bad s subst (fun x -> Ty.same (Ty.strip_mode x) (Ty.strip_mode bad)))
-      in
+      let origin = supplier s subst args (Ty.mentions bad) in
       error env (Option.value ~default:at origin) (Type_decls.describe_wrong_kind f);
       false
 

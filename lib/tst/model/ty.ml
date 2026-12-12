@@ -568,6 +568,17 @@ let same a b = compare_with ~tolerant:false a b
 let agrees a b = compare_with ~tolerant:true a b
 let arg_agrees a b = arg_with ~tolerant:true a b
 
+(* Whether [t] is [x], or holds [x] as a type it is built from, the passing
+   mode ignored on both sides. A function type is never searched: a type
+   inside one is the type of a value the function takes or returns, not a
+   part of [t]. *)
+let rec mentions x t =
+  same (strip_mode t) (strip_mode x)
+  ||
+  match t with
+  | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ -> List.exists (mentions x) (children t)
+  | Verb _ | Param _ | Veiled _ | Error -> false
+
 (* [src] as storage of type [dst] holds it. This is the only relaxation the
    spec gives function values: a lambda that does not declare `mut` may be
    held by a `mut` function type (functions.md §7.2), and is then held as a

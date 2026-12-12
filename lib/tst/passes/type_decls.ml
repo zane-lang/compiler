@@ -440,29 +440,26 @@ let describe_wrong_kind { path; bad; slot } =
          all the way down"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
 
+(* The argument that supplied a type, which a diagnostic about that type is
+   reported at (generics.md §3.6): among [candidates], each the span of an
+   argument with the types it fills type parameters with, the first that
+   fills one with a type for which [holds] holds. A wrong-kind type is
+   supplied by the argument whose type mentions it ([Ty.mentions]), and a
+   concept type by the argument whose type stores one ([concepts_in]).
+   Instances asks it of a call's arguments, and [report_kinds] of a written
+   type's arguments. *)
+let supplier ~holds (candidates : (Span.t * Ty.t list) list) =
+  List.find_map (fun (span, filled) -> if List.exists holds filled then Some span else None) candidates
+
 (* Report a wrong-kind type: at the argument written explicitly that
-   brought the rejected type in, or at [span]. *)
+   brought the rejected type in, or at [span]. [wrong_kind] never looks
+   inside a function type, and neither does [Ty.mentions]. *)
 let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
   match wrong_kind env t with
   | None -> ()
   | Some ({ bad; _ } as found) ->
-      let rec mentions (x : Ty.t) =
-        Ty.same (Ty.strip_mode x) (Ty.strip_mode bad)
-        ||
-        match x with
-        | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ ->
-            List.exists mentions (Ty.children x)
-        (* [wrong_kind] never looks inside a function type, so the type it
-           reports never came in through one. *)
-        | Ty.Verb _ -> false
-        | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
-      in
-      let at =
-        match List.find_opt (function Ty.Type x, _ -> mentions x | _ -> false) args with
-        | Some (_, s) -> s
-        | None -> span
-      in
-      error env at (describe_wrong_kind found)
+      let candidates = List.filter_map (function Ty.Type x, s -> Some (s, [ x ]) | Ty.Number _, _ -> None) args in
+      error env (Option.value ~default:span (supplier ~holds:(Ty.mentions bad) candidates)) (describe_wrong_kind found)
 
 (* Kinds are known only once every type is defined, so a type found before
    then is checked afterwards. *)
