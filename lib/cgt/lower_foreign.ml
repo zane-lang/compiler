@@ -37,6 +37,8 @@ let rec c_shape ?(seen = []) st span (t : Tty.t) : Callback.shape option =
           let fields = List.map field ms in
           if List.for_all Option.is_some fields then Some (Callback.Record (List.filter_map Fun.id fields)) else None
       | _ -> None)
+  (* Default: only a boolean, a scalar and a declared struct have a C shape; any other type has
+     none. *)
   | _ -> None
 
 (* The form in which C passes a function value a parameter of the Zane type
@@ -48,6 +50,8 @@ let c_param st span (t : Tty.t) : Callback.shape option =
   match t with
   | Tty.Roaming inner when handle inner -> Some (Callback.Object { owned = true })
   | Tty.Roaming _ | Tty.Reference _ -> None
+  (* Default: only a scalar, a handle and a struct of shaped fields reach C as they are; any other
+     type has no shape, and the callback is refused. *)
   | _ -> (
       match c_shape st span t with
       | Some s -> Some s
@@ -83,6 +87,8 @@ let rec c_held st (t : Tty.t) =
   match (t, Types.definition st.types t) with
   | Tty.Named _, Some (Types.Distinct u) -> c_held st u
   | Tty.Named _, Some (Types.Struct _ | Types.Variant _) -> Types.is_reference st.types t
+  (* Default: only a distinct type over one, and a struct or variant held by reference, are held by
+     C; any other type is not. *)
   | _ -> false
 
 (* The C signature of an exported lambda of the function type [fv]
@@ -107,6 +113,7 @@ let export_signature st span (fv : Tty.verb) =
       match t with
       | Tty.Roaming inner when c_held st inner -> Some (held Callback.Ended inner)
       | _ when (not (Tty.is_roaming t)) && c_held st t -> Some (held Callback.Borrowed t)
+      (* Default: any other parameter crosses as its C shape, or not at all. *)
       | _ -> c_param st span t
     in
     let subject =
@@ -116,6 +123,7 @@ let export_signature st span (fv : Tty.verb) =
     let gives =
       match fv.Tty.ret with
       | Tty.Roaming inner when c_held st inner -> Some (held Callback.Made inner)
+      (* Default: any other result crosses as its C shape, or not at all. *)
       | r -> (
           match Tty.strip_mode r with
           | r when Tty.prim r = Some (Tst.Intrinsic.Unit, []) -> Some Callback.Nothing
@@ -143,6 +151,8 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
   | Tty.Verb _ -> Diagnostic.bug ~span ("lowering: C cannot call `" ^ Tty.to_string t ^ "`, which semantics let cross")
   | Tty.Named _ -> (
       match Types.definition st.types t with Some (Types.Handle _) -> Foreign.Handle | _ -> Foreign.Value)
+  (* Default: a type that crosses into C as nothing it lays out is a compiler bug, and stops the
+     build. *)
   | _ -> Diagnostic.bug ~span ("lowering: `" ^ Tty.to_string t ^ "` crosses into C as nothing it lays out")
 
 (* The value [v] of the Zane type [t], in the layout C gives [t]: a
@@ -195,7 +205,10 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
     | Foreign.Address, Expr.Local id -> (Foreign.Address, { Expr.node = Expr.Address id; ty = Nodes.Ty.Ptr })
     | Foreign.Address, Expr.Deref p -> (Foreign.Address, p)
     (* A struct goes in C's layout, its fields in declaration order. *)
+    (* Default: only a value-crossing struct is laid out for C; any other crossing passes the value
+       as it is. *)
     | Foreign.Value, _ -> (Foreign.Value, in_c st span p.T.Local.ty value)
+    (* Default: any other crossing passes the value as it is. *)
     | c, _ -> (c, value)
   in
   (* A string whose C parameter is a `const char *` is passed terminated. *)

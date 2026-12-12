@@ -84,6 +84,8 @@ let called (e : T.Expr.t) =
   | T.Expr.Coerce_elements { ctor = r; _ } ->
       declared false r
   | T.Expr.Subscript { impl = r; _ } -> declared true r
+  (* Default: only a call or subscript of a declared verb calls one; any other expression calls
+     none. *)
   | _ -> None
 
 (* Raised while counting a body that is not written out. *)
@@ -106,6 +108,8 @@ let rec tally st limit go =
   in
   let rec count (e : T.Expr.t) =
     incr total;
+    (* Default: only a spawn, a lambda and a compile-time expression keep a verb from being
+       expanded; any other expression is counted, its parts below. *)
     (match e.T.Expr.node with T.Expr.Spawn _ | T.Expr.Lambda _ | T.Expr.Comptime _ -> raise Kept | _ -> ());
     (match callee e with
     | Some (c, always) -> (
@@ -130,12 +134,16 @@ let rec tally st limit go =
         let written = List.map (fun (f : T.Field_value.t) -> f.T.Field_value.slot) fields in
         Option.value ~default:[] (Hashtbl.find_opt st.defaults c.key)
         |> List.iter (fun (slot, d) -> if not (List.mem slot written) then count d)
+    (* Default: only a construction counts the defaults it fills; any other expression counts
+       nothing more. *)
     | _ -> ()
   and block (b : T.Block.t) =
     List.iter
       (fun (s : T.Stat.t) ->
         match s.T.Stat.node with
         | T.Stat.Spawn _ -> raise Kept
+        (* Default: only a spawn statement keeps a verb from being expanded; the expressions in any
+           other statement are counted. *)
         | _ -> List.iter count (Tst.Traverse.stat_exprs s))
       b.T.Block.stats
   in
@@ -160,6 +168,8 @@ and size st (v : verb) =
         | _ when expands v -> tally st most_expanded (fun _ block -> block v.body)
         | [ { T.Stat.node = T.Stat.Return e; _ } ] when Option.is_none v.signature.S.abort ->
             tally st most_expanded (fun count _ -> count e)
+        (* Default: only a body that is one return without an abort is expanded; any other body is
+           not. *)
         | _ -> None
       in
       Hashtbl.replace st.sizes v.key n;
@@ -291,12 +301,15 @@ and stored (v : verb) (p : T.Local.t) =
   let field (f : T.Field_value.t) =
     match f.T.Field_value.value.T.Expr.node with
     | T.Expr.Var (T.Name_ref.Local l) -> l.T.Local.id = p.T.Local.id
+    (* Default: only a field set from the parameter itself stores it; any other value does not. *)
     | _ -> false
   in
   List.exists
     (fun (s : T.Stat.t) ->
       match s.T.Stat.node with
       | T.Stat.Return { T.Expr.node = T.Expr.Init fields; _ } -> List.exists field fields
+      (* Default: only a return of an initializer can store a parameter; any other statement does
+         not. *)
       | _ -> false)
     v.body.T.Block.stats
 
