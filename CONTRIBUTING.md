@@ -108,8 +108,8 @@ let is_reference = function
   | _ -> false
 ```
 
-A default arm is any arm whose pattern has a catch-all (`_`, a variable, or
-an alias of one) where another arm of the same `match` tests a constructor of
+A default arm is any arm whose pattern has a catch-all (`_`, a variable, an
+alias of one, or a record field the pattern leaves out) where another arm of the same `match` tests a constructor of
 a tree type: a final `| _ ->`, a named `| other ->`, the `_` column of a pair
 match, or `Some _` after `Some (Ty.Error)`. A guarded arm is not a default
 arm. Listing the constructors does not always remove a default arm: `Ty.Reference _`
