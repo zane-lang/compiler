@@ -18,6 +18,8 @@ let push_function (f : Func.t) =
     match e.Expr.node with
     | Expr.Local l -> l = list
     | Expr.Offset { base = { Expr.node = Expr.Local l; _ }; path = [ 0 ]; _ } -> l = list
+    (* Default: only the first parameter, bare or as a record's member 0, is the list; any other
+       expression is not. *)
     | _ -> false
   in
   let push list value copy = function
@@ -27,12 +29,15 @@ let push_function (f : Func.t) =
       ]
       when (v = value || Some v = copy) && list_arg list l ->
         Some (stride, layout)
+    (* Default: only a push of the value then a return of unit is a push function's body. *)
     | _ -> None
   in
   match (f.Func.params, f.Func.body) with
   | [ (list, _); (value, _) ], Stat.Let { id; value = { Expr.node = Expr.Local v; _ } } :: rest when v = value ->
       push list value (Some id) rest
+  (* Default: any other two-parameter body is checked as it is. *)
   | [ (list, _); (value, _) ], body -> push list value None body
+  (* Default: only a function of two parameters can be a push function. *)
   | _ -> None
 
 let func pushes (f : Func.t) =
@@ -44,6 +49,8 @@ let func pushes (f : Func.t) =
         | Some (stride, layout) ->
             [ Stat.Eval { Expr.node = Expr.Push { list; value; stride; layout = Some layout }; ty = Ty.Void } ]
         | None -> [ s ])
+    (* Default: only a call of a push function on a slot is written out; any other statement keeps
+       its form. *)
     | s -> [ s ]
   in
   let rec stats ss = List.map stat ss
@@ -58,6 +65,8 @@ let func pushes (f : Func.t) =
     | Stat.Switch { value; cases } -> Stat.Switch { value; cases = List.map (fun (i, b) -> (i, stats b)) cases }
     | Stat.Eval ({ Expr.node = Expr.Expand e; _ } as x) ->
         Stat.Eval { x with Expr.node = Expr.Expand { e with body = stats e.body } }
+    (* Default: only a loop, a scope, an [if], a [while], a [switch] and an evaluated expansion hold
+       statements to search; any other statement keeps its form. *)
     | s -> s
   in
   { f with Func.body = stats f.Func.body }
@@ -69,9 +78,15 @@ let grows_expr ~c_stays (e : Expr.t) =
   match e.Expr.node with
   | Expr.Call_value _ -> true
   | Expr.Foreign_call _ -> not c_stays
+  (* Default: any other node grows a list only through the runtime function that [Expr.runtime_call]
+     names, which lists every node that calls the runtime. *)
   | _ -> ( match Expr.runtime_call e with Some fn -> (Cgt.Runtime.facts fn).Cgt.Runtime.grows | None -> false)
 
-let grows_stat = function Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true | _ -> false
+let grows_stat = function
+  | Stat.Spawn _ | Stat.Join _ | Stat.Overwrite _ -> true
+  | Stat.Let _ | Stat.Hold _ | Stat.Scope _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _ | Stat.If _
+  | Stat.Repeat _ | Stat.While _ | Stat.Switch _ | Stat.Leave _ | Stat.Store _ | Stat.Place _ | Stat.Reserve _ ->
+      false
 
 module Symbols = List_facts.Symbols
 
@@ -105,6 +120,8 @@ let pure (p : Program.t) : Cgt.List_pure.t =
     settle p (fun kept f ->
         Cgt.Traverse.exists_in f.Func.body
           ~expr:(fun e ->
+            (* Default: only a call of a function not yet known to keep counts can grow a list as
+               well; any other expression is checked by [grows_expr]. *)
             grows_expr ~c_stays e || match e.Expr.node with Expr.Call { fn; _ } -> not (Symbols.mem fn kept) | _ -> false)
           ~stat:grows_stat)
   in

@@ -22,6 +22,8 @@ open Nodes
 let single f = Int32.float_of_bits (Int32.bits_of_float f)
 
 (* The bits of an integer type. *)
+(* Default: only [I8] and [I32] are narrower than 64 bits; every other integer type is 64 bits wide.
+   *)
 let bits = function Ty.I8 -> 8 | Ty.I32 -> 32 | _ -> 64
 
 (* An integer as a value of [t] holds it: an [I8] its low 8 bits, read
@@ -29,6 +31,8 @@ let bits = function Ty.I8 -> 8 | Ty.I32 -> 32 | _ -> 64
    bits, read signed; an [I64] all 64. Every integer the evaluator holds is
    in this form, so two equal values are equal [int64]s. *)
 let wrap (t : Ty.t) i =
+  (* Default: only [I8] and [I32] wrap narrower than 64 bits; every other integer type keeps its
+     bits. *)
   match t with Ty.I8 -> Int64.logand i 0xffL | Ty.I32 -> Int64.of_int32 (Int64.to_int32 i) | _ -> i
 
 (* A NaN's sign and payload are the machine's, and no program can tell one
@@ -38,6 +42,7 @@ let canonical f = if Float.is_nan f then Int64.float_of_bits 0x7FF8_0000_0000_00
 
 (* A float as a value of [t] holds it: an [F32]'s rounded once to a single,
    which is the only rounding the machine's own single operation makes. *)
+(* Default: only [F32] rounds to a single; every other float type is a double already. *)
 let round (t : Ty.t) f = canonical (match t with Ty.F32 -> single f | _ -> f)
 
 (* The least and the greatest value of the integer type [t]. *)
@@ -76,6 +81,8 @@ let to_float t (i : int64) =
         let odd = if Int64.equal kept m then kept else Int64.logor kept 0x800L in
         let f = single (Int64.to_float odd) in
         if Int64.compare i 0L < 0 then Float.neg f else f
+  (* Default: only [F32] needs its own rounding; every other float type takes the double as it is.
+     *)
   | _ -> Int64.to_float i
 
 (* To nearest, a tie to the even neighbour, as LLVM's `llvm.rint` in the
@@ -170,7 +177,9 @@ type op =
 (* An operation on operands of type [on], giving a value of type [gives]. *)
 type instr = { op : op; on : Ty.t; gives : Ty.t }
 
+(* Default: only [I8], [I32] and [I64] are integers here; every other type is not. *)
 let integer = function Ty.I8 | Ty.I32 | Ty.I64 -> true | _ -> false
+(* Default: only [F32] and [F64] are floats; every other type is not. *)
 let float = function Ty.F32 | Ty.F64 -> true | _ -> false
 
 (* The operation `op` names on operands of type [t], when it has one. *)
@@ -190,12 +199,16 @@ let binary (op : Expr.binop) (t : Ty.t) =
   | (Ty.F64 | Ty.F32), Expr.Less -> on Fless Ty.I1
   | Ty.I1, Expr.Add -> on Or t
   | Ty.I1, Expr.Mul -> on And t
+  (* Default: an operator on any other type has no machine operation, so the caller does not fold
+     it. *)
   | _ -> None
 
 (* `~` on a value of type [t]: an integer negated, a float's sign flipped,
    a [Bool] inverted. *)
 let flip (t : Ty.t) =
   let on o = Some { op = o; on = t; gives = t } in
+  (* Default: only an integer, a float and a boolean can be flipped; any other type has no
+     operation, so the caller does not fold it. *)
   match t with Ty.I64 | Ty.I32 -> on Neg | Ty.F64 | Ty.F32 -> on Fneg | Ty.I1 -> on Not | _ -> None
 
 (* A math function of `@math$` (math.md §2) on operands of type [t], the
@@ -251,6 +264,7 @@ let convert (from : Ty.t) (into : Ty.t) =
   | Ty.F64, Ty.F32 -> on Fptrunc
   | (Ty.F32 | Ty.F64), (Ty.F32 | Ty.F64) -> on Same
   | (Ty.F32 | Ty.F64), (Ty.I32 | Ty.I64) -> on Fptosi_sat
+  (* Default: any other pair of types has no conversion, so the caller does not fold it. *)
   | _ -> None
 
 (* How a fold treats an operation (O3): every one is computed at compile
@@ -259,6 +273,8 @@ let convert (from : Ty.t) (into : Ty.t) =
    `fma`, which the evaluator's doubles would round twice. Those give a
    value only the running program has. *)
 let folds { op; on; _ } : Runtime.fold =
+  (* Default: only a library function and a single-precision fused multiply-add read the running
+     machine; every other operation computes the same value at compile time. *)
   match (op, on) with Library _, _ | Fma, Ty.F32 -> Runtime.Input | _ -> Runtime.Computed
 
 (* ---------------------------------------------------------------------- *)
@@ -376,7 +392,11 @@ let apply { op; on = t; gives } args =
       else if truncates_into ~from:t gives a then Int (Int64.of_float (Float.trunc a))
       else Int (if a < 0. then least else most)
   | Same, [ Bool a ] -> Bool a
+  (* Default: an operation given operands of a type it does not take stops
+     here on purpose, so the evaluator gives up on the expression rather
+     than compute a value the machine would not. *)
   | _ -> raise No_meaning
+(* Default: only [Ptr], [Ref] and [Box32] hold an address; every other type is a scalar. *)
 
 (* Whether [instr] keeps an address as it is, which the evaluator, holding
    no address's bits, does for every encoding of one. *)
