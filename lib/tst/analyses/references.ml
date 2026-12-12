@@ -97,52 +97,62 @@ let overwrite env states (target : T.Expr.t) =
 
 let mint env states (v : T.Expr.t) =
   let say = Env.error env v.T.Expr.span in
-  match States.described states v with
-  | States.Settled, _ -> ()
-  | States.Roaming, _ ->
+  let state, node = States.described states v in
+  match state with
+  | States.Settled -> ()
+  | States.Roaming ->
       say
         "a new reference must come from a settled place, and this is a roaming owner, which \
          may still move; settle it first by moving it into an owner declared without `^`"
-  | States.Borrowed, _
+  | States.Borrowed
     when match States.field_path v with
          | Some (l, _) -> Bindings.is_subject states.States.bindings l
          | None -> false ->
       say
         "`this` is a borrow, never a source of a reference; a verb that hands out a reference \
          into an object takes the object as an `&T` parameter"
-  | States.Borrowed, _ ->
+  | States.Borrowed ->
       say
         "a new reference must come from a settled place, and this is a borrow, which is the \
          caller's only for the call; take the parameter as `&T` to keep a reference to it"
-  | States.Contingent, (T.Expr.Case_read _ | T.Expr.Var _) ->
-      say
-        "a new reference must come from a settled place, and a variant case's payload is \
-         roaming: the variant may change case while it lives"
-  | States.Contingent, T.Expr.Subscript _ ->
-      say
-        "a new reference must come from a settled place, and a `ListRef`'s element is roaming: \
-         elements come and go while the list lives; an `ArrayRef`'s elements may be referenced"
-  | States.Contingent, _ ->
-      say "a new reference must come from a settled place, and this is part of a temporary value"
-  | States.Fresh, _ -> say "a new reference names a place, and this is a temporary value"
+  | States.Contingent -> (
+      match node with
+      | T.Expr.Case_read _ | T.Expr.Var _ ->
+          say
+            "a new reference must come from a settled place, and a variant case's payload is \
+             roaming: the variant may change case while it lives"
+      | T.Expr.Subscript _ ->
+          say
+            "a new reference must come from a settled place, and a `ListRef`'s element is \
+             roaming: elements come and go while the list lives; an `ArrayRef`'s elements may \
+             be referenced"
+      (* Default: only a case payload and an element have a message of their own; any
+         other part of a temporary, a new node included, gets the general message, and
+         is refused all the same. *)
+      | _ ->
+          say "a new reference must come from a settled place, and this is part of a temporary value")
+  | States.Fresh -> say "a new reference names a place, and this is a temporary value"
 
 (* A value [v] stored where a value of type [into] goes. *)
 let store env states (into : Ty.t) (v : T.Expr.t) =
   if Ty.is_ref into then
-    match v.T.Expr.ty with Ty.Reference _ | Ty.Error | Ty.Param _ -> () | _ -> mint env states v
+    match v.T.Expr.ty with
+    | Ty.Reference _ | Ty.Error | Ty.Param _ -> ()
+    | Ty.Named _ | Ty.Intrinsic _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Veiled _ -> mint env states v
 
 (* lifetimes.md §1.1: no step of a store's destination goes through a
    reference, unless that reference is the root and a parameter. The object a
    reference names is changed by a `mut` call on the reference (effects.md
    §4.3), and the error message points to that. *)
 let rec through env states (e : T.Expr.t) =
-  match e.T.Expr.node with
-  | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
-    ->
+  match Traverse.projected e with
+  | Some target ->
       let param_root =
         match target.T.Expr.node with
         | T.Expr.Var (T.Name_ref.Local l) ->
             Bindings.is_lent states.States.bindings l || Bindings.is_subject states.States.bindings l
+        (* Default: only a lent or subject parameter may be a root that a store goes through; any
+           other node, a new one included, is not. *)
         | _ -> false
       in
       if Ty.is_ref target.T.Expr.ty && not param_root then
@@ -150,7 +160,7 @@ let rec through env states (e : T.Expr.t) =
           "a store may not go through a reference, since what it names belongs to a tree this \
            path's root does not hold; change it with a `mut` method called through the reference"
       else through env states target
-  | _ -> ()
+  | None -> ()
 
 (* ---------------------------------------------------------------------- *)
 (* The hooks on the shared walk                                           *)

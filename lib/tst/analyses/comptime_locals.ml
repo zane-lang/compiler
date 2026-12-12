@@ -50,6 +50,8 @@ let rec root (e : T.Expr.t) =
   | T.Expr.Var (T.Name_ref.Local l) -> Some l
   | T.Expr.Field { target; _ } | T.Expr.Case_read { target; _ } | T.Expr.Subscript { target; _ } ->
       root target
+  (* Default: only a local or a projection of one has a root local; any other node, a new one
+     included, has none, so it names no local to compute. *)
   | _ -> None
 
 (* The subject a call writes: a `!` call's, or a call's through a `mut`
@@ -66,6 +68,8 @@ let subject env (e : T.Expr.t) =
         _;
       } ->
       Some s
+  (* Default: only a `!` call has a subject it writes; any other node, a new one included, writes
+     none here. *)
   | _ -> None
 
 (* Each local the statements [stats] and expressions [exprs] name and do not
@@ -77,17 +81,23 @@ let free stats exprs =
   let bound = Hashtbl.create 8 and named = ref [] in
   let bind (l : T.Local.t) = Hashtbl.replace bound l.T.Local.id () in
   let rec stat (s : T.Stat.t) =
-    (match s.T.Stat.node with T.Stat.Let { local; _ } -> bind local | _ -> ());
+    (match s.T.Stat.node with
+    | T.Stat.Let { local; _ } -> bind local
+    | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Assign _ | T.Stat.Abort _ | T.Stat.Return _ | T.Stat.Resolve _ -> ());
     List.iter expr (Traverse.stat_exprs s)
   and expr (e : T.Expr.t) =
     (match e.T.Expr.node with
     | T.Expr.Var (T.Name_ref.Local l) -> named := (l, e.T.Expr.span) :: !named
+    (* Default: any other node, a new one included, binds the locals [Bindings.bound_by] gives it.
+       *)
     | _ -> List.iter bind (Bindings.bound_by e));
     List.iter
       (function
         | Traverse.Same x -> expr x
         | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> List.iter stat b.T.Block.stats
         | Traverse.Lambda _ -> ())
+      (* Default: only a nested comptime expression is left to its own check; every other node, a
+         new one included, is searched through its parts. *)
       (match e.T.Expr.node with T.Expr.Comptime _ -> [] | _ -> Traverse.parts e)
   in
   List.iter stat stats;
@@ -113,7 +123,7 @@ let writes env ?(skip_block = fun _ -> false) ?(skip_expr = fun _ -> false) ?(sp
     (match s.T.Stat.node with
     | T.Stat.Let { local; _ } -> found := local.T.Local.id :: !found
     | T.Stat.Assign { target; _ } -> if not top then note target
-    | _ -> ());
+    | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Abort _ | T.Stat.Return _ | T.Stat.Resolve _ -> ());
     List.iter (expr ~top) (Traverse.stat_exprs s)
   and expr ~top (e : T.Expr.t) =
     if not (skip_expr e) then begin
@@ -180,7 +190,7 @@ let leaves (s : T.Stat.t) =
       | T.Stat.Abort _ -> true
       | T.Stat.Return _ -> not arm
       | T.Stat.Resolve _ -> not handler
-      | _ -> false)
+      | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Let _ | T.Stat.Assign _ -> false)
     || List.exists (expr ~arm ~handler) (Traverse.stat_exprs s)
   and expr ~arm ~handler (e : T.Expr.t) =
     List.exists
@@ -203,6 +213,8 @@ let exiting_call exiting (s : T.Stat.t) =
     | T.Expr.Call { callee = { owner = S.Intrinsic ({ Intrinsic.exits = true; _ } as r); _ }; _ }, _ ->
         Some r.Intrinsic.spelling
     | _, Some (id, name) when Hashtbl.mem exiting id -> Some name
+    (* Default: any other node, a new one included, exits only through a part that does, which the
+       search below finds. *)
     | _ ->
         List.find_map
           (function
@@ -219,7 +231,9 @@ let exiting_call exiting (s : T.Stat.t) =
    machine's, so only its declaration is taken. *)
 let taken_for env depends (s : T.Stat.t) =
   let declares id =
-    match s.T.Stat.node with T.Stat.Let { local; _ } -> local.T.Local.id = id | _ -> false
+    match s.T.Stat.node with
+    | T.Stat.Let { local; _ } -> local.T.Local.id = id
+    | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Assign _ | T.Stat.Abort _ | T.Stat.Return _ | T.Stat.Resolve _ -> false
   in
   let takes id =
     Hashtbl.mem depends id && ((not (Env.is_foreign_local env id)) || declares id)
@@ -255,7 +269,9 @@ let rec grow env depends taken levels =
    declare the local [id]. *)
 let declared_at levels id =
   let declares (s : T.Stat.t) =
-    match s.T.Stat.node with T.Stat.Let { local; _ } -> local.T.Local.id = id | _ -> false
+    match s.T.Stat.node with
+    | T.Stat.Let { local; _ } -> local.T.Local.id = id
+    | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Assign _ | T.Stat.Abort _ | T.Stat.Return _ | T.Stat.Resolve _ -> false
   in
   let rec find j =
     if j >= Array.length levels then None
@@ -419,6 +435,8 @@ let rec body env multi exiting ~params (root : T.Block.t) =
           | [] -> ()
           | computes -> found := (inner, computes) :: !found)
       | T.Expr.Lambda { params; body = lb } -> found := body env multi exiting ~params lb @ !found
+      (* Default: only a comptime expression and a lambda hold marked calls of their own; every
+         other node, a new one included, is searched by the walk around it. *)
       | _ -> ())
     (`Block root);
   List.rev !found

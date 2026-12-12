@@ -87,6 +87,8 @@ let rec root (e : T.Expr.t) =
   | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ } ->
       if Ty.is_ref target.T.Expr.ty then None else root target
   | T.Expr.Var (T.Name_ref.Local l) when not (Ty.is_ref l.T.Local.ty) -> Some l
+  (* Default: only a projection or a local owner has a root local; any other node, a new one
+     included, has none, so nothing is bound. *)
   | _ -> None
 
 (* The `return`s and `resolve`s of a block, outside its lambdas: what a
@@ -94,7 +96,9 @@ let rec root (e : T.Expr.t) =
 let rec results (b : T.Block.t) =
   List.concat_map
     (fun (s : T.Stat.t) ->
-      (match s.T.Stat.node with T.Stat.Return e | T.Stat.Resolve e -> [ e ] | _ -> [])
+      (match s.T.Stat.node with
+      | T.Stat.Return e | T.Stat.Resolve e -> [ e ]
+      | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Let _ | T.Stat.Assign _ | T.Stat.Abort _ -> [])
       @ List.concat_map inner (Traverse.stat_exprs s))
     b.T.Block.stats
 
@@ -127,6 +131,8 @@ and taken w (v : T.Expr.t) =
                (line v.T.Expr.span)
                (if e == v then "" else "part of ")
                l.T.Local.name)
+      (* Default: any other place, a new node included, is not shown to be a package constant, so
+         the check refuses it. *)
       | _ -> Bad (Printf.sprintf "the `&` taken at line %d names no package constant" (line v.T.Expr.span))
     in
     from v
@@ -157,6 +163,8 @@ and node w (e : T.Expr.t) =
       | Some s -> into w s payload
       | None -> value w payload)
   | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> meets (List.map (fun (_, t, entry) -> into w t entry) (Entries.typed e))
+  (* Default: any other node, a new one included, meets what its arms and handlers resolve and its
+     parts, the most cautious answer. *)
   | _ ->
       meet resolved
         (meets
@@ -246,7 +254,7 @@ let stat w (s : T.Stat.t) =
   match s.T.Stat.node with
   | T.Stat.Let { local; value } -> bind w local (into w local.T.Local.ty value)
   | T.Stat.Assign { target; value } -> Option.iter (fun l -> bind w l (into w target.T.Expr.ty value)) (root target)
-  | _ -> ()
+  | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Abort _ | T.Stat.Return _ | T.Stat.Resolve _ -> ()
 
 let expr w (e : T.Expr.t) =
   (match e.T.Expr.node with
@@ -256,6 +264,8 @@ let expr w (e : T.Expr.t) =
       let mutating =
         match Ty.strip_mode callee.T.Expr.ty with
         | Ty.Verb { Ty.this_ = Some _; is_mut; _ } -> is_mut
+        (* Default: only a method verb can mutate its subject; a callee of any other type, an error
+           included, mutates nothing. *)
         | _ -> false
       in
       stores w passes ~mutating (arguments w passes)
@@ -275,6 +285,8 @@ let expr w (e : T.Expr.t) =
                  (Printf.sprintf "`%s` is a parameter of a lambda, whose arguments this check cannot follow"
                     l.T.Local.name)))
         params
+  (* Default: only calls, matches and lambdas move values into new places; any other node, a new one
+     included, binds nothing. *)
   | _ -> ());
   Option.iter
     (fun h ->
