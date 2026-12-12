@@ -70,6 +70,8 @@ let negated_literal span concept (value : T.Expr.t) =
     | T.Expr.Integer_lit s -> T.Expr.Integer_lit (Intrinsics.negated_digits s)
     | T.Expr.Decimal_lit s -> T.Expr.Decimal_lit (Intrinsics.negated_digits s)
     | T.Expr.Var (T.Name_ref.Number_param { value = Ty.Known n; _ }) -> T.Expr.Integer_lit (string_of_int (-n))
+    (* Default: only a literal or a known number parameter folds its sign; any other value, a new
+       node included, calls the negation. *)
     | _ ->
         T.Expr.Call
           {
@@ -90,4 +92,6 @@ let flip env ~flow ctx span value handle =
   let value = expr env ctx value in
   match (value.T.Expr.ty, handle) with
   | Ty.Concept ((Ty.Integer_lit | Ty.Decimal_lit) as c), None -> negated_literal span c value
+  (* Default: only an unhandled number literal is negated in place; any other value, a new type
+     included, calls the flip verb. *)
   | _ -> flip_call env ~flow ctx span value handle

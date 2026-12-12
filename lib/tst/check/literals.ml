@@ -93,6 +93,8 @@ let text_literal env ctx span written =
    accept (generics.md §8.4). *)
 let array_literal env ctx span items =
   let items = List.map (expr env ctx) items in
+  (* Default: only a reference element is owned through its target; every other type, a new one
+     included, is its own owner type. *)
   let owned (i : T.Expr.t) = match i.T.Expr.ty with Ty.Reference t -> t | t -> t in
   match items with
   | [] ->

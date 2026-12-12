@@ -412,8 +412,8 @@ let wrong_kind env (t : Ty.t) : wrong_kind option =
         t
 
 let describe_wrong_kind { path; bad; slot } =
-  (* An `&` type is a reference, not a reference type (memory.md §2.4). *)
-  (* Default: only [Reference] marks a reference; every other type is named as a reference type. *)
+  (* Default: an `&` type is a reference, not a reference type (memory.md §2.4); every
+     other type is named as a reference type. *)
   let what = match bad with Ty.Reference _ -> "a reference" | _ -> "a reference type" in
   match slot with
   | Under_reference ->

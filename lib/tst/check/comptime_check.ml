@@ -38,6 +38,8 @@ let given (x : T.Expr.t) =
   | T.Expr.Flip { value; _ } -> [ value ]
   | T.Expr.Subscript { target; args; _ } -> target :: args
   | T.Expr.Coerce { value; _ } | T.Expr.Coerce_elements { value; _ } -> [ value ]
+  (* Default: any other node, a new one included, is given no values by a call, so it adds nothing
+     to check. *)
   | _ -> []
 
 (* Each value that reaches a capability and that a call in [x], other than a
@@ -49,6 +51,8 @@ let reading env (x : T.Expr.t) =
   let rec argument (x : T.Expr.t) =
     match x.T.Expr.node with
     | T.Expr.Comptime _ -> ()
+    (* Default: only a nested comptime call is checked on its own; any other argument, a new node
+       included, is checked here. *)
     | _ ->
         let reaching (v : T.Expr.t) = reaches_capability env v.T.Expr.ty in
         Option.iter (fun v -> found := v :: !found) (List.find_opt reaching (given x));
@@ -75,6 +79,8 @@ let no_reads env (e : T.Expr.t) =
     (fun (v : T.Expr.t) ->
       match v.T.Expr.node with
       | T.Expr.Lambda _ -> ()
+      (* Default: only a lambda is skipped, since it runs only when called; any other value, a new
+         node included, is checked. *)
       | _ ->
           List.iter
             (fun (v : T.Expr.t) ->
@@ -112,6 +118,8 @@ let stays env (e : T.Expr.t) =
             error env s.T.Stat.span
               "a `comptime` call is evaluated whole at compile time, so nothing in it may return from the \
                verb it is in; finish its handler with `resolve`"
+        (* Default: only an abort and an outer return leave the call; any other statement, a new one
+           included, stays inside it. *)
         | _ -> ());
         List.iter (expr ~arm) (Traverse.stat_exprs s))
       b.T.Block.stats

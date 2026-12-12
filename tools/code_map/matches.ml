@@ -115,27 +115,26 @@ let commented ~root file line =
   || String.ends_with ~suffix:"*)" (get (line - 1))
      && match opening (line - 1) with Some i -> contains ~sub:marker (get i) | None -> false
 
+(* The target types a catch-all of the arm [catch_alls] stands for: those
+   another arm tests at a position the catch-all covers. *)
+let defaulted ~tested catch_alls =
+  let at_catch_all (at, _) = List.exists (fun c -> covers c at) catch_alls in
+  List.sort_uniq compare (List.map snd (List.filter at_catch_all tested))
+
 (* The site of one match, if it is one: [cases] are its arms, [target] maps a
    constructor to the id of the target type it builds. *)
 let site ~root ~file ~owner ~line ~target (cases : (value general_pattern * expression option) list) =
   let arms = List.map (fun (p, guard) -> (p, guard, positions ~target p)) cases in
   let tested = List.concat_map (fun (_, _, (tested, _)) -> tested) arms in
+  let default (p, guard, (_, catch_alls)) =
+    match (guard, defaulted ~tested catch_alls) with
+    | Some _, _ | None, [] -> None
+    | None, types ->
+        let line = p.pat_loc.Location.loc_start.Lexing.pos_lnum in
+        Some { line; types; commented = commented ~root file line }
+  in
   if tested = [] then None
   else
-    let default (p, guard, (_, catch_alls)) =
-      if guard <> None then None
-      else
-        let types =
-          List.filter_map
-            (fun (at, ty) -> if List.exists (fun c -> covers c at) catch_alls then Some ty else None)
-            tested
-          |> List.sort_uniq compare
-        in
-        if types = [] then None
-        else
-          let line = p.pat_loc.Location.loc_start.Lexing.pos_lnum in
-          Some { line; types; commented = commented ~root file line }
-    in
     let types = List.sort_uniq compare (List.map snd tested) in
     Some { owner; file; line; types; defaults = List.filter_map default arms }
 

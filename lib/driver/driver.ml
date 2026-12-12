@@ -462,6 +462,8 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         | F.Scalar Cgt.Nodes.Ty.I8 -> Foreign.Glue.Scalar "uint8_t"
         | F.Scalar Cgt.Nodes.Ty.F32 -> Foreign.Glue.Scalar "float"
         | F.Scalar Cgt.Nodes.Ty.F64 -> Foreign.Glue.Scalar "double"
+        (* Default: the C glue takes only these scalar types; any other, a new one included, is a
+           compiler bug and stops the build. *)
         | F.Scalar _ -> Diagnostic.bug "codegen: a foreign verb passes C a scalar of a type it does not take"
         | F.Bool -> Foreign.Glue.Bool
         | F.Unit -> Foreign.Glue.Unit
@@ -605,6 +607,8 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         | C.Elements _ | C.Object _ | C.Held _ -> Foreign.Glue.Pointer
         (* A lent list's handle, which the glue gives C as its view. *)
         | C.Lent _ -> Foreign.Glue.View { unit = 1; narrow = Cgt.Ref32.frames () }
+        (* Default: a scalar here is never passed to a function value C calls; any scalar, a new
+           type included, is a compiler bug and stops the build. *)
         | C.Scalar _ -> Diagnostic.bug "codegen: a function value C calls with a type it does not take"
       in
       let callbacks () =

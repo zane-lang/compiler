@@ -240,6 +240,8 @@ let type_definition st params =
         | Uses.Member (tid, _) -> Some (Ty.Named (tid, []))
         | _ -> None
       in
+      (* Default: only a named type, through its modes, has a declaration to go to; any other type,
+         a new one included, has none. *)
       let rec named = function Ty.Named (tid, _) -> Some tid | Ty.Reference t | Ty.Roaming t -> named t | _ -> None in
       match Option.bind ty named with
       | None -> `Null

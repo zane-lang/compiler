@@ -48,6 +48,8 @@ and expr_calls ~defaults ~seen (e : T.Expr.t) =
               expr_calls ~defaults ~seen v
             end)
           (defaults ctor)
+    (* Default: only a construction with omitted fields expands defaults; any other node, a new one
+       included, expands none. *)
     | _ -> [])
   @ List.concat_map
       (function

@@ -22,6 +22,7 @@ let rec place_root ?(cases = false) (e : T.Expr.t) =
   | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } -> place_root ~cases target
   | T.Expr.Case_read { target; _ } when cases -> place_root ~cases target
   | T.Expr.Invalid -> `Invalid
+  (* Default: any other node, a new one included, is not a place. *)
   | _ -> `Not_place
 
 (* effects.md §4.1: a verb writes a place by assigning to it or by making it

@@ -133,6 +133,8 @@ let record_callee env at (s : S.t) =
    that returns `^T`, are values of type `T`. Whether a place holds a roaming
    owner is read from the local's or the signature's declared type. *)
 let mk node ty span =
+  (* Default: only a roaming type has a mode to remove; every other type, a new one included, is
+     kept as it is. *)
   let ty = match ty with Ty.Roaming t -> t | t -> t in
   { T.Expr.node; ty; span }
 let invalid span = mk T.Expr.Invalid Ty.Error span
@@ -152,6 +154,8 @@ let definition env (t : Ty.t) : (Ty.type_id * definition) option =
     | None -> (
         match (t, Types.definition types t) with
         | Ty.Named (tid, _), Some ((Struct _ | Variant _ | Enum _ | Handle _) as d) -> Some (tid, d)
+        (* Default: only a named type with a definition has one; any other type, a new one included,
+           has none. *)
         | _ -> None)
   in
   go Types.distinct_start t

@@ -42,6 +42,8 @@ let takes_no_block env span ~what (e : T.Expr.t) =
       error env span
         (Printf.sprintf "%s takes a block, and %s" (quote r.T.Verb_ref.signature.S.name) what);
       false
+  (* Default: any call that takes no block, or any other node, a new one included, passes this
+     check. *)
   | _ -> true
 
 (* concurrency.md §3.1, syntax.md §4.4. *)
@@ -51,6 +53,8 @@ let spawn env ctx (call : N.Verb_call.t) =
   (match e.T.Expr.node with
   | T.Expr.Invalid | T.Expr.Call_value _ -> ()
   | T.Expr.Call _ -> ignore (takes_no_block env span ~what:"a verb that takes a block cannot be spawned" e)
+  (* Default: any other node, a new one included, is not a call that spawn can start, and is
+     reported. *)
   | _ -> error env span "`spawn` starts a function or method call, and this is neither");
   mk (T.Expr.Spawn e) e.T.Expr.ty span
 
@@ -65,12 +69,16 @@ let comptime env ctx span (call : N.Verb_call.t) =
   let checked =
     match (call.N.Verb_call.node, e.T.Expr.node) with
     | _, T.Expr.Invalid -> false
+    (* Default: any checked call that is not a mut method call goes on to the arms below, whatever
+       node it is. *)
     | N.Verb_call.Call { form = N.Call_form.Method { is_mut = true }; _ }, _ ->
         error env span
           "a `comptime` call writes no subject, so a `!` call is never marked; mark a `:` call or a function call";
         false
     | _, (T.Expr.Call _ | T.Expr.Call_value _ | T.Expr.Construct _ | T.Expr.Construct_fields _) ->
         takes_no_block env span ~what:"a call to a verb that takes a block cannot be marked `comptime`" e
+    (* Default: any other node, a new one included, is not a call that comptime can mark, and is
+       reported. *)
     | _ ->
         error env span "`comptime` marks a function or method call, and this is neither";
         false

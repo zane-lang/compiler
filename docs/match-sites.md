@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (109)
+### With a default arm (108)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -103,7 +103,6 @@ file against the code.
 - `root_local` in `lib/tst/analyses/scopes.ml`
 - `unhandled` in `lib/tst/analyses/scopes.ml`
 - `beside` in `lib/tst/analyses/spawns.ml`
-- `chain` in `lib/tst/analyses/spawns.ml`
 - `is_mut_call` in `lib/tst/analyses/spawns.ml`
 - `passed` in `lib/tst/analyses/spawns.ml`
 - `through_reference` in `lib/tst/analyses/spawns.ml`
@@ -125,7 +124,7 @@ file against the code.
 - `subscript_body` in `lib/tst/check/subscripts.ml`
 - `rows` in `lib/tst/model/entries.ml`
 
-### Without a default arm (13)
+### Without a default arm (14)
 
 - `library_roots` in `lib/cgt/program.ml`
 - `program` in `lib/cgt/program.ml`
@@ -138,32 +137,24 @@ file against the code.
 - `of_expr` in `lib/tst/model/call.ml`
 - `handler` in `lib/tst/model/traverse.ml`
 - `parts` in `lib/tst/model/traverse.ml`
+- `projected` in `lib/tst/model/traverse.ml`
 - `expr` in `lib/tst/render/to_span_text.ml`
 - `expr` in `lib/tst/render/to_tree_graph.ml`
 
 ## `Tst.Nodes.Stat.node`
 
-### With a default arm (17)
+### With a default arm (8)
 
 - `spawned` in `lib/cgt/program.ml`
 - `stored` in `lib/cgt/verbs.ml`
 - `tally` in `lib/cgt/verbs.ml`
-- `of_program` in `lib/tst/analyses/bindings.ml`
 - `bindings` in `lib/tst/analyses/borrows.ml`
 - `walk` in `lib/tst/analyses/borrows.ml`
-- `declared_at` in `lib/tst/analyses/comptime_locals.ml`
-- `free` in `lib/tst/analyses/comptime_locals.ml`
-- `leaves` in `lib/tst/analyses/comptime_locals.ml`
-- `taken_for` in `lib/tst/analyses/comptime_locals.ml`
-- `writes` in `lib/tst/analyses/comptime_locals.ml`
-- `results` in `lib/tst/analyses/pool_elements.ml`
-- `stat` in `lib/tst/analyses/pool_elements.ml`
 - `rebinding` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `stays` in `lib/tst/check/comptime_check.ml`
-- `ends` in `lib/tst/check/termination.ml`
 
-### Without a default arm (10)
+### Without a default arm (19)
 
 - `payload_pieces` in `lib/cgt/lower.ml`
 - `stat` in `lib/cgt/lower.ml`
@@ -171,14 +162,23 @@ file against the code.
 - `subscript` in `lib/cgt/lower_calls.ml`
 - `fill` in `lib/cgt/lower_data.ml`
 - `size` in `lib/cgt/verbs.ml`
+- `of_program` in `lib/tst/analyses/bindings.ml`
+- `declared_at` in `lib/tst/analyses/comptime_locals.ml`
+- `free` in `lib/tst/analyses/comptime_locals.ml`
+- `leaves` in `lib/tst/analyses/comptime_locals.ml`
+- `taken_for` in `lib/tst/analyses/comptime_locals.ml`
+- `writes` in `lib/tst/analyses/comptime_locals.ml`
 - `stat` in `lib/tst/analyses/flow.ml`
+- `results` in `lib/tst/analyses/pool_elements.ml`
+- `stat` in `lib/tst/analyses/pool_elements.ml`
+- `ends` in `lib/tst/check/termination.ml`
 - `stat_exprs` in `lib/tst/model/traverse.ml`
 - `stat` in `lib/tst/render/to_span_text.ml`
 - `stat` in `lib/tst/render/to_tree_graph.ml`
 
 ## `Tst.Ty.t`
 
-### With a default arm (120)
+### With a default arm (112)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -209,21 +209,18 @@ file against the code.
 - `shape` in `lib/cgt/type_layout.ml`
 - `type_definition` in `lib/language_server/server.ml`
 - `lambda_has_subject` in `lib/tst/analyses/bindings.ml`
-- `mode` in `lib/tst/analyses/bindings.ml`
 - `roles` in `lib/tst/analyses/borrows.ml`
 - `walk` in `lib/tst/analyses/borrows.ml`
 - `lambda_frame` in `lib/tst/analyses/flow.ml`
 - `owning` in `lib/tst/analyses/moves.ml`
 - `expr` in `lib/tst/analyses/pool_elements.ml`
 - `hooks` in `lib/tst/analyses/read_only.ml`
-- `store` in `lib/tst/analyses/references.ml`
 - `carries` in `lib/tst/analyses/scopes.ml`
 - `hooks` in `lib/tst/analyses/scopes.ml`
 - `unhandled` in `lib/tst/analyses/scopes.ml`
 - `behind_references` in `lib/tst/analyses/spawns.ml`
 - `through_reference` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
-- `local_state` in `lib/tst/analyses/states.ml`
 - `constructor_call` in `lib/tst/check/constructor_calls.ml`
 - `constructor_named` in `lib/tst/check/constructor_calls.ml`
 - `positional_constructor_call` in `lib/tst/check/constructor_calls.ml`
@@ -272,7 +269,6 @@ file against the code.
 - `without_mut` in `lib/tst/model/ty.ml`
 - `zip` in `lib/tst/model/ty.ml`
 - `distinct_step` in `lib/tst/model/types.ml`
-- `is_capability` in `lib/tst/model/types.ml`
 - `unroamed` in `lib/tst/model/types.ml`
 - `c_held` in `lib/tst/passes/foreign_decls.ml`
 - `check_form` in `lib/tst/passes/foreign_decls.ml`
@@ -280,7 +276,6 @@ file against the code.
 - `function_param` in `lib/tst/passes/foreign_decls.ml`
 - `handle_of` in `lib/tst/passes/foreign_decls.ml`
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
-- `bare_reference` in `lib/tst/passes/type_decls.ml`
 - `bare_results` in `lib/tst/passes/type_decls.ml`
 - `check_distinct_cycles` in `lib/tst/passes/type_decls.ml`
 - `check_marker` in `lib/tst/passes/type_decls.ml`
@@ -293,25 +288,25 @@ file against the code.
 - `wrong_kind` in `lib/tst/passes/type_decls.ml`
 - `build` in `lib/tst/passes/verb_signatures.ml`
 - `check_constructor_target` in `lib/tst/passes/verb_signatures.ml`
-- `check_implicit_source` in `lib/tst/passes/verb_signatures.ml`
 - `check_overload_set` in `lib/tst/passes/verb_signatures.ml`
 - `enum_map` in `lib/tst/passes/verb_signatures.ml`
-- `home` in `lib/tst/passes/verb_signatures.ml`
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
-- `type_key` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (36)
+### Without a default arm (44)
 
 - `specialized` in `lib/cgt/lower_spawn.ml`
 - `c_held_shared` in `lib/cgt/program.ml`
 - `ty_` in `lib/cgt/symbol.ml`
+- `mode` in `lib/tst/analyses/bindings.ml`
 - `bindings` in `lib/tst/analyses/borrows.ml`
 - `subject` in `lib/tst/analyses/comptime_locals.ml`
 - `carries` in `lib/tst/analyses/read_only.ml`
+- `store` in `lib/tst/analyses/references.ml`
 - `unsettable_handle` in `lib/tst/analyses/references.ml`
 - `is_mut_call` in `lib/tst/analyses/spawns.ml`
 - `rebinding` in `lib/tst/analyses/spawns.ml`
+- `local_state` in `lib/tst/analyses/states.ml`
 - `any_type` in `lib/tst/check/method_calls.ml`
 - `method_call` in `lib/tst/check/method_calls.ml`
 - `fits` in `lib/tst/index.ml`
@@ -329,16 +324,21 @@ file against the code.
 - `to_string` in `lib/tst/model/ty.ml`
 - `definition` in `lib/tst/model/types.ml`
 - `holds_reference` in `lib/tst/model/types.ml`
+- `is_capability` in `lib/tst/model/types.ml`
 - `is_reference` in `lib/tst/model/types.ml`
 - `is_value` in `lib/tst/model/types.ml`
 - `members` in `lib/tst/model/types.ml`
+- `bare_reference` in `lib/tst/passes/type_decls.ml`
 - `check_function_types` in `lib/tst/passes/type_decls.ml`
 - `check_growing_arguments` in `lib/tst/passes/type_decls.ml`
 - `param_concepts` in `lib/tst/passes/type_decls.ml`
 - `report_kinds` in `lib/tst/passes/type_decls.ml`
 - `resolve_head` in `lib/tst/passes/type_decls.ml`
 - `stray_reference` in `lib/tst/passes/type_decls.ml`
+- `check_implicit_source` in `lib/tst/passes/verb_signatures.ml`
 - `check_modes` in `lib/tst/passes/verb_signatures.ml`
+- `home` in `lib/tst/passes/verb_signatures.ml`
+- `type_key` in `lib/tst/passes/verb_signatures.ml`
 
 ## `Cgt.Nodes.Expr.node`
 

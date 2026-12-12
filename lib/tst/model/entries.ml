@@ -52,6 +52,8 @@ let rows (e : T.Expr.t) =
         ( [ T.Part.Keys; T.Part.Values ],
           List.map (fun (k, v) -> [ (T.Part.Keys, k); (T.Part.Values, v) ]) entries,
           fun rows -> rebuilt (T.Expr.Map_lit (List.map pair rows)) )
+  (* Default: only array and map literals have entries; any other node, a new one included, has
+     none. *)
   | _ -> None
 
 (* The shape of an array or map concept type: its entry types, each with

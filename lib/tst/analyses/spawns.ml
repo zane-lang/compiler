@@ -787,10 +787,8 @@ escape_value e
             | Some s -> (
                 let case = [ Read_only.Case pat.T.Pattern.case ] in
                 match (b.T.Local.ty, s.T.Expr.ty, place_of s) with
-                (* A payload that is itself a reference names what it was
-                   minted from, which the checker does not follow. *)
                 (* Default: a payload that is itself a reference names what it was minted from,
-                   whatever the scrutinee is. *)
+                   whatever the scrutinee is, and the checker does not follow it. *)
                 | Ty.Reference _, _, _ -> Hashtbl.replace origins b.T.Local.id unknown
                 (* Default: the binder is an owner, and a reference scrutinee, however it is
                    reached, names where the payload is. *)
@@ -798,7 +796,6 @@ escape_value e
                 (* Default: both are owners; a scrutinee that is a place, whatever its node, names
                    where the payload is. *)
                 | _, _, Some _ -> Hashtbl.replace aliases b.T.Local.id (extend (slot s) case)
-                (* The payload of a temporary is storage of the binder's own. *)
                 (* Default: the payload of a temporary, whatever its types, is storage of the
                    binder's own. *)
                 | _, _, None -> ())

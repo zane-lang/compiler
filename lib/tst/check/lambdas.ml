@@ -46,9 +46,9 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
                     (generics.md §9)"
                    (quote (Ty.to_string c)));
               Ty.Error
-          (* A lambda is a function value, which is storage, so a concept
-             type inside a storage type in a parameter's type is storage
-             too (syntax.md §2.8). *)
+          (* Default: a lambda is a function value, which is storage, so a concept type
+             inside a storage type in a parameter's type is storage too (syntax.md §2.8);
+             any other parameter type, a new one included, is checked as storage. *)
           | t -> Type_decls.storage env p.N.Param.span (Type_decls.Parameter p.N.Param.name.N.Name.text) t
         in
         let local = fresh_local env p.N.Param.name.N.Name.text t p.N.Param.span in

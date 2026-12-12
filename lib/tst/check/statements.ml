@@ -33,6 +33,8 @@ let escapes env (v : T.Expr.t) =
   | Ty.Concept (Ty.Block _) ->
       error env v.T.Expr.span
         "a block cannot be returned or aborted with: it never escapes the call it is written at"
+  (* Default: only a block may not escape; any other type, a new one included, may be returned or
+     aborted with. *)
   | _ -> ()
 
 (* A local follows the rule a package constant follows ([Declarations]),
