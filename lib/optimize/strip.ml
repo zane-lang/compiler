@@ -45,6 +45,7 @@ let copy own rename ss = Cgt.Traverse.rename (fun i -> if Hashtbl.mem own i then
 let addressed (f : Func.t) =
   let seen = Hashtbl.create 8 in
   Cgt.Traverse.walk_stats
+    (* Default: only [Address] takes a local's address; any other expression takes none. *)
     (fun e -> match e.Expr.node with Expr.Address i -> Hashtbl.replace seen i () | _ -> ())
     (fun _ -> ())
     f.Func.body;
@@ -69,6 +70,8 @@ let fits taken (body : Stat.t list) =
           match e.Expr.node with
           | Expr.Int c -> Some c
           | Expr.Local l -> Option.bind (Hashtbl.find_opt bound l) constant
+          (* Default: only a constant, bare or through a bound local, is constant; any other
+             expression is not. *)
           | _ -> None
         and offset (e : Expr.t) =
           match e.Expr.node with
@@ -97,9 +100,12 @@ let fits taken (body : Stat.t list) =
                   when local = r && not assigned ->
                     Hashtbl.replace bound r value;
                     reads true rest
+                (* Default: any other statement in the expansion makes its value not a step. *)
                 | _ -> false
               in
               if reads false body then offset { e with node = Expr.Local r } else None
+          (* Default: only a local, a sum and an expansion's result can step by a constant; any
+             other value does not. *)
           | _ -> None
         in
         offset value = Some 1L
@@ -115,13 +121,23 @@ let fits taken (body : Stat.t list) =
           | Expr.Call _ | Expr.Call_value _ | Expr.Foreign_call _ | Expr.Box _ | Expr.Snapshot _ | Expr.Escape _
           | Expr.Held _ ->
               unfit := true
-          | _ -> ())
+          (* Default: an element read of any other array, a math function other than [bitAnd], and
+             every other node listed here keep the loop fit. *)
+          | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Text _ | Expr.Unit | Expr.Local _ | Expr.Address _
+          | Expr.Deref _ | Expr.Runtime _ | Expr.Math _ | Expr.Binary _ | Expr.Flip _ | Expr.Convert _
+          | Expr.Expand _ | Expr.Record _ | Expr.Member _ | Expr.Case _ | Expr.Payload _ | Expr.Offset _
+          | Expr.Take _ | Expr.Copy _ | Expr.Layout _ | Expr.Function _ | Expr.Global _ | Expr.Make_list _
+          | Expr.Push _ ->
+              ())
         (function
           | Stat.Repeat _ | Stat.While _ | Stat.Scope _ | Stat.Hold _ | Stat.Reserve _ | Stat.Spawn _ | Stat.Join _ -> unfit := true
           | Stat.Assign { place; _ } when place.local = x -> unfit := true
-          | _ -> ())
+          | Stat.Let _ | Stat.Assign _ | Stat.Eval _ | Stat.Return _ | Stat.If _ | Stat.Switch _ | Stat.Leave _
+          | Stat.Store _ | Stat.Overwrite _ | Stat.Place _ ->
+              ())
         (List.rev before);
       if steps && !masks && (not !unfit) && size body <= budget then Option.map (fun n -> (x, n)) !n else None
+  (* Default: only a counted loop whose last statement steps its counter fits. *)
   | _ -> None
 
 let largest = Peel.largest
@@ -177,6 +193,8 @@ let func (f : Func.t) : Func.t =
                 Stat.Repeat { count = local blocks; pass = None; body = block };
                 Stat.Repeat { count = bin Expr.Add (local c) (bin Expr.Mul (local blocks) (i64 (-n))); pass = None; body };
               ])
+    (* Default: only a counted loop without a pass counter, or one written out, is strip-mined; any
+       other statement keeps its form. *)
     | _ -> None
   in
   let body = Cgt.Traverse.map_stats (fun _ -> None) fs f.Func.body in

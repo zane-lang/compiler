@@ -86,6 +86,8 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
           let body = List.concat_map element (List.init n (fun k -> k + 1)) in
           { Expr.node = Expr.Make_list { list = made; body }; ty = ty st span t }
       | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling))
+  (* Default: the checker gives this constructor only an array literal, so any other argument is a
+     compiler bug and stops the build. *)
   | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling)
 
 (* `List.keys`, `List.values` or `ListRef.values` of a map literal
@@ -112,6 +114,8 @@ let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t
       let entry part e = ((if part = read then [ push e ] else run part e), e) in
       let pushes = match Tst.Entries.fold_map entry lit with Some (stats, _) -> stats | None -> [] in
       { Expr.node = Expr.Make_list { list = made; body = pushes }; ty = ty st span t }
+  (* Default: the checker gives this constructor only a map literal, so any other argument is a
+     compiler bug and stops the build. *)
   | _ -> Diagnostic.bug ~span "lowering expected a map literal here"
 
 (* `ArrayRef.fill(n, make, index)` (generics.md §8.4): a slot this scope
@@ -136,10 +140,14 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
       let held, make =
         match make.T.Expr.node with
         | T.Expr.Var _ | T.Expr.Lambda _ -> ([], make)
+        (* Default: only a variable and a written lambda stay in place; any other [make] is
+           evaluated once into a local. *)
         | _ ->
             let f = fresh st in
             ([ Stat.Let { id = f; value = w.value_of st ctx make } ], local "make" make.T.Expr.ty f)
       in
+      (* Default: the index function checked as a verb, and any other type checked with an error,
+         which lowering reads as [Error]. *)
       let index_ty = match Tty.strip_mode index.T.Expr.ty with Tty.Verb iv -> iv.Tty.ret | _ -> Tty.Error in
       (* The checker writes [index] as a lambda returning its parameter
          converted, so its body is expanded in place with the position as
@@ -149,6 +157,8 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
         | T.Expr.Lambda { params = [ p ]; body = { stats = [ { node = T.Stat.Return e; _ } ]; _ } } ->
             Hashtbl.replace ctx.env p.T.Local.id (Type_layout.slot st p.T.Local.ty i);
             e
+        (* Default: only a lambda that returns its converted parameter is expanded in place; any
+           other index is called. *)
         | _ ->
             let position = local "position" Tty.i64_primitive i in
             { T.Expr.node = T.Expr.Call_value { callee = index; args = [ T.Arg.Value position ]; handler = None }; ty = index_ty; span }
@@ -191,6 +201,8 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
         ]
       in
       { Expr.node = Expr.Expand { label; body; result = Some result }; ty = arr }
+  (* Default: the checker gives [ArrayRef.fill] only these arguments, so anything else is a compiler
+     bug and stops the build. *)
   | _ -> Diagnostic.bug ~span "lowering: `ArrayRef.fill` with the wrong arguments"
 
 (* A string concept's text with values interpolated into it (types.md §2.7,
@@ -224,6 +236,8 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
                 join (if rest = [] then joined else held joined) rest
           in
           join (List.hd parts) (List.tl parts))
+  (* Default: the checker gives this constructor only a string literal, so any other argument is a
+     compiler bug and stops the build. *)
   | _ -> Diagnostic.bug ~span "lowering expected a string literal here"
 
 (* A storage primitive's constructor: `Unit` has no storage, a list starts
@@ -248,6 +262,7 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
         Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` built as a primitive" spelling)
   in
   let literal_type (v : T.Expr.t) =
+    (* Default: only an array or mixed literal concept is a literal type; any other type is not. *)
     match v.T.Expr.ty with Tty.Concept (Tty.Array_lit _ | Tty.Mixed_lit _) -> true | _ -> false
   in
   match (c, args) with
@@ -289,6 +304,8 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
           if owns st span t then
             { value with Expr.node = Expr.Copy { value; layout = layout st span t } }
           else value)
+      (* Default: the checker gives this constructor an array literal of the array's length, so
+         anything else is a compiler bug and stops the build. *)
       | _ -> Diagnostic.bug ~span "lowering expected an array literal of the array's length here")
   (* A scalar formatted as text. The runtime returns a String handle that
      owns the bytes it formats. *)
@@ -300,6 +317,8 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
         | Nodes.Ty.I64 -> Runtime.Text_i64
         | Nodes.Ty.F32 -> Runtime.Text_f32
         | Nodes.Ty.F64 -> Runtime.Text_f64
+        (* Default: only a scalar reaches String's scalar constructor, so any other type is a
+           compiler bug and stops the build. *)
         | _ -> Diagnostic.bug ~span "lowering: a non-scalar reached String's scalar constructor"
       in
       { Expr.node = Expr.Runtime { fn; args = [ value ] }; ty = Nodes.Ty.Handle }
@@ -314,6 +333,8 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
       match lit.T.Expr.node with
       | T.Expr.Text_lit pieces ->
           text w st ctx span { lit with T.Expr.node = T.Expr.Text_lit (escape_pieces pieces) }
+      (* Default: the checker gives this constructor only a string literal, so any other argument is
+         a compiler bug and stops the build. *)
       | _ -> Diagnostic.bug ~span "lowering expected a string literal here")
   | (Ti.Scalar _ | Ti.Text_literal _), [ T.Arg.Value v ] -> literal ctx span r c v
   | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Keys | Ti.Values | Ti.Array_literal
@@ -337,6 +358,8 @@ let record w st ctx span t (fields : T.Field_value.t list) =
   | (Nodes.Ty.Struct ms | Nodes.Ty.Packed (Nodes.Ty.Struct ms)), _ when List.length ms = List.length fields ->
       { Expr.node = Expr.Record (members fields); ty = lowered }
   | _, [ f ] when Types.collapsed st.types t -> { (value f) with ty = lowered }
+  (* Default: only a record type with a value for every member, or a collapsed one, is built here;
+     anything else is a compiler bug and stops the build. *)
   | _ -> Diagnostic.bug ~span "lowering expected a value for every member here"
 
 (* The local a stored entry is passed through when the constructor is

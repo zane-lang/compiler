@@ -21,6 +21,7 @@ let unhandled span t =
    records it from each declaration, and [handle_thunks] reads it: an
    outside handle's thunks reach outside state. *)
 let handle_kind st (t : Tty.t) =
+  (* Default: only a declared type can be a handle; any other type has no handle kind. *)
   match t with Tty.Named (tid, _) -> Hashtbl.find_opt st.handle_kinds tid | _ -> None
 
 (* The runtime's thunk that ends a worker pool's runtime object
@@ -125,6 +126,8 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
       | Some (Types.Distinct u) -> if ref_slot u then Nodes.Ty.Ref else shape st span u
       | Some (Types.Handle _) -> Nodes.Ty.Struct [ Nodes.Ty.Ptr; Nodes.Ty.I64 ]
       | None -> unhandled span t)
+  (* Default: lowering has no layout for any other type, which [unhandled] reports as a compiler
+     bug. *)
   | _ -> unhandled span t
 
 (* The layout of the member [m] of [holder]: a pointer when the member is
@@ -233,6 +236,7 @@ let handle_thunks st (t : Tty.t) ((h : T.Handle.t), kind) =
       let free = thunk ".free" free [ Foreign.Handle ] in
       let set = Option.map (fun set -> thunk ".setter" set [ Foreign.Handle; Foreign.Handle ]) h.T.Handle.set in
       Some (free, set)
+  (* Default: only a handle type has thunks; any other definition has none. *)
   | _ -> None
 
 (* The tag that a position under case [i] of the lowered sum [lowered] names,
@@ -246,6 +250,8 @@ let case_tag lowered i =
       | Some n -> Layout.byte_niche_tag ~case:i ~at:n.at ~first:n.first ~count:n.count
       | None -> i)
   | Nodes.Ty.Packed (Nodes.Ty.Sum _) -> Layout.packed_tag i
+  (* Default: only a sum with a niche maps a case to its tag, and only a packed sum stores it
+     packed; any other type keeps the case index. *)
   | _ -> i
 
 (* Where a type's owned blocks are (memory.md §3.6): each handle and each
@@ -264,6 +270,7 @@ let rec positions ?(path = Tty.Growth.start) st span (t : Tty.t) base tags : Lay
   match (t, Types.element t) with
   | Tty.Reference _, _ -> []
   | Tty.Roaming t, _ -> positions st span t base tags
+  (* Default: any other type with a layout is placed from its element layout. *)
   | _, Some e ->
       let elements = layout st span e in
       [ at (Layout.List { stride = stride st span e; elements }) list_handle ]
@@ -284,6 +291,7 @@ let rec positions ?(path = Tty.Growth.start) st span (t : Tty.t) base tags : Lay
             st.named <- elements :: st.named
           end;
           [ at (Layout.Array { count = n; stride = s; elements }) (Nodes.Ty.times s n) ])
+  (* Default: any other type is placed by its definition. *)
   | _ -> (
       match Types.definition st.types t with
       | Some (Types.Distinct u) -> positions st span u base tags
@@ -315,6 +323,8 @@ let rec positions ?(path = Tty.Growth.start) st span (t : Tty.t) base tags : Lay
               List.concat
                 (List.map2 (fun (_, m) at -> member m (base + at) tags) (placed_members st t ms) (Nodes.Ty.member_offsets l))
           | Types.Variant cs, (Nodes.Ty.Sum _ | Nodes.Ty.Packed (Nodes.Ty.Sum _)) -> variant cs base
+          (* Default: only a struct and a variant have members to place; any other pair of
+             definition and type places nothing. *)
           | _ -> [])
       | None -> [])
 
@@ -445,6 +455,8 @@ let rec through_owner st (e : T.Expr.t) =
           (Option.is_some (Types.array_of t) || Types.is_list t) && not (Types.is_reference st.types t)) ->
       through_owner st target
   | T.Expr.Subscript _ -> true
+  (* Default: only a subscript, and a field or case read of an owner, reach through an owner; any
+     other expression does not. *)
   | _ -> false
 
 (* Whether a value of type [outer] holds a value of type [inner]: [outer] is
@@ -475,6 +487,8 @@ let rec owned_place st (e : T.Expr.t) =
   | T.Expr.Case_read { target; _ } -> down target Case
   | T.Expr.Subscript { target; impl = { owner = Tst.Signature.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Subscript; _ }; _ }; _ } ->
       down target Elem
+  (* Default: only a variable, a field and an element subscript name an owned place; any other
+     expression names none. *)
   | _ -> None
 
 (* Two places overlap when they are in owners of one type and one place's
