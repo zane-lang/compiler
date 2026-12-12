@@ -10,6 +10,14 @@ let is_stamp = Name.is_stamp
    hashes are equal. *)
 let same_package a b = Name.identity a = Name.identity b
 
+(* The message for a remapping between the stamps [from] and [to_] of two
+   packages, which [remap] and the driver both report. *)
+let two_packages from to_ =
+  Printf.sprintf
+    "`%s` and `%s` are versions of two packages, since their identity hashes differ; remapping moves references \
+     between versions of one package"
+    from to_
+
 (* The object [input] with each symbol renamed by [rename], and how many
    symbols were renamed. *)
 let apply ~rename input =
@@ -42,11 +50,7 @@ let remap ~from ~to_ input =
   if not (Name.is_stamp from) then Error (Printf.sprintf "`%s` is not a stamp" from)
   else if not (Name.is_stamp to_) then Error (Printf.sprintf "`%s` is not a stamp" to_)
   else if not (same_package from to_) then
-    Error
-      (Printf.sprintf
-         "`%s` and `%s` are versions of two packages, since their identity hashes differ; \
-          remapping moves references between versions of one package"
-         from to_)
+    Error (two_packages from to_)
   else if String.equal from to_ then apply ~rename:(fun _ -> None) input
   else apply ~rename:(Name.remap ~from ~to_) input
 

@@ -213,7 +213,7 @@ let coverage =
           "Flip"; "Coerce"; "Coerce_elements"; "Subscript";
         ]
       @ Flow.irrelevant "a read stores nothing" [ "Var"; "Field" ]
-      @ Flow.irrelevant (Cite.spec "types.md" [ "2.8" ] "a string literal copies the values it interpolates") [ "Text_lit" ]
+      @ Flow.irrelevant Flow.copies_interpolations [ "Text_lit" ]
       @ Flow.irrelevant
           "the `return`s in the arms and the `resolve`s in a handler are stores of their own statements, and a \
            lambda's body is walked as any block"

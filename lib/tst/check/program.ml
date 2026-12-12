@@ -90,15 +90,14 @@ let coerce_to env ctx (v : T.Expr.t) dst =
         coerce_value v found
     | [] ->
         error env v.T.Expr.span
-          (Printf.sprintf "this entry is %s, and the map holds %s, with no implicit constructor between them"
-             (quote (Ty.to_string v.T.Expr.ty)) (quote (Ty.to_string dst)));
+          (Messages.no_conversion
+             (Printf.sprintf "this entry is %s, and the map holds %s" (quote (Ty.to_string v.T.Expr.ty))
+                (quote (Ty.to_string dst))));
         v
     | several ->
         ignore ctx;
         error env v.T.Expr.span
-          (Printf.sprintf "more than one implicit constructor converts %s to %s: %s"
-             (quote (Ty.to_string v.T.Expr.ty)) (quote (Ty.to_string dst))
-             (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
+          (Messages.ambiguous_conversion ~src:v.T.Expr.ty ~dst several);
         v
 
 let type_definition env (info : type_info) : T.Decl.definition =

@@ -118,7 +118,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
               value_call (constant_ref env ctx d at)
           | [] ->
               error env at
-                (if found <> [] then Printf.sprintf "%s is private to the package %s" (quote ident.N.Name.text) (quote pkg)
+                (if found <> [] then Messages.private_to ~package:pkg ident.N.Name.text
                  else Printf.sprintf "the package %s has no function %s" (quote pkg) (quote ident.N.Name.text));
               skip_handler env ctx handle;
               invalid span

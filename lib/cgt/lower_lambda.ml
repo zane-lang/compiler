@@ -33,4 +33,4 @@ let lambda ?(export = false) st span t (l : T.Lambda.t) =
       if export then Option.iter entry (Lower_foreign.export_signature st span fv);
       s
   (* Default: a named lambda of any type other than a verb is a compiler bug, reported as one. *)
-  | Some _, _ -> Diagnostic.bug ~span "lowering expected a function type here"
+  | Some _, _ -> expected span "a function type"

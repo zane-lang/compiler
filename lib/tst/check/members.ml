@@ -41,8 +41,7 @@ let map_read env ctx span ~at target tid property ~missing =
 let private_field env ctx span (tid : Ty.type_id) f =
   if is_private f && not (String.equal tid.Ty.package ctx.package) then
     error env span
-      (Cite.spec "types.md" [ "2.3" ] @@ Printf.sprintf "%s is private to the package %s" (quote f)
-         (quote tid.Ty.package))
+      (Cite.spec "types.md" [ "2.3" ] @@ Messages.private_to ~package:tid.Ty.package f)
 
 (* D10: a member read is a field read, a case read or an enum-map read, and
    only the target's type determines which. D13: a case read can fail, so it takes a
@@ -113,7 +112,7 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
           ignore flow;
           no_handler ();
           error env field.N.Name.span
-            (Printf.sprintf "%s has no member %s" (quote (Ty.to_string ty)) (quote f));
+            (Messages.no_member ~owner:(Ty.to_string ty) f);
           invalid span)
 
 (* `Colors.red`: a payloadless enum member. A variant case is written with its
@@ -133,7 +132,7 @@ let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
   (* Default: a type with a definition reaches the arms below whatever its type is, and
      its definition alone selects the arm. *)
   | _, Some (tid, Enum _) ->
-      error env member.N.Name.span (Printf.sprintf "%s has no member %s" (quote tid.Ty.name) (quote m));
+      error env member.N.Name.span (Messages.no_member ~owner:tid.Ty.name m);
       invalid span
   | _, Some (tid, Variant cases) when List.mem_assoc m cases ->
       error env span

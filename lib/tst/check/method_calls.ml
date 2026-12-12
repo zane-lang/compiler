@@ -46,10 +46,10 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
   let check_marker (s : S.t) =
     if s.is_mut && not is_mut then
       error env span
-        (Printf.sprintf "%s is a `mut` method, so it is called with `!`" (quote s.name))
+        (Messages.mut_marker ~is_mut:true s.name)
     else if (not s.is_mut) && is_mut then
       error env span
-        (Printf.sprintf "%s is not a `mut` method, so it is called with `:`" (quote s.name))
+        (Messages.mut_marker ~is_mut:false s.name)
   in
   let resolve_in ~at stages name =
     (* A pool's `start` is resolved without the parameters the checker
@@ -140,7 +140,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
           (* The worker intrinsics are `mut` methods of a subject of any
              type, named with their namespace (control-flow.md §4.1). *)
           if not is_mut then
-            error env span (Printf.sprintf "%s is a `mut` method, so it is called with `!`" (quote spelling));
+            error env span (Messages.mut_marker ~is_mut:true spelling);
           if any_failed actuals then (skip_handler env ctx handle; invalid span)
           else worker_call env ~flow ctx span spelling cands actuals handle
       | _ -> resolve_in ~at:ident.N.Name.span [ named_in (S.Namespace ns.N.Name.text) ident.N.Name.text ] ident.N.Name.text)

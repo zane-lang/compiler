@@ -12,6 +12,13 @@ exception Refused of Diagnostic.t
 
 let refuse span message = raise (Refused (Diagnostic.error span message))
 
+(* The internal errors every part of lowering raises when the tree breaks an
+   invariant pass 5 holds, each worded once. *)
+let wrong_arguments span spelling = Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+let expected span what = Diagnostic.bug ~span (Printf.sprintf "lowering expected %s here" what)
+let no_body span = Diagnostic.bug ~span "lowering: a call to a verb it has no body for"
+let no_case span = Diagnostic.bug ~span "lowering: an expression of a form it has no case for"
+
 (* A verb to lower: a declaration, or an instance of a generic declaration,
    which [key] distinguishes from its other instances by the arguments it was
    given.

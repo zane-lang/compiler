@@ -49,7 +49,7 @@ let specialized st ctx span (v : verb) args =
              not. *)
           && match Tst.Call.takes s with Some (Tty.Concept (Tty.Array_lit _)) -> true | _ -> false)
     in
-    let a = match arg with T.Arg.Value a -> a | T.Arg.Block _ -> Diagnostic.bug ~span "lowering expected an array literal here" in
+    let a = match arg with T.Arg.Value a -> a | T.Arg.Block _ -> expected span "an array literal" in
     let built = { a with T.Expr.node = T.Expr.Construct { ctor; args = [ arg ]; handler = None }; ty = arr } in
     [ Either.Right ({ p with T.Local.ty = arr }, T.Arg.Value built) ]
   in
@@ -90,7 +90,7 @@ let specialized st ctx span (v : verb) args =
           (List.map (function T.Expr.Fragment s -> Printf.sprintf "%S" s | T.Expr.Interpolation _ -> "\\%") pieces)
     (* Default: the checker gives a spawn's specialization only a literal here, so anything else is
        a compiler bug and stops the build. *)
-    | _ -> Diagnostic.bug ~span "lowering expected a literal here"
+    | _ -> expected span "a literal"
   and rows_text opening between closing e =
     let row entries = String.concat ", " (List.map entry_text entries) in
     opening ^ String.concat between (List.map row (Tst.Entries.entry_rows e)) ^ closing
@@ -378,7 +378,7 @@ let rec spawn w st ctx span (e : T.Expr.t) =
   | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler } -> (
       let args = passed r args in
       match verb_of st id instance with
-      | None -> Diagnostic.bug ~span "lowering: a call to a verb it has no body for"
+      | None -> no_body span
       | Some v when expands v ->
           let v, args = specialized st ctx span v args in
           spawn_call w st ctx span v None ~writes:v.signature.S.is_mut args handler
@@ -416,7 +416,7 @@ let rec spawn w st ctx span (e : T.Expr.t) =
           | _ -> spawn_call w st ctx span v (Some fn) ~writes:fv.Tty.is_mut args handler)
       (* Default: only a verb-typed value can be spawned; any other type is a compiler bug, and
          stops the build. *)
-      | _ -> Diagnostic.bug ~span "lowering expected a function value here")
+      | _ -> expected span "a function value")
   (* Default: the checker accepts a spawn only of a call, so any other expression is a compiler bug
      and stops the build. *)
   | _ -> Diagnostic.bug ~span "lowering: a spawn of something not a call"

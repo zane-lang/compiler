@@ -40,5 +40,13 @@ exception Internal of { span : Source.Span.t option; message : string }
 (** Raises [Internal]. *)
 val bug : ?span:Source.Span.t -> string -> 'a
 
+(** The one line that names an internal error, for a log or a status bar:
+    "internal compiler error: " and [message]. *)
+val headline : string -> string
+
+(** The message of the internal error a program reports when the compiler's
+    stack overflows. *)
+val stack_overflow : string
+
 (** An internal error as a person reads it, with a request to report it. *)
 val render_internal : ?span:Source.Span.t -> string -> string

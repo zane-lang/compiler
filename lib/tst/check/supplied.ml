@@ -32,9 +32,7 @@ let conversion_lambda env span ~name ~src ~dst ~missing =
           read
       | several ->
           error env span
-            (Printf.sprintf "more than one implicit constructor converts %s to %s: %s"
-               (quote (Ty.to_string src)) (quote (Ty.to_string dst))
-               (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
+            (Messages.ambiguous_conversion ~src ~dst several);
           read
   in
   let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in
@@ -78,16 +76,13 @@ let pool_publish env span e p =
           coerce_value call found
       | [] ->
           error env span
-            (Cite.spec "concurrency.md" [ "6.2" ] @@ Printf.sprintf
-               "a pool's step takes a publish function returning %s, and a publish returns %s, with no \
-                implicit constructor between them"
-               (quote (Ty.to_string p)) (quote (Ty.to_string unit)));
+            (Cite.spec "concurrency.md" [ "6.2" ] @@ Messages.no_conversion
+            @@ Printf.sprintf "a pool's step takes a publish function returning %s, and a publish returns %s"
+                 (quote (Ty.to_string p)) (quote (Ty.to_string unit)));
           call
       | several ->
           error env span
-            (Printf.sprintf "more than one implicit constructor converts %s to %s: %s" (quote (Ty.to_string unit))
-               (quote (Ty.to_string p))
-               (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
+            (Messages.ambiguous_conversion ~src:unit ~dst:p several);
           call
   in
   let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in

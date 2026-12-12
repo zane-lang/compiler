@@ -287,7 +287,7 @@ let lent_arguments st ctx span (v : verb) args =
 
 let rec call w st ctx span verb args handler ret : Expr.t =
   match verb with
-  | None -> Diagnostic.bug ~span "lowering: a call to a verb it has no body for"
+  | None -> no_body span
   | Some v -> (
       match args with
       | T.Arg.Value subject :: rest when v.signature.S.is_mut && subscripted subject ->
@@ -340,7 +340,7 @@ and call_value w st ctx span (callee : T.Expr.t) args handler =
       | _ -> invoke w ~fn st ctx span v (arguments w ~direct:false st ctx span v args) handler)
   (* Default: only a verb-typed value is called; any other type is a compiler bug, and stops the
      build. *)
-  | _ -> Diagnostic.bug ~span "lowering expected a function value here"
+  | _ -> expected span "a function value"
 
 (* A `!` call whose subject is reached through a subscript (memory.md §2.12):
    the subject's operands run first, then the arguments, each held in a slot
@@ -588,10 +588,10 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
           | Code c ->
               bind p (Code c);
               []
-          | _ -> Diagnostic.bug ~span "lowering expected a block here")
+          | _ -> expected span "a block")
       (* Default: a block argument is a local bound to code; anything else is a compiler bug, and
          stops the build. *)
-      | _ -> Diagnostic.bug ~span "lowering expected a block here")
+      | _ -> expected span "a block")
   (* An array literal's elements are values the caller's code
      names, so the array is made here, where the call is written,
      and the parameter names its slot. *)
@@ -638,7 +638,7 @@ and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t)
           let id = fresh st in
           bind p (Pointer id);
           settle () @ [ Stat.Let { id; value = at } ]
-      | _ -> Diagnostic.bug ~span "lowering expected a place here")
+      | _ -> expected span "a place")
   (* A verb that writes none of its parameters reads a local it is
      given in the caller's slot: nothing else in the call writes
      the storage the call borrows (memory.md §2.9.1), and no code

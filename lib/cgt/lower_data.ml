@@ -66,7 +66,7 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
             match lookup ctx span held with
             | Slot id -> ptr (Expr.Address id)
             | Pointer id -> { Expr.node = Expr.Local id; ty = Nodes.Ty.Ptr }
-            | _ -> Diagnostic.bug ~span "lowering expected an array literal here"
+            | _ -> expected span "an array literal"
           in
           let int k = { Expr.node = Expr.Int (Int64.of_int k); ty = Nodes.Ty.I64 } in
           let slot = ref_slot e in
@@ -116,7 +116,7 @@ let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t
       { Expr.node = Expr.Make_list { list = made; body = pushes }; ty = ty st span t }
   (* Default: the checker gives this constructor only a map literal, so any other argument is a
      compiler bug and stops the build. *)
-  | _ -> Diagnostic.bug ~span "lowering expected a map literal here"
+  | _ -> expected span "a map literal"
 
 (* `ArrayRef.fill(n, make, index)` (generics.md §8.4): a slot this scope
    holds, each element made by `make(index(position))`, the position counted
@@ -203,7 +203,7 @@ let fill w st ctx span (make : T.Expr.t) (index : T.Expr.t) (t : Tty.t) : Expr.t
       { Expr.node = Expr.Expand { label; body; result = Some result }; ty = arr }
   (* Default: the checker gives [ArrayRef.fill] only these arguments, so anything else is a compiler
      bug and stops the build. *)
-  | _ -> Diagnostic.bug ~span "lowering: `ArrayRef.fill` with the wrong arguments"
+  | _ -> wrong_arguments span "ArrayRef.fill"
 
 (* A string concept's text with values interpolated into it (types.md §2.7,
    §2.8): its fragments and values joined in written order, into a new
@@ -238,7 +238,7 @@ let text w st ctx span (lit : T.Expr.t) : Expr.t =
           join (List.hd parts) (List.tl parts))
   (* Default: the checker gives this constructor only a string literal, so any other argument is a
      compiler bug and stops the build. *)
-  | _ -> Diagnostic.bug ~span "lowering expected a string literal here"
+  | _ -> expected span "a string literal"
 
 (* A storage primitive's constructor: `Unit` has no storage, a list starts
    empty, and the other primitives embed their literal. An array's literal
@@ -269,11 +269,11 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
   | Ti.New_pool, _ -> (
       match Lower_workers.construct w st ctx span `New_pool args t with
       | Some e -> e
-      | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
+      | None -> wrong_arguments span spelling)
   | Ti.Every, _ -> (
       match Lower_workers.construct w st ctx span `Every args t with
       | Some e -> e
-      | None -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
+      | None -> wrong_arguments span spelling)
   | Ti.Unit_value, [] -> { Expr.node = Expr.Unit; ty = Nodes.Ty.Void }
   | Ti.List_literal, [ T.Arg.Value v ] when named || literal_type v -> listed w st ctx span spelling v t
   (* A new list is empty, and owns no block until its first `push`. A
@@ -299,14 +299,14 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
             match lookup ctx span l with
             | Slot id -> { Expr.node = Expr.Local id; ty = lowered }
             | Pointer id -> deref id lowered
-            | _ -> Diagnostic.bug ~span "lowering expected an array literal here"
+            | _ -> expected span "an array literal"
           in
           if owns st span t then
             { value with Expr.node = Expr.Copy { value; layout = layout st span t } }
           else value)
       (* Default: the checker gives this constructor an array literal of the array's length, so
          anything else is a compiler bug and stops the build. *)
-      | _ -> Diagnostic.bug ~span "lowering expected an array literal of the array's length here")
+      | _ -> expected span "an array literal of the array's length")
   (* A scalar formatted as text. The runtime returns a String handle that
      owns the bytes it formats. *)
   | Ti.Text_of_scalar, [ T.Arg.Value v ] when Types.scalar v.T.Expr.ty ->
@@ -335,12 +335,12 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
           text w st ctx span { lit with T.Expr.node = T.Expr.Text_lit (escape_pieces pieces) }
       (* Default: the checker gives this constructor only a string literal, so any other argument is
          a compiler bug and stops the build. *)
-      | _ -> Diagnostic.bug ~span "lowering expected a string literal here")
+      | _ -> expected span "a string literal")
   | (Ti.Scalar _ | Ti.Text_literal _), [ T.Arg.Value v ] -> literal ctx span r c v
   | ( ( Ti.Unit_value | Ti.List_literal | Ti.New_list | Ti.Fill | Ti.Keys | Ti.Values | Ti.Array_literal
       | Ti.Text_of_scalar | Ti.Scalar _ | Ti.Convert | Ti.Text_literal _ ),
       _ ) ->
-      Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+      wrong_arguments span spelling
 
 (* A struct built member by member, in the order the members were written. A
    struct with a single member is that member, and an empty struct is no
@@ -360,7 +360,7 @@ let record w st ctx span t (fields : T.Field_value.t list) =
   | _, [ f ] when Types.collapsed st.types t -> { (value f) with ty = lowered }
   (* Default: only a record type with a value for every member, or a collapsed one, is built here;
      anything else is a compiler bug and stops the build. *)
-  | _ -> Diagnostic.bug ~span "lowering expected a value for every member here"
+  | _ -> expected span "a value for every member"
 
 (* The local a stored entry is passed through when the constructor is
    expanded where it is called: a parameter of its own, numbered apart from
@@ -440,7 +440,7 @@ let construct_reordered w st ctx span v given handler ret =
    declaration order. *)
 let construct_fields w st ctx span verb (fields : T.Field_value.t list) handler ret =
   match verb with
-  | None -> Diagnostic.bug ~span "lowering: a call to a verb it has no body for"
+  | None -> no_body span
   | Some v ->
       let defaults = Option.value ~default:[] (Hashtbl.find_opt st.defaults v.key) in
       let slots = List.map (fun (f : T.Field_value.t) -> f.T.Field_value.slot) fields in

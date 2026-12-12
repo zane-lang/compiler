@@ -48,7 +48,7 @@ let expr env (e : T.Expr.t) =
         Some (p, _) ) ->
         if not (fits p v.T.Expr.node) then
           Env.error env v.T.Expr.span
-            (Printf.sprintf "`%s` is out of range for `%s`" (text v.T.Expr.node) r.Intrinsic.spelling)
+            (Messages.out_of_range ~literal:(text v.T.Expr.node) r.Intrinsic.spelling)
     | _ -> ()
   in
   match e.T.Expr.node with

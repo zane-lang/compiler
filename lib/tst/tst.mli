@@ -87,6 +87,9 @@ module Uses = Uses
     uses. *)
 module Index = Index
 
+(** The diagnostic messages that the front end and lowering both report. *)
+module Messages = Messages
+
 (** The program as `zanec --decls` (without [bodies]) and `--tst` print it. *)
 val to_node : bodies:bool -> Nodes.Program.t -> Tree_graph.node
 

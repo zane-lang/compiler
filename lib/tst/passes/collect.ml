@@ -179,13 +179,10 @@ let import_file env (file : file) (decls : N.Decl.t list) =
              pkg member.N.Import_member.name)
       else
         error env member.N.Import_member.span
-          (Printf.sprintf "the package %s has no member %s" (quote pkg)
-             (quote member.N.Import_member.name))
+          (Messages.no_package_member ~package:pkg member.N.Import_member.name)
     else if is_private member.N.Import_member.name then
       error env member.N.Import_member.span
-        (Printf.sprintf "%s is private to the package %s"
-           (quote member.N.Import_member.name)
-           (quote pkg))
+        (Messages.private_to ~package:pkg member.N.Import_member.name)
     else if member.N.Import_member.is_type <> spelling.N.Import_member.is_type then
       error env spelling.N.Import_member.span
         (Printf.sprintf

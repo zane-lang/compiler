@@ -31,7 +31,7 @@ let where (span : Span.t) =
   Printf.sprintf "%s:%d" span.Span.start_.Lexing.pos_fname
     span.Span.start_.Lexing.pos_lnum
 
-let quote s = "`" ^ s ^ "`"
+let quote = Messages.quote
 
 (* ---------------------------------------------------------------------- *)
 (* Declarations                                                           *)

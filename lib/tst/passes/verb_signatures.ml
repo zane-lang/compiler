@@ -667,7 +667,7 @@ let check_enum_entries env (d : decl) (tid : Ty.type_id) members entries =
   let entry ((m : N.Name.t), _) =
     if not (List.mem m.N.Name.text members) then
       error env m.N.Name.span
-        (Printf.sprintf "%s has no member %s" (quote tid.Ty.name) (quote m.N.Name.text))
+        (Messages.no_member ~owner:tid.Ty.name m.N.Name.text)
     else if Hashtbl.mem seen m.N.Name.text then
       error env m.N.Name.span
         (Printf.sprintf "the member %s already has an entry" (quote m.N.Name.text))
@@ -699,6 +699,10 @@ let enum_map env (tables : verbs) (d : decl) =
       let enum_ty = Type_decls.resolve env sc enum in
       let ty = Type_decls.storage env type_.N.Type_expr.span (Type_decls.Stored "the type of an enum map") (Type_decls.resolve env sc type_) in
       Hashtbl.replace tables.constant_types d.id ty;
+      let not_enum t =
+        error env enum.N.Type_expr.span
+          (Printf.sprintf "an enum map ranges over an enum, and %s is not one" (quote (Ty.to_string t)))
+      in
       match enum_ty with
       | Ty.Error -> ()
       | Ty.Named (tid, _) -> (
@@ -706,15 +710,9 @@ let enum_map env (tables : verbs) (d : decl) =
           | Some { definition = Some (Enum members); _ } ->
               check_enum_entries env d tid members entries;
               add_enum_map env tables d tid property ty
-          | _ ->
-              error env enum.N.Type_expr.span
-                (Printf.sprintf "an enum map ranges over an enum, and %s is not one"
-                   (quote (Ty.to_string enum_ty))))
+          | _ -> not_enum enum_ty)
       (* Default: any other range type, a new one included, is not an enum, and is reported. *)
-      | other ->
-          error env enum.N.Type_expr.span
-            (Printf.sprintf "an enum map ranges over an enum, and %s is not one"
-               (quote (Ty.to_string other))))
+      | other -> not_enum other)
   | _ -> ()
 
 (* Files a built signature in the table for its kind of verb, where a call

@@ -9,6 +9,10 @@ val is_stamp : string -> bool
     identity hashes are equal. *)
 val same_package : string -> string -> bool
 
+(** The message for a remapping between the stamps of two packages, which
+    [remap] and the driver both report. *)
+val two_packages : string -> string -> string
+
 (** The object with every `!` placeholder replaced by [stamp], and how many
     symbols were renamed. *)
 val rewrite : stamp:string -> string -> (string * int, string) result

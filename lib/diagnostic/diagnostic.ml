@@ -19,6 +19,9 @@ let bug ?span message = raise (Internal { span; message })
 
 (* An internal error for a person: where it happened, when it is known, and
    that it is a bug to report. *)
+let headline message = "internal compiler error: " ^ message
+let stack_overflow = "the stack overflowed"
+
 let render_internal ?span message =
   let where =
     match span with

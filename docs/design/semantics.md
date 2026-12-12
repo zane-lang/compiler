@@ -26,6 +26,7 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
 | `passes/introductions.ml` | The introductions a verb's signature writes, as a list that passes 2, 4 and 5 query: which parameter introduces each type parameter, which type parameters a parameter marks, and whether a method's subject is a type parameter |
+| `model/messages.ml` | The diagnostic messages that more than one module reports, such as the list of implicit constructors that make a conversion ambiguous, each worded once |
 | `model/scope.ml` | The identifiers visible at a declaration, each with the span of its declaration, and `Scope.declare`, which reports a declaration that declares an identifier twice in one list or reuses one in scope (D14) |
 | `passes/verb_signatures.ml` | Pass 4 |
 | `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles by handing its two recursive entry points to each body's first context as a record (`Context.walk`, read through `walk.ml`), and beside it the one resolution every form of call goes through (`call_sites.ml`), its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
@@ -43,20 +44,24 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `semantics.ml` | The passes, run in order |
 
 `just check-central-modules` holds the claims of `model/entries.ml`,
-`model/intrinsics.ml`, `model/traverse.ml` and `model/env.ml`: it fails when
+`model/intrinsics.ml`, `model/traverse.ml`, `model/env.ml` and
+`model/messages.ml`: it fails when
 a pass binds a literal's payload outside `model/entries.ml`, when a checker
 module, pass, analysis or lowering module writes an intrinsic's spelling,
 when an analysis names every expression constructor, or when a module
 assigns a mutable field of a record that a view of `Env` hands out (a
-package, a type's or an alias's entry) outside the pass that fills it,
-except in the files `.github/scripts/central-modules` lists, each with its
+package, a type's or an alias's entry) outside the pass that fills it, or
+when a module writes out a message that `model/messages.ml` words, except
+in the files `.github/scripts/central-modules` lists, each with its
 reason.
 
 Rules are cited against spec commit
 [`e0b4249`](https://github.com/zane-lang/spec/tree/e0b4249), the current
 `main`, which already carries the operand-order rule of spec#199. That is newer
 than the `034f11a` pin in [`desugaring.md`](desugaring.md); nothing cited here
-changed between the two.
+changed between the two. A diagnostic cites a section through
+`Diagnostic.Cite`, and `just check-citations` fails when a cited section is
+missing from the spec revision that `tests/citations/sections.txt` lists.
 
 ---
 

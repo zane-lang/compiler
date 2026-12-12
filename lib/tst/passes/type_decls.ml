@@ -525,8 +525,7 @@ let resolve_head env scope (name : N.Name_type.t) : head =
               Declared d
           | _ :: _, [] ->
               error env span
-                (Printf.sprintf "%s is private to the package %s" (quote ident.N.Name.text)
-                   (quote pkg));
+                (Messages.private_to ~package:pkg ident.N.Name.text);
               Unknown
           | [], _ ->
               error env span

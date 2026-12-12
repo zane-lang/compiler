@@ -833,11 +833,7 @@ let rewrite_object ~random ~stamps ~rewrite ~input ~output =
     let* () =
       match stamps with
       | [ from; to_ ] when not (Rewrite.same_package from to_) ->
-          Error
-            (Printf.sprintf
-               "`%s` and `%s` are versions of two packages, since their identity hashes differ; \
-                remapping moves references between versions of one package"
-               from to_)
+          Error (Rewrite.two_packages from to_)
       | _ -> Ok ()
     in
     let* contents =

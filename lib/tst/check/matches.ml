@@ -71,7 +71,7 @@ let match_ env ~flow ctx (m : N.Match_expr.t) =
                       Uses.add (Env.uses env) p.N.Match_pattern.case.N.Name.span (Uses.Member (tid, case));
                     if not (List.mem case members) then
                       error env p.N.Match_pattern.case.N.Name.span
-                        (Printf.sprintf "%s has no member %s" (quote tid.Ty.name) (quote case));
+                        (Messages.no_member ~owner:tid.Ty.name case);
                     (match p.N.Match_pattern.binder with
                     | Some b ->
                         error env b.N.Name.span

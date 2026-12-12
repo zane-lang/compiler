@@ -83,8 +83,8 @@ let name_value env ctx (n : N.Name_expr.t) =
           | [] ->
               error env span
                 (if found <> [] then
-                   Printf.sprintf "%s is private to the package %s" (quote ident.N.Name.text) (quote pkg)
-                 else Printf.sprintf "the package %s has no member %s" (quote pkg) (quote ident.N.Name.text));
+                   Messages.private_to ~package:pkg ident.N.Name.text
+                 else Messages.no_package_member ~package:pkg ident.N.Name.text);
               invalid span))
   | N.Name_expr.Intrinsic { package = ns; ident } -> (
       let ns = ns.N.Name.text and text = ident.N.Name.text in

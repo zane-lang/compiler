@@ -165,13 +165,15 @@ let store env w into v = if owning env into then move env w v
 (* Spent places                                                           *)
 (* ---------------------------------------------------------------------- *)
 
+(* The message for a use of the symbol [name] after a move on line [at]. *)
+let spent name at = Printf.sprintf "%s was moved on line %d, and is spent until a store refills it" name (line at)
+
 (* A use of [l] at field [path] ([] for the symbol itself). *)
 let use env w (e : T.Expr.t) (l : T.Local.t) path =
   let name = Env.quote l.T.Local.name in
   match Hashtbl.find_opt w.spent l.T.Local.id with
   | Some at ->
-      Env.error env e.T.Expr.span
-        (Printf.sprintf "%s was moved on line %d, and is spent until a store refills it" name (line at))
+      Env.error env e.T.Expr.span (spent name at)
   | None -> (
       let moved = Option.value ~default:[] (Hashtbl.find_opt w.partly l.T.Local.id) in
       match List.find_opt (fun (p, _) -> overlaps p path) moved with
@@ -183,8 +185,7 @@ let use env w (e : T.Expr.t) (l : T.Local.t) path =
                   as a whole until a store refills that field"
                  name (Env.quote (dotted p)) (line at)
              else
-               Printf.sprintf "%s was moved on line %d, and is spent until a store refills it"
-                 (Env.quote (dotted (l.T.Local.name :: p))) (line at))
+               spent (Env.quote (dotted (l.T.Local.name :: p))) at)
       | None -> ())
 
 (* ---------------------------------------------------------------------- *)
