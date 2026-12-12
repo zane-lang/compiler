@@ -21,6 +21,8 @@ let rec laid_out (t : Tty.t) =
   match t with
   | Tty.Roaming t -> laid_out t
   | Tty.Named _ -> true
+  (* Default: only a reference, a roaming value and a declared type are taken apart here; any other
+     type has a known layout only as a text or a list. *)
   | _ -> Types.is_text t || Types.is_list t
 
 let func st (v : verb) : Func.t =
@@ -46,6 +48,8 @@ let func st (v : verb) : Func.t =
              (§4.2), so its whole slot is there for the call too. *)
           (match p.T.Local.ty with
           | Tty.Reference r when laid_out r -> places := (id, ty st p.T.Local.span r) :: !places
+          (* Default: only a reference parameter to a laid-out type names a place; any other
+             parameter names none. *)
           | _ -> ());
           Hashtbl.replace env p.T.Local.id (slot st p.T.Local.ty id);
           (id, ty st p.T.Local.span p.T.Local.ty)
@@ -202,6 +206,8 @@ let name_lambdas st owner (code : Tst.Bodies.code) =
         st.lambdas <- (body, symbol) :: st.lambdas;
         st.marked <- (inner, (lambda, e.T.Expr.span)) :: st.marked;
         Hashtbl.replace st.comptime symbol e.T.Expr.span
+    (* Default: only a compile-time expression not yet marked becomes a lambda; any other expression
+       is walked through its parts. *)
     | _ -> ());
     List.iter part (Tst.Traverse.parts e)
   and part = function
@@ -241,6 +247,8 @@ let library_roots st (root : T.Package.t) =
           Hashtbl.replace st.exported ("lambda " ^ Lower_lambda.lambda ~export:(Option.is_some export) st span ty l) ()
       | T.Decl.Type { name; params = []; definition = T.Decl.Handle (h, kind); _ } ->
           ignore (handle_thunks st (Tty.Named ({ Tty.package = root.T.Package.name; name }, [])) (h, kind))
+      (* Default: only a handle type without parameters gets thunks in a library; any other
+         declaration gets none. *)
       | _ -> ())
     root.T.Package.decls
 
@@ -269,6 +277,7 @@ let roots_of_glue st (pkg : T.Package.t) =
 let spawned (p : T.Program.t) =
   let found = ref [] in
   let call (e : T.Expr.t) =
+    (* Default: only a spawn wraps the call it runs; any other expression is the call itself. *)
     found := (match e.T.Expr.node with T.Expr.Spawn inner -> inner | _ -> e) :: !found
   in
   (* A worker pool runs its work on the pool's threads (concurrency.md
@@ -278,13 +287,19 @@ let spawned (p : T.Program.t) =
   let pooled (e : T.Expr.t) =
     match e.T.Expr.node with
     | T.Expr.Construct { ctor = { owner = S.Intrinsic { Tst.Intrinsic.lowering = Tst.Intrinsic.Construct Tst.Intrinsic.New_pool; _ }; _ }; _ } -> found := e :: !found
+    (* Default: only a worker pool's constructor runs work on other threads; any other expression
+       runs none. *)
     | _ -> ()
   in
   let rec block (b : T.Block.t) = List.iter stat b.T.Block.stats
   and stat (s : T.Stat.t) =
+    (* Default: only a spawn statement spawns; the expressions in any other statement are checked
+       below. *)
     (match s.T.Stat.node with T.Stat.Spawn e -> call e | _ -> ());
     List.iter expr (Tst.Traverse.stat_exprs s)
   and expr (e : T.Expr.t) =
+    (* Default: only a spawn expression spawns; any other expression is checked for a worker pool.
+       *)
     (match e.T.Expr.node with T.Expr.Spawn inner -> call inner | _ -> pooled e);
     List.iter
       (function
@@ -310,6 +325,8 @@ let c_held_shared st (p : T.Program.t) =
       (fun (e : T.Export.t) ->
         match Hashtbl.find_opt decls e.T.Export.decl with
         | Some { T.Decl.node = T.Decl.Constant { ty = Tty.Verb fv; _ }; _ } -> Some fv
+        (* Default: only an exported constant of a verb type is a function; any other declaration is
+           not. *)
         | _ -> None)
       p.T.Program.exports
   in
@@ -357,7 +374,11 @@ let written_back st calls =
     | T.Expr.Call_value { callee; args = T.Arg.Value s :: _; _ } -> (
         match Tty.strip_mode callee.T.Expr.ty with
         | Tty.Verb fv when not (fv.Tty.is_mut && Option.is_some fv.Tty.this_) -> None
+        (* Default: only a verb that writes its subject writes it back; any other callee type writes
+           nothing back. *)
         | _ -> Some s)
+    (* Default: only a call and a call through a value write a subject back; any other expression
+       writes none. *)
     | _ -> None
   in
   List.filter_map
@@ -397,7 +418,9 @@ let constants_in_order (p : T.Program.t) =
   let constant (d : T.Decl.t) =
     match d.T.Decl.node with
     | T.Decl.Constant { value = { T.Expr.node = T.Expr.Lambda _; _ }; _ } -> None
+    (* Default: a constant other than a lambda has a value to make in order. *)
     | T.Decl.Constant _ -> Some d.T.Decl.id
+    (* Default: only a constant has a value to make; any other declaration has none. *)
     | _ -> None
   in
   List.concat_map
@@ -515,6 +538,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
             if st.stamped pkg.T.Package.name then Hashtbl.replace st.imported ("lambda " ^ owner) ();
             st.lambdas <- (body, owner) :: st.lambdas;
             name_lambdas st owner (Tst.Bodies.Block body)
+        (* Default: a constant other than a lambda names the lambdas in its value. *)
         | _ -> name_lambdas st owner (Tst.Bodies.Value value))
     | Tst.Bodies.Verb { signature; params; body } -> add decl [] signature params body
     | Tst.Bodies.Subscript { signature; params; place } -> add decl [] signature params (returning place)
@@ -641,6 +665,8 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
                     match d.T.Decl.node with
                     | T.Decl.Constant { value = { T.Expr.node = T.Expr.Lambda l; ty; span }; _ } when d.T.Decl.id = e.T.Export.decl ->
                         Some (Lower_lambda.lambda ~export:true st span ty l)
+                    (* Default: only an exported lambda constant becomes an exported function; any
+                       other declaration does not. *)
                     | _ -> None)
                   pkg.T.Package.decls)
               p.T.Program.packages
