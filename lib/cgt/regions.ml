@@ -109,6 +109,9 @@ let rec lent_place a (e : Expr.t) =
   | Expr.Runtime { fn = Runtime.List_push | Runtime.List_at | Runtime.Array_at; args = l :: _ }
     ->
       lent_place a l
+  (* Default: only a lent parameter, a local defined from a lent place, and a member or element
+     reached through one are lent places; any other address, a new node included, is not, which
+     keeps the owner from being freed early. *)
   | _ -> false
 
 (* An expression evaluated in [st]: the state after it, and whether its value
@@ -127,6 +130,7 @@ let rec ex a st ~moving (e : Expr.t) =
           (st, false)
       | Expr.Take { address = { Expr.node = Expr.Address c; _ }; _ } when carried c st ->
           if moving then (drop c st, true) else raise Unknown
+      (* Default: a take from any other address only reads that address and moves no owner. *)
       | Expr.Take { address; _ } -> (read st address, false)
       (* A box's block on its way into its slot in 32 bits (Ref32) carries
          the owner the block holds, as the box does. *)
@@ -298,9 +302,13 @@ let followed (f : Func.t) ~entry ~start ~event ~refills ~keeps =
 
 (* Tests whether the function moves the owner held in slot [h] on. *)
 let moved_on f h ~keeps =
+  (* Default: only the address of slot [h] names the slot; any other expression does not. *)
   let is_h (e : Expr.t) = match e.Expr.node with Expr.Address x -> x = h | _ -> false in
   followed f ~entry:false
+    (* Default: only the statement that holds slot [h] starts the walk. *)
     ~start:(function Stat.Hold { id; _ } -> id = h | _ -> false)
+    (* Default: only a take from slot [h] moves the owner on; any other expression is not the event.
+       *)
     ~event:(function { Expr.node = Expr.Take { address; _ }; _ } -> is_h address | _ -> false)
     ~refills:is_h ~keeps
 
@@ -320,10 +328,15 @@ let held_params (f : Func.t) =
         match List.find_index (fun (q, _) -> q = p) f.Func.params with
         | Some j -> found := (j, id) :: !found
         | None -> ())
+    (* Default: only a parameter read is recorded; a held value of any other node is not a
+       parameter. *)
     | _ -> ()
   in
   walk_stats
+    (* Default: only [Held] holds a value; any other expression, a new node included, holds none,
+       and [walk_stats] reaches its parts. *)
     (fun e -> match e.Expr.node with Expr.Held { id; value; _ } -> hold id value | _ -> ())
+    (* Default: only [Hold] holds a value; any other statement holds none. *)
     (function Stat.Hold { id; value; _ } -> hold id value | _ -> ())
     f.Func.body;
   List.rev !found
@@ -331,7 +344,9 @@ let held_params (f : Func.t) =
 let holds_in body =
   let found = ref [] in
   walk_stats
+    (* Default: only [Held] holds a slot; any other expression, a new node included, holds none. *)
     (fun e -> match e.Expr.node with Expr.Held { id; _ } -> found := id :: !found | _ -> ())
+    (* Default: only [Hold] holds a slot; any other statement holds none. *)
     (function Stat.Hold { id; _ } -> found := id :: !found | _ -> ())
     body;
   List.rev !found
@@ -379,6 +394,8 @@ let taken_params funcs ~keeps =
     (fun (f : Func.t) ->
       walk_stats
         (fun e ->
+          (* Default: only a function's address lets an unknown caller reach the function; any other
+             expression does not. *)
           match e.Expr.node with Expr.Function s -> Hashtbl.replace addressed s () | _ -> ())
         (fun _ -> ())
         f.Func.body)
@@ -393,6 +410,8 @@ let taken_params funcs ~keeps =
         | Expr.Local x when x = p -> reads := e :: !reads
         | Expr.Copy { value = { Expr.node = Expr.Local x; _ }; _ } when x = p ->
             reads := e :: !reads
+        (* Default: only a read of [p], bare or copied, counts as a read of the parameter; any other
+           expression does not. *)
         | _ -> ())
       (fun _ -> ())
       f.Func.body;
@@ -410,6 +429,8 @@ let taken_params funcs ~keeps =
               ~refills:(fun _ -> false)
               ~keeps:taken_keeps
           then Hashtbl.replace table (f.Func.symbol, j) (copy, layout)
+      (* Default: a parameter read other than once through a single copy is not taken, which keeps
+         the copy. *)
       | _ -> ()
   (* A taken parameter keeps a fresh argument too: the callee, or its
      taking copy, is given the value itself. *)
@@ -441,6 +462,7 @@ let taking symbol = symbol ^ ".taken"
 
 (* For an argument that its caller held a borrowed fresh value in before the
    call read it (Lower.borrow): the value itself. *)
+(* Default: only [Held] marks a borrowed fresh value; any other argument is passed as it is. *)
 let borrowed (e : Expr.t) = match e.Expr.node with Expr.Held { value; _ } -> Some value | _ -> None
 
 let take_params funcs (table, cloned) =
@@ -451,6 +473,8 @@ let take_params funcs (table, cloned) =
        is the parameter itself. *)
     let fe (e : Expr.t) =
       if List.exists (fun c -> c == e) copies then
+        (* Default: only a taken parameter's copy is replaced by the parameter itself; any other
+           expression keeps its form. *)
         match e.Expr.node with Expr.Copy { value; _ } -> Some value | _ -> None
       else None
     in
@@ -482,6 +506,8 @@ let take_params funcs (table, cloned) =
             Some { e with Expr.node = Expr.Call { fn = taking fn; args = List.mapi pass args } }
           end
           else Some { e with Expr.node = Expr.Call { fn; args } }
+      (* Default: only a call passes arguments to parameters; any other expression is rewritten by
+         [fe] in a function rewritten in place, and left alone otherwise. *)
       | _ -> if own then fe e else None
     in
     let rewrite ~own (f : Func.t) =
@@ -532,9 +558,13 @@ let needed ~wants ~keeps symbol id body =
   in
   wanted
   || exists_in body
+       (* Default: only [Held] can name the arena; any other expression, a new node included, names
+          none. *)
        ~expr:(fun e -> match e.Expr.node with Expr.Held { scope; _ } -> scope = id | _ -> false)
        ~stat:(function
        | Stat.Hold { scope; _ } | Stat.Reserve { scope; _ } | Stat.Spawn { scope; _ } -> scope = id
+       (* Default: only a hold, a reservation and a spawn name an arena; any other statement names
+          none. *)
        | _ -> false)
 
 let prune ~wants ~keeps (f : Func.t) =
@@ -542,6 +572,7 @@ let prune ~wants ~keeps (f : Func.t) =
     match s with
     | Stat.Scope { id; body } when not (needed ~wants ~keeps f.Func.symbol id body) ->
         Some (map_stats (fun _ -> None) fs body)
+    (* Default: only a scope nothing needs is dropped; any other statement is kept. *)
     | _ -> None
   in
   { f with Func.body = map_stats (fun _ -> None) fs f.Func.body }
@@ -559,6 +590,8 @@ let foldable ~wants ~keeps ~arenaless (f : Func.t) =
       let nested =
         exists_in body ~expr:(fun _ -> false) ~stat:(function
           | Stat.Scope _ | Stat.Spawn _ | Stat.Reserve _ | Stat.Join _ -> true
+          (* Default: only a scope, a spawn, a reservation and a join nest arenas; any other
+             statement nests none. *)
           | _ -> false)
       in
       let wanted =
@@ -575,6 +608,8 @@ let foldable ~wants ~keeps ~arenaless (f : Func.t) =
         | Expr.Take _ -> false
         | Expr.Address v -> List.mem v !slots || List.mem v !pointers
         | Expr.Local v -> List.mem v !pointers
+        (* Default: any other expression names a slot when one of its parts does, which reaches a
+           new node's parts. *)
         | _ ->
             let es, bodies = expr_parts e in
             List.exists names es || List.exists (List.exists stat_names) bodies
@@ -584,11 +619,14 @@ let foldable ~wants ~keeps ~arenaless (f : Func.t) =
       in
       walk_stats
         (fun e ->
+          (* Default: only [Held] holds a slot; any other expression holds none. *)
           match e.Expr.node with Expr.Held { id; value; _ } -> if names value then slots := id :: !slots | _ -> ())
         (function
           | Stat.Let { id; value } | Stat.Assign { place = { Expr.local = id; _ }; value } ->
               if names value then pointers := id :: !pointers
           | Stat.Hold { id; value; _ } -> if names value then slots := id :: !slots
+          (* Default: only a let, an assignment and a hold store an address; any other statement
+             stores none. *)
           | _ -> ())
         body;
       let lent_out = ref false in
@@ -598,11 +636,14 @@ let foldable ~wants ~keeps ~arenaless (f : Func.t) =
           | Expr.Call { fn; args } ->
               if List.exists names args && not (arenaless fn) then lent_out := true
           | Expr.Call_value { args; _ } -> if List.exists names args then lent_out := true
+          (* Default: only a call and a call through a value lend a callee an address; any other
+             expression lends none. *)
           | _ -> ())
         (fun _ -> ())
         body;
       (not nested) && (not wanted) && (not !lent_out)
       && List.for_all (fun h -> moved_on f h ~keeps) holds
+  (* Default: only a function whose body is one scope can have the scope folded away. *)
   | _ -> false
 
 (* The function's owners held in slots of its own: a hold becomes a `let`,
@@ -624,13 +665,17 @@ let fold (f : Func.t) =
            stands for. *)
         | Expr.Held { id; scope; value; layout } ->
             Some (map_expr fe fs (Stat.held_expansion ~fresh ~id ~scope ~value ~layout))
+        (* Default: only a take from a held slot and [Held] change when the arena goes; any other
+           expression keeps its form, and its parts are still rewritten. *)
         | _ -> None
       and fs (s : Stat.t) =
         match s with
         | Stat.Hold { id; value; _ } -> Some [ Stat.Let { id; value = map_expr fe fs value } ]
+        (* Default: only [Hold] changes when the arena goes; any other statement keeps its form. *)
         | _ -> None
       in
       { f with Func.body = map_stats fe fs body }
+  (* Default: only a function whose body is one scope is folded. *)
   | _ -> f
 
 (* Whether a function, and every function it calls, opens no arena: the
@@ -642,7 +687,10 @@ let arenaless_of funcs =
     (fun (f : Func.t) ->
       let opens =
         exists_in f.Func.body
+          (* Default: only a call through a value can open an arena in an unknown callee; any other
+             expression opens none. *)
           ~expr:(fun e -> match e.Expr.node with Expr.Call_value _ -> true | _ -> false)
+          (* Default: only a scope and a spawn open an arena; any other statement opens none. *)
           ~stat:(function Stat.Scope _ | Stat.Spawn _ -> true | _ -> false)
       in
       Hashtbl.replace table f.Func.symbol (has_body f && not opens))
@@ -656,6 +704,7 @@ let arenaless_of funcs =
         if get f.Func.symbol
            && exists_in f.Func.body
                 ~expr:(fun e ->
+                  (* Default: only a direct call names a callee; any other expression names none. *)
                   match e.Expr.node with Expr.Call { fn; _ } -> not (get fn) | _ -> false)
                 ~stat:(fun _ -> false)
         then begin
@@ -675,6 +724,7 @@ let arenaless_of funcs =
    read the slot until the drain joins it. *)
 let returned_moves (f : Func.t) =
   let spawns =
+    (* Default: only [Spawn] spawns; any other statement spawns nothing. *)
     exists_in f.Func.body ~expr:(fun _ -> false) ~stat:(function Stat.Spawn _ -> true | _ -> false)
   in
   if spawns then f
@@ -683,10 +733,12 @@ let returned_moves (f : Func.t) =
     let holds_inside body =
       let scopes = ref [] and holds = ref [] in
       walk_stats
+        (* Default: only [Held] holds a slot; any other expression holds none. *)
         (fun e -> match e.Expr.node with Expr.Held { id; scope; _ } -> holds := (id, scope) :: !holds | _ -> ())
         (function
           | Stat.Scope { id; _ } -> scopes := id :: !scopes
           | Stat.Hold { id; scope; _ } -> holds := (id, scope) :: !holds
+          (* Default: only a scope and a hold are recorded; any other statement records nothing. *)
           | _ -> ())
         body;
       List.filter_map (fun (h, scope) -> if List.mem scope !scopes then Some h else None) !holds
@@ -713,6 +765,8 @@ let returned_moves (f : Func.t) =
           |> Option.map (fun inner -> rebuilt (Expr.Escape { x with value = inner }))
       | Expr.Case { index; payload } ->
           Option.map (fun payload -> rebuilt (Expr.Case { index; payload })) (moved holds payload)
+      (* Default: only a copy from a held slot, an abort's double escape, and a case over one can
+         move out of the slot; any other expression keeps its copy. *)
       | _ -> None
     in
     (* [exits] is each expansion the code is in: its label, the local its
@@ -729,9 +783,12 @@ let returned_moves (f : Func.t) =
             | _ -> value
           in
           Stat.Assign { a with value } :: stats exits rest
+      (* Default: only an assignment followed by a [Leave] stores an expansion's result; any other
+         list of statements is walked on. *)
       | Stat.Return value :: rest ->
           let value = expr exits value in
           Stat.Return (Option.value ~default:value (moved all value)) :: stats exits rest
+      (* Default: any other statement is walked part by part, which reaches a new node's parts. *)
       | s :: rest -> map_stat_parts (expr exits) (stats exits) s :: stats exits rest
       | [] -> []
     and expr exits (e : Expr.t) =
@@ -739,6 +796,7 @@ let returned_moves (f : Func.t) =
       | Expr.Expand { label; body; result } ->
           let exits = (label, (result, holds_inside body)) :: exits in
           { e with Expr.node = Expr.Expand { label; body = stats exits body; result } }
+      (* Default: only an expansion adds an exit; any other expression is walked part by part. *)
       | _ -> map_expr_parts (expr exits) (stats exits) e
     in
     { f with Func.body = stats [] f.Func.body }
@@ -760,6 +818,7 @@ let sink_holds (f : Func.t) =
   let mentions (e : Expr.t) =
     let seen = ref [] in
     walk_stats
+      (* Default: only a local and an address name a local; any other expression names none. *)
       (fun e -> match e.Expr.node with Expr.Local x | Expr.Address x -> seen := x :: !seen | _ -> ())
       (fun _ -> ())
       [ Stat.Eval e ];
@@ -767,6 +826,7 @@ let sink_holds (f : Func.t) =
   in
   let addressed = Hashtbl.create 16 in
   walk_stats
+    (* Default: only [Address] takes a local's address; any other expression takes none. *)
     (fun e -> match e.Expr.node with Expr.Address x -> Hashtbl.replace addressed x () | _ -> ())
     (fun _ -> ())
     f.Func.body;
@@ -775,12 +835,18 @@ let sink_holds (f : Func.t) =
     | Expr.Int _ | Expr.Float _ | Expr.Bool _ | Expr.Unit | Expr.Address _ -> true
     | Expr.Local x -> not (List.mem x held || Hashtbl.mem addressed x)
     | Expr.Offset { base; _ } -> simple held base
+    (* Default: only a constant, an address, an unheld local and an offset from one are simple; any
+       other argument, a new node included, could read the held value, so the hold is not sunk past
+       it. *)
     | _ -> false
   in
   let count h stats =
     let n = ref 0 in
     walk_stats
+      (* Default: only a local and an address of [h] count as uses; any other expression counts
+         none. *)
       (fun e -> match e.Expr.node with Expr.Local x | Expr.Address x when x = h -> incr n | _ -> ())
+      (* Default: only an assignment to [h] counts as a write; any other statement counts none. *)
       (function Stat.Assign { place; _ } when place.Expr.local = h -> n := !n + 2 | _ -> ())
       stats;
     !n
@@ -795,16 +861,22 @@ let sink_holds (f : Func.t) =
                 | ({ Expr.node = Expr.Local x; ty } : Expr.t) :: rest when x = h ->
                     Some ({ Expr.node = Expr.Held { id = h; scope; value = held; layout }; ty } :: rest)
                 | a :: rest when simple (mentions held) a -> Option.map (fun rest -> a :: rest) (go rest)
+                (* Default: an argument list whose head is neither the held local nor simple keeps
+                   the hold where it is. *)
                 | _ -> None
               in
               Option.map (fun args -> { call with Expr.node = Expr.Call { fn; args } }) (go args)
+          (* Default: only a direct call takes the held value as an argument. *)
           | _ -> None
         in
         match s with
         | Stat.Eval c -> Option.map (fun c -> Stat.Eval c) (into c)
         | Stat.Let ({ value; _ } as l) -> Option.map (fun value -> Stat.Let { l with value }) (into value)
         | Stat.Return c -> Option.map (fun c -> Stat.Return c) (into c)
+        (* Default: only an evaluation, a let and a return can take the held value into a call; any
+           other statement keeps the hold where it is. *)
         | _ -> None)
+    (* Default: only a hold can be sunk. *)
     | _ -> None
   in
   let rec stats = function
@@ -815,10 +887,12 @@ let sink_holds (f : Func.t) =
               match sink hold s with
               | Some s -> within (s :: after)
               | None -> hold :: within (s :: after))
+          (* Default: any other statement inside the scope is walked part by part. *)
           | s :: after -> map_stat_parts expr stats s :: within after
           | [] -> []
         in
         Stat.Scope { sc with body = within body } :: stats rest
+    (* Default: any other statement is walked part by part, which reaches a new node's parts. *)
     | s :: rest -> map_stat_parts expr stats s :: stats rest
     | [] -> []
   and expr e = map_expr_parts expr stats e in
@@ -826,19 +900,24 @@ let sink_holds (f : Func.t) =
 
 let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
   let spawns =
+    (* Default: only [Spawn] spawns; any other statement spawns nothing. *)
     exists_in f.Func.body ~expr:(fun _ -> false) ~stat:(function Stat.Spawn _ -> true | _ -> false)
   in
   if spawns then f
   else
     let mentions h stats =
       exists_in stats
+        (* Default: only a local and an address name [h]; any other expression does not. *)
         ~expr:(fun e -> match e.Expr.node with Expr.Local x | Expr.Address x -> x = h | _ -> false)
+        (* Default: only an assignment to [h] mentions it as a statement; the expressions in any
+           other statement are checked one by one. *)
         ~stat:(function Stat.Assign { place = { Expr.local; _ }; _ } -> local = h | _ -> false)
     in
     let take_whole h (value : Expr.t) =
       match value.Expr.node with
       | Expr.Copy { value = { Expr.node = Expr.Local x; _ }; layout } when x = h ->
           Some { value with Expr.node = Expr.Take { address = { Expr.node = Expr.Address h; ty = Ty.Ptr }; layout } }
+      (* Default: only a copy of [h] becomes a move; any other value keeps its form. *)
       | _ -> None
     in
     let take h (value : Expr.t) =
@@ -858,6 +937,7 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                     { value with Expr.node = Expr.Call { c with args = List.map2 (fun a m -> Option.value m ~default:a) args moved } }
               | false -> None)
           | _ -> None)
+      (* Default: a last read that is not the only argument reading [h] keeps its copy. *)
       | _ -> None
     in
     (* [stats], after which nothing reads [h], with the last read of [h]
@@ -889,6 +969,8 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
               _;
             } ->
             Some f
+        (* Default: only a call whose arguments read [h] or a copy can move; any other value keeps
+           its copy. *)
         | _ -> None
       in
       match flag with
@@ -901,7 +983,11 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                 Some (Stat.If { cond; body = last h t } :: tail)
             (* Reads of [h] before the `if`, such as its condition's, come
                before the move. *)
+            (* Default: only an [if] that assigns the flag after it ends the search; any other
+               statement is kept before it. *)
             | s :: tail -> Option.map (fun tail -> s :: tail) (then_ r tail)
+            (* Default: only a statement list ending at the flag's [if] has a [then] branch to move
+               in. *)
             | _ -> None
           in
           let rec back after = function
@@ -912,6 +998,8 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                    both. *)
                 let flag_written =
                   exists_in after ~expr:(fun _ -> false)
+                    (* Default: only an assignment to the flag writes the flag; any other statement
+                       does not. *)
                     ~stat:(function Stat.Assign { place = { Expr.local; _ }; _ } -> local = f | _ -> false)
                 in
                 if mentions h after || flag_written then None
@@ -921,6 +1009,7 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                       List.rev_append earlier
                         (Stat.Let { id; value = { v with Expr.node = Expr.Expand { x with body } } } :: after))
                     (then_ r body)
+            (* Default: any other statement before the flag is kept as it is. *)
             | s :: earlier -> back (s :: after) earlier
           in
           Option.value (back [] (List.rev before)) ~default:before
@@ -943,8 +1032,12 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
           match take h p.value with
           | Some value -> Stat.Eval { e with Expr.node = Expr.Push { p with value } }
           | None -> s)
+      (* Default: only an evaluation, a push and a return can move the last read of [h]; any other
+         statement keeps its copy. *)
       | Stat.Eval value -> ( match take h value with Some value -> Stat.Eval value | None -> s)
       | Stat.Return value -> ( match take h value with Some value -> Stat.Return value | None -> s)
+      (* Default: only an evaluation, a push and a return can move the last read of [h]; any other
+         statement keeps its copy. *)
       | _ -> s
     in
     let rec stats = function
@@ -956,6 +1049,8 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                    reference after its last read by name, so it keeps its
                    copies. *)
                 let addressed_before =
+                  (* Default: only [Address] takes the address of [h]; any other expression does
+                     not. *)
                   exists_in inner ~expr:(fun e -> match e.Expr.node with Expr.Address x -> x = h | _ -> false) ~stat:(fun _ -> false)
                 in
                 let after = if addressed_before then inner else last h inner in
@@ -970,6 +1065,8 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                     match e.Expr.node with
                     | Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } when x = h -> incr takes
                     | Expr.Address x when x = h -> incr addressed
+                    (* Default: only a take from [h] and the address of [h] are counted; any other
+                       expression is neither. *)
                     | _ -> ())
                   (fun _ -> ())
                   after;
@@ -979,11 +1076,14 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                 let unconditional =
                   let outside_ifs =
                     map_stats (fun _ -> None)
+                      (* Default: only an [if] has its body dropped; any other statement is kept. *)
                       (function Stat.If { cond; _ } -> Some [ Stat.If { cond; body = [] } ] | _ -> None)
                   in
                   let takes_h stats =
                     exists_in (outside_ifs stats)
                       ~expr:(fun e ->
+                        (* Default: only a take from [h] moves the owner out; any other expression
+                           does not. *)
                         match e.Expr.node with Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } -> x = h | _ -> false)
                       ~stat:(fun _ -> false)
                   in
@@ -999,10 +1099,13 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                   and reaches (s : Stat.t) =
                     match s with
                     | Stat.Scope { body; _ } | Stat.Eval { Expr.node = Expr.Expand { body; _ }; _ } -> reached body
+                    (* Default: any other statement reaches its end unless it returns or leaves. *)
                     | _ ->
                         not
                           (exists_in [ s ] ~expr:(fun _ -> false) ~stat:(function
                             | Stat.Return _ | Stat.Leave _ -> true
+                            (* Default: only a return and a leave end the path early; any other
+                               statement does not. *)
                             | _ -> false))
                   in
                   reached after
@@ -1012,14 +1115,18 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                     match e.Expr.node with
                     | Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } when x = h ->
                         Some { e with Expr.node = Expr.Local h }
+                    (* Default: only a take from [h] becomes a read of the local; any other
+                       expression keeps its form. *)
                     | _ -> None
                   in
                   Stat.Let { id = h; value } :: map_stats fe (fun _ -> None) after
                 else hold :: after
+            (* Default: any other statement inside the scope is walked part by part. *)
             | s :: after -> map_stat_parts expr stats s :: within after
             | [] -> []
           in
           Stat.Scope { sc with body = within body } :: stats rest
+      (* Default: any other statement is walked part by part, which reaches a new node's parts. *)
       | s :: rest -> map_stat_parts expr stats s :: stats rest
       | [] -> []
     and expr e = map_expr_parts expr stats e in
@@ -1034,7 +1141,10 @@ let checked (f : Func.t) =
       when not (List.mem scope opened) ->
         Diagnostic.bug
           (Printf.sprintf "regions: `%s` uses arena %%%d outside it" f.Func.symbol scope)
+    (* Default: only a hold, a reservation and a spawn name an arena; any other statement names
+       none. *)
     | _ -> ());
+    (* Default: only a scope opens an arena; any other statement opens none. *)
     let opened = match s with Stat.Scope { id; _ } -> id :: opened | _ -> opened in
     let es, bodies = stat_parts s in
     List.iter (expr opened) es;
@@ -1043,6 +1153,7 @@ let checked (f : Func.t) =
     (match e.Expr.node with
     | Expr.Held { scope; _ } when not (List.mem scope opened) ->
         Diagnostic.bug (Printf.sprintf "regions: `%s` uses arena %%%d outside it" f.Func.symbol scope)
+    (* Default: only [Held] names an arena; any other expression names none. *)
     | _ -> ());
     let es, bodies = expr_parts e in
     List.iter (expr opened) es;
@@ -1071,6 +1182,8 @@ let run ~wants (p : Nodes.Program.t) =
           (function
             | Stat.Scope { id; _ } ->
                 Option.iter (Hashtbl.replace wants (s, id)) (Hashtbl.find_opt wants (origin s, id))
+            (* Default: only a scope can have an arena a caller wants; any other statement has none.
+               *)
             | _ -> ())
           f.Func.body)
     funcs;
