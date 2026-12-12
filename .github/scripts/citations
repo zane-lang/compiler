@@ -128,7 +128,7 @@ def citations(source):
         for number in re.findall(NUMBER, m.group(2)):
             yield m.start(), m.group(1), number, "free"
     for m in FREE_DESIGN.finditer(flat):
-        yield m.start(), m.group(1), m.group(2).lstrip("§ "), "design"
+        yield m.start(), m.group(1), m.group(2).lstrip("§").strip(), "design"
     for m in CITE_SPEC.finditer(source):
         for number in numbers(m.group(2)):
             yield m.start(), m.group(1), number, "cite"
