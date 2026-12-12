@@ -163,8 +163,7 @@ The same reading finds every `match` over the tree types that
 [CONTRIBUTING.md](../CONTRIBUTING.md#list-the-constructors-in-a-match-over-a-tree-type)
 names. `code_map --matches` writes the list of those items, which is
 [`match-sites.md`](match-sites.md); `--check-defaults` also prints each
-default arm that has no `Default:` comment and exits with status 1, and
-`--exempt DIR` leaves the files under `DIR` out of that report. `--match-types`
+default arm that has no `Default:` comment and exits with status 1. `--match-types`
 replaces the six tree types with others, which the tool's tests use.
 `just match-sites` rewrites the file, and `just check-match-sites` compares it
 with the code and runs the comment check.

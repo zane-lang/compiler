@@ -220,8 +220,6 @@ check-file-sizes:
 check-central-modules:
 	.github/scripts/central-modules
 
-# The back end's default arms are decided in the step after this one; until
-# then its directories are exempt from the comment rule.
 [group('check')]
 [doc('docs/match-sites.md matches the code, and every default arm over the tree types states why it is conservative')]
 [script]
@@ -231,7 +229,6 @@ check-match-sites:
 	trap 'rm -f "$written"' EXIT
 	status=0
 	_build/default/tools/code_map/code_map.exe --matches --check-defaults \
-		--exempt lib/cgt --exempt lib/codegen --exempt lib/optimize \
 		-o "$written" lib bin || status=1
 	if ! diff -u docs/match-sites.md "$written"; then
 		echo "docs/match-sites.md is out of date; run \`just match-sites\` and commit it" >&2

@@ -342,9 +342,8 @@ file against the code.
 
 ## `Cgt.Nodes.Expr.node`
 
-### With a default arm (111)
+### With a default arm (104)
 
-- `changes_expr` in `lib/cgt/list_pure.ml`
 - `expand` in `lib/cgt/lower_calls.ml`
 - `body` in `lib/cgt/lower_foreign.ml`
 - `alone` in `lib/cgt/memo.ml`
@@ -379,7 +378,6 @@ file against the code.
 - `in_memory` in `lib/codegen/emit.ml`
 - `stat` in `lib/codegen/emit.ml`
 - `unwritten` in `lib/codegen/emit.ml`
-- `layout` in `lib/codegen/frames.ml`
 - `closed` in `lib/codegen/interleave.ml`
 - `is_walk` in `lib/codegen/interleave.ml`
 - `mentions` in `lib/codegen/interleave.ml`
@@ -390,7 +388,6 @@ file against the code.
 - `bound_in` in `lib/codegen/lookahead.ml`
 - `list_address` in `lib/codegen/lookahead.ml`
 - `members_only` in `lib/codegen/lookahead.ml`
-- `readable` in `lib/codegen/lookahead.ml`
 - `reads_element` in `lib/codegen/lookahead.ml`
 - `resolve` in `lib/codegen/lookahead.ml`
 - `targets` in `lib/codegen/lookahead.ml`
@@ -407,7 +404,6 @@ file against the code.
 - `fresh_list` in `lib/codegen/loop_shapes.ml`
 - `idle_counter` in `lib/codegen/loop_shapes.ml`
 - `invariant_lists` in `lib/codegen/loop_shapes.ml`
-- `light` in `lib/codegen/loop_shapes.ml`
 - `looped_pushes` in `lib/codegen/loop_shapes.ml`
 - `may_grow` in `lib/codegen/loop_shapes.ml`
 - `members_only` in `lib/codegen/loop_shapes.ml`
@@ -421,7 +417,6 @@ file against the code.
 - `pool_locals` in `lib/codegen/pool_cache.ml`
 - `site` in `lib/optimize/comptime.ml`
 - `own` in `lib/optimize/comptime_writes.ml`
-- `reached` in `lib/optimize/comptime_writes.ml`
 - `weigh` in `lib/optimize/eval.ml`
 - `attempt` in `lib/optimize/fold.ml`
 - `binds_ref` in `lib/optimize/fold.ml`
@@ -440,7 +435,6 @@ file against the code.
 - `settle` in `lib/optimize/fold.ml`
 - `stat` in `lib/optimize/fold.ml`
 - `wide` in `lib/optimize/fold.ml`
-- `writes` in `lib/optimize/fold.ml`
 - `func` in `lib/optimize/literal_locals.ml`
 - `func` in `lib/optimize/loop_pushes.ml`
 - `grows_expr` in `lib/optimize/loop_pushes.ml`
@@ -449,15 +443,15 @@ file against the code.
 - `const` in `lib/optimize/materialize.ml`
 - `plain` in `lib/optimize/materialize.ml`
 - `run` in `lib/optimize/optimize.ml`
-- `constant` in `lib/optimize/peel.ml`
 - `instantiate` in `lib/optimize/peel.ml`
 - `rewrite` in `lib/optimize/peel.ml`
 - `template` in `lib/optimize/peel.ml`
 - `addressed` in `lib/optimize/strip.ml`
 - `fits` in `lib/optimize/strip.ml`
 
-### Without a default arm (8)
+### Without a default arm (15)
 
+- `changes_expr` in `lib/cgt/list_pure.ml`
 - `Expr.kind` in `lib/cgt/nodes.ml`
 - `expr` in `lib/cgt/to_tree_graph.ml`
 - `expr_binds` in `lib/cgt/traverse.ml`
@@ -465,15 +459,19 @@ file against the code.
 - `expr_parts` in `lib/cgt/traverse.ml`
 - `map_expr_parts` in `lib/cgt/traverse.ml`
 - `renamed_expr` in `lib/cgt/traverse.ml`
+- `layout` in `lib/codegen/frames.ml`
+- `readable` in `lib/codegen/lookahead.ml`
+- `light` in `lib/codegen/loop_shapes.ml`
+- `reached` in `lib/optimize/comptime_writes.ml`
 - `expr` in `lib/optimize/eval.ml`
+- `writes` in `lib/optimize/fold.ml`
+- `constant` in `lib/optimize/peel.ml`
 
 ## `Cgt.Nodes.Stat.t`
 
-### With a default arm (81)
+### With a default arm (71)
 
-- `changes_stat` in `lib/cgt/list_pure.ml`
 - `expand` in `lib/cgt/lower_calls.ml`
-- `alone` in `lib/cgt/memo.ml`
 - `calls` in `lib/cgt/memo.ml`
 - `least` in `lib/cgt/memo.ml`
 - `operations` in `lib/cgt/memo.ml`
@@ -494,9 +492,7 @@ file against the code.
 - `run~2` in `lib/cgt/regions.ml`
 - `sink_holds` in `lib/cgt/regions.ml`
 - `expanded_stat` in `lib/cgt/traverse.ml`
-- `leaves` in `lib/cgt/traverse.ml`
 - `unwritten` in `lib/codegen/emit.ml`
-- `layout` in `lib/codegen/frames.ml`
 - `attempt` in `lib/codegen/interleave.ml`
 - `closed` in `lib/codegen/interleave.ml`
 - `func` in `lib/codegen/interleave.ml`
@@ -508,14 +504,12 @@ file against the code.
 - `assigned_outside_loops` in `lib/codegen/lookahead.ml`
 - `bound_in` in `lib/codegen/lookahead.ml`
 - `heavy` in `lib/codegen/lookahead.ml`
-- `readable` in `lib/codegen/lookahead.ml`
 - `unrolled` in `lib/codegen/loop_copies.ml`
 - `versioned` in `lib/codegen/loop_copies.ml`
 - `around` in `lib/codegen/loop_shapes.ml`
 - `counter` in `lib/codegen/loop_shapes.ml`
 - `facts` in `lib/codegen/loop_shapes.ml`
 - `invariant_lists` in `lib/codegen/loop_shapes.ml`
-- `light` in `lib/codegen/loop_shapes.ml`
 - `looped_pushes` in `lib/codegen/loop_shapes.ml`
 - `may_grow` in `lib/codegen/loop_shapes.ml`
 - `names` in `lib/codegen/loop_shapes.ml`
@@ -524,7 +518,6 @@ file against the code.
 - `runs` in `lib/codegen/loop_shapes.ml`
 - `searches` in `lib/codegen/loop_shapes.ml`
 - `pool_locals` in `lib/codegen/pool_cache.ml`
-- `reached` in `lib/optimize/comptime_writes.ml`
 - `stat` in `lib/optimize/eval.ml`
 - `weigh` in `lib/optimize/eval.ml`
 - `binds_ref` in `lib/optimize/fold.ml`
@@ -540,11 +533,8 @@ file against the code.
 - `reach` in `lib/optimize/fold.ml`
 - `replayed` in `lib/optimize/fold.ml`
 - `stat` in `lib/optimize/fold.ml`
-- `wide` in `lib/optimize/fold.ml`
-- `writes` in `lib/optimize/fold.ml`
 - `func` in `lib/optimize/literal_locals.ml`
 - `func` in `lib/optimize/loop_pushes.ml`
-- `grows_stat` in `lib/optimize/loop_pushes.ml`
 - `push_function` in `lib/optimize/loop_pushes.ml`
 - `const` in `lib/optimize/materialize.ml`
 - `run` in `lib/optimize/optimize.ml`
@@ -553,20 +543,30 @@ file against the code.
 - `fits` in `lib/optimize/strip.ml`
 - `func` in `lib/optimize/strip.ml`
 
-### Without a default arm (8)
+### Without a default arm (18)
 
+- `changes_stat` in `lib/cgt/list_pure.ml`
+- `alone` in `lib/cgt/memo.ml`
 - `stat` in `lib/cgt/regions.ml`
 - `stat` in `lib/cgt/to_tree_graph.ml`
+- `leaves` in `lib/cgt/traverse.ml`
 - `map_stat_parts` in `lib/cgt/traverse.ml`
 - `renamed_stat` in `lib/cgt/traverse.ml`
 - `stat_binds` in `lib/cgt/traverse.ml`
 - `stat_ids` in `lib/cgt/traverse.ml`
 - `stat_parts` in `lib/cgt/traverse.ml`
 - `stat` in `lib/codegen/emit.ml`
+- `layout` in `lib/codegen/frames.ml`
+- `readable` in `lib/codegen/lookahead.ml`
+- `light` in `lib/codegen/loop_shapes.ml`
+- `reached` in `lib/optimize/comptime_writes.ml`
+- `wide` in `lib/optimize/fold.ml`
+- `writes` in `lib/optimize/fold.ml`
+- `grows_stat` in `lib/optimize/loop_pushes.ml`
 
 ## `Cgt.Nodes.Ty.t`
 
-### With a default arm (57)
+### With a default arm (55)
 
 - `box_block` in `lib/cgt/build.ml`
 - `boxed_value` in `lib/cgt/build.ml`
@@ -594,8 +594,6 @@ file against the code.
 - `Ty.tight` in `lib/cgt/nodes.ml`
 - `case_tag` in `lib/cgt/type_layout.ml`
 - `positions` in `lib/cgt/type_layout.ml`
-- `aggregate` in `lib/codegen/call_pieces.ml`
-- `floats` in `lib/codegen/call_pieces.ml`
 - `expr` in `lib/codegen/emit.ml`
 - `foreign_call` in `lib/codegen/emit.ml`
 - `machine` in `lib/codegen/emit.ml`
@@ -626,13 +624,15 @@ file against the code.
 - `locate` in `lib/optimize/value.ml`
 - `ty_at` in `lib/optimize/value.ml`
 
-### Without a default arm (9)
+### Without a default arm (11)
 
 - `Ty.children` in `lib/cgt/nodes.ml`
 - `Ty.count_scalars` in `lib/cgt/nodes.ml`
 - `Ty.leaf` in `lib/cgt/nodes.ml`
 - `Ty.scalars` in `lib/cgt/nodes.ml`
 - `Ty.to_string` in `lib/cgt/nodes.ml`
+- `aggregate` in `lib/codegen/call_pieces.ml`
+- `floats` in `lib/codegen/call_pieces.ml`
 - `pieces` in `lib/codegen/call_pieces.ml`
 - `access` in `lib/codegen/emit_runtime.ml`
 - `size_steps` in `lib/optimize/eval.ml`

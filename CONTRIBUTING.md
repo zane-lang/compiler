@@ -123,8 +123,7 @@ in `lib/tst/analyses/`.
 a tree type, with and without a default arm. `just match-sites` rewrites it
 from the code map's typed reading of the source, and `just check-match-sites`,
 which CI runs, fails when the file is out of date or when a default arm has no
-`Default:` comment. `lib/cgt`, `lib/codegen` and `lib/optimize` appear in the
-list, but the comment rule does not cover them yet. The check reads types, not
+`Default:` comment. The check reads types, not
 text: it sees the type of each pattern, so it finds a default arm however the
 match is written, and it ignores matches over other types, which the OCaml
 compiler's own warning 4 would also report.
