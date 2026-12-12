@@ -182,6 +182,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
   | T.Expr.Var (T.Name_ref.Global { decl; _ }) -> (
       match Hashtbl.find_opt st.constants decl with
       | Some { value = { T.Expr.node = T.Expr.Lambda _; _ } as value; _ } -> expr st ctx value
+      (* Default: a constant other than a lambda is read from its global. *)
       | Some _ -> { Expr.node = Expr.Deref (constant st decl); ty = ty st span e.T.Expr.ty }
       | None -> Diagnostic.bug ~span "lowering found no package constant here")
   | T.Expr.Call_value { callee; args; handler } ->
@@ -199,6 +200,8 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       let address = { Expr.node = Expr.Global global; ty = Nodes.Ty.Ptr } in
       let stamp = { Expr.node = Expr.Int 0L; ty = Nodes.Ty.I64 } in
       { Expr.node = Expr.Record [ (0, address); (1, stamp) ]; ty = ty st span e.T.Expr.ty }
+  (* Default: the checker gives lowering no other expression, so any other node, a new one included,
+     is a compiler bug and stops the build. *)
   | _ -> Diagnostic.bug ~span "lowering: an expression of a form it has no case for"
 
 (* Two operands stored in the order they are given, then combined. *)
@@ -296,6 +299,7 @@ and storage st ctx span (e : T.Expr.t) : Expr.t option =
   | T.Expr.Var (T.Name_ref.Global { decl; _ }) -> (
       match Hashtbl.find_opt st.constants decl with
       | Some { value = { T.Expr.node = T.Expr.Lambda _; _ }; _ } | None -> None
+      (* Default: a constant other than a lambda is stored in its global. *)
       | Some _ -> Some (constant st decl))
   (* A capability the program has, such as `@program$console`, holds nothing a
      program reads (effects.md §6.6), so its place is a variable of the
@@ -309,6 +313,9 @@ and storage st ctx span (e : T.Expr.t) : Expr.t option =
       Some (Lower_calls.subscript walk st ctx span target impl args)
   | T.Expr.Case_read { target; case; handler } when held st span e.T.Expr.ty ->
       Some (Lower_match.case_place walk st ctx span target case handler e.T.Expr.ty)
+  (* Default: only a variable, a field, a subscript, a pool's node and a case read of a held value
+     have storage; any other expression, a new node included, has none, and its value is made in a
+     fresh slot. *)
   | _ -> None
 
 (* A reference to a place, minted as the place's address, or an existing
@@ -357,6 +364,7 @@ and moved st ctx span dst (e : T.Expr.t) =
         (* Semantics moves an owner only out of a roaming symbol or a field
            of one (moves.ml), which is a place. *)
         | None -> Diagnostic.bug ~span "lowering expected an owner to move out of a place")
+    (* Default: any other expression is lowered as a fresh value. *)
     | _ -> expr st ctx e
   else if owns st span dst && is_place e then
     let value = value_of st ctx e in
@@ -371,6 +379,8 @@ and is_place (e : T.Expr.t) =
   ||
   match e.T.Expr.node with
   | T.Expr.Var _ | T.Expr.Field _ | T.Expr.Subscript _ | T.Expr.Case_read _ -> true
+  (* Default: only a variable, a field, a subscript and a case read are places; any other
+     expression, a new node included, is not. *)
   | _ -> false
 
 (* A value read where it is only looked at, as a value parameter or an
@@ -418,6 +428,8 @@ and node_place st ctx span (e : T.Expr.t) : Expr.t option =
           let at = ptr (Expr.Offset { base; within; path = [ member_index st owner slot ] }) in
           if Types.pooled st.types e.T.Expr.ty then Some (ptr (Expr.Runtime { fn = Runtime.Link; args = [ at ] }))
           else Some at)
+  (* Default: only a pool's field and its node read through a place name a node; any other
+     expression names none. *)
   | _ -> None
 
 (* The node at the top of a pooled variant's place or fresh root: a place in
@@ -466,13 +478,18 @@ and into st ctx span dest (e : T.Expr.t) : Expr.t =
     | T.Expr.Call { callee = { owner = S.Declared id; instance; _ } as r; args; handler = None }
     | T.Expr.Construct { ctor = { owner = S.Declared id; instance; _ } as r; args; handler = None } ->
         pouring id instance r args
+    (* Default: only a declared constructor's call without a handler pours into a destination; any
+       other value does not. *)
     | _ -> None
   in
   match (e.T.Expr.node, poured) with
   | T.Expr.Case { case; payload }, _ -> pool_into st ctx span dest t case payload
+  (* Default: only a case builds into the pool in place; any other value is poured or copied. *)
   | _, Some (v, args) ->
       let args = Lower_calls.arguments walk st ctx span v args in
       { Expr.node = Expr.Call { fn = symbol st v; args = args @ [ dest ] }; ty = Nodes.Ty.I64 }
+  (* Default: only a poured constructor call takes the destination as an argument; any other value
+     is copied in. *)
   | _ ->
       let h = fresh st and label = fresh st and result = fresh st in
       let size = fst (Nodes.Ty.size_align (node_shape st span t)) in
@@ -512,11 +529,15 @@ and payload_pieces st (payload : T.Expr.t) : (int * T.Expr.t) list option =
                 (fun (f : T.Field_value.t) ->
                   match f.T.Field_value.value.T.Expr.node with
                   | T.Expr.Var (T.Name_ref.Local l) when l.T.Local.id = p.T.Local.id -> Some f.T.Field_value.slot
+                  (* Default: only a payload member read straight from its parameter is a piece; any
+                     other member value is not. *)
                   | _ -> None)
                 fields
             in
             let pieces = List.map (fun (i, a) -> Option.map (fun slot -> (slot, a)) (slot_of (param_at payload.T.Expr.span v i))) given in
             if List.for_all Option.is_some pieces then Some (List.map Option.get pieces) else None
+        (* Default: only a constructor whose body builds its payload from its parameters gives
+           pieces; any other body does not. *)
         | _ -> None)
     | None -> None
   in
@@ -538,6 +559,8 @@ and payload_pieces st (payload : T.Expr.t) : (int * T.Expr.t) list option =
       Option.bind (values r args) (through id instance)
   | T.Expr.Construct_fields { ctor = { owner = S.Declared id; instance; _ }; fields; handler = None } ->
       through id instance (List.map (fun (f : T.Field_value.t) -> (f.T.Field_value.slot, f.T.Field_value.value)) fields)
+  (* Default: only a declared constructor's call or field list without a handler gives pieces; any
+     other expression gives none. *)
   | _ -> None
 
 (* A case of the pooled variant [t] built at the end of the pool at [dest]:
@@ -699,6 +722,8 @@ and code ?(looping = false) ?pass st ctx span (arg : T.Arg.t) =
       match lookup ctx span l with
       | Code c -> run (within c.ctx) c.block
       | _ -> Diagnostic.bug ~span "lowering expected a block here")
+  (* Default: only a block bound to the local is code; any other binding is a compiler bug, and
+     stops the build. *)
   | T.Arg.Value _ -> Diagnostic.bug ~span "lowering expected a block here"
 
 (* The block an argument passes and the table its locals are bound in
@@ -711,6 +736,8 @@ and block_env ctx span (arg : T.Arg.t) =
       match lookup ctx span l with
       | Code c -> (c.block, c.ctx.env)
       | _ -> Diagnostic.bug ~span "lowering expected a block here")
+  (* Default: only a block bound to the local is code; any other binding is a compiler bug, and
+     stops the build. *)
   | T.Arg.Value _ -> Diagnostic.bug ~span "lowering expected a block here"
 
 (* Whether an overwrite of [target] replaces the foreign handles it holds
@@ -739,6 +766,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
       stats
   | T.Stat.Spawn e ->
       fst (Lower_spawn.spawn walk st ctx span e)
+  (* Default: a let of any value other than a spawned call binds the local to its value. *)
   | T.Stat.Let { local; value } ->
       let value = moved st ctx span local.T.Local.ty value in
       let id = fresh st in
@@ -787,6 +815,8 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
           match target.T.Expr.node with
           | T.Expr.Var (T.Name_ref.Local l) -> stored_ref ~slot:(encoded ctx span l) v
           | T.Expr.Var _ -> v
+          (* Default: only a variable is stored as it is or through its own slot; any other target
+             stores the reference in its 32-bit form. *)
           | _ -> stored_ref ~slot:(ref_slot t) v
         in
         match place st ctx span target with
@@ -841,6 +871,8 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
             | Some l -> l
             | None ->
                 let ty =
+                  (* Default: only a reference keeps its mode; every other type is stored without
+                     its mode. *)
                   match value.T.Expr.ty with Tty.Reference _ as r -> r | t -> Tty.strip_mode t
                 in
                 { T.Local.id = -1; name = "_"; ty; span = value.T.Expr.span }
@@ -889,6 +921,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
      it: for example, the element a discarded `swapRemove` moves out. *)
   | T.Stat.Expr e when owns st span e.T.Expr.ty && not (is_place e) ->
       [ bind st ctx.scope span e.T.Expr.ty (fresh st) (expr st ctx e) ]
+  (* Default: any other expression statement is evaluated for its effect. *)
   | T.Stat.Expr e -> [ Stat.Eval (expr st ctx e) ]
   | T.Stat.Return e -> (
       match ctx.exit with
@@ -922,6 +955,8 @@ and worker_subject st ctx span (subject : T.Expr.t) : Stat.t list * T.Expr.t =
 and worker_held st ctx span (e : T.Expr.t) : Stat.t list * T.Expr.t =
   match e.T.Expr.node with
   | T.Expr.Var _ | T.Expr.Lambda _ -> ([], e)
+  (* Default: only a variable and a written lambda stay in place; any other step is made once into a
+     slot. *)
   | _ ->
       let t = e.T.Expr.ty in
       let id = fresh st in
@@ -938,6 +973,8 @@ and worker_held st ctx span (e : T.Expr.t) : Stat.t list * T.Expr.t =
    block, are in an arena of the pass's own, which drains before the next
    pass. *)
 and worker_step st ctx span (subject : T.Expr.t) (step : T.Expr.t) (test : T.Expr.t) =
+  (* Default: a step that checked as a verb has a result; any other type checked with an error,
+     which lowering reads as [Error]. *)
   let ret = match Tty.strip_mode step.T.Expr.ty with Tty.Verb v -> v.Tty.ret | _ -> Tty.Error in
   let called = { T.Expr.node = T.Expr.Call_value { callee = step; args = [ T.Arg.Value subject ]; handler = None }; ty = ret; span } in
   let tested =
@@ -978,6 +1015,7 @@ and place st ctx span (target : T.Expr.t) : Expr.place option =
           if Types.collapsed st.types inner.T.Expr.ty then p
           else { p with path = p.path @ [ member_index st inner.T.Expr.ty slot ] })
         (place st ctx span inner)
+  (* Default: only a variable and a field are places with a path; any other expression has none. *)
   | _ -> None
 
 (* The walk, in the form the modules outside its recursion take it. *)
