@@ -16,6 +16,8 @@
    [None] while it is computed, and a verb's promoted parameters grow until a
    fixed point settles). *)
 
+module Cite = Diagnostic.Cite
+
 module N = Sst.Nodes
 module Span = Source.Span
 
@@ -824,9 +826,9 @@ let key_message key = function
   | Unknown -> Some (Printf.sprintf "no package named %s is part of this build" (quote key))
   | Not_given ->
       Some
-        (Printf.sprintf
+        (Cite.spec "packages.md" [ "4.3" ] @@ Printf.sprintf
            "this package may not import %s, which is not among the packages its place in \
-            its project lets it import (packages.md §4.3)"
+            its project lets it import"
            (quote key))
   | Found _ | Own -> None
 

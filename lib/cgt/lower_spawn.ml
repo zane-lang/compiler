@@ -3,6 +3,8 @@
    on another thread, and the code that settles how the call ended. The walk
    in [Lower] is [w]. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Tst.Nodes
 module S = Tst.Signature
 module Tty = Tst.Ty
@@ -57,7 +59,7 @@ let specialized st ctx span (v : verb) args =
       (fun ((p : T.Local.t), arg) ->
         match Capture.classify ctx span p arg with
         | Capture.Value _ -> [ Either.Right (p, arg) ]
-        | Capture.Block -> refuse span "a call that takes a block cannot be spawned (concurrency.md §3.1)"
+        | Capture.Block -> refuse span (Cite.spec "concurrency.md" [ "3.1" ] "a call that takes a block cannot be spawned")
         | Capture.Array { elem; count; _ } -> made p arg elem count
         (* A parameter of stored elements takes the array, however the
            argument holds it: written, or made into its array already. *)

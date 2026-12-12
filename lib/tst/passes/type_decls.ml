@@ -6,6 +6,8 @@
    (generics.md §3.2), or -- inside a body checked for one instantiation --
    the concrete arguments those parameters stand for (D12). *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 
@@ -428,9 +430,9 @@ let describe_wrong_kind { path; bad; slot } =
          that position needs `^` or `&` to take this type"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
   | Pool_value ->
-      Printf.sprintf
+      Cite.spec "concurrency.md" [ "6.1" ] @@ Printf.sprintf
         "%s is %s, and it fills %s; a worker pool's state and events are values, since its workers \
-         read the state by snapshot and an event waits in the funnel's queue (concurrency.md §6.1)"
+         read the state by snapshot and an event waits in the funnel's queue"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
   | Value_slot ->
       Printf.sprintf
@@ -745,9 +747,9 @@ and concept ~param env scope span c generics : Ty.t =
       match Introductions.first_in generics with
       | Some (text, at) ->
           error env at
-            (Printf.sprintf
+            (Cite.spec "generics.md" [ "4.4"; "5.5" ] @@ Printf.sprintf
                "%s introduces a parameter, and a block's type argument introduces none: \
-                introduce it at a value parameter (generics.md §4.4, §5.5)"
+                introduce it at a value parameter"
                (quote text));
           Ty.Error
       | None -> (
@@ -755,9 +757,9 @@ and concept ~param env scope span c generics : Ty.t =
           | [ Ty.Type t ] -> Ty.Concept (Ty.Block t)
           | _ ->
               error env span
-                "`@concepts$Block` takes one type argument, the type of the value its \
+                (Cite.spec "control-flow.md" [ "2.1" ] "`@concepts$Block` takes one type argument, the type of the value its \
                  callee passes each run; a verb with none to pass declares \
-                 `@concepts$Block<@primitives$Unit>` (control-flow.md §2.1)";
+                 `@concepts$Block<@primitives$Unit>`");
               Ty.Error))
   | Intrinsic.Array_concept -> (
       let args =
@@ -810,9 +812,9 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
   | N.Param_type.InferredType { name; mode; _ } -> (
       if Option.is_none scope.signature then begin
         error env p.N.Param_type.span
-          (Printf.sprintf
+          (Cite.spec "generics.md" [ "9" ] @@ Printf.sprintf
              "%s introduces a parameter, and only a named verb may: a generic \
-              function value is not specified (generics.md §9)"
+              function value is not specified"
              (quote name.N.Name.text));
         Ty.Error
       end
@@ -884,9 +886,9 @@ let header_params env file (params : N.Generic_param.t list) =
           | N.Concept.Named n ->
               if not (is_integer_concept n) then
                 error env g.N.Generic_param.type_.N.Concept.span
-                  (Printf.sprintf
+                  (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
                      "a type's `< >` header holds `Type` and `@concepts$Int` \
-                      parameters, and %s is neither (generics.md §3.3)"
+                      parameters, and %s is neither"
                      (quote (name_type_text n)));
               Ty.Number_kind
         in

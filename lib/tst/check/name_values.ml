@@ -1,6 +1,8 @@
 (* Pass 5: an identifier read as a value -- a local, a constant, an exported
    lambda or a function named without a call. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -16,9 +18,9 @@ let constant_ref env ctx (d : decl) span =
 
 let call_only env span name =
   error env span
-    (Printf.sprintf
+    (Cite.spec "functions.md" [ "7.1" ] @@ Printf.sprintf
        "%s is a function, and a function has no value form: call it, or hold a \
-        function value in a lambda-variable (functions.md §7.1)"
+        function value in a lambda-variable"
        (quote name));
   invalid span
 

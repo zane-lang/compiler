@@ -1,6 +1,8 @@
 (* Pass 5: member reads -- field reads, case reads and enum-map reads (D10)
    -- payloadless enum members written on their type, and `init{ }`. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -39,7 +41,7 @@ let map_read env ctx span ~at target tid property ~missing =
 let private_field env ctx span (tid : Ty.type_id) f =
   if is_private f && not (String.equal tid.Ty.package ctx.package) then
     error env span
-      (Printf.sprintf "%s is private to the package %s (types.md §2.3)" (quote f)
+      (Cite.spec "types.md" [ "2.3" ] @@ Printf.sprintf "%s is private to the package %s" (quote f)
          (quote tid.Ty.package))
 
 (* D10: a member read is a field read, a case read or an enum-map read, and

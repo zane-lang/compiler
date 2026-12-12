@@ -1,6 +1,8 @@
 (* Pass 5: calls to functions, to intrinsic operations, to the worker
    intrinsics (control-flow.md §4.1), and to function values. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -132,8 +134,8 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
           (* A worker intrinsic is a method of its subject (control-flow.md
              §4.1), so no function of that name exists. *)
           error env at
-            (Printf.sprintf
-               "%s is a `mut` method of its subject, called as `subject!%s(...)` (control-flow.md §4.1)"
+            (Cite.spec "control-flow.md" [ "4.1" ] @@ Printf.sprintf
+               "%s is a `mut` method of its subject, called as `subject!%s(...)`"
                (quote ("@" ^ ns ^ "$" ^ text)) ("@" ^ ns ^ "$" ^ text));
           skip_handler env ctx handle;
           invalid span

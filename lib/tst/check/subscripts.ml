@@ -2,6 +2,8 @@
    type, so its result type is the type of its body, which pass 5 types once
    for each set of arguments a call gives it. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -32,8 +34,8 @@ let subscript_body ~walk env (d : decl) (s : S.t) subst =
       in
       if not (is_place v) then
         error env v.T.Expr.span
-          "a subscript's body is a place expression: a symbol, a field of one, or a \
-           subscript of one (syntax.md §3.6)";
+          (Cite.spec "syntax.md" [ "3.6" ] "a subscript's body is a place expression: a symbol, a field of one, or a \
+           subscript of one");
       Some (params, v)
   | _ -> None
 

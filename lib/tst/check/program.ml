@@ -4,6 +4,8 @@
    instance a call asked for, into the program's declarations. The analyses
    and lowering read the bodies this pass builds through [Bodies]. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -37,9 +39,9 @@ let check_body env (d : decl) (s : S.t) subst =
       let typed = block_in env ctx body in
       if not (ends ~resolve:false typed.T.Block.stats) then
         error env body.N.Block.span
-          (Printf.sprintf
+          (Cite.spec "functions.md" [ "3.5" ] @@ Printf.sprintf
              "not every path through %s returns; a block-bodied verb returns explicitly \
-              on every path, `Unit` included (functions.md §3.5)"
+              on every path, `Unit` included"
              (quote s.name));
       Some (params, typed)
 

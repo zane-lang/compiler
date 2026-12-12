@@ -1,5 +1,8 @@
 include Report
 
+(* The citation a diagnostic carries ([Cite]). *)
+module Cite = Cite
+
 let render ~source diagnostic = Render.render ~source diagnostic
 
 (* A report rendered against the files a build read. *)

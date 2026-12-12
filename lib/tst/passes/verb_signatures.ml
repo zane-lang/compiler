@@ -10,6 +10,8 @@
    So the introductions are found first, over the whole signature, and only
    then is any type in it resolved. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module S = Signature
@@ -46,13 +48,13 @@ let introduce env (scope : unit Scope.t) (scan : Introductions.t) : Introduction
                 found @ [ (i.name, p) ])
         | Introductions.Wrong_concept { at; name } ->
             error env at
-              (Printf.sprintf "%s introduces a parameter, which takes `Type` or `@concepts$Int` (generics.md §3.3)"
+              (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf "%s introduces a parameter, which takes `Type` or `@concepts$Int`"
                  (quote name));
             found
         | Introductions.Malformed_subject at ->
             error env at
-              "a subject that introduces a type parameter is written `this S Type`, with the \
-               parameter's bare name (generics.md §3.7)";
+              (Cite.spec "generics.md" [ "3.7" ] "a subject that introduces a type parameter is written `this S Type`, with the \
+               parameter's bare name");
             found)
       [] scan
   in

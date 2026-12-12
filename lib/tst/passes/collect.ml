@@ -5,6 +5,8 @@
    overload set needs their parameter types, so that part of the collision
    rule waits for pass 4 ([check_import_overloads]). *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 
@@ -105,8 +107,8 @@ let export_line env (file : file) (p : N.Name.t) span =
   let pkg = package env file.package in
   if not pkg.is_root then
     error env span
-      (Printf.sprintf
-         "only a plugin or test package carries export lines, and %s is a library package of this build (packages.md §8.3)"
+      (Cite.spec "packages.md" [ "8.3" ] @@ Printf.sprintf
+         "only a plugin or test package carries export lines, and %s is a library package of this build"
          (quote pkg.declared))
   else
     match resolve_key env file (name_of p) with
@@ -119,8 +121,8 @@ let export_line env (file : file) (p : N.Name.t) span =
         | None -> pkg.export_lines <- pkg.export_lines @ [ (id, span) ])
     | Own ->
         error env p.N.Name.span
-          (Printf.sprintf
-             "%s is this file's own package; its exported lambdas get their C symbols without an export line, which names a library package (packages.md §8.3)"
+          (Cite.spec "packages.md" [ "8.3" ] @@ Printf.sprintf
+             "%s is this file's own package; its exported lambdas get their C symbols without an export line, which names a library package"
              (quote (name_of p)))
     | (Unknown | Not_given | Ambiguous _) as key -> Option.iter (error env p.N.Name.span) (key_message (name_of p) key)
 
@@ -400,9 +402,9 @@ let check_import_cycles env (loaded : (package * (file * Assembly.file) list) li
           if List.mem target path then begin
             let cycle = cycle_to target (List.rev (name :: path)) @ [ target ] in
             error env span
-              (Printf.sprintf
+              (Cite.spec "dependencies.md" [ "10" ] @@ Printf.sprintf
                  "this import closes a cycle of packages, %s; the packages of a \
-                  build import one another without a cycle (dependencies.md §10)"
+                  build import one another without a cycle"
                  (String.concat " -> " (List.map quote cycle)))
           end
           else visit (name :: path) target)

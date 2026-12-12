@@ -156,6 +156,13 @@ jobs:
         if: matrix.suite == 'compiler'
         run: pixi run just check-match-sites
 
+      # Every section of the specification or a design note that the
+      # compiler cites exists (`just check-citations`), against the list of
+      # the specification's sections in tests/citations/sections.txt.
+      - name: Check citations
+        if: matrix.suite == 'compiler'
+        run: pixi run just check-citations
+
       # Valgrind's memory checker, which tests/runtime/valgrind_test.py runs,
       # starts only where it can read the dynamic loader's symbols, which
       # Ubuntu ships apart in libc6-dbg.

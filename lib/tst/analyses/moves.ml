@@ -28,6 +28,8 @@
    checks each use against the right state: a nested block can neither spend
    nor refill the symbol. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -83,8 +85,8 @@ let move_roaming env w (v : T.Expr.t) (l : T.Local.t) path =
   let name = Env.quote l.T.Local.name in
   if Hashtbl.mem w.kept l.T.Local.id then
     Env.error env v.T.Expr.span
-      (Printf.sprintf
-         "%s ends a C-held object, which the body reads and never moves: the object dies when the call's scope drains (packages.md §8.5)"
+      (Cite.spec "packages.md" [ "8.5" ] @@ Printf.sprintf
+         "%s ends a C-held object, which the body reads and never moves: the object dies when the call's scope drains"
          name)
   else if Hashtbl.find_opt w.declared l.T.Local.id <> Some w.block then
     Env.error env v.T.Expr.span

@@ -230,8 +230,8 @@ let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
                 (Printf.sprintf
                    "a worker pool's element may hold an `&` only to a package constant or a capability, \
                     since nothing else it could name is safe from the writes of the program while its \
-                    workers run (concurrency.md §6.4), and %s"
-                   why)))
+                    workers run %s, and %s"
+                   (Diagnostic.Cite.ref "concurrency.md" [ "6.4" ]) why)))
       given
   end;
   match callee.T.Verb_ref.owner with
@@ -245,8 +245,8 @@ let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
                 Env.error w.env v.T.Expr.span
                   (Printf.sprintf
                      "this argument reaches the element of a worker pool in %s, which may hold an `&` \
-                      only to a package constant or a capability (concurrency.md §6.4), and %s"
-                     (Env.quote callee.T.Verb_ref.name) why)))
+                      only to a package constant or a capability %s, and %s"
+                     (Env.quote callee.T.Verb_ref.name) (Diagnostic.Cite.ref "concurrency.md" [ "6.4" ]) why)))
         given
   | S.Intrinsic _ -> ()
 

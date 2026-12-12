@@ -6,6 +6,8 @@
    names an exported lambda where [Name_values] resolves an identifier
    ([check_name]). *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -19,8 +21,8 @@ let check_name env ~package:name (d : decl) span =
   match d.kind with
   | Constant { export = Some _; name = constant; _ } when not (package env name).is_root ->
       error env span
-        (Printf.sprintf
-           "%s is an exported lambda, an entry point a host calls, and only the root package's code calls one; %s is a library package (packages.md §8.4)"
+        (Cite.spec "packages.md" [ "8.4" ] @@ Printf.sprintf
+           "%s is an exported lambda, an entry point a host calls, and only the root package's code calls one; %s is a library package"
            (quote constant.N.Name.text) (quote name))
   | _ -> ()
 
@@ -29,8 +31,8 @@ let check_name env ~package:name (d : decl) span =
 let in_body env span = function
   | N.Decl.ExportedVar _ ->
       error env span
-        "an exported lambda is a package-scope lambda-variable, never one in a body: a host calls it as a C function (packages.md §8.2)"
-  | _ -> error env span "an export line is written at package scope, beside the imports (syntax.md §8.3)"
+        (Cite.spec "packages.md" [ "8.2" ] "an exported lambda is a package-scope lambda-variable, never one in a body: a host calls it as a C function")
+  | _ -> error env span (Cite.spec "syntax.md" [ "8.3" ] "an export line is written at package scope, beside the imports")
 
 (* A C identifier: a letter or `_`, then letters, digits and `_`. *)
 let is_c_identifier s =
@@ -73,18 +75,18 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
   let at = symbol.N.Name.span in
   if not (is_c_identifier symbol.N.Name.text) then
     error env at
-      (Printf.sprintf "%s is not a C identifier, and an exported lambda becomes the C function it names (packages.md §8.2)"
+      (Cite.spec "packages.md" [ "8.2" ] @@ Printf.sprintf "%s is not a C identifier, and an exported lambda becomes the C function it names"
          (quote symbol.N.Name.text));
   match ty with
   | Ty.Verb f when f.Ty.abort <> None ->
       error env at
-        "an exported lambda declares no abort type: a host calls it, and no Zane caller handles its abort (packages.md §8.2)"
+        (Cite.spec "packages.md" [ "8.2" ] "an exported lambda declares no abort type: a host calls it, and no Zane caller handles its abort")
   | Ty.Verb f ->
       (match f.Ty.this_ with
       | Some t when not (Foreign_decls.c_held env t) ->
           error env at
-            (Printf.sprintf
-               "an exported lambda's subject is a C-held object, a reference struct or variant, and %s is not one (packages.md §8.5)"
+            (Cite.spec "packages.md" [ "8.5" ] @@ Printf.sprintf
+               "an exported lambda's subject is a C-held object, a reference struct or variant, and %s is not one"
                (quote (Ty.to_string t)))
       | _ -> ());
       List.iter
@@ -92,8 +94,8 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
           match param env p with
           | Refused ->
               error env at
-                (Printf.sprintf
-                   "an exported lambda takes what C passes a function value or a C-held object, and C passes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, a string, a list or array of scalars, a data handle, borrowed or as a roaming owner `^`, or a C-held object, borrowed as `T` or ended as `^T` (packages.md §8.2, §8.5, ffi.md §3.6)"
+                (Cite.specs [ ("packages.md", [ "8.2"; "8.5" ]); ("ffi.md", [ "3.6" ]) ] @@ Printf.sprintf
+                   "an exported lambda takes what C passes a function value or a C-held object, and C passes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, a string, a list or array of scalars, a data handle, borrowed or as a roaming owner `^`, or a C-held object, borrowed as `T` or ended as `^T`"
                    (quote (Ty.to_string p)))
           | Crossing | Borrowed | Ended -> ())
         f.Ty.params;
@@ -104,11 +106,11 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
       let owner = (match f.Ty.ret with Ty.Roaming _ -> true | _ -> false) && Foreign_decls.c_held env f.Ty.ret in
       if viewed && mut_subject = None then
         error env at
-          "an exported lambda returns a value whose lists cross as views only when its subject is `this T mut`, whose top-level scope the value lives in (packages.md §8.2, §8.5)"
+          (Cite.spec "packages.md" [ "8.2"; "8.5" ] "an exported lambda returns a value whose lists cross as views only when its subject is `this T mut`, whose top-level scope the value lives in")
       else if not (owner || viewed || Foreign_decls.function_result env f.Ty.ret) then
         error env at
-          (Printf.sprintf
-             "an exported lambda gives what a function value gives C, an owner `^T` of a new C-held object, or, with a subject `this T mut`, a list C reads as a view, and C takes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, `@primitives$Unit`, `^T`, or a list (packages.md §8.2, §8.5, ffi.md §3.6)"
+          (Cite.specs [ ("packages.md", [ "8.2"; "8.5" ]); ("ffi.md", [ "3.6" ]) ] @@ Printf.sprintf
+             "an exported lambda gives what a function value gives C, an owner `^T` of a new C-held object, or, with a subject `this T mut`, a list C reads as a view, and C takes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, `@primitives$Unit`, `^T`, or a list"
              (quote (Ty.to_string f.Ty.ret)));
       Option.iter
         (fun subject ->
@@ -116,8 +118,8 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
             (fun (p : Ty.t) ->
               if param env p <> Refused && reaches env ~target:subject p then
                 error env at
-                  (Printf.sprintf
-                     "an exported lambda whose subject is `this %s mut` takes no other parameter through which a %s is reachable, and its parameter of type %s is or holds one: C may pass the same pointer twice (concurrency.md §4.7)"
+                  (Cite.spec "concurrency.md" [ "4.7" ] @@ Printf.sprintf
+                     "an exported lambda whose subject is `this %s mut` takes no other parameter through which a %s is reachable, and its parameter of type %s is or holds one: C may pass the same pointer twice"
                      (Ty.to_string subject) (quote (Ty.to_string subject)) (quote (Ty.to_string p))))
             f.Ty.params)
         mut_subject
@@ -162,8 +164,8 @@ let of_build env : T.Export.t list =
       (match pkg.export_lines with
       | (_, at) :: _ when pkg.declared <> "test" && declares_main env root ->
           error env at
-            (Printf.sprintf
-               "%s declares `main`, so it is a program package, and a program package carries no export lines; a plugin package, which declares no `main`, or a test package does (packages.md §8.1)"
+            (Cite.spec "packages.md" [ "8.1" ] @@ Printf.sprintf
+               "%s declares `main`, so it is a program package, and a program package carries no export lines; a plugin package, which declares no `main`, or a test package does"
                (quote pkg.declared))
       | _ -> ());
       let exported = List.concat_map (fun name -> List.map (fun e -> (name, e)) (declared env name))
@@ -175,7 +177,7 @@ let of_build env : T.Export.t list =
           match Hashtbl.find_opt seen symbol.N.Name.text with
           | Some earlier ->
               error env symbol.N.Name.span
-                (Printf.sprintf "this build already exports a C function %s, at %s; each C name occurs once in a build (packages.md §8.2)"
+                (Cite.spec "packages.md" [ "8.2" ] @@ Printf.sprintf "this build already exports a C function %s, at %s; each C name occurs once in a build"
                    (quote symbol.N.Name.text) (where earlier))
           | None -> Hashtbl.replace seen symbol.N.Name.text symbol.N.Name.span)
         exported;

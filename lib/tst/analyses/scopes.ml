@@ -33,6 +33,8 @@
    store one parameter into another, so summaries are transitive, and are
    computed to a fixed point before any body reports. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -529,7 +531,7 @@ let coverage =
           "Subscript"; "Match"; "Case_read"; "Lambda";
         ]
       @ Flow.irrelevant "a read stores nothing" [ "Var"; "Field" ]
-      @ Flow.irrelevant "a string literal copies the values it interpolates (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant (Cite.spec "types.md" [ "2.8" ] "a string literal copies the values it interpolates") [ "Text_lit" ]
       @ Flow.irrelevant "[names] reads a literal's entries and a case's payload where the value is stored"
           [ "Array_lit"; "Map_lit"; "Case" ]
       @ Flow.irrelevant Flow.passes_through [ "Map_read"; "Spawn"; "Comptime" ];

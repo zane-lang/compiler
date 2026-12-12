@@ -23,6 +23,8 @@
    Summaries are computed to a fixed point, since verbs may call each other in
    a cycle; only then is each body walked once more to report. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -528,7 +530,7 @@ let coverage =
           "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements"; "Subscript"; "Match"; "Case_read"; "Lambda";
           "Spawn"; "Comptime";
         ]
-      @ Flow.irrelevant "a string literal holds copies of its interpolated values (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant (Cite.spec "types.md" [ "2.8" ] "a string literal holds copies of its interpolated values") [ "Text_lit" ]
       @ Flow.irrelevant "a map read yields a copy, which carries no reference" [ "Map_read" ];
     stats =
       Flow.acts [ "Let"; "Assign"; "Return"; "Resolve" ]

@@ -42,6 +42,8 @@
    places its arguments named where each was evaluated, so the summaries are
    computed to a fixed point over every body. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -680,10 +682,10 @@ escape_value e
             let by_type () = contains env ta tb || contains env tb ta in
             if meet ~by_type (named_at a) (named_at b) then
               error b.T.Expr.span
-                (Printf.sprintf
+                (Cite.spec "concurrency.md" [ "4.3" ] @@ Printf.sprintf
                    "%s and %s may name one owner, and `%s` needs the two kept apart: it, or a \
                     verb it calls, lends what one of them reaches to a spawned call and touches \
-                    what the other reaches before the spawn's block drains (concurrency.md §4.3)"
+                    what the other reaches before the spawn's block drains"
                    (name a) (name b) callee.T.Verb_ref.name)
         | _ -> ())
       wanted
