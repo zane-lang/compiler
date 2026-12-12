@@ -1,8 +1,9 @@
 tests/code_map/fixtures/defaults.ml:18: wildcard: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
 tests/code_map/fixtures/defaults.ml:21: named: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
 tests/code_map/fixtures/defaults.ml:24: record: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
-tests/code_map/fixtures/defaults.ml:27: leaves: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
-tests/code_map/fixtures/defaults.ml:30: first: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
-tests/code_map/fixtures/defaults.ml:33: both: a default arm over Defaults.kind has no `(* Default: ... *)` comment
-tests/code_map/fixtures/defaults.ml:45: inner: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
-tests/code_map/fixtures/defaults.ml:60: other_comment: a default arm over Defaults.kind has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:27: omitted: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:30: leaves: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:33: first: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:36: both: a default arm over Defaults.kind has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:48: inner: a default arm over Defaults.Tree.node has no `(* Default: ... *)` comment
+tests/code_map/fixtures/defaults.ml:63: other_comment: a default arm over Defaults.kind has no `(* Default: ... *)` comment

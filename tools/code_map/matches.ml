@@ -69,8 +69,14 @@ let positions ~target p =
         Option.iter (fun ty -> tested := (List.rev path, ty) :: !tested) (target cd);
         List.iteri (fun i q -> sub (Into (Printf.sprintf "%s.%d" cd.Data_types.cstr_name i)) q) args
     | Tpat_tuple parts -> List.iteri (fun i (_, q) -> sub (Product (string_of_int i)) q) parts
-    | Tpat_record (fields, _) ->
-        List.iter (fun (_, (l : Data_types.label_description), q) -> sub (Product l.lbl_name) q) fields
+    | Tpat_record (fields, _) -> (
+        List.iter (fun (_, (l : Data_types.label_description), q) -> sub (Product l.lbl_name) q) fields;
+        (* A field the pattern leaves out matches anything, as a [_] there would. *)
+        let written = List.map (fun (_, (l : Data_types.label_description), _) -> l.lbl_name) fields in
+        let omitted (l : Data_types.label_description) =
+          if not (List.mem l.lbl_name written) then catch_alls := List.rev (Product l.lbl_name :: path) :: !catch_alls
+        in
+        match fields with [] -> () | (_, l, _) :: _ -> Array.iter omitted l.lbl_all)
     | Tpat_or (a, b, _) ->
         walk path a;
         walk path b

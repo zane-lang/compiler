@@ -23,6 +23,9 @@ let named = function Tree.Leaf n -> n | other -> Hashtbl.hash other
 (* A catch-all on the whole record stands for one on its [node] field. *)
 let record (t : Tree.t) = match t with { node = Tree.Leaf n; _ } -> n | _ -> 0
 
+(* A field the pattern leaves out stands for a catch-all on it. *)
+let omitted (t : Tree.t) = match t with { node = Tree.Leaf n; _ } -> n | { size; _ } -> size
+
 (* The head of a list of nodes: `_ :: rest` is a default arm for the head. *)
 let rec leaves = function Tree.Leaf n :: rest -> n + leaves rest | _ :: rest -> leaves rest | [] -> 0
 

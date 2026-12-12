@@ -13,12 +13,13 @@ file against the code.
 
 ## `Defaults.Tree.node`
 
-### With a default arm (6)
+### With a default arm (7)
 
 - `first` in `tests/code_map/fixtures/defaults.ml`
 - `inner` in `tests/code_map/fixtures/defaults.ml`
 - `leaves` in `tests/code_map/fixtures/defaults.ml`
 - `named` in `tests/code_map/fixtures/defaults.ml`
+- `omitted` in `tests/code_map/fixtures/defaults.ml`
 - `record` in `tests/code_map/fixtures/defaults.ml`
 - `wildcard` in `tests/code_map/fixtures/defaults.ml`
 

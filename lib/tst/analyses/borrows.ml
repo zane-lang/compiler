@@ -439,6 +439,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         | _ -> ( match claim target with Some c -> c :: acc | None -> acc))
     | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; _ }; value } | T.Stat.Return value ->
         writes_expr acc value
+    (* Default: a binding of a local of any type other than a reference, a new one included, moves
+       its value and writes through it. *)
     | T.Stat.Let { value; _ } -> moved (writes_expr acc value) value
     (* Default: every other statement, a new one included, writes through each of its expressions in
        written order. *)

@@ -249,6 +249,8 @@ let rec into env (dest : Flow.dest) =
       (* A case read is a place, and so is the value its handler resolves:
          the store the case read feeds determines whether anything moves. *)
       | Flow.Handler { expr = { T.Expr.node = T.Expr.Case_read _; _ }; _ } -> None
+      (* Default: a handler of any node other than a case read, a new one included, resolves into
+         its own destination. *)
       | Flow.Handler { dest; _ } -> Some (nested env dest)
       | Flow.No_handler | Flow.Block_arg _ -> None)
   | Flow.Nowhere | Flow.Projected -> None
