@@ -125,6 +125,7 @@ let func st (v : verb) : Func.t =
         finish = no_block;
         exit_call = (fun _ -> [ Stat.Return (outcome_case o exited unit_) ]);
         scope = { arena = None; settles = []; wants = [] };
+        provenance = v.provenance;
       }
     in
     let body =

@@ -868,7 +868,9 @@ message, and the body of the innermost verb being lowered, a function's, an
 expansion's or a declared subscript's, renders them through the verb's
 provenance (`State.rendered`). A verb lifted out of that body and lowered
 after it, a lambda or a spawned call's wrapper, carries the same
-provenance. Anything else
+provenance. A caller's code that runs inside an expansion, a block argument
+or the caller's abort handler, renders at the provenance of the context it
+was written in (`ctx.provenance`), not the expanded verb's. Anything else
 lowering finds wrong is an invariant an earlier stage broke, and is an
 internal error ([`stages.md`](stages.md)).
 

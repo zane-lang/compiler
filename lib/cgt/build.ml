@@ -39,6 +39,7 @@ let constant_ctx () =
     finish = nowhere;
     exit_call = nowhere;
     scope = { arena = None; settles = []; wants = [] };
+    provenance = Tst.Provenance.Plain;
   }
 
 (* A block's arena, made the first time it is needed. *)

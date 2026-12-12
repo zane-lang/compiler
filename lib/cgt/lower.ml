@@ -704,7 +704,9 @@ and code ?(looping = false) ?pass st ctx span (arg : T.Arg.t) =
     in
     { c with loop }
   in
-  let run ctx b =
+  (* A block runs at the provenance of the context it was written in, even
+     inside an expansion of another verb. *)
+  let run (ctx : ctx) b = rendered st ctx.provenance @@ fun () ->
     let label = fresh st in
     let left = ref false in
     let finish _ =

@@ -82,7 +82,7 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
                    Stat.Let { id; value = w.borrow st ctx span a })
                  rest
           in
-          let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding } in
+          let inner = { ctx with env; expanding = (v.decl, v.key) :: ctx.expanding; provenance = v.provenance } in
           let label = fresh st in
           let result = fresh st in
           (* The body's own storage: a subscript names where its element
@@ -723,14 +723,20 @@ and expand w st ctx span v args handler ret =
       (* A verb written out that neither always expands nor is an
          expression verb is a walk. *)
       loop = (if (not (expands v)) && Option.is_none (size st v) then Walked else ctx.loop);
+      (* The caller's handler and its end of the invocation are the
+         caller's code, rendered at its provenance. *)
       abort =
-        (match handler with
-        | Some h -> Lower_match.handle w ?dropped:v.signature.S.abort st ctx h label result
-        | None -> ctx.abort);
+        (let abort =
+           match handler with
+           | Some h -> Lower_match.handle w ?dropped:v.signature.S.abort st ctx h label result
+           | None -> ctx.abort
+         in
+         fun span e -> rendered st ctx.provenance (fun () -> abort span e));
       resolve = None;
       finish = no_block;
-      exit_call = ctx.finish;
+      exit_call = (fun span -> rendered st ctx.provenance (fun () -> ctx.finish span));
       scope = ctx.scope;
+      provenance = v.provenance;
     }
   in
   (* A body that only returns a value is replaced by that value, unless the

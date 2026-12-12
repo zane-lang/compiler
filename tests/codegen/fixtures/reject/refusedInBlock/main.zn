@@ -1,0 +1,29 @@
+/// A block written in an instance and run by a verb expanded where it is
+/// called is still the instance's code, so a refusal in the block names the
+/// instance, not the verb that runs it (docs/design/semantics.md D12).
+package refusedInBlock;
+
+alias Bool = @primitives$Bool;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+
+/// Runs the block when the condition holds.
+Unit when(condition Bool, body @concepts$Block<@primitives$Unit>) {
+	@controlflow$branch(condition, body);
+	return Unit();
+}
+
+Unit shown(items @primitives$List<T Type>) {
+	when(true) {
+		@program$console!print(items:text());
+	}
+	return Unit();
+}
+
+Unit main() {
+	numbers @primitives$List<I64> = @primitives$List(I64);
+	numbers!push(I64(65));
+	shown(numbers);
+	return Unit();
+}

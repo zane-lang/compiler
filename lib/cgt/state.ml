@@ -99,6 +99,11 @@ and ctx = {
   exit_call : Source.Span.t -> Stat.t list;
   (* The block being lowered, which holds its reference-type locals (L8). *)
   scope : scope;
+  (* The provenance of the verb whose body this context belongs to. Code of
+     a caller that runs inside an expansion, a block argument or an abort
+     handler, renders its refusals through its own context's provenance, not
+     the expanded verb's ([rendered]). *)
+  provenance : Tst.Provenance.t;
 }
 
 (* A block's arena, made the first time the block holds a value, and the code

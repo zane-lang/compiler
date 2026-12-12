@@ -83,6 +83,10 @@ def design_sections():
 CONTINUATION = re.compile(r"\\\r?\n\s*")
 
 
+# The opening of a quoted string, `{|` or `{id|`, which `|}` or `|id}` closes.
+QUOTED = re.compile(r"\{([a-z_]*)\|")
+
+
 def blank(m):
     """[m] as spaces, its line breaks kept, so offsets stay the source's."""
     return re.sub(r"[^\n]", " ", m.group(0))
@@ -98,6 +102,13 @@ def strings(source):
             depth, i = depth + 1, i + 2
         elif depth and source.startswith("*)", i):
             depth, i = depth - 1, i + 2
+        elif QUOTED.match(source, i):
+            m = QUOTED.match(source, i)
+            close = source.find("|" + m.group(1) + "}", m.end())
+            j = n if close < 0 else close
+            if not depth:
+                yield i, source[m.end() : j]
+            i = j + len(m.group(1)) + 2
         elif source[i] == '"':
             j = i + 1
             while j < n and source[j] != '"':
