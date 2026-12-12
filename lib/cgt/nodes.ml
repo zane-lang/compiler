@@ -231,7 +231,8 @@ module Ty = struct
     | Struct _ when (try fst (size_align (Packed t)) < fst (size_align t) with Too_large -> false) -> Packed t
     | Sum ts when List.length ts <= 256 && not (niche ts) && (try Option.is_none (byte_niche ts) with Too_large -> false) ->
         Packed t
-    (* Default: only a small sum without a niche is packed; any other type keeps its form. *)
+    (* Default: only a struct that C would pad and a small sum without a niche are packed; any
+       other type keeps its form. *)
     | t -> t
 
   (* [xs], given one for each of the members [ts] in declaration order,

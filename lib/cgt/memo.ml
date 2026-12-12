@@ -227,8 +227,8 @@ let operations funcs =
     let inner =
       match st with
       | Stat.Repeat { count = { Expr.node = Expr.Int n; _ }; _ } -> cap (times * Int64.to_int (Int64.max 0L (Int64.min n 100_000L)))
-      (* Default: only [Repeat] and [While] run their bodies more than once; any other statement
-         does not. *)
+      (* Default: a loop whose count is not a constant, whatever node gives the count, counts as
+         eight passes. *)
       | Stat.Repeat _ | Stat.While _ -> cap (times * 8)
       (* Default: only [Repeat] and [While] run their bodies more than once; any other statement
          does not. *)

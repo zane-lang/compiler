@@ -500,14 +500,16 @@ let rec affine f counter (e : Expr.t) =
       | _ -> None)
   | Expr.Binary { op = Expr.Mul; left; right } -> (
       match (affine f counter left, affine f counter right) with
-      (* Default: only a product by a constant on either side is affine. *)
+      (* Default: the factor beside the constant may be any affine form. *)
       | Some (a, l), Some (0, ({ Expr.node = Expr.Int k; _ } as r))
       | Some (0, ({ Expr.node = Expr.Int k; _ } as r)), Some (a, l) ->
           Some (a * Int64.to_int k, i64 (Expr.Binary { op = Expr.Mul; left = l; right = r }))
       (* Default: only a product by a constant on either side is affine. *)
       | _ -> None)
   | Expr.Flip v -> Option.map (fun (a, base) -> (-a, i64 (Expr.Flip base))) (affine f counter v)
-  (* Default: only a product by a constant on either side is affine. *)
+  (* Default: only an integer, a local, an expansion's result, a sum, a product by a constant and a
+     negation are affine; any other node, a new one included, gives [None], so the caller treats
+     [e] as not affine in the counter. *)
   | _ -> None
 
 (* The loop's counter and how far it moves each time round: the local its

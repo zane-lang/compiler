@@ -1032,8 +1032,8 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
           match take h p.value with
           | Some value -> Stat.Eval { e with Expr.node = Expr.Push { p with value } }
           | None -> s)
-      (* Default: only an evaluation, a push and a return can move the last read of [h]; any other
-         statement keeps its copy. *)
+      (* Default: an evaluation of any other expression, a new node included, may hold the last
+         read of [h] too, which [take] finds. *)
       | Stat.Eval value -> ( match take h value with Some value -> Stat.Eval value | None -> s)
       | Stat.Return value -> ( match take h value with Some value -> Stat.Return value | None -> s)
       (* Default: only an evaluation, a push and a return can move the last read of [h]; any other
