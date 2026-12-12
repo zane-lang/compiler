@@ -34,7 +34,8 @@ Python suites and the memory probes. CI's Windows jobs run one part per runner.
     CGT node (`agreement.ml`), each on a corpus of edge values.
   - `nesting/` holds `just check-nesting`'s count to small fixtures.
   - `code_map/` holds `just code-map`'s graph of two fixture libraries, a
-    stub file and a runtime part to a golden file.
+    stub file and a runtime part to a golden file, and the tool's list of
+    match sites and default arms in `fixtures/defaults.ml` to two more.
   - `read_sets/` holds the table of each checker pass's capabilities in
     [`docs/design/semantics.md`](../docs/design/semantics.md) §3 to the
     passes' `reads` types, and compiles probes that each must fail: a read

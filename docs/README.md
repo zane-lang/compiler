@@ -7,6 +7,10 @@ defines the language; these describe how this compiler implements it.
   to set up, build and test the compiler, and how releases are published.
   `development.md` also describes the code map (`just code-map`), a page of
   every library, module, function and type and the references between them.
+- [`match-sites.md`](match-sites.md): every item that matches on a
+  constructor of the typed tree's or the code tree's node and type
+  definitions, split by whether it has a default arm. `just match-sites`
+  rewrites it from the code, and CI checks that it is current.
 - [`spec-divergences.md`](spec-divergences.md): where the compiler departs
   from the spec, or settles what the spec leaves open.
   Read it before relying on a spec section.
