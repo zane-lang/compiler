@@ -1,16 +1,28 @@
 (* Lowering's state (docs/design/lowering.md): the verbs and types a program
    has reached, what a TST local stands for where it is read, and the
-   context a body is lowered in. The error lowering raises for a construct
-   it cannot handle yet is here too, since every part of lowering can raise it. *)
+   context a body is lowered in. The errors lowering raises for a construct
+   it cannot handle yet are here too, since every part of lowering can raise
+   them. *)
 
 module T = Tst.Nodes
 module S = Tst.Signature
 module Tty = Tst.Ty
 open Nodes
 
+(* [refuse] raises [Refusal] with the span and message alone. The body of
+   the verb being lowered renders it through the verb's provenance
+   ([rendered]), as pass 5 renders its own errors (Tst.Provenance), and
+   raises [Refused] with the diagnostic, which bodies around it let through,
+   so the innermost verb names the instance. *)
+exception Refusal of Source.Span.t * string
 exception Refused of Diagnostic.t
 
-let refuse span message = raise (Refused (Diagnostic.error span message))
+let refuse span message = raise (Refusal (span, message))
+let render provenance span message = fst (Tst.Provenance.report provenance span message)
+
+(* [lower ()] with a refusal rendered through [provenance]. *)
+let rendered provenance lower =
+  try lower () with Refusal (span, message) -> raise (Refused (render provenance span message))
 
 (* The internal errors every part of lowering raises when the tree breaks an
    invariant pass 5 holds, each worded once. *)
@@ -34,6 +46,9 @@ type verb = {
   params : T.Parameter.t list;
   body : T.Block.t;
   literals : (int * T.Expr.t) list;
+  (* Where the checker requested the instance, which a refusal in [body]
+     names (Tst.Provenance); [Plain] for a verb that is no instance. *)
+  provenance : Tst.Provenance.t;
 }
 
 (* What a TST local stands for where lowering reads it. A verb that is

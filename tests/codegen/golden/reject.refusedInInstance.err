@@ -1,0 +1,4 @@
+File "fixtures/reject/refusedInInstance/main.zn", line 10, characters 49-61:
+10 | String shown(items @primitives$List<T Type>) => items:text();
+   |                                                 ^^^^^^^^^^^^
+Error: `@primitives$text` makes a string only from a list of bytes (in `shown` with T = @primitives$I64, required at fixtures/reject/refusedInInstance/main.zn:15)

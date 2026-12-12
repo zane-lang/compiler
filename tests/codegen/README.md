@@ -501,6 +501,10 @@ and so is found only where the verb is written out.
 but it copies the list's storage as the string's bytes, so lowering takes
 only a list whose elements are each one byte.
 
+`refusedInInstance` is the refusal of `textOfInts` inside an instance of a
+generic verb, so its error carries the instance's chain as a note, as an
+error pass 5 or an analysis finds inside an instance does.
+
 `appendOwners` is one too: `@primitives$appendRange` on a `List<String>`.
 The runtime copies the range's bytes, so lowering takes only elements that
 own no blocks.

@@ -860,7 +860,12 @@ Lowering does not handle these yet, and refuses each where it is written:
 Each has a reject fixture in `tests/codegen/fixtures/reject/`. Lowering also
 refuses one error in the program that semantics cannot see: a literal handed
 to a verb's literal parameter that does not fit the primitive the verb builds
-from it, which is known only where the verb is written out. Anything else
+from it, which is known only where the verb is written out. A refusal
+inside an instance of a generic verb carries the instance's chain as a note,
+rendered by `Tst.Provenance.report` as pass 5 renders its own errors in place
+([`semantics.md`](semantics.md) D12): `State.refuse` raises the span and
+message, and the body of the innermost verb being lowered, a function's or
+an expansion's, renders them through the verb's provenance. Anything else
 lowering finds wrong is an invariant an earlier stage broke, and is an
 internal error ([`stages.md`](stages.md)).
 

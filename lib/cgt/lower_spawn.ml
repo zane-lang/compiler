@@ -177,7 +177,7 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
   let n = numbered st.intrinsics in
   let key = Printf.sprintf "intrinsic %d" n in
   let v =
-    { decl = -1; key; instance = []; signature; params = rows ~subject:is_mut (List.map fst taken); body; literals = [] }
+    { decl = -1; key; instance = []; signature; params = rows ~subject:is_mut (List.map fst taken); body; literals = []; provenance = Tst.Provenance.Plain }
   in
   Hashtbl.replace st.symbols key (Printf.sprintf "zane.intrinsic.%d" n);
   Queue.add v st.pending;

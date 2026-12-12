@@ -744,7 +744,7 @@ and expand w st ctx span v args handler ret =
       (* Default: only a [Leave] of the label leaves it; any other statement does not. *)
       ~stat:(function Stat.Leave l -> l = label | _ -> false)
   in
-  match binds @ w.block st inner v.body with
+  match binds @ rendered v.provenance (fun () -> w.block st inner v.body) with
   | [ Stat.Assign { place = { local; path = []; deref = false; _ }; value }; Stat.Leave l ]
     when Some local = result && l = label && not (named value) ->
       value

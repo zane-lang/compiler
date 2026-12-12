@@ -13317,6 +13317,20 @@
   (diff golden/reject.rangeFloats.err reject.rangeFloats.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/refusedInInstance))
+ (action
+  (with-stderr-to
+   reject.refusedInInstance.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/reject/refusedInInstance)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.refusedInInstance.err reject.refusedInInstance.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/sortFloats))
  (action
   (with-stderr-to

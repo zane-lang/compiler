@@ -1503,7 +1503,9 @@ the body (`generics.md` §3.8). A generic subscript's instance, which pass 5
 types where a call first reaches it instead of from the queue, extends the
 chain and reports at its origin the same way. The analyses after pass 5 and
 lowering report such a mistake inside the instance, with a note that names
-the chain and the call that began it. One rule finds the argument that
+the chain and the call that began it; lowering renders its refusals through
+the provenance the instance carries (`Nodes.Instance.provenance`), with the
+same `Provenance.report` ([`lowering.md`](lowering.md) §7). One rule finds the argument that
 supplied a type, for a wrong-kind type and a concept type alike
 (`Type_decls.supplier`): the first argument that fills a type parameter with
 a type that holds it.

@@ -130,7 +130,7 @@ let func st (v : verb) : Func.t =
     let body =
       match Hashtbl.find_opt st.foreign_verbs v.key with
       | Some f -> Lower_foreign.body st ctx env span v f
-      | None -> block ~enter st ctx v.body
+      | None -> rendered v.provenance (fun () -> block ~enter st ctx v.body)
     in
     { Func.symbol = symbol st v; linkage; params = given; places; ret = returned o; body; values = st.values }
   end
@@ -505,9 +505,9 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
   st.types <- p.T.Program.types;
   st.computes <- p.T.Program.comptime;
   (match p.T.Program.packages with r :: _ -> st.package <- st.stamp r.T.Package.name ^ r.T.Package.name | [] -> ());
-  let add decl instance signature params body =
+  let add ?(provenance = Tst.Provenance.Plain) decl instance signature params body =
     let key = key decl instance in
-    Hashtbl.replace st.verbs key { decl; key; instance; signature; params; body; literals = [] };
+    Hashtbl.replace st.verbs key { decl; key; instance; signature; params; body; literals = []; provenance };
     name_lambdas st (Symbol.verb ~stamp:st.stamp signature instance) (Tst.Bodies.Block body)
   in
   (* A subscript's function returns the place its body names
@@ -521,7 +521,7 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
     let sub = Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.id, a)) i.T.Instance.args) in
     let signature = i.T.Instance.signature in
     let signature = { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort } in
-    add i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
+    add ~provenance:i.T.Instance.provenance i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
   in
   (* Each body of a declaration (Tst.Bodies), in the order declared. *)
   let body (pkg : T.Package.t) (b : Tst.Bodies.t) =
@@ -629,7 +629,11 @@ let write_backs (p : T.Program.t) =
         ~program_write_backs:None p
     in
     Ok (Write_backs.to_text st (Option.value st.written_back ~default:[]))
-  with Refused d -> Error d
+  with
+  | Refused d -> Error d
+  (* A refusal outside every verb's body, as a type's layout, is reported in
+     place. *)
+  | Refusal (span, message) -> Error (render Tst.Provenance.Plain span message)
 
 let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(foreign_roots = false) ?(fixed_region = Runtime.default_fixed_region)
     ?program_write_backs (p : T.Program.t) =
@@ -755,4 +759,8 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
           finish
             ~start:(fun funcs -> [ start_function st main span entry makes funcs ])
             (Some "zane.start")
-  with Refused d -> Error d
+  with
+  | Refused d -> Error d
+  (* A refusal outside every verb's body, as a type's layout, is reported in
+     place. *)
+  | Refusal (span, message) -> Error (render Tst.Provenance.Plain span message)

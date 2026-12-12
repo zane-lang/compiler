@@ -336,7 +336,7 @@ let value_verb key (fv : Tty.verb) params body =
       is_mut = true;
     }
   in
-  { decl = -1; key; instance = []; signature; params = rows ~subject:(Option.is_some fv.Tty.this_) params; body; literals = [] }
+  { decl = -1; key; instance = []; signature; params = rows ~subject:(Option.is_some fv.Tty.this_) params; body; literals = []; provenance = Tst.Provenance.Plain }
 
 let value_params span (fv : Tty.verb) =
   let local name ty = { T.Local.id = -1; name; ty; span } in
