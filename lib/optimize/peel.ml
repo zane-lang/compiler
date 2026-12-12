@@ -219,8 +219,8 @@ let rewrite copies (f : Func.t) : Func.t =
               @ fallback
             in
             Some { e with node = Expr.Expand { label = out; body; result = Option.map fst result } })
-    (* Default: only a call of the function to itself tries the copy first; any other expression
-       keeps its form. *)
+    (* Default: the peel tries the copy first only for a call of the function to itself;
+       any other expression keeps its form. *)
     | _ -> None
   in
   let body = Cgt.Traverse.map_stats fe (fun _ -> None) f.Func.body in

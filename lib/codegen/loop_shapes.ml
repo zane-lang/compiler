@@ -328,8 +328,8 @@ let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body
     let slot_of (e : Expr.t) =
       match e.Expr.node with
       | Expr.Local x -> Option.bind (Hashtbl.find_opt names x) slot_of
-      (* Default: only a local names the address of another local; any other expression is looked up
-         as it is. *)
+      (* Default: only a local names the address of another local; [slot_of] looks up any other
+         expression directly. *)
       | _ -> slot_of e
     in
     let allowed fn (args : Expr.t list) =

@@ -796,8 +796,8 @@ let func (f : Func.t) =
           let tried =
             match Stat.explicit s with
             | [ set; Stat.Repeat { body = stepped; _ } ] -> Option.map (fun ss -> set :: ss) (attempt f ~fresh count stepped)
-            (* Default: only a let then a step is a written-out counter; any other loop is tried as
-               it is. *)
+            (* Default: only a let then a step is a written-out counter; [attempt] takes any other
+               loop unchanged. *)
             | _ -> attempt f ~fresh count body
           in
           match tried with Some ss -> ss | None -> [ Stat.Repeat { count; pass; body = stats body } ])

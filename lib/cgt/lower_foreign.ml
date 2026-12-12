@@ -51,7 +51,7 @@ let c_param st span (t : Tty.t) : Callback.shape option =
   | Tty.Roaming inner when handle inner -> Some (Callback.Object { owned = true })
   | Tty.Roaming _ | Tty.Reference _ -> None
   (* Default: only a scalar, a handle and a struct of shaped fields reach C as they are; any other
-     type has no shape, and the callback is refused. *)
+     type has no shape, so the compiler refuses the callback. *)
   | _ -> (
       match c_shape st span t with
       | Some s -> Some s

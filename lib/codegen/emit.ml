@@ -646,8 +646,8 @@ and foreign_call env fr b thunk (args : Expr.t list) (ret : Ty.t) =
         zero env b p (fst (size_align t));
         store_fields env b t v p;
         p
-    (* Default: only a handle and a struct need a slot of their own shape; every other type is
-       spilled as it is. *)
+    (* Default: only a handle and a struct need a slot of their own shape; [spill] stores a
+       value of every other type unchanged. *)
     | _ -> spill env fr b v
   in
   let slots = List.mapi slot_of args in
@@ -1056,7 +1056,7 @@ and stat env fr b (s : Stat.t) =
                     Hashtbl.remove fr.locals id;
                     v
                 (* Default: only an element read and an offset through one are read with a check;
-                   any other address is read as it is. *)
+                   [value_of] reads any other address without one. *)
                 | _ -> value_of env fr b a
               in
               (* In an optimized build, a list an enclosing loop read before

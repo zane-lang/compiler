@@ -462,7 +462,7 @@ let taking symbol = symbol ^ ".taken"
 
 (* For an argument that its caller held a borrowed fresh value in before the
    call read it (Lower.borrow): the value itself. *)
-(* Default: only [Held] marks a borrowed fresh value; any other argument is passed as it is. *)
+(* Default: only [Held] marks a borrowed fresh value; the call gets any other argument unchanged. *)
 let borrowed (e : Expr.t) = match e.Expr.node with Expr.Held { value; _ } -> Some value | _ -> None
 
 let take_params funcs (table, cloned) =

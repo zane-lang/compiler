@@ -139,9 +139,9 @@ let rec weigh funcs e =
             match x.Expr.node with
             | Expr.Call { fn; _ } -> call_remembers fn
             | Expr.Call_value _ | Expr.Runtime _ | Expr.Foreign_call _ | Expr.Copy _ | Expr.Make_list _ | Expr.Push _ -> true
-            (* Default: only a call that remembers, a call through a value, a runtime call, a call
-               into C, a copy, a new list and a push make a function worth remembering; any other
-               expression only adds its size. *)
+            (* Default: only a call to a function [call_remembers] marks, a call through a
+               value, a runtime call, a call into C, a copy, a new list and a push make a
+               function worth remembering; any other expression only adds its size. *)
             | _ -> false)
           ~stat:(fun st ->
             (* Default: only a reservation adds its type's size; any other statement counts one

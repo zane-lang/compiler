@@ -456,8 +456,8 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
         | Nodes.Ty.I32 -> Some 32
         | Nodes.Ty.I64 -> Some 64
         | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> width t
-        (* Default: any other type, a new one included, has no width the runtime sorts by, and the
-           call is refused. *)
+        (* Default: any other type, a new one included, has no width the runtime sorts by, so the
+           compiler refuses the call. *)
         | _ -> None
       in
       let of_list (l : T.Expr.t) = Option.bind (Types.element (Tty.strip_mode l.T.Expr.ty)) (fun t -> width (ty st span t)) in
@@ -480,8 +480,8 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
         | Nodes.Ty.I64 -> Some 1L
         | Nodes.Ty.I8 -> Some 2L
         | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> kind t
-        (* Default: any other type, a new one included, has no kind the runtime sorts, and the call
-           is refused. *)
+        (* Default: any other type, a new one included, has no kind the runtime sorts, so the
+           compiler refuses the call. *)
         | _ -> None
       in
       let k =

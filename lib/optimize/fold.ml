@@ -838,7 +838,7 @@ let rec expr fn (env : known) (e : Expr.t) : Expr.t =
           in
           let e = { e with Expr.node = Expr.Held { h with value } } in
           match if costly [ Stat.Eval value ] then None else tried e with Some replaced -> replaced | None -> e))
-  (* Default: any other expression folds its children and is then tried itself. *)
+  (* Default: the fold folds any other expression's children, then tries the expression itself. *)
   | _ ->
       let e = map_children fn env e in
       if candidate fn env e then Option.value ~default:e (attempt fn env e) else e
