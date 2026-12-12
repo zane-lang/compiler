@@ -194,7 +194,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
           }
       | _ -> wrong_arguments span "print")
   | Ti.Set_threads, args, handler -> (
-      (* The pool is resized (concurrency.md §2.4), or, for a count below
+      (* The pool is resized (concurrency.md §2.2), or, for a count below
          one, left as it was, and the call aborts with `Unit`. The program
          has one runtime, so the runtime needs nothing from the subject. *)
       match args with

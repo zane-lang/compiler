@@ -41,12 +41,7 @@ DESIGN = ROOT / "docs" / "design"
 # Citations that are stale today and wait on the maintainer, each with why
 # it is not fixed here. The check fails if one of these is no longer
 # stale, so that the list follows the code.
-KNOWN_STALE = {
-    # The specification has no §2.4 in concurrency.md; §2.2, "Thread
-    # configuration", may be meant. Asked on the pull request of step 16 of
-    # the December 2026 audit's remediation plan.
-    ("lib/cgt/lower_intrinsics.ml", "concurrency.md", "2.4"),
-}
+KNOWN_STALE: set[tuple[str, str, str]] = set()
 
 NUMBER = r"\d+(?:\.\d+)*"
 SPEC_DOC = r"[a-z][a-z-]*\.md"
