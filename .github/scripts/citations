@@ -15,7 +15,9 @@ and bin/:
    arguments are literals;
 3. a string literal that ends in a free-text citation of the specification,
    which fails the check by itself: a diagnostic ends in its citation through
-   `Cite.spec`, so that the citation has one form.
+   `Cite.spec`, so that the citation has one form. A sentence of hover
+   documentation (lib/tst/model/intrinsic_docs.ml) ends in a period after its
+   citation, so the check reads its citation as free text, by kind 1.
 
 A specification section exists when tests/citations/sections.txt lists it.
 That file holds every numbered heading of the specification at the revision

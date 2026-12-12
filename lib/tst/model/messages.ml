@@ -33,8 +33,12 @@ let ambiguous_conversion ?each ~src ~dst (candidates : (S.t * _) list) =
    message adds that no implicit constructor converts between them. *)
 let no_conversion lead = lead ^ ", with no implicit constructor between them"
 
-(* [name] starts with `_`, so a file of another package cannot name it. *)
-let private_to ~package name = Printf.sprintf "%s is private to the package %s" (quote name) (quote package)
+(* [name] starts with `_`, so a file of another package cannot name it: a
+   declaration of the package [package] (packages.md §4.1), or with [~field]
+   a field of a type [package] declares (types.md §2.3). *)
+let private_to ?(field = false) ~package name =
+  let message = Printf.sprintf "%s is private to the package %s" (quote name) (quote package) in
+  if field then Diagnostic.Cite.spec "types.md" [ "2.3" ] message else Diagnostic.Cite.spec "packages.md" [ "4.1" ] message
 
 (* A qualified name or an import names a member [name] that the package
    [package] does not declare. *)

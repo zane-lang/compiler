@@ -1,7 +1,6 @@
 (* Pass 5: member reads -- field reads, case reads and enum-map reads (D10)
    -- payloadless enum members written on their type, and `init{ }`. *)
 
-module Cite = Diagnostic.Cite
 
 open Env
 module N = Sst.Nodes
@@ -41,7 +40,7 @@ let map_read env ctx span ~at target tid property ~missing =
 let private_field env ctx span (tid : Ty.type_id) f =
   if is_private f && not (String.equal tid.Ty.package ctx.package) then
     error env span
-      (Cite.spec "types.md" [ "2.3" ] @@ Messages.private_to ~package:tid.Ty.package f)
+      (Messages.private_to ~field:true ~package:tid.Ty.package f)
 
 (* D10: a member read is a field read, a case read or an enum-map read, and
    only the target's type determines which. D13: a case read can fail, so it takes a
@@ -142,8 +141,7 @@ let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
   (* Default: any other type, a new one included, has no members, and is reported. *)
   | _ ->
       error env span
-        (Printf.sprintf "%s has no member %s that can be read without a call"
-           (quote (Ty.to_string t)) (quote m));
+        (Messages.no_member ~owner:(Ty.to_string t) m ^ " that can be read without a call");
       invalid span
 
 (* One entry of `init{ }`, checked against the field of the same name in

@@ -48,5 +48,9 @@ val headline : string -> string
     stack overflows. *)
 val stack_overflow : string
 
+(** The message of a build that could not write the file [what], for the
+    system's reason [reason]: "cannot write [what]: [reason]". *)
+val cannot_write : string -> string -> string
+
 (** An internal error as a person reads it, with a request to report it. *)
 val render_internal : ?span:Source.Span.t -> string -> string

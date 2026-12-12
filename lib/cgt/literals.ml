@@ -98,7 +98,7 @@ let rec literal_of ctx (e : T.Expr.t) =
             let converted = Option.bind (Tst.Entries.ty part ty) (fun t -> Tst.Entries.map part (apply rest t) lit) in
             match converted with
             | Some lit -> { lit with T.Expr.ty }
-            | None -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array or map literal here")
+            | None -> expected e.T.Expr.span "an array or map literal")
       in
       apply path e.T.Expr.ty value
   (* Default: any other expression, a new one included, is not a literal and stays itself. *)

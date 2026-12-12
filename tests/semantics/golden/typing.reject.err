@@ -845,7 +845,7 @@ Error: the package `lib` has no member `nothing`
 File "fixtures/typing/reject/bad/imports.zn", line 6, characters 12-19:
 6 | import lib$_secret;
   |            ^^^^^^^
-Error: `_secret` is private to the package `lib`
+Error: `_secret` is private to the package `lib` (packages.md §4.1)
 File "fixtures/typing/reject/bad/imports.zn", line 7, characters 12-16:
 7 | import lib$area;
   |            ^^^^

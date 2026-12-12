@@ -50,6 +50,7 @@ let new_list w st ctx span name (t : Tty.t) =
    writes; then the list moves out into wherever the call's value goes. *)
 let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
   let lit = literal_of ctx v in
+  let no_array () = Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling) in
   match lit.T.Expr.node with
   | T.Expr.Array_lit _ ->
       let values = List.map snd (Tst.Entries.entries lit) in
@@ -85,10 +86,10 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
           in
           let body = List.concat_map element (List.init n (fun k -> k + 1)) in
           { Expr.node = Expr.Make_list { list = made; body }; ty = ty st span t }
-      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling))
+      | _ -> no_array ())
   (* Default: the checker gives this constructor only an array literal, so any other argument is a
      compiler bug and stops the build. *)
-  | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` of something not an array literal" spelling)
+  | _ -> no_array ()
 
 (* `List.keys`, `List.values` or `ListRef.values` of a map literal
    (generics.md §8.7): a new list, and one `push` per entry written, in

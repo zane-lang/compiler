@@ -1179,7 +1179,7 @@ let bundle_runtime ~target ~optimize dir =
     write_runtime work;
     Cache.make_dirs dir
   with
-  | exception Sys_error message -> Error (Printf.sprintf "cannot write the runtime: %s" message)
+  | exception Sys_error message -> Error (Diagnostic.cannot_write "the runtime" message)
   | () -> (
       let level = level ~optimize and cc = cc () in
       let runtime = Filename.concat dir (bundled_name ~triple level) in
@@ -1213,7 +1213,7 @@ let is_assembled_beside output name =
   && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub name (String.length stem) digits)
 
 (* A file the build could not write, [what], for the reason [message]. *)
-let cannot_write what message = Error (Printf.sprintf "cannot write %s: %s" what message)
+let cannot_write what message = Error (Diagnostic.cannot_write what message)
 
 (* [objects] written beside [output], after those an earlier build wrote
    there are removed, so a release built into the directory carries only
@@ -1266,7 +1266,7 @@ let emit_c tm c dir =
       ~finally:(fun () -> Llvm.dispose_module c)
       (fun () -> Llvm_target.TargetMachine.emit_to_file c Llvm_target.CodeGenFileType.ObjectFile fresh tm)
   with
-  | exception Llvm_target.Error message -> Error (Printf.sprintf "cannot write the C code's object: %s" message)
+  | exception Llvm_target.Error message -> Error (Diagnostic.cannot_write "the C code's object" message)
   | () -> Ok fresh
 
 (* The files a program links for its C besides its own object
@@ -1513,7 +1513,7 @@ let install ~file ~output =
   | () -> Ok ()
   | exception Sys_error message ->
       (try Sys.remove temporary with Sys_error _ -> ());
-      Error (Printf.sprintf "cannot write %s: %s" output message)
+      Error (Diagnostic.cannot_write output message)
 
 (* [path] and everything in it removed, as far as the system allows. A link is
    removed itself, never what it points to. *)
