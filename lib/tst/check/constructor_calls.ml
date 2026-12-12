@@ -19,6 +19,8 @@ open Method_calls
    type, and the member when the call names one. *)
 let constructor_named built member =
   quote
+    (* Default: only a named type is written by its bare name; any other type, a new one included,
+       is written as [Ty.to_string] writes it. *)
     ((match built with Ty.Named (tid, _) -> tid.Ty.name | t -> Ty.to_string t)
     ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member)
 
@@ -222,6 +224,8 @@ let positional_constructor_call env ctx ?at span what cands ps =
           let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) positional_cands in
           let make = List.nth o.sig_.S.params (List.length o.sig_.S.params - 1) in
           let index =
+            (* Default: a fill constructor whose make parameter is not a one-parameter verb failed
+               to check, so the index is the error type. *)
             match Ty.subst o.subst make.S.ty with Ty.Verb { Ty.params = [ i ]; _ } -> i | _ -> Ty.Error
           in
           { o with sig_ = full; converted = o.converted @ [ Some (T.Arg.Value (fill_index env span index)) ] }
@@ -280,6 +284,8 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
        again. *)
     | Type_decls.Bound (Ty.Type (Ty.Veiled _ as t)) -> `Veiled t
     | Type_decls.Bound (Ty.Type t) when Ty.contains_error t -> `None
+    (* Default: any other bound type, a new one included, is built as written, with no open type
+       parameters; the call's member, kept apart, still selects a case or a named constructor. *)
     | Type_decls.Bound (Ty.Type t) -> `Type (t, [])
     | Type_decls.Bound (Ty.Number _) ->
         error env span "a number parameter has no constructor";

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Runs tools/code_map over the compiler itself.
 
-tests/code_map/dune holds the tool's output on small fixtures to a golden
-file. This suite checks the properties that only the real tree shows: the
+tests/code_map/dune holds the tool's output on small fixtures to golden
+files, among them its match-site list and default-arm report; `just
+check-match-sites` runs those two on the real tree. This suite checks the properties that only the real tree shows: the
 stage libraries depend on each other in stage order, every OCaml `external`
 reaches the stub that defines its symbol, codegen's calls into the runtime
 show as `emits` edges, a name brought in by `include` keeps its references,

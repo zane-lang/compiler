@@ -38,6 +38,8 @@ let call_value env ~flow ?(as_method = false) ctx span (fn : T.Expr.t) actuals h
         | T.Expr.Var (T.Name_ref.Local { T.Local.name; _ })
         | T.Expr.Var (T.Name_ref.Global { name; _ }) ->
             (name, quote name)
+        (* Default: only a variable has a name to show; any other callee, a new node included, is
+           named generically. *)
         | _ -> ("this function value", "this function value")
       in
       let s =
@@ -61,6 +63,8 @@ let call_value env ~flow ?(as_method = false) ctx span (fn : T.Expr.t) actuals h
             let handler = owe_handler env ~flow ctx ~what ~span ~abort:v.Ty.abort ~ok:v.Ty.ret handle in
             let args = List.filter_map Fun.id o.converted in
             mk (T.Expr.Call_value { callee = fn; args; handler }) v.Ty.ret span)
+  (* Default: any other callee type, a new one included, is not a function value, and is reported.
+     *)
   | other ->
       error env fn.T.Expr.span (Printf.sprintf "%s is not a function value, so it cannot be called" (quote (Ty.to_string other)));
       skip_handler env ctx handle;
@@ -154,6 +158,8 @@ let worker_call env ~flow ctx span name cands actuals handle =
       let full = List.find (fun (s : S.t) -> s.S.owner = o.sig_.S.owner) cands in
       let step = List.nth o.sig_.S.params (List.length o.sig_.S.params - 1) in
       let result =
+        (* Default: a step parameter whose type is not a verb failed to check, so the result is the
+           error type. *)
         match Ty.subst o.subst step.S.ty with Ty.Verb v -> v.Ty.ret | _ -> Ty.Error
       in
       let test = worker_test env span result in

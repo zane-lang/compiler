@@ -214,6 +214,8 @@ let rec place (e : T.Expr.t) =
   | T.Expr.Field { target; field; _ } -> step target (Field field)
   | T.Expr.Case_read { target; case; _ } -> step target (Case case)
   | T.Expr.Subscript { target; _ } -> step target Elem
+  (* Default: only a field, a case read and a subscript are steps of a place; any other node, a new
+     one included, is no place. *)
   | _ -> None
 
 and step target s = Option.map (fun (l, p) -> (l, p @ [ s ])) (place target)
@@ -393,7 +395,7 @@ let hooks env w =
     | T.Expr.Coerce_elements { ctor; path; value } ->
         let steps = List.map (fun _ -> Elem) path in
         store env e.T.Expr.ty (under steps (one w ctor (navigate (get value) steps)))
-    (* Every other value carries no reference: a literal holds copies of its
+    (* Default: every other value carries no reference: a literal holds copies of its
        interpolated values (types.md §2.8), a lambda captures nothing
        (concurrency.md §5.2), and a map read yields a copy. The coverage test
        in tests/unit/traversals.ml lists these constructors. *)
@@ -409,8 +411,12 @@ let hooks env w =
         (match callee.T.Expr.ty with
         | Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } ->
             write_subject env w args taints (whole (passed env (List.tl tys) (List.tl taints)))
+        (* Default: only a mut method writes through its subject; a callee of any other type, an
+           error included, writes nothing. *)
         | _ -> ());
         set w.calls e (store env e.T.Expr.ty (whole (Taint.union fn (passed env tys taints))))
+    (* Default: only calls record their taints here; any other node, a new one included, has no call
+       summary. *)
     | _ -> ()
   in
   let stores _ dest (v : T.Expr.t) t =
@@ -451,6 +457,7 @@ let hooks env w =
             let p = List.nth a.T.Arm.patterns i in
             Hashtbl.replace w.taints b.T.Local.id (store env b.T.Local.ty (navigate scrutinee [ Case p.T.Pattern.case ])))
           (Bindings.arm_positions a)
+    (* Default: only a match binds arm locals; any other node, a new one included, has none. *)
     | _ -> ()
   in
   let handler _ e (h : T.Handler.t) =
@@ -491,6 +498,8 @@ let hooks env w =
      own parameters, which are all read-only except a `mut` lambda's
      `this`. *)
   let lambda _ (e : T.Expr.t) run =
+    (* Default: only a mut method's lambda has a writable this; any other type, an error included,
+       keeps every parameter read-only. *)
     let writable_this = match e.T.Expr.ty with Ty.Verb { Ty.this_ = Some _; is_mut = true; _ } -> true | _ -> false in
     let outer = w.taints in
     w.taints <- Hashtbl.create 16;
@@ -501,6 +510,7 @@ let hooks env w =
           (fun (q : T.Parameter.t) ->
             parameter w ~read_only:(not (q.T.Parameter.subject && writable_this)) q.T.Parameter.local)
           (Bindings.lambda_params e l)
+    (* Default: only a lambda has parameters; any other node, a new one included, declares none. *)
     | _ -> ());
     run ();
     w.lambdas <- w.lambdas - 1;

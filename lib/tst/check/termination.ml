@@ -10,5 +10,5 @@ let ends ~resolve (stats : T.Stat.t list) =
       match s.T.Stat.node with
       | T.Stat.Return _ | T.Stat.Abort _ -> true
       | T.Stat.Resolve _ -> resolve
-      | _ -> false)
+      | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Let _ | T.Stat.Assign _ -> false)
     stats

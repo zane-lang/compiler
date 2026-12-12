@@ -53,6 +53,8 @@ type walk = {
 let owning env (t : Ty.t) =
   match t with
   | Ty.Reference _ | Ty.Param _ | Ty.Roaming (Ty.Param _) | Ty.Error -> false
+  (* Default: any other type, a new one included, owns its value only when it is a reference type,
+     as [Type_decls.is_reference] decides. *)
   | t -> Type_decls.is_reference env (Ty.strip_mode t)
 
 (* A parameter of type [t] takes its argument by moving it only when the
@@ -118,7 +120,9 @@ let move env w (v : T.Expr.t) =
     say "a reference, which names an owner rather than being one,"
   else
     match States.described w.states v with
+    (* Default: a fresh value moves freely, whatever node it is. *)
     | States.Fresh, _ -> ()
+    (* Default: a roaming value is described by its path, whatever node it is. *)
     | States.Roaming, _ -> (
         match States.field_path v with
         | Some (l, path) -> move_roaming env w v l path
@@ -132,6 +136,7 @@ let move env w (v : T.Expr.t) =
     | States.Settled, T.Expr.Var (T.Name_ref.Global _) -> say "a package constant"
     | States.Settled, T.Expr.Field _ ->
         say "a field of a settled owner, which is overwritten in place and never moved out,"
+    (* Default: a settled place read through any other node, a new one included, gets the general name. *)
     | States.Settled, _ -> say "this settled place"
     | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) when Bindings.is_subject w.states.States.bindings l ->
         Env.error env v.T.Expr.span
@@ -142,9 +147,13 @@ let move env w (v : T.Expr.t) =
              "%s is a borrow: the caller lends it for the call, and a borrow is never moved, \
               stored or returned; a parameter that takes its argument is declared `^T`"
              (Env.quote l.T.Local.name))
+    (* Default: a part of a borrow read through any other node, a new one included, gets the
+       general name. *)
     | States.Borrowed, _ -> say "a part of a borrow"
     | States.Contingent, T.Expr.Subscript _ -> say "an element of a container"
     | States.Contingent, (T.Expr.Case_read _ | T.Expr.Var _) -> say "a variant case's payload"
+    (* Default: a contingent value read through any other node, a new one included, is a part of a
+       temporary value. *)
     | States.Contingent, _ -> say "a part of a temporary value"
 
 (* A value stored where a value of type [into] goes. *)
@@ -212,6 +221,8 @@ let reads_only (call : T.Expr.t) =
   | T.Expr.Coerce { ctor = r; _ }
   | T.Expr.Coerce_elements { ctor = r; _ } -> (
       match r.T.Verb_ref.owner with S.Intrinsic _ -> true | S.Declared _ -> false)
+  (* Default: only an intrinsic constructor, flip or conversion reads its arguments without moving
+     them; any other node, a new one included, may move them, the cautious answer. *)
   | _ -> false
 
 (* The type a value is stored as at [dest], when a store there may move it:
@@ -229,6 +240,7 @@ let rec into env (dest : Flow.dest) =
   | Flow.Field { init; name } -> Some (Option.value ~default:Ty.Error (References.member_type env init.T.Expr.ty name))
   | Flow.Pass { call = { T.Expr.node = T.Expr.Construct_fields _; _ }; pass } -> Some pass.Call.ty
   | Flow.Pass { call; pass = { Call.role = Call.Value; ty; _ } } when not (reads_only call) -> Some (taken env ty)
+  (* Default: any other argument is passed without being taken, so it stores nothing. *)
   | Flow.Pass _ -> None
   | Flow.Return (Flow.Result ty) -> Some ty
   | Flow.Return (Flow.Arm { dest; _ }) -> Some (nested env dest)
@@ -237,6 +249,8 @@ let rec into env (dest : Flow.dest) =
       (* A case read is a place, and so is the value its handler resolves:
          the store the case read feeds determines whether anything moves. *)
       | Flow.Handler { expr = { T.Expr.node = T.Expr.Case_read _; _ }; _ } -> None
+      (* Default: a handler of any node other than a case read, a new one included, resolves into
+         its own destination. *)
       | Flow.Handler { dest; _ } -> Some (nested env dest)
       | Flow.No_handler | Flow.Block_arg _ -> None)
   | Flow.Nowhere | Flow.Projected -> None
@@ -279,6 +293,7 @@ let pass env w lent (call : T.Expr.t) (p : Call.pass) (v : T.Expr.t) =
   let set l = lent := (call, l) :: List.remove_assq call !lent in
   match (call.T.Expr.node, p.Call.role) with
   | T.Expr.Subscript _, Call.Subject -> ()
+  (* Default: the subject of any call but a subscript is lent for the call. *)
   | _, Call.Subject -> set (lends ())
   | T.Expr.Construct_fields _, _ -> store env w p.Call.ty v
   | _, Call.Value when not (reads_only call) ->
@@ -287,6 +302,8 @@ let pass env w lent (call : T.Expr.t) (p : Call.pass) (v : T.Expr.t) =
       if owning env into then not_lent env mine v;
       store env w into v;
       if not (Ty.is_roaming ty || Ty.is_ref ty) then set (lends () @ mine)
+  (* Default: only these roles store or lend what they are passed; any other pairing, a new node
+     included, keeps the value where it is. *)
   | _ -> ()
 
 let hooks env w =
@@ -389,6 +406,8 @@ let run (env : reads Env.t) states (p : T.Program.t) =
                   if Ty.is_roaming p.T.Local.ty && Foreign_decls.c_held env p.T.Local.ty then
                     Hashtbl.replace w.kept p.T.Local.id ())
                 l.T.Lambda.params
+          (* Default: only an exported lambda keeps the owners C holds; any other constant, a new
+             node included, keeps none. *)
           | _ -> ());
           Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) (Flow.Declared ty) v
       | Bodies.Enum_map { ty; entries; _ } -> List.iter (fun (_, v) -> value ty (Flow.Declared ty) v) entries

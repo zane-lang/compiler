@@ -34,7 +34,10 @@ type kind =
 type mode = Bare | Roaming | Reference
 
 let mode (l : T.Local.t) =
-  match l.T.Local.ty with Ty.Roaming _ -> Roaming | Ty.Reference _ -> Reference | _ -> Bare
+  match l.T.Local.ty with
+  | Ty.Roaming _ -> Roaming
+  | Ty.Reference _ -> Reference
+  | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> Bare
 
 type row = {
   local : T.Local.t;
@@ -81,6 +84,8 @@ let arm a = List.map snd (arm_positions a)
 
 (* Whether the lambda [e] takes a subject: its type is a method's. *)
 let lambda_has_subject (e : T.Expr.t) =
+  (* Default: only a verb type has a subject; a lambda whose type is any other, an error included,
+     takes none. *)
   match e.T.Expr.ty with Ty.Verb v -> Option.is_some v.Ty.this_ | _ -> false
 
 (* A lambda's parameters in the shape of a verb's: each local at its index,
@@ -106,6 +111,8 @@ let bound_by (e : T.Expr.t) =
   (match e.T.Expr.node with
   | T.Expr.Lambda l -> l.T.Lambda.params
   | T.Expr.Match m -> List.concat_map arm m.T.Match.arms
+  (* Default: only a lambda and a match bind locals of their own; any other node, a new one
+     included, binds only what its handler binds. *)
   | _ -> [])
   @ Option.fold ~none:[] ~some:handler (handler_of e)
   @ List.concat_map (function Traverse.Block b -> block b | _ -> []) (Traverse.parts e)
@@ -126,7 +133,11 @@ let of_program (p : T.Program.t) : t =
     List.iter
       (fun (s : T.Stat.t) ->
         List.iter (expr body) (Traverse.stat_exprs s);
-        match s.T.Stat.node with T.Stat.Let { local; _ } -> add body Let local | _ -> ())
+        match s.T.Stat.node with
+        | T.Stat.Let { local; _ } -> add body Let local
+        | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Assign _ | T.Stat.Abort _ | T.Stat.Return _
+        | T.Stat.Resolve _ ->
+            ())
       b.T.Block.stats
   and expr body (e : T.Expr.t) =
     (match e.T.Expr.node with
@@ -135,6 +146,8 @@ let of_program (p : T.Program.t) : t =
         List.iter
           (param body (fun index subject -> Lambda_param { index; subject }))
           (lambda_params e l)
+    (* Default: only a match and a lambda bind locals here; any other node, a new one included,
+       binds only its handler's binders. *)
     | _ -> ());
     Option.iter (fun h -> List.iter (add body Handler_binder) (handler h)) (handler_of e);
     List.iter

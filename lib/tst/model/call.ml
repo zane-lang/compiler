@@ -90,6 +90,8 @@ let of_expr (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Call { callee = r; args; _ } | T.Expr.Construct { ctor = r; args; _ } -> Some (of_ref r args)
   | T.Expr.Call_value { callee; args; _ } -> (
+      (* Default: a call through a value whose type is not a verb failed to check, and has no
+         passes. *)
       match Ty.strip_mode callee.T.Expr.ty with Ty.Verb v -> Some (of_value v args) | _ -> None)
   | T.Expr.Op { impl; left; right; swapped; _ } ->
       Some (of_ref impl (List.map value (if swapped then [ right; left ] else [ left; right ])))
@@ -118,11 +120,14 @@ let passed passes = List.filter (fun p -> p.role <> Picks) passes
 
 (* A type a verb takes no function for: a block it runs, or a literal it
    embeds (docs/design/lowering.md L11). *)
+(* Default: only a concept type takes no function; every other type, a new one included, does. *)
 let is_concept ty = match ty with Ty.Concept _ -> true | _ -> false
 
 (* Whether a call passes a block to a parameter that takes one, at the
    call's instance. *)
 let takes_block passes =
+  (* Default: only a block concept marks a block parameter; any other type, a new one included,
+     takes a value. *)
   List.exists (fun p -> p.role <> Picks && match p.ty with Ty.Concept (Ty.Block _) -> true | _ -> false) passes
 
 (* Whether a verb whose parameters that take a value have the types [tys], at

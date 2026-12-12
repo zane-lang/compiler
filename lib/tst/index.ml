@@ -235,6 +235,8 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
           let any_subject (b : bare) (s : S.t) =
             s.S.home = S.Package b.from
             && (b.from = package || not (is_private s.S.name))
+            (* Default: only a type parameter first parameter makes a verb apply to any subject; any
+               other type, a new one included, does not. *)
             && match s.S.params with { S.ty = Ty.Param _; _ } :: _ -> true | [] | _ :: _ -> false
           in
           Hashtbl.fold

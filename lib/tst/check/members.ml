@@ -64,6 +64,8 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
   | Ty.Error ->
       ignore (handler_opt env ctx ~abort:Ty.Error ~ok:Ty.Error handle);
       invalid span
+  (* Default: any other type, a new one included, has its members looked up through its definition,
+     and a type with no definition gets an error there. *)
   | ty -> (
       match definition env ty with
       | Some (tid, Struct fields) -> (
@@ -126,6 +128,8 @@ let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
   | _, Some (tid, Enum members) when List.mem m members ->
       Uses.add (Env.uses env) member.N.Name.span (Uses.Member (tid, m));
       mk (T.Expr.Enum_member m) t span
+  (* Default: a type with a definition reaches the arms below whatever its type is, and
+     its definition alone selects the arm. *)
   | _, Some (tid, Enum _) ->
       error env member.N.Name.span (Printf.sprintf "%s has no member %s" (quote tid.Ty.name) (quote m));
       invalid span
@@ -134,6 +138,7 @@ let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
         (Printf.sprintf "%s is a case of %s, and a case is built with its payload: `%s.%s(...)`"
            (quote m) (quote tid.Ty.name) tid.Ty.name m);
       invalid span
+  (* Default: any other type, a new one included, has no members, and is reported. *)
   | _ ->
       error env span
         (Printf.sprintf "%s has no member %s that can be read without a call"

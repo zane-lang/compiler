@@ -57,7 +57,8 @@ let local_state s (l : T.Local.t) =
       match l.T.Local.ty with
       | Ty.Roaming _ -> Roaming
       | Ty.Reference _ -> Settled
-      | _ -> if Bindings.is_lent s.bindings l then Borrowed else Settled)
+      | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
+          if Bindings.is_lent s.bindings l then Borrowed else Settled)
 
 (* [inside] maps a subscript body's `this` to the state of the place the
    subscript was called on, while that body's projection is followed. *)
@@ -84,6 +85,8 @@ let rec state ?(inside = []) s (e : T.Expr.t) =
               state ~inside:((this, base ()) :: inside) s body
           | _ -> Contingent))
   | T.Expr.Case_read _ -> Contingent
+  (* Default: any other node, a new one included, is a computed value: settled when it is a
+     reference, fresh otherwise. *)
   | _ -> if Ty.is_ref e.T.Expr.ty then Settled else Fresh
 
 (* The step that makes a place [Contingent]: a field of a list's element or
@@ -92,6 +95,8 @@ let rec state ?(inside = []) s (e : T.Expr.t) =
 let rec contingent_step (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Field { target; _ } when not (Ty.is_ref target.T.Expr.ty) -> contingent_step target
+  (* Default: only a field of a non-reference steps further; any other node, a new one included, is
+     the step the message names. *)
   | _ -> e
 
 (* A place's state, and the node that a message uses to describe the
@@ -109,6 +114,8 @@ let rec field_path (e : T.Expr.t) =
   | T.Expr.Var (T.Name_ref.Local l) -> Some (l, [])
   | T.Expr.Field { target; field; _ } when not (Ty.is_ref target.T.Expr.ty) ->
       Option.map (fun (l, path) -> (l, path @ [ field ])) (field_path target)
+  (* Default: only a local and the fields of a non-reference form a field path; any other node, a
+     new one included, has none. *)
   | _ -> None
 
 (* Every body's place states at once, for the analyses and for a pass after

@@ -48,7 +48,11 @@ let name_value env ctx (n : N.Name_expr.t) =
               mk (T.Expr.Var (T.Name_ref.Number_param { name = text; value })) (Ty.Concept Ty.Integer_lit) span
           | Some (Ty.Type t) ->
               (match (List.assoc_opt text ctx.generics, t) with
+              (* Default: only a generic or a type parameter records a use; any other type, a new
+                 one included, has none to record. *)
               | Some p, _ | None, Ty.Param p -> Uses.param (Env.uses env) id.N.Name.span p
+              (* Default: any other type with no generic of that name, a new one included, records
+                 no use. *)
               | None, _ -> ());
               mk (T.Expr.Type_arg t) (Ty.Concept Ty.Type_value) span
           | None -> (

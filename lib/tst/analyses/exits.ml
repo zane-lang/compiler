@@ -23,6 +23,8 @@ let rec exits (b : T.Block.t) =
 and expr_exits (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Call { callee = { owner = S.Intrinsic { Intrinsic.exits = true; _ }; _ }; _ } -> [ e ]
+  (* Default: only a call to an exiting intrinsic exits by itself; any other node, a new one
+     included, exits where its parts do. *)
   | _ ->
       List.concat_map
         (function Same x -> expr_exits x | Arm b | Handler b | Block b -> exits b | Lambda _ -> [])
@@ -44,6 +46,7 @@ let declared (e : T.Expr.t) =
   | T.Expr.Coerce_elements { ctor = r; _ }
   | T.Expr.Subscript { impl = r; _ } -> (
       match r.T.Verb_ref.owner with S.Declared id -> Some (id, r) | _ -> None)
+  (* Default: only calls name a declared verb; any other node, a new one included, calls none. *)
   | _ -> None
 
 (* The verb a call names, when the call names a declared verb. *)
@@ -109,6 +112,8 @@ let run (env : reads Env.t) (p : T.Program.t) =
              "`%s` can exit through the default of an entry this call omits, which ends the \
               block its call is written in, and this call is in no block"
              name)
+    (* Default: only a call that omits an exiting default needs an enclosing block; any other node,
+       a new one included, does not. *)
     | _ -> ());
     List.iter
       (function

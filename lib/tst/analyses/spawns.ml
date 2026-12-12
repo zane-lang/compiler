@@ -80,24 +80,24 @@ let contains env outer inner =
 let rec chain (e : T.Expr.t) =
   Ty.strip_mode e.T.Expr.ty
   ::
-  (match e.T.Expr.node with
-  | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
-    ->
-      chain target
-  | _ -> [])
+  match Traverse.projected e with Some target -> chain target | None -> []
 
 (* A path that steps through an `&` field reaches an object outside the tree
    its root names, so the root does not determine which place the path
    reaches. *)
 let rec through_reference (e : T.Expr.t) =
-  match e.T.Expr.node with
-  | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } | T.Expr.Case_read { target; _ }
-    -> (
+  match Traverse.projected e with
+  | Some target -> (
       match (target.T.Expr.ty, target.T.Expr.node) with
       | Ty.Reference _, T.Expr.Var _ -> false
+      (* Default: a reference read through any other node, a new one included,
+         names places the checker does not follow, so the path counts as
+         stepping through a reference, the cautious answer. *)
       | Ty.Reference _, _ -> true
+      (* Default: a target of any other type is an owner, so the path's
+         answer is its target's own. *)
       | _ -> through_reference target)
-  | _ -> false
+  | None -> false
 
 (* The types a value of type [t] reaches through `&` fields, at any depth:
    the walk follows the owning members ([Types.owning]) and, unlike
@@ -108,6 +108,8 @@ let behind_references env t =
   in
   List.fold_left
     (fun acc (t : Ty.t) ->
+      (* Default: only a reference type names a referent; any other type, a new one included, adds
+         none to the list. *)
       match t with Ty.Reference r when not (List.exists (Ty.same r) acc) -> r :: acc | _ -> acc)
     []
     (Types.reached (Type_decls.types env) ~follow (Ty.strip_mode t))
@@ -167,6 +169,8 @@ let rec beside (e : T.Expr.t) =
   | T.Expr.Subscript { target; args; _ } ->
       List.map (fun a -> Traverse.Same a) args @ beside target
   | T.Expr.Case_read { target; handler; _ } -> Traverse.Handler handler.T.Handler.body :: beside target
+  (* Default: only a projection runs parts beside its target; any other node, a new one included, is
+     checked through its own parts by the walk. *)
   | _ -> []
 
 (* The `&` local a statement binds again, if any. *)
@@ -175,6 +179,8 @@ let rebinding (s : T.Stat.t) =
   | T.Stat.Assign
       { target = { T.Expr.ty = Ty.Reference _; node = T.Expr.Var (T.Name_ref.Local l); _ }; _ } ->
       Some l
+  (* Default: only an assignment to an `&` local points the local elsewhere; any other statement, a
+     new one included, rebinds nothing. *)
   | _ -> None
 
 let rebinds (b : T.Block.t) =
@@ -187,6 +193,9 @@ let is_mut_call env (e : T.Expr.t) =
   | T.Expr.Call { callee; args = T.Arg.Value _ :: _; _ } -> callee.T.Verb_ref.signature.S.is_mut
   | T.Expr.Call_value { callee = { T.Expr.ty = Ty.Verb v; _ }; args = T.Arg.Value _ :: _; _ } ->
       Option.is_some v.Ty.this_ && v.Ty.is_mut
+  (* Default: only [Call] and [Call_value] name a method with a `this` subject, so only they can be
+     `!` calls; the operator, constructor and conversion forms, which [Call.of_expr] lists, take no
+     subject. *)
   | _ -> false
 
 (* The most steps a followed path keeps. *)
@@ -227,6 +236,8 @@ let passed summaries (e : T.Expr.t) =
   | T.Expr.Op { impl = { T.Verb_ref.owner = S.Declared _; _ } as callee; _ }
   | T.Expr.Construct_fields { ctor = callee; _ } ->
       Option.map (fun passes -> (callee, values passes, summary_of summaries callee)) (Call.of_expr e)
+  (* Default: only these forms call a declared verb, whose summary records what the call lends; any other
+     node, a new one included, is checked through its parts. *)
   | _ -> None
 
 let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t list) (code : Bodies.code) =
@@ -262,6 +273,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
     List.filter_map (function Traverse.Handler b -> Some b | _ -> None) (Traverse.parts e)
   in
   let spawned (e : T.Expr.t) =
+    (* Default: only a spawn expression wraps the spawned call; any other node is the call itself.
+       *)
     let inner = match e.T.Expr.node with T.Expr.Spawn inner -> inner | _ -> e in
     List.iter
       (fun b ->
@@ -278,11 +291,15 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
   scan
     ~stat:(fun s ->
       Option.iter (fun (l : T.Local.t) -> Hashtbl.replace rebound l.T.Local.id l) (rebinding s);
+      (* Default: only a spawn statement starts a lasting spawn; every other statement, a new one
+         included, starts none. *)
       match s.T.Stat.node with T.Stat.Spawn e -> spawned e | _ -> ())
     ~expr:(fun e ->
       match e.T.Expr.node with
       | T.Expr.Lambda { params; _ } -> List.iter from_outside params
       | T.Expr.Spawn _ -> spawned e
+      (* Default: only a lambda takes parameters from outside the body and only a spawn starts one;
+         any other node, a new one included, does neither. *)
       | _ -> ());
   (* Where each `&` local may point at the current point of the walk, and the
      payload each `match` binder is. *)
@@ -338,6 +355,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
           | Some o -> extend o p.path
           (* An `&T` parameter is a root of its own, outside the body. *)
           | None -> if Hashtbl.mem outside l.T.Local.id then only [ p ] else unknown)
+    (* Default: only [Reference] marks a reference; every other type, a new one included, is held as
+       an owner, so it is a slot of its own or an alias. *)
     | _ -> (
         match Hashtbl.find_opt aliases l.T.Local.id with Some a -> extend a p.path | None -> only [ p ])
   in
@@ -351,7 +370,11 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
   let origin (e : T.Expr.t) =
     match (e.T.Expr.ty, e.T.Expr.node) with
     | Ty.Reference _, T.Expr.Var (T.Name_ref.Local l) -> resolve { local = l; path = [] }
+    (* Default: a reference read through any other node, a new one included, names places the
+       checker does not follow, so it may name any place, the cautious answer. *)
     | Ty.Reference _, _ -> unknown
+    (* Default: only [Reference] marks a reference; every other type, a new one included, is held as
+       an owner, which names the slot it is taken from. *)
     | _ -> slot e
   in
   (* Whether a reference the checker cannot follow may reach the known place
@@ -446,6 +469,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
     match e.T.Expr.ty with
     | Ty.Reference _ -> ()
     | t when Type_decls.is_reference env (Ty.strip_mode t) -> write ~verb:"moves" frames e
+    (* Default: only an owner of a reference type moves out of a place here; every other type, a new
+       one included, moves nothing the checker tracks. *)
     | _ -> ()
   in
   (* A call or literal that may keep a reference it is given: in its result,
@@ -455,6 +480,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
     | T.Expr.Var _ | T.Expr.Field _ | T.Expr.Case_read _ | T.Expr.Map_read _ | T.Expr.Spawn _
     | T.Expr.Comptime _ | T.Expr.Match _ | T.Expr.Lambda _ ->
         false
+    (* Default: any other node, a new one included, may keep what it is passed, so it is checked,
+       the cautious answer. *)
     | _ -> (
         Read_only.carries env e.T.Expr.ty
         ||
@@ -463,6 +490,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
           | T.Expr.Call_value { args = T.Arg.Value subject :: _; _ })
           when is_mut_call env e ->
             Read_only.carries env (Ty.strip_mode subject.T.Expr.ty)
+        (* Default: only a `!` call keeps its subject; any other node keeps nothing it is not
+           passed. *)
         | _ -> false)
   in
   (* Whether a value may be a reference: one already, or an owner of a
@@ -470,6 +499,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
   let referable (x : T.Expr.t) =
     match x.T.Expr.ty with
     | Ty.Reference _ -> true
+    (* Default: only [Reference] marks a reference; every other type, a new one included, is held as
+       an owner, which is referable only when it is a place of a reference type. *)
     | t -> Type_decls.is_reference env (Ty.strip_mode t) && Option.is_some (place_of x)
   in
   let escape_value (x : T.Expr.t) = if referable x then escape (origin x) in
@@ -481,6 +512,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
               match e.T.Expr.node with
               (* A subscript's target is where it reads, not a value kept. *)
               | T.Expr.Subscript { target; _ } when x == target -> ()
+              (* Default: only a subscript's target is a place it reads; every other part of every
+                 other node, a new one included, is a value that may escape, the cautious answer. *)
               | _ -> escape_value x)
           | _ -> ())
         (Traverse.parts e)
@@ -558,12 +591,18 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
         spawn frames ~keeps:true ~bound:local e;
         (match local.T.Local.ty with
         | Ty.Reference _ -> bind local unknown
+        (* Default: only [Reference] marks a reference; every other type, a new one included, is
+           held as an owner, which binds no place. *)
         | _ -> ());
         declare frames local
+    (* Default: a binding that is not a spawn's, whatever its value, is checked as an ordinary
+       binding. *)
     | T.Stat.Let { local; value } ->
         expr frames value;
         (match local.T.Local.ty with
         | Ty.Reference _ -> bind local (origin value)
+        (* Default: only [Reference] marks a reference; every other type, a new one included, is
+           held as an owner, so the binding may move its value. *)
         | _ -> moved frames value);
         declare frames local
     | T.Stat.Assign { target; value } ->
@@ -572,6 +611,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
         | Ty.Reference _, T.Expr.Var (T.Name_ref.Local l) ->
             (* A reference bound again points where the new value does. *)
             bind l (origin value)
+        (* Default: any other assignment, a new target form included, writes its target, the
+           cautious answer. *)
         | _ ->
             write frames target;
             escape_value value;
@@ -585,6 +626,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
         (* The value leaves through the expression the block belongs to,
            which the checker does not follow. *)
 escape_value e
+    (* Default: every other statement, a new one included, has its expressions checked in written
+       order. *)
     | _ -> List.iter (expr frames) (Traverse.stat_exprs s)
   and declare frames (l : T.Local.t) =
     match frames with f :: _ -> Hashtbl.replace f.declared l.T.Local.id () | [] -> ()
@@ -624,6 +667,8 @@ escape_value e
     (* An argument that is neither a place nor a reference is a value of its
        own, which no other argument names. *)
     let named (v : T.Expr.t) =
+      (* Default: only [Reference] marks a reference; every other type, a new one included, is held
+         as an owner, which names another argument only when it is a place. *)
       match v.T.Expr.ty with Ty.Reference _ -> true | _ -> Option.is_some (place_of v)
     in
     let name (v : T.Expr.t) = match place_of v with Some p -> describe p | None -> "this argument" in
@@ -678,6 +723,8 @@ escape_value e
             write_behind frames subject
         | _ -> ());
         moves frames (Call.of_value v args)
+    (* Default: only the call forms above pass arguments that the checker follows; any other node, a
+       new one included, is checked through its parts. *)
     | _ -> ()
   and expr frames (e : T.Expr.t) =
     reads frames e;
@@ -686,6 +733,8 @@ escape_value e
     (match e.T.Expr.node with
     | T.Expr.Spawn _ -> spawn frames ~keeps:false e
     | T.Expr.Match m -> matched frames m
+    (* Default: any other node, a new one included, is checked as the place it may be, or through
+       its parts. *)
     | _ -> (
         match place_of e with
         | Some p ->
@@ -738,12 +787,17 @@ escape_value e
             | Some s -> (
                 let case = [ Read_only.Case pat.T.Pattern.case ] in
                 match (b.T.Local.ty, s.T.Expr.ty, place_of s) with
-                (* A payload that is itself a reference names what it was
-                   minted from, which the checker does not follow. *)
+                (* Default: a payload that is itself a reference names what it was minted from,
+                   whatever the scrutinee is, and the checker does not follow it. *)
                 | Ty.Reference _, _, _ -> Hashtbl.replace origins b.T.Local.id unknown
+                (* Default: the binder is an owner, and a reference scrutinee, however it is
+                   reached, names where the payload is. *)
                 | _, Ty.Reference _, _ -> Hashtbl.replace aliases b.T.Local.id (extend (origin s) case)
+                (* Default: both are owners; a scrutinee that is a place, whatever its node, names
+                   where the payload is. *)
                 | _, _, Some _ -> Hashtbl.replace aliases b.T.Local.id (extend (slot s) case)
-                (* The payload of a temporary is storage of the binder's own. *)
+                (* Default: the payload of a temporary, whatever its types, is storage of the
+                   binder's own. *)
                 | _, _, None -> ())
             | None -> ())
           (Bindings.arm_positions arm);
@@ -787,6 +841,9 @@ escape_value e
                   (fun (l : T.Local.t) ->
                     match l.T.Local.ty with
                     | Ty.Reference _ -> bind l (passed true)
+                    (* Default: only [Reference] marks a reference; every other type, a new one
+                       included, is held as an owner, which aliases the block argument it is passed.
+                       *)
                     | _ -> Hashtbl.replace aliases l.T.Local.id (passed false))
                   (Bindings.block b)
             | T.Arg.Value _ -> ())
@@ -819,6 +876,8 @@ escape_value e
     block frames false h;
     restore before
   and spawn frames ~keeps ?bound (e : T.Expr.t) =
+    (* Default: only a spawn expression wraps the spawned call; any other node is the call itself.
+       *)
     let inner = match e.T.Expr.node with T.Expr.Spawn inner -> inner | _ -> e in
     incr spawns;
     let number = !spawns in
@@ -836,6 +895,7 @@ escape_value e
       when callee.T.Verb_ref.signature.S.is_mut ->
         escapes inner;
         let check = apart inner in
+        (* Default: only [Reference] marks a reference; every other type is the owner itself. *)
         let owner = match subject.T.Expr.ty with Ty.Reference t -> t | t -> t in
         let reference = Type_decls.is_reference env owner in
         if reference then
@@ -896,6 +956,8 @@ escape_value e
         check ();
         List.iter handle (List.rev !handlers);
         if keeps then lend frames number (List.filter_map value args)
+    (* Default: a spawned node that is not a `!` call, a new one included, is checked as an ordinary
+       expression. *)
     | _ -> expr frames inner
   and value = function T.Arg.Value v -> Some v | T.Arg.Block _ -> None
   (* The owners a lasting spawn is passed, directly or through a reference,
@@ -911,6 +973,8 @@ escape_value e
         | Ty.Reference _ -> add { at = origin a; lent; through = a; by }
         | t when Type_decls.is_reference env t && Option.is_some (place_of a) ->
             add { at = origin a; lent; through = a; by }
+        (* Default: only a reference, or a place of a reference type, is lent; any other type, a new
+           one included, is a value of the call's own. *)
         | _ -> ());
         (* What the argument reaches through `&` fields is lent, whether or
            not the argument is a place: `Grip(knob)` lends `knob`. *)

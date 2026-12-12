@@ -154,6 +154,7 @@ let check_result env ?(args = []) (s : S.t) subst at =
         Type_decls.storage env ~roaming:true ~note:(describe_link s subst) (Option.value ~default:at origin) place t
       with
       | Ty.Error -> false
+      (* Default: any storage type other than the error type, a new one included, is accepted. *)
       | _ -> true)
 
 (* generics.md §3.6: an instance that puts a reference type where a value

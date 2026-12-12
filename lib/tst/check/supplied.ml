@@ -110,9 +110,13 @@ let pool_method env span (o : outcome) =
           let publish =
             match v.Ty.params with
             | [ _; Ty.Verb { Ty.params = [ e ]; ret; _ } ] -> [ Some (T.Arg.Value (pool_publish env span e ret)) ]
+            (* Default: a publish verb whose parameters have another shape, a new type included,
+               supplies no publish conversion. *)
             | _ -> []
           in
           { o with sig_ = full; converted = o.converted @ (Some (T.Arg.Value test) :: publish) }
+      (* Default: a publish verb whose type has another shape supplies no conversion, and the call
+         keeps its signature. *)
       | _ -> { o with sig_ = full })
   | None, S.Intrinsic { Intrinsic.lowering = Intrinsic.Pool Intrinsic.Elements; _ } ->
       (match Ty.subst o.subst (List.hd o.sig_.S.params).S.ty with
@@ -122,6 +126,8 @@ let pool_method env span (o : outcome) =
                "`elements` copies each element, and %s is a reference type, which its pool alone owns \
                 and which is never copied (concurrency.md §6.6)"
                (quote (Ty.to_string t)))
+      (* Default: only a reference element type is refused; any other type, a new one included, may
+         be copied. *)
       | _ -> ());
       o
   | None, _ -> o

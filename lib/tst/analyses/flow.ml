@@ -87,6 +87,8 @@ let body ~ret ~abort = { ret = Result ret; abort; resolve = No_handler; unhandle
 let lambda_frame (e : T.Expr.t) =
   match e.T.Expr.ty with
   | Ty.Verb v -> body ~ret:v.Ty.ret ~abort:(Option.value ~default:Ty.Error v.Ty.abort)
+  (* Default: a lambda whose type is not a verb failed to check; its body returns and aborts into
+     error frames, which accept anything. *)
   | _ -> body ~ret:Ty.Error ~abort:Ty.Error
 
 type 'v hooks = {
@@ -160,6 +162,8 @@ let nothing =
 (* A call's passes in the order the arguments are written: an operator's
    are in parameter order, which a swapped operator reverses (Call.of_expr). *)
 let written (e : T.Expr.t) passes =
+  (* Default: only a swapped operator writes its passes out of parameter order; any other node, a
+     new one included, keeps the order. *)
   match e.T.Expr.node with T.Expr.Op { swapped = true; _ } -> List.rev passes | _ -> passes
 
 (* A table keyed by a node's identity. *)
@@ -245,6 +249,8 @@ let rec expr : 'v. 'v hooks -> frame -> ?path:bool -> ?pins:'v By_node.t -> dest
   | T.Expr.Lambda l -> h.lambda fr e (fun () -> block h (lambda_frame e) ~bound:l.T.Lambda.params l.T.Lambda.body)
   | T.Expr.Call _ | T.Expr.Construct _ | T.Expr.Call_value _ | T.Expr.Construct_fields _ | T.Expr.Op _
   | T.Expr.Flip _ | T.Expr.Subscript _ | T.Expr.Coerce _ | T.Expr.Coerce_elements _ ->
+      (* Default: only a call through a value walks its callee first; any other call shape, a new
+         one included, has no callee expression. *)
       (match e.T.Expr.node with T.Expr.Call_value { callee; _ } -> ignore (sub Nowhere callee) | _ -> ());
       (match Call.of_expr e with
       | Some passes ->
@@ -264,6 +270,8 @@ let rec expr : 'v. 'v hooks -> frame -> ?path:bool -> ?pins:'v By_node.t -> dest
                   | T.Arg.Value v -> ignore (sub Nowhere v)
                   | T.Arg.Block b -> block h { fr with resolve = Block_arg { call = e; outer = fr.resolve } } b)
                 args
+          (* Default: only a call through a value has arguments to walk when its type failed; any
+             other node, a new one included, has none here. *)
           | _ -> ()));
       h.call fr e get;
       Option.iter handler_of_e (Traverse.handler e));
@@ -325,6 +333,8 @@ and pin : 'v. 'v hooks -> frame -> 'v By_node.t -> T.Expr.t -> unit =
               By_node.replace pins v x
           | _ -> ())
         (Option.value ~default:[] (Call.of_expr e))
+  (* Default: only fields and subscripts are steps an assignment target pins through; any other
+     node, a new one included, pins nothing. *)
   | _ -> ()
 
 (* A value that goes to [dest], walked in [fr]. *)

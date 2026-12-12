@@ -118,6 +118,8 @@ let to_string s =
       else "(" ^ list ps ^ ")"
   | Subscript, this_ :: ps ->
       "(" ^ param this_ ^ ")[" ^ list ps ^ "]"
+      (* Default: only the error type is left out of a subscript's spelling; any other type, a new
+         one included, is shown. *)
       ^ (match s.ret with Ty.Error -> "" | t -> " => " ^ Ty.to_string t)
   | _, ps -> Ty.ret_to_string s.ret s.abort ^ " " ^ s.name ^ "(" ^ list ps ^ ")" ^ mut_
 

@@ -143,7 +143,7 @@ let type_key (t : Ty.t) =
   match t with
   | Ty.Named (tid, _) -> Some (Declared_type tid)
   | Ty.Intrinsic { namespace; name; _ } -> Some (Intrinsic_type (namespace, name))
-  | _ -> None
+  | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None
 
 (* The type a constructor builds, in the form that keys its overload set: the
    defining package and the type name, without the arguments, which mention
@@ -152,11 +152,15 @@ let type_head (t : Ty.t) =
   match t with
   | Ty.Named (tid, _) -> tid.Ty.package ^ "$" ^ tid.Ty.name
   | Ty.Intrinsic { namespace; name; _ } -> "@" ^ namespace ^ "$" ^ name
+  (* Default: only named and intrinsic types have a package-qualified spelling; any other type, a
+     new one included, is spelled as [Ty.to_string] spells it. *)
   | t -> Ty.to_string t
 
 let type_name (t : Ty.t) =
   match t with
   | Ty.Named (tid, _) -> tid.Ty.name
+  (* Default: only a named type is written by its bare name; any other type, a new one included, is
+     written as [Ty.to_string] writes it. *)
   | t -> Ty.to_string t
 
 (* The home of a type, for the rules that need one: the package that
@@ -168,7 +172,7 @@ let rec home (t : Ty.t) : S.home option =
   | Ty.Intrinsic { namespace; _ } -> Some (S.Namespace namespace)
   | Ty.Concept _ -> Some (S.Namespace "concepts")
   | Ty.Reference t | Ty.Roaming t -> home t
-  | _ -> None
+  | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None
 
 (* The identifiers a verb writes where a number goes, in its signature or in any
    type its body writes: a local `a Array<Int, n>` makes the body's types
@@ -454,6 +458,8 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
           in
           make ~kind:(S.Constructor { implicit = is_implicit; member; fields }) ~name ps built
       | Ty.Error -> None
+      (* Default: any other built type, a new one included, is not a type a constructor can build,
+         and is reported. *)
       | other ->
           error env type_.N.Type_expr.span
             (Printf.sprintf "a constructor is named after the type it builds, and %s is not one"
@@ -485,6 +491,8 @@ let check_overload_set env what (sigs : (decl * S.t) list) =
   let passing t =
     match Ty.strip_mode t with
     | Ty.Concept (Ty.Array_lit _) as t -> Entries.map_ty Nodes.Part.Elements Ty.strip_mode t
+    (* Default: only an array literal's elements are passed without their mode; any other type, a
+       new one included, is passed as written. *)
     | t -> t
   in
   let modes t = Ty.without_mut (passing t) in
@@ -550,7 +558,7 @@ let check_implicit_source env (d : decl) (s : S.t) source_ty =
         "the source of an implicit constructor cannot be an `&`; it must be a value type or a \
          concept type"
   | Ty.Concept _ | Ty.Param _ | Ty.Error -> ()
-  | t ->
+  | (Ty.Named _ | Ty.Intrinsic _ | Ty.Roaming _ | Ty.Verb _ | Ty.Veiled _) as t ->
       if Type_decls.is_reference env t then
         error env d.span
           (Printf.sprintf
@@ -619,6 +627,8 @@ let check_constructor_target env (d : decl) (s : S.t) =
                (quote tid.Ty.name)
                (match mould with Enum _ -> "an enum" | _ -> "a variant"))
       | _ -> ())
+  (* Default: only a constructor of a named type has a mould to check against; any other signature,
+     a new type included, has nothing to clash with. *)
   | _ -> ()
 
 (* memory.md §2.9: the subject is always a borrow, so no marker is written
@@ -634,6 +644,8 @@ let check_modes env (d : decl) (s : S.t) =
            "the subject is written %s, and it is always a borrow of the object the method is \
             called on, so neither `^` nor `&` is written on `this`"
            (quote (Ty.to_string t)))
+  (* Default: only a method or subscript subject written with a mode is reported; any other subject
+     type, a new one included, is accepted. *)
   | _ -> ());
   List.iter (fun (p : S.param) -> Type_decls.check_function_types env d.span p.S.ty) s.params;
   match s.kind with
@@ -696,6 +708,7 @@ let enum_map env (tables : verbs) (d : decl) =
               error env enum.N.Type_expr.span
                 (Printf.sprintf "an enum map ranges over an enum, and %s is not one"
                    (quote (Ty.to_string enum_ty))))
+      (* Default: any other range type, a new one included, is not an enum, and is reported. *)
       | other ->
           error env enum.N.Type_expr.span
             (Printf.sprintf "an enum map ranges over an enum, and %s is not one"

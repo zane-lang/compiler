@@ -25,11 +25,15 @@ let fits (p : Intrinsic.prim) (literal : T.Expr.node) =
       match Int64.of_string_opt (digits s) with Some i -> i >= 0L && i <= 255L | None -> false)
   | F64, T.Expr.Decimal_lit s -> Float.is_finite (float_of_string (digits s))
   | F32, T.Expr.Decimal_lit s -> Float.is_finite (Decimal.to_single (digits s))
+  (* Default: only these kind and literal pairs have a range to check; any other pair, a new node
+     included, is in range. *)
   | _ -> true
 
 let text = function
   | T.Expr.Integer_lit s | T.Expr.Decimal_lit s -> s
   | T.Expr.Var (T.Name_ref.Number_param { value = Ty.Known n; _ }) -> string_of_int n
+  (* Default: only literals and known number parameters have digits to show; any other node, a new
+     one included, has none. *)
   | _ -> ""
 
 let expr env (e : T.Expr.t) =
@@ -49,6 +53,8 @@ let expr env (e : T.Expr.t) =
   in
   match e.T.Expr.node with
   | T.Expr.Construct { ctor; args = [ T.Arg.Value v ]; _ } | T.Expr.Coerce { ctor; value = v } -> check ctor v
+  (* Default: only a one-argument construction and a coercion convert a literal; any other node, a
+     new one included, has nothing to check. *)
   | _ -> ()
 
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)

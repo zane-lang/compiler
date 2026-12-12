@@ -55,6 +55,7 @@ let param env (t : Ty.t) =
   | Ty.Roaming _ when Foreign_decls.c_held env t -> Ended
   | Ty.Named _ when Foreign_decls.c_held env t -> Borrowed
   | _ when Foreign_decls.function_param env t -> Crossing
+  (* Default: any other type, a new one included, cannot cross to C, and the export check reports it. *)
   | _ -> Refused
 
 (* The signature of the exported lambda of type [ty], whose C symbol is
@@ -98,6 +99,8 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
         f.Ty.params;
       let mut_subject = match f.Ty.this_ with Some t when f.Ty.is_mut -> Some (Ty.strip_mode t) | _ -> None in
       let viewed = Foreign_decls.list_of f.Ty.ret <> None in
+      (* Default: only a roaming return type hands an owner to C; any other type, a new one
+         included, does not. *)
       let owner = (match f.Ty.ret with Ty.Roaming _ -> true | _ -> false) && Foreign_decls.c_held env f.Ty.ret in
       if viewed && mut_subject = None then
         error env at
@@ -119,6 +122,8 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
             f.Ty.params)
         mut_subject
   | Ty.Error -> ()
+  (* Default: any other type, a new one included, is not the type of a lambda, which only a compiler
+     bug produces. *)
   | _ -> Diagnostic.bug ~span:at "semantics: an exported declaration is not a lambda"
 
 (* The exported lambdas of the package [name], each with its C symbol and

@@ -22,8 +22,14 @@ let match_ env ~flow ctx (m : N.Match_expr.t) =
             Veiled.scrutinee env s.T.Expr.span p;
             `Unknown
         | Ty.Error, _ -> `Unknown
+        (* Default: a type with a variant definition is matched on its cases, whatever constructor
+           carries it. *)
         | _, Some (tid, Variant cases) -> `Variant (tid, cases)
+        (* Default: a type with an enum definition is matched on its members, whatever constructor
+           carries it. *)
         | _, Some (tid, Enum members) -> `Enum (tid, members)
+        (* Default: any other type, a new one included, has no cases to match on, and is reported.
+           *)
         | t, _ ->
             error env s.T.Expr.span
               (Printf.sprintf "a match dispatches on a variant or an enum, and %s is neither"

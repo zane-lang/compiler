@@ -52,7 +52,12 @@ let rows (e : T.Expr.t) =
         ( [ T.Part.Keys; T.Part.Values ],
           List.map (fun (k, v) -> [ (T.Part.Keys, k); (T.Part.Values, v) ]) entries,
           fun rows -> rebuilt (T.Expr.Map_lit (List.map pair rows)) )
-  | _ -> None
+  | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Text_lit _ | T.Expr.Bool_lit _ | T.Expr.Var _
+  | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Case _ | T.Expr.Construct _ | T.Expr.Construct_fields _
+  | T.Expr.Map_read _ | T.Expr.Init _ | T.Expr.Spawn _ | T.Expr.Match _ | T.Expr.Call _ | T.Expr.Call_value _
+  | T.Expr.Op _ | T.Expr.Flip _ | T.Expr.Coerce _ | T.Expr.Lambda _ | T.Expr.Invalid | T.Expr.Foreign_global _
+  | T.Expr.Comptime _ | T.Expr.Coerce_elements _ | T.Expr.Field _ | T.Expr.Subscript _ | T.Expr.Case_read _ ->
+      None
 
 (* The shape of an array or map concept type: its entry types, each with
    its part, its count, and a function that rebuilds it. [Ty.literal]

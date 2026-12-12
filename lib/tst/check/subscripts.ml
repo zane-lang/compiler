@@ -27,6 +27,7 @@ let subscript_body ~walk env (d : decl) (s : S.t) subst =
         | T.Expr.Var (T.Name_ref.Local _) -> true
         | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } -> is_place target
         | T.Expr.Invalid -> true
+        (* Default: any other node, a new one included, is not a place. *)
         | _ -> false
       in
       if not (is_place v) then

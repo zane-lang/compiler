@@ -41,6 +41,7 @@ let expr env ?(flow = false) ctx (e : N.Expr.t) : T.Expr.t =
       match Type_decls.type_argument env span (Type_decls.resolve env (type_scope ctx) te) with
       | Ty.Error -> invalid span
       | _ when failed () -> invalid span
+      (* Default: any other type, a new one included, is checked as a function type argument. *)
       | t ->
           Type_decls.check_function_types env span t;
           if failed () then invalid span

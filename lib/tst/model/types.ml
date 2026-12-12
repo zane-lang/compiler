@@ -150,6 +150,8 @@ let distinct_step t (seen, growth) ty =
   match (ty, definition t ty) with
   | Ty.Named _, Some (Distinct u) when not (List.exists (Ty.same ty) seen) ->
       Option.map (fun growth -> ((ty :: seen, growth), u)) (grow t growth ty)
+  (* Default: only a named distinct type not seen yet takes a step; any other type, a new one
+     included, ends the walk. *)
   | _ -> None
 
 let distinct_start = ([], Ty.Growth.start)
@@ -214,7 +216,7 @@ let is_capability t (ty : Ty.t) =
       match t.find tid with Some { definition = Some (Handle h); _ } -> h.Handle.free = None | _ -> false)
   | Ty.Intrinsic _ as ty -> (
       match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.capability | None -> false)
-  | _ -> false
+  | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
 
 (* ---------------------------------------------------------------------- *)
 (* Storage primitives                                                     *)
@@ -486,6 +488,8 @@ let boxed t holder member =
    back to it is pooled (docs/design/lowering.md L5). *)
 let pooling = Sys.getenv_opt "ZANE_POOLED_VARIANTS" = Some "1"
 
+(* Default: only a roaming type has a mode to remove; every other type, a new one included, is
+   returned as it is. *)
 let unroamed = function Ty.Roaming ty -> ty | ty -> ty
 
 let pooled t ty =

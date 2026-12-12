@@ -15,6 +15,7 @@ open Typedtree
 type found = {
   externals : (string * string list) list;
   literals : (string * string) list;
+  sites : Matches.site list;
 }
 
 let library_node graph (unit : Units.t) ~kind =
@@ -77,15 +78,29 @@ let binding_owner env default binding =
 
 let primitives vd = List.filter (fun name -> name <> "" && name.[0] <> '%') vd.val_prim
 
-(* Walks one unit's typed tree, adding its edges to [graph]. *)
-let walk graph (env : Resolve.env) tree =
+(* Walks one unit's typed tree, adding its edges to [graph] and collecting
+   its matches over the [targets] types (Matches). *)
+let walk graph ~root ~targets (env : Resolve.env) tree =
   let module_id = Units.module_id env.unit in
   let owner = ref module_id in
-  let externals = ref [] and literals = ref [] in
+  let externals = ref [] and literals = ref [] and sites = ref [] in
+  let target cd =
+    match constructor_target env cd with Some id when List.mem_assoc id targets -> Some id | _ -> None
+  in
+  let site e =
+    Option.iter
+      (fun cases ->
+        let line = e.exp_loc.Location.loc_start.Lexing.pos_lnum in
+        Option.iter
+          (fun s -> sites := s :: !sites)
+          (Matches.site ~root ~file:env.unit.source ~owner:!owner ~line ~target cases))
+      (Matches.cases e)
+  in
   let edge kind target =
     Option.iter (fun into -> Graph.add_edge graph ~kind ~from:!owner ~into) target
   in
   let expr sub e =
+    site e;
     (match e.exp_desc with
     | Texp_ident (path, _, _) -> edge "uses" (Resolve.value env path)
     | Texp_construct (_, cd, _) -> edge "data" (constructor_target env cd)
@@ -145,18 +160,21 @@ let walk graph (env : Resolve.env) tree =
   in
   let iterator = { Tast_iterator.default_iterator with expr; pat; typ; binding_op; structure } in
   iterator.structure iterator tree;
-  { externals = !externals; literals = !literals }
+  { externals = !externals; literals = !literals; sites = !sites }
 
-let extract graph (units : Units.t list) =
+let extract graph ~root ~targets (units : Units.t list) =
   let envs = Resolve.tables units in
   List.iter (fun (env, _) -> add_nodes graph env) envs;
   let walked =
     List.filter_map
       (fun ((env : Resolve.env), structure) ->
-        match env.unit.origin with Units.Ours -> Some (walk graph env structure) | _ -> None)
+        match env.unit.origin with
+        | Units.Ours -> Some (walk graph ~root ~targets env structure)
+        | _ -> None)
       envs
   in
   {
     externals = List.concat_map (fun f -> f.externals) walked;
     literals = List.concat_map (fun f -> f.literals) walked;
+    sites = List.concat_map (fun f -> f.sites) walked;
   }

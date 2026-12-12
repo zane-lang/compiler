@@ -28,6 +28,8 @@ let call_parts (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Call { callee; args; _ } | T.Expr.Construct { ctor = callee; args; _ } ->
       Some (callee, Call.passed (Call.of_ref callee args))
+  (* Default: only calls and constructs have a callee reference; any other node, a new one included,
+     has no call parts. *)
   | _ -> None
 
 (* One body's walk in the fixed point. A verb's summary is the indices of the
@@ -57,8 +59,12 @@ let find_multi summaries (b : Bodies.t) =
           (function
             | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
                 match param l.T.Local.id with Some p -> mark id p | None -> ())
+            (* Default: only a local passed as an argument can be a parameter passed again; any
+               other argument, a new node included, marks nothing. *)
             | _ -> ())
           args
+    (* Default: only these calls pass locals to parameters; any other node, a new one included,
+       marks nothing. *)
     | _ -> ());
     (match call_parts e with
     | Some (callee, args) ->
@@ -75,6 +81,8 @@ let find_multi summaries (b : Bodies.t) =
                        §4.4). *)
                     if Hashtbl.mem passes p then mark id p else Hashtbl.replace passes p ()
                 | None -> ())
+            (* Default: only a local passed as an argument can be a parameter passed again; any
+               other argument, a new node included, marks nothing. *)
             | _ -> ())
           args
     | None -> ());
@@ -91,6 +99,8 @@ let find_multi summaries (b : Bodies.t) =
           match e.T.Expr.node with
           | T.Expr.Call_value { args; _ } ->
               List.filter_map (function T.Arg.Block b -> Some (b, true) | _ -> None) args
+          (* Default: only a call through a value has its own block arguments here; any other node,
+             a new one included, has none. *)
           | _ -> [])
     in
     List.iter
@@ -134,4 +144,5 @@ let often multi (e : T.Expr.t) =
         (Call.of_ref callee args)
   | T.Expr.Call_value { args; _ } ->
       List.map (function T.Arg.Block _ -> true | T.Arg.Value _ -> false) args
+  (* Default: only calls pass blocks; any other node, a new one included, has no block arguments. *)
   | _ -> []
