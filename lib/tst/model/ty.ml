@@ -297,7 +297,7 @@ let zip (a : t) (b : t) =
     | Param x, Param y | Veiled x, Veiled y -> x.id = y.id
     | Error, Error -> true
     (* Default: the first component lists every constructor, and two types with different heads, or
-       a head against a new type, are not the same. *)
+       a head against a new type, are different types. *)
     | (Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error), _ -> false
   in
   if same_head then Some (List.combine (children a) (children b), List.combine (numbers a) (numbers b)) else None
@@ -510,8 +510,8 @@ module Growth = struct
           | None -> 0
         in
         if grown > limit then None else Some (Decls.add id (now, grown) path)
-    (* Default: only a named type grows the path; any other type, a new one included, leaves it as
-       it was. *)
+    (* Default: only a named type grows the path; any other type, a new one included, leaves the path
+       unchanged. *)
     | _ -> Some path
 end
 

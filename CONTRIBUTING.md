@@ -88,6 +88,47 @@ file types it checks and what it skips. The warning is a prompt to split a file 
 a rule to meet: a file that holds one cohesive unit and has no such seam stays past
 1,500 on purpose. `just check-file-sizes` runs the same check.
 
+### List the constructors in a match over a tree type
+
+A `match` over one of the tree types lists the constructors its arms handle, so
+that the OCaml compiler stops at every such `match` when a contributor adds a
+constructor, and the contributor writes the new constructor's arm there. The tree types are the typed tree's
+`Tst.Nodes.Expr.node`, `Tst.Nodes.Stat.node` and `Tst.Ty.t`, and the code tree's
+`Cgt.Nodes.Expr.node`, `Cgt.Nodes.Stat.t` and `Cgt.Nodes.Ty.t`.
+
+A default arm stays only where its answer is safe for any constructor, a new
+one included, and then a comment at the arm explains why. The comment starts
+with `Default:` and sits on the arm's line or ends on the line above it:
+
+```ocaml
+let is_reference = function
+  | Ty.Reference _ -> true
+  (* Default: only an `&` type is a reference; every other type, a new one
+     included, is not. *)
+  | _ -> false
+```
+
+A default arm is any arm whose pattern has a catch-all (`_`, a variable, or
+an alias of one) where another arm of the same `match` tests a constructor of
+a tree type: a final `| _ ->`, a named `| other ->`, the `_` column of a pair
+match, or `Some _` after `Some (Ty.Error)`. A guarded arm is not a default
+arm. Listing the constructors does not always remove a default arm: `Ty.Reference _`
+after `Ty.Reference Ty.Error` still covers every other target type, and needs
+its comment. Where an analysis would list every expression constructor, a
+`Tst.Traverse` helper such as `Traverse.projected` gives the same answer
+without the list, which `just check-central-modules` requires of the analyses
+in `lib/tst/analyses/`.
+
+[`docs/match-sites.md`](docs/match-sites.md) lists every item that matches on
+a tree type, with and without a default arm. `just match-sites` rewrites it
+from the code map's typed reading of the source, and `just check-match-sites`,
+which CI runs, fails when the file is out of date or when a default arm has no
+`Default:` comment. `lib/cgt`, `lib/codegen` and `lib/optimize` appear in the
+list, but the comment rule does not cover them yet. The check reads types, not
+text: it sees the type of each pattern, so it finds a default arm however the
+match is written, and it ignores matches over other types, which the OCaml
+compiler's own warning 4 would also report.
+
 ### Match the code around it
 
 Follow the naming, comment density and idiom of the module you are editing.

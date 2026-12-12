@@ -117,7 +117,7 @@ let held_literal dst (arg : Pending.t) =
     when not (Ty.is_ref t) ->
       Pending.Value { e with T.Expr.ty = Ty.Concept (Ty.Array_lit (element, n)) }
   (* Default: only an array literal of owners passed to `&T` elements changes its type; any other
-     argument, a new node or type included, is passed as it is. *)
+     argument, a new node or type included, keeps its type. *)
   | _ -> arg
 
 (* The literal elements of an `ArrayRef` or a `ListRef` are stored, so

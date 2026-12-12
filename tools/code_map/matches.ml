@@ -1,5 +1,5 @@
 (* The matches over the compiler's tree types, and their default arms
-   (CONTRIBUTING.md, "List the constructors a match decides on").
+   (CONTRIBUTING.md, "List the constructors in a match over a tree type").
 
    A match is a site of a type when one of its arms tests a constructor of that
    type, at any depth of the arm's pattern. The six types the compiler checks
@@ -15,7 +15,7 @@
    are default arms; a catch-all in a constructor's own fields, as in
    `| Expr.Call { args = _; _ } ->`, is not, unless another arm tests a
    constructor at that field. An arm with a `when` guard is not a default
-   arm: its guard decides which values reach it.
+   arm, because the guard, not the pattern, selects the values that reach it.
 
    A default arm is commented when a comment whose text starts with
    `Default:` sits on the arm's first line, or ends on the line just above
@@ -25,7 +25,7 @@
 
 open Typedtree
 
-(* The id the code map gives each type, and the name a reader knows it by. *)
+(* The id the code map gives each type, and the name the manifest shows for it. *)
 let targets =
   [
     ("lib/tst/Nodes#t:Expr.node", "Tst.Nodes.Expr.node");
@@ -175,7 +175,7 @@ let manifest ~types sites =
      default arm as a compile error, since OCaml stops on a match that misses a\n\
      constructor. It reaches an item with a default arm silently, through that\n\
      arm, so those items come first: each needs reading when the type gains a\n\
-     constructor. CONTRIBUTING.md, \"List the constructors a match decides on\",\n\
+     constructor. CONTRIBUTING.md, \"List the constructors in a match over a tree type\",\n\
      states the rule for default arms, and `just check-match-sites` checks this\n\
      file against the code.\n";
   List.iter

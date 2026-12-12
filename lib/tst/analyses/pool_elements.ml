@@ -132,7 +132,7 @@ and taken w (v : T.Expr.t) =
                (if e == v then "" else "part of ")
                l.T.Local.name)
       (* Default: any other place, a new node included, is not shown to be a package constant, so
-         the check refuses it. *)
+         this check reports it as bad. *)
       | _ -> Bad (Printf.sprintf "the `&` taken at line %d names no package constant" (line v.T.Expr.span))
     in
     from v

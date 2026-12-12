@@ -105,7 +105,7 @@ let handler (e : T.Expr.t) =
 
 (* The value a place projection reads from: the target of a field, an
    element or a case payload read. The analyses that follow a place to the
-   binding it is reached through ask this, so a new node that reads from a
+   binding it is reached through call [projected], so a new node that reads from a
    place is classified here once. *)
 let projected (e : T.Expr.t) =
   match e.T.Expr.node with

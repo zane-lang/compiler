@@ -55,7 +55,7 @@ let param env (t : Ty.t) =
   | Ty.Roaming _ when Foreign_decls.c_held env t -> Ended
   | Ty.Named _ when Foreign_decls.c_held env t -> Borrowed
   | _ when Foreign_decls.function_param env t -> Crossing
-  (* Default: any other type, a new one included, cannot cross to C, and is refused. *)
+  (* Default: any other type, a new one included, cannot cross to C, and the export check reports it. *)
   | _ -> Refused
 
 (* The signature of the exported lambda of type [ty], whose C symbol is

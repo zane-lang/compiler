@@ -131,8 +131,8 @@ let scope_of_local w (l : T.Local.t) =
 let result w (e : T.Expr.t) =
   Option.value ~default:Names.empty (Hashtbl.find_opt w.results e.T.Expr.span)
 
-(* Default: only [Reference] marks a reference; every other type, a new one included, carries a name
-   only as [Read_only.carries] decides. *)
+(* Default: only [Reference] marks a reference; every other type, a new one included, carries a local
+   only as [Read_only.carries] determines. *)
 let carries env t = match t with Ty.Reference _ -> true | t -> Read_only.carries env t
 let keep env t n = if carries env t then n else Names.empty
 

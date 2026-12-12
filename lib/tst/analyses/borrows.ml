@@ -90,7 +90,7 @@ let bindings start =
       | T.Stat.Assign { target = { T.Expr.ty = Ty.Reference _; node = T.Expr.Var (T.Name_ref.Local l); _ }; value }
         ->
           found := (l.T.Local.id, value) :: !found
-      (* Default: only a binding or an assignment of an `&` local points it somewhere; every other
+      (* Default: only a binding or an assignment of an `&` local points it at a place; every other
          statement, a new one included, points none. *)
       | _ -> ())
     start;
@@ -132,8 +132,9 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   and origin (e : T.Expr.t) =
     match (e.T.Expr.ty, e.T.Expr.node) with
     | Ty.Reference _, T.Expr.Var (T.Name_ref.Local l) -> resolve { Spawns.local = l; path = [] }
-    (* Default: a reference reached any other way, a new node included, names places this check does
-       not follow, so its place is unknown, as for any path through a reference. *)
+    (* Default: a reference read from a field, an element or any other node, a new one included,
+       names places this check does not follow, so its place is unknown, as for any path through
+       a reference. *)
     | Ty.Reference _, _ -> None
     (* Default: only [Reference] marks a reference; every other type, a new one included, is held as
        an owner, whose place is where it is taken from unless the path steps through a reference. *)
@@ -168,8 +169,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
         let at =
           match (e.T.Expr.ty, e.T.Expr.node) with
           | Ty.Reference _, T.Expr.Var _ -> resolve p
-          (* Default: a reference reached any other way, a new node included, names places this
-             check does not follow. *)
+          (* Default: a reference read from any node other than a variable, a new one included,
+             names places this check does not follow. *)
           | Ty.Reference _, _ -> None
           (* Default: only [Reference] marks a reference; every other type, a new one included, is
              held as an owner, whose place is the path's own unless it steps through a reference. *)
@@ -433,8 +434,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
                 let at = if through_reference target then None else resolve p in
                 { expr = target; at; ty = holder.T.Expr.ty; runs = None; behind = false } :: acc
             | None -> acc)
-        (* Default: an assignment to any other target, a new node included, claims the target as a
-           place written. *)
+        (* Default: an assignment to any other target, a new node included, records the target as
+           a place written. *)
         | _ -> ( match claim target with Some c -> c :: acc | None -> acc))
     | T.Stat.Let { local = { T.Local.ty = Ty.Reference _; _ }; value } | T.Stat.Return value ->
         writes_expr acc value

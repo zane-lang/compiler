@@ -90,7 +90,7 @@ let rec through_reference (e : T.Expr.t) =
   | Some target -> (
       match (target.T.Expr.ty, target.T.Expr.node) with
       | Ty.Reference _, T.Expr.Var _ -> false
-      (* Default: a reference reached any other way, a new node included,
+      (* Default: a reference read through any other node, a new one included,
          names places the checker does not follow, so the path counts as
          stepping through a reference, the cautious answer. *)
       | Ty.Reference _, _ -> true
@@ -236,7 +236,7 @@ let passed summaries (e : T.Expr.t) =
   | T.Expr.Op { impl = { T.Verb_ref.owner = S.Declared _; _ } as callee; _ }
   | T.Expr.Construct_fields { ctor = callee; _ } ->
       Option.map (fun passes -> (callee, values passes, summary_of summaries callee)) (Call.of_expr e)
-  (* Default: only these forms call a declared verb whose summary says what it lends; any other
+  (* Default: only these forms call a declared verb, whose summary records what the call lends; any other
      node, a new one included, is checked through its parts. *)
   | _ -> None
 
@@ -370,8 +370,8 @@ let walk_body env multi summaries ~report:reporting ~(params : T.Parameter.t lis
   let origin (e : T.Expr.t) =
     match (e.T.Expr.ty, e.T.Expr.node) with
     | Ty.Reference _, T.Expr.Var (T.Name_ref.Local l) -> resolve { local = l; path = [] }
-    (* Default: a reference reached any other way, a new node included, names places the checker
-       does not follow, so it may name any place, the cautious answer. *)
+    (* Default: a reference read through any other node, a new one included, names places the
+       checker does not follow, so it may name any place, the cautious answer. *)
     | Ty.Reference _, _ -> unknown
     (* Default: only [Reference] marks a reference; every other type, a new one included, is held as
        an owner, which names the slot it is taken from. *)

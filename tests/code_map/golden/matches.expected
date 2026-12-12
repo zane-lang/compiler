@@ -7,7 +7,7 @@ the compiler's tree types. A new constructor reaches an item without a
 default arm as a compile error, since OCaml stops on a match that misses a
 constructor. It reaches an item with a default arm silently, through that
 arm, so those items come first: each needs reading when the type gains a
-constructor. CONTRIBUTING.md, "List the constructors a match decides on",
+constructor. CONTRIBUTING.md, "List the constructors in a match over a tree type",
 states the rule for default arms, and `just check-match-sites` checks this
 file against the code.
 

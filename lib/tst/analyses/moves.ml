@@ -136,7 +136,7 @@ let move env w (v : T.Expr.t) =
     | States.Settled, T.Expr.Var (T.Name_ref.Global _) -> say "a package constant"
     | States.Settled, T.Expr.Field _ ->
         say "a field of a settled owner, which is overwritten in place and never moved out,"
-    (* Default: a settled place reached any other way, a new node included, is named generically. *)
+    (* Default: a settled place read through any other node, a new one included, gets the general name. *)
     | States.Settled, _ -> say "this settled place"
     | States.Borrowed, T.Expr.Var (T.Name_ref.Local l) when Bindings.is_subject w.states.States.bindings l ->
         Env.error env v.T.Expr.span
@@ -147,12 +147,12 @@ let move env w (v : T.Expr.t) =
              "%s is a borrow: the caller lends it for the call, and a borrow is never moved, \
               stored or returned; a parameter that takes its argument is declared `^T`"
              (Env.quote l.T.Local.name))
-    (* Default: a part of a borrow reached any other way, a new node included, is named generically.
-       *)
+    (* Default: a part of a borrow read through any other node, a new one included, gets the
+       general name. *)
     | States.Borrowed, _ -> say "a part of a borrow"
     | States.Contingent, T.Expr.Subscript _ -> say "an element of a container"
     | States.Contingent, (T.Expr.Case_read _ | T.Expr.Var _) -> say "a variant case's payload"
-    (* Default: a contingent value reached any other way, a new node included, is a part of a
+    (* Default: a contingent value read through any other node, a new one included, is a part of a
        temporary value. *)
     | States.Contingent, _ -> say "a part of a temporary value"
 

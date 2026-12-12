@@ -291,25 +291,27 @@ and array_of t =
 
 let list_of t = match Ty.prim_args Intrinsic.List t with Some [ Ty.Type e ] -> scalar_of e | _ -> None
 
+(* The C shape a type other than a primitive or a function type crosses as. *)
+let shaped env t =
+  match (scalar_of t, array_of t, list_of t, value_struct env t, handle_of env t) with
+  | Some s, _, _, _, _ -> Some (Scalar s)
+  | _, Some (s, n), _, _, _ -> Some (Array (s, n))
+  | _, _, Some s, _, _ -> Some (Span s)
+  | _, _, _, Some (tid, fields), _ -> Some (Value (tid, fields))
+  | _, _, _, _, Some (tid, h) -> Some (Handle (tid, h))
+  | _ -> None
+
 let crossing env (t : Ty.t) =
-  match (t, Ty.prim t) with
-  (* Default: the primitive decides the crossing, whatever the type's head. *)
-  | _, Some (Intrinsic.Bool, []) -> Some Bool
-  (* Default: the primitive decides the crossing, whatever the type's head. *)
-  | _, Some (Intrinsic.Unit, []) -> Some Unit
-  (* Default: the primitive decides the crossing, whatever the type's head. *)
-  | _, Some (Intrinsic.String, []) -> Some Bytes
-  | Ty.Verb v, _ -> Some (Function v)
-  (* Default: any other type, a new one included, crosses only as one of the shapes below, and a
-     type that is none of them does not cross. *)
-  | t, _ -> (
-      match (scalar_of t, array_of t, list_of t, value_struct env t, handle_of env t) with
-      | Some s, _, _, _, _ -> Some (Scalar s)
-      | _, Some (s, n), _, _, _ -> Some (Array (s, n))
-      | _, _, Some s, _, _ -> Some (Span s)
-      | _, _, _, Some (tid, fields), _ -> Some (Value (tid, fields))
-      | _, _, _, _, Some (tid, h) -> Some (Handle (tid, h))
-      | _ -> None)
+  match Ty.prim t with
+  | Some (Intrinsic.Bool, []) -> Some Bool
+  | Some (Intrinsic.Unit, []) -> Some Unit
+  | Some (Intrinsic.String, []) -> Some Bytes
+  | _ -> (
+      match t with
+      | Ty.Verb v -> Some (Function v)
+      (* Default: any other type, a new one included, crosses only as one of the shapes
+         [shaped] finds, and a type that is none of them does not cross. *)
+      | t -> shaped env t)
 
 (* Whether [c] is one of a scalar's full-width C types (§3.3): the C types of
    the scalar's own size, for [U8] each 8-bit one, which are the only C types laid out as the scalar

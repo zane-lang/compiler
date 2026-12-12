@@ -128,7 +128,7 @@ let mint env states (v : T.Expr.t) =
              be referenced"
       (* Default: only a case payload and an element have a message of their own; any
          other part of a temporary, a new node included, gets the general message, and
-         is refused all the same. *)
+         the check reports an error for it like for the two above. *)
       | _ ->
           say "a new reference must come from a settled place, and this is part of a temporary value")
   | States.Fresh -> say "a new reference names a place, and this is a temporary value"

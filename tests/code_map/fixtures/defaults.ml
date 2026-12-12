@@ -32,7 +32,7 @@ let first = function Some (Tree.Leaf n) -> n | Some _ -> 1 | None -> 0
 (* Both components of a pair of kinds; `(_, _)` covers both. *)
 let both = function Small, Small -> true | _, _ -> false
 
-(* A guarded catch-all is not a default arm: its guard decides. *)
+(* A guarded catch-all is not a default arm: the guard selects its values. *)
 let guarded k = match k with Large -> 1 | _ when Sys.word_size = 64 -> 2 | Small -> 3
 
 (* A catch-all inside a constructor's fields is not a default arm unless
