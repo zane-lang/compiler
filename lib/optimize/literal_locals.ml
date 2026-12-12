@@ -34,8 +34,7 @@ let func (f : Func.t) =
       (* Default: only an address and a take from a slot bar a local; any other expression bars
          none. *)
       | _ -> ())
-    (* Default: only an address and a take from a slot bar a local; any other expression bars none.
-       *)
+    (* Default: only an assignment bars a local; any other statement bars none. *)
     (function Stat.Assign { place; _ } -> Hashtbl.replace barred place.Expr.local () | _ -> ())
     f.Func.body;
   let freed = Hashtbl.create 4 in
