@@ -46,15 +46,13 @@ let interpolated env (v : T.Expr.t) =
         coerce_value v found
     | [] ->
         error env v.T.Expr.span
-          (Printf.sprintf
-             "an interpolation site requires %s, and this is %s, with no implicit constructor between them"
-             (quote (Ty.to_string dst)) (quote (Ty.to_string v.T.Expr.ty)));
+          (Messages.no_conversion
+             (Printf.sprintf "an interpolation site requires %s, and this is %s" (quote (Ty.to_string dst))
+                (quote (Ty.to_string v.T.Expr.ty))));
         v
     | several ->
         error env v.T.Expr.span
-          (Printf.sprintf "more than one implicit constructor converts %s to %s: %s"
-             (quote (Ty.to_string v.T.Expr.ty)) (quote (Ty.to_string dst))
-             (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
+          (Messages.ambiguous_conversion ~src:v.T.Expr.ty ~dst several);
         v
 
 (* lexical.md §7.1: the literal's structure, read once. Each interpolation

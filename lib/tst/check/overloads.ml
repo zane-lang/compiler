@@ -223,10 +223,7 @@ let rec conversions env site_errors (a : actual) ~what ~src ~dst =
         | several ->
             site_errors :=
               ( a.aspan,
-                Printf.sprintf "more than one implicit constructor converts each %s %s to %s: %s" what
-                  (quote (Ty.to_string src))
-                  (quote (Ty.to_string dst))
-                  (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
+                Messages.ambiguous_conversion ~each:what ~src ~dst several )
               :: !site_errors;
             Some [])
 
@@ -356,11 +353,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : candidate 
           | several ->
               site_errors :=
                 ( a.aspan,
-                  Printf.sprintf "more than one implicit constructor converts %s to %s: %s"
-                    (quote (Ty.to_string a.aty))
-                    (quote (Ty.to_string dst))
-                    (String.concat ", "
-                       (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)) )
+                  Messages.ambiguous_conversion ~src:a.aty ~dst several )
                 :: !site_errors;
               Some (Some a.arg))
       (* A literal's length may still be a parameter of the verb being

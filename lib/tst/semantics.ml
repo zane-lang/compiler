@@ -60,7 +60,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
         match compare (Diagnostic.position a) (Diagnostic.position b) with
         | 0 -> compare a.Diagnostic.message b.Diagnostic.message
         | c -> c)
-      !(Env.diagnostics env)
+      (Env.diagnostics env)
   in
   { program; diagnostics; index = lazy (Index.build (env :> Index.reads Env.t) (Env.uses env)) }
 

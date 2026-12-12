@@ -38,6 +38,9 @@ open Build
 (* Expressions                                                            *)
 (* ---------------------------------------------------------------------- *)
 
+(* An assignment to a place lowering has no address for yet. *)
+let unstorable span = refuse span "lowering does not store into this place yet"
+
 let rec expr st ctx (e : T.Expr.t) : Expr.t =
   let span = e.T.Expr.span in
   match e.T.Expr.node with
@@ -83,7 +86,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
           refuse span (Printf.sprintf "lowering does not handle `%s` used as a value yet" spelling)
       | (Ti.Operation _ | Ti.Math _ | Ti.Pool _), Some _
       | (Ti.Construct _ | Ti.Subscript | Ti.Negate_literal | Ti.Stand_in), _ ->
-          Diagnostic.bug ~span "lowering: an expression of a form it has no case for")
+          no_case span)
   | T.Expr.Subscript _ -> (
       (* The element's own storage: an `&` element holds the reference, so
          this reads the reference directly rather than asking [addr] for it,
@@ -202,7 +205,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       { Expr.node = Expr.Record [ (0, address); (1, stamp) ]; ty = ty st span e.T.Expr.ty }
   (* Default: the checker gives lowering no other expression, so any other node, a new one included,
      is a compiler bug and stops the build. *)
-  | _ -> Diagnostic.bug ~span "lowering: an expression of a form it has no case for"
+  | _ -> no_case span
 
 (* Two operands stored in the order they are given, then combined. *)
 and in_order st t first second combine =
@@ -327,7 +330,7 @@ and reference_to st ctx span (e : T.Expr.t) =
   else
     match addr st ctx span e with
     | Some p -> p
-    | None -> Diagnostic.bug ~span "lowering expected a reference source here"
+    | None -> expected span "a reference source"
 
 (* A value on its way into storage of type [dst]: a reference stored there is
    minted or copied, and a reference-type owner read from a place moves,
@@ -701,7 +704,9 @@ and code ?(looping = false) ?pass st ctx span (arg : T.Arg.t) =
     in
     { c with loop }
   in
-  let run ctx b =
+  (* A block runs at the provenance of the context it was written in, even
+     inside an expansion of another verb. *)
+  let run (ctx : ctx) b = rendered st ctx.provenance @@ fun () ->
     let label = fresh st in
     let left = ref false in
     let finish _ =
@@ -721,10 +726,10 @@ and code ?(looping = false) ?pass st ctx span (arg : T.Arg.t) =
   | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
       match lookup ctx span l with
       | Code c -> run (within c.ctx) c.block
-      | _ -> Diagnostic.bug ~span "lowering expected a block here")
+      | _ -> expected span "a block")
   (* Default: only a block bound to the local is code; any other binding is a compiler bug, and
      stops the build. *)
-  | T.Arg.Value _ -> Diagnostic.bug ~span "lowering expected a block here"
+  | T.Arg.Value _ -> expected span "a block"
 
 (* The block an argument passes and the table its locals are bound in
    where it runs: the block written here, or the block a block parameter
@@ -735,10 +740,10 @@ and block_env ctx span (arg : T.Arg.t) =
   | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); _ } -> (
       match lookup ctx span l with
       | Code c -> (c.block, c.ctx.env)
-      | _ -> Diagnostic.bug ~span "lowering expected a block here")
+      | _ -> expected span "a block")
   (* Default: only a block bound to the local is code; any other binding is a compiler bug, and
      stops the build. *)
-  | T.Arg.Value _ -> Diagnostic.bug ~span "lowering expected a block here"
+  | T.Arg.Value _ -> expected span "a block"
 
 (* Whether an overwrite of [target] replaces the foreign handles it holds
    through their setters (spec ffi.md §4.3): it does for a settled place, and
@@ -784,7 +789,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
       let address =
         match storage st ctx span target with
         | Some a -> a
-        | None -> refuse span "lowering does not store into this place yet"
+        | None -> unstorable span
       in
       pins
       @ [ Stat.Let { id; value = v } ]
@@ -798,7 +803,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
       let address () =
         match storage st ctx span target with
         | Some a -> a
-        | None -> refuse span "lowering does not store into this place yet"
+        | None -> unstorable span
       in
       if held st span t then
         (* An owner, or a value that owns blocks, is replaced in place
@@ -915,7 +920,7 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
                 };
             ]
       | (Ti.Branch | Ti.Repeat | Ti.Run | Ti.Exit_from_call | Ti.Work | Ti.Register), _ ->
-          Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
+          wrong_arguments span spelling)
   (* A fresh value that nothing keeps is held here, so the drain ends it. A
      fresh value that owns no block has nothing to end, so nothing holds
      it: for example, the element a discarded `swapRemove` moves out. *)
@@ -1007,7 +1012,7 @@ and place st ctx span (target : T.Expr.t) : Expr.place option =
       (* A spawned call's result is stored through its address, once the
          call has returned. *)
       | Future _ -> None
-      | _ -> Diagnostic.bug ~span "lowering expected a place here")
+      | _ -> expected span "a place")
   | T.Expr.Field { target = inner; _ } when Tty.is_ref inner.T.Expr.ty -> None
   | T.Expr.Field { target = inner; slot; _ } ->
       Option.map

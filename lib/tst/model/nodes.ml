@@ -295,9 +295,10 @@ module Instance = struct
     args : (Ty.param * Ty.arg) list;
     params : Parameter.t list;
     body : body;
-    (* The origin of the instance, for a diagnostic inside it: the generic,
-       its arguments, and the call that required the instance. *)
-    note : string option;
+    (* Where the instance came from, for a diagnostic inside it: the chain
+       of instances that led to it, each with its arguments and the call that
+       required it, reported in place (Provenance). *)
+    provenance : Provenance.t;
   }
 end
 

@@ -11,6 +11,8 @@
    only in a call that omits its entry, so a default that exits, or that
    calls a verb that exits, makes only such a call exit. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -128,8 +130,8 @@ let run (env : reads Env.t) (p : T.Program.t) =
               List.iter
                 (fun x ->
                   report x
-                    "`@controlflow$exitFromCall` cannot be written in a lambda's body: a call \
-                     through a function value cannot say that it exits (control-flow.md §4.2)")
+                    (Cite.spec "control-flow.md" [ "4.2" ] "`@controlflow$exitFromCall` cannot be written in a lambda's body: a call \
+                     through a function value cannot say that it exits"))
                 (exits b);
               walk_block ~escape:report ~lambdas false b
             end)

@@ -261,7 +261,7 @@ let () =
         (match message with Some m -> prerr_endline m | None -> print_usage ());
         2
     | Diagnostic.Internal { span; message } -> internal ?span message
-    | Stack_overflow -> internal "the stack overflowed"
+    | Stack_overflow -> internal Diagnostic.stack_overflow
     | e ->
         (* With OCAMLRUNPARAM=b, the backtrace of where the exception was raised. *)
         let backtrace = Printexc.get_backtrace () in

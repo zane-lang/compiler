@@ -312,7 +312,7 @@ let ensure t (b : build) =
             t.log (Diagnostic.render_internal ?span message);
             None
         | Stack_overflow ->
-            t.log "internal compiler error: the stack overflowed";
+            t.log (Diagnostic.headline Diagnostic.stack_overflow);
             None
       in
       (* A failed check is not retried until the inputs change again, since

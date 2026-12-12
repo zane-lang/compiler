@@ -98,7 +98,7 @@ let rec literal_of ctx (e : T.Expr.t) =
             let converted = Option.bind (Tst.Entries.ty part ty) (fun t -> Tst.Entries.map part (apply rest t) lit) in
             match converted with
             | Some lit -> { lit with T.Expr.ty }
-            | None -> Diagnostic.bug ~span:e.T.Expr.span "lowering expected an array or map literal here")
+            | None -> expected e.T.Expr.span "an array or map literal")
       in
       apply path e.T.Expr.ty value
   (* Default: any other expression, a new one included, is not a literal and stays itself. *)
@@ -145,22 +145,22 @@ let literal ctx span (r : Tst.Intrinsic.t) (c : Tst.Intrinsic.construct) (arg : 
   | Tst.Intrinsic.Scalar Tst.Intrinsic.I64, T.Expr.Integer_lit s -> (
       match Int64.of_string_opt (digits s) with
       | Some i -> { Expr.node = Expr.Int i; ty = Nodes.Ty.I64 }
-      | None -> refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling))
+      | None -> refuse span (Tst.Messages.out_of_range ~literal:s spelling))
   | Tst.Intrinsic.Scalar Tst.Intrinsic.I32, T.Expr.Integer_lit s -> (
       match Int32.of_string_opt (digits s) with
       | Some i -> { Expr.node = Expr.Int (Int64.of_int32 i); ty = Nodes.Ty.I32 }
-      | None -> refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling))
+      | None -> refuse span (Tst.Messages.out_of_range ~literal:s spelling))
   | Tst.Intrinsic.Scalar Tst.Intrinsic.U8, T.Expr.Integer_lit s -> (
       match Int64.of_string_opt (digits s) with
       | Some i when i >= 0L && i <= 255L -> { Expr.node = Expr.Int i; ty = Nodes.Ty.I8 }
-      | _ -> refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling))
+      | _ -> refuse span (Tst.Messages.out_of_range ~literal:s spelling))
   | Tst.Intrinsic.Scalar ((Tst.Intrinsic.F64 | Tst.Intrinsic.F32) as p), T.Expr.Decimal_lit s ->
       let ty = if p = Tst.Intrinsic.F32 then Nodes.Ty.F32 else Nodes.Ty.F64 in
       let value =
         if ty = Nodes.Ty.F32 then Tst.Decimal.to_single (digits s) else float_of_string (digits s)
       in
       if Float.is_finite value then { Expr.node = Expr.Float value; ty }
-      else refuse span (Printf.sprintf "`%s` is out of range for `%s`" s spelling)
+      else refuse span (Tst.Messages.out_of_range ~literal:s spelling)
   | Tst.Intrinsic.Text_literal { escaped = false }, T.Expr.Text_lit pieces when Option.is_some (text_of pieces) ->
       { Expr.node = Expr.Text (Option.get (text_of pieces)); ty = Nodes.Ty.Handle }
   | Tst.Intrinsic.Text_literal { escaped = true }, T.Expr.Text_lit pieces when Option.is_some (text_of pieces) ->

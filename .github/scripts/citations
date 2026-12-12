@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Check that every section the compiler cites exists.
+
+The compiler's sources cite the language specification as `types.md §2.3`
+and this repository's design notes as `docs/design/semantics.md §3` or
+`docs/design/ffi.md F9`, in comments and in diagnostics. A diagnostic cites
+through `Diagnostic.Cite` (lib/diagnostic/cite.ml), so this check reads
+three kinds of citation in every `.ml`, `.mli` and `.mly` file under lib/
+and bin/:
+
+1. a free-text citation, in a comment or a string: a specification document
+   followed by one or more sections, `packages.md §8.2, §8.5`, or a design
+   note followed by a section or a label;
+2. a call of `Cite.spec`, `Cite.ref`, `Cite.specs` or `Cite.design` whose
+   arguments are literals;
+3. a string literal that ends in a free-text citation of the specification,
+   which fails the check by itself: a diagnostic ends in its citation through
+   `Cite.spec`, so that the citation has one form. A sentence of hover
+   documentation (lib/tst/model/intrinsic_docs.ml) ends in a period after its
+   citation, so the check reads its citation as free text, by kind 1.
+
+A specification section exists when tests/citations/sections.txt lists it.
+That file holds every numbered heading of the specification at the revision
+its first line names, and `just spec-sections REVISION` writes it again from
+a checkout of that revision. A design note's section or label exists when
+the note under docs/design/ has a numbered heading of that number, or a
+heading or a paragraph that opens with the label (`## M1.`, `**F9.`).
+
+Usage: citations [ROOT]. Exits 1 and names each stale citation, with its
+file and line, when any is found.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+SECTIONS = ROOT / "tests" / "citations" / "sections.txt"
+DESIGN = ROOT / "docs" / "design"
+
+# Citations that are stale today and wait on the maintainer, each with why
+# it is not fixed here. The check fails if one of these is no longer
+# stale, so that the list follows the code.
+KNOWN_STALE: set[tuple[str, str, str]] = set()
+
+NUMBER = r"\d+(?:\.\d+)*"
+SPEC_DOC = r"[a-z][a-z-]*\.md"
+# `types.md §2.3`, `packages.md §8.2, §8.5`, `ffi.md §3.4 and §4.4`.
+FREE_SPEC = re.compile(rf"(?<![/\w-])({SPEC_DOC})((?:(?:,\s*|\s+and\s+|\s+)§\s*{NUMBER})+)")
+FREE_DESIGN = re.compile(rf"docs/design/({SPEC_DOC})(?:,?\s+|\s+)((?:§\s*{NUMBER})|[A-Z]{{1,2}}\d+)")
+CITE_SPEC = re.compile(r'Cite\.(?:spec|ref)\s+"([^"]+)"\s*\[([^\]]*)\]')
+CITE_SPECS = re.compile(r"Cite\.specs\s*\[((?:[^\[\]]|\[[^\]]*\])*)\]")
+CITE_PAIR = re.compile(r'\(\s*"([^"]+)"\s*,\s*\[([^\]]*)\]\s*\)')
+CITE_DESIGN = re.compile(r'Cite\.design\s+"([^"]+)"\s+"([^"]+)"')
+STRING_ENDING_IN_CITATION = re.compile(rf"\({SPEC_DOC}\s+§[^()]*\)\s*$")
+
+
+def spec_sections():
+    lines = SECTIONS.read_text(encoding="utf-8").splitlines()
+    return {tuple(line.split(" §")) for line in lines if line and not line.startswith("#")}
+
+
+def design_sections():
+    found = set()
+    for note in DESIGN.glob("*.md"):
+        for line in note.read_text(encoding="utf-8").splitlines():
+            heading = re.match(rf"#+\s+({NUMBER})\.?\s", line)
+            if heading:
+                found.add((note.name, heading.group(1)))
+            label = re.match(r"(?:\*\*|#+\s+)([A-Z]{1,2}\d+)\.", line)
+            if label:
+                found.add((note.name, label.group(1)))
+    return found
+
+
+# A backslash that continues a string on the next line, with the next
+# line's indentation.
+CONTINUATION = re.compile(r"\\\r?\n\s*")
+
+
+# The opening of a quoted string, `{|` or `{id|`, which `|}` or `|id}` closes.
+QUOTED = re.compile(r"\{([a-z_]*)\|")
+
+
+def blank(m):
+    """[m] as spaces, its line breaks kept, so offsets stay the source's."""
+    return re.sub(r"[^\n]", " ", m.group(0))
+
+
+def strings(source):
+    """Each string literal outside comments, as (offset, text). A string in a
+    comment is still read as one, as the OCaml lexer reads it, so a quote in
+    a comment opens a string there too."""
+    i, depth, n = 0, 0, len(source)
+    while i < n:
+        if source.startswith("(*", i):
+            depth, i = depth + 1, i + 2
+        elif depth and source.startswith("*)", i):
+            depth, i = depth - 1, i + 2
+        elif QUOTED.match(source, i):
+            m = QUOTED.match(source, i)
+            close = source.find("|" + m.group(1) + "}", m.end())
+            j = n if close < 0 else close
+            if not depth:
+                yield i, source[m.end() : j]
+            i = j + len(m.group(1)) + 2
+        elif source[i] == '"':
+            j = i + 1
+            while j < n and source[j] != '"':
+                j += 2 if source[j] == "\\" else 1
+            if not depth:
+                yield i, CONTINUATION.sub("", source[i + 1 : j])
+            i = j + 1
+        elif source.startswith("'\"'", i):
+            i += 3
+        elif source.startswith("'\\\"'", i):
+            i += 4
+        else:
+            i += 1
+
+
+def numbers(listed):
+    return re.findall(r'"([^"]+)"', listed)
+
+
+def citations(source):
+    """Each citation in [source], as (offset, document, section, kind): kind
+    "free" for a free-text citation of the specification, "cite" for a
+    `Cite` call's, "design" for a design note's."""
+    # A continuation is blanked, not removed, so a citation it splits still
+    # matches and every offset is the source's.
+    flat = CONTINUATION.sub(blank, source)
+    for m in FREE_SPEC.finditer(flat):
+        for number in re.findall(NUMBER, m.group(2)):
+            yield m.start(), m.group(1), number, "free"
+    for m in FREE_DESIGN.finditer(flat):
+        yield m.start(), m.group(1), m.group(2).lstrip("§").strip(), "design"
+    for m in CITE_SPEC.finditer(source):
+        for number in numbers(m.group(2)):
+            yield m.start(), m.group(1), number, "cite"
+    for m in CITE_SPECS.finditer(source):
+        for pair in CITE_PAIR.finditer(m.group(1)):
+            for number in numbers(pair.group(2)):
+                yield m.start(), pair.group(1), number, "cite"
+    for m in CITE_DESIGN.finditer(source):
+        yield m.start(), m.group(1), m.group(2), "design"
+
+
+def main():
+    spec, design = spec_sections(), design_sections()
+    spec_docs = {doc for doc, _ in spec}
+    failures, still_stale = [], set()
+    files = sorted(
+        p for top in ("lib", "bin") for p in (ROOT / top).rglob("*") if p.suffix in (".ml", ".mli", ".mly")
+    )
+    for path in files:
+        rel = path.relative_to(ROOT).as_posix()
+        source = path.read_text(encoding="utf-8")
+        line = lambda offset: source.count("\n", 0, offset) + 1
+        for offset, doc, number, kind in citations(source):
+            if kind == "design":
+                if (doc, number) not in design:
+                    failures.append(f"{rel}:{line(offset)}: docs/design/{doc} has no {number}")
+            elif kind == "cite" and doc not in spec_docs:
+                # A free-text citation may name a document of this
+                # repository or another; a `Cite` call names the
+                # specification's.
+                failures.append(f"{rel}:{line(offset)}: the specification has no document {doc}")
+            elif doc in spec_docs and (doc, number) not in spec:
+                if (rel, doc, number) in KNOWN_STALE:
+                    still_stale.add((rel, doc, number))
+                else:
+                    failures.append(f"{rel}:{line(offset)}: the specification has no {doc} §{number}")
+        for offset, text in strings(source):
+            if STRING_ENDING_IN_CITATION.search(text):
+                failures.append(
+                    f"{rel}:{line(offset)}: a string ends in a free-text citation; cite with Diagnostic.Cite.spec"
+                )
+    for rel, doc, number in sorted(KNOWN_STALE - still_stale):
+        failures.append(f"{rel}: {doc} §{number} is listed as stale in KNOWN_STALE but no longer is; remove it")
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

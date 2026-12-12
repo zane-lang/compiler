@@ -134,6 +134,20 @@ Follow the naming, comment density and idiom of the module you are editing.
 Comments describe the behaviour of a piece of code and why it is written that way,
 in present tense; the history of how it got there belongs in the commit message.
 
+### Word a diagnostic once
+
+A message that more than one module reports has one template, in
+`lib/tst/model/messages.ml` (`Tst.Messages`) for a diagnostic of the checker
+or lowering, or beside its owner when one module owns the concept, as
+`Type_decls.storage` and `Scope.report_duplicate` do; `just
+check-central-modules` fails when a module writes out a template that
+`Tst.Messages` holds. A diagnostic that cites the spec or a design note does
+it through `Diagnostic.Cite`, as in `Cite.spec "types.md" [ "2.3" ] @@
+message`, and `just check-citations` fails when a cited section does not
+exist. `tests/citations/sections.txt` lists the spec's sections at one
+revision, and `just spec-sections REVISION` writes it again when the spec
+moves on.
+
 ## What changes with the code
 
 A change carries its tests and its documentation in the same commit or pull

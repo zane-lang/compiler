@@ -102,6 +102,7 @@ let memo env (m : Cgt.Memo.t) =
   (* A value of scalars only, a struct's included, is taken apart into
      words directly, one word to each scalar, and needs no buffer. *)
   let scalars = Ty.scalars in
+  let not_scalars () = Diagnostic.bug "codegen: a remembered value that is not scalars" in
   let rec flatten (t : Ty.t) v =
     match t with
     | Ty.Void -> []
@@ -111,7 +112,7 @@ let memo env (m : Cgt.Memo.t) =
     | Ty.F32 -> [ Llvm.build_zext (Llvm.build_bitcast (Llvm.build_freeze v "" b) (Llvm.i32_type ctx) "" b) i64 "" b ]
     | Ty.Struct ts | Ty.Packed (Ty.Struct ts) -> List.concat (List.mapi (fun i t -> flatten t (Llvm.build_extractvalue v i "" b)) ts)
     (* Default: a remembered value of any other type is a compiler bug, reported as one. *)
-    | _ -> Diagnostic.bug "codegen: a remembered value that is not scalars"
+    | _ -> not_scalars ()
   in
   let rec rebuild (t : Ty.t) ws =
     match (t, ws) with
@@ -128,7 +129,7 @@ let memo env (m : Cgt.Memo.t) =
           (Llvm.undef (lltype env t), ws)
           (List.mapi (fun i t -> (i, t)) ts)
     (* Default: a remembered value of any other type is a compiler bug, reported as one. *)
-    | _ -> Diagnostic.bug "codegen: a remembered value that is not scalars"
+    | _ -> not_scalars ()
   in
   let of_value t v =
     if scalars t then flatten t v

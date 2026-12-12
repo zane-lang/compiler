@@ -26,11 +26,11 @@ let lambda ?(export = false) st span t (l : T.Lambda.t) =
         (* A `comptime` call's lambda is called once, at compile time, and
            C never calls it. *)
         if not (Hashtbl.mem st.comptime s) then Option.iter entry (Lower_foreign.c_signature st span fv);
-        Queue.add (value_verb key fv l.T.Lambda.params l.T.Lambda.body) st.pending
+        Queue.add (value_verb ~provenance:st.provenance key fv l.T.Lambda.params l.T.Lambda.body) st.pending
       end;
       (* An exported lambda's C entry also passes C-held objects
          (packages.md §8.5), which no function value C calls passes. *)
       if export then Option.iter entry (Lower_foreign.export_signature st span fv);
       s
   (* Default: a named lambda of any type other than a verb is a compiler bug, reported as one. *)
-  | Some _, _ -> Diagnostic.bug ~span "lowering expected a function type here"
+  | Some _, _ -> expected span "a function type"

@@ -322,7 +322,7 @@ let pointer_binding st v (p : T.Local.t) id = if viewed st v p then Node id else
    its address, since a lambda that does not declare `mut` may be held by a
    `mut` function type (functions.md §7.2), and one convention serves both
    kinds of lambda. *)
-let value_verb key (fv : Tty.verb) params body =
+let value_verb ?(provenance = Tst.Provenance.Plain) key (fv : Tty.verb) params body =
   let signature =
     {
       S.owner = S.Intrinsic (Tst.Intrinsic.stand_in "<lambda>");
@@ -336,7 +336,7 @@ let value_verb key (fv : Tty.verb) params body =
       is_mut = true;
     }
   in
-  { decl = -1; key; instance = []; signature; params = rows ~subject:(Option.is_some fv.Tty.this_) params; body; literals = [] }
+  { decl = -1; key; instance = []; signature; params = rows ~subject:(Option.is_some fv.Tty.this_) params; body; literals = []; provenance }
 
 let value_params span (fv : Tty.verb) =
   let local name ty = { T.Local.id = -1; name; ty; span } in

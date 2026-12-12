@@ -142,6 +142,7 @@ let irrelevant why names = List.map (fun n -> (n, Irrelevant why)) names
 (* The reasons more than one analysis gives. *)
 let passes_through = "the walk hands the part's value on to no destination, so only the part's own events occur"
 let reads_nothing = "the expression's value goes nowhere"
+let copies_interpolations = Diagnostic.Cite.spec "types.md" [ "2.8" ] "a string literal copies the values it interpolates"
 
 (* Hooks that do nothing, for an analysis to override. *)
 let nothing =

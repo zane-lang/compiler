@@ -31,6 +31,8 @@
    identifier to: pass 5 keeps its locals here, so one structure answers
    both what an identifier names and whether it may be declared. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 
@@ -94,7 +96,7 @@ let report_duplicate env span ~what name ~first =
    at [first] (lexical.md §4.5). *)
 let report_reuse env span ~what name ~first =
   error env span
-    (Printf.sprintf "%s names the declaration at %s, and %s may not reuse an identifier in scope (lexical.md §4.5)"
+    (Cite.spec "lexical.md" [ "4.5" ] @@ Printf.sprintf "%s names the declaration at %s, and %s may not reuse an identifier in scope"
        (quote name) (where first) (article what))
 
 (* The package member or imported name the file writes as [name]: a type

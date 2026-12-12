@@ -1,0 +1,4 @@
+File "fixtures/reject/refusedInBlock/main.zn", line 19, characters 32-44:
+19 |         @program$console!print(items:text());
+   |                                ^^^^^^^^^^^^
+Error: `@primitives$text` makes a string only from a list of bytes (in `shown` with T = @primitives$I64, required at fixtures/reject/refusedInBlock/main.zn:27)

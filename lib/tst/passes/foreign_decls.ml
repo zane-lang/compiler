@@ -11,6 +11,8 @@
    and writes (§5.2). A foreign variable, which is a value, is checked in
    pass 5 through [global]. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module S = Signature
@@ -155,9 +157,9 @@ let kinds env (tables : verbs) verbs =
             | [], _ -> Nodes.Decl.Data
             | o :: _, d :: _ ->
                 error env info.decl.span
-                  (Printf.sprintf
+                  (Cite.spec "ffi.md" [ "4.2" ] @@ Printf.sprintf
                      "%s is made by %s, a method on a foreign capability, and by %s, which is not one: \
-                      the handle would be outside state and program state at once (ffi.md §4.2)"
+                      the handle would be outside state and program state at once"
                      (quote info.tid.Ty.name) (quote o.signature.S.name) (quote d.signature.S.name));
                 Nodes.Decl.Data
           in
@@ -180,9 +182,9 @@ let check_handle env (info : type_info) (h : Nodes.Handle.t) =
       (* A `cType` that is not a C identifier is reported where it is written. *)
       if Type_decls.is_c_identifier h.Nodes.Handle.c_type then
         error env at
-          (Printf.sprintf
+          (Cite.spec "ffi.md" [ "4.1" ] @@ Printf.sprintf
              "no interface header of %s, nor a header one includes, declares %s as a struct, or as a typedef of one, which a handle's \
-              `cType` names (ffi.md §4.1)"
+              `cType` names"
              (quote info.decl.package) (quote h.Nodes.Handle.c_type))
   | Some record ->
       (* The result is `void` or an integer, such as a status, which Zane
@@ -197,11 +199,11 @@ let check_handle env (info : type_info) (h : Nodes.Handle.t) =
         match List.assoc_opt name iface.C.functions with
         | None ->
             error env at
-              (Printf.sprintf "no interface header of %s declares the %s %s as a function (ffi.md §4.1)"
+              (Cite.spec "ffi.md" [ "4.1" ] @@ Printf.sprintf "no interface header of %s declares the %s %s as a function"
                  (quote info.decl.package) role (quote name))
         | Some f when not (fits f.C.ty) ->
             error env at
-              (Printf.sprintf "the %s %s is %s; it takes %s and returns `void` or an integer, which is ignored (ffi.md §4.1)"
+              (Cite.spec "ffi.md" [ "4.1" ] @@ Printf.sprintf "the %s %s is %s; it takes %s and returns `void` or an integer, which is ignored"
                  role (quote name) (quote (C.to_string f.C.ty))
                  (if arity = 1 then "one non-`const` pointer to the handle's C type"
                   else "two non-`const` pointers to the handle's C type"))
@@ -426,11 +428,11 @@ let handle_pointer env (v : verb) kind position =
   (* Returning a capability is refused separately ([check_maker]). *)
   | Nodes.Decl.Capability, Result -> Ok false
   | Nodes.Decl.Capability, Param ->
-      Error "a foreign capability stands in a foreign verb only as the subject of a method (ffi.md §4.4)"
+      Error (Cite.spec "ffi.md" [ "4.4" ] "a foreign capability stands in a foreign verb only as the subject of a method")
   | Nodes.Decl.Outside, Subject ->
-      Error "an outside handle is no subject of a foreign verb; it is passed to a method on the foreign capability that reaches its state (ffi.md §4.4)"
+      Error (Cite.spec "ffi.md" [ "4.4" ] "an outside handle is no subject of a foreign verb; it is passed to a method on the foreign capability that reaches its state")
   | Nodes.Decl.Outside, Param when not (on_capability env v) ->
-      Error "an outside handle is passed only to a method on a foreign capability, which reaches its state (ffi.md §4.4)"
+      Error (Cite.spec "ffi.md" [ "4.4" ] "an outside handle is passed only to a method on a foreign capability, which reaches its state")
   | Nodes.Decl.Outside, Param -> Ok (not mut)
   | (Nodes.Decl.Outside | Nodes.Decl.Data), Result -> Ok false
   | Nodes.Decl.Data, Subject -> Ok (not mut)
@@ -459,7 +461,7 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
   let differ what = Error (Printf.sprintf "C declares %s here, and %s%s" (quote (C.to_string c)) what (unsupported_hint c)) in
   let not_view tag fields =
     Error
-      (Printf.sprintf "the interface header declares its own `struct %s`, laid out otherwise than `<zane_ffi.h>`'s `{ %s }` (ffi.md §3.4)"
+      (Cite.spec "ffi.md" [ "3.4" ] @@ Printf.sprintf "the interface header declares its own `struct %s`, laid out otherwise than `<zane_ffi.h>`'s `{ %s }`"
          tag fields)
   in
   match crossing env t with
@@ -471,8 +473,8 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
       if full_width s c || (s = I32 && narrow_i32 c) then Ok ()
       else
         Error
-          (Printf.sprintf "C declares %s here, which is not one of %s's C types (ffi.md §3.3)%s" (quote (C.to_string c))
-             (quote (scalar_name s)) (unsupported_hint c))
+          (Printf.sprintf "C declares %s here, which is not one of %s's C types %s%s" (quote (C.to_string c))
+             (quote (scalar_name s)) (Cite.ref "ffi.md" [ "3.3" ]) (unsupported_hint c))
   | Some Bool -> if c = C.Bool then Ok () else differ "`@primitives$Bool` crosses as `bool`"
   | Some Unit when position = Result -> if c = C.Void then Ok () else differ "`@primitives$Unit` crosses as `void`"
   | Some Unit -> Error "`@primitives$Unit` crosses into C only as a result, `void`"
@@ -482,9 +484,9 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
       | C.Record { union = false; name = "struct zane_bytes" } -> not_view "zane_bytes" "const uint8_t *data; size_t size;"
       | _ when position = Param && C.is_c_string c -> Ok ()
       | _ when position = Param ->
-          differ "`@primitives$String` crosses as a `zane_bytes`, or as a `const char *` to its bytes and a terminating NUL (ffi.md §3.4)"
+          differ (Cite.spec "ffi.md" [ "3.4" ] "`@primitives$String` crosses as a `zane_bytes`, or as a `const char *` to its bytes and a terminating NUL")
       | _ when C.is_c_string c ->
-          differ "a returned `@primitives$String` crosses as a `zane_bytes`, since a `const char *` gives no length; only a parameter crosses as one (ffi.md §3.5)"
+          differ (Cite.spec "ffi.md" [ "3.5" ] "a returned `@primitives$String` crosses as a `zane_bytes`, since a `const char *` gives no length; only a parameter crosses as one")
       | _ -> differ "`@primitives$String` crosses as a `zane_bytes`")
   | Some (Array (s, n)) when position = Param -> (
       match c with
@@ -498,18 +500,18 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
       | C.Record { union = false; name = "struct zane_span" as r } when is_view iface r (( = ) C.Void) -> Ok ()
       | C.Record { union = false; name = "struct zane_span" } -> not_view "zane_span" "const void *data; size_t count;"
       | _ -> differ "a `@primitives$List` crosses as a `zane_span`")
-  | Some (Array _ | Span _) -> Error "an array and a list cross into C only as parameters (ffi.md §3.5)"
+  | Some (Array _ | Span _) -> Error (Cite.spec "ffi.md" [ "3.5" ] "an array and a list cross into C only as parameters")
   | Some (Value (_, fields)) -> (
       match c with
       | C.Record { union = false; name } when struct_matches env iface fields name -> Ok ()
       | C.Record { union = false; name } ->
           Error
-            (Printf.sprintf "%s and the C type %s are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment (ffi.md §3.3)"
+            (Cite.spec "ffi.md" [ "3.3" ] @@ Printf.sprintf "%s and the C type %s are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment"
                (quote (Ty.to_string t)) (quote name))
       | _ -> differ (Printf.sprintf "%s crosses as a C struct of the same layout" (quote (Ty.to_string t))))
   | Some (Handle (tid, h)) -> handle_corresponds env iface v position tid h c
   | Some (Function f) when position = Param -> function_corresponds env iface v f c
-  | Some (Function _) -> Error "a function value crosses into C only as a parameter (ffi.md §3.5)"
+  | Some (Function _) -> Error (Cite.spec "ffi.md" [ "3.5" ] "a function value crosses into C only as a parameter")
 
 and handle_corresponds env iface v position tid (h : Nodes.Handle.t) c =
   let kind = Option.value ~default:Nodes.Decl.Data (Verbs.handle_kind (Env.verbs env) tid) in
@@ -527,12 +529,12 @@ and handle_corresponds env iface v position tid (h : Nodes.Handle.t) c =
           if c_const = const then Ok ()
           else if const then
             Error
-              (Printf.sprintf "C receives a `const` pointer to %s here, since a foreign verb writes the object only as the subject of a `mut` method (ffi.md §4.4), and C declares %s"
-                 (quote h.Nodes.Handle.c_type) (quote (C.to_string c)))
+              (Printf.sprintf "C receives a `const` pointer to %s here, since a foreign verb writes the object only as the subject of a `mut` method %s, and C declares %s"
+                 (quote h.Nodes.Handle.c_type) (Cite.ref "ffi.md" [ "4.4" ]) (quote (C.to_string c)))
           else
             Error
-              (Printf.sprintf "C receives a writable pointer to %s here (ffi.md §4.2, §4.4), and C declares %s"
-                 (quote h.Nodes.Handle.c_type) (quote (C.to_string c)))
+              (Printf.sprintf "C receives a writable pointer to %s here %s, and C declares %s"
+                 (quote h.Nodes.Handle.c_type) (Cite.ref "ffi.md" [ "4.2"; "4.4" ]) (quote (C.to_string c)))
       | _ ->
           Error
             (Printf.sprintf "%s crosses as a pointer to its C type %s, and C declares %s"
@@ -568,7 +570,7 @@ and function_corresponds env iface v (f : Ty.verb) c =
     || not (List.for_all (function_param env) f.Ty.params && function_result env f.Ty.ret)
   then
     Error
-      "a function value crosses into C when it has no subject and no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists and arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type or `@primitives$Unit` (ffi.md §3.6)"
+      (Cite.spec "ffi.md" [ "3.6" ] "a function value crosses into C when it has no subject and no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists and arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type or `@primitives$Unit`")
   else
     match c with
     | C.Pointer { pointee = C.Function { params; result = r; variadic = false }; _ }
@@ -579,11 +581,11 @@ and function_corresponds env iface v (f : Ty.verb) c =
           match crossing env t with
           | Some (Scalar s) when not (full_width s p) ->
               Error
-                (Printf.sprintf
-                   "C declares %s here, and a function value takes and gives a full-width C type of each scalar, never a narrower one (ffi.md §3.6)"
+                (Cite.spec "ffi.md" [ "3.6" ] @@ Printf.sprintf
+                   "C declares %s here, and a function value takes and gives a full-width C type of each scalar, never a narrower one"
                    (quote (C.to_string p)))
           | Some Bytes when position = Param && C.is_c_string p ->
-              Error "C passes a function value a string as a `zane_bytes`, which it is copied from, not as a `const char *` (ffi.md §3.6)"
+              Error (Cite.spec "ffi.md" [ "3.6" ] "C passes a function value a string as a `zane_bytes`, which it is copied from, not as a `const char *`")
           | Some (Handle (tid, h)) when position = Param -> (
               let record = record_of (interface env tid.Ty.package) h.Nodes.Handle.c_type in
               match (p, record) with
@@ -591,7 +593,7 @@ and function_corresponds env iface v (f : Ty.verb) c =
               | C.Pointer { pointee = C.Record { union = false; name }; _ }, Some r when name = r -> Ok ()
               | _ ->
                   Error
-                    (Printf.sprintf "C passes a function value %s as a pointer to its C type %s, and C declares %s (ffi.md §3.6)"
+                    (Cite.spec "ffi.md" [ "3.6" ] @@ Printf.sprintf "C passes a function value %s as a pointer to its C type %s, and C declares %s"
                        (quote tid.Ty.name) (quote h.Nodes.Handle.c_type) (quote (C.to_string p))))
           | _ -> corresponds env iface v position (Ty.strip_mode t) p
         in
@@ -614,19 +616,19 @@ let ret_span (v : verb) =
 let check_form env (v : verb) =
   let s = v.signature in
   let at = v.decl.span in
-  if s.S.generics <> [] then error env at "a foreign verb takes no type or number parameter (ffi.md §3.1)";
+  if s.S.generics <> [] then error env at (Cite.spec "ffi.md" [ "3.1" ] "a foreign verb takes no type or number parameter");
   List.iter2
     (fun (p : S.param) span ->
       match p.S.ty with
-      | Ty.Concept _ -> error env span "a foreign verb takes no concept-typed parameter and no block (ffi.md §3.1)"
+      | Ty.Concept _ -> error env span (Cite.spec "ffi.md" [ "3.1" ] "a foreign verb takes no concept-typed parameter and no block")
       | Ty.Reference _ | Ty.Roaming _ ->
-          error env span "a foreign verb's parameter is written bare: C borrows what it is passed (ffi.md §3.4, §4.4)"
+          error env span (Cite.spec "ffi.md" [ "3.4"; "4.4" ] "a foreign verb's parameter is written bare: C borrows what it is passed")
       | Ty.Named _ | Ty.Intrinsic _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> ())
     (match s.S.kind with S.Method -> List.tl s.S.params | _ -> s.S.params)
     v.param_spans;
   let handle_result = Option.is_some (handle_of env s.S.ret) in
   (match (s.S.ret, handle_result) with
-  | Ty.Reference _, _ -> error env (ret_span v) "a foreign verb returns a handle as a new roaming owner, written `^` (ffi.md §3.5)"
+  | Ty.Reference _, _ -> error env (ret_span v) (Cite.spec "ffi.md" [ "3.5" ] "a foreign verb returns a handle as a new roaming owner, written `^`")
   (* Default: only an `&` result is rejected here; every other result type, a new one included, is
      checked by its crossing. *)
   | _ -> ());
@@ -634,10 +636,10 @@ let check_form env (v : verb) =
   | None -> ()
   | Some t when handle_result && Ty.prim t = Some (Intrinsic.Unit, []) -> ()
   | Some _ when handle_result ->
-      error env (ret_span v) "a foreign verb that returns a handle aborts with `@primitives$Unit`, when the C function returns a null pointer (ffi.md §3.5)"
+      error env (ret_span v) (Cite.spec "ffi.md" [ "3.5" ] "a foreign verb that returns a handle aborts with `@primitives$Unit`, when the C function returns a null pointer")
   | Some _ ->
       error env (ret_span v)
-        "only a foreign verb that returns a handle declares an abort type: a C function signals failure through its result, and the package's Zane code turns that into an abort (ffi.md §3.5)"
+        (Cite.spec "ffi.md" [ "3.5" ] "only a foreign verb that returns a handle declares an abort type: a C function signals failure through its result, and the package's Zane code turns that into an abort")
 
 (* §4.2, §5.3: no foreign verb returns a foreign capability, and a foreign
    verb that returns an outside handle is a `mut` method on a foreign
@@ -645,12 +647,12 @@ let check_form env (v : verb) =
 let check_maker env (v : verb) =
   match handle_of env v.signature.S.ret with
   | Some (_, h) when is_capability h ->
-      error env (ret_span v) "no foreign verb returns a foreign capability: one is made only by a foreign variable (ffi.md §4.2)"
+      error env (ret_span v) (Cite.spec "ffi.md" [ "4.2" ] "no foreign verb returns a foreign capability: one is made only by a foreign variable")
   | Some (tid, _) -> (
       match Verbs.handle_kind (Env.verbs env) tid with
       | Some Nodes.Decl.Outside when not (on_capability env v && v.signature.S.is_mut) ->
           error env v.decl.span
-            (Printf.sprintf "%s is an outside handle, which only a `mut` method on a foreign capability makes: opening one is a write to outside state (ffi.md §5.3)"
+            (Cite.spec "ffi.md" [ "5.3" ] @@ Printf.sprintf "%s is an outside handle, which only a `mut` method on a foreign capability makes: opening one is a write to outside state"
                (quote tid.Ty.name))
       | _ -> ())
   | None -> ()
@@ -669,7 +671,7 @@ let check_against_c env (v : verb) =
     match List.assoc_opt symbol iface.C.functions with
     | None ->
         error env at
-          (Printf.sprintf "no interface header of %s declares %s as a function: a foreign verb names a C function its package's `.h` files declare (ffi.md §3.7)"
+          (Cite.spec "ffi.md" [ "3.7" ] @@ Printf.sprintf "no interface header of %s declares %s as a function: a foreign verb names a C function its package's `.h` files declare"
              (quote v.decl.package) (quote symbol));
         None
     | Some { C.ty = C.Unprototyped _; _ } ->
@@ -679,12 +681,12 @@ let check_against_c env (v : verb) =
         None
     | Some { C.ty = C.Function { variadic = true; _ }; _ } ->
         error env at
-          (Printf.sprintf "%s is variadic: reach it through a C function of the package that takes its arguments (ffi.md §3.3)" (quote symbol));
+          (Cite.spec "ffi.md" [ "3.3" ] @@ Printf.sprintf "%s is variadic: reach it through a C function of the package that takes its arguments" (quote symbol));
         None
     | Some { C.ty = C.Function { params; result; _ } as c_function; _ } ->
         if List.length params <> List.length s.S.params then begin
           error env at
-            (Printf.sprintf "%s takes %d parameters, and the foreign verb passes %d (ffi.md §3.2)" (quote symbol)
+            (Cite.spec "ffi.md" [ "3.2" ] @@ Printf.sprintf "%s takes %d parameters, and the foreign verb passes %d" (quote symbol)
                (List.length params) (List.length s.S.params));
           None
         end
@@ -719,8 +721,8 @@ let check_constructors env =
       match (d.kind, Verbs.signature (Env.verbs env) d.id) with
       | Verb { N.Verb_decl.node = N.Verb_decl.Constructor _; _ }, Some s when Option.is_some (handle_of env s.S.ret) ->
           error env d.span
-            "a foreign handle has no constructor: one is made only by a foreign verb that returns it, and a \
-             capability by a foreign variable (ffi.md §4.1, §4.2)"
+            (Cite.spec "ffi.md" [ "4.1"; "4.2" ] "a foreign handle has no constructor: one is made only by a foreign verb that returns it, and a \
+             capability by a foreign variable")
       | _ -> ())
     (Env.names env) ()
 
@@ -769,7 +771,7 @@ let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
   in
   if not root then
     fail
-      "only the root package and the body of an exported lambda declare a foreign variable; every other package reaches a foreign capability through one passed to it (ffi.md §5.1)"
+      (Cite.spec "ffi.md" [ "5.1" ] "only the root package and the body of an exported lambda declare a foreign variable; every other package reaches a foreign capability through one passed to it")
   (* A declared type already reported, as one that failed to resolve or a
      misplaced `^` ([Type_decls.storage]), draws no second
      diagnostic (D4). *)
@@ -778,11 +780,11 @@ let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
     match handle_of env declared with
     | None ->
         fail
-          (Printf.sprintf "a foreign variable's type is a foreign capability, a `#handle` without a free function, and %s is not one (ffi.md §5.1)"
+          (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "a foreign variable's type is a foreign capability, a `#handle` without a free function, and %s is not one"
              (quote (Ty.to_string declared)))
     | Some (_, h) when not (is_capability h) ->
         fail
-          (Printf.sprintf "a foreign variable's type is a foreign capability, and %s has a free function, so it owns what it refers to (ffi.md §5.1)"
+          (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "a foreign variable's type is a foreign capability, and %s has a free function, so it owns what it refers to"
              (quote (Ty.to_string declared)))
     | Some (tid, h) -> (
         let owner = tid.Ty.package in
@@ -790,7 +792,7 @@ let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
         let record = record_of iface h.Nodes.Handle.c_type in
         let missing () =
           fail
-            (Printf.sprintf "no interface header of %s declares a global %s with external linkage (ffi.md §5.1)"
+            (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "no interface header of %s declares a global %s with external linkage"
                (quote owner) (quote name))
         in
         match List.assoc_opt name iface.C.variables with
@@ -798,15 +800,15 @@ let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
         | Some { C.external_ = false; _ } -> missing ()
         | Some _ when not (List.mem name iface.C.defined) ->
             fail
-              (Printf.sprintf "no C source of %s defines %s, which its interface header declares: a foreign variable names a global the package's C code defines (ffi.md §5.1)"
+              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "no C source of %s defines %s, which its interface header declares: a foreign variable names a global the package's C code defines"
                  (quote owner) (quote name))
         | Some { C.thread_local = true; _ } ->
             fail
-              (Printf.sprintf "%s is thread-local, a separate object on each thread, and a call that reaches it may run on any thread (ffi.md §5.1)"
+              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "%s is thread-local, a separate object on each thread, and a call that reaches it may run on any thread"
                  (quote name))
         | Some { C.constant = true; C.ty; _ } ->
             fail
-              (Printf.sprintf "%s is a `const` %s, and %s's objects are %s, which a `mut` method writes (ffi.md §5.1)"
+              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "%s is a `const` %s, and %s's objects are %s, which a `mut` method writes"
                  (quote name) (quote (C.to_string ty)) (quote tid.Ty.name) (quote h.Nodes.Handle.c_type))
         (* A `cType` no interface header declares is reported once, at the
            handle's declaration, and not again at each variable of it. *)
@@ -816,5 +818,5 @@ let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
             { Nodes.Expr.node = Nodes.Expr.Foreign_global { symbol = name; package = owner }; ty = declared; span }
         | Some { C.ty; _ } ->
             fail
-              (Printf.sprintf "%s is a %s, and %s's objects are %s (ffi.md §5.1)" (quote name) (quote (C.to_string ty))
+              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "%s is a %s, and %s's objects are %s" (quote name) (quote (C.to_string ty))
                  (quote tid.Ty.name) (quote h.Nodes.Handle.c_type)))

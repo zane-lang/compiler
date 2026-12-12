@@ -7,6 +7,8 @@
    a step of fetching rather than of a build
    (docs/design/separate-compilation.md C9, C11). *)
 
+module Cite = Diagnostic.Cite
+
 module Assembly = Tst.Assembly
 
 type failure = { diagnostics : Diagnostic.t list; sources : Source.Files.t }
@@ -229,8 +231,8 @@ let root_kind (program : Tst.Nodes.Program.t) =
         fail
           [
             Diagnostic.about_invocation
-              (Printf.sprintf
-                 "the root package `%s` declares no `main` to start from, and no exported lambda or export line for a host to call (packages.md §8.1)"
+              (Cite.spec "packages.md" [ "8.1" ] @@ Printf.sprintf
+                 "the root package `%s` declares no `main` to start from, and no exported lambda or export line for a host to call"
                  root.Tst.Nodes.Package.name);
           ]
   | [] -> Ok Program
@@ -831,11 +833,7 @@ let rewrite_object ~random ~stamps ~rewrite ~input ~output =
     let* () =
       match stamps with
       | [ from; to_ ] when not (Rewrite.same_package from to_) ->
-          Error
-            (Printf.sprintf
-               "`%s` and `%s` are versions of two packages, since their identity hashes differ; \
-                remapping moves references between versions of one package"
-               from to_)
+          Error (Rewrite.two_packages from to_)
       | _ -> Ok ()
     in
     let* contents =

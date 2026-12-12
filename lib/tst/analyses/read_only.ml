@@ -528,7 +528,7 @@ let coverage =
           "Call_value"; "Op"; "Flip"; "Coerce"; "Coerce_elements"; "Subscript"; "Match"; "Case_read"; "Lambda";
           "Spawn"; "Comptime";
         ]
-      @ Flow.irrelevant "a string literal holds copies of its interpolated values (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant Flow.copies_interpolations [ "Text_lit" ]
       @ Flow.irrelevant "a map read yields a copy, which carries no reference" [ "Map_read" ];
     stats =
       Flow.acts [ "Let"; "Assign"; "Return"; "Resolve" ]
@@ -543,9 +543,16 @@ let coverage =
 (* A summary counts a body's parameters in order, as a call's arguments that
    pass a value line up with them (Call.passed). A value has no parameters
    and no summary: [decl] and [signature] are a verb's or a subscript's. *)
-type body = { decl : int option; signature : S.t option; params : T.Parameter.t list; run : Taint.t Flow.hooks -> unit }
+(* One body to walk, with the environment it is walked in ([Bodies.env]). *)
+type 'env body = {
+  decl : int option;
+  signature : S.t option;
+  params : T.Parameter.t list;
+  env : 'env;
+  run : Taint.t Flow.hooks -> unit;
+}
 
-let walk_body env summaries multi ~report (b : body) =
+let walk_body summaries multi ~report (b : _ body) =
   let w =
     {
       report = ref report;
@@ -566,7 +573,7 @@ let walk_body env summaries multi ~report (b : body) =
   List.iter
     (fun (q : T.Parameter.t) -> parameter w ~read_only:(not (q.T.Parameter.subject && writable_this)) q.T.Parameter.local)
     b.params;
-  b.run (hooks env w);
+  b.run (hooks b.env w);
   let index = Hashtbl.create 8 in
   List.iteri (fun i (p : T.Parameter.t) -> Hashtbl.replace index p.T.Parameter.local.T.Local.id i) b.params;
   let to_index s =
@@ -596,22 +603,23 @@ let bodies env (p : T.Program.t) =
   List.concat_map
     (fun (b : Bodies.t) ->
       let decl = Some b.Bodies.decl and signature = Bodies.signature b and params = Bodies.params b in
-      let within f = Bodies.within env b f in
+      let env = Bodies.env env b in
       match b.Bodies.form with
       | Bodies.Verb { body; _ } ->
-          [ { decl; signature; params; run = (fun h -> within (fun () -> Flow.verb h (frame signature) params body)) } ]
+          [ { decl; signature; params; env; run = (fun h -> Flow.verb h (frame signature) params body) } ]
       | Bodies.Subscript { place; _ } ->
-          [ { decl; signature; params; run = (fun h -> within (fun () -> Flow.place h (frame signature) params place)) } ]
+          [ { decl; signature; params; env; run = (fun h -> Flow.place h (frame signature) params place) } ]
       | Bodies.Constant _ | Bodies.Enum_map _ | Bodies.Default _ ->
           List.map
-            (fun v -> { decl = None; signature = None; params = []; run = (fun h -> Flow.value h (frame None) Flow.Nowhere v) })
+            (fun v ->
+              { decl = None; signature = None; params = []; env; run = (fun h -> Flow.value h (frame None) Flow.Nowhere v) })
             (Bodies.values b))
     (Bodies.all p)
 
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 let run (env : reads Env.t) ~multi (p : T.Program.t) =
@@ -619,5 +627,5 @@ let run (env : reads Env.t) ~multi (p : T.Program.t) =
   let bodies = bodies env p in
   (* Every body's summary starts empty, so a callee not yet walked is not
      mistaken for a callee that has no body to walk. *)
-  List.iter (fun (b : body) -> Option.iter (Fixpoint.start summaries) b.decl) bodies;
-  Fixpoint.settle summaries bodies (walk_body env summaries multi)
+  List.iter (fun (b : _ body) -> Option.iter (Fixpoint.start summaries) b.decl) bodies;
+  Fixpoint.settle summaries bodies (walk_body summaries multi)

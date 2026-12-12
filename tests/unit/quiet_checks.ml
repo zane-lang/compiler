@@ -4,7 +4,7 @@
    (docs/design/semantics.md §3). Each per-check field is filled and shown
    reset in the fork and untouched outside it, and so are a fork inside a
    fork, a fork that raises, and two forks of one check on two domains at
-   once. An analysis's walk silences its own rounds with
+   once, each at a provenance of its own. An analysis's walk silences its own rounds with
    [Fixpoint.without_reports] instead, which restores its flag even when a
    round raises. *)
 
@@ -28,11 +28,12 @@ let written = Source.Span.of_loc ({ Lexing.dummy_pos with pos_cnum = 0 }, { Lexi
    and this counts it. *)
 let produced (c : Env.per_check) =
   match c with
-  | { Env.diagnostics; relocated; veiled_diagnostics; pending_blocks; uses } ->
+  | { Env.reports; pending_blocks; uses } ->
+      let count p = List.length (List.filter p !reports) in
       [
-        ("diagnostics", List.length !diagnostics);
-        ("relocated", List.length !relocated);
-        ("veiled_diagnostics", List.length !veiled_diagnostics);
+        ("reports", List.length !reports);
+        ("reports at an origin", count (fun (r : Env.report) -> Option.is_some r.about));
+        ("veiled reports", count (fun (r : Env.report) -> r.veiled));
         ("pending_blocks", List.length !pending_blocks);
         ("uses", List.length uses.Tst.Uses.uses + List.length uses.Tst.Uses.probes);
       ]
@@ -41,12 +42,17 @@ let produced (c : Env.per_check) =
 let clean c = List.for_all (fun (_, n) -> n = 0) (produced c)
 let all_dirty c = List.for_all (fun (_, n) -> n > 0) (produced c)
 
+(* A provenance inside an instance of [name], whose origin is [span]. *)
+let instance name =
+  Tst.Provenance.Instance
+    { origin = Some span; chain = [ { Tst.Provenance.decl = None; name; args = []; at = span } ] }
+
 (* Puts an entry in every per-check field of [env]: an error inside an
-   instance, which is also relocated to the instance's origin, a forbidden
-   use of a veiled value, a deferred block argument, and a resolved name
-   and a completion probe. *)
+   instance, which is reported at the instance's origin, a forbidden use of
+   a veiled value, a deferred block argument, and a resolved name and a
+   completion probe. *)
 let dirty env =
-  Env.at_origin env span (fun () -> Env.with_note env "in an instance" (fun () -> Env.error env span "an error"));
+  Env.error (Env.within env (instance "f")) written "an error";
   Env.veiled_error env span "a veiled use";
   ignore (Overloads.defer_block env (fun _ -> { T.Block.binder = None; stats = []; span }));
   Tst.Uses.add (Env.uses env) written (Tst.Uses.Package "app");
@@ -72,11 +78,11 @@ let run () =
       check "a fork keeps what it produces"
         (List.for_all (fun (f, n) -> n > 0 || f = "uses") (produced (Env.produced quiet)));
       ignore (Env.fresh_decl_id quiet);
-      Env.at_origin quiet span (fun () ->
-          check "a fork shares the origin" (Option.is_some (Env.origin env))));
+      check "a fork runs at its caller's provenance" (Env.provenance quiet = Env.provenance env));
   check "a fork leaves every per-check field of its caller as it was" (produced (Env.produced env) = before);
   check "a fork shares the counters" (Env.fresh_decl_id env = decls + 2);
-  check "a fork's origin is restored" (Option.is_none (Env.origin env));
+  check "an environment within another provenance leaves its caller's as it was"
+    (Env.provenance env = Tst.Provenance.Plain);
   (* A fork inside a fork leaves the outer fork as it was. *)
   let env = recording () in
   Env.quietly env (fun outer ->
@@ -85,38 +91,36 @@ let run () =
         Env.quietly outer (fun inner ->
             Env.error inner span "inner";
             Env.veiled_error inner span "inner veiled";
-            List.length !(Env.diagnostics inner))
+            List.length !(Env.reports inner))
       in
-      check "a nested fork starts from nothing" (inner_saw = 1);
-      check "a nested fork leaves the fork around it as it was"
-        (List.length !(Env.diagnostics outer) = 1 && !(Env.veiled_diagnostics outer) = []));
+      check "a nested fork starts from nothing" (inner_saw = 2);
+      check "a nested fork leaves the fork around it as it was" (List.length !(Env.reports outer) = 1));
   check "nested forks leave the check as it was" (clean (Env.produced env));
-  (* A fork that raises leaves its caller as it was, and the origin and
-     note it ran under are restored. *)
+  (* A fork that raises leaves its caller as it was. *)
   let env = recording () in
-  (match
-     Env.at_origin env span (fun () ->
-         Env.with_note env "outside" (fun () -> Env.quietly env (fun quiet -> dirty quiet; failwith "stop")))
-   with
+  (match Env.quietly (Env.within env (instance "outside")) (fun quiet -> dirty quiet; failwith "stop") with
   | () -> check "the raising fork raised" false
   | exception Failure _ -> ());
   check "a fork that raises leaves its caller as it was" (clean (Env.produced env));
-  check "a fork that raises leaves origin and note restored"
-    (Option.is_none (Env.origin env) && Option.is_none (Env.note env));
   (* Forks of one check taken side by side, on two domains at once, each
-     keep their own diagnostics, and the check keeps none of them. Neither
-     fork sets the origin or the note, which forks share. *)
+     keep their own diagnostics, and the check keeps none of them. Each fork
+     runs within an instance of its own, and every diagnostic it reports
+     names that instance, never the other fork's. *)
   let env = recording () in
-  let errors n quiet =
+  let errors name n quiet =
+    let quiet = Env.within quiet (instance name) in
     for _ = 1 to n do
-      Env.error quiet span "side by side"
+      Env.error quiet written "side by side"
     done;
-    List.length !(Env.diagnostics quiet)
+    List.filter
+      (fun d -> Tst.Messages.(String.ends_with ~suffix:(Printf.sprintf "(in %s with , at %s)" (quote name) (where written)) d.Diagnostic.message))
+      (Env.diagnostics quiet)
+    |> List.length
   in
-  let a = Domain.spawn (fun () -> Env.quietly env (errors 300))
-  and b = Domain.spawn (fun () -> Env.quietly env (errors 500)) in
+  let a = Domain.spawn (fun () -> Env.quietly env (errors "a" 300))
+  and b = Domain.spawn (fun () -> Env.quietly env (errors "b" 500)) in
   let a = Domain.join a and b = Domain.join b in
-  check "forks side by side each keep their own diagnostics" (a = 300 && b = 500);
+  check "forks side by side each keep their own diagnostics, each naming its own instance" (a = 300 && b = 500);
   check "forks side by side leave the check as it was" (clean (Env.produced env));
   (* An analysis's walk silences its own rounds with
      [Fixpoint.without_reports], which turns the flag back however the

@@ -1,0 +1,4 @@
+File "fixtures/reject/refusedInLambda/main.zn", line 10, characters 77-86:
+10 |     f String[@primitives$List<T>] = String(xs @primitives$List<T>) { return xs:text(); }
+   |                                                                             ^^^^^^^^^
+Error: `@primitives$text` makes a string only from a list of bytes (in `shown` with T = @primitives$I64, required at fixtures/reject/refusedInLambda/main.zn:17)

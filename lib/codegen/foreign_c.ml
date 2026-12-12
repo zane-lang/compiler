@@ -147,7 +147,7 @@ let renamed_apart ~triple ~global_prefix p names =
   let archive (a : archive) =
     let* members = all member a.members in
     write_archive (archive_kind triple) members
-    |> Result.map_error (Printf.sprintf "cannot write a renamed archive: %s")
+    |> Result.map_error (Diagnostic.cannot_write "a renamed archive")
   in
   let* objects = all (fun (_, bytes) -> one "an object assembled from the package's C" bytes) p.objects in
   let* archives = all archive p.archives in

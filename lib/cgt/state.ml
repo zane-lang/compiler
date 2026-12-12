@@ -1,16 +1,31 @@
 (* Lowering's state (docs/design/lowering.md): the verbs and types a program
    has reached, what a TST local stands for where it is read, and the
-   context a body is lowered in. The error lowering raises for a construct
-   it cannot handle yet is here too, since every part of lowering can raise it. *)
+   context a body is lowered in. The errors lowering raises for a construct
+   it cannot handle yet are here too, since every part of lowering can raise
+   them. *)
 
 module T = Tst.Nodes
 module S = Tst.Signature
 module Tty = Tst.Ty
 open Nodes
 
+(* [refuse] raises [Refusal] with the span and message alone. The body of
+   the verb being lowered renders it through the verb's provenance
+   ([rendered], below), as pass 5 renders its own errors (Tst.Provenance),
+   and raises [Refused] with the diagnostic, which bodies around it let
+   through, so the innermost verb names the instance. *)
+exception Refusal of Source.Span.t * string
 exception Refused of Diagnostic.t
 
-let refuse span message = raise (Refused (Diagnostic.error span message))
+let refuse span message = raise (Refusal (span, message))
+let render provenance span message = fst (Tst.Provenance.report provenance span message)
+
+(* The internal errors every part of lowering raises when the tree breaks an
+   invariant pass 5 holds, each worded once. *)
+let wrong_arguments span spelling = Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+let expected span what = Diagnostic.bug ~span (Printf.sprintf "lowering expected %s here" what)
+let no_body span = Diagnostic.bug ~span "lowering: a call to a verb it has no body for"
+let no_case span = Diagnostic.bug ~span "lowering: an expression of a form it has no case for"
 
 (* A verb to lower: a declaration, or an instance of a generic declaration,
    which [key] distinguishes from its other instances by the arguments it was
@@ -27,6 +42,9 @@ type verb = {
   params : T.Parameter.t list;
   body : T.Block.t;
   literals : (int * T.Expr.t) list;
+  (* Where the checker requested the instance, which a refusal in [body]
+     names (Tst.Provenance); [Plain] for a verb that is no instance. *)
+  provenance : Tst.Provenance.t;
 }
 
 (* What a TST local stands for where lowering reads it. A verb that is
@@ -81,6 +99,11 @@ and ctx = {
   exit_call : Source.Span.t -> Stat.t list;
   (* The block being lowered, which holds its reference-type locals (L8). *)
   scope : scope;
+  (* The provenance of the verb whose body this context belongs to. Code of
+     a caller that runs inside an expansion, a block argument or an abort
+     handler, renders its refusals through its own context's provenance, not
+     the expanded verb's ([rendered]). *)
+  provenance : Tst.Provenance.t;
 }
 
 (* A block's arena, made the first time the block holds a value, and the code
@@ -242,6 +265,10 @@ type state = {
      only if a callee can drop a fresh owner moved into it: by function and
      arena, the callees and `^T` parameters the arena is for (Regions). *)
   mutable current : string;
+  (* The provenance of the innermost verb being lowered ([rendered]), which
+     a verb lifted out of its body, a lambda or a spawned call's wrapper,
+     carries, since it is lowered after that body. *)
+  mutable provenance : Tst.Provenance.t;
   wants : (string * int, (string * int) list) Hashtbl.t;
   (* Whether the build is a library's object, whether a package's verbs are
      exported from it for other objects to link against
@@ -354,6 +381,7 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     aborts = Tty.Error;
     spawned = [];
     current = "";
+    provenance = Tst.Provenance.Plain;
     wants = Hashtbl.create 16;
     library;
     import_bodies;
@@ -375,6 +403,22 @@ let create ~region ~import_bodies ~library ~exclusive ~exports ~stamp ~stamped =
     thunks = [];
     places = None;
   }
+
+(* [lower ()] at [provenance]: a refusal it raises is rendered through
+   [provenance], and a verb it lifts out carries [provenance]. *)
+let rendered st provenance lower =
+  let outer = st.provenance in
+  st.provenance <- provenance;
+  match lower () with
+  | v ->
+      st.provenance <- outer;
+      v
+  | exception Refusal (span, message) ->
+      st.provenance <- outer;
+      raise (Refused (render provenance span message))
+  | exception e ->
+      st.provenance <- outer;
+      raise e
 
 let fresh st =
   st.next <- st.next + 1;

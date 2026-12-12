@@ -31,6 +31,8 @@
    other place reached through an `&` -- an `&` field, a call's result -- may
    be any place of its type. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -457,9 +459,8 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   in
   let report_write (w : claim) (b : claim) why overlaps =
     Env.error env w.expr.T.Expr.span
-      (Printf.sprintf
-         "this writes %s, which %s %s, %s: nothing else in a call writes what the call borrows \
-          (memory.md §2.9.1)"
+      (Cite.spec "memory.md" [ "2.9.1" ] @@ Printf.sprintf
+         "this writes %s, which %s %s, %s: nothing else in a call writes what the call borrows"
          (if w.runs <> None then "whatever the block passed in writes" else describe w)
          overlaps (describe b) why)
   in
@@ -467,9 +468,9 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   let report_subject_write b w =
     settle_verdict (verdict w b) (fun overlaps ->
         Env.error env b.expr.T.Expr.span
-          (Printf.sprintf
+          (Cite.spec "memory.md" [ "2.9.1" ] @@ Printf.sprintf
              "%s is borrowed by this call, and its `mut` subject %s %s it: nothing else in a call \
-              writes what the call borrows (memory.md §2.9.1)"
+              writes what the call borrows"
              (describe b)
              (describe { w with behind = false })
              (if w.behind then "reaches, through a reference it holds, what may hold" else overlaps)))
@@ -533,9 +534,9 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   let report_apart ~is_method (pv : T.Expr.t) o n w =
     settle_verdict (verdict w n) (fun overlaps ->
         Env.error env pv.T.Expr.span
-          (Printf.sprintf
+          (Cite.spec "memory.md" [ "2.9.1" ] @@ Printf.sprintf
              "%s is passed to an `&` parameter this call reads through while %s, and the two may \
-              overlap: nothing else in a call writes what the call borrows (memory.md §2.9.1)"
+              overlap: nothing else in a call writes what the call borrows"
              (match Spawns.place_of pv with
              | Some pl -> Spawns.describe pl
              | None -> "this reference")
@@ -595,9 +596,9 @@ let walk env summaries ~report ~(params : (T.Local.t * role) list) start =
   let report_binder_write s (binder : T.Local.t) w =
     settle_verdict (verdict w s) (fun overlaps ->
         Env.error env w.expr.T.Expr.span
-          (Printf.sprintf
+          (Cite.spec "adt.md" [ "5.1" ] @@ Printf.sprintf
              "this writes %s, which %s the scrutinee %s while `%s` names its payload: an arm with \
-              a binder writes its scrutinee only through the binder (adt.md §5.1)"
+              a binder writes its scrutinee only through the binder"
              (if w.runs <> None then "whatever the block passed in writes" else describe w)
              overlaps (describe s) binder.T.Local.name))
   in
@@ -644,7 +645,7 @@ let roles (params : T.Parameter.t list) =
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 (* Every verb's needs first, to a fixed point, since verbs may call each
@@ -662,15 +663,14 @@ let run (env : reads Env.t) (p : T.Program.t) =
   let verbs =
     List.concat_map
       (fun (b : Bodies.t) ->
-        let within f = Bodies.within env b f in
+        let env = Bodies.env env b in
         match (b.Bodies.form, Bodies.code b) with
-        | Bodies.Subscript { place; _ }, _ when Option.is_none b.Bodies.instance -> [ (None, [], `Expr place, within) ]
-        | Bodies.Subscript { place; _ }, _ -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Expr place, within) ]
-        | _, Bodies.Block body -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, within) ]
-        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, [], `Expr v, within)) (Bodies.values b))
+        | Bodies.Subscript { place; _ }, _ when Option.is_none b.Bodies.instance -> [ (None, [], `Expr place, env) ]
+        | Bodies.Subscript { place; _ }, _ -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Expr place, env) ]
+        | _, Bodies.Block body -> [ (Some b.Bodies.decl, roles (Bodies.params b), `Block body, env) ]
+        | _, (Bodies.Value _ | Bodies.Entries _) -> List.map (fun v -> (None, [], `Expr v, env)) (Bodies.values b))
       (Bodies.all p)
   in
-  Fixpoint.settle summaries verbs (fun ~report (decl, params, start, within) ->
-      within (fun overlaps ->
-          let needs = walk env summaries ~report ~params start in
-          Option.iter (fun d -> Fixpoint.add summaries d needs) decl))
+  Fixpoint.settle summaries verbs (fun ~report (decl, params, start, env) ->
+      let needs = walk env summaries ~report ~params start in
+      Option.iter (fun d -> Fixpoint.add summaries d needs) decl)

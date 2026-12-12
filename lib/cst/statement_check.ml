@@ -20,6 +20,8 @@
    `abort false[]();` would have two complete parses -- the parser stops before
    there is a tree to walk. *)
 
+module Cite = Diagnostic.Cite
+
 let message (defect : Nodes.Statement_defect.t) =
   match defect with
   | Nodes.Statement_defect.Stray_semicolon ->
@@ -29,8 +31,8 @@ let message (defect : Nodes.Statement_defect.t) =
       "a trailing argument ends the statement, so nothing may continue it; \
        parenthesize the call to go on using its value"
   | Nodes.Statement_defect.Misplaced_binder ->
-      "a binder `(name);` is legal only as the first statement of a block \
-       argument, where it names the value the callee passes (control-flow.md §2.5)"
+      (Cite.spec "control-flow.md" [ "2.5" ] "a binder `(name);` is legal only as the first statement of a block \
+       argument, where it names the value the callee passes")
 
 (* The first defective statement in written order, if any. Reporting one
    defect is enough: each defect is local, so the first defect does not

@@ -1,0 +1,17 @@
+/// When lowering refuses a construct inside an instance, its error names the
+/// instance's chain (docs/design/semantics.md D12): here `shown`'s instance
+/// for `I64` calls `@primitives$text` on a list of integers.
+package refusedInInstance;
+
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+
+String shown(items @primitives$List<T Type>) => items:text();
+
+Unit main() {
+	numbers @primitives$List<I64> = @primitives$List(I64);
+	numbers!push(I64(65));
+	@program$console!print(shown(numbers));
+	return Unit();
+}

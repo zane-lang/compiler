@@ -1,5 +1,7 @@
 (* Pass 5: lambdas (functions.md §7). *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -40,10 +42,9 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
              (generics.md §9). *)
           | Ty.Concept _ as c ->
               error env p.N.Param.span
-                (Printf.sprintf
+                (Cite.spec "generics.md" [ "9" ] @@ Printf.sprintf
                    "%s is a concept type, and only a named verb's parameter may have one: a lambda is \
-                    one value with one exact type, and a generic function value is not specified \
-                    (generics.md §9)"
+                    one value with one exact type, and a generic function value is not specified"
                    (quote (Ty.to_string c)));
               Ty.Error
           (* Default: a lambda is a function value, which is storage, so a concept type

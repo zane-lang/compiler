@@ -111,12 +111,12 @@ let verb_result span (t : Tty.t) =
   match Tty.strip_mode t with
   | Tty.Verb v -> v.Tty.ret
   (* Default: a function value of any type other than a verb is a compiler bug, reported as one. *)
-  | _ -> Diagnostic.bug ~span "lowering expected a function value here"
+  | _ -> expected span "a function value"
 
 let parts span t =
   match Types.pool_args (Tty.strip_mode t) with
   | Some parts -> parts
-  | None -> Diagnostic.bug ~span "lowering expected a worker pool here"
+  | None -> expected span "a worker pool"
 
 (* A value on its way to the runtime, which reads it at an address: held in
    a local first. *)
@@ -205,7 +205,7 @@ let call w st ctx span spelling (p : Ti.pool) args (ret : Tty.t) : Expr.t =
         match rest with
         | [ step; test; publish ] -> (step, test, Some publish)
         | [ step; test ] -> (step, test, None)
-        | _ -> Diagnostic.bug ~span "lowering: `start` with the wrong arguments"
+        | _ -> wrong_arguments span "start"
       in
       (* The pool is read before the element, as written. *)
       let pool_id = fresh st in
@@ -264,4 +264,4 @@ let call w st ctx span spelling (p : Ti.pool) args (ret : Tty.t) : Expr.t =
       ignore ret;
       void (fresh st) [ held; Stat.Eval { Expr.node = published; ty = Nodes.Ty.Void } ]
   | (Ti.Start _ | Ti.State | Ti.Elements | Ti.Publish), _ ->
-      Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+      wrong_arguments span spelling

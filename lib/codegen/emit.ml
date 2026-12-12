@@ -149,6 +149,9 @@ let prefetch_intrinsic env =
 
 (* An expression that has a value: anything but a [Void] one, which lowering
    never puts where a value is used. *)
+(* A conversion whose operand produced no value. *)
+let unconverted () = Diagnostic.bug "codegen: a conversion of no value"
+
 let rec value_of env fr b (e : Expr.t) : Llvm.llvalue =
   match expr env fr b e with
   | Some v -> v
@@ -522,7 +525,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
     when e.Expr.ty = Ty.I64 -> (
       match expr env fr b value with
       | Some v -> Some (Llvm.build_zext v env.i64 "" b)
-      | None -> Diagnostic.bug "codegen: a conversion of no value")
+      | None -> unconverted ())
   (* Default: any other conversion goes through [Machine.convert], which stops on a pair of types
      without one. *)
   | Expr.Convert value -> (
@@ -530,7 +533,7 @@ and expr env fr b (e : Expr.t) : Llvm.llvalue option =
       | Some v ->
           let what = Printf.sprintf "no conversion from %s to %s" (Ty.to_string value.Expr.ty) (Ty.to_string e.Expr.ty) in
           Some (machine env fr b (named what (Machine.convert value.Expr.ty e.Expr.ty)) [ v ])
-      | None -> Diagnostic.bug "codegen: a conversion of no value")
+      | None -> unconverted ())
   | Expr.Expand { label; body; result } ->
       Option.iter (fun id -> ignore (slot env fr id (lltype env e.Expr.ty))) result;
       let exit = block env fr in

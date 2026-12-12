@@ -17,11 +17,10 @@ open Context
    deep. Uses on separate chains, however many, are not counted together. *)
 let instance_limit = 64
 
-(* The first few links of a chain, outermost first, by the names of their
-   declarations. *)
-let describe_chain env chain =
+(* The first few links of a chain of declarations, outermost first, by
+   their names. *)
+let describe_chain env links =
   let rec take n = function x :: rest when n > 0 -> x :: take (n - 1) rest | _ -> [] in
-  let links = List.rev chain in
   let shown = take 4 links in
   let name id =
     match Verbs.signature (Env.verbs env) id with Some (s : S.t) -> quote s.name | None -> "?"
@@ -37,88 +36,75 @@ let binding_args (s : S.t) (subst : Ty.subst) =
         | None -> Type_decls.param_arg p ))
     s.generics
 
-let describe_link (s : S.t) subst =
-  Printf.sprintf "in %s with %s" (quote s.name)
-    (String.concat ", "
-       (List.map (fun ((p : Ty.param), a) -> p.name ^ " = " ^ Ty.arg_to_string a) (binding_args s subst)))
+(* The link of a chain that an instance of [s] at [subst], required at
+   [at], adds (Provenance). *)
+let link (s : S.t) subst at =
+  let decl = match s.owner with S.Declared id -> Some id | _ -> None in
+  { Provenance.decl; name = s.name; args = binding_args s subst; at }
 
-let describe_instance (s : S.t) subst at = Printf.sprintf "%s, required at %s" (describe_link s subst) (where at)
+(* The types that [p]'s argument fills [s]'s type parameters with under
+   [subst]: the parameter [p] binds as `T Type`, and each parameter its
+   pattern writes, among the parameters [within] mentions when it is given
+   (generics.md §3.6). *)
+let filled ?within (s : S.t) subst (p : S.param) =
+  let mentioned (q : Ty.param) ts = List.exists (fun t -> List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) (Ty.free_params t)) ts in
+  List.filter_map
+    (fun (q : Ty.param) ->
+      match List.assoc_opt q.id subst with
+      | Some (Ty.Type x)
+        when Option.fold ~none:true ~some:(mentioned q) within
+             && (p.S.binds = Some q || mentioned q [ p.S.pattern ]) ->
+          Some x
+      | _ -> None)
+    s.generics
 
-(* Where an instance requested at [at] reports its errors, and the path
-   from there: the origin of the chain it extends, or outside every
-   instance [origin], the argument a concept type was read from, falling
-   back to [at] itself (generics.md §3.6, §3.8). *)
-let origin_and_path ?origin requests (s : S.t) subst at =
-  match !(requests.current_path) with
-  | Some (origin, path) ->
-      (origin, path @ [ Printf.sprintf "which calls %s at %s, %s" (quote s.name) (where at) (describe_link s subst) ])
-  | None -> (Option.value ~default:at origin, [ describe_link s subst ])
-
-(* The span of the argument that [s]'s type parameter [bad] was read from,
-   given the call's converted arguments, one for each of [s]'s parameters: a
-   `T Type` argument for it, or a value or block whose parameter's type
-   writes it (generics.md §3.6). [None] when no argument of this call fixes
-   it, as when a generic verb forwards its own parameter, and when the
-   request comes from no call's arguments, as an implicit constructor's or a
-   literal's does. *)
-let origin_of (s : S.t) (args : T.Arg.t option list) (reads : S.param -> bool) =
+(* The span of the argument of a call to [s] that supplied a type for which
+   [holds] holds ([Type_decls.supplier]), given the call's converted
+   arguments, one for each of [s]'s parameters. [None] when no argument of
+   this call supplies it, as when a generic verb forwards its own parameter,
+   and when the request comes from no call's arguments, as an implicit
+   constructor's or a literal's does. *)
+let supplier ?within (s : S.t) subst (args : T.Arg.t option list) holds =
   match args with
   | [] -> None
   | _ ->
       if List.length args <> List.length s.params then Call.mismatch s.S.name s.S.params args;
-      List.find_map
-        (fun ((p : S.param), a) ->
-          match a with
-          | Some (T.Arg.Value e) when reads p -> Some e.T.Expr.span
-          | Some (T.Arg.Block b) when reads p -> Some b.T.Block.span
-          | _ -> None)
-        (List.combine s.params args)
-
-(* Whether [p]'s argument fixes a type parameter of [s] that [subst] fills
-   with a type for which [bad] holds, among the parameters [within]
-   mentions when it is given. *)
-let reads_bad ?within (s : S.t) subst bad (p : S.param) =
-  let considered (q : Ty.param) =
-    match within with
-    | None -> true
-    | Some ts -> List.exists (fun t -> List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) (Ty.free_params t)) ts
-  in
-  List.exists
-    (fun (q : Ty.param) ->
-      considered q
-      &&
-      match List.assoc_opt q.id subst with
-      | Some (Ty.Type x) ->
-          bad x && (p.S.binds = Some q || List.exists (fun r -> r.Ty.id = q.id) (Ty.free_params p.S.pattern))
-      | _ -> false)
-    s.generics
+      Type_decls.supplier ~holds
+        (List.filter_map
+           (fun ((p : S.param), a) ->
+             match a with
+             | Some (T.Arg.Value e) -> Some (e.T.Expr.span, filled ?within s subst p)
+             | Some (T.Arg.Block b) -> Some (b.T.Block.span, filled ?within s subst p)
+             | None -> None)
+           (List.combine s.params args))
 
 (* Where an instance of [s] reports a concept type it stores: the argument
    the concept type was read from, among the parameters [within] mentions
    when it is given. With [concept], the argument that supplied that
    concept type, or else any argument that supplied one. *)
 let concept_origin ?within ?concept (s : S.t) subst args =
-  let any = origin_of s args (reads_bad ?within s subst (fun t -> Option.is_some (Type_decls.concept_in t))) in
+  let any = supplier ?within s subst args (fun t -> Option.is_some (Type_decls.concept_in t)) in
   match concept with
   | None -> any
   | Some c -> (
-      let supplies t = List.exists (Ty.same c) (Type_decls.concepts_in t) in
-      match origin_of s args (reads_bad ?within s subst supplies) with Some o -> Some o | None -> any)
+      match supplier ?within s subst args (fun t -> List.exists (Ty.same c) (Type_decls.concepts_in t)) with
+      | Some o -> Some o
+      | None -> any)
 
-(* Runs [f], which types an instance at once instead of from the queue, as a
-   generic subscript's body is typed where a call reaches it: the instance
-   extends the chain it is asked for in, and reports its errors at that
-   chain's origin. The declaration-site check runs without requests, so
-   there the checker notes the instance only. *)
-let in_instance env ?(args = []) (s : S.t) subst at f =
+(* The provenance inside an instance of [s] at [subst], required at [at]
+   from [env]'s provenance ([Provenance.enter]). A chain begun outside every
+   instance has its origin at [origin] when given, else at the argument that
+   supplied a concept type, else at [at]. The declaration-site check runs
+   without requests, so there the instance is reported in place. *)
+let instance_provenance env ?origin ?(args = []) (s : S.t) subst at =
+  let l = link s subst at in
   match (Env.instances env).requests with
-  | None -> with_note env (describe_instance s subst at) f
-  | Some requests ->
-      let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
-      let saved = !(requests.current_path) in
-      requests.current_path := Some (origin, path);
-      Fun.protect ~finally:(fun () -> requests.current_path := saved) @@ fun () ->
-      at_origin env origin @@ fun () -> with_note env (describe_path path) f
+  | None -> Provenance.Instance { origin = None; chain = [ l ] }
+  | Some _ ->
+      let origin =
+        match origin with Some o -> o | None -> Option.value ~default:at (concept_origin s subst args)
+      in
+      Provenance.enter (Env.provenance env) l ~origin
 
 let verb_ref (s : S.t) subst =
   { T.Verb_ref.owner = s.owner; name = s.name; signature = s; instance = binding_args s subst }
@@ -150,9 +136,9 @@ let check_result env ?(args = []) (s : S.t) subst at =
       let t = Ty.subst subst raw in
       let concept = Option.map snd (Type_decls.rejected place t) in
       let origin = concept_origin ~within:[ raw ] ?concept s subst args in
-      match
-        Type_decls.storage env ~roaming:true ~note:(describe_link s subst) (Option.value ~default:at origin) place t
-      with
+      let site = Option.value ~default:at origin in
+      let env = Env.within env (instance_provenance env ~origin:site s subst at) in
+      match Type_decls.storage env ~roaming:true site place t with
       | Ty.Error -> false
       (* Default: any storage type other than the error type, a new one included, is accepted. *)
       | _ -> true)
@@ -189,9 +175,7 @@ let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
   match found with
   | None -> true
   | Some ({ Type_decls.bad; _ } as f) ->
-      let origin =
-        origin_of s args (reads_bad s subst (fun x -> Ty.same (Ty.strip_mode x) (Ty.strip_mode bad)))
-      in
+      let origin = supplier s subst args (Ty.mentions bad) in
       error env (Option.value ~default:at origin) (Type_decls.describe_wrong_kind f);
       false
 
@@ -214,7 +198,7 @@ let request env ?(args = []) (s : S.t) subst at =
         if not (Hashtbl.mem requests.instance_keys key || Hashtbl.mem requests.runaway id) then begin
           Hashtbl.add requests.instance_keys key ();
           Hashtbl.replace requests.instantiated id ();
-          let chain = id :: !(requests.current_chain) in
+          let chain = Provenance.decls (Env.provenance env) @ [ id ] in
           let count = List.length (List.filter (Int.equal id) chain) in
           if count > instance_limit then begin
             (* Reported once: the instances still waiting on this
@@ -227,20 +211,18 @@ let request env ?(args = []) (s : S.t) subst at =
                  (quote s.name) instance_limit (describe_chain env chain));
             true
           end
-          else
-            let origin, path = origin_and_path ?origin:(concept_origin s subst args) requests s subst at in
+          else begin
             Stack.push
               {
                 p_decl = Names.decl (Env.names env) id;
                 p_sig = s;
                 p_subst = subst;
                 p_at = at;
-                p_chain = !(requests.current_chain);
-                p_origin = origin;
-                p_path = path;
+                p_provenance = instance_provenance env ~args s subst at;
               }
               requests.pending;
             true
+          end
         end
         else true
   | _ -> true

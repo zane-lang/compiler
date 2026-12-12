@@ -31,6 +31,8 @@
    and where a parameter comes to rest (§1.11), need more than the store at
    hand, and are checked in scopes.ml. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -80,9 +82,9 @@ let overwrite env states (target : T.Expr.t) =
     match unsettable_handle env target.T.Expr.ty with
     | Some name ->
         Env.error env target.T.Expr.span
-          (Printf.sprintf
+          (Cite.spec "ffi.md" [ "4.3" ] @@ Printf.sprintf
              "%s and holds a %s, which has no setter: a settled foreign handle is replaced only in place, \
-              through its setter (ffi.md §4.3)"
+              through its setter"
              place (Env.quote name))
     | None -> ()
   in
@@ -211,7 +213,7 @@ let coverage =
           "Flip"; "Coerce"; "Coerce_elements"; "Subscript";
         ]
       @ Flow.irrelevant "a read stores nothing" [ "Var"; "Field" ]
-      @ Flow.irrelevant "a string literal copies the values it interpolates (types.md §2.8)" [ "Text_lit" ]
+      @ Flow.irrelevant Flow.copies_interpolations [ "Text_lit" ]
       @ Flow.irrelevant
           "the `return`s in the arms and the `resolve`s in a handler are stores of their own statements, and a \
            lambda's body is walked as any block"
@@ -225,7 +227,7 @@ let coverage =
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 let run (env : reads Env.t) states (p : T.Program.t) =
@@ -234,13 +236,15 @@ let run (env : reads Env.t) states (p : T.Program.t) =
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
-          Bodies.within env b (fun () ->
-              Flow.verb h (Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort)) params body)
+          Flow.verb (hooks (Bodies.env env b) states)
+            (Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort))
+            params body
       (* A subscript's body is a place, which it hands back without storing
          it anywhere (functions.md §2.9). *)
       | Bodies.Subscript { signature; params; place } ->
-          Bodies.within env b (fun () ->
-              Flow.place h (Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort)) params place)
+          Flow.place (hooks (Bodies.env env b) states)
+            (Flow.body ~ret:signature.S.ret ~abort:(Option.value ~default:Ty.Error signature.S.abort))
+            params place
       | Bodies.Constant { ty; value; _ } -> Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) (Flow.Declared ty) value
       | Bodies.Enum_map { ty; entries; _ } ->
           List.iter (fun (_, v) -> Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) (Flow.Declared ty) v) entries

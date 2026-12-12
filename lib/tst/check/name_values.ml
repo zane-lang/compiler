@@ -1,6 +1,8 @@
 (* Pass 5: an identifier read as a value -- a local, a constant, an exported
    lambda or a function named without a call. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -16,9 +18,9 @@ let constant_ref env ctx (d : decl) span =
 
 let call_only env span name =
   error env span
-    (Printf.sprintf
+    (Cite.spec "functions.md" [ "7.1" ] @@ Printf.sprintf
        "%s is a function, and a function has no value form: call it, or hold a \
-        function value in a lambda-variable (functions.md §7.1)"
+        function value in a lambda-variable"
        (quote name));
   invalid span
 
@@ -81,8 +83,8 @@ let name_value env ctx (n : N.Name_expr.t) =
           | [] ->
               error env span
                 (if found <> [] then
-                   Printf.sprintf "%s is private to the package %s" (quote ident.N.Name.text) (quote pkg)
-                 else Printf.sprintf "the package %s has no member %s" (quote pkg) (quote ident.N.Name.text));
+                   Messages.private_to ~package:pkg ident.N.Name.text
+                 else Messages.no_package_member ~package:pkg ident.N.Name.text);
               invalid span))
   | N.Name_expr.Intrinsic { package = ns; ident } -> (
       let ns = ns.N.Name.text and text = ident.N.Name.text in

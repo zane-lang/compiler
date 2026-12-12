@@ -4,6 +4,8 @@
    (concurrency.md §6, generics.md §8.4). The walk resolves each such call
    against the signature without these parameters, then adds them here. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module T = Nodes
 module S = Signature
@@ -30,9 +32,7 @@ let conversion_lambda env span ~name ~src ~dst ~missing =
           read
       | several ->
           error env span
-            (Printf.sprintf "more than one implicit constructor converts %s to %s: %s"
-               (quote (Ty.to_string src)) (quote (Ty.to_string dst))
-               (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
+            (Messages.ambiguous_conversion ~src ~dst several);
           read
   in
   let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in
@@ -44,9 +44,9 @@ let conversion_lambda env span ~name ~src ~dst ~missing =
    `R`. *)
 let worker_test env span result =
   conversion_lambda env span ~name:"result" ~src:result ~dst:(Intrinsics.prim Intrinsic.Bool) ~missing:(fun () ->
-      Printf.sprintf
+      Cite.spec "control-flow.md" [ "4.1" ] @@ Printf.sprintf
         "a worker's step returns %s, and it must convert to %s, as a condition does, with no \
-         implicit constructor between them (control-flow.md §4.1)"
+         implicit constructor between them"
         (quote (Ty.to_string result)) (quote (Ty.to_string (Intrinsics.prim Intrinsic.Bool))))
 
 (* A pool's `start` without the parameters the checker supplies, which is
@@ -76,16 +76,13 @@ let pool_publish env span e p =
           coerce_value call found
       | [] ->
           error env span
-            (Printf.sprintf
-               "a pool's step takes a publish function returning %s, and a publish returns %s, with no \
-                implicit constructor between them (concurrency.md §6.2)"
-               (quote (Ty.to_string p)) (quote (Ty.to_string unit)));
+            (Cite.spec "concurrency.md" [ "6.2" ] @@ Messages.no_conversion
+            @@ Printf.sprintf "a pool's step takes a publish function returning %s, and a publish returns %s"
+                 (quote (Ty.to_string p)) (quote (Ty.to_string unit)));
           call
       | several ->
           error env span
-            (Printf.sprintf "more than one implicit constructor converts %s to %s: %s" (quote (Ty.to_string unit))
-               (quote (Ty.to_string p))
-               (String.concat ", " (List.map (fun ((s : S.t), _) -> quote (S.to_string s)) several)));
+            (Messages.ambiguous_conversion ~src:unit ~dst:p several);
           call
   in
   let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return converted; span } ]; span } in
@@ -122,9 +119,9 @@ let pool_method env span (o : outcome) =
       (match Ty.subst o.subst (List.hd o.sig_.S.params).S.ty with
       | Ty.Intrinsic { args = Ty.Type t :: _; _ } when Type_decls.is_reference env t ->
           error env span
-            (Printf.sprintf
+            (Cite.spec "concurrency.md" [ "6.6" ] @@ Printf.sprintf
                "`elements` copies each element, and %s is a reference type, which its pool alone owns \
-                and which is never copied (concurrency.md §6.6)"
+                and which is never copied"
                (quote (Ty.to_string t)))
       (* Default: only a reference element type is refused; any other type, a new one included, may
          be copied. *)
@@ -138,7 +135,7 @@ let pool_method env span (o : outcome) =
 let fill_index env span index =
   let src = Intrinsics.prim Intrinsic.I64 in
   conversion_lambda env span ~name:"position" ~src ~dst:index ~missing:(fun () ->
-      Printf.sprintf
+      Cite.spec "generics.md" [ "8.4" ] @@ Printf.sprintf
         "`fill`'s `make` takes its position as %s, and a position is %s, with no \
-         implicit constructor between them (generics.md §8.4)"
+         implicit constructor between them"
         (quote (Ty.to_string index)) (quote (Ty.to_string src)))

@@ -2,6 +2,8 @@
    `c.coda`, and its C sources compiled for the build's target by the
    linked clang. *)
 
+module Cite = Diagnostic.Cite
+
 module Settings = Settings
 module Probe = Probe
 module Clang = Clang
@@ -134,8 +136,8 @@ let linker_sets ~file (source : Compile.source) =
             List.map
               (fun (global, section) ->
                 Diagnostic.in_file file
-                  (Printf.sprintf
-                     "`%s` is placed in the section `%s`, a linker set, which the package would share with every other version of it, since a section is gathered by its name (ffi.md §2.5)"
+                  (Cite.spec "ffi.md" [ "2.5" ] @@ Printf.sprintf
+                     "`%s` is placed in the section `%s`, a linker set, which the package would share with every other version of it, since a section is gathered by its name"
                      global section))
               placed;
           sources = [];
@@ -153,9 +155,9 @@ let assembly ~header (source : Compile.source) =
         diagnostics =
           [
             Diagnostic.in_file header
-              "this interface header holds assembly, which the glue that includes it cannot rename, \
+              (Cite.design "ffi.md" "F9" "this interface header holds assembly, which the glue that includes it cannot rename, \
                since the glue is linked into the package's C module; move the assembly into a C \
-               source, which is assembled as an object of its own (docs/design/ffi.md F9)";
+               source, which is assembled as an object of its own");
           ];
         sources = [];
       }
@@ -174,8 +176,8 @@ let object_linker_sets ~file ~what (contents : Objects.contents) =
             List.map
               (fun section ->
                 Diagnostic.in_file file
-                  (Printf.sprintf
-                     "%s places something in the section `%s`, a linker set, which the package would share with every other version of it, since a section is gathered by its name (ffi.md §2.5)"
+                  (Cite.spec "ffi.md" [ "2.5" ] @@ Printf.sprintf
+                     "%s places something in the section `%s`, a linker set, which the package would share with every other version of it, since a section is gathered by its name"
                      what section))
               placed;
           sources = [];
@@ -195,8 +197,8 @@ let unreachable_symbols ~file ~what (contents : Objects.contents) =
             List.map
               (fun name ->
                 Diagnostic.in_file file
-                  (Printf.sprintf
-                     "%s defines the global symbol `%s` without the `_` a C name takes on this target, as an `__asm__` label or assembly can, which renaming the package's symbols cannot reach, so two versions of the package would both define it (docs/design/ffi.md F9)"
+                  (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                     "%s defines the global symbol `%s` without the `_` a C name takes on this target, as an `__asm__` label or assembly can, which renaming the package's symbols cannot reach, so two versions of the package would both define it"
                      what name))
               unprefixed;
           sources = [];
@@ -212,8 +214,8 @@ let directed_renamed ~renamed assembled archives =
   List.iter (fun n -> Hashtbl.replace table n ()) renamed;
   let problem file what name =
     Diagnostic.in_file file
-      (Printf.sprintf
-         "%s names `%s` in a linker directive, such as the export `__declspec(dllexport)` writes, which renaming the package's symbols cannot reach, so the link would ask for the old name (docs/design/ffi.md F9)"
+      (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+         "%s names `%s` in a linker directive, such as the export `__declspec(dllexport)` writes, which renaming the package's symbols cannot reach, so the link would ask for the old name"
          what name)
   in
   let check file what directed =
@@ -595,20 +597,20 @@ let shared_state (p : package) compiled =
         | Some a ->
             Some
               (Diagnostic.in_file (file ())
-                 (Printf.sprintf
-                    "this interface header defines private state, or a private constant or function whose address the program can see, that `%s` holds a copy of, since a member of it includes it, so the glue, which calls the header's functions, cannot share it (docs/design/ffi.md F9)"
+                 (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                    "this interface header defines private state, or a private constant or function whose address the program can see, that `%s` holds a copy of, since a member of it includes it, so the glue, which calls the header's functions, cannot share it"
                     a.path)))
     | defining, [] ->
         Some
           (Diagnostic.in_file (file ())
-             (Printf.sprintf
-                "this interface header defines private state that %s each define, since each includes it, so the glue, which calls the header's functions, cannot share the state of any one of them (docs/design/ffi.md F9)"
+             (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                "this interface header defines private state that %s each define, since each includes it, so the glue, which calls the header's functions, cannot share the state of any one of them"
                 (listed (List.map path defining))))
     | _, assembled ->
         Some
           (Diagnostic.in_file (file ())
-             (Printf.sprintf
-                "this interface header defines private state, or a private constant or function whose address the program can see, that %s, assembled apart since it holds assembly, defines too, since it includes it, so the glue, which calls the header's functions, cannot share it (docs/design/ffi.md F9)"
+             (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                "this interface header defines private state, or a private constant or function whose address the program can see, that %s, assembled apart since it holds assembly, defines too, since it includes it, so the glue, which calls the header's functions, cannot share it"
                 (listed (List.map path assembled))))
   in
   match List.filter_map refused compiled with
@@ -644,14 +646,14 @@ let archived_constructors (p : package) compiled =
         | Some a, _ ->
             Some
               (Diagnostic.in_file (file ())
-                 (Printf.sprintf
-                    "this interface header runs constructors or destructors of its own, and `%s` defines what it defines or uses, as a member including it would, so the glue, which calls the header's functions, cannot tell which of them the archive runs (docs/design/ffi.md F9)"
+                 (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                    "this interface header runs constructors or destructors of its own, and `%s` defines what it defines or uses, as a member including it would, so the glue, which calls the header's functions, cannot tell which of them the archive runs"
                     a.path))
         | None, Some a ->
             Some
               (Diagnostic.in_file (file ())
-                 (Printf.sprintf
-                    "this interface header runs constructors or destructors of its own, and a member of `%s` runs some too, which may be the header's, since an archive does not say which headers its members include, so the glue, which calls the header's functions, cannot tell whether they would run twice (docs/design/ffi.md F9)"
+                 (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                    "this interface header runs constructors or destructors of its own, and a member of `%s` runs some too, which may be the header's, since an archive does not say which headers its members include, so the glue, which calls the header's functions, cannot tell whether they would run twice"
                     a.path))
         | None, None -> None)
   in

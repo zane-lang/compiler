@@ -2,6 +2,8 @@
    type, so its result type is the type of its body, which pass 5 types once
    for each set of arguments a call gives it. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -32,8 +34,8 @@ let subscript_body ~walk env (d : decl) (s : S.t) subst =
       in
       if not (is_place v) then
         error env v.T.Expr.span
-          "a subscript's body is a place expression: a symbol, a field of one, or a \
-           subscript of one (syntax.md §3.6)";
+          (Cite.spec "syntax.md" [ "3.6" ] "a subscript's body is a place expression: a symbol, a field of one, or a \
+           subscript of one");
       Some (params, v)
   | _ -> None
 
@@ -53,8 +55,8 @@ let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
       Ty.Error
   | None -> (
       Hashtbl.replace (Env.instances env).subscript_results key None;
-      let body () = subscript_body ~walk env d s subst in
-      let checked = if subst <> [] then in_instance env ?args s subst at body else body () in
+      let provenance = if subst <> [] then instance_provenance env ?args s subst at else Env.provenance env in
+      let checked = subscript_body ~walk (Env.within env provenance) d s subst in
       match checked with
       | Some (locals, v) ->
           Hashtbl.replace (Env.instances env).subscript_results key (Some v.T.Expr.ty);
@@ -66,7 +68,8 @@ let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
           if (Env.instances env).requests <> None
              && not (List.exists (fun (_, a) -> Ty.arg_contains_error a) subst)
           then
-            Hashtbl.replace (Env.instances env).subscript_instances key (s, subst, locals, v);
+            Hashtbl.replace (Env.instances env).subscript_instances key
+              (s, subst, locals, v, Provenance.in_place provenance);
           v.T.Expr.ty
       | None -> Ty.Error)
 

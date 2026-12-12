@@ -599,8 +599,8 @@ let guarded st f =
   | Diagnostic.Internal { span; message } ->
       let text = Diagnostic.render_internal ?span message in
       log st text;
-      show st ~error:true ("internal compiler error: " ^ message)
-  | Stack_overflow -> show st ~error:true "internal compiler error: the stack overflowed"
+      show st ~error:true (Diagnostic.headline message)
+  | Stack_overflow -> show st ~error:true (Diagnostic.headline Diagnostic.stack_overflow)
   | Out_of_memory -> show st ~error:true "the compiler ran out of memory"
   | e ->
       (* Any other failure ends this message's handling, not the server. *)

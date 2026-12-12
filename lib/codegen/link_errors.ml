@@ -3,6 +3,8 @@
    cannot find, the undefined symbols and the foreign verbs they belong to,
    and whether anything else went wrong. Build includes it. *)
 
+module Cite = Diagnostic.Cite
+
 (* Whether [text], a linker's errors, reports that the linker cannot find
    the library [name], as `ld.lld`, `lld-link`, `ld64`, GNU `ld` and
    `zig cc` write it (`zig cc` looks for a library itself before it
@@ -27,8 +29,8 @@ let library_error libraries text =
     (fun (l : Foreign_c.library) ->
       if unfound_library text l.name then
         Some
-          (Printf.sprintf
-             "%s names the system library `%s`, which the linker cannot find for the build's target (ffi.md §2.4)"
+          (Cite.spec "ffi.md" [ "2.4" ] @@ Printf.sprintf
+             "%s names the system library `%s`, which the linker cannot find for the build's target"
              l.row l.name)
       else None)
     libraries
@@ -143,9 +145,9 @@ let undefined_error ?(underscored = false) text =
         String.concat "\n"
           (List.map
              (fun (v, s) ->
-               Printf.sprintf
+               Cite.spec "ffi.md" [ "2.4" ] @@ Printf.sprintf
                  "the foreign verb `%s` calls the C function `%s`, which an interface header declares and nothing \
-                  linked defines: no C source, `archive` row or `system` row of its package gives it (ffi.md §2.4)"
+                  linked defines: no C source, `archive` row or `system` row of its package gives it"
                  v s)
              missing)
       in

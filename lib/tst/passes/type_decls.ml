@@ -6,6 +6,8 @@
    (generics.md §3.2), or -- inside a body checked for one instantiation --
    the concrete arguments those parameters stand for (D12). *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 
@@ -124,12 +126,12 @@ let rejected place (t : Ty.t) =
    or [Ty.Error] once [t] is reported, so a rejected type draws no second
    diagnostic (D4). Every place that holds storage checks its type here, so
    the rule has one message: it names the concept type, the type that holds
-   it, and the place. [of_] names the declaration the place belongs to, and
-   [note] how the place came about, such as the instance that made it.
+   it, and the place. [of_] names the declaration the place belongs to; an
+   instance that made the place is the provenance of [env] (Instances).
    [roaming] is true when the storage may be a roaming owner: a local and a
    verb's result or abort type may, and a field, a constant or a type's
    definition may not (syntax.md §2.3). *)
-let storage env ?(roaming = false) ?of_ ?note span place (t : Ty.t) =
+let storage env ?(roaming = false) ?of_ span place (t : Ty.t) =
   let of_ = match of_ with Some name -> Printf.sprintf " of %s" (quote name) | None -> "" in
   let where =
     match place with
@@ -144,8 +146,7 @@ let storage env ?(roaming = false) ?of_ ?note span place (t : Ty.t) =
           Printf.sprintf "%s holds %s, a concept type" (quote (Ty.to_string holder)) (quote (Ty.to_string c))
       in
       error env span
-        (Printf.sprintf "%s, which is never storage, so it cannot be %s%s" held where
-           (match note with Some n -> Printf.sprintf " (%s)" n | None -> ""));
+        (Printf.sprintf "%s, which is never storage, so it cannot be %s" held where);
       Ty.Error
   | None -> (
       match place with
@@ -428,9 +429,9 @@ let describe_wrong_kind { path; bad; slot } =
          that position needs `^` or `&` to take this type"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
   | Pool_value ->
-      Printf.sprintf
+      Cite.spec "concurrency.md" [ "6.1" ] @@ Printf.sprintf
         "%s is %s, and it fills %s; a worker pool's state and events are values, since its workers \
-         read the state by snapshot and an event waits in the funnel's queue (concurrency.md §6.1)"
+         read the state by snapshot and an event waits in the funnel's queue"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
   | Value_slot ->
       Printf.sprintf
@@ -438,29 +439,26 @@ let describe_wrong_kind { path; bad; slot } =
          all the way down"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
 
+(* The argument that supplied a type, which a diagnostic about that type is
+   reported at (generics.md §3.6): among [candidates], each the span of an
+   argument with the types it fills type parameters with, the first that
+   fills one with a type for which [holds] holds. A wrong-kind type is
+   supplied by the argument whose type mentions it ([Ty.mentions]), and a
+   concept type by the argument whose type stores one ([concepts_in]).
+   Instances calls it on a call's arguments, and [report_kinds] on a written
+   type's arguments. *)
+let supplier ~holds (candidates : (Span.t * Ty.t list) list) =
+  List.find_map (fun (span, filled) -> if List.exists holds filled then Some span else None) candidates
+
 (* Report a wrong-kind type: at the argument written explicitly that
-   brought the rejected type in, or at [span]. *)
+   brought the rejected type in, or at [span]. [wrong_kind] never looks
+   inside a function type, and neither does [Ty.mentions]. *)
 let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
   match wrong_kind env t with
   | None -> ()
   | Some ({ bad; _ } as found) ->
-      let rec mentions (x : Ty.t) =
-        Ty.same (Ty.strip_mode x) (Ty.strip_mode bad)
-        ||
-        match x with
-        | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ ->
-            List.exists mentions (Ty.children x)
-        (* [wrong_kind] never looks inside a function type, so the type it
-           reports never came in through one. *)
-        | Ty.Verb _ -> false
-        | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
-      in
-      let at =
-        match List.find_opt (function Ty.Type x, _ -> mentions x | _ -> false) args with
-        | Some (_, s) -> s
-        | None -> span
-      in
-      error env at (describe_wrong_kind found)
+      let candidates = List.filter_map (function Ty.Type x, s -> Some (s, [ x ]) | Ty.Number _, _ -> None) args in
+      error env (Option.value ~default:span (supplier ~holds:(Ty.mentions bad) candidates)) (describe_wrong_kind found)
 
 (* Kinds are known only once every type is defined, so a type found before
    then is checked afterwards. *)
@@ -523,8 +521,7 @@ let resolve_head env scope (name : N.Name_type.t) : head =
               Declared d
           | _ :: _, [] ->
               error env span
-                (Printf.sprintf "%s is private to the package %s" (quote ident.N.Name.text)
-                   (quote pkg));
+                (Messages.private_to ~package:pkg ident.N.Name.text);
               Unknown
           | [], _ ->
               error env span
@@ -745,9 +742,9 @@ and concept ~param env scope span c generics : Ty.t =
       match Introductions.first_in generics with
       | Some (text, at) ->
           error env at
-            (Printf.sprintf
+            (Cite.spec "generics.md" [ "4.4"; "5.5" ] @@ Printf.sprintf
                "%s introduces a parameter, and a block's type argument introduces none: \
-                introduce it at a value parameter (generics.md §4.4, §5.5)"
+                introduce it at a value parameter"
                (quote text));
           Ty.Error
       | None -> (
@@ -755,9 +752,9 @@ and concept ~param env scope span c generics : Ty.t =
           | [ Ty.Type t ] -> Ty.Concept (Ty.Block t)
           | _ ->
               error env span
-                "`@concepts$Block` takes one type argument, the type of the value its \
+                (Cite.spec "control-flow.md" [ "2.1" ] "`@concepts$Block` takes one type argument, the type of the value its \
                  callee passes each run; a verb with none to pass declares \
-                 `@concepts$Block<@primitives$Unit>` (control-flow.md §2.1)";
+                 `@concepts$Block<@primitives$Unit>`");
               Ty.Error))
   | Intrinsic.Array_concept -> (
       let args =
@@ -810,9 +807,9 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
   | N.Param_type.InferredType { name; mode; _ } -> (
       if Option.is_none scope.signature then begin
         error env p.N.Param_type.span
-          (Printf.sprintf
+          (Cite.spec "generics.md" [ "9" ] @@ Printf.sprintf
              "%s introduces a parameter, and only a named verb may: a generic \
-              function value is not specified (generics.md §9)"
+              function value is not specified"
              (quote name.N.Name.text));
         Ty.Error
       end
@@ -884,9 +881,9 @@ let header_params env file (params : N.Generic_param.t list) =
           | N.Concept.Named n ->
               if not (is_integer_concept n) then
                 error env g.N.Generic_param.type_.N.Concept.span
-                  (Printf.sprintf
+                  (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
                      "a type's `< >` header holds `Type` and `@concepts$Int` \
-                      parameters, and %s is neither (generics.md §3.3)"
+                      parameters, and %s is neither"
                      (quote (name_type_text n)));
               Ty.Number_kind
         in

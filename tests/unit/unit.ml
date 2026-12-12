@@ -1516,6 +1516,8 @@ let () =
   ty ();
   Traversals.run check;
   Type_children.run check;
+  Supplier.run check;
+  Provenance.run check;
   Type_members.run check;
   Layout_predicates.run check;
   signatures ();

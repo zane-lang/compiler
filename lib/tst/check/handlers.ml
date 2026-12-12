@@ -2,6 +2,8 @@
    against what the called operation aborts with and returns, and the
    finishing step every resolved call shares. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -20,8 +22,8 @@ let type_handler env ctx ~abort ~ok (h : N.Abort_handle.t) : T.Handler.t =
   let body = block_in env inner h.N.Abort_handle.body in
   if not (ends ~resolve:true body.T.Block.stats) then
     error env h.N.Abort_handle.span
-      "every path through a handler ends in `resolve`, `return` or `abort`; this one \
-       can fall through (error-handling.md §3.2)";
+      (Cite.spec "error-handling.md" [ "3.2" ] "every path through a handler ends in `resolve`, `return` or `abort`; this one \
+       can fall through");
   { T.Handler.binder; body; span = h.N.Abort_handle.span }
 
 let handler_opt env ctx ~abort ~ok handle = Option.map (type_handler env ctx ~abort ~ok) handle

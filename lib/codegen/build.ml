@@ -1179,7 +1179,7 @@ let bundle_runtime ~target ~optimize dir =
     write_runtime work;
     Cache.make_dirs dir
   with
-  | exception Sys_error message -> Error (Printf.sprintf "cannot write the runtime: %s" message)
+  | exception Sys_error message -> Error (Diagnostic.cannot_write "the runtime" message)
   | () -> (
       let level = level ~optimize and cc = cc () in
       let runtime = Filename.concat dir (bundled_name ~triple level) in
@@ -1212,6 +1212,9 @@ let is_assembled_beside output name =
   && digits > 0
   && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub name (String.length stem) digits)
 
+(* A file the build could not write, [what], for the reason [message]. *)
+let cannot_write what message = Error (Diagnostic.cannot_write what message)
+
 (* [objects] written beside [output], after those an earlier build wrote
    there are removed, so a release built into the directory carries only
    this build's (docs/design/ffi.md F15). *)
@@ -1226,7 +1229,7 @@ let write_beside output objects =
       objects
   with
   | () -> Ok ()
-  | exception Sys_error message -> Error (Printf.sprintf "cannot write the C code's objects: %s" message)
+  | exception Sys_error message -> cannot_write "the C code's objects" message
 
 (* The module's object file alone, for a package other objects link with
    (docs/design/separate-compilation.md C3): no runtime, and no link. The
@@ -1238,7 +1241,7 @@ let object_file ?target ?(optimize = false) ?tier m output =
   Result.bind (prepare_whole ?target ~optimize ?tier m) (fun (_, tm, _, (apart : Foreign_c.apart)) ->
       match Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile output tm with
       | () -> write_beside output apart.objects
-      | exception Llvm_target.Error message -> Error (Printf.sprintf "cannot write the object file: %s" message))
+      | exception Llvm_target.Error message -> cannot_write "the object file" message)
 
 (* An object of nothing, linked where the runtime would be when the
    program's module holds the whole runtime ([Runtime_bodies.whole]). *)
@@ -1249,7 +1252,7 @@ let empty_object ~triple tm path =
   let result =
     match Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile path tm with
     | () -> Ok path
-    | exception Llvm_target.Error message -> Error (Printf.sprintf "cannot write the object file: %s" message)
+    | exception Llvm_target.Error message -> cannot_write "the object file" message
   in
   Llvm.dispose_module m;
   Contexts.dispose ctx;
@@ -1263,7 +1266,7 @@ let emit_c tm c dir =
       ~finally:(fun () -> Llvm.dispose_module c)
       (fun () -> Llvm_target.TargetMachine.emit_to_file c Llvm_target.CodeGenFileType.ObjectFile fresh tm)
   with
-  | exception Llvm_target.Error message -> Error (Printf.sprintf "cannot write the C code's object: %s" message)
+  | exception Llvm_target.Error message -> Error (Diagnostic.cannot_write "the C code's object" message)
   | () -> Ok fresh
 
 (* The files a program links for its C besides its own object
@@ -1286,7 +1289,7 @@ let write_apart dir (apart : Foreign_c.apart) =
   match (List.mapi (write ".o") apart.objects, List.mapi (write ".a") apart.archives) with
   | objects, archives -> Ok { objects; archives }
   | exception Sys_error message ->
-      Error (Printf.sprintf "cannot write the C code's objects: %s" message)
+      cannot_write "the C code's objects" message
 
 (* The compiler itself, as the cache tells one build of it from another:
    the file that runs, its size and when it last changed. *)
@@ -1400,8 +1403,8 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
         Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm;
         write_runtime dir
       with
-      | exception Llvm_target.Error message -> Error (Printf.sprintf "cannot write the object file: %s" message)
-      | exception Sys_error message -> Error (Printf.sprintf "cannot write the runtime's sources: %s" message)
+      | exception Llvm_target.Error message -> cannot_write "the object file" message
+      | exception Sys_error message -> cannot_write "the runtime's sources" message
       | () -> (
           (* Tier 1 calls tier 0's runtime (docs/design/tiers.md T5), so tier
              0 links the optimized runtime. *)
@@ -1465,8 +1468,8 @@ let dynamic_library ?target ?(optimize = false) ?(link = []) ?(bundled = bundled
         Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm;
         write_runtime dir
       with
-      | exception Llvm_target.Error message -> Error (Printf.sprintf "cannot write the object file: %s" message)
-      | exception Sys_error message -> Error (Printf.sprintf "cannot write the runtime's sources: %s" message)
+      | exception Llvm_target.Error message -> cannot_write "the object file" message
+      | exception Sys_error message -> cannot_write "the runtime's sources" message
       | () -> (
           let runtime = runtime_object ?bundled ?cache ~library:true ~cc ~triple ?target ~optimize dir in
           let c =
@@ -1510,7 +1513,7 @@ let install ~file ~output =
   | () -> Ok ()
   | exception Sys_error message ->
       (try Sys.remove temporary with Sys_error _ -> ());
-      Error (Printf.sprintf "cannot write %s: %s" output message)
+      Error (Diagnostic.cannot_write output message)
 
 (* [path] and everything in it removed, as far as the system allows. A link is
    removed itself, never what it points to. *)
@@ -1584,7 +1587,7 @@ let shared_library ?target ?(bundled = bundled_dir ()) ?(cache = Cache.dir ()) m
             Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile obj tm
           with
           | exception Llvm_target.Error message ->
-              Error (Printf.sprintf "cannot write the object file: %s" message)
+              cannot_write "the object file" message
           | () -> Ok ()
         in
         let level = level ~optimize:true and system = shared_libraries target in

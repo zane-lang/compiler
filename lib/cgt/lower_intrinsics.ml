@@ -25,11 +25,11 @@ let operation w st ctx span spelling (op : Ti.operation) args (t : Tty.t) : Expr
         let l = value l in
         let r = value r in
         primitive_op span o t l r
-    | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+    | _ -> wrong_arguments span spelling
   in
   match (op, args) with
   | (Ti.Negate | Ti.Not), [ v ] -> { Expr.node = Expr.Flip (value v); ty = t }
-  | (Ti.Negate | Ti.Not), _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+  | (Ti.Negate | Ti.Not), _ -> wrong_arguments span spelling
   | (Ti.Add | Ti.Disjoin | Ti.Concat), _ -> binary Add
   | (Ti.Multiply | Ti.Conjoin), _ -> binary Mul
   | Ti.Divide, _ -> binary Div
@@ -61,7 +61,7 @@ let files w st ctx span spelling (f : Ti.file) args handler : Expr.t =
             | T.Arg.Value v -> w.borrow st ctx span v
             | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block passed to a file operation")
           rest
-    | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+    | _ -> wrong_arguments span spelling
   in
   let int n = { Expr.node = Expr.Int n; ty = Nodes.Ty.I64 } in
   let label = fresh st in
@@ -112,7 +112,7 @@ let files w st ctx span spelling (f : Ti.file) args handler : Expr.t =
   | ( ( Ti.Read_file | Ti.List_directory | Ti.Write_file | Ti.Append_file | Ti.Remove_file | Ti.Remove_directory
       | Ti.Make_directory | Ti.Rename | Ti.File_kind ),
       _ ) ->
-      Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling)
+      wrong_arguments span spelling
 
 (* A call to an operation the runtime performs for the program, or to a
    list's own operation. *)
@@ -192,9 +192,9 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
             Expr.node = Expr.Runtime { fn = Runtime.Print; args = [ w.borrow st ctx span text ] };
             ty = Nodes.Ty.Void;
           }
-      | _ -> Diagnostic.bug ~span "lowering: `print` with the wrong arguments")
+      | _ -> wrong_arguments span "print")
   | Ti.Set_threads, args, handler -> (
-      (* The pool is resized (concurrency.md §2.4), or, for a count below
+      (* The pool is resized (concurrency.md §2.2), or, for a count below
          one, left as it was, and the call aborts with `Unit`. The program
          has one runtime, so the runtime needs nothing from the subject. *)
       match args with
@@ -217,7 +217,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
             [ Stat.Let { id; value = set }; Stat.If { cond = failed; body = on_abort span unit_ } ]
           in
           { Expr.node = Expr.Expand { label; body; result = None }; ty = Nodes.Ty.Void }
-      | _ -> Diagnostic.bug ~span "lowering: `setThreads` with the wrong arguments")
+      | _ -> wrong_arguments span "setThreads")
   | Ti.Set_threads_auto, [ _ ], None ->
       { Expr.node = Expr.Runtime { fn = Runtime.Set_threads_auto; args = [] }; ty = Nodes.Ty.Void }
   (* A new list of the program's arguments, each a string that owns its
@@ -275,7 +275,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
           in
           { Expr.node = Expr.Expand { label; body; result = Some result }; ty = t }
       | _ ->
-          Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
+          wrong_arguments span spelling)
   | Ti.Push, args, None -> (
       (* The value is taken first, then the list makes room for it, which may
          move its elements' bytes, and the value moves into the new last
@@ -291,7 +291,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
           let layout = Some (layout st span t) in
           let list = w.lend st ctx span list in
           { Expr.node = Expr.Push { list; value = taken; stride = stride st span t; layout }; ty = Nodes.Ty.Void }
-      | _ -> Diagnostic.bug ~span "lowering: `push` with the wrong arguments")
+      | _ -> wrong_arguments span "push")
   (* A string's length in bytes, and the byte at an index counted from 1
      (types.md §2.12). *)
   | Ti.Byte_count, [ T.Arg.Value text ], None ->
@@ -382,7 +382,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
           append ~at list (Some from) start count
       | [ T.Arg.Value list; T.Arg.Value from; T.Arg.Value start; T.Arg.Value count ] -> append list (Some from) start count
       | [ T.Arg.Value list; T.Arg.Value start; T.Arg.Value count ] -> append list None start count
-      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
+      | _ -> wrong_arguments span name)
   | (Ti.Same_range | Ti.Hash_range), args, None -> (
       let name = spelling in
       (* The runtime reads the
@@ -424,7 +424,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
             Expr.node = Expr.Runtime { fn = Runtime.List_hash; args = [ w.lend st ctx span list; b start; b count; int s ] };
             ty = Nodes.Ty.I64;
           }
-      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
+      | _ -> wrong_arguments span name)
   | Ti.Byte_set_of, [ T.Arg.Value members ], None ->
       (* The runtime reads each of the 256 flags as a byte. *)
       (match Types.array_of (Tty.strip_mode members.T.Expr.ty) with
@@ -445,7 +445,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
       | [ T.Arg.Value one ] when rt = Ti.Find_any ->
           let one = set one in
           { Expr.node = Expr.Runtime { fn = Runtime.Text_find_any; args = [ b text; b from; b count; one ] }; ty = Nodes.Ty.I64 }
-      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" name))
+      | _ -> wrong_arguments span name)
   | Ti.Hash_bytes, [ T.Arg.Value text ], None ->
       { Expr.node = Expr.Runtime { fn = Runtime.Text_hash; args = [ w.borrow st ctx span text ] }; ty = Nodes.Ty.I64 }
   | Ti.Sort_by, [ T.Arg.Value list; T.Arg.Value keys ], None ->
@@ -501,7 +501,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
             let count = { Expr.node = Expr.Member { value; index = 1 }; ty = Nodes.Ty.I32 } in
             { Expr.node = Expr.Convert count; ty = Nodes.Ty.I64 }
           else { Expr.node = Expr.Member { value; index = 1 }; ty = Nodes.Ty.I64 }
-      | _ -> Diagnostic.bug ~span "lowering: `size` with the wrong arguments")
+      | _ -> wrong_arguments span "size")
   | (Ti.Remove | Ti.Swap_remove), args, None -> (
       (* The list runs before the index, as a subject runs before its
          arguments. A list that is an element is the exception, as for any
@@ -557,7 +557,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
           in
           let body = operands @ moved @ [ Stat.Eval { Expr.node = closed; ty = Nodes.Ty.Void } ] in
           { Expr.node = Expr.Expand { label; body; result }; ty = lt }
-      | _ -> Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` with the wrong arguments" spelling))
+      | _ -> wrong_arguments span spelling)
   (* A call of the right intrinsic with the wrong arguments or a handler it
      takes none of, which the checker never builds. *)
   | ( ( Ti.Print | Ti.Set_threads_auto | Ti.Arguments | Ti.Monotonic_nanoseconds | Ti.Push | Ti.Byte_count | Ti.Byte_at
@@ -565,4 +565,4 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
       | Ti.Find_pair | Ti.Find_any | Ti.Hash_bytes | Ti.Sort_by | Ti.Sort | Ti.Size | Ti.Remove | Ti.Swap_remove ),
       _,
       _ ) ->
-      Diagnostic.bug ~span "lowering: an expression of a form it has no case for"
+      no_case span

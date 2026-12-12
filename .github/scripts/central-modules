@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the claims that four central modules of the checker make in their headers.
+"""Hold the claims that five central modules of the checker make in their headers.
 
 Each check reads the OCaml source as text, with comments removed, so it sees
 only what the code writes, not what it means. A text check is no proof: it
@@ -46,6 +46,12 @@ not stay listed.
    an alias's entry (`target`, `resolving`), whose fields are mutable. Outside
    the files listed in VIEW_RECORD_WRITES, which are the passes that fill
    those records, no file assigns one of these fields.
+
+5. Tst.Messages (lib/tst/model/messages.ml). No file in lib/ or bin/ but
+   messages.ml writes the fixed text of one of its templates, such as
+   "more than one implicit constructor converts" or "is private to the
+   package": a message that more than one module reports is worded once,
+   and every site reports it through Tst.Messages.
 """
 
 import os
@@ -117,6 +123,14 @@ VIEW_RECORD_WRITES = {
         "finds it resolved, since pass 3 resolves every alias",
     ),
 }
+# The fixed text of each template in Tst.Messages, as a string literal holds it.
+MESSAGE_TEMPLATES = {"lib/tst/model/messages.ml": (8, "the module that words each message")}
+MESSAGE_TEMPLATE = re.compile(
+    r"implicit constructor converts|with no implicit constructor between them|is private to the package"
+    r"|the package %s has no member %s\"|%s has no member %s\"|a `mut` method, so it is called"
+    r"|is out of range for"
+)
+
 VIEW_RECORD_WRITE = re.compile(r"\.(?:decls|export_lines|definition|reference|target|resolving)\s*<-")
 
 # The passes that hold the claim. In the checker and the analyses, a string
@@ -310,6 +324,13 @@ def main():
         VIEW_RECORD_WRITE,
         False,
         VIEW_RECORD_WRITES,
+    )
+    failed |= counted(
+        "a message that Tst.Messages words is written out again; report it through Tst.Messages",
+        tracked("lib/*.ml", "bin/*.ml"),
+        MESSAGE_TEMPLATE,
+        True,
+        MESSAGE_TEMPLATES,
     )
     if failed:
         sys.exit(1)

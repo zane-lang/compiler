@@ -1,5 +1,8 @@
 include Report
 
+(* The citation a diagnostic carries ([Cite]). *)
+module Cite = Cite
+
 let render ~source diagnostic = Render.render ~source diagnostic
 
 (* A report rendered against the files a build read. *)
@@ -16,6 +19,13 @@ let bug ?span message = raise (Internal { span; message })
 
 (* An internal error for a person: where it happened, when it is known, and
    that it is a bug to report. *)
+let headline message = "internal compiler error: " ^ message
+let stack_overflow = "the stack overflowed"
+
+(* A build could not write the file [what], for the system's reason
+   [reason]. *)
+let cannot_write what reason = Printf.sprintf "cannot write %s: %s" what reason
+
 let render_internal ?span message =
   let where =
     match span with

@@ -28,6 +28,8 @@
    checks each use against the right state: a nested block can neither spend
    nor refill the symbol. *)
 
+module Cite = Diagnostic.Cite
+
 module T = Nodes
 module S = Signature
 
@@ -83,8 +85,8 @@ let move_roaming env w (v : T.Expr.t) (l : T.Local.t) path =
   let name = Env.quote l.T.Local.name in
   if Hashtbl.mem w.kept l.T.Local.id then
     Env.error env v.T.Expr.span
-      (Printf.sprintf
-         "%s ends a C-held object, which the body reads and never moves: the object dies when the call's scope drains (packages.md §8.5)"
+      (Cite.spec "packages.md" [ "8.5" ] @@ Printf.sprintf
+         "%s ends a C-held object, which the body reads and never moves: the object dies when the call's scope drains"
          name)
   else if Hashtbl.find_opt w.declared l.T.Local.id <> Some w.block then
     Env.error env v.T.Expr.span
@@ -163,13 +165,15 @@ let store env w into v = if owning env into then move env w v
 (* Spent places                                                           *)
 (* ---------------------------------------------------------------------- *)
 
+(* The message for a use of the symbol [name] after a move on line [at]. *)
+let spent name at = Printf.sprintf "%s was moved on line %d, and is spent until a store refills it" name (line at)
+
 (* A use of [l] at field [path] ([] for the symbol itself). *)
 let use env w (e : T.Expr.t) (l : T.Local.t) path =
   let name = Env.quote l.T.Local.name in
   match Hashtbl.find_opt w.spent l.T.Local.id with
   | Some at ->
-      Env.error env e.T.Expr.span
-        (Printf.sprintf "%s was moved on line %d, and is spent until a store refills it" name (line at))
+      Env.error env e.T.Expr.span (spent name at)
   | None -> (
       let moved = Option.value ~default:[] (Hashtbl.find_opt w.partly l.T.Local.id) in
       match List.find_opt (fun (p, _) -> overlaps p path) moved with
@@ -181,8 +185,7 @@ let use env w (e : T.Expr.t) (l : T.Local.t) path =
                   as a whole until a store refills that field"
                  name (Env.quote (dotted p)) (line at)
              else
-               Printf.sprintf "%s was moved on line %d, and is spent until a store refills it"
-                 (Env.quote (dotted (l.T.Local.name :: p))) (line at))
+               spent (Env.quote (dotted (l.T.Local.name :: p))) at)
       | None -> ())
 
 (* ---------------------------------------------------------------------- *)
@@ -372,33 +375,33 @@ let frame (sg : S.t) = Flow.body ~ret:sg.S.ret ~abort:(Option.value ~default:Ty.
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Note
+  | `Provenance
   | `Types ]
 
 (* A body's top block declares its parameters. *)
 let run (env : reads Env.t) states (p : T.Program.t) =
   (* Blocks are numbered across the whole run. *)
   let blocks = ref 0 in
-  let walk () =
+  let walk env =
     let w = fresh states blocks in
     (w, hooks env w)
   in
   let value ty dest v =
-    let _, h = walk () in
+    let _, h = walk env in
     Flow.value h (Flow.body ~ret:ty ~abort:Ty.Error) dest v
   in
   List.iter
     (fun (b : Bodies.t) ->
       match b.Bodies.form with
       | Bodies.Verb { signature; params; body } ->
-          Bodies.within env b (fun () -> Flow.verb (snd (walk ())) (frame signature) params body)
+          Flow.verb (snd (walk (Bodies.env env b))) (frame signature) params body
       (* A subscript's body is a place, not a value the subscript hands
          over (functions.md §2.9): the place is read in the body's top
          block, where its parameters are declared, and moves nothing out. *)
       | Bodies.Subscript { signature; params; place } ->
-          Bodies.within env b (fun () -> Flow.place (snd (walk ())) (frame signature) params place)
+          Flow.place (snd (walk (Bodies.env env b))) (frame signature) params place
       | Bodies.Constant { ty; export; value = v; _ } ->
-          let w, h = walk () in
+          let w, h = walk env in
           (match (export, v.T.Expr.node) with
           | Some _, T.Expr.Lambda l ->
               List.iter

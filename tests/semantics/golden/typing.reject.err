@@ -569,7 +569,7 @@ Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, 
 File "fixtures/typing/reject/bad/concepts.zn", line 83, characters 12-25:
 83 |     listOf(@concepts$Int);
    |            ^^^^^^^^^^^^^
-Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `@primitives$List` (in `@primitives$List` with T = @concepts$Int) (in `listOf` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:28)
+Error: `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `@primitives$List` (in `listOf` with T = @concepts$Int; which calls `@primitives$List` at fixtures/typing/reject/bad/concepts.zn:28, in `@primitives$List` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:28)
 File "fixtures/typing/reject/bad/concepts.zn", line 84, characters 12-23:
 84 |     corked({ "a", 1; });
    |            ^^^^^^^^^^^
@@ -589,7 +589,7 @@ Error: `@primitives$List<@concepts$Int[]>` holds `@concepts$Int`, a concept type
 File "fixtures/typing/reject/bad/concepts.zn", line 88, characters 21-34:
 88 |     listOfFunctions(@concepts$Int);
    |                     ^^^^^^^^^^^^^
-Error: `@primitives$List<@concepts$Int[]>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `@primitives$List` (in `@primitives$List` with T = @concepts$Int[]) (in `listOfFunctions` with T = @concepts$Int, at fixtures/typing/reject/bad/concepts.zn:49)
+Error: `@primitives$List<@concepts$Int[]>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be the result of `@primitives$List` (in `listOfFunctions` with T = @concepts$Int; which calls `@primitives$List` at fixtures/typing/reject/bad/concepts.zn:49, in `@primitives$List` with T = @concepts$Int[], at fixtures/typing/reject/bad/concepts.zn:49)
 File "fixtures/typing/reject/bad/concepts.zn", line 89, characters 20-21:
 89 |     choose("text", 1);
    |                    ^
@@ -845,7 +845,7 @@ Error: the package `lib` has no member `nothing`
 File "fixtures/typing/reject/bad/imports.zn", line 6, characters 12-19:
 6 | import lib$_secret;
   |            ^^^^^^^
-Error: `_secret` is private to the package `lib`
+Error: `_secret` is private to the package `lib` (packages.md §4.1)
 File "fixtures/typing/reject/bad/imports.zn", line 7, characters 12-16:
 7 | import lib$area;
   |            ^^^^
@@ -869,11 +869,11 @@ Error: no `@operators$divide` accepts (@primitives$String, @primitives$String); 
 File "fixtures/typing/reject/bad/instances.zn", line 22, characters 5-16:
 22 |     ping(value);
    |     ^^^^^^^^^^^
-Error: `ping` is instantiated more than 64 times along one chain of instantiations, which begins `ping`, `pong`, `ping`, `pong`, ...; its calls to itself never reach a fixed set (in `ping` with T = @primitives$I64; which calls `pong` at fixtures/typing/reject/bad/instances.zn:17, in `pong` with T = bad$Jar<@primitives$I64>; which calls `ping` at fixtures/typing/reject/bad/instances.zn:22, in `ping` with T = bad$Jar<@primitives$I64>; ...; which calls `pong` at fixtures/typing/reject/bad/instances.zn:17, in `pong` with T = bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<@primitives$I64>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>)
+Error: `ping` is instantiated more than 64 times along one chain of instantiations, which begins `ping`, `pong`, `ping`, `pong`, ...; its calls to itself never reach a fixed set (in `ping` with T = @primitives$I64, required at fixtures/typing/reject/bad/instances.zn:40; which calls `pong` at fixtures/typing/reject/bad/instances.zn:17, in `pong` with T = bad$Jar<@primitives$I64>; which calls `ping` at fixtures/typing/reject/bad/instances.zn:22, in `ping` with T = bad$Jar<@primitives$I64>; ...; which calls `pong` at fixtures/typing/reject/bad/instances.zn:17, in `pong` with T = bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<bad$Jar<@primitives$I64>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>)
 File "fixtures/typing/reject/bad/instances.zn", line 34, characters 5-21:
 34 |     fork(Jar(value));
    |     ^^^^^^^^^^^^^^^^
-Error: `fork` is instantiated more than 64 times along one chain of instantiations, which begins `fork`, `fork`, `fork`, `fork`, ...; its calls to itself never reach a fixed set (in `fork` with T = @primitives$I64; which calls `fork` at fixtures/typing/reject/bad/instances.zn:35, in `fork` with T = bad$Sack<@primitives$I64>; which calls `fork` at fixtures/typing/reject/bad/instances.zn:35, in `fork` with T = bad$Sack<bad$Sack<@primitives$I64>>; ...; which calls `fork` at fixtures/typing/reject/bad/instances.zn:35, in `fork` with T = bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<@primitives$I64>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>)
+Error: `fork` is instantiated more than 64 times along one chain of instantiations, which begins `fork`, `fork`, `fork`, `fork`, ...; its calls to itself never reach a fixed set (in `fork` with T = @primitives$I64, required at fixtures/typing/reject/bad/instances.zn:41; which calls `fork` at fixtures/typing/reject/bad/instances.zn:35, in `fork` with T = bad$Sack<@primitives$I64>; which calls `fork` at fixtures/typing/reject/bad/instances.zn:35, in `fork` with T = bad$Sack<bad$Sack<@primitives$I64>>; ...; which calls `fork` at fixtures/typing/reject/bad/instances.zn:35, in `fork` with T = bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<bad$Sack<@primitives$I64>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>)
 File "fixtures/typing/reject/bad/interpolation.zn", line 10, characters 31-33:
 10 |     noName String = String("a \% b");
    |                               ^^
@@ -1382,6 +1382,10 @@ File "fixtures/typing/reject/bad/privacy.zn", line 12, characters 41-48:
 12 | Thing.forged(value Int) => init{ value; _hidden = value; }
    |                                         ^^^^^^^
 Error: `_hidden` is private to the package `lib` (types.md §2.3)
+File "fixtures/typing/reject/bad/provenance.zn", line 8, characters 31-35:
+8 | Hold<T>(item T Type) => init{ item; }
+  |                               ^^^^
+Error: `item` is a borrow: the caller lends it for the call, and a borrow is never moved, stored or returned; a parameter that takes its argument is declared `^T` (in `stow` with T = bad$Kite, required at fixtures/typing/reject/bad/provenance.zn:12; which calls `Hold` at fixtures/typing/reject/bad/provenance.zn:9, in `Hold` with T = bad$Kite)
 File "fixtures/typing/reject/bad/reaches.zn", line 5, characters 26-30:
 5 | type Hutch = #struct { x Nope; }
   |                          ^^^^

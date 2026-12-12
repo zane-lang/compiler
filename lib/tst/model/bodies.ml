@@ -142,9 +142,10 @@ let verbs = List.filter (fun b -> match b.form with Verb _ -> true | _ -> false)
    none for a block. *)
 let values b = match code b with Value v -> [ v ] | Entries es -> List.map snd es | Block _ -> []
 
-(* Runs [f] in the body's instance, so a diagnostic inside it names the
-   instance (Env.in_instance). *)
-let within env b f = match b.instance with Some i -> Env.in_instance env i f | None -> f ()
+(* The environment a body is walked in: inside an instance, one whose
+   provenance names the instance in a diagnostic inside it
+   (Env.in_instance). *)
+let env env b = match b.instance with Some i -> Env.in_instance env i | None -> env
 
 (* Walks a body's code: [block] on a block, and [value] on each value. *)
 let walk ~block ~value b =

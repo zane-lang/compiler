@@ -221,6 +221,22 @@ check-central-modules:
 	.github/scripts/central-modules
 
 [group('check')]
+[doc('Every section of the specification or of a design note that lib/ and bin/ cite exists, and every diagnostic cites through Diagnostic.Cite')]
+check-citations:
+	{{pixi_python}} .github/scripts/citations
+
+# The specification is another repository, so the citation check reads the
+# list of its sections this recipe writes from a checkout of REVISION.
+[doc('Write tests/citations/sections.txt from zane-lang/spec at REVISION, for check-citations')]
+[script]
+spec-sections revision:
+	dir=$(mktemp -d)
+	trap 'rm -rf "$dir"' EXIT
+	git clone -q https://github.com/zane-lang/spec "$dir/spec"
+	git -C "$dir/spec" checkout -q "{{revision}}"
+	{{pixi_python}} tests/citations/write-sections "$dir/spec" "$(git -C "$dir/spec" rev-parse HEAD)"
+
+[group('check')]
 [doc('docs/match-sites.md matches the code, and every default arm over the tree types states why it is conservative')]
 [script]
 check-match-sites:

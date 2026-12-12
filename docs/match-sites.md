@@ -323,6 +323,7 @@ file against the code.
 - `is_ref_type` in `lib/tst/model/ty.ml`
 - `literal` in `lib/tst/model/ty.ml`
 - `map_parts` in `lib/tst/model/ty.ml`
+- `mentions` in `lib/tst/model/ty.ml`
 - `subst` in `lib/tst/model/ty.ml`
 - `to_string` in `lib/tst/model/ty.ml`
 - `definition` in `lib/tst/model/types.ml`
@@ -334,7 +335,6 @@ file against the code.
 - `bare_reference` in `lib/tst/passes/type_decls.ml`
 - `check_function_types` in `lib/tst/passes/type_decls.ml`
 - `param_concepts` in `lib/tst/passes/type_decls.ml`
-- `report_kinds` in `lib/tst/passes/type_decls.ml`
 - `stray_reference` in `lib/tst/passes/type_decls.ml`
 - `check_implicit_source` in `lib/tst/passes/verb_signatures.ml`
 - `home` in `lib/tst/passes/verb_signatures.ml`

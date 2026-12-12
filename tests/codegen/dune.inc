@@ -13317,6 +13317,48 @@
   (diff golden/reject.rangeFloats.err reject.rangeFloats.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/reject/refusedInBlock))
+ (action
+  (with-stderr-to
+   reject.refusedInBlock.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/reject/refusedInBlock)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.refusedInBlock.err reject.refusedInBlock.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/refusedInInstance))
+ (action
+  (with-stderr-to
+   reject.refusedInInstance.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/reject/refusedInInstance)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.refusedInInstance.err reject.refusedInInstance.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/refusedInLambda))
+ (action
+  (with-stderr-to
+   reject.refusedInLambda.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/reject/refusedInLambda)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.refusedInLambda.err reject.refusedInLambda.err.actual)))
+
+(rule
  (deps (source_tree fixtures/reject/sortFloats))
  (action
   (with-stderr-to
