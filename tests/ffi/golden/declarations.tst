@@ -32,7 +32,7 @@
     │   │   ├── name: Pair #9
     │   │   ├── kind: value
     │   │   ├── struct[0]: id : @primitives$I32
-    │   │   ├── struct[1]: weights : @primitives$Array<@primitives$F32, 3>
+    │   │   ├── struct[1]: weights : @primitives$Array[@primitives$F32, 3]
     │   │   └── struct[2]: at : app$Vec3
     │   ├── decls[9] > type:
     │   │   ├── name: Twin #10
@@ -225,10 +225,10 @@
     │   │   ├── signature: @primitives$Bool odd(@primitives$I32) #52
     │   │   └── foreign: odd (pure, bool (int))
     │   ├── decls[52] > verb:
-    │   │   ├── signature: @primitives$F64 sum(@primitives$Array<@primitives$F64, 4>, @primitives$List<@primitives$I64>) #53
+    │   │   ├── signature: @primitives$F64 sum(@primitives$Array[@primitives$F64, 4], @primitives$List[@primitives$I64]) #53
     │   │   └── foreign: sum (pure, double (const double *, struct zane_span))
     │   ├── decls[53] > verb:
-    │   │   ├── signature: @primitives$F64 fold(@primitives$F64[@primitives$F64, @primitives$I32], @primitives$F64) #54
+    │   │   ├── signature: @primitives$F64 fold([@primitives$F64|@primitives$F64, @primitives$I32], @primitives$F64) #54
     │   │   └── foreign: fold (pure, double (double (*)(double, int32_t), double))
     │   ├── decls[54] > verb:
     │   │   ├── signature: @primitives$String name(@primitives$I64) #55

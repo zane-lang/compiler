@@ -203,7 +203,7 @@ repo's `langbench/` and print what it prints at the same size.
   - `bits`: a bit decoder's loop of eight is unrolled whole.
   - `tables`: an array literal of constants becomes a constant global.
   - `glyphs`: a local string literal is bound rather than held in a frame.
-  - `lanes`: eight hash lanes in an `Array<Int, 8>` are strip-mined into
+  - `lanes`: eight hash lanes in an `Array[Int, 8]` are strip-mined into
     registers.
   - `windows`: four neighbouring elements' checks become one range check.
   - `merges`: a merge step's check is made once above its two arms.

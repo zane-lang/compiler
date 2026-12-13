@@ -1,5 +1,5 @@
 /// langbench's fannkuch with Goose's layout: the three lists are fixed
-/// arrays of 32 (`ArrayRef<Int, 32>`), as Goose's port holds them in
+/// arrays of 32 (`ArrayRef[Int, 32]`), as Goose's port holds them in
 /// `i64[32]`. N is the program's first argument, at most 32.
 package fannkucharray;
 
@@ -10,9 +10,9 @@ import bench$;
 /// counters that step from one permutation to the next.
 type Fannkuch = #struct {
 	n Int;
-	perm1 ArrayRef<Int, 32>;
-	perm ArrayRef<Int, 32>;
-	count ArrayRef<Int, 32>;
+	perm1 ArrayRef[Int, 32];
+	perm ArrayRef[Int, 32];
+	count ArrayRef[Int, 32];
 }
 
 Fannkuch(n Int) => init{

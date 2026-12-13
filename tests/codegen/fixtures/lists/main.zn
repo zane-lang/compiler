@@ -1,4 +1,4 @@
-/// Lists: `@primitives$ListRef<T>`, a handle to a block that grows (memory.md
+/// Lists: `@primitives$ListRef[T]`, a handle to a block that grows (memory.md
 /// §3.6). Pushed to, measured, indexed and written at an index; lists of
 /// scalars, strings, owners and lists; a generic type over one with a
 /// declared subscript, and a generic verb. A roaming owner moves into a
@@ -11,12 +11,12 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
-alias Row = @primitives$ListRef<Int>;
+alias ListRef[T Type] = @primitives$ListRef[T];
+alias Row = @primitives$ListRef[Int];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -32,23 +32,23 @@ type Person = #struct {
 Person(name String, age Int) => init{ name; age; }
 
 /// A generic type over a list, with a declared subscript.
-type Stack<T Type> = #struct {
-	items ListRef<T>;
+type Stack[T Type] = #struct {
+	items ListRef[T];
 }
 
-Stack<T>(T Type) => init{ items = @primitives$ListRef(T); }
+Stack[T](T Type) => init{ items = @primitives$ListRef(T); }
 
-Unit add(this Stack<T Type>, value T) mut {
+Unit add(this Stack[T Type], value T) mut {
 	this.items!push(value);
 	return Unit();
 }
 
-(this Stack<T Type>)[index Int] => this.items[index];
+(this Stack[T Type])[index Int] => this.items[index];
 
 /// A generic verb.
-Int count(values &ListRef<T Type>) => values:size();
+Int count(values &ListRef[T Type]) => values:size();
 
-Int sum(values &ListRef<Int>) {
+Int sum(values &ListRef[Int]) {
 	total Int(0);
 	i Int(1);
 	i!to(values:size()) {
@@ -71,7 +71,7 @@ Unit check(ok Bool) {
 
 Unit main() {
 	// Scalars: pushed, counted, read and written.
-	numbers ListRef<Int> = @primitives$ListRef(Int);
+	numbers ListRef[Int] = @primitives$ListRef(Int);
 	check(@operators$equal(numbers:size(), Int(0)));
 	i Int(1);
 	i!to(Int(100)) {
@@ -83,7 +83,7 @@ Unit main() {
 	check(@operators$equal(sum(numbers), Int(5000)));
 
 	// Strings, moved in and read in place.
-	words ListRef<String> = @primitives$ListRef(String);
+	words ListRef[String] = @primitives$ListRef(String);
 	words!push(String("to"));
 	late String("be");
 	words!push(late);
@@ -93,7 +93,7 @@ Unit main() {
 
 	// Owners: a roaming one moves into the list, which keeps its elements
 	// through every block it grows into.
-	people ListRef<Person> = @primitives$ListRef(Person);
+	people ListRef[Person] = @primitives$ListRef(Person);
 	ada ^Person = Person(String("ada"), Int(36));
 	people!push(ada);
 	j Int(1);
@@ -109,7 +109,7 @@ Unit main() {
 	check(@operators$equal(people:size(), Int(1001)));
 
 	// A list of lists.
-	rows ListRef<Row> = @primitives$ListRef(Row);
+	rows ListRef[Row] = @primitives$ListRef(Row);
 	k Int(1);
 	k!to(Int(3)) {
 		row ^Row = @primitives$ListRef(Int);
@@ -120,7 +120,7 @@ Unit main() {
 	check(@operators$equal(rows[Int(3)][Int(2)], Int(30)));
 
 	// A generic type, and its declared subscript.
-	stack Stack<String> = Stack(String);
+	stack Stack[String] = Stack(String);
 	stack!add(String("first"));
 	stack!add(String("second"));
 	check(@operators$equal(stack[Int(2)], String("second")));

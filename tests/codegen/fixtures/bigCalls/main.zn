@@ -1,6 +1,6 @@
-/// An aggregate of 65,536 pieces, `ArrayRef<I64, 65536>`, passed to a `^`
+/// An aggregate of 65,536 pieces, `ArrayRef[I64, 65536]`, passed to a `^`
 /// parameter and returned through ordinary calls, a function value and a
-/// spawned call. Its type is the CGT type `Array<I64, 65536>` is, which
+/// spawned call. Its type is the CGT type `Array[I64, 65536]` is, which
 /// crosses a call by address (docs/design/lowering.md §9): LLVM cannot
 /// select it as one value. Each check prints `yes` when it holds and `no`
 /// when it does not.
@@ -10,7 +10,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias Wide = @primitives$ArrayRef<Int, 65536>;
+alias Wide = @primitives$ArrayRef[Int, 65536];
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");

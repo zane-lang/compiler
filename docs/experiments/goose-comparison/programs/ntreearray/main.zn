@@ -11,7 +11,7 @@ import bench$;
 
 type Node = #variant {
 	leaf Unit;
-	inner @primitives$ArrayRef<Node, 4>;
+	inner @primitives$ArrayRef[Node, 4];
 }
 
 /// A complete four-way tree `depth` levels below its root.

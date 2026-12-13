@@ -142,7 +142,7 @@ let definition t (ty : Ty.t) =
 (* One step along a chain of distinct types, from [ty] to the type its
    right-hand side instantiates: [None] where the chain ends, at a type that
    is no distinct type or at one that leads back to itself. One declaration
-   may appear on a chain several times, as `Wrap<Wrap<Pair>>` does, so the
+   may appear on a chain several times, as `Wrap[Wrap[Pair]]` does, so the
    chain ends where an instantiated type repeats, or where a declaration
    reappears with ever larger arguments past [Ty.Growth]'s limit. Pass 3
    reports both kinds of chain that never ends. *)
@@ -231,7 +231,7 @@ let scalar ty =
   | Some (p, []) -> List.mem p (Intrinsic.U8 :: Intrinsics.scalars)
   | _ -> false
 
-(* The element type of `@primitives$List<T>` or `@primitives$ListRef<T>`, a
+(* The element type of `@primitives$List[T]` or `@primitives$ListRef[T]`, a
    value and a reference type that are each a handle, and of a byte set,
    which is laid out as a list of bytes that the runtime fills (types.md
    §2.12). *)
@@ -245,7 +245,7 @@ let is_list ty = Option.is_some (element ty)
 
 let is_list_ref ty = Ty.is_prim Intrinsic.List_ref ty
 
-(* `@primitives$Array<T, n>`, a value type, and `@primitives$ArrayRef<T, n>`,
+(* `@primitives$Array[T, n]`, a value type, and `@primitives$ArrayRef[T, n]`,
    a reference type with the same layout (generics.md §8.4): the element
    type and length. *)
 let array_of ty =
@@ -255,7 +255,7 @@ let array_of ty =
 
 let is_array_ref ty = Ty.is_prim Intrinsic.Array_ref ty
 
-(* `@primitives$WorkerPool<T, S, E>` (concurrency.md §6.1), and its element,
+(* `@primitives$WorkerPool[T, S, E]` (concurrency.md §6.1), and its element,
    state and event types. *)
 let is_pool ty = Ty.is_prim Intrinsic.Worker_pool ty
 
@@ -403,8 +403,8 @@ let budget = 1_000_000
    The stopping rule: the members of each type are expanded once, however
    many paths arrive at it, so a type that holds itself ends there. That
    rule alone ends every walk over a checked program: pass 3 gives a member
-   that would hold ever larger instances of its type, as `N<T>` holding an
-   `N<Box<T>>`, the type [Ty.Error] (generics.md §2.4), so a type has
+   that would hold ever larger instances of its type, as `N[T]` holding an
+   `N[Box[T]]`, the type [Ty.Error] (generics.md §2.4), so a type has
    finitely many instances among its members. A walk never answers [None]
    for a search it did not finish: it stops with an internal error on a
    path on which one declaration grows past [growth_limit], which shows that

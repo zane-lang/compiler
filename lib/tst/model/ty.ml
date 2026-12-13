@@ -69,11 +69,11 @@ and concept =
      reads an element type off this literal. *)
   | Mixed_lit of t * number
   | Map_lit of t * t
-  (* `@concepts$Block<T>`, a block parameter: statements the callee runs,
+  (* `@concepts$Block[T]`, a block parameter: statements the callee runs,
      each run receiving one value of type [T] (control-flow.md §2.1, §2.5). *)
   | Block of t
   (* A block argument as a call site wrote it. It writes no type, so it
-     fixes no parameter and matches every `@concepts$Block<T>`: the selected
+     fixes no parameter and matches every `@concepts$Block[T]`: the selected
      callee's [T] types its binder (generics.md §5.5). *)
   | Block_arg
   (* The type of a type written where a value goes, which a `T Type` value
@@ -180,7 +180,7 @@ let literal (t : t) =
    type argument; and a function type's subject, parameters, result and
    abort type. Component order is written order for every constructor but
    a function type, which a program writes result first:
-   `Int?Error[Bool]` has the components `Bool`, `Int`, `Error`. A function type's `mut` is part of its head, not a
+   `[Int?Error|Bool]` has the components `Bool`, `Int`, `Error`. A function type's `mut` is part of its head, not a
    component ([zip]). This is the one list of what a type holds: every
    walk over types reaches the inner types through it, through [children],
    [numbers], [map_parts] or [zip], and names only the constructors where
@@ -341,7 +341,7 @@ let rec to_string = function
 
 and args_to_string = function
   | [] -> ""
-  | args -> "<" ^ String.concat ", " (List.map arg_to_string args) ^ ">"
+  | args -> "[" ^ String.concat ", " (List.map arg_to_string args) ^ "]"
 
 and arg_to_string = function
   | Type t -> to_string t
@@ -356,11 +356,11 @@ and concept_to_string = function
   | Decimal_lit -> "@concepts$Float"
   | Text_lit -> "@concepts$String"
   | Array_lit (t, n) ->
-      "@concepts$Array<" ^ to_string t ^ ", " ^ number_to_string n ^ ">"
+      "@concepts$Array[" ^ to_string t ^ ", " ^ number_to_string n ^ "]"
   | Mixed_lit (t, n) ->
-      "@concepts$Array<" ^ to_string t ^ " and &" ^ to_string t ^ ", " ^ number_to_string n ^ ">"
-  | Map_lit (k, v) -> "@concepts$Map<" ^ to_string k ^ ", " ^ to_string v ^ ">"
-  | Block t -> "@concepts$Block<" ^ to_string t ^ ">"
+      "@concepts$Array[" ^ to_string t ^ " and &" ^ to_string t ^ ", " ^ number_to_string n ^ "]"
+  | Map_lit (k, v) -> "@concepts$Map[" ^ to_string k ^ ", " ^ to_string v ^ "]"
+  | Block t -> "@concepts$Block[" ^ to_string t ^ "]"
   | Block_arg -> "@concepts$Block"
   | Type_value -> "Type"
 
@@ -373,8 +373,9 @@ and verb_to_string v =
   let this_ =
     match v.this_ with None -> [] | Some t -> [ "this " ^ to_string t ]
   in
-  ret_to_string v.ret v.abort
-  ^ "["
+  "["
+  ^ ret_to_string v.ret v.abort
+  ^ "|"
   ^ String.concat ", " (this_ @ List.map to_string v.params)
   ^ "]"
   ^ if v.is_mut then " mut" else ""
@@ -659,8 +660,8 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      argument the callee declares, which the other arguments have fixed by
      now: [zip] pairs the two type arguments below. A binder receives its
      value as a parameter of the block's type argument does
-     (control-flow.md §2.5), so `Block<&T>`, whose binder holds a
-     reference, is not `Block<T>`, whose binder borrows. *)
+     (control-flow.md §2.5), so `Block[&T]`, whose binder holds a
+     reference, is not `Block[T]`, whose binder borrows. *)
   | Concept (Block _), Concept Block_arg -> Some s
   (* Default: a parameter this match does not solve for is fixed elsewhere, so no
      argument matches it here, whatever the argument's type. *)

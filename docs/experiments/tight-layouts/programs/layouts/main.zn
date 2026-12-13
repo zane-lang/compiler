@@ -24,7 +24,7 @@ alias I32 = @primitives$I32;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 Unit to(this Int, end Int, body @concepts$Block) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
@@ -35,7 +35,7 @@ Unit to(this Int, end Int, body @concepts$Block) mut {
 }
 
 Int argument(at Int, fallback Int) {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), at), {
 		return fallback;
 	});
@@ -147,7 +147,7 @@ Chosen choice(i Int) {
 }
 
 Int chosens(n Int, passes Int) {
-	list ListRef<Chosen> = @primitives$ListRef(Chosen);
+	list ListRef[Chosen] = @primitives$ListRef(Chosen);
 	i Int(1);
 	i!to(n) {
 		list!push(choice(i));
@@ -164,7 +164,7 @@ Int chosens(n Int, passes Int) {
 }
 
 Int nesteds(n Int, passes Int) {
-	list ListRef<Nested> = @primitives$ListRef(Nested);
+	list ListRef[Nested] = @primitives$ListRef(Nested);
 	i Int(1);
 	i!to(n) {
 		t Nested = Nested.inner(choice(i));
@@ -185,7 +185,7 @@ Int nesteds(n Int, passes Int) {
 }
 
 Int triosPlain(n Int, passes Int) {
-	list ListRef<Trio> = @primitives$ListRef(Trio);
+	list ListRef[Trio] = @primitives$ListRef(Trio);
 	i Int(1);
 	i!to(n) {
 		list!push(Trio(odd(i), i, I32.wrap(i)));
@@ -203,7 +203,7 @@ Int triosPlain(n Int, passes Int) {
 }
 
 Int quads(n Int, passes Int) {
-	list ListRef<Quads> = @primitives$ListRef(Quads);
+	list ListRef[Quads] = @primitives$ListRef(Quads);
 	i Int(1);
 	i!to(n) {
 		w I32 = I32.wrap(i);
@@ -222,7 +222,7 @@ Int quads(n Int, passes Int) {
 }
 
 Int pairs(n Int, passes Int) {
-	list ListRef<Pair> = @primitives$ListRef(Pair);
+	list ListRef[Pair] = @primitives$ListRef(Pair);
 	i Int(1);
 	i!to(n) {
 		list!push(Pair(i, I32.wrap(i)));
@@ -240,7 +240,7 @@ Int pairs(n Int, passes Int) {
 }
 
 Int flagged(n Int, passes Int) {
-	list ListRef<Flagged> = @primitives$ListRef(Flagged);
+	list ListRef[Flagged] = @primitives$ListRef(Flagged);
 	i Int(1);
 	i!to(n) {
 		list!push(Flagged(i, odd(i)));
@@ -258,7 +258,7 @@ Int flagged(n Int, passes Int) {
 }
 
 Int trios(n Int, passes Int, spread Bool) {
-	list ListRef<Trio> = @primitives$ListRef(Trio);
+	list ListRef[Trio] = @primitives$ListRef(Trio);
 	i Int(1);
 	i!to(n) {
 		list!push(Trio(odd(i), i, I32.wrap(i)));
@@ -280,7 +280,7 @@ Int trios(n Int, passes Int, spread Bool) {
 }
 
 Int outers(n Int, passes Int) {
-	list ListRef<Outer> = @primitives$ListRef(Outer);
+	list ListRef[Outer] = @primitives$ListRef(Outer);
 	i Int(1);
 	i!to(n) {
 		list!push(Outer(Pair(i, I32.wrap(i)), I32(3)));
@@ -298,7 +298,7 @@ Int outers(n Int, passes Int) {
 }
 
 Int maybes(n Int, passes Int) {
-	list ListRef<Maybe> = @primitives$ListRef(Maybe);
+	list ListRef[Maybe] = @primitives$ListRef(Maybe);
 	i Int(1);
 	i!to(n) {
 		m Maybe = Maybe.some(i);
@@ -319,7 +319,7 @@ Int maybes(n Int, passes Int) {
 }
 
 Int wides(n Int, passes Int, spread Bool) {
-	list ListRef<Wide> = @primitives$ListRef(Wide);
+	list ListRef[Wide] = @primitives$ListRef(Wide);
 	i Int(1);
 	i!to(n) {
 		list!push(Wide(i, @operators$multiply(i, Int(3))));

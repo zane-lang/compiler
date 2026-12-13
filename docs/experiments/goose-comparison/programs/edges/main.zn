@@ -29,7 +29,7 @@ Unit main() {
 	b Person(Int(2));
 	c Person(Int(3));
 	d Person(Int(4));
-	edges ListRef<Edge> = ListRef(Edge);
+	edges ListRef[Edge] = ListRef(Edge);
 	i Int = Int(1);
 	i!to(n) {
 		edges!push(Edge(a, b, i));

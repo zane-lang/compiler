@@ -60,12 +60,11 @@ def parseCert (j : Json) : Except String (Model × Cert) := do
     return ({ fs := fs.toList, closer, nodes := nodes.toList, exits := exits.toList } : Frame)
   return (model, { frames := frames.toList })
 
-/-- The four bracket pairs of the Zane grammar. -/
+/-- The three bracket pairs of the Zane grammar. -/
 def zaneBrackets : Tok → Option Tok
   | "LPAREN" => some "RPAREN"
   | "LBRACKET" => some "RBRACKET"
   | "LCURLY" => some "RCURLY"
-  | "GLESS" => some "GMORE"
   | _ => none
 
 end Ambiguity

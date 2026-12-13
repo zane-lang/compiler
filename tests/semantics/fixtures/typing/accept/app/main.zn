@@ -7,29 +7,29 @@ alias Float = @primitives$F64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>;
+alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
 /// Runs the block when the condition holds, and reports whether it did.
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
 /// Runs when no earlier branch of the chain has, and records whether it did.
-Unit elif(this Bool, condition Bool, body @concepts$Block<@primitives$Unit>) mut {
+Unit elif(this Bool, condition Bool, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$branch(@operators$conjoin(@operators$not(this), condition), body);
 	this = @operators$disjoin(this, condition);
 	return Unit();
 }
 
-Unit else(this Bool, body @concepts$Block<@primitives$Unit>) {
+Unit else(this Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(@operators$not(this), body);
 	return Unit();
 }
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -53,39 +53,39 @@ T pick(first T Type, second T, takeFirst Bool) {
 }
 
 /// A generic type, and a constructor that infers its parameter.
-type Pair<T Type> = struct {
+type Pair[T Type] = struct {
 	left T;
 	right T;
 }
 
-Pair<T>(left T Type, right T) => init{ left; right; }
+Pair[T](left T Type, right T) => init{ left; right; }
 
-T sum(pair Pair<T Type>) => @operators$add(pair.left, pair.right);
+T sum(pair Pair[T Type]) => @operators$add(pair.left, pair.right);
 
 /// A number parameter, read in a body position.
-Int elementCount(values Array<T Type, n @concepts$Int>) => Int(n);
+Int elementCount(values Array[T Type, n @concepts$Int]) => Int(n);
 
 /// An `@concepts$Int` value parameter the signature writes where a number
 /// goes, so it is an explicit number parameter.
-Int measured(values Array<Int, n>, n @concepts$Int) => Int(n);
+Int measured(values Array[Int, n], n @concepts$Int) => Int(n);
 
 /// `n` reaches no type here, but it is handed to `measured`'s number
 /// parameter, and through `forwarded` to `relayed`'s: a number parameter
 /// passed on is a number parameter too.
-Int relayed(values Array<Int, 3>, n @concepts$Int) => measured(values, n);
-Int forwarded(values Array<Int, 3>, count @concepts$Int) => relayed(values, count);
+Int relayed(values Array[Int, 3], n @concepts$Int) => measured(values, n);
+Int forwarded(values Array[Int, 3], count @concepts$Int) => relayed(values, count);
 
 /// Only the body writes `n` where a number goes, and that is enough: the
 /// body's types depend on it, so it is a number parameter too.
-Int sizedLike(values Array<Int, 3>, n @concepts$Int) {
-	measure Int(held Array<Int, n>) => Int(n);
+Int sizedLike(values Array[Int, 3], n @concepts$Int) {
+	measure Int(held Array[Int, n]) => Int(n);
 	return measure(values);
 }
 
 /// Overloads on the two literal concepts: a bare literal picks one by its
 /// spelling (generics.md §5.4).
-Pair<Int> pairOf(x @concepts$Int, y @concepts$Int) => Pair(Int(x), Int(y));
-Pair<Float> pairOf(x @concepts$Float, y @concepts$Float) => Pair(Float(x), Float(y));
+Pair[Int] pairOf(x @concepts$Int, y @concepts$Int) => Pair(Int(x), Int(y));
+Pair[Float] pairOf(x @concepts$Float, y @concepts$Float) => Pair(Float(x), Float(y));
 
 Float?String safeDivide(numerator Float, denominator Float) {
 	if(@operators$equal(denominator, Float(0.0))) {
@@ -116,9 +116,9 @@ Crew(lead ^Shape, backup &Shape) => init{ lead; backup; }
 
 /// A generic owner takes its arguments from the value it is built with,
 /// whether or not it is declared roaming.
-type Holder<T Type> = #struct { item T; }
+type Holder[T Type] = #struct { item T; }
 
-Holder<T>(item T Type) => init{ item; }
+Holder[T](item T Type) => init{ item; }
 
 /// `^T` over a type parameter filled with a value type is that value, in
 /// the long form and the shorthand alike.
@@ -171,22 +171,22 @@ Unit?String main() {
 	spare = grown(spare);
 	crew Crew(spare, shape);
 	lead &Shape = leadOf(crew);
-	shapes @primitives$ArrayRef<Shape, 2> = @primitives$ArrayRef.roaming([Shape.circle(Float(3.0)), Shape.circle(Float(4.0))]);
+	shapes @primitives$ArrayRef[Shape, 2] = @primitives$ArrayRef.roaming([Shape.circle(Float(3.0)), Shape.circle(Float(4.0))]);
 	second &Shape = shapes[Int(2)];
-	tiles @primitives$ArrayRef<Int, 4> = @primitives$ArrayRef.fill(4, Int(n Int) => @operators$multiply(n, n));
-	corners @primitives$ArrayRef<Int, 2> = @primitives$ArrayRef([Int(1), Int(2)]);
-	leads @primitives$ArrayRef<&Shape, 2> = @primitives$ArrayRef([lead, second]);
-	pointed @primitives$ArrayRef<&Shape, 2> = @primitives$ArrayRef.refs([shape, lead]);
+	tiles @primitives$ArrayRef[Int, 4] = @primitives$ArrayRef.fill(4, Int(n Int) => @operators$multiply(n, n));
+	corners @primitives$ArrayRef[Int, 2] = @primitives$ArrayRef([Int(1), Int(2)]);
+	leads @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef([lead, second]);
+	pointed @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef.refs([shape, lead]);
 
-	numbers Array<Int, 3> = @primitives$Array([Int(1), Int(2), Int(3)]);
+	numbers Array[Int, 3] = @primitives$Array([Int(1), Int(2), Int(3)]);
 	first Int = numbers[Int(1)];
 	length Int = elementCount(numbers);
 	sized Int = measured(numbers, 3);
 	like Int = sizedLike(numbers, 3);
 	passed Int = forwarded(numbers, 3);
 
-	ints Pair<Int> = pairOf(2, 3);
-	decimals Pair<Float> = pairOf(2.5, 3.5);
+	ints Pair[Int] = pairOf(2, 3);
+	decimals Pair[Float] = pairOf(2.5, 3.5);
 
 	label String = Corner.topLeft.label;
 	named String = String(moved);
@@ -242,35 +242,35 @@ Float heading(y Float, x Float) => @math$atan2(y, x);
 
 /// A named constructor on a generic type (types.md §3.4), given its type as
 /// an argument (generics.md §5.3), converting a literal through it.
-Pair<T>.zeros(T Type) => init{ left = T(0); right = T(0); }
+Pair[T].zeros(T Type) => init{ left = T(0); right = T(0); }
 
 /// A type passed to a constructor may be applied, a reference or a verb type
 /// (generics.md §5.3): over a concrete type, over the constructor's own
 /// parameter, and with a number the constructor's own parameter fixes.
-type Duo<T Type> = #struct { left T; right T; }
-type Rack<T Type> = #struct { duos @primitives$ListRef<Duo<T>>; }
-type Tally<T Type, n @concepts$Int> = #struct { count Int; }
+type Duo[T Type] = #struct { left T; right T; }
+type Rack[T Type] = #struct { duos @primitives$ListRef[Duo[T]]; }
+type Tally[T Type, n @concepts$Int] = #struct { count Int; }
 
-Rack<T>(T Type) => init{ duos = @primitives$ListRef(Duo<T>); }
-Tally<T, n>(T Type, n @concepts$Int) => init{ count = Int(0); }
-type Grid<T Type, n @concepts$Int> = #struct { rows Tally<Array<T, n>, n>; }
-Grid<T, n>(T Type, n @concepts$Int) => init{ rows = Tally(Array<T, n>, n); }
+Rack[T](T Type) => init{ duos = @primitives$ListRef(Duo[T]); }
+Tally[T, n](T Type, n @concepts$Int) => init{ count = Int(0); }
+type Grid[T Type, n @concepts$Int] = #struct { rows Tally[Array[T, n], n]; }
+Grid[T, n](T Type, n @concepts$Int) => init{ rows = Tally(Array[T, n], n); }
 
 Unit racks() {
 	ints Rack(Int);
-	duos @primitives$ListRef<Duo<Float>> = @primitives$ListRef(Duo<Float>);
+	duos @primitives$ListRef[Duo[Float]] = @primitives$ListRef(Duo[Float]);
 	pointed Tally(&Shape, 2);
-	paired Tally(Duo<&Shape>, 3);
+	paired Tally(Duo[&Shape], 3);
 	grid Grid(Int, 4);
-	calls Tally(Int[Float], 1);
-	failing Tally(Int?String[Duo<Int>], 1);
+	calls Tally([Int|Float], 1);
+	failing Tally([Int?String|Duo[Int]], 1);
 	return Unit();
 }
 
 /// A function and a method take a type on the same terms (generics.md
 /// §5.3): one that builds a type it does not own, one whose result is the
 /// type it is given, a method that only reads one, and a `mut` one.
-^@primitives$ListRef<T> emptyOf(T Type) => @primitives$ListRef(T);
+^@primitives$ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
 T zeroOf(T Type) => T(0);
 Int sized(this Int, T Type) => this;
 Unit bump(this Int, T Type) mut {
@@ -283,15 +283,15 @@ Unit bump(this Int, T Type) mut {
 T unusedZero(T Type) => T(0);
 
 Unit takers() {
-	duos ^@primitives$ListRef<Duo<Int>> = emptyOf(Duo<Int>);
-	pointed ^@primitives$ListRef<Duo<&Shape>> = emptyOf(Duo<&Shape>);
+	duos ^@primitives$ListRef[Duo[Int]] = emptyOf(Duo[Int]);
+	pointed ^@primitives$ListRef[Duo[&Shape]] = emptyOf(Duo[&Shape]);
 	shapes Int = Int(2):sized(&Shape);
 	bumped Int = Int(0);
-	bumped!bump(Duo<Int>);
-	calls ^@primitives$ListRef<Int[Float]> = emptyOf(Int[Float]);
+	bumped!bump(Duo[Int]);
+	calls ^@primitives$ListRef[[Int|Float]] = emptyOf([Int|Float]);
 	zero Int = zeroOf(Int);
 	small @primitives$I32 = zeroOf(@primitives$I32);
-	read Int = Int(3):sized(Duo<Float>);
+	read Int = Int(3):sized(Duo[Float]);
 	return Unit();
 }
 

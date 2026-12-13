@@ -6,11 +6,11 @@ alias Int = @primitives$I64;
 alias Float = @primitives$F64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -26,7 +26,7 @@ type Cell = #struct {
 Cell(hits Int, heat Float) => init{ hits; heat; }
 
 type Grid = #struct {
-	cells ListRef<Cell>;
+	cells ListRef[Cell];
 }
 
 Grid() => init{ cells = @primitives$ListRef(Cell); }

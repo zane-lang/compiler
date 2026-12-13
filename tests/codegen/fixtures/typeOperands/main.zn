@@ -1,0 +1,54 @@
+/// A type is a value of `Type` and may be an operand of any operator
+/// (operators.md §2.8): `count * Int` resolves to an operator that takes a
+/// `Type` beside a `Count`, in the home package of `Count`, whichever side
+/// the type stands on. A function, a method and a subscript take a `Type`
+/// parameter the same way. A type argument picks the instance and passes no
+/// value, so each verb's body reads only its other arguments. Each line
+/// printed is the value one call returns, and a write through the subscript
+/// runs its value index before the assigned value.
+package typeOperands;
+
+alias Int = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+type Count = struct { n Int; }
+type Size = struct { n Int; }
+
+Count(n Int) => init{ n; }
+Size(n Int) => init{ n; }
+
+Size *(count Count, T Type) => Size(@operators$multiply(count.n, Int(2)));
+Size *(T Type, count Count) => Size(@operators$multiply(count.n, Int(3)));
+Size triple(count Count, T Type) => Size(@operators$multiply(count.n, Int(4)));
+Size scale(this Count, T Type) => Size(@operators$multiply(this.n, Int(5)));
+(this Count)[i Int, T Type] => this.n;
+
+Unit sayInt(n Int) {
+	@program$console!print(String(n));
+	@program$console!print(String.escaped("\n"));
+	return Unit();
+}
+
+Int noisy(label String, n Int) {
+	@program$console!print(label);
+	@program$console!print(String.escaped("\n"));
+	return n;
+}
+
+Unit main() {
+	c Count = Count(Int(7));
+	after Size = c * Int;
+	before Size = Unit * c;
+	called Size = triple(c, Count);
+	method Size = c:scale(Size);
+	element Int = c[Int(1), Size];
+	sayInt(after.n);
+	sayInt(before.n);
+	sayInt(called.n);
+	sayInt(method.n);
+	sayInt(element);
+	c[noisy(String("index"), Int(1)), Size] = noisy(String("value"), Int(9));
+	sayInt(c.n);
+	return Unit();
+}

@@ -12,7 +12,7 @@ alias String = @primitives$String;
 
 alias Aliased = #handle{ cType = "a_t"; free = "a_free"; }
 type Unmarked = handle{ cType = "a_t"; }
-type Generic<T Type> = #handle{ cType = "a_t"; }
+type Generic[T Type] = #handle{ cType = "a_t"; }
 type Unknown = #handle{ cType = "a_t"; owner = "x"; }
 type Twice = #handle{ cType = "a_t"; cType = "a_t"; }
 type Nameless = #handle{ free = "a_free"; }

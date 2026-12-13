@@ -3,7 +3,7 @@
    Emit moves a value as one LLVM value, a load and then a store, which
    suits a small value. LLVM's code generator gives a value at most
    65,535 parts, though, and crashes on a larger one, such as an
-   `@primitives$ArrayRef<Int, 65536>` moved into its slot; well below that
+   `@primitives$ArrayRef[Int, 65536]` moved into its slot; well below that
    it still takes seconds per move. So a load of a large aggregate whose
    only uses are stores becomes a `memcpy` per store. A value of more parts
    than that read only for its parts, as a match arm reads one field of a

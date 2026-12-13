@@ -1,4 +1,4 @@
-/// Fixed arrays, `@primitives$Array<T, n>`: elements inline, built from a
+/// Fixed arrays, `@primitives$Array[T, n]`: elements inline, built from a
 /// literal, read and written at an index, copied whole, held in a struct, a
 /// host and a variant, and of a type that boxes itself through one. A
 /// number parameter is read as the number it was given. Then
@@ -11,7 +11,7 @@ alias I32 = @primitives$I32;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>;
+alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");
@@ -21,15 +21,15 @@ Unit check(ok Bool) {
 	return Unit();
 }
 
-Int count(values Array<T Type, n @concepts$Int>) => Int(n);
-Int measured(values Array<Int, n>, n @concepts$Int) => Int(n);
+Int count(values Array[T Type, n @concepts$Int]) => Int(n);
+Int measured(values Array[Int, n], n @concepts$Int) => Int(n);
 
 type Grid = struct {
-	cells Array<Int, 4>;
+	cells Array[Int, 4];
 	width Int;
 }
 
-Grid(cells Array<Int, 4>, width Int) => init{ cells; width; }
+Grid(cells Array[Int, 4], width Int) => init{ cells; width; }
 
 Int at(this Grid, i Int) => this.cells[i];
 
@@ -46,7 +46,7 @@ Box(grid Grid) => init{ grid; }
 
 type Tree = variant {
 	leaf Int;
-	node Array<Tree, 2>;
+	node Array[Tree, 2];
 }
 
 Int total(t Tree) => match (t) {
@@ -54,16 +54,16 @@ Int total(t Tree) => match (t) {
 	k node => @operators$add(total(k[Int(1)]), total(k[Int(2)]));
 }
 
-Array<Int, 3> three() => @primitives$Array([Int(7), Int(8), Int(9)]);
+Array[Int, 3] three() => @primitives$Array([Int(7), Int(8), Int(9)]);
 
 Unit main() {
-	numbers Array<Int, 3> = @primitives$Array([Int(1), Int(2), Int(3)]);
+	numbers Array[Int, 3] = @primitives$Array([Int(1), Int(2), Int(3)]);
 	check(@operators$equal(numbers[Int(1)], Int(1)));
 	numbers[Int(2)] = Int(5);
 	check(@operators$equal(numbers[Int(2)], Int(5)));
 	check(@operators$equal(count(numbers), Int(3)));
 	check(@operators$equal(measured(numbers, 3), Int(3)));
-	copy Array<Int, 3> = numbers;
+	copy Array[Int, 3] = numbers;
 	copy[Int(3)] = Int(0);
 	check(@operators$equal(numbers[Int(3)], Int(3)));
 	check(@operators$equal(three()[Int(2)], Int(8)));

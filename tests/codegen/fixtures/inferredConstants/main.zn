@@ -11,18 +11,18 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-type Array<T Type, n @concepts$Int> = struct {
-	_value @primitives$Array<T, n>;
+type Array[T Type, n @concepts$Int] = struct {
+	_value @primitives$Array[T, n];
 }
 
-Array<T, n>(values @concepts$Array<T Type, n @concepts$Int>) => init{ _value = @primitives$Array(values); }
+Array[T, n](values @concepts$Array[T Type, n @concepts$Int]) => init{ _value = @primitives$Array(values); }
 
-type Pair<T Type> = struct {
+type Pair[T Type] = struct {
 	a T;
 	b T;
 }
 
-Pair<T>(a T Type, b T) => init{ a; b; }
+Pair[T](a T Type, b T) => init{ a; b; }
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");
@@ -32,7 +32,7 @@ Unit check(ok Bool) {
 	return Unit();
 }
 
-Int sum(p Pair<Int>) => @operators$add(p.a, p.b);
+Int sum(p Pair[Int]) => @operators$add(p.a, p.b);
 
 Int first() => numbers._value[Int(1)];
 

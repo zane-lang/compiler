@@ -14,12 +14,12 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit else(this Bool, body @concepts$Block<@primitives$Unit>) {
+Unit else(this Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(@operators$not(this), body);
 	return Unit();
 }
@@ -64,8 +64,8 @@ Truth <(left Num, right @concepts$Int) => left < Num(right);
 Truth <(left @concepts$Int, right Num) => Num(left) < right;
 
 /// An array literal on the right of `<`, so on the left of a `>`.
-Truth <(left Num, right @concepts$Array<Num, 2>) {
-	held @primitives$Array<Num, 2> = @primitives$Array(right);
+Truth <(left Num, right @concepts$Array[Num, 2]) {
+	held @primitives$Array[Num, 2] = @primitives$Array(right);
 	return left < held[Int(1)] + held[Int(2)];
 }
 

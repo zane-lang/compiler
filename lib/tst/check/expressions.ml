@@ -36,12 +36,13 @@ let expr env ?(flow = false) ctx (e : N.Expr.t) : T.Expr.t =
          reported as a reference filling a `ListRef`. *)
       let before = !(Env.reports env) in
       let failed () = !(Env.reports env) != before in
-      (* A passed type fills a type parameter, as a `< >` argument does, and
+      (* A type expression, whether a call argument, an operand or a subscript
+         index, fills a type parameter as a `[ ]` argument does, and
          [Type_decls.type_argument] holds both to one rule. *)
       match Type_decls.type_argument env span (Type_decls.resolve env (type_scope ctx) te) with
       | Ty.Error -> invalid span
       | _ when failed () -> invalid span
-      (* Default: any other type, a new one included, is checked as a function type argument. *)
+      (* Default: any other type, a new one included, is checked as a type argument is. *)
       | t ->
           Type_decls.check_function_types env span t;
           if failed () then invalid span

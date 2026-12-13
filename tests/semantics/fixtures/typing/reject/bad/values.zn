@@ -34,7 +34,7 @@ Int leaving() {
 	return Int(1);
 }
 
-type Kiosk = struct { slots Array<Int, 2>; }
+type Kiosk = struct { slots Array[Int, 2]; }
 (this Kiosk)[index Int] => this.slots[leaving()];
 
 type Ballot = struct { count Int; }

@@ -11,12 +11,12 @@ Unit drink(cup ^Cup) => Unit();
 Unit see(cup Cup) => Unit();
 ^Cup brew() => Cup(Int(1));
 Unit serve(first ^Cup, second ^Cup) => Unit();
-Unit loop(body @concepts$Block<@primitives$Unit>) => Unit();
+Unit loop(body @concepts$Block[@primitives$Unit]) => Unit();
 
 /// An owner moves from a roaming symbol, a field of one, a verb's result or
 /// a case form, and from nothing else (lifetimes.md §1.2): not a settled
 /// owner, a part of a borrow, an element, a reference or a payload.
-Unit sources(saucer Saucer, cups ListRef<Cup>, order Order, ref &Cup) {
+Unit sources(saucer Saucer, cups ListRef[Cup], order Order, ref &Cup) {
 	a Cup = brew();
 	b Cup = saucer.cup;
 	c Cup = cups[Int(1)];
@@ -86,7 +86,7 @@ Unit partly() {
 
 /// A generic parameter moves at the type it was called with.
 Unit stock(cup ^Cup) {
-	cups ListRef<Cup> = @primitives$ListRef(Cup);
+	cups ListRef[Cup] = @primitives$ListRef(Cup);
 	cups!push(cup);
 	see(cup);
 	return Unit();
@@ -121,7 +121,7 @@ Peek{ mug &Cup = Cup(Int(7)); size Int; } => init{ size; }
 /// A subscript's place is read in its body's top block, where its parameters
 /// are declared, for a declared subscript as for a generic one's instance:
 /// the place may move a `^T` parameter, and never `this`, a borrow.
-type Dresser = #struct { slots @primitives$ArrayRef<Int, 3>; }
+type Dresser = #struct { slots @primitives$ArrayRef[Int, 3]; }
 Int pourOut(cup ^Cup) => Int(0);
 Int stashAway(board ^Dresser) => Int(0);
 (this Dresser)[cup ^Cup] => this.slots[pourOut(cup)];
@@ -140,9 +140,9 @@ Bool tipped() {
 /// (memory.md §2.12): `stashAway(board)` moves `board`, and the store then
 /// reaches `board.slots`, which is spent. Only the index runs before the
 /// value.
-Dresser(slots ^@primitives$ArrayRef<Int, 3>) => init{ slots; }
+Dresser(slots ^@primitives$ArrayRef[Int, 3]) => init{ slots; }
 
-Unit restock(slots ^@primitives$ArrayRef<Int, 3>) {
+Unit restock(slots ^@primitives$ArrayRef[Int, 3]) {
 	board ^Dresser = Dresser(slots);
 	board.slots[Int(0)] = stashAway(board);
 	return Unit();

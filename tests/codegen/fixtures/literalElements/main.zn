@@ -14,7 +14,7 @@ alias Float = @primitives$F64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>;
+alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");
@@ -34,66 +34,66 @@ type Frac = struct { value Float; }
 
 implicit Frac(value @concepts$Float) => init{ value = Float(value); }
 
-Int weigh(values @concepts$Array<Num, 3>) {
-	nums Array<Num, 3> = @primitives$Array(values);
+Int weigh(values @concepts$Array[Num, 3]) {
+	nums Array[Num, 3] = @primitives$Array(values);
 	return @operators$add(@operators$multiply(nums[Int(1)].value, Int(100)), nums[Int(3)].value);
 }
 
-Float last(values @concepts$Array<Frac, 2>) {
-	fracs Array<Frac, 2> = @primitives$Array(values);
+Float last(values @concepts$Array[Frac, 2]) {
+	fracs Array[Frac, 2] = @primitives$Array(values);
 	return fracs[Int(2)].value;
 }
 
 /// A body that builds an array of its literal's length and reads it at a
 /// position: the subscript's instance is the call's, at its own `n`, and
 /// the body's check for every `n` makes no instance of it.
-Int first(values @concepts$Array<Num, n @concepts$Int>) {
-	nums Array<Num, n> = @primitives$Array(values);
+Int first(values @concepts$Array[Num, n @concepts$Int]) {
+	nums Array[Num, n] = @primitives$Array(values);
 	return @operators$add(nums[Int(1)].value, Int(n));
 }
-Int firstOf(values @concepts$Array<@concepts$Int, n @concepts$Int>) => first(values);
+Int firstOf(values @concepts$Array[@concepts$Int, n @concepts$Int]) => first(values);
 
 /// The literal passed on, once and twice.
-Int pass(values @concepts$Array<@concepts$Int, 3>) => weigh(values);
-Int twice(values @concepts$Array<@concepts$Int, 3>) => pass(values);
+Int pass(values @concepts$Array[@concepts$Int, 3]) => weigh(values);
+Int twice(values @concepts$Array[@concepts$Int, 3]) => pass(values);
 
 /// How many elements, with the element type passed after the literal or
 /// before it.
-Int counted(values @concepts$Array<T, n @concepts$Int>, T Type) => Int(n);
-Int countedFirst(T Type, values @concepts$Array<T, n @concepts$Int>) => Int(n);
-Int length(values @concepts$Array<@concepts$Int, n @concepts$Int>) => counted(values, Num);
+Int counted(values @concepts$Array[T, n @concepts$Int], T Type) => Int(n);
+Int countedFirst(T Type, values @concepts$Array[T, n @concepts$Int]) => Int(n);
+Int length(values @concepts$Array[@concepts$Int, n @concepts$Int]) => counted(values, Num);
 
 /// A word its string literals convert to, escapes read.
 type Word = struct { value String; }
 
 implicit Word(text @concepts$String) => init{ value = String.escaped(text); }
 
-String firstWord(values @concepts$Array<Word, 2>) {
-	words Array<Word, 2> = @primitives$Array(values);
+String firstWord(values @concepts$Array[Word, 2]) {
+	words Array[Word, 2] = @primitives$Array(values);
 	return words[Int(1)].value;
 }
 
 /// String literals passed on: a value interpolated into one is read where
 /// the array literal is written, also for a spawned call.
-String relay(values @concepts$Array<@concepts$String, 2>) => firstWord(values);
+String relay(values @concepts$Array[@concepts$String, 2]) => firstWord(values);
 
 /// A table its map literals convert to, keeping the first value. Map
 /// literals passed on as elements: each key and value is read where the
 /// array literal is written, also for a spawned call.
 type Table = struct { first Int; }
 
-Int firstValue(values @concepts$Map<Int, Int>) {
-	items @primitives$List<Int> = @primitives$List.values(values);
+Int firstValue(values @concepts$Map[Int, Int]) {
+	items @primitives$List[Int] = @primitives$List.values(values);
 	return items[Int(1)];
 }
 
-implicit Table(values @concepts$Map<Int, Int>) => init{ first = firstValue(values); }
+implicit Table(values @concepts$Map[Int, Int]) => init{ first = firstValue(values); }
 
-Int firstTable(tables @concepts$Array<Table, 1>) {
-	read Array<Table, 1> = @primitives$Array(tables);
+Int firstTable(tables @concepts$Array[Table, 1]) {
+	read Array[Table, 1] = @primitives$Array(tables);
 	return read[Int(1)].first;
 }
-Int relayTables(tables @concepts$Array<@concepts$Map<Int, Int>, 1>) => firstTable(tables);
+Int relayTables(tables @concepts$Array[@concepts$Map[Int, Int], 1]) => firstTable(tables);
 
 Unit main() {
 	check(@operators$equal(weigh([7, 8, 9]), Int(709)));

@@ -38,10 +38,10 @@ Big(value Int) => init{ value; }
 
 Int counted() => Int(1);
 
-Unit nested(rows @concepts$Map<Int, @concepts$Array<@concepts$Array<Int, 2>, 2>>) => Unit();
-Unit mixed(rows @concepts$Array<&Big, 2>) => Unit();
-Unit keyed(values @concepts$Map<@concepts$String, Int>) => Unit();
-Unit texts(values @concepts$Array<@concepts$String, n @concepts$Int>) => Unit();
+Unit nested(rows @concepts$Map[Int, @concepts$Array[@concepts$Array[Int, 2], 2]]) => Unit();
+Unit mixed(rows @concepts$Array[&Big, 2]) => Unit();
+Unit keyed(values @concepts$Map[@concepts$String, Int]) => Unit();
+Unit texts(values @concepts$Array[@concepts$String, n @concepts$Int]) => Unit();
 Unit tagged(text @concepts$String) => Unit();
 
 Unit main() {

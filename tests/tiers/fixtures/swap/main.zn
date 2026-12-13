@@ -5,9 +5,9 @@ package swap;
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -16,7 +16,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 }
 
 Int rounds() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return Int(10);
 	});

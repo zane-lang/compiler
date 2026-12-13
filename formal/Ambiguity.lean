@@ -9,8 +9,6 @@ import Ambiguity.Product
 import Ambiguity.Horizontal
 import Ambiguity.CtxSound
 import Ambiguity.QuotientSound
-import Ambiguity.Angles
-import Ambiguity.AnglesSound
 import Ambiguity.Lookahead
 import Ambiguity.Plain
 import Ambiguity.LookaheadSound

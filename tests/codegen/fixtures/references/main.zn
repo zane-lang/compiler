@@ -28,11 +28,11 @@ Person(age Int) => init{ age; }
 
 Int ageOf(p &Person) => p.age;
 
-type Pin<T Type> = #struct {
+type Pin[T Type] = #struct {
 	at &T;
 }
 
-Pin<T>(at &T Type) => init{ at; }
+Pin[T](at &T Type) => init{ at; }
 
 Int ageOf(at &T Type, p Person) => p.age;
 

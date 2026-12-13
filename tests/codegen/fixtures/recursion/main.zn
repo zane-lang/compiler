@@ -5,10 +5,10 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
-alias Wide = @primitives$ArrayRef<Int, 65536>;
+alias ListRef[T Type] = @primitives$ListRef[T];
+alias Wide = @primitives$ArrayRef[Int, 65536];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
@@ -39,7 +39,7 @@ Int sinkWide(n Int) {
 }
 
 Int forever(n Int) {
-	keep ListRef<Int> = @primitives$ListRef(Int);
+	keep ListRef[Int] = @primitives$ListRef(Int);
 	return @operators$add(forever(@operators$add(n, Int(1))), keep:size());
 }
 

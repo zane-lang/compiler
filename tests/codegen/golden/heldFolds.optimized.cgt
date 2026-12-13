@@ -7,23 +7,23 @@
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── layouts[2] > layout:
-    │   ├── type: %primitives$List<%primitives$String>
+    │   ├── type: %primitives$List[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[3] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[4] > layout:
-    │   ├── type: heldFolds$Row<%primitives$I64>
+    │   ├── type: heldFolds$Row[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[5] > layout:
-    │   ├── type: heldFolds$Row<heldFolds$Row<%primitives$I64>>
-    │   └── positions[0]: list @0 of heldFolds$Row<%primitives$I64> (16 bytes apart)
+    │   ├── type: heldFolds$Row[heldFolds$Row[%primitives$I64]]
+    │   └── positions[0]: list @0 of heldFolds$Row[%primitives$I64] (16 bytes apart)
     ├── layouts[6] > layout:
-    │   ├── type: %primitives$List<%primitives$I64>
+    │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[7] > layout:
-    │   ├── type: %primitives$List<heldFolds$Row<%primitives$I64>>
-    │   └── positions[0]: list @0 of heldFolds$Row<%primitives$I64> (16 bytes apart)
+    │   ├── type: %primitives$List[heldFolds$Row[%primitives$I64]]
+    │   └── positions[0]: list @0 of heldFolds$Row[%primitives$I64] (16 bytes apart)
     ├── globals[0]: zane.value.@program$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
@@ -68,13 +68,13 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_arguments
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$String>
+    │       │   └── layout: %primitives$List[%primitives$String]
     │       ├── body[2] > hold:
     │       │   ├── local: #8
     │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle16
-    │       │   │   ├── fn: heldFolds$Row<heldFolds$Row<%primitives$I64>>(%primitives$I64, heldFolds$Row<%primitives$I64>)
+    │       │   │   ├── fn: heldFolds$Row[heldFolds$Row[%primitives$I64]](%primitives$I64, heldFolds$Row[%primitives$I64])
     │       │   │   ├── args[0]: 2 : i64
     │       │   │   └── args[1] > held:
     │       │   │       ├── local: #20
@@ -92,8 +92,8 @@
     │       │   │       │       ├── value: 1 : i64
     │       │   │       │       ├── stride: 8
     │       │   │       │       └── layout: %primitives$I64
-    │       │   │       └── layout: heldFolds$Row<%primitives$I64>
-    │       │   └── layout: heldFolds$Row<heldFolds$Row<%primitives$I64>>
+    │       │   │       └── layout: heldFolds$Row[%primitives$I64]
+    │       │   └── layout: heldFolds$Row[heldFolds$Row[%primitives$I64]]
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: heldFolds$say(this heldFolds$Out, %primitives$String)
@@ -159,7 +159,7 @@
     │       │       └── layout: %primitives$String
     │       └── body[5] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: heldFolds$Row<%primitives$I64>(%primitives$I64, %primitives$I64)
+    │   ├── symbol: heldFolds$Row[%primitives$I64](%primitives$I64, %primitives$I64)
     │   ├── params[0]: local #1 : i64
     │   ├── params[1]: local #2 : i64
     │   ├── ret: handle16
@@ -182,9 +182,9 @@
     │   └── body[2] > return > escape:
     │       ├── exit: function
     │       ├── value: local #3 : handle16
-    │       └── layout: heldFolds$Row<%primitives$I64>
+    │       └── layout: heldFolds$Row[%primitives$I64]
     ├── funcs[3] > func:
-    │   ├── symbol: heldFolds$Row<heldFolds$Row<%primitives$I64>>(%primitives$I64, heldFolds$Row<%primitives$I64>)
+    │   ├── symbol: heldFolds$Row[heldFolds$Row[%primitives$I64]](%primitives$I64, heldFolds$Row[%primitives$I64])
     │   ├── params[0]: local #1 : i64
     │   ├── params[1]: local #2 : handle16
     │   ├── ret: handle16
@@ -201,16 +201,16 @@
     │   │   │   └── value > copy:
     │   │   │       ├── type: handle16
     │   │   │       ├── value: local #2 : handle16
-    │   │   │       └── layout: heldFolds$Row<%primitives$I64>
+    │   │   │       └── layout: heldFolds$Row[%primitives$I64]
     │   │   └── body[1] > eval > push:
     │   │       ├── list: address of #3 : ptr
     │   │       ├── value: local #6 : handle16
     │   │       ├── stride: 16
-    │   │       └── layout: heldFolds$Row<%primitives$I64>
+    │   │       └── layout: heldFolds$Row[%primitives$I64]
     │   └── body[2] > return > escape:
     │       ├── exit: function
     │       ├── value: local #3 : handle16
-    │       └── layout: heldFolds$Row<heldFolds$Row<%primitives$I64>>
+    │       └── layout: heldFolds$Row[heldFolds$Row[%primitives$I64]]
     └── funcs[4] > func:
         ├── symbol: heldFolds$say(this heldFolds$Out, %primitives$String)
         ├── params[0]: local #1 : ptr

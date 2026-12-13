@@ -252,9 +252,9 @@ let store_or_place env (e : T.Expr.t) r = if carries env e.T.Expr.ty then r else
    the subject's whole, and every other argument's only when its parameter's
    type can hold a reference, since a value stored is a copy (memory.md
    §2.10). Every instance of a generic shares one summary, so a summary
-   records what any instance stores: `push` on a `ListRef<&Jar>` stores its
+   records what any instance stores: `push` on a `ListRef[&Jar]` stores its
    argument's reference, and the same summary applies to `push` on a
-   `ListRef<Jar>`, whose argument holds none. *)
+   `ListRef[Jar]`, whose argument holds none. *)
 let stored env tys taints =
   let rec go tys taints =
     match (tys, taints) with

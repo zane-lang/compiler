@@ -64,7 +64,7 @@ let subscript w st ctx span (target : T.Expr.t) (impl : T.Verb_ref.t) args =
       | Some ({ body = { stats = [ { node = T.Stat.Return e; _ } ]; _ }; _ } as v)
         when v.params <> [] ->
           let this, rest =
-            match bound span v (List.map (fun a -> T.Arg.Value a) (target :: args)) with
+            match bound span v (passed impl (List.map (fun a -> T.Arg.Value a) (target :: args))) with
             | (this, _) :: rest -> (this.T.Parameter.local, rest)
             | [] -> Diagnostic.bug ~span "lowering: a subscript with no subject"
           in
@@ -459,18 +459,24 @@ and pinned w st ctx span (e : T.Expr.t) : Stat.t list * T.Expr.t =
       (pins, { e with T.Expr.node = T.Expr.Field { f with target } })
   | T.Expr.Subscript ({ target; args; _ } as s) ->
       let pins, target = pinned w st ctx span target in
+      (* A type argument picks the instance and has no value to hold
+         (operators.md §2.8). *)
       let held =
         List.map
           (fun (a : T.Expr.t) ->
-            let id = fresh st in
-            let l = { T.Local.id = -id; name = "index"; ty = a.T.Expr.ty; span = a.T.Expr.span } in
-            Hashtbl.replace ctx.env l.T.Local.id (slot st a.T.Expr.ty id);
-            let read = { a with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) } in
-            (Stat.Let { id; value = w.borrow st ctx span a }, read))
+            match a.T.Expr.node with
+            | T.Expr.Type_arg _ -> ([], a)
+            (* Default: every other index is a value, held in a slot of its own. *)
+            | _ ->
+                let id = fresh st in
+                let l = { T.Local.id = -id; name = "index"; ty = a.T.Expr.ty; span = a.T.Expr.span } in
+                Hashtbl.replace ctx.env l.T.Local.id (slot st a.T.Expr.ty id);
+                let read = { a with T.Expr.node = T.Expr.Var (T.Name_ref.Local l) } in
+                ([ Stat.Let { id; value = w.borrow st ctx span a } ], read))
           args
       in
       let args = List.map snd held in
-      (pins @ List.map fst held, { e with T.Expr.node = T.Expr.Subscript { s with target; args } })
+      (pins @ List.concat_map fst held, { e with T.Expr.node = T.Expr.Subscript { s with target; args } })
   (* Default: only a subscript pins its arguments; any other expression pins nothing. *)
   | _ -> ([], e)
 

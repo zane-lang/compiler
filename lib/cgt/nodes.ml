@@ -6,12 +6,12 @@
    the nodes here are those that lowering handles so far. *)
 
 (* A CGT type is a machine layout (low-L5). [Handle] is `@primitives$String`
-   (types.md §2.7), `@primitives$List<T>`, `@primitives$ListRef<T>` and `@primitives$ByteSet`, laid out as a list of bytes: a handle (memory.md §3.6), a
+   (types.md §2.7), `@primitives$List[T]`, `@primitives$ListRef[T]` and `@primitives$ByteSet`, laid out as a list of bytes: a handle (memory.md §3.6), a
    pointer to the first byte or element, the length in bytes or elements,
    with no terminator, and the room in bytes of the block they are in, which
    is 0 when the handle owns no block: a literal's bytes belong to the module.
    [Void] is `Unit`, which has no storage. [Array] is
-   `@primitives$Array<T, n>`: [n] elements inline, each at the element's
+   `@primitives$Array[T, n]`: [n] elements inline, each at the element's
    stride, its size rounded up to its alignment (low-L5).
    [Struct] is a struct's members in the order [order] places them, [Sum] a variant's or
    enum's cases: a tag and room for the widest payload. [Ptr] is the address

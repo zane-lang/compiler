@@ -2,9 +2,9 @@
    and the checks that need only signatures -- overload identity, the operator
    and implicit-constructor home-package rules, enum-map exhaustiveness.
 
-   A verb has no `< >` header. It introduces each type or number parameter at
-   the parameter's first *marked* occurrence -- `x T Type`, `Array<T Type, n
-   @concepts$Int>`, or an explicit `T Type` or `n @concepts$Int` value
+   A verb has no `[ ]` header. It introduces each type or number parameter at
+   the parameter's first *marked* occurrence -- `x T Type`, `Array[T Type, n
+   @concepts$Int]`, or an explicit `T Type` or `n @concepts$Int` value
    parameter -- and every other occurrence of the identifier, before or after,
    refers to that parameter (generics.md §3.2).
    So the introductions are found first, over the whole signature, and only
@@ -177,7 +177,7 @@ let rec home (t : Ty.t) : S.home option =
   | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None
 
 (* The identifiers a verb writes where a number goes, in its signature or in any
-   type its body writes: a local `a Array<Int, n>` makes the body's types
+   type its body writes: a local `a Array[Int, n]` makes the body's types
    depend on `n` as surely as the signature's would. *)
 let verb_number_refs (v : N.Verb_decl.t) =
   let params ps = List.concat_map (fun (p : N.Param.t) -> param_type_number_refs p.N.Param.type_) ps in

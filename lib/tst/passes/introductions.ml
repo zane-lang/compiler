@@ -1,5 +1,5 @@
 (* The introductions a verb's signature writes (generics.md §3.2): the
-   marked occurrences `x T Type`, `Array<T Type, n @concepts$Int>`,
+   marked occurrences `x T Type`, `Array[T Type, n @concepts$Int]`,
    `^T Type` and `&T Type`, a `T` introduced by the return type, and an
    explicit `T Type` or `n @concepts$Int` value parameter.
 
@@ -134,7 +134,7 @@ let is_type_value (p : N.Param.t) =
    way, since `@concepts$Int` is a leaf concept type (syntax.md §2.8); it
    introduces a number parameter when [numbers], the identifiers the verb
    writes where a number goes, hold its identifier, as
-   `Array<T, n>(T Type, n @concepts$Int)` does, and is otherwise an
+   `Array[T, n](T Type, n @concepts$Int)` does, and is otherwise an
    ordinary parameter that accepts an integer literal
    (docs/design/semantics.md §9). Any other parameter's type may introduce
    parameters inline, which the parameter marks. *)
@@ -206,7 +206,7 @@ let identifiers (t : t) =
 let first (t : t) name = List.find_opt (fun i -> String.equal i.name name) (introductions t)
 
 (* The identifiers of the type parameters the value parameter [param]
-   marks: those its own type introduces, as `x T Type`, `Array<T Type, n>`
+   marks: those its own type introduces, as `x T Type`, `Array[T Type, n]`
    or `this S Type` does. Every other type parameter its type writes is a
    bare occurrence (generics.md §5.2). An explicit parameter marks
    nothing; it binds the parameter it introduces. *)

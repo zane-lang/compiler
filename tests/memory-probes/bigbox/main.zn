@@ -8,14 +8,14 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -36,18 +36,18 @@ Unit check(label String, ok Bool) {
 	return Unit();
 }
 
-alias Block = @concepts$Block<@primitives$Unit>;
+alias Block = @concepts$Block[@primitives$Unit];
 Unit inner(body Block) {
 	@controlflow$branch(true, body);
 	return Unit();
 }
 
-alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>;
-alias Row = Array<Int, 16>;
+alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
+alias Row = Array[Int, 16];
 /// 16 x 16 rows, 32 KiB.
-alias Plane = Array<Array<Row, 16>, 16>;
+alias Plane = Array[Array[Row, 16], 16];
 
-Array<R, 16> sixteen(x R Type) => @primitives$Array([x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x]);
+Array[R, 16] sixteen(x R Type) => @primitives$Array([x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x]);
 
 /// 34 planes of rooms and a tag, 1.06 MiB: past 1 MiB, so `Tower.up`'s
 /// box holds more than any chunk does. Each plane is a part LLVM moves as
@@ -78,7 +78,7 @@ Floor(tag Int, plane Plane, next Tower) => init{
 /// copied from `seed`'s first plane. A plane read from a list is one the
 /// optimizer cannot see the contents of, so each floor's 34 copies of it
 /// stay copies of memory rather than 139,264 stores of one room each.
-Tower build(n Int, seed ListRef<Plane>) {
+Tower build(n Int, seed ListRef[Plane]) {
 	if(@operators$equal(n, Int(0))) {
 		return Tower.top(Int(0));
 	}
@@ -104,7 +104,7 @@ Int count(this Bool) {
 }
 
 Unit main() {
-	seed ListRef<Plane> = @primitives$ListRef(Plane);
+	seed ListRef[Plane] = @primitives$ListRef(Plane);
 	seed!push(sixteen(sixteen(sixteen(Int(7)))));
 	a Tower = build(Int(5), seed);
 	check(String("five floors of 1.1 MB"), @operators$equal(height(a), Int(5)));
@@ -121,7 +121,7 @@ Unit main() {
 		a = build(Int(4), seed);
 	}
 	check(String("overwritten in place ten times"), @operators$equal(height(a), Int(4)));
-	items ListRef<Int> = @primitives$ListRef(Int);
+	items ListRef[Int] = @primitives$ListRef(Int);
 	i Int(1);
 	i!to(Int(400000)) { items!push(i); }
 	b = build(Int(2), seed);

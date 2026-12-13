@@ -1,40 +1,24 @@
-52 conflict states
+41 conflict states
 
   1  reduce/reduce  [EXPORT]  body -> block_body ; body_braced -> block_body
   1  reduce/reduce  [EXPORT]  expr -> COMPTIME braced_verb_call ; expr_braced -> COMPTIME braced_verb_call
   1  reduce/reduce  [EXPORT]  expr -> SPAWN braced_verb_call ; expr_braced -> SPAWN braced_verb_call
   1  reduce/reduce  [EXPORT]  expr -> app_braced ; expr_braced -> app_braced
   1  reduce/reduce  [EXPORT]  expr -> block_call ; expr_braced -> block_call
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK AMPERSAND AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK AMPERSAND LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK AMPERSAND UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK CARET AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK CARET LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK CARET UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  abort_ret_type -> type_expr QSTNMARK UIDENT
-  1  shift/reduce  [LESS]  type_expr -> AMPERSAND AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  type_expr -> AMPERSAND LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  type_expr -> AMPERSAND UIDENT
-  1  shift/reduce  [LESS]  type_expr -> AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  type_expr -> CARET AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  type_expr -> CARET LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  type_expr -> CARET UIDENT
-  1  shift/reduce  [LESS]  type_expr -> LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LESS]  type_expr -> UIDENT
-  2  shift/reduce  [LPAREN]  type_expr -> AT LIDENT DOLLAR UIDENT
+  1  shift/reduce  [LBRACKET]  app -> AT LIDENT DOLLAR UIDENT DOT LIDENT
+  1  shift/reduce  [LBRACKET]  app -> LIDENT DOLLAR UIDENT DOT LIDENT
+  1  shift/reduce  [LBRACKET]  app -> UIDENT DOT LIDENT
+  2  shift/reduce  [LBRACKET]  primary -> LIDENT
+  1  shift/reduce  [LBRACKET]  primary -> THIS
+  3  shift/reduce  [LPAREN]  type_expr -> AT LIDENT DOLLAR UIDENT
   1  shift/reduce  [LPAREN]  type_expr -> AT LIDENT DOLLAR UIDENT nonempty_loption(generics)
   1  shift/reduce  [LPAREN]  type_expr -> CARET AT LIDENT DOLLAR UIDENT
   1  shift/reduce  [LPAREN]  type_expr -> CARET LIDENT DOLLAR UIDENT
   1  shift/reduce  [LPAREN]  type_expr -> CARET UIDENT
-  2  shift/reduce  [LPAREN]  type_expr -> LIDENT DOLLAR UIDENT
+  3  shift/reduce  [LPAREN]  type_expr -> LIDENT DOLLAR UIDENT
   1  shift/reduce  [LPAREN]  type_expr -> LIDENT DOLLAR UIDENT nonempty_loption(generics)
-  3  shift/reduce  [LPAREN]  type_expr -> UIDENT
+  4  shift/reduce  [LPAREN]  type_expr -> UIDENT
   1  shift/reduce  [LPAREN]  type_expr -> UIDENT nonempty_loption(generics)
-  1  shift/reduce  [LPAREN LESS]  type_expr -> AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LPAREN LESS]  type_expr -> LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LPAREN LESS]  type_expr -> UIDENT
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> COMPTIME braced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> COMPTIME unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> SPAWN braced_verb_call
@@ -43,3 +27,4 @@
   1  shift/reduce  [QSTNQSTN QSTNMARK]  member_braced -> braced_verb_call
   6  shift/reduce  [RPAREN]  loption(separated_nonempty_list(COMMA,param)) ->
   1  shift/reduce  [RPAREN]  primary -> LIDENT
+  1  shift/reduce  [STAR SLASH QSTNMARK PLUS OR LESS EQEQ AND]  expr -> type_expr

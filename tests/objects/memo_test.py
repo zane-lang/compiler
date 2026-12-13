@@ -182,7 +182,7 @@ class MemoTests(unittest.TestCase):
             ("fib", "fib$fib(%primitives$I64)"),
             ("zeros", "zeros$fib(%primitives$I64)"),
             ("constant", "constant$fib(%primitives$I64)"),
-            ("ttt", "ttt$minimax(%primitives$Array<%primitives$I32, 9>, %primitives$I32)"),
+            ("ttt", "ttt$minimax(%primitives$Array[%primitives$I32, 9], %primitives$I32)"),
             ("moves", "moves$ways(moves$Move, %primitives$I64)"),
             ("spawning", "spawning$fib(%primitives$I64)"),
         ]:

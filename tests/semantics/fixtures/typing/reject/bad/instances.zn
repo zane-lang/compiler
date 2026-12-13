@@ -26,9 +26,9 @@ Unit pong(value T Type) {
 /// Two such calls per instance: the chain is followed to its end before the
 /// instances beside it, so the error comes after one chain, not after every
 /// instance the branches would need.
-type Sack<T Type> = struct { item T; }
+type Sack[T Type] = struct { item T; }
 
-Sack<T>(item T Type) => init{ item; }
+Sack[T](item T Type) => init{ item; }
 
 Unit fork(value T Type) {
 	fork(Jar(value));

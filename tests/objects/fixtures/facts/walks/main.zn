@@ -10,11 +10,11 @@ package walks;
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -25,7 +25,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 /// The `n`th argument, or `fallback` when there is none or it spells no
 /// integer.
 Int argument(n Int, fallback Int) {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), n), {
 		return fallback;
 	});
@@ -33,7 +33,7 @@ Int argument(n Int, fallback Int) {
 }
 
 /// The slot holding `key`, probing on from its home, or 0 at an empty one.
-Int find(table ListRef<Int>, key Int) {
+Int find(table ListRef[Int], key Int) {
 	mask Int = @operators$add(table:size(), @operators$negate(Int(1)));
 	h Int = @operators$add(@math$bitAnd(key, mask), Int(1));
 	d Int(1);
@@ -50,7 +50,7 @@ Int find(table ListRef<Int>, key Int) {
 }
 
 /// How many links lead from `at` to 0.
-Int depth(links ListRef<Int>, at Int) {
+Int depth(links ListRef[Int], at Int) {
 	@controlflow$branch(@operators$equal(at, Int(0)), {
 		return Int(0);
 	});
@@ -70,7 +70,7 @@ Tagged{
 } => init{ slot; weight; }
 
 /// What slot `k` holds, with its default weight.
-Int weighed(table ListRef<Int>, k Int) {
+Int weighed(table ListRef[Int], k Int) {
 	t Tagged{slot = table[k];}
 	return @operators$add(t.slot, t.weight);
 }
@@ -87,8 +87,8 @@ Int spin(k Int) {
 
 Unit main() {
 	n Int = argument(Int(1), Int(16));
-	table ListRef<Int> = @primitives$ListRef(Int);
-	links ListRef<Int> = @primitives$ListRef(Int);
+	table ListRef[Int] = @primitives$ListRef(Int);
+	links ListRef[Int] = @primitives$ListRef(Int);
 	i Int(1);
 	i!to(n) {
 		@controlflow$branch(@operators$lessThan(i, @operators$add(@operators$divide(n, Int(2)), Int(2))), {

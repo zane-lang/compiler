@@ -26,10 +26,10 @@ U8 flip(b U8) foreign "flip_bits";
 U8 negate(b U8) foreign "negate";
 U8 upper(c U8) foreign "upper";
 U8 echo(b U8) foreign "echo";
-I64 sum(xs @primitives$Array<U8, 4>, ys @primitives$List<U8>) foreign "byte_sum";
+I64 sum(xs @primitives$Array[U8, 4], ys @primitives$List[U8]) foreign "byte_sum";
 Packet swap(p Packet) foreign "swap";
-U8 apply(f U8[U8], b U8) foreign "apply";
-Packet remake(f Packet[Packet], p Packet) foreign "remake";
+U8 apply(f [U8|U8], b U8) foreign "apply";
+Packet remake(f [Packet|Packet], p Packet) foreign "remake";
 
 Unit show(text String) {
 	@program$console!print(text);
@@ -49,8 +49,8 @@ Unit main() {
 	byte(negate(U8(1)));
 	byte(upper(U8(97)));
 	byte(echo(U8(200)));
-	xs @primitives$Array<U8, 4> = @primitives$Array([U8(1), U8(2), U8(3), U8(250)]);
-	ys @primitives$List<U8> = @primitives$List(U8);
+	xs @primitives$Array[U8, 4] = @primitives$Array([U8(1), U8(2), U8(3), U8(250)]);
+	ys @primitives$List[U8] = @primitives$List(U8);
 	ys!push(U8(255));
 	ys!push(U8(128));
 	show(String(sum(xs, ys)));

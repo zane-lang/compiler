@@ -4,7 +4,7 @@
     │   ├── type: spawnSubjects$Countdown
     │   └── positions[0]: box @0 of spawnSubjects$Countdown (4 bytes) when [0]=-2
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$ListRef<spawnSubjects$Countdown>
+    │   ├── type: %primitives$ListRef[spawnSubjects$Countdown]
     │   └── positions[0]: list @0 of spawnSubjects$Countdown (4 bytes apart)
     ├── layouts[2] > layout:
     │   ├── type: %primitives$Unit
@@ -19,13 +19,13 @@
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── layouts[6] > layout:
-    │   ├── type: %primitives$List<%primitives$String>
+    │   ├── type: %primitives$List[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[7] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$List<%primitives$String>>
-    │   └── positions[0]: list @0 of %primitives$List<%primitives$String> (16 bytes apart)
+    │   ├── type: %primitives$ListRef[%primitives$List[%primitives$String]]
+    │   └── positions[0]: list @0 of %primitives$List[%primitives$String] (16 bytes apart)
     ├── layouts[8] > layout:
-    │   ├── type: %primitives$List<%primitives$I64>
+    │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[9] > layout:
     │   ├── type: %primitives$Bool
@@ -57,7 +57,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<spawnSubjects$Countdown>
+    │       │   └── layout: %primitives$ListRef[spawnSubjects$Countdown]
     │       ├── body[1] > eval > push:
     │       │   ├── list: address of #1 : ptr
     │       │   ├── value > case:
@@ -913,7 +913,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<%primitives$List<%primitives$String>>
+    │       │   └── layout: %primitives$ListRef[%primitives$List[%primitives$String]]
     │       ├── body[28] > hold:
     │       │   ├── local: #128
     │       │   ├── scope: %2
@@ -921,7 +921,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$String>
+    │       │   └── layout: %primitives$List[%primitives$String]
     │       ├── body[29] > eval > push:
     │       │   ├── list: address of #128 : ptr
     │       │   ├── value > runtime:
@@ -944,9 +944,9 @@
     │       │   ├── value > copy:
     │       │   │   ├── type: handle16
     │       │   │   ├── value: local #128 : handle16
-    │       │   │   └── layout: %primitives$List<%primitives$String>
+    │       │   │   └── layout: %primitives$List[%primitives$String]
     │       │   ├── stride: 16
-    │       │   └── layout: %primitives$List<%primitives$String>
+    │       │   └── layout: %primitives$List[%primitives$String]
     │       ├── body[31] > if:
     │       │   ├── cond: true : i1
     │       │   └── body[0] > scope:
@@ -973,14 +973,14 @@
     │       │       │   │   ├── value > snapshot:
     │       │       │   │   │   ├── type: handle16
     │       │       │   │   │   └── ptr: local #133 : ptr
-    │       │       │   │   └── layout: %primitives$List<%primitives$String>
+    │       │       │   │   └── layout: %primitives$List[%primitives$String]
     │       │       │   ├── dest: #136
     │       │       │   ├── layout: %primitives$String
     │       │       │   └── island:
     │       │       │       ├── field: 3
     │       │       │       ├── copy: 2
     │       │       │       ├── size: 16
-    │       │       │       └── layout: %primitives$List<%primitives$String>
+    │       │       │       └── layout: %primitives$List[%primitives$String]
     │       │       ├── body[3] > hold:
     │       │       │   ├── local: #140
     │       │       │   ├── scope: %137
@@ -1050,7 +1050,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$I64>
+    │       │   └── layout: %primitives$List[%primitives$I64]
     │       ├── body[34] > repeat:
     │       │   ├── count: 300 : i64
     │       │   └── body[0] > eval > push:
@@ -1072,7 +1072,7 @@
     │       │       │   └── island:
     │       │       │       ├── field: 1
     │       │       │       ├── size: 16
-    │       │       │       └── layout: %primitives$List<%primitives$I64>
+    │       │       │       └── layout: %primitives$List[%primitives$I64]
     │       │       ├── body[1] > hold:
     │       │       │   ├── local: #150
     │       │       │   ├── scope: %149
@@ -1080,7 +1080,7 @@
     │       │       │   │   ├── type: handle16
     │       │       │   │   ├── fn: zane_list_new
     │       │       │   │   └── args:
-    │       │       │   └── layout: %primitives$List<%primitives$I64>
+    │       │       │   └── layout: %primitives$List[%primitives$I64]
     │       │       └── body[2] > repeat:
     │       │           ├── count: 300 : i64
     │       │           └── body[0] > eval > push:
@@ -1150,12 +1150,12 @@
     │       │           │   ├── value > snapshot:
     │       │           │   │   ├── type: handle16
     │       │           │   │   └── ptr: local #157 : ptr
-    │       │           │   └── layout: %primitives$List<%primitives$String>
+    │       │           │   └── layout: %primitives$List[%primitives$String]
     │       │           └── island:
     │       │               ├── field: 4
     │       │               ├── copy: 3
     │       │               ├── size: 16
-    │       │               └── layout: %primitives$List<%primitives$String>
+    │       │               └── layout: %primitives$List[%primitives$String]
     │       ├── body[38] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: spawnSubjects$check(%primitives$Bool)
@@ -1821,7 +1821,7 @@
     │   │               └── right: 20 : i64
     │   └── body[2] > return: unit : void
     ├── funcs[10] > func:
-    │   ├── symbol: spawnSubjects$takeFirst(this %primitives$List<%primitives$String>)
+    │   ├── symbol: spawnSubjects$takeFirst(this %primitives$List[%primitives$String])
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: handle
     │   └── body[0] > return > escape:
@@ -2190,7 +2190,7 @@
     │   │   │   └── base: local #134 : ptr
     │   │   └── value > call:
     │   │       ├── type: handle
-    │   │       ├── fn: spawnSubjects$takeFirst(this %primitives$List<%primitives$String>)
+    │   │       ├── fn: spawnSubjects$takeFirst(this %primitives$List[%primitives$String])
     │   │       └── args[0] > deref:
     │   │           ├── type: ptr
     │   │           └── ptr > offset:
@@ -2213,7 +2213,7 @@
     │       │       ├── path: 3
     │       │       └── base: local #134 : ptr
     │       ├── args[2]: 16 : i64
-    │       └── args[3]: layout %primitives$List<%primitives$String>
+    │       └── args[3]: layout %primitives$List[%primitives$String]
     ├── funcs[26] > func:
     │   ├── symbol: zane.spawn.12
     │   ├── params[0]: local #147 : ptr
@@ -2271,7 +2271,7 @@
     │       │       ├── path: 4
     │       │       └── base: local #158 : ptr
     │       ├── args[2]: 16 : i64
-    │       └── args[3]: layout %primitives$List<%primitives$String>
+    │       └── args[3]: layout %primitives$List[%primitives$String]
     ├── funcs[28] > func:
     │   ├── symbol: zane.spawn.14
     │   ├── params[0]: local #164 : ptr

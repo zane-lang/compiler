@@ -63,8 +63,7 @@ def run(grammar: Path, output: Path, menhir: str | None, stock: bool = False,
             raise ValueError("Menhir automaton generation failed; see run.log")
         stages = [
             ("lr.py", [base.with_suffix(".automaton"), output / "context.y", expanded, "--minimize"]),
-            ("angles.py", [output / "context.y", output / "angles.y"]),
-            ("lookahead.py", [output / "angles.y", output / "exact.y", "--bracket-groups"]),
+            ("lookahead.py", [output / "context.y", output / "exact.y", "--bracket-groups"]),
             ("factor.py", [output / "exact.y", output / "factored.y"]),
             ("prove.py", [output / "factored.y", max_nodes, seconds, certificate]),
         ]
@@ -86,8 +85,7 @@ def run(grammar: Path, output: Path, menhir: str | None, stock: bool = False,
     # Source identity is checked again after the run, so an edited grammar
     # cannot accidentally inherit the certificate of an earlier snapshot.
     files = [expanded, base.with_suffix(".automaton"), output / "context.y",
-             output / "context.guards.tsv", output / "angles.y", output / "angles.guards.tsv",
-             output / "angles.angle-certificate.json", output / "exact.y",
+             output / "context.guards.tsv", output / "exact.y",
              output / "factored.y", certificate]
     manifest = {
         "schema": 1, "verdict": "PROVEN_UNAMBIGUOUS", "mode": "stock" if stock else "GLR",

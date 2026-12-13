@@ -11,14 +11,14 @@ alias Float = @primitives$F64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit elif(this Bool, condition Bool, body @concepts$Block<@primitives$Unit>) mut {
+Unit elif(this Bool, condition Bool, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$branch(@operators$conjoin(@operators$not(this), condition), body);
 	this = @operators$disjoin(this, condition);
 	return Unit();
@@ -26,7 +26,7 @@ Unit elif(this Bool, condition Bool, body @concepts$Block<@primitives$Unit>) mut
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -34,14 +34,14 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	return Unit();
 }
 
-Int argument(args @primitives$List<String>, at Int) => args[at]:parseI64() ?? Int(0);
+Int argument(args @primitives$List[String], at Int) => args[at]:parseI64() ?? Int(0);
 
 type Field = #struct {
-	xs ListRef<Float>;
-	vs ListRef<Float>;
+	xs ListRef[Float];
+	vs ListRef[Float];
 }
 
-Field(xs ^ListRef<Float>, vs ^ListRef<Float>) => init{ xs; vs; }
+Field(xs ^ListRef[Float], vs ^ListRef[Float]) => init{ xs; vs; }
 
 /// Moves the first `moved` points one step, each turned back at a wall, and
 /// gives the sum of where they are.
@@ -67,12 +67,12 @@ Float step(this Field, moved Int) mut {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	points Int = argument(args, Int(1));
 	moved Int = argument(args, Int(2));
 	passes Int = argument(args, Int(3));
-	xs ^ListRef<Float> = @primitives$ListRef(Float);
-	vs ^ListRef<Float> = @primitives$ListRef(Float);
+	xs ^ListRef[Float] = @primitives$ListRef(Float);
+	vs ^ListRef[Float] = @primitives$ListRef(Float);
 	i Int(1);
 	i!to(points) {
 		xs!push(@primitives$F64.round(@operators$multiply(i, Int(7))));

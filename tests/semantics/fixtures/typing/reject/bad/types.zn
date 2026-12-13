@@ -1,14 +1,14 @@
 package bad;
 
-type Box<T Type> = struct { item T; }
+type Box[T Type] = struct { item T; }
 
 type Holder = struct {
-	many Box<Int, Int>;
-	sized Array<Int, Int>;
-	list ListRef<Int>;
+	many Box[Int, Int];
+	sized Array[Int, Int];
+	list ListRef[Int];
 	guest &Int;
 	literal @concepts$Int;
-	inline Box<T Type>;
+	inline Box[T Type];
 }
 
 alias Loop = Loop;

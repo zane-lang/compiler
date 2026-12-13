@@ -9,7 +9,7 @@ alias String = @primitives$String;
 
 type Obj = #handle{ cType = "obj_t"; free = "obj_free"; }
 
-I64 withNull(f I64[Obj]) foreign "with_null";
+I64 withNull(f [I64|Obj]) foreign "with_null";
 
 Unit main() {
 	@program$console!print(String.escaped("before\n"));

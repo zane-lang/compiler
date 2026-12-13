@@ -9,8 +9,8 @@ Two intrinsic namespaces carry types no package declares
 storage of their own:
 
 - the literals — `@concepts$Int`, `@concepts$Float`, `@concepts$String`,
-  `@concepts$Array<T, n>`, `@concepts$Map<K, V>`;
-- a block argument — `@concepts$Block<T>`, where `T` is the type of the
+  `@concepts$Array[T, n]`, `@concepts$Map[K, V]`;
+- a block argument — `@concepts$Block[T]`, where `T` is the type of the
   value the callee passes each run.
 
 A concept is a type for checking only. A literal reaches a storage type
@@ -25,8 +25,8 @@ the CGT.
 ## Primitives: what the machine stores
 
 `@primitives$` names storage: `U8`, `I32`, `I64`, `F32`, `F64`, `Bool`, `Unit`,
-`String`, `Array<T, n>`, `ArrayRef<T, n>`, `List<T>`, `ListRef<T>`, the byte
-search's `ByteSet`, and the worker pool's `WorkerPool<T, S, E>` and
+`String`, `Array[T, n]`, `ArrayRef[T, n]`, `List[T]`, `ListRef[T]`, the byte
+search's `ByteSet`, and the worker pool's `WorkerPool[T, S, E]` and
 `EventSource`. Packages build types on them — an `Int`
 can be a struct around an `@primitives$I64`, as [`types.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/types.md) §2.6 describes
 `core`'s — or write them directly, under an alias if their authors like. A primitive

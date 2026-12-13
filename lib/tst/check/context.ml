@@ -145,7 +145,7 @@ let invalid span = mk T.Expr.Invalid Ty.Error span
 let definition env (t : Ty.t) : (Ty.type_id * definition) option =
   let types = Type_decls.types env in
   (* A distinct type's right-hand side may put a mode on the type it
-     stands for, as `Wrap<&Obj>` does, so each step looks through it. *)
+     stands for, as `Wrap[&Obj]` does, so each step looks through it. *)
   let rec go chain (t : Ty.t) =
     let t = Ty.strip_mode t in
     match Types.distinct_step types chain t with

@@ -1,7 +1,7 @@
 (* A counted loop that indexes a small array with its counter,
    strip-mined.
 
-   A hash of eight lanes keeps them in an `Array<I32, 8>` and updates the
+   A hash of eight lanes keeps them in an `Array[I32, 8]` and updates the
    lane at `bitAnd(i-1, 7)+1` for each byte (tests/perf `lanes`). LLVM
    unrolls the loop by four from wherever its range-check split leaves it,
    so the index is never a constant and the eight lanes stay in memory,

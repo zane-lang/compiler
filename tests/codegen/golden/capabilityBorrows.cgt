@@ -4,7 +4,7 @@
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$List<%primitives$String>
+    │   ├── type: %primitives$List[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
@@ -54,7 +54,7 @@
     │       │       │       │               │   ├── type: handle16
     │       │       │       │               │   ├── fn: zane_arguments
     │       │       │       │               │   └── args:
-    │       │       │       │               └── layout: %primitives$List<%primitives$String>
+    │       │       │       │               └── layout: %primitives$List[%primitives$String]
     │       │       │       └── body[1]: leave @2
     │       │       └── right: 3 : i64
     │       ├── body[1] > eval > call:
@@ -163,7 +163,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_arguments
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$String>
+    │       │   └── layout: %primitives$List[%primitives$String]
     │       ├── body[1] > if:
     │       │   ├── cond > binary:
     │       │   │   ├── type: i1
@@ -225,7 +225,7 @@
     │   │           │               │   ├── type: handle16
     │   │           │               │   ├── fn: zane_arguments
     │   │           │               │   └── args:
-    │   │           │               └── layout: %primitives$List<%primitives$String>
+    │   │           │               └── layout: %primitives$List[%primitives$String]
     │   │           └── body[1]: leave @2
     │   └── body[1] > return > binary:
     │       ├── type: i64

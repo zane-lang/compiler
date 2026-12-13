@@ -8,11 +8,11 @@ alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias Bool = @primitives$Bool;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -37,7 +37,7 @@ Int dead(health Health) => match (health) {
 }
 
 /// How many of the list's healths ran out.
-Int deaths(this ListRef<Health>) {
+Int deaths(this ListRef[Health]) {
 	count Int(0);
 	k Int(1);
 	k!to(this:size()) {
@@ -47,9 +47,9 @@ Int deaths(this ListRef<Health>) {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
-	healths ListRef<Health> = @primitives$ListRef(Health);
+	healths ListRef[Health] = @primitives$ListRef(Health);
 	state Int(7);
 	i Int(1);
 	i!to(n) {

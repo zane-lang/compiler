@@ -60,7 +60,7 @@ Operator.identity Float {
 /// the `[ ]` suffixes of the property's own type, so the construct a group opened
 /// could only be told after its closing bracket; the `{ }` body settles it at
 /// the opening bracket. The entries are lambdas, since a verb has no value form.
-Operator.fold Float[Float, Float] {
+Operator.fold [Float|Float, Float] {
 	add = Float(a Float, b Float) => a + b;
 	sub = Float(a Float, b Float) => a - b;
 	mul = Float(a Float, b Float) => a * b;
@@ -132,7 +132,7 @@ Report{
 
 /// A field whose type is a verb type holds a lambda rather than a verb.
 type Formatter = #struct {
-	render String[Float];
+	render [String|Float];
 }
 
 /// An entry of a `{ }` body is terminated whatever its value looks like, so
@@ -177,15 +177,15 @@ type Expr = #variant {
 /// Four named slots. `_count` is private, so only a method — a verb whose
 /// first parameter is `this` — can read it.
 type Environment = #struct {
-	names Array<String, 4>;
-	values Array<Float, 4>;
+	names Array[String, 4];
+	values Array[Float, 4];
 	_count Int;
 }
 
 /// Three of the four pairs start live. The last slot is left empty on
 /// purpose: it is the room `bind` fills in below, so the arrays are handed
 /// over with a placeholder in it.
-Environment.of(names Array<String, 4>, values Array<Float, 4>) => init{
+Environment.of(names Array[String, 4], values Array[Float, 4]) => init{
 	names;
 	values;
 	_count = Int(3);
@@ -308,33 +308,33 @@ String describe(op Operator) => "the " + op.symbol + " operator";
 // ---------------------------------------------------------------------------
 
 /// A parameterized type declares its parameters in a `<>` header.
-type Pair<T Type> = struct {
+type Pair[T Type] = struct {
 	left T;
 	right T;
 }
 
 /// A constructor for one carries the applied return type instead, and picks
 /// its parameter up from the first value parameter that marks it.
-Pair<T>(left T Type, right T) => init{ left; right; }
+Pair[T](left T Type, right T) => init{ left; right; }
 
 /// An operator definition is a package-scope verb named after a token. It
 /// never takes `this`, so it is not a method.
-Pair<T> +(a Pair<T Type>, b Pair<T>) => Pair(a.left + b.left, a.right + b.right);
+Pair[T] +(a Pair[T Type], b Pair[T]) => Pair(a.left + b.left, a.right + b.right);
 
 /// The prefix operator takes one parameter, and flips a composite one
 /// component at a time.
-Pair<T> ~(value Pair<T Type>) => Pair(~value.left, ~value.right);
+Pair[T] ~(value Pair[T Type]) => Pair(~value.left, ~value.right);
 
 /// A verb introduces a number parameter the same way, inside a parameter's
 /// own type.
-T first(values Array<T Type, n @concepts$Int>) => values[1];
+T first(values Array[T Type, n @concepts$Int]) => values[1];
 
 /// A concept-typed parameter accepts a source literal and lowers it.
 String quote(text @concepts$String) => "\"" + String(text) + "\"";
 
-/// A map literal carries `@concepts$Map<K, V>` the way an array literal
-/// carries `@concepts$Array<T, n>`, and is lowered by whatever consumes it.
-Unit record(entries @concepts$Map<String, Float>) {
+/// A map literal carries `@concepts$Map[K, V]` the way an array literal
+/// carries `@concepts$Array[T, n]`, and is lowered by whatever consumes it.
+Unit record(entries @concepts$Map[String, Float]) {
 	return Unit();
 }
 
@@ -344,17 +344,17 @@ Unit record(entries @concepts$Map<String, Float>) {
 /// parameter, of concept type `Type`, so the call writes a type where a value
 /// goes. Types are compile-time values, so the type is an ordinary
 /// argument rather than a second kind of bracket at the call.
-type Slots<T Type, n @concepts$Int> = struct {
-	items Array<T, n>;
+type Slots[T Type, n @concepts$Int] = struct {
+	items Array[T, n];
 }
 
-Slots<T, n>(T Type, n @concepts$Int) => init{ items = Array(T, n); }
+Slots[T, n](T Type, n @concepts$Int) => init{ items = Array(T, n); }
 
 // ---------------------------------------------------------------------------
 // Retrying: constructors that take the last argument after the `)`
 // ---------------------------------------------------------------------------
 
-/// A verb declaring a `@concepts$Block<@primitives$Unit>` parameter is how a package that is not
+/// A verb declaring a `@concepts$Block[@primitives$Unit]` parameter is how a package that is not
 /// `core` writes control flow of its own. A constructor may declare one too,
 /// since a constructor is an ordinary call -- so its last argument trails the
 /// `)` the way a function call's does.
@@ -362,13 +362,13 @@ type Retry = struct {
 	attempts Int;
 }
 
-Retry(attempts Int, body @concepts$Block<@primitives$I64>) {
+Retry(attempts Int, body @concepts$Block[@primitives$I64]) {
 	@controlflow$repeat(attempts, body);
 	return init{ attempts; }
 }
 
 /// A named constructor takes one on the same terms.
-Retry.upTo(limit Int, body @concepts$Block<@primitives$I64>) {
+Retry.upTo(limit Int, body @concepts$Block[@primitives$I64]) {
 	@controlflow$repeat(limit, body);
 	return init{ attempts = limit; }
 }
@@ -377,10 +377,10 @@ Retry.upTo(limit Int, body @concepts$Block<@primitives$I64>) {
 /// whose last parameter is a map takes one there.
 type Snapshot = #struct {
 	label String;
-	taken Map<String, Float>;
+	taken Map[String, Float];
 }
 
-Snapshot(label String, taken @concepts$Map<String, Float>) => init{ label; taken; }
+Snapshot(label String, taken @concepts$Map[String, Float]) => init{ label; taken; }
 
 // ---------------------------------------------------------------------------
 // Reporting
@@ -447,7 +447,7 @@ Unit main() {
 	literal Float = program.number ?? Float(0);
 
 	// A lambda-variable is an ordinary symbol whose type is a function type.
-	blend Float[Float, Float] = Float(a Float, b Float) => (a + b) / Float(2);
+	blend [Float|Float, Float] = Float(a Float, b Float) => (a + b) / Float(2);
 
 	// The same declaration, in the shorthand that drops the `= literal`.
 	double Float(value Float) => value * Float(2);
@@ -465,7 +465,7 @@ Unit main() {
 	// A map literal is a `{ }` body of `;`-terminated `key, value` entries. It
 	// carries no introducing token, so the mark after its first expression
 	// distinguishes a map literal from a block argument.
-	labels Map<String, Float> = {
+	labels Map[String, Float] = {
 		"x", Float(3);
 		"y", Float(4);
 	}
@@ -512,8 +512,8 @@ Unit main() {
 	room Slots(Int, 4);
 
 	// The type passed may be applied, or a reference to a named type.
-	shelf Slots(Pair<Int>, 2);
-	bound Slots(&Pair<Int>, 2);
+	shelf Slots(Pair[Int], 2);
+	bound Slots(&Pair[Int], 2);
 
 	// Both maps again, in a context whose expected type is `Int` rather than String.
 	spread Int = Operator.mul.precedence - Operator.add.precedence;
@@ -551,7 +551,7 @@ Unit main() {
 	mark!widen(spread);
 
 	// Both operator definitions above, on one expression.
-	shifted Pair<Int> = ~Pair(spread, mark.length) + Pair(1, 1);
+	shifted Pair[Int] = ~Pair(spread, mark.length) + Pair(1, 1);
 
 	// The compiler namespaces are reachable where a machine type is meant.
 	bits @primitives$I64(loudest.exitCode);
@@ -586,7 +586,7 @@ Unit main() {
 
 /// A subject that introduces a type parameter: a method for a subject of any
 /// type (generics.md §3.7).
-Unit drive(this S Type, step Bool[this S] mut) mut {
+Unit drive(this S Type, step [Bool|this S] mut) mut {
 	this!@controlflow$work(step);
 	return Unit();
 }

@@ -14,7 +14,7 @@ for line in source.with_suffix('.guards.tsv').read_text().splitlines():
     guards[key.strip()] = tokens.split()
 wrapped = set()
 if '--bracket-groups' in sys.argv:
-    opens = {'LPAREN': 'RPAREN', 'LBRACKET': 'RBRACKET', 'LCURLY': 'RCURLY', 'GLESS': 'GMORE'}
+    opens = {'LPAREN': 'RPAREN', 'LBRACKET': 'RBRACKET', 'LCURLY': 'RCURLY'}
     all_follow = sorted({t for tokens in guards.values() for t in tokens} | {x for rs in rules.values() for r in rs for x in r if x not in rules} | {'$'})
     chunks = {}
     extra = {}

@@ -7,7 +7,7 @@
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[2] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$I64>
+    │   ├── type: %primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
@@ -41,7 +41,7 @@
             │   │   ├── type: handle16
             │   │   ├── list: #13
             │   │   └── body:
-            │   └── layout: %primitives$ListRef<%primitives$I64>
+            │   └── layout: %primitives$ListRef[%primitives$I64]
             ├── body[1] > eval > push:
             │   ├── list: address of #1 : ptr
             │   ├── value: 1 : i64

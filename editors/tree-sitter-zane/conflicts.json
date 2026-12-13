@@ -4,29 +4,6 @@
   "conflicts": [
     {
       "rules": [
-        "_body_decl_block_body_",
-        "_body_decl_shorthand_body_",
-        "_body_decl_shorthand_body_braced_",
-        "enum_map_decl",
-        "type_expr"
-      ],
-      "symbol_sequence": [
-        "name_type"
-      ],
-      "lookahead": "'<'"
-    },
-    {
-      "rules": [
-        "type_expr"
-      ],
-      "symbol_sequence": [
-        "'&'",
-        "name_type"
-      ],
-      "lookahead": "'<'"
-    },
-    {
-      "rules": [
         "simple_decl",
         "trailing_var_shorthand",
         "type_expr"
@@ -36,17 +13,6 @@
         "name_type"
       ],
       "lookahead": "'('"
-    },
-    {
-      "rules": [
-        "abort_ret_type"
-      ],
-      "symbol_sequence": [
-        "type_expr",
-        "'?'",
-        "name_type"
-      ],
-      "lookahead": "'<'"
     },
     {
       "rules": [
@@ -61,6 +27,21 @@
         "name_type"
       ],
       "lookahead": "'('"
+    },
+    {
+      "rules": [
+        "name_expr",
+        "simple_decl",
+        "simple_decl_braced"
+      ],
+      "symbol_sequence": [
+        "identifier",
+        "name_type",
+        "'('",
+        "'{'",
+        "identifier"
+      ],
+      "lookahead": "'['"
     },
     {
       "rules": [
@@ -93,6 +74,20 @@
         "name_type"
       ],
       "lookahead": "'('"
+    },
+    {
+      "rules": [
+        "expr",
+        "ret_type"
+      ],
+      "symbol_sequence": [
+        "identifier",
+        "name_type",
+        "'('",
+        "'{'",
+        "type_expr"
+      ],
+      "lookahead": "'=='"
     },
     {
       "rules": [
@@ -199,6 +194,38 @@
         "expr"
       ],
       "lookahead": "'?'"
+    },
+    {
+      "rules": [
+        "app",
+        "enum_map_decl"
+      ],
+      "symbol_sequence": [
+        "identifier",
+        "name_type",
+        "'('",
+        "'{'",
+        "name_type",
+        "'.'",
+        "identifier"
+      ],
+      "lookahead": "'['"
+    },
+    {
+      "rules": [
+        "name_expr",
+        "param"
+      ],
+      "symbol_sequence": [
+        "identifier",
+        "name_type",
+        "'('",
+        "'{'",
+        "name_type",
+        "'('",
+        "identifier"
+      ],
+      "lookahead": "'['"
     },
     {
       "rules": [

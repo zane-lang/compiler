@@ -6,9 +6,9 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias List<T Type> = @primitives$List<T>;
-alias ListRef<T Type> = @primitives$ListRef<T>;
-alias Words = List<String>;
+alias List[T Type] = @primitives$List[T];
+alias ListRef[T Type] = @primitives$ListRef[T];
+alias Words = List[String];
 
 Unit say(text String) {
 	@program$console!print(text);
@@ -23,15 +23,15 @@ Unit check(label String, ok Bool) {
 	return Unit();
 }
 
-type Bag = struct { words List<String>; count Int; }
-Bag(words List<String>, count Int) => init{ words; count; }
+type Bag = struct { words List[String]; count Int; }
+Bag(words List[String], count Int) => init{ words; count; }
 
 type Shelf = #struct { bag Bag; }
 Shelf(bag Bag) => init{ bag; }
 
 /// A list built in the callee's scope and returned, so its block escapes.
-List<String> made(n Int) {
-	words List<String> = @primitives$List(String);
+List[String] made(n Int) {
+	words List[String] = @primitives$List(String);
 	i Int(1);
 	@controlflow$repeat(n, {
 		words!push(@operators$concat(String("w"), String(i)));
@@ -42,20 +42,20 @@ List<String> made(n Int) {
 
 /// A borrowed list is read where it is, and its size is what the caller's
 /// list held.
-Int sizeOf(words List<String>) => words:size();
+Int sizeOf(words List[String]) => words:size();
 
 /// A copy made inside the callee, grown there, and left behind.
-Int grownSize(words List<String>) {
-	mine List<String> = words;
+Int grownSize(words List[String]) {
+	mine List[String] = words;
 	mine!push(String("extra"));
 	return mine:size();
 }
 
 Unit main() {
-	a List<String> = @primitives$List(String);
+	a List[String] = @primitives$List(String);
 	a!push(String("one"));
 	a!push(String("two"));
-	b List<String> = a;
+	b List[String] = a;
 	b!push(String("three"));
 	b[Int(1)] = String("changed");
 	check(String("a bound copy grows on its own"), @operators$equal(a:size(), Int(2)));
@@ -69,7 +69,7 @@ Unit main() {
 	check(String("a borrowed list reads the caller's"), @operators$equal(sizeOf(a), Int(3)));
 	check(String("a copy in the callee leaves the caller's alone"), @operators$conjoin(@operators$equal(grownSize(a), Int(4)), @operators$equal(a:size(), Int(3))));
 
-	r List<String> = made(Int(5));
+	r List[String] = made(Int(5));
 	check(String("a returned list keeps its elements"), @operators$conjoin(@operators$equal(r:size(), Int(5)), @operators$equal(r[Int(5)], String("w5"))));
 
 	bag Bag(r, Int(5));
@@ -83,16 +83,16 @@ Unit main() {
 	shelf.bag.words!push(String("shelved"));
 	check(String("a list in an owner's value field grows in place"), @operators$conjoin(@operators$equal(shelf.bag.words:size(), Int(6)), @operators$equal(bag.words:size(), Int(5))));
 
-	nested List<List<String>> = @primitives$List(Words);
+	nested List[List[String]] = @primitives$List(Words);
 	nested!push(a);
 	nested!push(a);
 	nested[Int(1)]!push(String("inner"));
 	check(String("lists nested in a list are each their own"), @operators$conjoin(@operators$equal(nested[Int(1)]:size(), Int(4)), @operators$equal(nested[Int(2)]:size(), Int(3))));
-	copy List<List<String>> = nested;
+	copy List[List[String]] = nested;
 	copy[Int(2)][Int(1)] = String("deep");
 	check(String("a copy of a nested list is deep"), @operators$equal(nested[Int(2)][Int(1)], String("changed")));
 
-	owners ListRef<List<String>> = @primitives$ListRef(Words);
+	owners ListRef[List[String]] = @primitives$ListRef(Words);
 	owners!push(a);
 	owners[Int(1)]!push(String("held"));
 	check(String("a list pushed into a ListRef is a copy"), @operators$conjoin(@operators$equal(owners[Int(1)]:size(), Int(4)), @operators$equal(a:size(), Int(3))));

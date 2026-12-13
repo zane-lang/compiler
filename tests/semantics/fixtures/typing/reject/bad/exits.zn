@@ -52,7 +52,7 @@ Unit lambdaExits() {
 /// An enum map's entries, too.
 type Step = enum [ only ];
 
-Step.run Unit[] {
+Step.run [Unit|] {
 	only = Unit() {
 		@controlflow$exitFromCall();
 		return Unit();

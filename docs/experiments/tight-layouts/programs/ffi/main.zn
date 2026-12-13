@@ -12,7 +12,7 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
 Int size(fallback Int) {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(2)), {
 		return fallback;
 	});
@@ -20,7 +20,7 @@ Int size(fallback Int) {
 }
 
 Int which() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return Int(0);
 	});

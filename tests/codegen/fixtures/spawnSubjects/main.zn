@@ -13,11 +13,11 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
-alias List<T Type> = @primitives$List<T>;
-alias Words = List<String>;
+alias ListRef[T Type] = @primitives$ListRef[T];
+alias List[T Type] = @primitives$List[T];
+alias Words = List[String];
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -97,7 +97,7 @@ Bool bannerRight() => @operators$equal(banner, String("subject"));
 
 Unit main() {
 	// Two elements of one list.
-	xs ListRef<Countdown> = @primitives$ListRef(Countdown);
+	xs ListRef[Countdown] = @primitives$ListRef(Countdown);
 	xs!push(Countdown.done(Unit()));
 	xs!push(Countdown.done(Unit()));
 	@controlflow$branch(true, {
@@ -169,7 +169,7 @@ Unit main() {
 
 	// A result that owns a block it took from its subject, reached through
 	// an owner, so the block was in the call's subject region.
-	ys ListRef<Words> = @primitives$ListRef(Words);
+	ys ListRef[Words] = @primitives$ListRef(Words);
 	words Words = @primitives$List(String);
 	words!push(@operators$concat(String("taken out "), String("of the subject")));
 	ys!push(words);
@@ -182,11 +182,11 @@ Unit main() {
 
 	// An intrinsic `mut` method spawned on a local, while the spawner grows
 	// a list of its own, and on an element reached through an owner.
-	ns List<Int> = @primitives$List(Int);
+	ns List[Int] = @primitives$List(Int);
 	@controlflow$repeat(Int(300), { ns!push(Int(2)); });
 	@controlflow$branch(true, {
 		spawn ns!push(Int(3));
-		mine List<Int> = @primitives$List(Int);
+		mine List[Int] = @primitives$List(Int);
 		@controlflow$repeat(Int(300), { mine!push(Int(4)); });
 	});
 	check(@operators$conjoin(@operators$equal(ns:size(), Int(301)), @operators$equal(ns[Int(301)], Int(3))));

@@ -79,7 +79,7 @@ LITERAL_PAYLOADS = {
     "lib/tst/model/intrinsics.ml": (3, "builds the concept types that intrinsic signatures take"),
     "lib/tst/passes/type_decls.ml": (
         2,
-        "resolves a written `@concepts$Array<T, n>` or `@concepts$Map<K, V>` into its type",
+        "resolves a written `@concepts$Array[T, n]` or `@concepts$Map[K, V]` into its type",
     ),
     "lib/tst/model/ty.ml": (
         17,

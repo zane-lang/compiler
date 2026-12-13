@@ -21,10 +21,10 @@ Text named(n Int) {
 }
 
 /// A generic one, whose instance the program shares rather than imports.
-type Held<T Type> = struct {
+type Held[T Type] = struct {
 	value T;
 }
 
-Held<T>(v T Type) => init{
+Held[T](v T Type) => init{
 	value = v;
 }

@@ -52,7 +52,7 @@ What it does to the program, and what about Zane makes it sound.
 - **Design:** [`design/lowering.md`](design/lowering.md) low-L11
 - **Effect:** not measured
 
-A verb with a `@concepts$Block<T>` parameter, or any other concept parameter
+A verb with a `@concepts$Block[T]` parameter, or any other concept parameter
 such as a literal, has no function of its own: each call is replaced by the
 body, with the block or literal spliced in. `branch` becomes an `if`,
 `repeat` a counted loop, and an `implicit Int(value @concepts$Int)` embeds
@@ -224,9 +224,9 @@ copies it.
 - **Design:** [`design/lowering.md`](design/lowering.md) §9, "Snapshots"
 - **Effect:** lets LLVM forward stores to loads, keep fields in registers
   across loops and vectorize them, which no atomic load allows. Summing a
-  `List<Int>` in a program that spawns a call writing nothing back: 6.00 G
+  `List[Int]` in a program that spawns a call writing nothing back: 6.00 G
   instructions as snapshots, 3.50 G as plain loads, what the program takes
-  without its spawn. A library's automaton reading a `List<I32>` table in
+  without its spawn. A library's automaton reading a `List[I32]` table in
   its own loop, as core's `regex` does (tests/perf `automaton`): 1.37 G
   instructions in an object built for any program, 0.24 G in one built for
   the program
@@ -585,7 +585,7 @@ function into itself, and runs no partial inliner at `-O2`.
 - **Builds:** every build; only an optimized build's passes gain from it
 - **Where:** `lib/optimize/strip.ml`
 - **Design:** the comment at the top of `strip.ml`
-- **Effect:** `tests/perf` `lanes`, eight hash lanes in an `Array<Int, 8>`
+- **Effect:** `tests/perf` `lanes`, eight hash lanes in an `Array[Int, 8]`
   updated at `bitAnd(i - 1, 7) + 1`, takes 6% more estimated cycles
   optimized without it; `wrapped`, `digest`'s hash over a core-style
   `Int`, 3.3 times the estimated cycles when its step is not read through

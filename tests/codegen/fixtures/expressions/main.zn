@@ -14,7 +14,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");
@@ -62,7 +62,7 @@ Unit started(n @concepts$Int) {
 Unit starts() => started(1);
 
 type Row = #struct {
-	items ListRef<Int>;
+	items ListRef[Int];
 }
 
 Row() => init{

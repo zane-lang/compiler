@@ -3,7 +3,7 @@ package bad;
 /// A verb that takes a block or a literal is written out at each call to it
 /// (docs/design/lowering.md low-L11), so it cannot reach a call to itself: not
 /// directly, and not through another such verb.
-Unit forever(body @concepts$Block<@primitives$Unit>) {
+Unit forever(body @concepts$Block[@primitives$Unit]) {
 	forever(body);
 	return Unit();
 }
@@ -20,7 +20,7 @@ Unit pong(times @concepts$Int) {
 
 /// A lambda is a function of its own, and is not written out: it may call
 /// the verb it is written in.
-Unit relay(body @concepts$Block<@primitives$Unit>) {
+Unit relay(body @concepts$Block[@primitives$Unit]) {
 	again Unit() {
 		relay({ });
 		return Unit();
@@ -31,7 +31,7 @@ Unit relay(body @concepts$Block<@primitives$Unit>) {
 /// A subscript's body is written out where it is used, so a call through one
 /// reaches the verb again.
 type Stand = struct {
-	items Array<Int, 2>;
+	items Array[Int, 2];
 }
 
 (this Stand)[index Int] => this.items[around(this, 1)];
@@ -57,12 +57,12 @@ Unit spun() {
 type Kettle = struct { tag Int; n Unit; }
 Kettle{ tag Int; n Unit = boil({ }); } => init{ tag; n; }
 
-Unit boil(body @concepts$Block<@primitives$Unit>) {
+Unit boil(body @concepts$Block[@primitives$Unit]) {
 	k Kettle = Kettle{ tag = Int(0); }
 	return Unit();
 }
 
-Unit steep(body @concepts$Block<@primitives$Unit>) {
+Unit steep(body @concepts$Block[@primitives$Unit]) {
 	k Kettle = Kettle{ tag = Int(0); n = Unit(); }
 	return Unit();
 }

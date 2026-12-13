@@ -10,11 +10,11 @@ alias Float = @primitives$F64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -25,7 +25,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
 Int size(fallback Int) {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
 	});
@@ -61,7 +61,7 @@ Int next(this Rng) mut {
 Int pick(this Rng, bound Int) mut => modulo(over(this!next(), Int(65536)), bound);
 
 type Deck = #struct {
-	items ListRef<Int>;
+	items ListRef[Int];
 }
 
 Deck() => init{

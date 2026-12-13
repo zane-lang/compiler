@@ -4,7 +4,7 @@
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$List<%primitives$String>
+    │   ├── type: %primitives$List[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
@@ -39,7 +39,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_arguments
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$String>
+    │       │   └── layout: %primitives$List[%primitives$String]
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: arguments$check(%primitives$Bool)

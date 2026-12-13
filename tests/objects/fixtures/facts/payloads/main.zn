@@ -9,9 +9,9 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -21,7 +21,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 
 /// A list of indices or a single value.
 type Source = variant {
-	many @primitives$List<Int>;
+	many @primitives$List[Int];
 	one Int;
 }
 
@@ -29,7 +29,7 @@ Int twice(x Int) => @operators$multiply(x, Int(2));
 
 /// Twice the sum of 1 to `reach`, plus one for each index of `src` whose
 /// record is below 5, or its value for each step.
-Int scan(recs ListRef<Int>, src Source, reach Int) {
+Int scan(recs ListRef[Int], src Source, reach Int) {
 	sum Int(0);
 	i Int(1);
 	i!to(reach) {
@@ -52,7 +52,7 @@ Source pick(n Int) {
 	@controlflow$branch(@operators$lessThan(n, Int(5)), {
 		return Source.one(Int(77));
 	});
-	xs @primitives$List<Int> = @primitives$List(Int);
+	xs @primitives$List[Int] = @primitives$List(Int);
 	k Int(1);
 	k!to(Int(100)) {
 		xs!push(Int(1));
@@ -61,9 +61,9 @@ Source pick(n Int) {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
-	recs ListRef<Int> = @primitives$ListRef(Int);
+	recs ListRef[Int] = @primitives$ListRef(Int);
 	recs!push(Int(3));
 	@program$console!print(@operators$concat(String(scan(recs, pick(n), Int(100))), String.escaped("\n")));
 	return Unit();

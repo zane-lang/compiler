@@ -17,13 +17,13 @@ type Log = #handle{ cType = "log_t"; }
 ^Obj make(value I64) foreign "obj_new";
 I64 value(this Obj) foreign "obj_value";
 
-I64 eachWord(f I64[String], text String) foreign "each_word";
-I64 withList(f I64[@primitives$List<I64>]) foreign "with_list";
-I64 withArray(f I64[@primitives$Array<I64, 3>]) foreign "with_array";
-I64 withObject(f I64[Obj], o Obj) foreign "with_object";
-Unit give(this Log, f Unit[^Obj], value I64) mut foreign "log_give";
+I64 eachWord(f [I64|String], text String) foreign "each_word";
+I64 withList(f [I64|@primitives$List[I64]]) foreign "with_list";
+I64 withArray(f [I64|@primitives$Array[I64, 3]]) foreign "with_array";
+I64 withObject(f [I64|Obj], o Obj) foreign "with_object";
+Unit give(this Log, f [Unit|^Obj], value I64) mut foreign "log_give";
 I64 freed(this Log) foreign "log_freed";
-I64 withScratch(f I64[String]) foreign "with_scratch";
+I64 withScratch(f [I64|String]) foreign "with_scratch";
 I64 scribble() foreign "scribble";
 
 Unit show(text String) {
@@ -38,10 +38,10 @@ Unit main() {
 		show(word);
 		return I64(1);
 	}, String("one three five"))));
-	show(String(withList(I64(xs @primitives$List<I64>) {
+	show(String(withList(I64(xs @primitives$List[I64]) {
 		return @operators$add(xs:size(), xs[I64(3)]);
 	})));
-	show(String(withArray(I64(xs @primitives$Array<I64, 3>) {
+	show(String(withArray(I64(xs @primitives$Array[I64, 3]) {
 		return @operators$add(xs[I64(1)], xs[I64(3)]);
 	})));
 	o ^Obj = make(I64(42));

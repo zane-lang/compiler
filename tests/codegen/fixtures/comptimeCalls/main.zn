@@ -15,14 +15,14 @@ alias Float = @primitives$F64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -92,8 +92,8 @@ String repeated(word String, times Int) {
 	return out;
 }
 
-List<Int> squares(n Int) {
-	values List<Int> = @primitives$List(Int);
+List[Int] squares(n Int) {
+	values List[Int] = @primitives$List(Int);
 	i Int(1);
 	i!to(n) {
 		values!push(@operators$multiply(i, i));
@@ -111,7 +111,7 @@ Int?Int divide(a Int, b Int) {
 /// The build's arguments, joined with `,`: the runtime's `arguments` reads
 /// the build machine inside a marked call.
 String joined(runtime &@runtime$Runtime) {
-	args List<String> = runtime:arguments();
+	args List[String] = runtime:arguments();
 	out String("");
 	i Int(1);
 	i!to(args:size()) {
@@ -133,7 +133,7 @@ Bool ordered(runtime &@runtime$Runtime) {
 	return @operators$not(@operators$lessThan(second, first));
 }
 
-Int twice(f Int[Int], x Int) => f(f(x));
+Int twice(f [Int|Int], x Int) => f(f(x));
 
 Int double(x Int) => @operators$multiply(x, Int(2));
 
@@ -185,7 +185,7 @@ Unit locals() {
 	}
 	check(@operators$equal(comptime double(total), Int(20)));
 	check(@operators$equal(comptime double(i), Int(10)));
-	values List<Int> = @primitives$List(Int);
+	values List[Int] = @primitives$List(Int);
 	values!push(Int(3));
 	values!push(Int(4));
 	check(@operators$equal(comptime values:size(), Int(2)));
@@ -236,7 +236,7 @@ Unit main() {
 	check(@operators$equal(corners(comptime biggest(Int(2))), Int(0)));
 	s String = comptime repeated(String("ab"), Int(3));
 	check(@operators$equal(s, String("ababab")));
-	l List<Int> = comptime squares(Int(5));
+	l List[Int] = comptime squares(Int(5));
 	check(@operators$equal(l:size(), Int(5)));
 	check(@operators$equal(l[Int(5)], Int(25)));
 	l!push(Int(36));

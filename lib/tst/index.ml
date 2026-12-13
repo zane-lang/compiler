@@ -72,13 +72,13 @@ let params_to_string (ps : Ty.param list) =
   match ps with
   | [] -> ""
   | ps ->
-      "<"
+      "["
       ^ String.concat ", "
           (List.map
              (fun (p : Ty.param) ->
                p.Ty.name ^ match p.Ty.kind with Ty.Type_kind -> " Type" | Ty.Number_kind -> " @concepts$Int")
              ps)
-      ^ ">"
+      ^ "]"
 
 let fields_to_string fs = String.concat "; " (List.map (fun (n, t) -> n ^ " " ^ Ty.to_string t) fs)
 

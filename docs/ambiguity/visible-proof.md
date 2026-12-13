@@ -7,8 +7,9 @@ certificate this document's tools produce is conditional on the correctness of
 the trusted components listed below. [formal-proof.md](formal-proof.md) proves
 the same result in Lean, from the text of `parser.mly`, and does not rely on
 those components.
-A type value is a whole positional argument of any call, and may be any type
-([experiments.md](experiments.md#a-type-in-every-call)).
+A type is an expression: an argument, an operand or an initial value, never
+the base of a call, a subscript or a field access
+([proof-obligations.md](proof-obligations.md#where-the-current-conflicts-come-from)).
 
 The proof counts syntactic derivations with semantic actions erased. Thus it
 also covers every assignment of token payloads and every subset of parses
@@ -98,25 +99,7 @@ expansion. Duplicate shapes, noninjective normalization of parameterized
 symbol names, unproductive starts, and unfamiliar action formats fail
 closed. The current source has no duplicate production shapes.
 
-### 2. Unique generic-angle annotation
-
-Ordinary `<` and `>` are also comparison and declaration-operator tokens.
-They cannot all be treated as visible brackets.
-
-The checker certifies that every generic opening `<` has predecessor
-`UIDENT` and a successor other than `LPAREN`. Every ordinary `<` fails this
-condition. It also checks that generic interiors contain no ordinary `<` or
-`>` through any nonterminal expansion. Consequently every accepted token
-string has the same generic opening positions, and each `>` while a generic
-region is open is its matching generic close. Tag these occurrences
-`GLESS`/`GMORE`.
-
-Each original derivation has exactly one tagged derivation, and competing
-parses of an original string have the same tags. Proving the tagged grammar
-unambiguous therefore proves the original accepted parse relation
-unambiguous. The former bare-type-as-expression grammar fails this check.
-
-### 3. Eliminate the guards exactly
+### 2. Eliminate the guards exactly
 
 Partition guarded nonterminals by their following token, and where necessary
 by their first token or epsilon. Sequence nonterminals pass a child's guard
@@ -134,7 +117,7 @@ Remove deterministic unit aliases and uniquely epsilon-only nonterminals,
 factor shared prefixes, and quotient structurally bisimilar equations.
 Repeated alternatives remain repeated: they are derivation multiplicities.
 
-### 4. Check regular horizontal recursion
+### 3. Check regular horizontal recursion
 
 Replace each directly matched bracket group by an opaque unit. Compute
 strongly connected components of the remaining nonterminal dependency graph.
@@ -146,7 +129,7 @@ The current grammar passes every component. Components with nonlinear,
 two-sided, or mixed-orientation recursion are rejected by this proof method.
 Passing this structural check alone is not an unambiguity proof.
 
-### 5. Compile counted horizontal languages
+### 4. Compile counted horizontal languages
 
 A right-linear component has one entry per nonterminal and a shared final
 state. A left-linear component has a shared entry and one final state per
@@ -163,7 +146,7 @@ Bracket atoms still distinguish their inner languages. Different atoms with
 the same opening token may recognize overlapping bodies, so proving each
 horizontal automaton alone would be insufficient.
 
-### 6. Exact visible-stack fixed point
+### 5. Exact visible-stack fixed point
 
 Expand bracket atoms into visible calls with a saved return state and matching
 closing token. A bracket body's entry/end pair is a fragment. Internal

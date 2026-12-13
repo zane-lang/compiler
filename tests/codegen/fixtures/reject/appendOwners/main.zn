@@ -7,9 +7,9 @@ alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
 Unit main() {
-	words @primitives$List<String> = @primitives$List(String);
+	words @primitives$List[String] = @primitives$List(String);
 	words!push(String("a"));
-	more @primitives$List<String> = @primitives$List(String);
+	more @primitives$List[String] = @primitives$List(String);
 	more!appendRange(words, I64(1), I64(1));
 	@program$console!print(String(more:size()));
 	return Unit();

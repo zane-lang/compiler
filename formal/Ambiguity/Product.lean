@@ -1,7 +1,7 @@
 import Ambiguity.Quotient
 
 /-!
-# Angle tagging, bracket tokens, and plain grammars
+# Bracket tokens and plain grammars
 
 These functions compute the grammars of the pipeline. The facts the proof
 needs about them are established by verified checks or by their own lemmas.
@@ -9,28 +9,10 @@ needs about them are established by verified checks or by their own lemmas.
 
 namespace Ambiguity
 
-/-! ## Angle tagging -/
-
-def tagSym : Sym → Sym
-  | .t a => .t (if a = "LESS" then "GLESS" else if a = "MORE" then "GMORE" else a)
-  | s => s
-
-def tagRule (r : GRule) : GRule :=
-  if r.rhs.contains (.t "LESS") && r.rhs.contains (.t "MORE") then
-    { rhs := r.rhs.map tagSym, guard := r.guard }
-  else r
-
-def tagGuard (g : List Tok) : List Tok :=
-  g ++ (if g.contains "LESS" then ["GLESS"] else []) ++ (if g.contains "MORE" then ["GMORE"] else [])
-
-def tagGrammar (G : GGrammar) : GGrammar :=
-  { rules := G.rules.map fun rs => rs.map fun r => let r' := tagRule r; { r' with guard := tagGuard r'.guard },
-    start := G.start }
-
 /-! ## Bracket tokens -/
 
 def bracketPairs : List (Tok × Tok) :=
-  [("LPAREN", "RPAREN"), ("LBRACKET", "RBRACKET"), ("LCURLY", "RCURLY"), ("GLESS", "GMORE")]
+  [("LPAREN", "RPAREN"), ("LBRACKET", "RBRACKET"), ("LCURLY", "RCURLY")]
 
 def closerOf (o : Tok) : Option Tok := bracketPairs.lookup o
 def isOpen (a : Tok) : Bool := (closerOf a).isSome

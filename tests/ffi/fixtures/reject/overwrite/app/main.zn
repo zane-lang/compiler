@@ -29,15 +29,15 @@ Unit reopen(this Owner, file ^fs$File) mut {
 	return Unit();
 }
 
-type Box<T Type> = #struct {
+type Box[T Type] = #struct {
 	v T;
 }
 
 type Deep = #struct {
-	_box Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<fs$File>>>>>>>>>>>>>>>>>;
+	_box Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[fs$File]]]]]]]]]]]]]]]]];
 }
 
-Unit refill(this Deep, box ^Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<Box<fs$File>>>>>>>>>>>>>>>>>) mut {
+Unit refill(this Deep, box ^Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[fs$File]]]]]]]]]]]]]]]]]) mut {
 	this._box = box;
 	return Unit();
 }

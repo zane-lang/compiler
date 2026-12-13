@@ -31,7 +31,7 @@ type t =
   (* A block, or a block given on by a parameter that holds one. *)
   | Block
   (* An array literal written with stored elements, given to a
-     `@concepts$Array<T, n>` parameter whose element type [elem] has
+     `@concepts$Array[T, n]` parameter whose element type [elem] has
      storage (Build.stored_elements): the array of [count] elements is
      made where the call is written, from the argument as [written]. *)
   | Array of { elem : Tty.t; count : Tty.number; written : T.Expr.t }
@@ -46,7 +46,7 @@ type t =
      [walk]; one with no leaves is passed as written. *)
   | Written of T.Expr.t
 
-(* The element type and count of a `@concepts$Array<T, n>` type whose
+(* The element type and count of a `@concepts$Array[T, n]` type whose
    elements have storage. *)
 let stored_array (ty : Tty.t) =
   match ty with

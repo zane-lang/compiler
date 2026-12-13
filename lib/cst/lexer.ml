@@ -12,6 +12,7 @@ let rec token buf =
   | "(" -> LPAREN
   | ")" -> RPAREN
   | "," -> COMMA
+  | "|" -> PIPE
   | "{" -> LCURLY
   | "}" -> RCURLY
   | "[" -> LBRACKET

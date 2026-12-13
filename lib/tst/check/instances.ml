@@ -10,7 +10,7 @@ open Context
 
 
 (* How many instances of one declaration along one chain of instantiations
-   are enough to call it recursion without end: `f<T>` calling `f<Pair<T>>`,
+   are enough to call it recursion without end: `f[T]` calling `f[Pair[T]]`,
    which no program can finish instantiating. Instances are deduplicated by
    their arguments, so a chain that only revisits a fixed set of arguments
    stops growing; only a chain that keeps reaching new arguments gets this
@@ -113,7 +113,7 @@ let verb_ref (s : S.t) subst =
 (* A concept type is never storage (syntax.md §2.8), and a concept type may
    fill a type parameter (generics.md §3.6), so a generic call can make a
    concept type into storage without any written type showing it: `Vector(2,
-   3)` builds a `Vector<@concepts$Int>`, and `echo(body)` returns a block.
+   3)` builds a `Vector[@concepts$Int]`, and `echo(body)` returns a block.
    The result and the abort type are storage, and so is a storage type in a
    parameter, such as a function value that returns `T`, so an instance
    whose result, abort type or parameter stores a concept type is

@@ -26,11 +26,11 @@ Vec3(x F64, y F64, z F64) => init{ x; y; z; }
 
 type Pair = struct {
 	id I32;
-	weights @primitives$Array<F32, 3>;
+	weights @primitives$Array[F32, 3];
 	at Vec3;
 }
 
-Pair(id I32, weights @primitives$Array<F32, 3>, at Vec3) => init{ id; weights; at; }
+Pair(id I32, weights @primitives$Array[F32, 3], at Vec3) => init{ id; weights; at; }
 
 type Tagged = struct {
 	tag I32;
@@ -51,7 +51,7 @@ Nested(first I32, inner Tagged, last F32) => init{ first; inner; last; }
 /// its place. C makes one, and it crosses back into C.
 type Gap = struct {
 	a I32;
-	none @primitives$Array<I64, 0>;
+	none @primitives$Array[I64, 0];
 	b I64;
 }
 
@@ -59,7 +59,7 @@ type Gap = struct {
 /// differs from C's, inside one Zane reorders.
 type Tail = struct {
 	n I64;
-	none @primitives$Array<I64, 0>;
+	none @primitives$Array[I64, 0];
 }
 
 type Wrapped = struct {
@@ -72,8 +72,8 @@ I32 narrow(byte I32, half I32) foreign "narrow";
 F32 halve(x F32) foreign "halve";
 Bool odd(n I32) foreign "odd";
 I32 fromBool(b Bool) foreign "from_bool";
-F64 sum(xs @primitives$Array<F64, 4>, ys @primitives$List<I64>) foreign "sum";
-Bool same(a @primitives$Array<F64, 4>, b @primitives$Array<F64, 4>) foreign "same";
+F64 sum(xs @primitives$Array[F64, 4], ys @primitives$List[I64]) foreign "sum";
+Bool same(a @primitives$Array[F64, 4], b @primitives$Array[F64, 4]) foreign "same";
 String greet(who String) foreign "greet";
 I64 length(text String) foreign "length";
 Vec3 add(a Vec3, b Vec3) foreign "vec_add";
@@ -88,7 +88,7 @@ Unit addTo(n I64) foreign "add_to";
 Unit reset() foreign "reset";
 I64 counter() foreign "counter";
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
@@ -118,8 +118,8 @@ Unit main() {
 	show(String(halve(F32(5.0))));
 	show(String(fromBool(odd(I32(7)))));
 	show(String(fromBool(odd(I32(8)))));
-	xs @primitives$Array<F64, 4> = @primitives$Array([F64(1.0), F64(2.0), F64(3.0), F64(4.0)]);
-	ys @primitives$List<I64> = @primitives$List(I64);
+	xs @primitives$Array[F64, 4] = @primitives$Array([F64(1.0), F64(2.0), F64(3.0), F64(4.0)]);
+	ys @primitives$List[I64] = @primitives$List(I64);
 	ys!push(I64(10));
 	ys!push(I64(20));
 	show(String(sum(xs, ys)));

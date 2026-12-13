@@ -4,7 +4,7 @@
     │   ├── type: %primitives$U8
     │   └── positions:
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$List<%primitives$U8>
+    │   ├── type: %primitives$List[%primitives$U8]
     │   └── positions[0]: list @0 of %primitives$U8 (1 bytes apart)
     ├── layouts[2] > layout:
     │   ├── type: %primitives$String
@@ -41,7 +41,7 @@
     │   ├── params[0]: i8
     │   └── result: i8
     ├── thunks[5] > thunk:
-    │   ├── symbol: bytes$sum(%primitives$Array<%primitives$U8, 4>, %primitives$List<%primitives$U8>).ffi
+    │   ├── symbol: bytes$sum(%primitives$Array[%primitives$U8, 4], %primitives$List[%primitives$U8]).ffi
     │   ├── package: bytes
     │   ├── calls: byte_sum
     │   ├── params[0]: address
@@ -54,14 +54,14 @@
     │   ├── params[0]: value
     │   └── result: value
     ├── thunks[7] > thunk:
-    │   ├── symbol: bytes$apply(%primitives$U8[%primitives$U8], %primitives$U8).ffi
+    │   ├── symbol: bytes$apply([%primitives$U8|%primitives$U8], %primitives$U8).ffi
     │   ├── package: bytes
     │   ├── calls: apply
     │   ├── params[0]: function
     │   ├── params[1]: i8
     │   └── result: i8
     ├── thunks[8] > thunk:
-    │   ├── symbol: bytes$remake(bytes$Packet[bytes$Packet], bytes$Packet).ffi
+    │   ├── symbol: bytes$remake([bytes$Packet|bytes$Packet], bytes$Packet).ffi
     │   ├── package: bytes
     │   ├── calls: remake
     │   ├── params[0]: function
@@ -154,7 +154,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── list: #25
     │       │   │   └── body:
-    │       │   └── layout: %primitives$List<%primitives$U8>
+    │       │   └── layout: %primitives$List[%primitives$U8]
     │       ├── body[14] > eval > push:
     │       │   ├── list: address of #2 : ptr
     │       │   ├── value: 255 : i8
@@ -176,7 +176,7 @@
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
-    │       │       │       ├── fn: bytes$sum(%primitives$Array<%primitives$U8, 4>, %primitives$List<%primitives$U8>)
+    │       │       │       ├── fn: bytes$sum(%primitives$Array[%primitives$U8, 4], %primitives$List[%primitives$U8])
     │       │       │       ├── args[0]: address of #1 : ptr
     │       │       │       └── args[1]: local #2 : handle16
     │       │       └── layout: %primitives$String
@@ -312,13 +312,13 @@
     │       ├── fn: bytes$echo(%primitives$U8).ffi
     │       └── args[0]: local #1 : i8
     ├── funcs[8] > func:
-    │   ├── symbol: bytes$sum(%primitives$Array<%primitives$U8, 4>, %primitives$List<%primitives$U8>)
+    │   ├── symbol: bytes$sum(%primitives$Array[%primitives$U8, 4], %primitives$List[%primitives$U8])
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : handle16
     │   ├── ret: i64
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
-    │       ├── fn: bytes$sum(%primitives$Array<%primitives$U8, 4>, %primitives$List<%primitives$U8>).ffi
+    │       ├── fn: bytes$sum(%primitives$Array[%primitives$U8, 4], %primitives$List[%primitives$U8]).ffi
     │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : handle16
     ├── funcs[9] > func:
@@ -387,13 +387,13 @@
     │           │   └── value: local #1 : i8
     │           └── right: 100 : i64
     ├── funcs[12] > func:
-    │   ├── symbol: bytes$apply(%primitives$U8[%primitives$U8], %primitives$U8)
+    │   ├── symbol: bytes$apply([%primitives$U8|%primitives$U8], %primitives$U8)
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : i8
     │   ├── ret: i8
     │   └── body[0] > return > foreign call:
     │       ├── type: i8
-    │       ├── fn: bytes$apply(%primitives$U8[%primitives$U8], %primitives$U8).ffi
+    │       ├── fn: bytes$apply([%primitives$U8|%primitives$U8], %primitives$U8).ffi
     │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : i8
     ├── funcs[13] > func:
@@ -435,7 +435,7 @@
     │       │       └── members[2] > member 2: local #4 : i8
     │       └── body[4]: leave @5
     ├── funcs[14] > func:
-    │   ├── symbol: bytes$remake(bytes$Packet[bytes$Packet], bytes$Packet)
+    │   ├── symbol: bytes$remake([bytes$Packet|bytes$Packet], bytes$Packet)
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : packed {i32, i8, i8}
     │   ├── ret: packed {i32, i8, i8}
@@ -443,7 +443,7 @@
     │   │   ├── local: #3
     │   │   └── value > foreign call:
     │   │       ├── type: {i8, i32, i8}
-    │   │       ├── fn: bytes$remake(bytes$Packet[bytes$Packet], bytes$Packet).ffi
+    │   │       ├── fn: bytes$remake([bytes$Packet|bytes$Packet], bytes$Packet).ffi
     │   │       ├── args[0]: local #1 : ptr
     │   │       └── args[1] > record:
     │   │           ├── type: {i8, i32, i8}

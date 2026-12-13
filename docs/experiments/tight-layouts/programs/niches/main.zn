@@ -8,7 +8,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 Unit to(this Int, end Int, body @concepts$Block) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
@@ -150,11 +150,11 @@ Unit main() {
 	say(String(twice(Twice.outer(Unit()))));
 
 	// A list of each, built, copied and read back.
-	ms ListRef<Maybe> = @primitives$ListRef(Maybe);
-	ss ListRef<Several> = @primitives$ListRef(Several);
-	ts ListRef<Twice> = @primitives$ListRef(Twice);
-	es ListRef<Entry> = @primitives$ListRef(Entry);
-	hs ListRef<Holder> = @primitives$ListRef(Holder);
+	ms ListRef[Maybe] = @primitives$ListRef(Maybe);
+	ss ListRef[Several] = @primitives$ListRef(Several);
+	ts ListRef[Twice] = @primitives$ListRef(Twice);
+	es ListRef[Entry] = @primitives$ListRef(Entry);
+	hs ListRef[Holder] = @primitives$ListRef(Holder);
 	i Int(1);
 	i!to(Int(40)) {
 		r Int = modulo(i, Int(4));
@@ -174,7 +174,7 @@ Unit main() {
 		es!push(e);
 		hs!push(Holder(odd, e, i));
 	}
-	copied ListRef<Entry> = @primitives$ListRef(Entry);
+	copied ListRef[Entry] = @primitives$ListRef(Entry);
 	c Int(1);
 	c!to(Int(40)) {
 		copied!push(es[c]);

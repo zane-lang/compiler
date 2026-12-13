@@ -5,7 +5,7 @@ package engine;
 
 alias Unit = @primitives$Unit;
 
-Unit work(this S Type, step @primitives$Bool[this S] mut) mut {
+Unit work(this S Type, step [@primitives$Bool|this S] mut) mut {
 	this!@controlflow$work(step);
 	return Unit();
 }

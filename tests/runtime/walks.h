@@ -165,7 +165,7 @@ static inline void text_overwrite_walk(char *at, char *with, int64_t extra, zane
 
 __attribute__((unused)) static const zane_type text_type = { text_copy_walk, text_end_walk, text_move_walk, text_overwrite_walk, text_overwrite_walk };
 
-/* `List<String>`. */
+/* `List[String]`. */
 static inline void texts_copy_walk(char *at, char *with, int64_t extra, zane_work *w, int64_t depth) {
 	(void)extra;
 	list_copy((zane_list *)at, (zane_mark *)with, sizeof(zane_text), &text_type, w, depth);
@@ -229,7 +229,7 @@ static inline void countdown_overwrite_walk(char *at, char *with, int64_t extra,
 __attribute__((unused)) static const zane_type countdown_type = { countdown_copy_walk, countdown_end_walk, countdown_move_walk,
 	                                      countdown_overwrite_walk, countdown_overwrite_walk };
 
-/* `List<Int>` and a box of an `Int`: what they hold owns no blocks. */
+/* `List[Int]` and a box of an `Int`: what they hold owns no blocks. */
 static inline void ints_copy_walk(char *at, char *with, int64_t extra, zane_work *w, int64_t depth) {
 	(void)extra;
 	list_copy((zane_list *)at, (zane_mark *)with, sizeof(int64_t), NULL, w, depth);

@@ -26,7 +26,7 @@ type Vec3 = struct {
 
 type Pair = struct {
 	id I32;
-	weights @primitives$Array<F32, 3>;
+	weights @primitives$Array[F32, 3];
 	at Vec3;
 }
 
@@ -199,8 +199,8 @@ Vec3 add(a Vec3, b Vec3) foreign "vec_add";
 Pair mirror(p Pair) foreign "pair_mirror";
 I32 narrow(byte I32, half I32) foreign "narrow";
 Bool odd(n I32) foreign "odd";
-F64 sum(xs @primitives$Array<F64, 4>, ys @primitives$List<I64>) foreign "sum";
-F64 fold(f F64[F64, I32], start F64) foreign "fold";
+F64 sum(xs @primitives$Array[F64, 4], ys @primitives$List[I64]) foreign "sum";
+F64 fold(f [F64|F64, I32], start F64) foreign "fold";
 String name(id I64) foreign "name";
 Unit reset() foreign "reset";
 ^Deflater?Unit deflater(level I32) foreign "deflater_new";

@@ -28,7 +28,7 @@ I64 sum(text Text) {
 }
 
 Unit main() {
-	args @primitives$List<Str> = @program$runtime:arguments();
+	args @primitives$List[Str] = @program$runtime:arguments();
 	n I64 = args[I64(1)]:parseI64() ?? I64(0);
 	raw Str = Str.escaped("a");
 	@controlflow$repeat(n, {

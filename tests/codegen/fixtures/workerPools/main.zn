@@ -14,7 +14,7 @@ alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias Console = @runtime$Console;
-alias Pool<T Type, S Type, E Type> = @primitives$WorkerPool<T, S, E>;
+alias Pool[T Type, S Type, E Type] = @primitives$WorkerPool[T, S, E];
 alias Source = @primitives$EventSource;
 
 type Bool = struct {
@@ -58,7 +58,7 @@ Sent(id I64, seq I64) => init{ id; seq; }
 type Tally = struct {
 	sum I64;
 	events I64;
-	last @primitives$List<I64>;
+	last @primitives$List[I64];
 	disordered @primitives$Bool;
 	expected I64;
 }
@@ -70,8 +70,8 @@ Tally(workers I64, expected I64) => init{
 	expected;
 }
 
-@primitives$List<I64> zeros(n I64) {
-	l @primitives$List<I64> = @primitives$List(I64);
+@primitives$List[I64] zeros(n I64) {
+	l @primitives$List[I64] = @primitives$List(I64);
 	@controlflow$repeat(n, { l!push(I64(0)); });
 	return l;
 }
@@ -91,7 +91,7 @@ Unit tally(this Tally, event Sent) mut {
 
 /// Sends a number through a publish function value, from a call the step
 /// spawns: the event reaches the pool the step belongs to.
-Unit send(publish Unit[Sent], id I64, seq I64) {
+Unit send(publish [Unit|Sent], id I64, seq I64) {
 	publish(Sent(id, seq));
 	return Unit();
 }
@@ -100,7 +100,7 @@ Unit send(publish Unit[Sent], id I64, seq I64) {
 /// grows its list to its limit and checks it in its last step.
 type Speaker = #struct {
 	out &Console;
-	seen @primitives$List<I64>;
+	seen @primitives$List[I64];
 	limit I64;
 }
 Speaker(out &Console, limit I64) => init{ out; seen = @primitives$List(I64); limit; }
@@ -148,14 +148,14 @@ Unit counting(threads I64) {
 		resolve Unit();
 	}
 	@controlflow$branch(true, {
-		pool Pool<Counter, Tally, Sent> = @primitives$WorkerPool(Counter, Tally(I64(11), I64(55)), Unit(this Tally, event Sent) mut {
+		pool Pool[Counter, Tally, Sent] = @primitives$WorkerPool(Counter, Tally(I64(11), I64(55)), Unit(this Tally, event Sent) mut {
 			this!tally(event);
 			return Unit();
 		});
 		i I64 = I64(0);
 		@controlflow$repeat(I64(10), {
 			i = @operators$add(i, I64(1));
-			pool!start(Counter(i, i), Bool(this Counter, shared Tally, publish Unit[Sent]) mut {
+			pool!start(Counter(i, i), Bool(this Counter, shared Tally, publish [Unit|Sent]) mut {
 				this.n = @operators$add(this.n, I64(1));
 				publish(Sent(this.id, this.n));
 				return Bool(@operators$lessThan(this.n, this.limit));
@@ -173,12 +173,12 @@ Unit counting(threads I64) {
 
 /// A package constant, which elements of many pools may read at once.
 type Squares = #struct {
-	values @primitives$List<I64>;
+	values @primitives$List[I64];
 }
 Squares(count I64) => init{ values = squaresTo(count); }
 
-@primitives$List<I64> squaresTo(count I64) {
-	out @primitives$List<I64> = @primitives$List(I64);
+@primitives$List[I64] squaresTo(count I64) {
+	out @primitives$List[I64] = @primitives$List(I64);
 	i I64 = I64(0);
 	@controlflow$repeat(count, {
 		i = @operators$add(i, I64(1));
@@ -199,7 +199,7 @@ type Summer = #struct {
 Summer(table &Squares, out &Console) => init{ table; out; at = I64(0); sum = I64(0); }
 
 /// Starts a summer on `table`: its callers pass a package constant.
-Unit summing(this Pool<Summer, Unit, Unit>, table &Squares) mut {
+Unit summing(this Pool[Summer, Unit, Unit], table &Squares) mut {
 	this!start(Summer(table, @program$console), Bool(this Summer) mut {
 		this.at = @operators$add(this.at, I64(1));
 		this.sum = @operators$add(this.sum, this.table.values[this.at]);
@@ -222,7 +222,7 @@ Unit main() {
 	// Owners moved in, each holding the console and a list: each checks
 	// its list in its last step.
 	@controlflow$branch(true, {
-		speakers Pool<Speaker, Unit, Unit> = @primitives$WorkerPool(Speaker);
+		speakers Pool[Speaker, Unit, Unit] = @primitives$WorkerPool(Speaker);
 		@controlflow$repeat(I64(3), {
 			speakers!start(Speaker(@program$console, I64(50)), Bool(this Speaker) mut {
 				this.seen!push(@operators$multiply(this.seen:size(), I64(2)));
@@ -238,12 +238,12 @@ Unit main() {
 
 	// Timers: one every millisecond, one always ready.
 	@controlflow$branch(true, {
-		timed Pool<Speaker, Unit, Unit> = @primitives$WorkerPool(Speaker);
-		every @primitives$List<Source> = @primitives$List(Source);
+		timed Pool[Speaker, Unit, Unit] = @primitives$WorkerPool(Speaker);
+		every @primitives$List[Source] = @primitives$List(Source);
 		every!push(Source.every(I64(1000000)));
-		always @primitives$List<Source> = @primitives$List(Source);
+		always @primitives$List[Source] = @primitives$List(Source);
 		always!push(Source.every(@operators$negate(I64(1))));
-		ticking Bool[this Speaker] mut = Bool(this Speaker) mut {
+		ticking [Bool|this Speaker] mut = Bool(this Speaker) mut {
 			this.seen!push(this.seen:size());
 			done @primitives$Bool = @operators$equal(this.seen:size(), this.limit);
 			@controlflow$branch(done, { this!say(true); });
@@ -257,18 +257,18 @@ Unit main() {
 	// A watcher with no source wakes when the funnel changes the state;
 	// a sender publishes three events from calls its step spawns.
 	@controlflow$branch(true, {
-		watched Pool<Watcher, Count, I64> = @primitives$WorkerPool(Watcher, Count(), Unit(this Count, event I64) mut {
+		watched Pool[Watcher, Count, I64] = @primitives$WorkerPool(Watcher, Count(), Unit(this Count, event I64) mut {
 			this!counted(event);
 			return Unit();
 		});
-		none @primitives$List<Source> = @primitives$List(Source);
-		watched!start(Watcher(@program$console), none, Bool(this Watcher, shared Count, publish Unit[I64]) mut {
+		none @primitives$List[Source] = @primitives$List(Source);
+		watched!start(Watcher(@program$console), none, Bool(this Watcher, shared Count, publish [Unit|I64]) mut {
 			this.calls = @operators$add(this.calls, I64(1));
 			done @primitives$Bool = @operators$equal(shared.events, I64(3));
 			@controlflow$branch(done, { this!say(true); });
 			return Bool(@operators$not(done));
 		});
-		watched!start(Watcher(@program$console), Bool(this Watcher, shared Count, publish Unit[I64]) mut {
+		watched!start(Watcher(@program$console), Bool(this Watcher, shared Count, publish [Unit|I64]) mut {
 			this.calls = @operators$add(this.calls, I64(1));
 			spawn sendOne(publish);
 			return Bool(@operators$lessThan(this.calls, I64(3)));
@@ -279,14 +279,14 @@ Unit main() {
 	// The elements and the state, read while the workers run: each element
 	// whole, and never past its limit.
 	@controlflow$branch(true, {
-		counters Pool<Counter, Unit, Unit> = @primitives$WorkerPool(Counter);
+		counters Pool[Counter, Unit, Unit] = @primitives$WorkerPool(Counter);
 		@controlflow$repeat(I64(4), {
 			counters!start(Counter(I64(0), I64(100000)), Bool(this Counter) mut {
 				this.n = @operators$add(this.n, I64(1));
 				return Bool(@operators$lessThan(this.n, this.limit));
 			});
 		});
-		seen @primitives$List<Counter> = counters:elements();
+		seen @primitives$List[Counter] = counters:elements();
 		ok @primitives$Bool = @operators$not(@operators$lessThan(I64(4), seen:size()));
 		k I64 = I64(0);
 		@controlflow$repeat(seen:size(), {
@@ -299,7 +299,7 @@ Unit main() {
 	// Elements holding an `&` to a package constant, started directly
 	// and through a verb.
 	@controlflow$branch(true, {
-		summers Pool<Summer, Unit, Unit> = @primitives$WorkerPool(Summer);
+		summers Pool[Summer, Unit, Unit] = @primitives$WorkerPool(Summer);
 		summers!summing(squares);
 		summers!summing(squares);
 	});
@@ -308,7 +308,7 @@ Unit main() {
 	return Unit();
 }
 
-Unit sendOne(publish Unit[I64]) {
+Unit sendOne(publish [Unit|I64]) {
 	publish(I64(1));
 	return Unit();
 }

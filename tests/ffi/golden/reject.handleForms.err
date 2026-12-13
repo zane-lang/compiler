@@ -7,7 +7,7 @@ File "fixtures/reject/handleForms/main.zn", line 14, characters 1-41:
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a foreign handle is a reference type, written `#handle{ ... }`
 File "fixtures/reject/handleForms/main.zn", line 15, characters 1-49:
-15 | type Generic<T Type> = #handle{ cType = "a_t"; }
+15 | type Generic[T Type] = #handle{ cType = "a_t"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a foreign handle takes no type parameters
 File "fixtures/reject/handleForms/main.zn", line 16, characters 40-45:

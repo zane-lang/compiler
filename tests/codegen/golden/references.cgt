@@ -4,7 +4,7 @@
     │   ├── type: references$Person
     │   └── positions:
     ├── layouts[1] > layout:
-    │   ├── type: references$Pin<references$Person>
+    │   ├── type: references$Pin[references$Person]
     │   └── positions:
     ├── layouts[2] > layout:
     │   ├── type: ^references$Person
@@ -142,9 +142,9 @@
     │       │   │   │       │   └── members[0] > member 0 > convert:
     │       │   │   │       │       ├── type: ref
     │       │   │   │       │       └── value: local #14 : ptr
-    │       │   │   │       └── layout: references$Pin<references$Person>
+    │       │   │   │       └── layout: references$Pin[references$Person]
     │       │   │   └── body[2]: leave @15
-    │       │   └── layout: references$Pin<references$Person>
+    │       │   └── layout: references$Pin[references$Person]
     │       ├── body[7] > overwrite:
     │       │   ├── address: address of #4 : ptr
     │       │   ├── value > expand:

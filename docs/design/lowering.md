@@ -118,7 +118,7 @@ one of:
   keeps a 4-byte tag and its payload room from offset 8;
 - a pointer: a reference, the address of the settled owner it names
   ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §4.1, and §9 below for the representation);
-- a fixed array: `@primitives$Array<T, n>`, and `@primitives$ArrayRef<T, n>`
+- a fixed array: `@primitives$Array[T, n]`, and `@primitives$ArrayRef[T, n]`
   which has its layout ([`generics.md`](https://github.com/zane-lang/spec/blob/911d749/spec/generics.md) §8.4), is `n` elements of `T` inline, one
   after another at `T`'s stride (its size rounded up to its alignment), so it
   is statically sized and sits in a slot like a struct. Positions count from
@@ -271,7 +271,7 @@ one load, the cost the spec states.
 ## 4. Control flow is explicit
 
 **low-L11. A block-taking verb is expanded at its call site.** A verb with a
-`@concepts$Block<T>` parameter has no function in the CGT. Each call to it is
+`@concepts$Block[T]` parameter has no function in the CGT. Each call to it is
 replaced by its body, with the block argument spliced in where the body uses
 the parameter, and so is every call that body passes the block on to
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/control-flow.md) §2.3). `@controlflow$branch` becomes a CGT `if`,
@@ -332,7 +332,7 @@ The same holds for a verb with any other concept parameter, such as an
 `implicit Int(value @concepts$Int)`: a literal has no storage, so the verb is
 expanded and the literal is embedded where the body uses the parameter. An
 array literal whose elements are themselves literals, given to a parameter
-such as `values @concepts$Array<@concepts$Int, n>`, is passed on the same
+such as `values @concepts$Array[@concepts$Int, n]`, is passed on the same
 way (`Build.stored_elements`): its elements have no storage until a call
 converts them to a fixed element type. In an
 expanded body the subject names the caller's own place, so a `mut` method
@@ -982,7 +982,7 @@ test passing.
    function value, which may abort or be spawned. Function values are passed,
    returned and stored in members.
 10. **The rest of what the TST accepts.** Package constants (low-L16),
-    `@primitives$Array<T, n>` with its literal and checked elements,
+    `@primitives$Array[T, n]` with its literal and checked elements,
     `@primitives$I32`, a number parameter read as its number, field
     constructors called as the verbs they are with their defaults filled in,
     a program value such as `@program$console` passed as a guest, and
@@ -997,7 +997,7 @@ test passing.
     body's arena; a bare reference-type parameter is a borrow, passed by
     address. Every overwrite is made in place, keeping each boxed member's
     block, and a block relocates only when its owner escapes.
-    `@primitives$ArrayRef<T, n>` lowers as `Array` does from any of its
+    `@primitives$ArrayRef[T, n]` lowers as `Array` does from any of its
     literal constructors, `.refs` and `.roaming` included, with `fill` a
     counted loop that makes each element as `make(index(position))`: `index`
     is the checker's conversion of a position to the type `make` takes it as
@@ -1016,7 +1016,7 @@ test passing.
     that moves a fresh owner into a callee that can drop it keeps an arena,
     so the owner goes with the block. Issue
     [#210](https://github.com/zane-lang/compiler/issues/210).
-13. **Worker pools.** `@primitives$WorkerPool<T, S, E>`
+13. **Worker pools.** `@primitives$WorkerPool[T, S, E]`
     ([`concurrency.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/concurrency.md)
     §6) adds no node to the CGT. A pool is a 16-byte handle, the runtime
     object's address and a stamp, laid out as a foreign handle whose free
@@ -1442,7 +1442,7 @@ test passing.
   call's result, a write-back and a constant. A type that owns no blocks has
   no walks, and is handed as none. Types whose layouts list alike
   positions, each nesting layouts that walk alike in turn, share one table
-  and its walks, named for the first of them by name, so `List<String>`
+  and its walks, named for the first of them by name, so `List[String]`
   under three names is walked by one set. A walk is built from its type's
   positions, the offset of each and the variant tags each lies under, so it
   reads each handle and box where it is, and calls the walk of what a box or a
@@ -1840,7 +1840,7 @@ test passing.
   addresses the runtime's chunk map covers ([`platforms.md`](platforms.md),
   "Address range supported by the runtime"), and no more than the main
   context's range of frames, `--fixed-region`, could hold. A type past
-  either is refused where it is named, as "`@primitives$Array<@primitives$I64, 4294967296>`
+  either is refused where it is named, as "`@primitives$Array[@primitives$I64, 4294967296]`
   takes 32 GiB, which the `--fixed-region` of 256 MiB cannot hold", rather
   than built into a program that stops when it runs. A size is built up with
   checked arithmetic (`Ty.size_align`, `Type_layout.stride`, `Frames.layout`):
@@ -2218,9 +2218,10 @@ test passing.
 
 - **A type argument passes nothing.** A generic verb is lowered once per
   instance the TST checked ([`semantics.md`](semantics.md) sem-D12), with a
-  symbol of its own, and a type written where a value goes, or a number
-  given to an explicit number parameter, has already picked the instance, so
-  the call passes nothing for it. The body reads a number parameter as the
+  symbol of its own, and a type written where a value goes, an operand or a
+  subscript index included, or a number given to an explicit number
+  parameter, has already picked the instance, so the call passes nothing for
+  it. The body reads a number parameter as the
   number its instance was given. Lowering pairs a call's arguments with a
   body's parameters in one place, `State.bound`: the call's view
   (`Tst.Call.passed`) drops each argument that picks the instance, and the

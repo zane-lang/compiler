@@ -7,14 +7,14 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -41,23 +41,23 @@ Unit churn() {
 	j Int(1);
 	j!to(Int(200)) {
 		s Slot = Slot.full(Engine(Int(999), @operators$concat(String("junk"), String("junk"))));
-		l ListRef<Engine> = @primitives$ListRef(Engine);
+		l ListRef[Engine] = @primitives$ListRef(Engine);
 		l!push(Engine(Int(999), String("junk")));
 	}
 	return Unit();
 }
-Int readAfter(e Engine, body @concepts$Block<@primitives$Unit>) {
+Int readAfter(e Engine, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(true, body);
 	churn();
 	return e.power;
 }
 /// The subject itself an element that the call's block frees.
-Unit setAfter(this Engine, body @concepts$Block<@primitives$Unit>) mut {
+Unit setAfter(this Engine, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$branch(true, body);
 	this.power = Int(7);
 	return Unit();
 }
-Int readSelfAfter(this Engine, body @concepts$Block<@primitives$Unit>) {
+Int readSelfAfter(this Engine, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(true, body);
 	churn();
 	return this.power;
@@ -68,21 +68,21 @@ Unit main() {
 		slot = Slot.empty(Unit());  // ILLEGAL (memory.md §2.9.1)
 	});
 	check(String("payload borrowed while a block argument changes the case"), @operators$equal(a, Int(42)));
-	list ListRef<Engine> = @primitives$ListRef(Engine);
+	list ListRef[Engine] = @primitives$ListRef(Engine);
 	list!push(Engine(Int(42), String("x")));
 	b Int = readAfter(list[Int(1)], {
 		list = @primitives$ListRef(Engine);  // ILLEGAL (memory.md §2.9.1)
 	});
 	check(String("element borrowed while a block argument replaces the list"), @operators$equal(b, Int(42)));
-	list3 ListRef<Engine> = @primitives$ListRef(Engine);
+	list3 ListRef[Engine] = @primitives$ListRef(Engine);
 	list3!push(Engine(Int(42), String("x")));
 	n Int = list3[Int(1)]:readSelfAfter({
 		list3 = @primitives$ListRef(Engine);  // ILLEGAL (memory.md §2.9.1)
 	});
 	check(String("element subject freed by its own block"), @operators$equal(n, Int(42)));
 
-	victims ListRef<Engine> = @primitives$ListRef(Engine);
-	other ListRef<Engine> = @primitives$ListRef(Engine);
+	victims ListRef[Engine] = @primitives$ListRef(Engine);
+	other ListRef[Engine] = @primitives$ListRef(Engine);
 	other!push(Engine(Int(1), String("y")));
 	other[Int(1)]!setAfter({
 		other = @primitives$ListRef(Engine);  // ILLEGAL (memory.md §2.9.1)

@@ -15,7 +15,7 @@ Port(n Int) => init{ n; }
 Unit main() {
 	p Port(Int(1));
 	r &Port = p;
-	refs @primitives$ListRef<&Port> = @primitives$ListRef(PortRef);  // legal
+	refs @primitives$ListRef[&Port] = @primitives$ListRef(PortRef);  // legal
 	refs!push(p);                                             // legal: mints from a settled owner
 	refs!push(r);                                             // legal: copies a reference
 	y &Port = refs[Int(2)];                                   // legal: copies the stored reference

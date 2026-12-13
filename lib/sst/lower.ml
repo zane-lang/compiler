@@ -662,7 +662,7 @@ and declaration (x : C.Decl.t) : S.Decl.t =
        The declared type is the constructor's *base* type -- syntax.md §1.1:
        "the declared symbol holds `Vector2` / `Expr`, never
        `Vector2.diagonal` or a per-case type" -- so it takes the type name's
-       own span and no generic arguments, a call never carrying a `<>` list
+       own span and no generic arguments, a call never carrying a `[ ]` list
        (generics.md §5.1).
 
        The value spans from the constructor name to the end of its arguments,

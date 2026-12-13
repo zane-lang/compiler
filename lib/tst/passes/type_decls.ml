@@ -19,7 +19,7 @@ type scope = {
   params : (string * Ty.arg) list;
   (* In a verb signature, its introductions, which pass 4 made into
      parameters before any type was resolved: there a `T Type` inside
-     `< >` names the parameter it introduces rather than being a
+     `[ ]` names the parameter it introduces rather than being a
      mistake. *)
   signature : Introductions.bound option;
   (* In a verb's body, the generic parameters its signature declares, by
@@ -110,8 +110,8 @@ let misplaced_roaming env span what (t : Ty.t) =
    [Stored] place the type is storage itself, as a field's, a local's or a
    result's is; [what] names the place, such as "a field". A [Parameter]'s
    type may be a concept type, and so may an entry type of a concept type
-   it has, as the element of `@concepts$Array<@concepts$Array<@concepts$Int,
-   2>, n>` is; only a concept type inside a storage type in it is storage
+   it has, as the element of `@concepts$Array[@concepts$Array[@concepts$Int,
+   2], n]` is; only a concept type inside a storage type in it is storage
    ([param_concepts]). *)
 type place = Stored of string | Parameter of string
 
@@ -573,9 +573,9 @@ let roaming env scope span (inner : N.Type_expr.t) (t : Ty.t) : Ty.t =
     marked
   end
 
-(* A type that fills a type parameter, written in `< >` or passed to a call
+(* A type that fills a type parameter, written in `[ ]` or passed to a call
    as an argument: a type parameter is never filled with a roaming owner, so
-   `ListRef<^Box>` and `pick(^Box)` are both reported (syntax.md §2.3). A
+   `ListRef[^Box]` and `pick(^Box)` are both reported (syntax.md §2.3). A
    roaming type is reported once, as [Ty.Error], so nothing that holds it
    reports it again. A roaming type over a type that failed to resolve was
    reported already. *)
@@ -628,7 +628,7 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
         error env span
           (Printf.sprintf
              "%s introduces a parameter, which only a verb signature may do; a \
-              type lists its parameters in its `< >` header"
+              type lists its parameters in its `[ ]` header"
              (quote name));
         Ty.Type Ty.Error
       end
@@ -754,7 +754,7 @@ and concept ~param env scope span c generics : Ty.t =
               error env span
                 (Cite.spec "control-flow.md" [ "2.1" ] "`@concepts$Block` takes one type argument, the type of the value its \
                  callee passes each run; a verb with none to pass declares \
-                 `@concepts$Block<@primitives$Unit>`");
+                 `@concepts$Block[@primitives$Unit]`");
               Ty.Error))
   | Intrinsic.Array_concept -> (
       let args =
@@ -863,7 +863,7 @@ and param_arg (p : Ty.param) =
 (* Pass 3                                                                 *)
 (* ---------------------------------------------------------------------- *)
 
-(* A type's `< >` header declares its parameters in one scope, which
+(* A type's `[ ]` header declares its parameters in one scope, which
    reports a duplicate, dropped from the type, and a parameter that reuses
    a package member or an imported name of the type's file (lexical.md
    §4.5). *)
@@ -882,7 +882,7 @@ let header_params env file (params : N.Generic_param.t list) =
               if not (is_integer_concept n) then
                 error env g.N.Generic_param.type_.N.Concept.span
                   (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
-                     "a type's `< >` header holds `Type` and `@concepts$Int` \
+                     "a type's `[ ]` header holds `Type` and `@concepts$Int` \
                       parameters, and %s is neither"
                      (quote (name_type_text n)));
               Ty.Number_kind
@@ -1073,12 +1073,12 @@ let check_distinct_cycles env () =
 
 (* generics.md §2.4, the growing-argument rule: where a type leads back to
    itself through its members, each argument it passes back is either one of
-   its own parameters as written or an argument that names none of them. `Grow<T>` holding
-   `Grow<Array<T, 2>>` would have a distinct instance at every depth, which no
+   its own parameters as written or an argument that names none of them. `Grow[T]` holding
+   `Grow[Array[T, 2]]` would have a distinct instance at every depth, which no
    layout, and no walk over its members, could finish.
 
    The graph's nodes are the generic types' parameters. Each occurrence of
-   `B<args>` in a member of `A` -- inside `&`, `^` and the element types of
+   `B[args]` in a member of `A` -- inside `&`, `^` and the element types of
    the intrinsic generics too -- gives an edge from each parameter of `A` an
    argument names to the parameter of `B` it is passed as: plain when the
    argument is that parameter itself, growing otherwise. A path from one of
@@ -1086,7 +1086,7 @@ let check_distinct_cycles env () =
    the argument it passes back grows when the path takes a growing edge. So a
    growing edge breaks the rule when some declaration has a parameter that
    reaches the edge and a parameter the edge reaches. That is wider than a
-   cycle through the edge: `A<T, U>` holding `A<Array<U, 2>, U>` passes back a
+   cycle through the edge: `A[T, U]` holding `A[Array[U, 2], U]` passes back a
    larger argument, though its instances are finite. The member that holds
    the edge is reported, and its type replaced by [Ty.Error], so that nothing
    after this pass walks it. *)

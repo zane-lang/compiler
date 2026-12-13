@@ -28,13 +28,13 @@ Unit tune(this Dial) mut {
 }
 
 /// Runs its block on every pass of a count.
-Unit often(count Int, body @concepts$Block<@primitives$I64>) {
+Unit often(count Int, body @concepts$Block[@primitives$I64]) {
 	@controlflow$repeat(count, body);
 	return Unit();
 }
 
 /// Runs its block through `often`, so more than once too.
-Unit oftener(body @concepts$Block<@primitives$I64>) {
+Unit oftener(body @concepts$Block[@primitives$I64]) {
 	often(Int(3), body);
 	return Unit();
 }
@@ -122,8 +122,8 @@ Unit aliased() {
 		spawn other.reading!nudge();
 	});
 	g Gauge(Int(1));
-	gauges ListRef<Gauge> = @primitives$ListRef(Gauge);
-	view &ListRef<Gauge> = gauges;
+	gauges ListRef[Gauge] = @primitives$ListRef(Gauge);
+	view &ListRef[Gauge] = gauges;
 	@controlflow$branch(true, {
 		spawn g!nudge();
 		spawn gauges[g.level]!nudge();
@@ -244,7 +244,7 @@ Unit handled() {
 }
 
 /// A `mut` call through a function value writes its subject too.
-Unit through(nudger Unit[this Gauge] mut) {
+Unit through(nudger [Unit|this Gauge] mut) {
 	dial Dial(Gauge(Int(1)));
 	view &Dial = dial;
 	seen Int = spawn glance(view);

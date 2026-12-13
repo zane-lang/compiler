@@ -9,14 +9,14 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -37,7 +37,7 @@ Unit check(label String, ok Bool) {
 	return Unit();
 }
 
-alias Block = @concepts$Block<@primitives$Unit>;
+alias Block = @concepts$Block[@primitives$Unit];
 Unit inner(body Block) {
 	@controlflow$branch(true, body);
 	return Unit();
@@ -54,7 +54,7 @@ Unit set(this Port, n Int) mut {
 type Plug = #struct { port &Port; }
 Plug(port &Port) => init{ port; }
 
-Unit apply(this Plug, f Unit[this Plug, &Port] mut, port &Port) mut {
+Unit apply(this Plug, f [Unit|this Plug, &Port] mut, port &Port) mut {
 	this!f(port);
 	return Unit();
 }
@@ -86,8 +86,8 @@ Unit main() {
 	});
 
 	// A value carrying a reference, pushed by a lambda into an outer list.
-	plugs ListRef<Plug> = @primitives$ListRef(Plug);
-	keep Unit(this ListRef<Plug>, p ^Plug) mut {
+	plugs ListRef[Plug] = @primitives$ListRef(Plug);
+	keep Unit(this ListRef[Plug], p ^Plug) mut {
 		this!push(p);
 		return Unit();
 	}

@@ -8,12 +8,12 @@ alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias Bool = @primitives$Bool;
 alias String = @primitives$String;
-alias List<T Type> = @primitives$List<T>;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias List[T Type] = @primitives$List[T];
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -22,10 +22,10 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 }
 
 type Graph = struct {
-	adj List<List<Int>>;
+	adj List[List[Int]];
 }
 
-Graph(adj List<List<Int>>) => init{ adj; }
+Graph(adj List[List[Int]]) => init{ adj; }
 
 type Hit = struct {
 	w Int;
@@ -38,7 +38,7 @@ Hit(w Int, v Int, j Int) => init{ w; v; j; }
 /// How many neighbours of `v` are below `limit`: a loop over one list that
 /// pushes onto another inside an `if`, as Graph::BFS's queue does.
 Int below(this Graph, v Int, limit Int) {
-	out List<Hit> = @primitives$List(Hit);
+	out List[Hit] = @primitives$List(Hit);
 	j Int(1);
 	j!to(this.adj[v]:size()) {
 		w Int = this.adj[v][j];
@@ -53,8 +53,8 @@ Int below(this Graph, v Int, limit Int) {
 /// partial sum pushed: a loop that pushes and reads an element of a list
 /// at an index it does not change, which is out of range when no `idx[j]`
 /// is positive, and then never read, so the program must not stop.
-Int picked(this Graph, v Int, idx List<Int>) {
-	sums List<Int> = @primitives$List(Int);
+Int picked(this Graph, v Int, idx List[Int]) {
+	sums List[Int] = @primitives$List(Int);
 	total Int(0);
 	j Int(1);
 	j!to(idx:size()) {
@@ -69,8 +69,8 @@ Int picked(this Graph, v Int, idx List<Int>) {
 /// The same through an element of an element, `cube[a][b]`, and through a
 /// member of an element, `rows[a].items`: neither is read before the loop
 /// by a read that stops the program when `a` is out of range.
-Int deep(cube List<List<List<Int>>>, rows List<Row>, a Int, idx List<Int>) {
-	sums List<Int> = @primitives$List(Int);
+Int deep(cube List[List[List[Int]]], rows List[Row], a Int, idx List[Int]) {
+	sums List[Int] = @primitives$List(Int);
 	total Int(0);
 	j Int(1);
 	j!to(idx:size()) {
@@ -86,8 +86,8 @@ Int deep(cube List<List<List<Int>>>, rows List<Row>, a Int, idx List<Int>) {
 /// The size of `rows[a]`, read in a loop that pushes and indexes `rows[a]`
 /// (never, here): when `a` is out of range, the size read stops the
 /// program, as it does without the hoist.
-Int sized(rows List<List<Int>>, a Int, n Int) {
-	sums List<Int> = @primitives$List(Int);
+Int sized(rows List[List[Int]], a Int, n Int) {
+	sums List[Int] = @primitives$List(Int);
 	j Int(1);
 	j!to(n) {
 		sums!push(rows[a]:size());
@@ -99,13 +99,13 @@ Int sized(rows List<List<Int>>, a Int, n Int) {
 }
 
 type Row = struct {
-	items List<Int>;
+	items List[Int];
 }
 
-Row(items List<Int>) => init{ items; }
+Row(items List[Int]) => init{ items; }
 
 type Tape = struct {
-	cells List<Int>;
+	cells List[Int];
 	position Int;
 	total Int;
 }
@@ -131,7 +131,7 @@ Unit command(this Tape, op Int) mut {
 }
 
 /// Runs the commands in order.
-Int run(ops List<Int>) {
+Int run(ops List[Int]) {
 	tape Tape = Tape();
 	k Int(1);
 	k!to(ops:size()) {
@@ -141,17 +141,17 @@ Int run(ops List<Int>) {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
-	adj List<List<Int>> = @primitives$List(List<Int>);
-	row List<Int> = @primitives$List(Int);
+	adj List[List[Int]] = @primitives$List(List[Int]);
+	row List[Int] = @primitives$List(Int);
 	i Int(1);
 	i!to(n) {
 		row!push(@operators$add(@operators$multiply(i, Int(7)), Int(3)));
 	}
 	adj!push(row);
 	g Graph = Graph(adj);
-	ops List<Int> = @primitives$List(Int);
+	ops List[Int] = @primitives$List(Int);
 	i2 Int(1);
 	i2!to(n) {
 		ops!push(Int(1));
@@ -159,14 +159,14 @@ Unit main() {
 		ops!push(Int(2));
 		ops!push(Int(3));
 	}
-	zeros List<Int> = @primitives$List(Int);
+	zeros List[Int] = @primitives$List(Int);
 	i3 Int(1);
 	i3!to(n) {
 		zeros!push(Int(0));
 	}
-	cube List<List<List<Int>>> = @primitives$List(List<List<Int>>);
+	cube List[List[List[Int]]] = @primitives$List(List[List[Int]]);
 	cube!push(adj);
-	rows List<Row> = @primitives$List(Row);
+	rows List[Row] = @primitives$List(Row);
 	rows!push(Row(row));
 	total Int = @operators$add(@operators$add(g:below(Int(1), @operators$multiply(n, Int(4))), run(ops)), g:picked(Int(2), zeros));
 	total = @operators$add(total, deep(cube, rows, Int(2), zeros));

@@ -188,7 +188,7 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
         span
 
 (* A type name that fixes every argument of its type, such as an alias of
-   `Pick<Int>`, builds that type: a generic constructor that infers other
+   `Pick[Int]`, builds that type: a generic constructor that infers other
    arguments from the call builds another, and the checker reports it. *)
 let names_what_it_builds env span built open_ (made : T.Expr.t) =
   let result = Ty.strip_mode made.T.Expr.ty in

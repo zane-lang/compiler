@@ -34,7 +34,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
   in
   (* An operator on a veiled operand resolves in each instance (generics.md
      §3.8); here it resolves only to a candidate generic over the
-     parameter, such as one on `Box<T>`. *)
+     parameter, such as one on `Box[T]`. *)
   let missing () =
     if not (any_veiled actuals) then
       error env span

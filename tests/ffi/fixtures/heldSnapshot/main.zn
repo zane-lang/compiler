@@ -9,10 +9,10 @@ package heldSnapshot;
 
 alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 
 type Log = #struct {
-	items List<I64>;
+	items List[I64];
 }
 
 Log() => init{ items = @primitives$List(I64); }

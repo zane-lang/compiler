@@ -11,11 +11,11 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -23,7 +23,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	return Unit();
 }
 
-Int argument(args @primitives$List<String>, at Int) => args[at]:parseI64() ?? Int(0);
+Int argument(args @primitives$List[String], at Int) => args[at]:parseI64() ?? Int(0);
 
 type Rec = struct {
 	key Int;
@@ -34,7 +34,7 @@ Rec(key Int, weight Int) => init{ key; weight; }
 
 /// The weights of the records `idx` names, the first `reach` of them, each
 /// odd key's weight tripled.
-Int scan(recs ListRef<Rec>, idx ListRef<Int>, reach Int) {
+Int scan(recs ListRef[Rec], idx ListRef[Int], reach Int) {
 	sum Int(0);
 	i Int(1);
 	i!to(reach) {
@@ -51,15 +51,15 @@ Int scan(recs ListRef<Rec>, idx ListRef<Int>, reach Int) {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = argument(args, Int(1));
 	m Int = argument(args, Int(2));
-	recs ListRef<Rec> = @primitives$ListRef(Rec);
+	recs ListRef[Rec] = @primitives$ListRef(Rec);
 	k Int(1);
 	k!to(n) {
 		recs!push(Rec(k, @operators$multiply(k, Int(10))));
 	}
-	idx ListRef<Int> = @primitives$ListRef(Int);
+	idx ListRef[Int] = @primitives$ListRef(Int);
 	q Int(1);
 	q!to(n) {
 		idx!push(@operators$add(@math$bitAnd(@operators$multiply(q, Int(7919)), @operators$add(n, @operators$negate(Int(1)))), Int(1)));

@@ -12,14 +12,14 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -27,15 +27,15 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	return Unit();
 }
 
-Int argument(args @primitives$List<String>, at Int) => args[at]:parseI64() ?? Int(0);
+Int argument(args @primitives$List[String], at Int) => args[at]:parseI64() ?? Int(0);
 
 Int below(value Int, bound Int) => @operators$add(value, @operators$negate(@operators$multiply(@operators$divide(value, bound), bound)));
 
 type Sorter = #struct {
-	work ListRef<Int>;
+	work ListRef[Int];
 }
 
-Sorter(work ^ListRef<Int>) => init{ work; }
+Sorter(work ^ListRef[Int]) => init{ work; }
 
 /// The first position from `start` up to `high` whose value is at least
 /// `pivot`, or one past `high`.
@@ -95,7 +95,7 @@ Unit quick(this Sorter, low Int, high Int) mut {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = argument(args, Int(1));
 	rounds Int = argument(args, Int(2));
 	seed Int(42);
@@ -103,7 +103,7 @@ Unit main() {
 	last Int(0);
 	r Int(1);
 	r!to(rounds) {
-		work ^ListRef<Int> = @primitives$ListRef(Int);
+		work ^ListRef[Int] = @primitives$ListRef(Int);
 		i Int(1);
 		i!to(n) {
 			seed = below(@operators$add(@operators$multiply(seed, Int(1103515245)), Int(12345)), Int(2147483648));

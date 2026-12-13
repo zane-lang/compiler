@@ -121,7 +121,7 @@ let param ?binds name ty = S.param ?binds name ty
 (* An intrinsic marks each type parameter where generics.md §8 writes it
    marked: at its explicit `T Type` parameter when it has one, and
    otherwise at the first parameter whose type mentions it, such as the
-   subject of `push(this @primitives$List<T Type>, value ^T)`. Every other
+   subject of `push(this @primitives$List[T Type], value ^T)`. Every other
    occurrence is bare, so its argument converts to the type fixed there.
    A declared verb finds the same parameters with [Introductions], which
    scans written syntax and sits in passes/, above this module; an
@@ -548,7 +548,7 @@ let methods =
   ]
   @ (let bytes_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
      (* A string made from a list's bytes (generics.md §8.6). Generic so
-        that `core`'s `List<U8>`, a list of `core`'s own `U8`, is accepted;
+        that `core`'s `List[U8]`, a list of `core`'s own `U8`, is accepted;
         lowering checks that each element is one byte. *)
      [
        meth ~generics:[ bytes_element ] "primitives" "text" I.Text
