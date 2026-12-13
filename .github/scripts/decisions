@@ -11,8 +11,10 @@ script writes, lists every decision with the note that holds it.
 
 The check fails when
 1. a note's decisions use more than one key, or two notes use one key;
-2. a decision of a note opens with a label that has no key (`**D9.`);
-3. a tracked text file cites a qualified label that no note defines;
+2. a decision of a note opens with a label that has no key (`**D9.`), or
+   with a label another decision of the note opens with;
+3. a tracked text file cites a qualified label that no note defines, or
+   whose key no note uses;
 4. a tracked text file names a note and then cites a label of it without
    its key, the form the keys replaced;
 5. a tracked text file cites, in parentheses, labels without a key that a
@@ -52,6 +54,7 @@ def decisions():
     for note in sorted(DESIGN.glob("*.md")):
         lines = note.read_text(encoding="utf-8").splitlines()
         keys = set()
+        seen = {}
         for i, line in enumerate(lines):
             m = LABEL.match(line)
             if not m:
@@ -70,6 +73,9 @@ def decisions():
                 title = text.split("**")[0].strip()
             else:
                 title = line[m.end() :].strip()
+            if (key, label) in seen:
+                failures.append(f"{note}:{i + 1}: {key}-{label} opens a decision already, at line {seen[key, label]}")
+            seen[key, label] = i + 1
             found.append((note.name, key, label, title, i + 1))
         if len(keys) > 1:
             failures.append(f"{note}: its decisions use the keys {', '.join(sorted(keys))}; use one")
@@ -128,7 +134,9 @@ def main():
         line = lambda offset: text.count("\n", 0, offset) + 1
         for m in CITED.finditer(text):
             key, label = m.groups()
-            if key in owner and (key, label) not in defined:
+            if key not in owner:
+                failures.append(f"{path}:{line(m.start())}: no note uses the key {key} of {key}-{label}")
+            elif (key, label) not in defined:
                 failures.append(f"{path}:{line(m.start())}: {owner[key]} has no decision {key}-{label}")
         if not path.startswith(OWN_NUMBERS):
             for m in BARE.finditer(text):

@@ -329,9 +329,9 @@ emitted beside the interleaved loop as a versioned loop's copies are:
 
 The sweep (prefetch-reorder round 8, run twice, 64 KiB to 256 MiB) sets
 the threshold at 512 KiB: `chains` runs ×0.94 to ×0.97 interleaved at
-256 KiB and ×1.85 to ×1.99 at 512 KiB, below the 2 MiB low-L2 rather than at
+256 KiB and ×1.85 to ×1.99 at 512 KiB, below the 2 MiB L2 rather than at
 it, since 16-byte nodes in random places miss the near caches well before
-the low-L2 fills. `tree` gains at every size swept, ×1.2 at 64 KiB, so a walk
+the L2 fills. `tree` gains at every size swept, ×1.2 at 64 KiB, so a walk
 whose count is a constant of 32 or more takes no size gate: a long walk
 that branches on what it reads overlaps its mispredictions too.
 

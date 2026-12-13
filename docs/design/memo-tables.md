@@ -14,7 +14,7 @@ Every layout ran the 21 programs of [`dev/bench/memo/`](../../dev/bench/memo/REA
   has a 32 KiB first-level and an 8 MiB last-level cache and nothing
   between, and it counts no time in the kernel.
 - **Wall clock** on an x86-64 container (Xeon, 2.8 GHz, 32 KiB L1d and
-  1 MiB low-L2 a core, 33 MiB low-L3): the least of 40 runs pinned to one core, the
+  1 MiB L2 a core, 33 MiB L3): the least of 40 runs pinned to one core, the
   layouts' runs interleaved in a random order. A run includes about 2.5 ms
   of process start, and differences under about 0.3 ms are noise.
 

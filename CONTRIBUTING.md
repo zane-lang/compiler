@@ -158,7 +158,8 @@ docs and fixtures alike, as in `(docs/design/lowering.md low-L16)` or
 `(low-L16)`. A new decision opens with its qualified label, in bold or as a
 heading, as `**low-L17.` does in `lowering.md`, and `just decisions` writes
 it into `docs/decisions.md`, the index of every decision. `just
-check-decisions` fails when a label names no decision, when a note is cited
+check-decisions` fails when a label names no decision, when two decisions
+open with one label, when a note is cited
 with a label that lacks its key, when a label without its key stands alone in
 parentheses, or when the index is out of date. The dated
 records under `docs/audit/` and the experiments' directories keep the labels
