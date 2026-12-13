@@ -280,6 +280,7 @@ literal_tokens [
   LPAREN         (             punctuation.bracket     punctuation.section
   RPAREN         )             punctuation.bracket     punctuation.section
   COMMA          ,             punctuation.delimiter   punctuation.separator
+  PIPE           "|"           punctuation.delimiter   punctuation.separator
   LCURLY         "{"           punctuation.bracket     punctuation.section
   RCURLY         "}"           punctuation.bracket     punctuation.section
   LBRACKET       "["           punctuation.bracket     punctuation.section

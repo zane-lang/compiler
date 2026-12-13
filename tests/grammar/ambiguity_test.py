@@ -703,7 +703,7 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
         )
 
     def test_a_type_passed_as_a_value_is_not_a_postfix_base(self) -> None:
-        # A type is a whole call argument, never a postfix base. An ordinary
+        # A type is an expression but never a postfix base. An ordinary
         # call takes one as an argument, while constructors and type members
         # retain their existing readings.
         self.assert_derivations(
@@ -726,8 +726,8 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
         )
 
     def test_any_type_may_be_passed_to_any_call(self) -> None:
-        # Every call takes any type as a whole positional argument. None is
-        # an operand, so the `<` after an identifier can only open its `<>` list.
+        # Every call takes any type as a positional argument, and a `[` after
+        # a type can only open its argument list (lexical.md §5).
         self.assert_derivations(
             "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT UIDENT LPAREN UIDENT "
             "COMMA INT RPAREN SEMICOLON RCURLY EOF",
@@ -735,9 +735,9 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
             1,
         )
         self.assert_derivations(
-            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT UIDENT LPAREN UIDENT LESS "
-            "UIDENT COMMA INT MORE COMMA INT RPAREN SEMICOLON RCURLY EOF",
-            "Unit f() { room Slots(Array<Int, 4>, 2); }",
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT UIDENT LPAREN UIDENT LBRACKET "
+            "UIDENT COMMA INT RBRACKET COMMA INT RPAREN SEMICOLON RCURLY EOF",
+            "Unit f() { room Slots(Array[Int, 4], 2); }",
             1,
         )
         self.assert_derivations(
@@ -747,15 +747,15 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
             1,
         )
         self.assert_derivations(
-            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT UIDENT LPAREN UIDENT "
-            "LBRACKET UIDENT RBRACKET COMMA INT RPAREN SEMICOLON RCURLY EOF",
-            "Unit f() { room Slots(Int[Int], 2); }",
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT UIDENT LPAREN LBRACKET UIDENT "
+            "PIPE UIDENT RBRACKET COMMA INT RPAREN SEMICOLON RCURLY EOF",
+            "Unit f() { room Slots([Int|Int], 2); }",
             1,
         )
         self.assert_derivations(
-            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT LPAREN UIDENT LESS "
-            "UIDENT COMMA INT MORE RPAREN SEMICOLON RCURLY EOF",
-            "Unit f() { register(Array<Int, 4>); }",
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT LPAREN UIDENT LBRACKET "
+            "UIDENT COMMA INT RBRACKET RPAREN SEMICOLON RCURLY EOF",
+            "Unit f() { register(Array[Int, 4]); }",
             1,
         )
         self.assert_derivations(
@@ -766,8 +766,8 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
         )
         self.assert_derivations(
             "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT LPAREN UIDENT "
-            "LBRACKET INT RBRACKET RPAREN SEMICOLON RCURLY EOF",
-            "Unit f() { register(Int[3]); }",
+            "LESS UIDENT COMMA INT MORE RPAREN SEMICOLON RCURLY EOF",
+            "Unit f() { register(Array<Int, 4>); }",
             0,
         )
 
@@ -825,32 +825,46 @@ class ParserGrammarAmbiguityTests(unittest.TestCase):
             1,
         )
         self.assert_derivations(
-            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT LPAREN UIDENT QSTNMARK "
-            "UIDENT RPAREN LBRACKET UIDENT RBRACKET EQUAL LIDENT SEMICOLON "
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT LBRACKET LPAREN UIDENT "
+            "QSTNMARK UIDENT RPAREN PIPE UIDENT RBRACKET EQUAL LIDENT SEMICOLON "
             "RCURLY EOF",
-            "Unit f() { p (Int?Unit)[Int] = q; }",
+            "Unit f() { p [(Int?Unit)|Int] = q; }",
             0,
         )
 
     def test_an_abort_type_stays_with_the_return_type_it_follows(
         self,
     ) -> None:
-        # syntax.md §2.13: `Int?Unit[Int]` is a verb type returning `Int?Unit`,
-        # in a declaration and in a verb's return position alike, where it is
-        # not a verb returning `Int` that aborts with `Unit[Int]`.
+        # syntax.md §2.13: `[Int?Unit|Int]` is a function type returning
+        # `Int?Unit`, in a declaration and in a verb's return position alike.
+        # A `?` outside the brackets belongs to the enclosing return type, so
+        # `Int?[Unit|Int] make()` returns `Int` and aborts with the function
+        # type.
         self.assert_derivations(
-            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT UIDENT QSTNMARK UIDENT "
-            "LBRACKET UIDENT RBRACKET EQUAL LIDENT SEMICOLON RCURLY EOF",
-            "Unit f() { p Int?Unit[Int] = q; }",
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT LBRACKET UIDENT QSTNMARK "
+            "UIDENT PIPE UIDENT RBRACKET EQUAL LIDENT SEMICOLON RCURLY EOF",
+            "Unit f() { p [Int?Unit|Int] = q; }",
             1,
         )
         self.assert_derivations(
-            "UIDENT QSTNMARK UIDENT LBRACKET UIDENT RBRACKET LIDENT LPAREN "
+            "LBRACKET UIDENT QSTNMARK UIDENT PIPE UIDENT RBRACKET LIDENT LPAREN "
             "RPAREN THICK_ARROW LIDENT SEMICOLON EOF",
-            "Int?Unit[Int] make() => q;",
+            "[Int?Unit|Int] make() => q;",
             1,
         )
-
+        self.assert_derivations(
+            "UIDENT QSTNMARK LBRACKET UIDENT PIPE UIDENT RBRACKET LIDENT LPAREN "
+            "RPAREN THICK_ARROW LIDENT SEMICOLON EOF",
+            "Int?[Unit|Int] make() => q;",
+            1,
+        )
+        # A local's type takes no abort type, inside a function type or not.
+        self.assert_derivations(
+            "UIDENT LIDENT LPAREN RPAREN LCURLY LIDENT UIDENT QSTNMARK LBRACKET "
+            "UIDENT PIPE UIDENT RBRACKET EQUAL LIDENT SEMICOLON RCURLY EOF",
+            "Unit f() { p Int?[Unit|Int] = q; }",
+            0,
+        )
 
 
 if __name__ == "__main__":

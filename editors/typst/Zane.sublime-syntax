@@ -82,6 +82,8 @@ contexts:
       scope: punctuation.section.zane
     - match: ","
       scope: punctuation.separator.zane
+    - match: "\\|"
+      scope: punctuation.separator.zane
     - match: "\\{"
       scope: punctuation.section.zane
     - match: "\\}"

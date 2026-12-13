@@ -19,6 +19,7 @@ open Statement_shape
 %token LPAREN "("
 %token RPAREN ")"
 %token COMMA ","
+%token PIPE "|"
 %token LCURLY "{"
 %token RCURLY "}"
 %token LBRACKET "["
@@ -209,8 +210,12 @@ top_decl:
                  { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })))
     }
 
+(* A type argument list follows a type's name in `[ ]` (generics.md §4). A
+   `[` after a type opens one; after a value it opens a subscript, which only
+   an [app] takes, and a type is never an [app] -- so the casing of the name
+   to its left settles which (lexical.md §5). *)
 %inline generics:
-  | LESS generics=separated_nonempty_list(COMMA, generic_arg) MORE {
+  | LBRACKET generics=separated_nonempty_list(COMMA, generic_arg) RBRACKET {
       generics
     }
 
@@ -224,21 +229,6 @@ top_decl:
       type_
     }
 
-%inline type_atom:
-  | type_=type_base {
-      type_
-    }
-  | AMPERSAND type_=type_base {
-      type_expr $loc (Nodes.Type_expr.Reference type_)
-    }
-  | CARET type_=type_base {
-      type_expr $loc (Nodes.Type_expr.Roaming type_)
-    }
-
-(* A suffix is parsed as its own bracket group and only then applied to the
-   return type written to its left, so neither the suffix's `$loc` nor the
-   return type's span covers the node it builds. The span runs from the return
-   type's start to the suffix's end, which is what [Span.join] is for. *)
 (* A function type's parameter slot: a type, a bare concept, or an
    introduction written as a verb parameter's own is, `T Type`, `^T Type` or
    `&T Type` (generics.md §3.2). *)
@@ -263,66 +253,95 @@ top_decl:
            { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })
     }
 
-%inline verb_type_suffix:
-  | LBRACKET params=separated_list(COMMA, verb_type_param) RBRACKET {
-      let suffix_span = Span.of_loc $loc in
-      fun (ret_type : Nodes.Ret_type.t) ->
-        let span = Span.join ret_type.Nodes.Ret_type.span suffix_span in
+(* What follows a function type's `|`: the parameter slots, either all
+   plain or led by `this` and the subject's type, in which case a `mut`
+   after the closing `]` marks the subject as mutated (syntax.md §2.13). The
+   `|` stays when there are no parameters, so `[Unit|]` is a function type
+   and `[Unit]` an array literal. *)
+%inline verb_type_tail(ret_form):
+  | LBRACKET ret=ret_form PIPE params=separated_list(COMMA, verb_type_param) RBRACKET {
+      fun span ->
         ({
           Nodes.Type_expr.span;
           node =
             Nodes.Type_expr.Verb
-              { Nodes.Verb_type.span; node = Nodes.Verb_type.Func { params; ret_type } };
+              { Nodes.Verb_type.span; node = Nodes.Verb_type.Func { params; ret_type = ret } };
         } : Nodes.Type_expr.t)
     }
-  | LBRACKET THIS this_type=type_expr
+  | LBRACKET ret=ret_form PIPE THIS this_type=type_expr
     params=loption(preceded(COMMA, separated_nonempty_list(COMMA, verb_type_param)))
     RBRACKET is_mut=boption(MUT) {
-      let suffix_span = Span.of_loc $loc in
-      fun (ret_type : Nodes.Ret_type.t) ->
-        let span = Span.join ret_type.Nodes.Ret_type.span suffix_span in
+      fun span ->
         ({
           Nodes.Type_expr.span;
           node =
             Nodes.Type_expr.Verb
               {
                 Nodes.Verb_type.span;
-                node =
-                  Nodes.Verb_type.Meth { this_type; params; ret_type; is_mut };
+                node = Nodes.Verb_type.Meth { this_type; params; ret_type = ret; is_mut };
               };
         } : Nodes.Type_expr.t)
     }
 
-(* An abort type stays attached to the return type written before it, so
-   `Int?Error[Int]` is a verb type whose return is `Int?Error` (syntax.md
-   §2.13). The abort type is a bare atom for that reason: were it a whole
-   [type_expr], `Error[Int]` could be it, and `Int?Error[Int]` would have a
-   second reading as a return of `Int` aborting with a verb type. *)
-(* The [Ret_type.Safe] cast introduces no syntax of its own -- it is the type
-   to its left, read as a return type -- so it takes that type's span. *)
-type_expr:
-  | atom=type_atom suffixes=list(verb_type_suffix) {
-      List.fold_left
-        (fun (type_ : Nodes.Type_expr.t) suffix ->
-          suffix
-            {
-              Nodes.Ret_type.node = Nodes.Ret_type.Safe type_;
-              span = type_.Nodes.Type_expr.span;
-            })
-        atom suffixes
+(* A function type: `[ReturnType|ParamType, ...]`, the return type first as
+   in a verb's declaration (syntax.md §2.13). The abort type stays inside the
+   brackets with the return type it belongs to, so `[Int?Error|Int]` returns
+   `Int?Error`, while a `?` outside the brackets belongs to an enclosing
+   return type: `Unit?[Unit|]` aborts with a function type. *)
+verb_type:
+  | value=verb_type_tail(ret_type) { value (Span.of_loc $loc) }
+
+(* A function type whose return slot introduces its type parameter, as
+   `make [^T Type|Int]` does (generics.md §3.2): the introduction is the
+   return slot's type, marked with its passing mode. Written only as a
+   parameter's own type ([field_type]), and as the return slot of another
+   such type, `[[^T Type|Int]|Int]`. *)
+introducing_verb_type:
+  | value=verb_type_tail(introduced_ret) { value (Span.of_loc $loc) }
+
+introduced_ret:
+  | name=uname concept_=UTYPE {
+      ignore concept_;
+      ret_type $loc
+        (Nodes.Ret_type.Introduced
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Plain })
     }
-  | ret_type=abort_ret_type first=verb_type_suffix rest=list(verb_type_suffix) {
-      let type_ = first ret_type in
-      List.fold_left
-        (fun (type_ : Nodes.Type_expr.t) suffix ->
-          suffix
-            {
-              Nodes.Ret_type.node = Nodes.Ret_type.Safe type_;
-              span = type_.Nodes.Type_expr.span;
-            })
-        type_ rest
+  | CARET name=uname concept_=UTYPE {
+      ignore concept_;
+      ret_type $loc
+        (Nodes.Ret_type.Introduced
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })
+    }
+  | AMPERSAND name=uname concept_=UTYPE {
+      ignore concept_;
+      ret_type $loc
+        (Nodes.Ret_type.Introduced
+           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })
+    }
+  | value=introducing_verb_type {
+      ret_type $loc (Nodes.Ret_type.Safe value)
     }
 
+(* An abort type is a [type_atom] rather than a whole [type_expr] only
+   because no other form exists: a function type is an atom of its own. *)
+%inline type_atom:
+  | type_=type_base {
+      type_
+    }
+  | AMPERSAND type_=type_base {
+      type_expr $loc (Nodes.Type_expr.Reference type_)
+    }
+  | CARET type_=type_base {
+      type_expr $loc (Nodes.Type_expr.Roaming type_)
+    }
+  | type_=verb_type {
+      type_
+    }
+
+type_expr:
+  | type_=type_atom {
+      type_
+    }
 %inline generic_param:
   | name=uname concept_=UTYPE {
       ignore concept_;
@@ -379,16 +398,10 @@ map_lit:
     }
 
 (* A positional argument of any call -- a constructor, a function, a method
-   or a verb-typed value -- is a value or a whole type, which a `T Type`
-   parameter receives (generics.md §5.3). A type is never an expression: as
-   an operator operand it would make Foo<1>[]() {} both a lambda and
-   (Foo < 1) > ([]() {}). As a whole positional argument no type is an
-   operand, and the token after it determines whether the type is the
-   argument or begins a lambda. A named argument takes no type: it fills a
-   field, and a type is not stored. *)
+   or a verb-typed value -- is any expression, a whole type included, which a
+   `T Type` parameter receives (generics.md §5.3). *)
 %inline argument_value:
   | value=expr { value }
-  | type_=type_expr { expr $loc (Nodes.Expr.TypeValue type_) }
 
 %inline call_arg:
   | value=argument_value { call_arg $loc (Nodes.Call_arg.Value value) }
@@ -449,22 +462,9 @@ map_lit:
       param_type $loc (Nodes.Param_type.Concrete type_)
     }
   (* A function type whose return introduces its type parameter, as
-     `make ^T Type[Int]` does (generics.md §3.2): the introduction is the
-     return slot's type, marked with its passing mode. *)
-  | name=uname concept_=UTYPE first=verb_type_suffix rest=list(verb_type_suffix) {
-      ignore concept_;
-      param_type $loc (Nodes.Param_type.Concrete
-        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Mode.Plain first rest))
-    }
-  | CARET name=uname concept_=UTYPE first=verb_type_suffix rest=list(verb_type_suffix) {
-      ignore concept_;
-      param_type $loc (Nodes.Param_type.Concrete
-        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Mode.Roaming first rest))
-    }
-  | AMPERSAND name=uname concept_=UTYPE first=verb_type_suffix rest=list(verb_type_suffix) {
-      ignore concept_;
-      param_type $loc (Nodes.Param_type.Concrete
-        (introduced_verb_type ~loc:($startpos, $endpos(concept_)) name Nodes.Mode.Reference first rest))
+     `make [^T Type|Int]` does (generics.md §3.2). *)
+  | type_=introducing_verb_type {
+      param_type $loc (Nodes.Param_type.Concrete type_)
     }
   | name=uname concept_=UTYPE {
       ignore concept_;
@@ -622,9 +622,8 @@ header_decl:
   (* An export line (syntax.md §8.3, packages.md §8.3): a library package
      whose exported lambdas this build gives C symbols. It ends in a name,
      so it takes the `;` the other header declarations take. The form that
-     names an instance of a parameterized package, `export lib<Args>`,
-     waits for parameterized packages, whose `<` after a lower-case name
-     the grammar's proof does not yet certify (docs/ambiguity). *)
+     names an instance of a parameterized package, `export lib[Args]`,
+     waits for parameterized packages, which zanec does not implement. *)
   | EXPORT package=lname {
       decl $loc (Nodes.Decl.ExportLine { package })
     }
@@ -701,11 +700,11 @@ body_decl(body_form):
 
 (* Ends in a `{ }` block, which closes the construct on its own. *)
 type_decl(value_form):
-  | LTYPE name=uname params=loption(delimited(LESS, separated_nonempty_list(COMMA, generic_param), MORE))
+  | LTYPE name=uname params=loption(delimited(LBRACKET, separated_nonempty_list(COMMA, generic_param), RBRACKET))
     EQUAL value=value_form {
       decl $loc (Nodes.Decl.Type { name; params; value })
     }
-  | ALIAS name=uname params=loption(delimited(LESS, separated_nonempty_list(COMMA, generic_param), MORE))
+  | ALIAS name=uname params=loption(delimited(LBRACKET, separated_nonempty_list(COMMA, generic_param), RBRACKET))
     EQUAL value=value_form {
       decl $loc (Nodes.Decl.Alias { name; params; value })
     }
@@ -1335,8 +1334,12 @@ app:
   | value=app { value }
   | value=member_braced { value }
 
+(* A type is an expression of its own rather than an [app]: it may be an
+   operand (operators.md §2.8) or an argument, but takes no `.`, call or
+   subscript, so a `[` after it can only be its type argument list. *)
 expr:
   | app=app { app }
+  | type_=type_expr { expr $loc (Nodes.Expr.TypeValue type_) }
   | value=app_braced { value }
   | call=block_call { expr $loc (Nodes.Expr.VerbCall (call None)) }
   | value=spawn_expr { value }
