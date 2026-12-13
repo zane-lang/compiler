@@ -41,7 +41,7 @@ cp -R "$source/tests/codegen/fixtures/hello" "$out/hello"
 unset ZANE_CC ZIG ZANE_RUNTIME_OBJECTS
 export ZANE_CACHE_DIR="$out/cache" ZIG_GLOBAL_CACHE_DIR="$out/zig-cache" ZIG_LOCAL_CACHE_DIR="$out/zig-cache"
 # A program's runtime and a plugin's dynamic library's, for each target
-# and level (docs/design/ffi.md F21).
+# and level (docs/design/ffi.md ffi-F21).
 test "$(find "$root/share/runtime" -maxdepth 1 -name '*.o' | wc -l)" -eq 24
 # The optimized runtime's bitcode for each target, which an optimized build
 # links whole into its module (docs/design/lowering.md §7).
@@ -72,7 +72,7 @@ said=$(sed -n 's/^zane: tier 1 runs \([0-9][0-9]*\) of \([0-9][0-9]*\) functions
 unexpected=$(find "$ZANE_CACHE_DIR" -mindepth 1 -maxdepth 1 ! -name tier)
 [[ -z "$unexpected" ]] || { printf 'check-archive: the cache holds %s\n' "$unexpected" >&2; false; }
 # A plugin package, built into a dynamic library plain and optimized with
-# the bundled library runtime and link (docs/design/ffi.md F21), in a cache
+# the bundled library runtime and link (docs/design/ffi.md ffi-F21), in a cache
 # of its own: its exports' C entries are C the compiler compiles and keeps
 # under `foreign`, which the check above keeps out of a program's cache. It
 # too keeps no runtime and no link command, which the bundle holds.

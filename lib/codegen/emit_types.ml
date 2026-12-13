@@ -1,5 +1,5 @@
 (* The LLVM types of the CGT's types, and how a value of each crosses a
-   call (docs/design/lowering.md L2, §9): the first part of Emit, which
+   call (docs/design/lowering.md low-L2, §9): the first part of Emit, which
    includes it. *)
 
 open Cgt.Nodes
@@ -26,7 +26,7 @@ type env = {
   abis : (string, abi) Hashtbl.t;
   (* The thunks of calls into C, by symbol, with whether each argument is
      a function value, which C takes as its lambda's C entry
-     (docs/design/ffi.md F11). *)
+     (docs/design/ffi.md ffi-F11). *)
   entries : (string, bool list) Hashtbl.t;
   (* How many registers a value may take and still pass as itself, from
      the target (see [registers]), whether small aggregates are packed into

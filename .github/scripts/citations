@@ -3,7 +3,7 @@
 
 The compiler's sources cite the language specification as `types.md §2.3`
 and this repository's design notes as `docs/design/semantics.md §3` or
-`docs/design/ffi.md F9`, in comments and in diagnostics. A diagnostic cites
+`docs/design/ffi.md ffi-F9`, in comments and in diagnostics. A diagnostic cites
 through `Diagnostic.Cite` (lib/diagnostic/cite.ml), so this check reads
 three kinds of citation in every `.ml`, `.mli` and `.mly` file under lib/
 and bin/:
@@ -24,7 +24,8 @@ That file holds every numbered heading of the specification at the revision
 its first line names, and `just spec-sections REVISION` writes it again from
 a checkout of that revision. A design note's section or label exists when
 the note under docs/design/ has a numbered heading of that number, or a
-heading or a paragraph that opens with the label (`## M1.`, `**F9.`).
+heading or a paragraph that opens with the label (`## memo-M1.`, `**ffi-F9.`);
+`.github/scripts/decisions` checks the labels themselves.
 
 Usage: citations [ROOT]. Exits 1 and names each stale citation, with its
 file and line, when any is found.
@@ -47,7 +48,7 @@ NUMBER = r"\d+(?:\.\d+)*"
 SPEC_DOC = r"[a-z][a-z-]*\.md"
 # `types.md §2.3`, `packages.md §8.2, §8.5`, `ffi.md §3.4 and §4.4`.
 FREE_SPEC = re.compile(rf"(?<![/\w-])({SPEC_DOC})((?:(?:,\s*|\s+and\s+|\s+)§\s*{NUMBER})+)")
-FREE_DESIGN = re.compile(rf"docs/design/({SPEC_DOC})(?:,?\s+|\s+)((?:§\s*{NUMBER})|[A-Z]{{1,2}}\d+)")
+FREE_DESIGN = re.compile(rf"docs/design/({SPEC_DOC})(?:,?\s+|\s+)((?:§\s*{NUMBER})|[a-z]+-[A-Z]\d+)")
 CITE_SPEC = re.compile(r'Cite\.(?:spec|ref)\s+"([^"]+)"\s*\[([^\]]*)\]')
 CITE_SPECS = re.compile(r"Cite\.specs\s*\[((?:[^\[\]]|\[[^\]]*\])*)\]")
 CITE_PAIR = re.compile(r'\(\s*"([^"]+)"\s*,\s*\[([^\]]*)\]\s*\)')
@@ -67,7 +68,7 @@ def design_sections():
             heading = re.match(rf"#+\s+({NUMBER})\.?\s", line)
             if heading:
                 found.add((note.name, heading.group(1)))
-            label = re.match(r"(?:\*\*|#+\s+)([A-Z]{1,2}\d+)\.", line)
+            label = re.match(r"(?:\*\*|#+\s+)([a-z]+-[A-Z]\d+)\.", line)
             if label:
                 found.add((note.name, label.group(1)))
     return found

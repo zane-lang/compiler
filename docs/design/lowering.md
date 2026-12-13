@@ -3,7 +3,7 @@
 > **Status: built through §8 step 11.** Stage 4 — lowering the TST to the
 > code-generation tree — and the codegen that reads it follow this design, and
 > every step §8 lists is built and tested. Each decision is numbered
-> (**L1**…). §8 lists the order they were built in, and §9 the questions still
+> (**low-L1**…). §8 lists the order they were built in, and §9 the questions still
 > open.
 
 The **CGT** is the one input codegen reads ([`stages.md`](stages.md)). The TST
@@ -18,14 +18,14 @@ identifier, and never interprets a `&`.
 
 ## 1. The target is LLVM IR
 
-**L1. Codegen emits LLVM IR, and the CGT is shaped for it.** A CGT function
+**low-L1. Codegen emits LLVM IR, and the CGT is shaped for it.** A CGT function
 becomes one LLVM function, a CGT type becomes one LLVM type, and a CGT
 statement becomes a run of instructions over basic blocks. Codegen does no
 analysis of its own: whatever LLVM needs that the language leaves unstated
 (sizes, alignments, which slot a value lives in, when it dies) is settled by
 lowering and is already in the tree.
 
-**L2. Codegen builds the module through LLVM's OCaml bindings.** The opam
+**low-L2. Codegen builds the module through LLVM's OCaml bindings.** The opam
 `llvm` package wraps LLVM's C API, so codegen makes types, functions and
 instructions as values in the compiler's own process, and LLVM checks each
 one as it is made: a wrong operand type fails at the line that built it, not
@@ -47,7 +47,7 @@ compiler's C++ stubs are written against LLVM 21's interfaces.
 The module's text is LLVM's to print and changes between releases, so the
 tests read the CGT and what a built program writes instead (§7).
 
-**L3. The CGT is a tree, not a control-flow graph.** It keeps structured
+**low-L3. The CGT is a tree, not a control-flow graph.** It keeps structured
 control flow — a block, a branch, a counted loop — and names every exit
 explicitly (§4). Codegen turns that into basic blocks, which is mechanical.
 The tree is what an optimization pass reads and writes (stage 5), and a tree
@@ -74,20 +74,20 @@ renames them through `Cgt.Traverse` (`expr_ids`, `stat_ids`, `rename`),
 which match every constructor, and `tests/unit/traversals.ml` checks the
 ids of each, and checks that `Cgt.Traverse.expanded` leaves none of the
 four nodes in code, whatever node holds one. Lowering also lists each package constant's maker and two
-variables in `Program.constants` (L16), so compile-time evaluation finds the
+variables in `Program.constants` (low-L16), so compile-time evaluation finds the
 makers in that list rather than by the shape of their bodies.
 
 ---
 
 ## 2. What the CGT holds
 
-**L4. Only instances.** A generic verb reaches the CGT as its instances, one
+**low-L4. Only instances.** A generic verb reaches the CGT as its instances, one
 function each, named by its declaration and its arguments. The TST already
-checks one body per instantiation ([`semantics.md`](semantics.md) D12), so
+checks one body per instantiation ([`semantics.md`](semantics.md) sem-D12), so
 lowering takes those bodies as they are. No type parameter, no `Ty.Param` and
 no concept survives lowering.
 
-**L5. Concepts become primitives, and every type has a layout.** A CGT type is
+**low-L5. Concepts become primitives, and every type has a layout.** A CGT type is
 one of:
 
 - a scalar: `i1`, `i8`, `i32`, `i64`, `f64`;
@@ -104,7 +104,7 @@ one of:
   reference type's instance carries nothing else. A pooled variant's node
   (experimental) places a struct it holds in the same order, so one index
   names a member in both. C sees a struct only as a copy in its own
-  declaration order ([`ffi.md`](ffi.md) F10);
+  declaration order ([`ffi.md`](ffi.md) ffi-F10);
 - a sum, in one of three forms (`Nodes.Ty.tight`). A sum whose one
   case carrying data has a payload with a **spare byte**, a byte with
   values it never holds, is that payload alone, and each other case is one
@@ -140,7 +140,7 @@ wraps a variant `Countdown` boxes the payload that leads back to
 distinct type: a cycle back to the distinct type runs through a member of
 the underlying type, and that member is boxed. A concept literal (`Integer_lit`, `Text_lit`) is
 already gone, because the TST put an implicit constructor around every one
-([`semantics.md`](semantics.md) D9). Where a concept parameter passes an
+([`semantics.md`](semantics.md) sem-D9). Where a concept parameter passes an
 array or map literal on to a parameter that fixes its element, key or value
 type, the TST puts a `Coerce_elements` around the whole literal for each
 path of entries that converts, so a flat map literal whose keys and values
@@ -149,7 +149,7 @@ both convert has two, and a map whose values are maps can have three
 constructor around every entry its path reaches, at any depth of a nested
 literal, stepping through `Tst.Entries` as the checker did. An array
 literal of stored elements that a call already made into an array in a
-slot (L11) is read back element by element there (`Literals.element_reads`),
+slot (low-L11) is read back element by element there (`Literals.element_reads`),
 so each element still runs once, where the literal is written. Lowering turns
 `@primitives$I64(3)` into the constant `i64 3`.
 
@@ -168,7 +168,7 @@ variant is boxed, and a struct's member only when it leads back without
 passing through such a payload, whose box already breaks the cycle
 ([`optimizations.md`](../optimizations.md#one-box-per-cycle), "One box per cycle").
 
-**L6. Calls name one function and pass places.** A CGT call names the
+**low-L6. Calls name one function and pass places.** A CGT call names the
 function it calls, so overload resolution, method lookup and the operator and
 flip forms are gone. What each argument passes follows its parameter's mode
 ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §2.9):
@@ -204,9 +204,9 @@ A function also lists its locals that hold a value type. No reference names
 one ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md)
 §2.4), so only the addresses the function takes of it reach its slot, which
 is what folding counts on when code it cannot run is given other addresses
-([`optimization.md`](optimization.md) O6).
+([`optimization.md`](optimization.md) opt-O6).
 
-**L7. A result is written into a destination the caller names.** Every verb
+**low-L7. A result is written into a destination the caller names.** Every verb
 that returns a type other than `Unit` or a scalar takes a pointer to the
 slot its result goes in. That is the spec's own model: a move into a return
 slot is initialization in place ([`memory.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/memory.md) §3.7), and a fresh value
@@ -221,7 +221,7 @@ Every death point is known from the program text ([`lifetimes.md`](https://githu
 §2.1), so lowering writes each one down. Nothing in codegen or the runtime
 tracks liveness.
 
-**L8. Each scope is an arena, entered and drained by name.** A CGT block
+**low-L8. Each scope is an arena, entered and drained by name.** A CGT block
 that owns storage opens its scope's arena on entry and drains it on every way
 out: falling off the end, `return`, `abort`, or an exit (§4). Draining first
 waits for the scope's spawned work (the water tower, [`concurrency.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/concurrency.md)
@@ -229,12 +229,12 @@ waits for the scope's spawned work (the water tower, [`concurrency.md`](https://
 with every value still in them ([`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md) §3.2).
 There is no per-object pass at a drain; an object that dies earlier —
 overwritten, or its container gone — is destroyed there, by its own
-`destroy` (L9). Lowering
+`destroy` (low-L9). Lowering
 may fold nested scopes into one arena when nothing observes the difference
 ([`memory.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/memory.md) §3.1); the first version gives every block that
 declares a local its own.
 
-**L9. Storage operations are CGT nodes, each a call into the runtime or a few
+**low-L9. Storage operations are CGT nodes, each a call into the runtime or a few
 instructions.** The set lowering writes, with the sections of [`memory.md`](https://github.com/zane-lang/spec/blob/911d749/spec/memory.md)
 that define each:
 
@@ -260,7 +260,7 @@ from this list using what the move analysis already computes: whether the source
 is a place or a fresh result, whether the destination is fresh or already
 holds a value, and whether the type is a value or a reference.
 
-**L10. A place is an address inside a call, and a reference is one when
+**low-L10. A place is an address inside a call, and a reference is one when
 stored.** A field read, an element read or a `this` is an LLVM pointer for as
 long as one expression needs it, and `&` storage — a local, a field, an
 element, a parameter — keeps that pointer. So reading through a reference is
@@ -270,7 +270,7 @@ one load, the cost the spec states.
 
 ## 4. Control flow is explicit
 
-**L11. A block-taking verb is expanded at its call site.** A verb with a
+**low-L11. A block-taking verb is expanded at its call site.** A verb with a
 `@concepts$Block<T>` parameter has no function in the CGT. Each call to it is
 replaced by its body, with the block argument spliced in where the body uses
 the parameter, and so is every call that body passes the block on to
@@ -428,7 +428,7 @@ on, as a `break` would (Zane has none,
   address (a list, a reference, a box) or an owner it borrows, and takes no
   owner (`^T`). A function given only numbers computes rather than walks,
   and is what memoization may give a table
-  ([`memoization.md`](memoization.md) M1), which a copy would not consult;
+  ([`memoization.md`](memoization.md) memo-M1), which a copy would not consult;
   one that takes an owner it may drop keeps the arena Regions gives its
   function (§9);
 - it calls itself nowhere, through any chain of the declared verbs it
@@ -458,7 +458,7 @@ itself, so lowering rewrites the argument as the member path, `f(conv(x))`
 as `f(x._value)`, and the call reads the member where `x` keeps it
 (`Lower_calls.lent`). A value has no identity and the member is only read,
 never stored, returned or minted into a reference; what the call lends a
-foreign verb, C may not keep past it ([`ffi.md`](ffi.md) F10). So only
+foreign verb, C may not keep past it ([`ffi.md`](ffi.md) ffi-F10). So only
 time and allocation change, and only where nothing could write `x` while
 it is lent. The checker's rule against writing what a call borrows
 (§2.9.1) sees a temporary here, not `x`, so lowering checks what it would
@@ -487,7 +487,7 @@ have checked for `f(x._value)`:
 A verb written out where it is called is left as it is: its argument
 binds a slot of its own, whose body the rules above do not cover.
 
-**L12. A verb has up to three outcomes, and a call checks for them.** A
+**low-L12. A verb has up to three outcomes, and a call checks for them.** A
 function returns a small outcome tag when it can end other than by finishing:
 
 - **done** — the primary result is in its destination;
@@ -501,13 +501,13 @@ handler; `resolve` writes the call's destination and jumps past it. A call
 that may **exit** is followed by a return of `Unit` from the caller, after the
 caller's scopes are drained.
 
-**L13. `match` is a switch on a tag.** Each arm is a CGT block; a binder is
+**low-L13. `match` is a switch on a tag.** Each arm is a CGT block; a binder is
 the address of the case's payload. A `match` is abort-transparent
 ([`error-handling.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/error-handling.md) §3.5): an arm's aborted outcome
 reaches the `match`'s own handler exactly as a call's does. A case read with
 its handler is a one-arm `match` whose other cases run the handler.
 
-**L14. A lambda is a top-level function.** A lambda captures nothing
+**low-L14. A lambda is a top-level function.** A lambda captures nothing
 ([`concurrency.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/concurrency.md) §5.2), so it is lifted out as-is, and its value
 is the function's address. A call through a function value is an indirect
 call with the same outcome convention, read from the value's type: the
@@ -516,28 +516,28 @@ each argument is passed. A lambda that does not declare `mut` may be held by
 a `mut` function type
 ([`functions.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/functions.md)
 §7.2), so a function value's subject is always passed by address, as a `mut`
-subject is (L6), and one function serves both types. A package
+subject is (low-L6), and one function serves both types. A package
 lambda-variable is its lambda, and each lambda is lifted once, however many
 times it is read. A call marked `comptime` is lifted as a lambda of no
 parameters, whose body first runs the statements that compute the locals
 the call names, and called through its address where it is written, until its
-value replaces the call ([`comptime.md`](comptime.md) K3). A lambda's body does not exit
+value replaces the call ([`comptime.md`](comptime.md) ct-K3). A lambda's body does not exit
 ([`control-flow.md`](https://github.com/zane-lang/spec/blob/b1fcaba/spec/control-flow.md)
 §4.2), so a call through a function value finishes or aborts, and a spawned
 one carries the function's address in its frame, ahead of its arguments.
 An exported lambda is lifted the same way. Its adapter, which a host
 calls, passes a borrowed C-held object or a subject as the address of the
-object's bytes in the object's own top-level scope, which is the place L6
+object's bytes in the object's own top-level scope, which is the place low-L6
 passes for a borrowed `T` or a subject, and passes a `^T` parameter as the
-value read through that address, as L6 passes a take; the adapter makes,
+value read through that address, as low-L6 passes a take; the adapter makes,
 settles and drains those scopes around the call
-([`ffi.md`](ffi.md) F22).
+([`ffi.md`](ffi.md) ffi-F22).
 
 ---
 
 ## 5. Programs and packages
 
-**L15. One LLVM module per program.** Lowering reads every package the TST
+**low-L15. One LLVM module per program.** Lowering reads every package the TST
 holds and writes one module: every instance, every non-generic verb, every
 lifted lambda. It takes the code to lower from the same list of bodies the
 analyses walk (`Tst.Bodies.all`, [`semantics.md`](semantics.md) §3). A
@@ -545,7 +545,7 @@ package does not reach codegen as a unit of its own.
 [`separate-compilation.md`](separate-compilation.md) designs one object per
 package, which a library's prebuilt release needs.
 
-**L16. Constants live in the program's scope.** A package constant is
+**low-L16. Constants live in the program's scope.** A package constant is
 evaluated once, in dependency order, into the program's own scope, before
 `main` runs. A program's `main` is called, through the start function
 below, by the runtime's C `main` after it sets itself up.
@@ -576,7 +576,7 @@ index out of range is. A maker reading its own constant again is the
 one-step case of the same test.
 
 A plugin package's dynamic library has no entry and no start function
-([`ffi.md`](ffi.md) F21): its host calls exports, never `main`, so each
+([`ffi.md`](ffi.md) ffi-F21): its host calls exports, never `main`, so each
 constant is made by its function at its first read, on the thread of the
 host call that reads it, and moved into the constants' region as any is.
 The runtime's start-up for a library makes the program's own scope and
@@ -585,7 +585,7 @@ the constants' region as the library is loaded (`runtime/main.c`).
 A program's entry is always a start function, `zane.start`, that calls each
 constant's function, the packages a package depends on first, and then
 `main`, discarding what `main` returns. A `main` that declares its abort
-type, `@primitives$String`, returns the sum of its outcomes (L12), and the
+type, `@primitives$String`, returns the sum of its outcomes (low-L12), and the
 start function switches on it: a return is dropped as above, and an abort
 passes the message's address to `zane_main_aborted` (`runtime/main.c`),
 which flushes the program's output, writes the message and a line feed to
@@ -603,22 +603,22 @@ it is (§3), so a large one takes a frame of the main context's range, not
 the machine stack, and its blocks drain with that arena. An optimized build
 inlines the start function; an unoptimized one pays one call.
 
-A function value (a lambda-variable) is its lambda (L14) and has none of
+A function value (a lambda-variable) is its lambda (low-L14) and has none of
 this. A library's constants are made by whichever program links it: a
 library or a stamped dependency defines a constant's function and variables
 in every object that reads it, shared as a generic instance is
-([`separate-compilation.md`](separate-compilation.md) C4).
+([`separate-compilation.md`](separate-compilation.md) sep-C4).
 
 ---
 
 ## 6. The runtime is a C library
 
-**L17. The runtime is written in C and linked with every program.** It owns
+**low-L17. The runtime is written in C and linked with every program.** It owns
 the chunk directory, the scope arenas and their size stacks, the thread pool,
 and the few primitives a program cannot state in the
 language: printing, the program's arguments, reading a number from text,
 `List` growth, `String` storage. Its interface is a small
-set of C functions that CGT storage operations (L9) and intrinsic calls lower
+set of C functions that CGT storage operations (low-L9) and intrinsic calls lower
 to, so a change to how an arena works changes the runtime and nothing in the
 compiler. What walks a type's blocks -- to copy, end, move or overwrite a
 value of it -- is the one part the compiler emits instead, for each type
@@ -634,7 +634,7 @@ function may grow a list, its fold class, the capability-backed state it
 writes, the capability-backed state it reads and its LLVM attributes ("What
 LLVM is told"). Each pass reads the field it needs: the compile-time
 evaluator refuses a `comptime` run at a function that writes and runs the
-build machine's counterpart of one that reads (`comptime.md` K6, K7). The
+build machine's counterpart of one that reads (`comptime.md` ct-K6, ct-K7). The
 match requires a row for each variant, so a function added to the runtime
 does not compile until it has a row. The row starts from defaults that
 `Cgt.Runtime.fn` sets: no list growth, fold class `Computed`, memoizable, no
@@ -656,7 +656,7 @@ Its result is then the library's where the program runs, as §2.6 has it
 A call to a foreign verb, a Zane function whose body is C
 ([`ffi.md`](ffi.md)), lowers to a `Foreign_call` node naming a thunk the
 package's glue defines. Codegen lays each argument out as C lays out its
-type and calls the thunk with their addresses (ffi.md F8, F10), so codegen
+type and calls the thunk with their addresses (ffi.md ffi-F8, ffi-F10), so codegen
 implements no C calling convention.
 
 ---
@@ -709,7 +709,7 @@ an executable, so a thread's variable is read at a fixed offset from the
 thread's pointer, rather than through the descriptor a position-independent
 compile requires. The runtime a plugin's dynamic library links takes the
 initial-exec model instead, which a library `dlopen` loads may use
-([`ffi.md`](ffi.md) F21). Some toolchains add the rest by default, hardened
+([`ffi.md`](ffi.md) ffi-F21). Some toolchains add the rest by default, hardened
 distribution clangs among them, and they cost the runtime's small, hot functions more than
 anything else in them; `-fwrapv`, signed arithmetic that wraps, keeps LLVM
 from simplifying the runtime's rounding of sizes. The C library's checked
@@ -736,7 +736,7 @@ runtime's text would bury the program's.
 A tiered build's two tiers and an optimized library object (`--object`)
 cannot take the whole runtime, since the runtime they run is another
 object's: tier 0's, or the program's that links them ([`tiers.md`](tiers.md)
-T5 says what that leaves tier 1). Before the passes
+tier-T5 says what that leaves tier 1). Before the passes
 they link into the module the bodies of the runtime's functions it
 calls, and of the functions those call, as
 `available_externally` (`lib/codegen/runtime_bodies.ml`); a body linked in
@@ -844,7 +844,7 @@ cache, and asks the C compiler for its linker command in the same way.
 Lowering starts at the root package's `main`, or, for a plugin package,
 which declares none, at its exported lambdas. Every build but one with
 `--no-root` also starts at the exported lambdas it gives C symbols
-([`ffi.md`](ffi.md) F20). Lowering lowers each verb the first
+([`ffi.md`](ffi.md) ffi-F20). Lowering lowers each verb the first
 time a call reaches it, so a program's unused declarations never need to
 lower. Lowering rejects any construct it cannot handle yet with a diagnostic
 at that node, never by lowering it wrongly.
@@ -863,7 +863,7 @@ to a verb's literal parameter that does not fit the primitive the verb builds
 from it, which is known only where the verb is written out. A refusal
 inside an instance of a generic verb carries the instance's chain as a note,
 rendered by `Tst.Provenance.report` as pass 5 renders its own errors in place
-([`semantics.md`](semantics.md) D12): `State.refuse` raises the span and
+([`semantics.md`](semantics.md) sem-D12): `State.refuse` raises the span and
 message, and the body of the innermost verb being lowered, a function's, an
 expansion's or a declared subscript's, renders them through the verb's
 provenance (`State.rendered`). A verb lifted out of that body and lowered
@@ -881,15 +881,15 @@ The binary takes the same `--package` flags as the semantic views:
 | `--cgt` | prints the code-generation tree, as stage 5 left it when `--optimize` is given |
 | `--ll` | prints the LLVM module |
 | `--build OUT` | builds the program into the executable `OUT` |
-| `--library OUT` | builds a plugin package, a root without `main` that carries an export line or declares an exported lambda, into the dynamic library at the path `OUT`, whose extension the caller chooses, linked with the runtime compiled for one, offering its exports ([`ffi.md`](ffi.md) F20, F21) |
-| `--object OUT` | writes the object file `OUT` of the project's own packages, with no runtime and no link ([`separate-compilation.md`](separate-compilation.md) C3), and beside it `STEM.c.hashes`, the file of their C modules' hashes when they have any, and `STEM.c.N.o`, the objects of their C sources holding assembly ([`ffi.md`](ffi.md) F15), and an empty `STEM.arguments` when a `comptime` call read the runtime's `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) K6) |
-| `--tiered` | with `--build`, makes tier 0 of a tiered build, whose calls go through slots tier 1 fills while it runs, linked with the runtime compiled with `-O2` ([`tiers.md`](tiers.md) T1, T4, T5) |
-| `--tier-up OUT` | makes tier 1 of a tiered build, the program optimized into the shared library `OUT` ([`tiers.md`](tiers.md) T1, T2) |
+| `--library OUT` | builds a plugin package, a root without `main` that carries an export line or declares an exported lambda, into the dynamic library at the path `OUT`, whose extension the caller chooses, linked with the runtime compiled for one, offering its exports ([`ffi.md`](ffi.md) ffi-F20, ffi-F21) |
+| `--object OUT` | writes the object file `OUT` of the project's own packages, with no runtime and no link ([`separate-compilation.md`](separate-compilation.md) sep-C3), and beside it `STEM.c.hashes`, the file of their C modules' hashes when they have any, and `STEM.c.N.o`, the objects of their C sources holding assembly ([`ffi.md`](ffi.md) ffi-F15), and an empty `STEM.arguments` when a `comptime` call read the runtime's `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) ct-K6) |
+| `--tiered` | with `--build`, makes tier 0 of a tiered build, whose calls go through slots tier 1 fills while it runs, linked with the runtime compiled with `-O2` ([`tiers.md`](tiers.md) tier-T1, tier-T4, tier-T5) |
+| `--tier-up OUT` | makes tier 1 of a tiered build, the program optimized into the shared library `OUT` ([`tiers.md`](tiers.md) tier-T1, tier-T2) |
 | `--write-backs OUT` | writes `OUT`, the file of the places the program's spawned calls write back into, and builds nothing; with a root only (§9, "Snapshots") |
 | `--program-write-backs FILE` | with `--no-root` and `--cgt`, `--ll` or `--object`, lowers the library for the one program whose places `FILE` names, reading every other place plainly (§9, "Snapshots") |
-| `--stamp PATH=STAMP` | names the symbols of the package at `PATH` with `STAMP`, as `--package STAMPPATH=DIR` does; a dependency given one arrives as objects of its own, so its verbs are declared rather than lowered (C1, C6, C10) |
-| `--import PACKAGE:KEY=PACKAGE` | the package the first imports by `KEY`, each named by its identity (C10) |
-| `--link FILE` | links the object `FILE` into the program `--build` makes, as a stamped dependency's objects are (C7) |
+| `--stamp PATH=STAMP` | names the symbols of the package at `PATH` with `STAMP`, as `--package STAMPPATH=DIR` does; a dependency given one arrives as objects of its own, so its verbs are declared rather than lowered (sep-C1, sep-C6, sep-C10) |
+| `--import PACKAGE:KEY=PACKAGE` | the package the first imports by `KEY`, each named by its identity (sep-C10) |
+| `--link FILE` | links the object `FILE` into the program `--build` makes, as a stamped dependency's objects are (sep-C7) |
 | `--target TRIPLE` | compiles `--ll`, `--build`, `--library` and `--object` for the LLVM target `TRIPLE` instead of the host, and has the C compiler link `--build` and `--library` for it; LLVM gets the triple's normal form, and the C compiler the triple as written ([`platforms.md`](platforms.md)) |
 | `--optimize` | runs stage 5 over the tree ([`optimization.md`](optimization.md)), then LLVM's `-O2` pipeline over the module, with the whole runtime in it for an executable and the runtime's bodies safe to copy for `--object` (§7), generates optimized code, and compiles the runtime with `-O2` |
 | `--fixed-region BYTES` | the size of the main context's range of frames, a whole number of MiB, 256 MiB when absent (§9) |
@@ -899,23 +899,23 @@ The binary takes the same `--package` flags as the semantic views:
 
 `zanec --rewrite STAMP INPUT OUTPUT` takes no packages: it writes the
 library object `INPUT` to `OUTPUT` with its `!` placeholder turned into
-`STAMP`, as fetching does ([`separate-compilation.md`](separate-compilation.md) C9).
+`STAMP`, as fetching does ([`separate-compilation.md`](separate-compilation.md) sep-C9).
 `zanec --remap FROM TO INPUT OUTPUT` writes `INPUT` to `OUTPUT` with every
 reference to the package version stamped `FROM` moved to the version stamped
-`TO`, as remapping does (C11).
+`TO`, as remapping does (sep-C11).
 
 `--no-root` refuses `--build` and `--library`, since a build without a root is
 neither an executable nor a dynamic library.
 With it, lowering starts from every verb each of the project's own packages
 declares that is not generic and has a function of its own, and from their
 lambda-variables, rather than from `main`, and names them with the `!`
-placeholder ([`separate-compilation.md`](separate-compilation.md) C1, C5),
-or with their stamp when they have one (C6).
+placeholder ([`separate-compilation.md`](separate-compilation.md) sep-C1, sep-C5),
+or with their stamp when they have one (sep-C6).
 
 Without `--optimize` no optimization runs over the program, neither stage 5
 nor LLVM's, which makes the build about three times faster; only the
 runtime linked by tier 0 of a tiered build is compiled with `-O2`
-([`tiers.md`](tiers.md) T5). `zane build`
+([`tiers.md`](tiers.md) tier-T5). `zane build`
 optimizes, and `zane run` makes both builds at once and moves the program
 from the unoptimized build to a lighter optimized build while it runs
 ([`tiers.md`](tiers.md)). A program behaves the same in every build, since the
@@ -953,10 +953,10 @@ test passing.
    host. The runtime checks that scopes drain in order and that none is left
    open, and is tested in C on its own.
 6. **Guests.** The anchor pool, `mint`, `resolve`, anchor merges, the
-   backpointer (L5), and `float`, all since replaced by step 11. A
+   backpointer (low-L5), and `float`, all since replaced by step 11. A
    reference-type subject and a swallowed
-   argument are passed by address (L6), and a `match` binder is its
-   payload's address (L13). The runtime keeps, arrives, vacates, merges and
+   argument are passed by address (low-L6), and a `match` binder is its
+   payload's address (low-L13). The runtime keeps, arrives, vacates, merges and
    floats identities from a per-type layout of where each host's
    backpointer is, and a drain retires the anchors its scope still hosts.
 7. **Handles.** `String`, `List`, boxed members, and `destroy` returning
@@ -977,11 +977,11 @@ test passing.
    with its blocks and its anchors, read or not. A call that can abort or
    exit settles on the spawning thread, and the program's runtime resizes
    the pool. The runtime is tested in C on its own.
-9. **Function values.** Lambdas lifted to functions of their own (L14),
+9. **Function values.** Lambdas lifted to functions of their own (low-L14),
    lambda-variables in a body and at package scope, and calls through a
    function value, which may abort or be spawned. Function values are passed,
    returned and stored in members.
-10. **The rest of what the TST accepts.** Package constants (L16),
+10. **The rest of what the TST accepts.** Package constants (low-L16),
     `@primitives$Array<T, n>` with its literal and checked elements,
     `@primitives$I32`, a number parameter read as its number, field
     constructors called as the verbs they are with their defaults filled in,
@@ -1066,7 +1066,7 @@ test passing.
 
 ## 9. Open questions
 
-- **How many scopes get an arena.** L8 gives every block that declares a local
+- **How many scopes get an arena.** low-L8 gives every block that declares a local
   its own. Lowering opens one only for a block that holds a reference-type
   local, and a value-type local stays an LLVM stack slot, since nothing
   distinguishes the two placements until a value owns dynamic storage, which
@@ -1410,7 +1410,7 @@ test passing.
   - A drain walks none of its values but those that may hold a foreign
     handle, whose C object only its free function releases: a slot of one
     is listed as its value arrives whether or not drains are checked, and
-    the drain ends it ([`ffi.md`](ffi.md) F12). Nothing that outlives the
+    the drain ends it ([`ffi.md`](ffi.md) ffi-F12). Nothing that outlives the
     scope owns a block in its region, since an escape moves its blocks out
     first, so every block still there dies with it. A value of the scope may own
     blocks in an outer region, which a move into a deeper owner, such as a
@@ -1434,7 +1434,7 @@ test passing.
   emits the four walks for each type whose layout lists a block, and a
   fifth, an overwrite of a settled place, for a type that holds a foreign
   handle such an overwrite replaces through its setter ([`ffi.md`](ffi.md)
-  F12); the table of any other type names its overwrite there too. It
+  ffi-F12); the table of any other type names its overwrite there too. It
   emits them the first time the program walks a value of the type, and a
   table of them, named for the type, which is what the runtime is handed
   wherever it is to walk a value of the type: a copy, a slot whose value a
@@ -1599,7 +1599,7 @@ test passing.
   is. Only a spawned `mut` call whose subject is reached through an owner
   writes back, and it writes only its subject's place, besides the writer
   of a shared C-held object that owns no foreign handle, which writes the
-  whole object back ([`ffi.md`](ffi.md) F22). The writer of a shared
+  whole object back ([`ffi.md`](ffi.md) ffi-F22). The writer of a shared
   object that owns one holds the object's lock and writes in place. A
   value holds no
   owner, so every byte of a value inside an owner is reached from that
@@ -1615,7 +1615,7 @@ test passing.
   Lowering collects the places
   from the source of every package in the build, a stamped dependency's
   included, since its objects are built from that source
-  ([`separate-compilation.md`](separate-compilation.md) C2), and a spawn
+  ([`separate-compilation.md`](separate-compilation.md) sep-C2), and a spawn
   anywhere counts, reached or not. A subject whose type, or whose owner's,
   names a type parameter is in a generic verb's body, which is lowered only as its
   instances, and they are collected too. A program that spawns nothing has
@@ -1654,7 +1654,7 @@ test passing.
   local that already exists -- is waited for at once, so lowering calls it
   there. Only timing distinguishes the two.
 - **A spawned call that can abort or exit.** Its frame holds the call's
-  whole outcome (L12), which comes home into a slot laid out for it: the
+  whole outcome (low-L12), which comes home into a slot laid out for it: the
   result's blocks under the done tag, the abort value's under the
   aborted tag. The call settles once, on the spawning thread, where it is
   first read or where its block ends
@@ -1728,8 +1728,8 @@ test passing.
     library's. A literal written straight into the constructor was held
     by no caller, so the constructor evaluates each entry's other half in
     its place, in written order, and holds it in a slot that drops it.
-- **How a value crosses a call.** L6 lends a value parameter by the address
-  of the caller's slot and L7 has a result written into a destination the
+- **How a value crosses a call.** low-L6 lends a value parameter by the address
+  of the caller's slot and low-L7 has a result written into a destination the
   caller names. Lowering passes and returns value types, a reference-type
   result and a `^T` argument as values in the CGT, and codegen determines per
   type how each crosses (`Emit.passing`, beside `fn_type`), the way clang,
@@ -1763,7 +1763,7 @@ test passing.
     ([#276](https://github.com/zane-lang/compiler/issues/276)).
   - **Fixed while compiling.** Both choices are made per signature while
     compiling, so no call branches on them, and a function value's call
-    (L14) follows the same rules, since they depend only on the type and
+    (low-L14) follows the same rules, since they depend only on the type and
     the target. Objects for different targets never link, so every object
     a program links uses the same rules.
   - **The address passed.** An argument that is a place, a local or what an
@@ -1779,7 +1779,7 @@ test passing.
     `noalias` and `dereferenceable` for its whole size: nothing in the call
     writes what it borrows, so the optimizer may treat the value behind it
     as a private copy. It declares no alignment, since what it borrows may
-    be a member at any byte of a packed value (L5). It is not `nocapture`,
+    be a member at any byte of a packed value (low-L5). It is not `nocapture`,
     since a call the callee spawns can hold the address for as long as it
     runs. An `sret` result is `noalias` and aligned, its slot being the
     caller's own, which nothing else names. Each call site carries the
@@ -1850,7 +1850,7 @@ test passing.
   types are made and read through `LLVMArrayType2` and
   `LLVMGetArrayLength2` (`lib/codegen/llvm_stubs.c`), since the bindings'
   own `array_type` and `array_length` truncate a length to 32 bits.
-- **An outcome as a sum, for now.** L12 returns a tag and has the caller
+- **An outcome as a sum, for now.** low-L12 returns a tag and has the caller
   pass slots for the result and the abort value. Until results are written
   into destinations, a function that can abort or exit returns a
   sum of three cases instead: done with its result, aborted with its abort
@@ -1964,7 +1964,7 @@ test passing.
   that LLVM unroll it twice (`llvm.loop.unroll.count` 2; "The passes" below).
 - **The passes.** `lib/codegen/passes.ml` names what LLVM runs over the
   module. An unoptimized build and tier 0 run `Passes.unoptimized`
-  ([`optimization.md`](optimization.md) O12). An optimized build and tier 1
+  ([`optimization.md`](optimization.md) opt-O12). An optimized build and tier 1
   run `Passes.optimized`, LLVM's `default<O2>` with two passes added. Each
   runs jump threading where it still sees each `elif`
   as written: `core`'s `elif` branches on `~this and condition`, where
@@ -2000,7 +2000,7 @@ test passing.
   nothing leaves early, and that reads or writes an element, is emitted
   twice (`Emit.versioned`) in an optimized build and in
   both tiers of a tiered one, which emit the same module
-  ([`tiers.md`](tiers.md) T3); a plain build, whose passes have no use for the
+  ([`tiers.md`](tiers.md) tier-T3); a plain build, whose passes have no use for the
   copies, emits it once. A count of at least 16 runs
   the copy whose branch weights mark it as going round 1,000 times; a smaller
   count runs the copy weighted to go round 4 times, which IRCE leaves alone. A
@@ -2109,7 +2109,7 @@ test passing.
   The same options keep instruction combining from sinking an instruction
   into the one block that uses it (`-instcombine-code-sinking=false`). It
   splits the load of a struct with no padding into a load of each member,
-  so a packed sum (L5) read whole is read as its tag and its room. With
+  so a packed sum (low-L5) read whole is read as its tag and its room. With
   sinking on, it then moves the room's load into the case that reads the
   payload, and the CFG simplifier, which cannot tell that the load is safe
   to make before the tag is tested, leaves the case a branch on the tag.
@@ -2119,7 +2119,7 @@ test passing.
   word has padding after it, so its load was never split; the packed
   layout is what exposed the sinking. An optimized build often recovered
   the `select` anyway, where `main` inlined into the start function
-  (L16) runs the function passes over its loops a second time, but tier 1
+  (low-L16) runs the function passes over its loops a second time, but tier 1
   runs them once, and `tests/perf` `entities` mispredicted 2.4 times as
   often there. With sinking off it runs 24% fewer estimated cycles tiered
   and 7.5% fewer optimized, `floats` 4.7% fewer, and `growth`, whose push
@@ -2160,7 +2160,7 @@ test passing.
   For an AArch64 target, `-O2`'s loop unswitching also copies a loop whose
   body branches on a condition the loop does not change, once for each
   way it goes (`Passes.unswitch`); `-O2` itself copies only a loop the
-  branch leaves. A packed element's stride is rarely a power of two (L5),
+  branch leaves. A packed element's stride is rarely a power of two (low-L5),
   and a loop whose element a loop-invariant condition picks otherwise
   multiplies the index by the stride on every pass rather than stepping
   a pointer: on Apple silicon that made such a loop up to 28% slower
@@ -2217,7 +2217,7 @@ test passing.
   names every function in its table (`Loop_copies.single_caller`).
 
 - **A type argument passes nothing.** A generic verb is lowered once per
-  instance the TST checked ([`semantics.md`](semantics.md) D12), with a
+  instance the TST checked ([`semantics.md`](semantics.md) sem-D12), with a
   symbol of its own, and a type written where a value goes, or a number
   given to an explicit number parameter, has already picked the instance, so
   the call passes nothing for it. The body reads a number parameter as the
@@ -2228,7 +2228,7 @@ test passing.
   there is a bug in the compiler.
 - **A spawned call with no function of its own.** A call is spawned by
   running a function on another thread (step 8), and two kinds of call have
-  none. A verb expanded where it is called because it takes literals (L11)
+  none. A verb expanded where it is called because it takes literals (low-L11)
   gets one per set of literals it is spawned with, `zane.expanded.N`, with
   each literal bound where the body reads it. An array literal's elements
   are values, made where the spawn is written, so that parameter becomes

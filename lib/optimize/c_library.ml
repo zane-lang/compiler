@@ -1,6 +1,6 @@
 (* The C library functions whose results are exactly defined, which the C
    evaluator runs where C calls them with no body in the build
-   (docs/design/ffi.md F16). Any other function is unknown, and the fold
+   (docs/design/ffi.md ffi-F16). Any other function is unknown, and the fold
    stops at a call of it.
 
    `memcmp`, `strcmp` and `strncmp` promise only the sign of their
@@ -17,7 +17,7 @@ let size_of = function Int (_, n) -> n | Addr _ -> stop C_ops.number | _ -> stop
 (* A size as an OCaml int; a size larger than any allocation stops the run. *)
 let small n = if n < 0L || n > Int64.of_int Sys.max_string_length then stop "a size larger than any allocation" else Int64.to_int n
 
-(* Work that grows with a size costs a step for each 64 bytes (F19). *)
+(* Work that grows with a size costs a step for each 64 bytes (ffi-F19). *)
 let charge spend n = if n >= 64 then spend (n / 64)
 
 let overlapping p q n = p.alloc == q.alloc && p.off < q.off + n && q.off < p.off + n

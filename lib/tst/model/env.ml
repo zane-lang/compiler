@@ -187,7 +187,7 @@ type enum_map = {
   map_ty : Ty.t;
 }
 
-(* A generic instance that pass 5 still has to check (D12), with its
+(* A generic instance that pass 5 still has to check (sem-D12), with its
    provenance: the chain of instances that led to it, this one last, and
    the origin of their type arguments, where an error the instance exposes
    is reported (generics.md §3.6, §3.8). *)
@@ -297,15 +297,10 @@ type deferred_block = {
   mutable typed : Nodes.Block.t option;
 }
 
-(* The next numbers for a declaration, a type parameter and a local.
-   [Intrinsics] made its own type parameters when it loaded, so a check
-   numbers its type parameters after those. *)
-type counters = {
-  next_decl : int ref;
-  next_param : int ref;
-  next_local : int ref;
-  next_block : int ref;
-}
+(* The counters of a check's declarations, type parameters, locals and
+   deferred blocks. [Intrinsics] made its own type parameters when it
+   loaded, so a check numbers its type parameters after those. *)
+type counters = { decl_ids : Fresh.t; param_ids : Fresh.t; local_ids : Fresh.t; block_ids : Fresh.t }
 
 (* ---------------------------------------------------------------------- *)
 (* What the passes after one read of it                                   *)
@@ -424,9 +419,6 @@ type per_check = {
    names it resolves only when given a recording [uses]. *)
 let fresh_per_check ?(uses = Uses.create false) () =
   { reports = ref []; pending_blocks = ref []; uses }
-
-(* The parameters [Intrinsics] made when it loaded. *)
-let intrinsic_params = !Ty.next_param
 
 (* Each group's tables, empty except for the entries the intrinsic namespaces
    supply. *)
@@ -599,11 +591,11 @@ end = struct
     per_check : per_check;
     (* Where the check is running: in a generic body or instance, an error
        is reported at the instance's origin or names the body
-       ([Provenance.report], D12). *)
+       ([Provenance.report], sem-D12). *)
     provenance : Provenance.t;
     counters : counters;
     (* The declarations and definitions in each package's C code, by package
-       identity (docs/design/ffi.md F6), which foreign verbs are checked
+       identity (docs/design/ffi.md ffi-F6), which foreign verbs are checked
        against. *)
     interfaces : (string, C_interface.t) Hashtbl.t;
     (* Each local declared as a foreign variable (ffi.md §5.1), by id: its
@@ -629,7 +621,13 @@ end = struct
     {
       per_check = fresh_per_check ?uses ();
       provenance = Provenance.Plain;
-      counters = { next_decl = ref 0; next_param = ref intrinsic_params; next_local = ref 0; next_block = ref 0 };
+      counters =
+        {
+          decl_ids = Fresh.start ();
+          param_ids = Fresh.start ~after:Intrinsics.last_param ();
+          local_ids = Fresh.start ();
+          block_ids = Fresh.start ();
+        };
       interfaces = Hashtbl.of_seq (List.to_seq interfaces);
       foreign_locals = Hashtbl.create 4;
       constant_values = Hashtbl.create 16;
@@ -669,18 +667,14 @@ end = struct
   let veiled_error env span message = add env ~veiled:true (Provenance.in_place env.provenance) span message
 
   (* An error reported where [span] is even inside an instance: one about
-     the chain of instantiations itself (D12). *)
+     the chain of instantiations itself (sem-D12). *)
   let error_here env span message = add env (Provenance.in_place env.provenance) span message
 
-  let next c =
-    incr c;
-    !c
-
-  let fresh_decl_id env = next env.counters.next_decl
-  let fresh_param env ~name ~kind = { Ty.id = next env.counters.next_param; name; kind }
-  let fresh_local_id env = next env.counters.next_local
-  let fresh_block_id env = next env.counters.next_block
-  let next_block_id env = !(env.counters.next_block) + 1
+  let fresh_decl_id env = Fresh.next env.counters.decl_ids
+  let fresh_param env ~name ~kind = Ty.fresh_param env.counters.param_ids ~name ~kind
+  let fresh_local_id env = Fresh.next env.counters.local_ids
+  let fresh_block_id env = Fresh.next env.counters.block_ids
+  let next_block_id env = Fresh.peek env.counters.block_ids
   let interface env pkg = Hashtbl.find_opt env.interfaces pkg
   let is_foreign_local env id = Hashtbl.mem env.foreign_locals id
   let set_foreign_local env id = Hashtbl.replace env.foreign_locals id ()

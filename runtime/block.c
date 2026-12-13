@@ -318,7 +318,7 @@ void zane_text_join(zane_text *out, const zane_text *left, const zane_text *righ
 }
 
 /* The blocks `zane_bytes_alloc` gave C on this thread for strings it
-   returns (spec ffi.md §3.5, docs/design/ffi.md F10), oldest first. Each
+   returns (spec ffi.md §3.5, docs/design/ffi.md ffi-F10), oldest first. Each
    foreign call that returns a string holds the count it began at, its
    mark, so a call reached from a function value C called, inside another,
    keeps its own blocks. When a call returns, its last block is taken when

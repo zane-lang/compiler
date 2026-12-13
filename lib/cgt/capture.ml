@@ -1,9 +1,9 @@
 (* Lowering's arguments to concept-typed parameters (docs/design/lowering.md
-   §4, L11). [classify] determines once how each argument is passed, and
+   §4, low-L11). [classify] determines once how each argument is passed, and
    [walk] lists once the capture plan of a literal.
 
    A verb with a concept-typed parameter is expanded where it is called
-   (L11), and the literal it is given stands for itself in its body. The
+   (low-L11), and the literal it is given stands for itself in its body. The
    values written inside such a literal (each value interpolated into a
    string literal, each key and value of a map literal, each element of an
    array literal whose elements are values) still run once, where the

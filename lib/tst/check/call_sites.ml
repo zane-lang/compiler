@@ -5,7 +5,7 @@
    names it, its typed arguments in the order they are passed, its abort
    handler and its span. [resolve] picks one candidate for the site, reports
    why none or several fit, and on failure types the handler anyway, so the
-   mistakes written in it are still reported (D4). Each entry point then
+   mistakes written in it are still reported (sem-D4). Each entry point then
    builds its own node from the outcome: [call] for the calls that name a
    verb, and its own code for a function value, a case form, a subscript and
    a constructor.

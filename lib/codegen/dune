@@ -1,5 +1,5 @@
 ; Codegen: the CGT to an LLVM module, built through LLVM's OCaml bindings
-; (docs/design/lowering.md L2), and the module to a binary, linked with the C
+; (docs/design/lowering.md low-L2), and the module to a binary, linked with the C
 ; runtime that [Runtime_source] embeds (runtime/dune). [Abi] is written from
 ; runtime/zane_abi.h, so the offsets and sizes emitted code relies on are the
 ; runtime's own, and [O2_pipeline] by lib/llvm/config/discover.ml from the
@@ -20,7 +20,7 @@
    (:include lld_cxx.sexp)))
  (c_library_flags
   (:include lld_libs.sexp))
- (libraries cache cgt diagnostic rewrite runtime_source unix llvm llvm_analysis llvm_irreader llvm_bitreader llvm_linker llvm_target llvm_passbuilder llvm_all_backends))
+ (libraries cache cgt diagnostic rewrite runtime_source unix switches llvm llvm_analysis llvm_irreader llvm_bitreader llvm_linker llvm_target llvm_passbuilder llvm_all_backends))
 
 (rule
  (target abi.ml)

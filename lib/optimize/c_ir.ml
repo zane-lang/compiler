@@ -1,5 +1,5 @@
 (* A package's C module as stage 5's C evaluator reads it
-   (docs/design/ffi.md F16): each function and global the evaluator
+   (docs/design/ffi.md ffi-F16): each function and global the evaluator
    reaches, read once from the module through c_ir_stubs.cpp, which writes
    it out as text with every offset the target's data layout gives. *)
 
@@ -389,7 +389,7 @@ let make modules =
 (* The definition of [name] in the module holding one, else an
    `available_externally` copy of the library's (marked `E`), else its
    declaration in the first declaring it. Renaming gives every name with
-   external linkage one module (F9), so a name two modules define is local
+   external linkage one module (ffi-F9), so a name two modules define is local
    to each, as a `static` function of the program's C and one of a retained
    dependency's may be: the caller means its own module's definition, and
    the name alone does not identify that module, so the fold stops on
@@ -417,7 +417,7 @@ let lookup t table read decode defines name =
 
 (* The IR name of a glue entry or a Zane function the glue names by an
    `__asm__` label [symbol] after the global prefix (docs/design/ffi.md
-   F8): `\001` and the label where the target has a prefix, the label
+   ffi-F8): `\001` and the label where the target has a prefix, the label
    alone where it has none. *)
 let labelled t symbol = if t.prefix = "" then symbol else "\001" ^ t.prefix ^ symbol
 

@@ -1,8 +1,8 @@
 # Optimization: folding at compile time
 
 > **Status: built.** Stage 5 runs one pass, compile-time evaluation, which
-> follows this design, and leaves LLVM's own transformations to LLVM (O11). Each
-> decision is numbered (**O1**…). §4 explains how it follows the spec's rule,
+> follows this design, and leaves LLVM's own transformations to LLVM (opt-O11). Each
+> decision is numbered (**opt-O1**…). §4 explains how it follows the spec's rule,
 > and §6 what is left to measurement.
 
 Stage 5 rewrites the CGT into a faster CGT ([`stages.md`](stages.md)). Its
@@ -18,40 +18,40 @@ the arguments it was started with.
 
 ## 1. Where it runs
 
-**O1. Stage 5 is a library of its own, over the CGT.** `lib/optimize/` takes
+**opt-O1. Stage 5 is a library of its own, over the CGT.** `lib/optimize/` takes
 the program lowering made and gives back a program of the same tree, so
 codegen reads an optimized and an unoptimized program alike. It works on the
 CGT rather than the TST because the CGT is what runs: every function in it is
-one instance (L4), block-taking and expression verbs are already written out
-where they are called (L11), and it holds the functions the TST never had, such as package
+one instance (low-L4), block-taking and expression verbs are already written out
+where they are called (low-L11), and it holds the functions the TST never had, such as package
 constants' makers and lifted lambdas.
 
 | Module | Holds |
 |---|---|
-| `intrinsics.ml` | The fold's class for each runtime function, which its row of `Cgt.Runtime.facts` gives, and for each math function (O3) |
-| `value.ml` | The values the evaluator computes with, and its memory (O5) |
-| `eval.ml` | The evaluator: CGT run at compile time (O5, O6, O8) |
-| `materialize.ml` | A computed value written back as CGT, and an output as the call that makes it (O4, O7) |
-| `constants.ml` | The package constants that fold (O9) |
-| `fold.ml` | The walk over each function (O6) |
+| `intrinsics.ml` | The fold's class for each runtime function, which its row of `Cgt.Runtime.facts` gives, and for each math function (opt-O3) |
+| `value.ml` | The values the evaluator computes with, and its memory (opt-O5) |
+| `eval.ml` | The evaluator: CGT run at compile time (opt-O5, opt-O6, opt-O8) |
+| `materialize.ml` | A computed value written back as CGT, and an output as the call that makes it (opt-O4, opt-O7) |
+| `constants.ml` | The package constants that fold (opt-O9) |
+| `fold.ml` | The walk over each function (opt-O6) |
 | `optimize.ml` | The entry: constants, then every function |
 
 The meaning of each scalar operation is not in `lib/optimize/`: it is in
-`lib/cgt/machine.ml`, which the evaluator and codegen both read (O5).
+`lib/cgt/machine.ml`, which the evaluator and codegen both read (opt-O5).
 
-**O2. Only an optimized build runs it.** The driver runs stage 5 between
+**opt-O2. Only an optimized build runs it.** The driver runs stage 5 between
 lowering and codegen when `--optimize` is given, before LLVM's own `-O2`
 pipeline, and an unoptimized build skips it. `zane run` starts the program
 as an unoptimized build and moves it to a lighter optimized one that skips
-stage 5 too ([`tiers.md`](tiers.md) T2), so it never waits on the evaluator. `zanec --cgt --optimize` prints the tree
+stage 5 too ([`tiers.md`](tiers.md) tier-T2), so it never waits on the evaluator. `zanec --cgt --optimize` prints the tree
 stage 5 made, which is how the tests see what folded (§5).
 
-**O12. Each kind of build puts one speed first.** An optimized build makes
+**opt-O12. Each kind of build puts one speed first.** An optimized build makes
 the fastest program it can in a reasonable compile time, and is then made to
 build as fast as it can without the program running any slower: a change that
 shortens it at the cost of the program's speed, such as a lighter LLVM
 pipeline, is not made. Tier 1 of a tiered build ([`tiers.md`](tiers.md)
-T2) is the third build: an optimized build that puts its own arrival first,
+tier-T2) is the third build: an optimized build that puts its own arrival first,
 since tier 1 gains a program nothing once the program has ended. An
 unoptimized build is what `zane run` starts the program as, tier 0, so it
 answers to the time from the command to the program's result: its build stays
@@ -64,23 +64,23 @@ finishes sooner with it than without. Inlining is the clearest case: `core`
 writes even `Int +` as a one-line wrapper over an intrinsic, and a build that
 left every wrapper a call would run several times slower than one that
 inlined it for the cost of a few passes. Lowering writes each such wrapper out
-where it is called, in both builds (L11), and an unoptimized build inlines
+where it is called, in both builds (low-L11), and an unoptimized build inlines
 what is left that is small with a pass of its own. This holds for every stage, codegen
 and the link included, not only for stage 5.
 
-**O10. Package boundaries do not block optimization.** In every build,
+**opt-O10. Package boundaries do not block optimization.** In every build,
 lowering follows calls into stamped dependencies and retains their bodies with
 `Available` linkage. In an optimized build stage 5 can evaluate these calls,
 including transitive calls, private helpers and named lambdas. LLVM receives
 their bodies with `available_externally` linkage: its `-O2` pipeline, and the
-lighter pipeline an unoptimized build runs (O12), can inline arithmetic and other
+lighter pipeline an unoptimized build runs (opt-O12), can inline arithmetic and other
 wrappers even when their arguments are runtime inputs. The bodies themselves
 define no symbols in the caller's object; any call left after optimization
 links against the dependency's original object. Generic instances and package
 constants keep their existing shared linkage. No new artifact, linker option
 or package flag is required.
 
-**O11. Stage 5 does what LLVM cannot, and LLVM does the rest.** LLVM's
+**opt-O11. Stage 5 does what LLVM cannot, and LLVM does the rest.** LLVM's
 `-O2` pipeline already folds constants, removes dead code, merges common
 subexpressions, hoists what a loop does not change, unrolls, vectorizes and
 inlines, and does each better for every target than a second pass here
@@ -93,10 +93,10 @@ work stands:
 | Work | Where it is done, and why |
 |---|---|
 | Folding constants, taking a known branch, dropping a loop that never runs (`fold.ml`) | Here as well as in LLVM: the evaluator needs these folds' results as its inputs, so they stay while it does |
-| Running calls, lists, strings, boxes, runs of statements, output and spawned calls (`eval.ml`) | Here: LLVM cannot run the runtime's functions, and does not know O4's replay of output. Measured on the fixtures, LLVM alone leaves the list constructors, spawns and snapshots in `folding`, `runs` and `removalFolded` that stage 5 removes |
-| Package constants (O9) | Here: a constant is made once, under the runtime's lock, and an unoptimized dependency shares its object, so it is not an immutable global LLVM could fold |
-| Inlining | Lowering, for a verb whose body is one expression, in every build (L11): it reads from the source which verbs those are, and needs no cost model to write one out. LLVM, for the rest, seeing a dependency's bodies through O10 |
-| Writing out block-taking verbs, generic instances, lambdas and spawn thunks | Lowering: a verb that takes a block has no function of its own to inline (L11) |
+| Running calls, lists, strings, boxes, runs of statements, output and spawned calls (`eval.ml`) | Here: LLVM cannot run the runtime's functions, and does not know opt-O4's replay of output. Measured on the fixtures, LLVM alone leaves the list constructors, spawns and snapshots in `folding`, `runs` and `removalFolded` that stage 5 removes |
+| Package constants (opt-O9) | Here: a constant is made once, under the runtime's lock, and an unoptimized dependency shares its object, so it is not an immutable global LLVM could fold |
+| Inlining | Lowering, for a verb whose body is one expression, in every build (low-L11): it reads from the source which verbs those are, and needs no cost model to write one out. LLVM, for the rest, seeing a dependency's bodies through opt-O10 |
+| Writing out block-taking verbs, generic instances, lambdas and spawn thunks | Lowering: a verb that takes a block has no function of its own to inline (low-L11) |
 | Copies, scopes and results in the caller's region (`lib/cgt/regions.ml`) | Lowering: each rests on ownership and regions, which LLVM does not see |
 | Each type's walks, frames and allocation fast paths | Codegen, which emits them as plain IR for LLVM to simplify further |
 | Bounds checks, a list's count and block, a push | Codegen emits them as plain arithmetic and branches, tagged so LLVM can keep the header across element writes, and marks which places and frames may be read ahead; LLVM drops the checks it proves redundant ([`lowering.md`](lowering.md) §9, "What LLVM is told"), and in an optimized build and tier 1 its IRCE takes them out of the main part of a long loop, which codegen emits twice and weights there, and of a loop it emits once on LLVM's guess, unless the loop is a search, one that can leave early, holds no loop and indexes an element by a local it steps by a constant apart from its counter, which codegen weights as short so IRCE leaves it whole ([`lowering.md`](lowering.md) §9, "The passes") |
@@ -109,7 +109,7 @@ work stands:
 
 ## 2. What folds
 
-**O3. A value is known unless it depends on an input.** Every intrinsic
+**opt-O3. A value is known unless it depends on an input.** Every intrinsic
 reaches the CGT either as ordinary nodes (an operator as a `Binary`,
 `@controlflow$branch` as an `If`, a math function as a `Math`) or as a call
 into the runtime, so a class for each runtime function and each math
@@ -139,16 +139,16 @@ the class of the machine operation it is (`Cgt.Machine.folds` of what
 | `@controlflow$branch`, `repeat` | `If`, `Repeat` | computed |
 | `@controlflow$work`, `register` | `While`, and `Tick_start` and `Tick` around `register`'s steps | computed; `Tick_start` and `Tick` input |
 | `@primitives$WorkerPool`, `start`, `state`, `elements`, a publish | `Workers_new`, `Workers_start`, `Workers_state`, `Workers_elements`, `Workers_publish` | input |
-| storage: slots, boxes, copies, moves, overwrites, scopes | the nodes and the runtime calls codegen makes for them | computed (O5) |
-| `spawn` | `Spawn`, `Join`, `Snapshot`, `Writeback` | computed (O8) |
-| package constants | `Constant_begin`, `Constant_end` | computed (O9) |
-| `@runtime$print` | `Print` | output (O4) |
-| `@runtime$setThreads`, `setThreadsAuto` | `Set_threads`, `Set_threads_auto` | output (O4) |
+| storage: slots, boxes, copies, moves, overwrites, scopes | the nodes and the runtime calls codegen makes for them | computed (opt-O5) |
+| `spawn` | `Spawn`, `Join`, `Snapshot`, `Writeback` | computed (opt-O8) |
+| package constants | `Constant_begin`, `Constant_end` | computed (opt-O9) |
+| `@runtime$print` | `Print` | output (opt-O4) |
+| `@runtime$setThreads`, `setThreadsAuto` | `Set_threads`, `Set_threads_auto` | output (opt-O4) |
 | `@runtime$arguments` | `Arguments` | input |
 | `@runtime$monotonicNanoseconds` | `Monotonic_ns` | input |
 | `@filesystem$readFile`, `fileKind`, `listDirectory` | `File_read`, `File_kind`, `Dir_list` | input |
 | `@filesystem$writeFile`, `appendFile`, `removeFile`, `makeDirectory`, `removeDirectory`, `rename` | `File_write`, `File_remove`, `Dir_make`, `File_rename` | input |
-| a foreign call touching no capability, its C body in the build | `Foreign_call` | computed, by the C evaluator ([`ffi.md`](ffi.md) F16–F19) |
+| a foreign call touching no capability, its C body in the build | `Foreign_call` | computed, by the C evaluator ([`ffi.md`](ffi.md) ffi-F16–ffi-F19) |
 | a foreign call touching no capability, its C in an archive or a system library | `Foreign_call` | input |
 | a foreign call reading or writing a capability | `Foreign_call` | input, and left in place |
 | a foreign handle a call into C gives | `Handle_made` | computed |
@@ -173,10 +173,10 @@ write the funnel makes there (`concurrency.md` §6.5), so no fold evaluates
 one. A `work` loop folds like a `repeat` that leaves early: the
 evaluator runs its step until it returns false, within the fold's budget.
 A foreign handle's stamp is the next of a count the running program keeps
-([`ffi.md`](ffi.md) F12); a fold that makes one keeps a count of its own,
+([`ffi.md`](ffi.md) ffi-F12); a fold that makes one keeps a count of its own,
 so the handles it makes are ordered as the running program orders them,
 and a handle made in a fold has to be released in it for the fold to
-stand (F18).
+stand (ffi-F18).
 
 The approximate math functions are inputs for another reason: their result
 is the C math library's where the program runs
@@ -189,11 +189,11 @@ rounds twice. Every other `F32` function gives its single exactly that way.
 Besides an input, a value is unknown when it is a parameter of the function
 being folded, or what a function with no body available gives. Optimized
 builds retain reachable stamped dependencies' bodies from the checked source
-(`separate-compilation.md` C12), so their calls fold under the same rules as
+(`separate-compilation.md` sep-C12), so their calls fold under the same rules as
 local calls. Every value computed only from known values is known. Whether a function terminates is never analyzed: the
-budget (O6) determines how far evaluation goes.
+budget (opt-O6) determines how far evaluation goes.
 
-**O4. An output is replayed where it was made.** A call that prints while it
+**opt-O4. An output is replayed where it was made.** A call that prints while it
 computes still folds. The evaluator records each output in order, as the
 runtime function, whose row's `fold` is `Output`, and its arguments, and the
 replacement makes the same calls, with their arguments folded, before it
@@ -208,7 +208,7 @@ of what was computed.
 
 ## 3. How it is built
 
-**O5. The evaluator models a program's meaning, not where its bytes are.**
+**opt-O5. The evaluator models a program's meaning, not where its bytes are.**
 `eval.ml` gives each CGT node the meaning `lib/codegen/emit.ml` gives it, and
 each runtime function the meaning `runtime/` gives it. A scalar node
 (`Binary`, `Flip`, `Convert`, `Math`) is one machine operation, which
@@ -252,7 +252,7 @@ quiet NaN: what sign and payload a NaN gets is the machine's, and no program
 can tell one NaN from another. Constants are compared bit for bit, so a zero
 and its negative, which a division distinguishes, are two values.
 
-**O6. Each function is folded from the leaves up, within a budget.**
+**opt-O6. Each function is folded from the leaves up, within a budget.**
 `fold.ml` walks each function's body in the order it runs and keeps what it
 has established: each local whose value is a constant at that point. Every
 function is
@@ -266,7 +266,7 @@ work is done once, not again for the entry point that calls it.
 
 - An expression is tried once its children are folded and all its inputs are
   known: constants, known locals, or addresses of them. If evaluating it
-  finishes, it is replaced by its value, with its outputs before it (O4) and
+  finishes, it is replaced by its value, with its outputs before it (opt-O4) and
   each known local it wrote stored back. A local bound by a plain `Let`,
   which holds no list, string or box, is stored back by an assignment. A
   value held in its scope's arena, such as a string, is stored back by an
@@ -343,7 +343,7 @@ weight: its text's length and one more, so that an output with no text, a
 
 A call marked `comptime` is evaluated before stage 5, in every build, by a
 run that is held to none of these limits and takes nothing from them
-([`comptime.md`](comptime.md) K5).
+([`comptime.md`](comptime.md) ct-K5).
 
 A replacement whose code would be larger than 64 KiB, its value, its outputs
 and the locals it stores counted together, does not fold either, which keeps a cheap call that builds a large value out of the
@@ -366,7 +366,7 @@ twice as much at each level for free. A call whose outputs pass the limit
 stops before it is remembered, so what is remembered is bounded by the step
 budget.
 
-**O7. A folded value is written as the code that builds it.**
+**opt-O7. A folded value is written as the code that builds it.**
 
 | Value | Becomes |
 |---|---|
@@ -399,13 +399,13 @@ leaves them. A read, of a local, a member or what an address names, is not
 replaced by a list or a box made again, since the read is the cheaper of the
 two.
 
-**O8. A spawned call runs where it is spawned.** Inside code that folds, a
+**opt-O8. A spawned call runs where it is spawned.** Inside code that folds, a
 `Spawn` runs its call at once and its result is home when the call returns.
 Spawned calls never race (`concurrency.md` §4), and running them in turn is
 one of the orders the spec allows (§3.7). Outputs made by spawned calls are
 replayed in that order.
 
-**O9. Package constants fold first.** A constant's maker (`lowering.md` L16),
+**opt-O9. Package constants fold first.** A constant's maker (`lowering.md` low-L16),
 which lowering lists in `Program.constants`, is run as the program runs it the first time the constant is read. A
 constant whose maker finishes with no output has a known value, and since
 making one may read another, the search repeats until a pass finds no new
@@ -419,7 +419,7 @@ makes the value folds inside it. `constants`' `later`, whose maker calls
 whose value folds keeps its variable and its maker rather than becoming
 static data. Every read of it folds, so the maker runs at most once, to store
 a constant, and a library's constant is defined in every object that reads it
-(`separate-compilation.md` C4), where an optimized and an unoptimized object
+(`separate-compilation.md` sep-C4), where an optimized and an unoptimized object
 must agree on what its variables hold.
 
 ---
@@ -433,16 +433,16 @@ for run time, and requires that doing so change none of the program's side
 effects and nothing it computes: each write still happens at run time, at the
 same point and in the same order. How is left to the compiler. Stage 5's answer is this document:
 
-- what reads capability-backed state is an input (O3), and stops a fold;
-- an output is replayed where it was made (O4), and a known local a
-  computation wrote is stored back (O6), which is what keeps folding
+- what reads capability-backed state is an input (opt-O3), and stops a fold;
+- an output is replayed where it was made (opt-O4), and a known local a
+  computation wrote is stored back (opt-O6), which is what keeps folding
   unobservable;
-- the bound on work is O6's: the step budgets, the depth and the size cap.
+- the bound on work is opt-O6's: the step budgets, the depth and the size cap.
 
 A call into C is the one place a fold can change what a program prints. A
 foreign verb that declares no capability declares that its C reads none
 ([`ffi.md`](https://github.com/zane-lang/spec/blob/8ee0f38/spec/ffi.md)
-§5.4), and its C is folded on that word ([`ffi.md`](ffi.md) F17). C that
+§5.4), and its C is folded on that word ([`ffi.md`](ffi.md) ffi-F17). C that
 keeps state of its own anyway, such as a file-scope counter, is folded
 from that state's first value at each call: the hazard spec `ffi.md` §5.5
 names and leaves to the program, which `tests/ffi/`'s `hazard` fixture
@@ -452,7 +452,7 @@ Stage 5 leaves some such computations for run time, as §5.3 allows: a value
 holding a lent address, an owner of a reference type, a list among them,
 changed by code that does not fold with every statement that names it (only
 values are stored back),
-and a package constant's first-read check (O9).
+and a package constant's first-read check (opt-O9).
 
 ---
 
@@ -494,7 +494,7 @@ branch simulators on, its branch predictor patched to keep each branch's
 state apart ([`dev/valgrind/README.md`](../../dev/valgrind/README.md)), and
 what they count becomes estimated cycles. A
 simulated cycle is the same on every run of one build, so a change to
-codegen, to the pipeline LLVM runs, to what plain builds inline (O12) or to
+codegen, to the pipeline LLVM runs, to what plain builds inline (opt-O12) or to
 what LLVM is told shows as a moved number rather than as noise in a timing.
 CI keeps both numbers of each program for the last commit on `main`, and
 one large program's for every commit, and the merge queue fails a pull

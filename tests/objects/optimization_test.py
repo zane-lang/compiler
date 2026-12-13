@@ -74,7 +74,7 @@ class OptimizationTests(unittest.TestCase):
         self.assertIn("linkage: available", plain)
         self.assertIn("linkage: available", folded)
         # Lowering writes a dependency's expression verbs out where they are
-        # called, a generic one's instance included (lowering.md L11), and
+        # called, a generic one's instance included (lowering.md low-L11), and
         # calls the rest.
         calls = plain.split("symbol: app$main()", 1)[1].split("symbol:", 1)[0]
         self.assertNotRegex(calls, r'fn: .*math\$(?:add|_add|shifted|squared|kept)')
@@ -85,7 +85,7 @@ class OptimizationTests(unittest.TestCase):
         self.assertIn("100", main)
         before = run(ZANEC, "--ll", *self.flags())
         after = run(ZANEC, "--ll", "--optimize", *self.flags())
-        # An unoptimized build inlines the wrappers too (optimization.md O12),
+        # An unoptimized build inlines the wrappers too (optimization.md opt-O12),
         # and never a function that calls itself.
         self.assertNotRegex(before, r'call .*math\$(?:add|_add|squared|kept<)')
         self.assertRegex(before, r'call .*math\$fib\(')

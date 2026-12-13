@@ -28,5 +28,5 @@ let specs docs message =
   Printf.sprintf "%s (%s)" message (String.concat ", " (List.map (fun (doc, numbers) -> sections doc numbers) docs))
 
 (* [message] citing the label [label] of the design note
-   `docs/design/<doc>`: "(docs/design/ffi.md F9)". *)
+   `docs/design/<doc>`: "(docs/design/ffi.md ffi-F9)". *)
 let design doc label message = Printf.sprintf "%s (docs/design/%s %s)" message doc label

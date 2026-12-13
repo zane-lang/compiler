@@ -6,6 +6,10 @@ module Assembly = Assembly
 
 module Ty = Ty
 
+(** A counter of fresh ids, carried in the state of the pass that numbers
+    with it. *)
+module Fresh = Fresh
+
 (** A foreign handle's declaration (ffi.md §4.1). *)
 module Handle = Handle
 
@@ -49,7 +53,7 @@ module Bindings = Bindings
 
 (** The state of the place an expression denotes, which lowering asks for
     an overwritten place holding a foreign handle (docs/design/ffi.md
-    F12). *)
+    ffi-F12). *)
 module States = States
 
 (** The intrinsics as closed variants: the primitive

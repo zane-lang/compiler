@@ -48,10 +48,10 @@ type verb = {
 }
 
 (* What a TST local stands for where lowering reads it. A verb that is
-   expanded (L11) binds its parameters to these: a slot of the function it is
+   expanded (low-L11) binds its parameters to these: a slot of the function it is
    expanded into, a literal its concept parameter was given, or the code of a
    block argument. A `mut` subject is a [Pointer]: a slot holding the address
-   of the caller's place (L6). A local bound to a spawned call's result is a
+   of the caller's place (low-L6). A local bound to a spawned call's result is a
    [Future]: the code that waits for the call and settles how it ended, and
    the address of its result, which is absent when the result is `Unit`. *)
 type binding =
@@ -84,9 +84,9 @@ and ctx = {
      function is not inlined or walked inside its own declaration. *)
   expanding : (int * string) list;
   (* Whether this point runs in a loop's body, so a small function called
-     here is written out where it is called (L11, Verbs.walks). *)
+     here is written out where it is called (low-L11, Verbs.walks). *)
   loop : loop;
-  (* Where an `abort` goes (L12): out of the function by its aborted
+  (* Where an `abort` goes (low-L12): out of the function by its aborted
      outcome, or into the handler of the call or `match` it belongs to. *)
   abort : Source.Span.t -> Expr.t -> Stat.t list;
   (* Where a `resolve` goes: past the operation its handler handles. *)
@@ -97,7 +97,7 @@ and ctx = {
   (* The lowering of `@controlflow$exitFromCall` here: end the invocation that
      called the verb whose body the exit is in. *)
   exit_call : Source.Span.t -> Stat.t list;
-  (* The block being lowered, which holds its reference-type locals (L8). *)
+  (* The block being lowered, which holds its reference-type locals (low-L8). *)
   scope : scope;
   (* The provenance of the verb whose body this context belongs to. Code of
      a caller that runs inside an expansion, a block argument or an abort
@@ -199,7 +199,7 @@ type state = {
   (* Whether each foreign handle type is a capability, outside state or data
      ([T.Decl.handle_kind], ffi.md §4.2), which pass 4 decides. *)
   handle_kinds : (Tty.type_id, T.Decl.handle_kind) Hashtbl.t;
-  (* Each layout the program names, by the type it describes (L9). *)
+  (* Each layout the program names, by the type it describes (low-L9). *)
   layouts : (string, Layout.position list) Hashtbl.t;
   mutable named : string list;
   (* Each enum map: the enum it ranges over, and its entries. *)
@@ -236,7 +236,7 @@ type state = {
   mutable computes : (T.Expr.t * T.Stat.t list) list;
   comptime : (string, Source.Span.t) Hashtbl.t;
   (* The lambdas whose type C can call, with the C types their values are
-     passed as (docs/design/ffi.md F11), and [package], the root package's
+     passed as (docs/design/ffi.md ffi-F11), and [package], the root package's
      symbol prefix, which names the C entries of lambdas that other objects
      lift too. *)
   mutable callbacks : Callback.t list;
@@ -250,7 +250,7 @@ type state = {
   mutable next : int;
   mutable values : int list;
   (* The form in which a `return` from the function being lowered returns
-     its value: the value itself, or the done case of its outcome (L12), and
+     its value: the value itself, or the done case of its outcome (low-L12), and
      the verb's return type. *)
   mutable returns : Expr.t -> Expr.t;
   mutable ret : Tty.t;
@@ -272,9 +272,9 @@ type state = {
   wants : (string * int, (string * int) list) Hashtbl.t;
   (* Whether the build is a library's object, whether a package's verbs are
      exported from it for other objects to link against
-     (docs/design/separate-compilation.md C5), the prefix before each
+     (docs/design/separate-compilation.md sep-C5), the prefix before each
      package's name in a symbol, and whether a package is a stamped
-     dependency, which arrives as objects of its own (C1, C6). *)
+     dependency, which arrives as objects of its own (sep-C1, sep-C6). *)
   library : bool;
   (* Retain reachable stamped dependency bodies for optimization. They are
      never emitted as ordinary definitions in this object's code. *)
@@ -312,15 +312,15 @@ type state = {
      struct's type (Type_layout.member_index). *)
   orders : (Tty.t, int array) Hashtbl.t;
   (* Each expression verb's size with what it expands written out, by verb
-     key, or [None] for a verb not expanded where it is called (L11,
+     key, or [None] for a verb not expanded where it is called (low-L11,
      Verbs.inlines). *)
   sizes : (string, int option) Hashtbl.t;
   (* Each function's size where a loop's body writes it out, by verb key,
      or [None] for a function that a loop calls without writing it out
-     (L11, Verbs.walks). *)
+     (low-L11, Verbs.walks). *)
   walks : (string, int option) Hashtbl.t;
   (* Each foreign verb's C function, by verb key, and each thunk the
-     functions lowered so far call, latest first (docs/design/ffi.md F8). *)
+     functions lowered so far call, latest first (docs/design/ffi.md ffi-F8). *)
   foreign_verbs : (string, T.Foreign.t) Hashtbl.t;
   mutable thunks : Foreign.t list;
   (* Each body's subjects, parameters and binders, from which lowering

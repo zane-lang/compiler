@@ -79,6 +79,15 @@ links with the `lld` built into it. On Windows it sets `ZANE_CC` to
 left alone if it is already set. Set `ZANE_VERBOSE` to have a build say why
 it links through the C compiler instead.
 
+`ZANE_CC`, `ZANE_VERBOSE` and the experimental switches of code generation
+are `ZANE_*` environment variables. `lib/switches/switches.ml` declares every
+one with its default and the experiment or design note it belongs to, and
+`zanec --switches` lists them with their values in the current environment.
+A new variable is declared there, since `switches.mli` exports no way to
+declare one elsewhere, and `just check-central-modules` fails on a read of
+a `ZANE_*` variable anywhere else. A test gives a switch a value with
+`Switches.with_values [ Switches.set Switches.verbose (Some "1") ]`.
+
 ## What each OS runs
 
 `just test` passes on all three. CI runs `just test-compiler` natively on

@@ -1,4 +1,4 @@
-/// Functions called in a loop's body (docs/design/lowering.md L11): `find`,
+/// Functions called in a loop's body (docs/design/lowering.md low-L11): `find`,
 /// a search through a table it is given that returns from inside its own
 /// loop, is written out where the loop calls it and called where `main`
 /// calls it outside any loop; `depth`, which calls itself, `spin`, given

@@ -165,7 +165,7 @@
   (diff golden/survey.out survey.out.actual.unchecked)))
 
 ; geometry's placeholder object rewritten as fetching rewrites a release's
-; (docs/design/separate-compilation.md C9). It defines exactly the symbols of
+; (docs/design/separate-compilation.md sep-C9). It defines exactly the symbols of
 ; the object built from source with the same stamp, and survey links with it
 ; as with that object.
 
@@ -369,7 +369,7 @@
 ; the program on the second, under the key `geo`. Each package is named by
 ; its stamp, each one's imports go through its own keys, and the program
 ; links both versions' objects side by side
-; (docs/design/separate-compilation.md C10).
+; (docs/design/separate-compilation.md sep-C10).
 
 (rule
  (deps (source_tree fixtures/versions))
@@ -448,7 +448,7 @@
   (diff golden/versions.ambiguous versions.ambiguous.actual)))
 
 ; atlas's object, built against geometry v1.0, remapped onto v1.1 as
-; remapping does (docs/design/separate-compilation.md C11): no reference to
+; remapping does (docs/design/separate-compilation.md sep-C11): no reference to
 ; v1.0 is left in it, and a program links it with v1.1 alone.
 
 (rule
@@ -683,7 +683,7 @@
 
 ; atlas built with a stamp, and geometry with none: an unstamped dependency
 ; is compiled into the stamped package's module, not left for an object of
-; its own (docs/design/separate-compilation.md C6).
+; its own (docs/design/separate-compilation.md sep-C6).
 
 (rule
  (deps (source_tree fixtures/atlas) (source_tree fixtures/geometry))

@@ -5,17 +5,17 @@
    misses of [ways] chains overlap where the plain loop waits on each in
    turn.
 
-   An iteration's body splits at its walk (I1, I2): the *walk half* is the
+   An iteration's body splits at its walk (il-I1, il-I2): the *walk half* is the
    statements before the walk and the walk itself, and writes only the
    iteration's own locals; the *retire half*, everything after the walk,
-   runs strictly in iteration order (I4). A slot holds one iteration; the
+   runs strictly in iteration order (il-I4). A slot holds one iteration; the
    iterations in flight are always the [ways] after the oldest iteration not yet
    retired, iteration k in slot k mod [ways], so the slots themselves are
    the ring the design describes, with R = W. A walk that finishes early
    waits in its slot until the iterations before it have retired. A retire half
    that only combines integers into accumulators with one wrapping
    operator each gives the same bits in any order, and retires as soon as
-   its walk ends, freeing the slot at once (I1, "Which retire halves skip
+   its walk ends, freeing the slot at once (il-I1, "Which retire halves skip
    the ring").
 
    The loop runs interleaved when it has at least 2 x [ways] iterations
@@ -28,13 +28,13 @@
    slot gets a copy of the body with locals of its own, so a slot's state
    is a set of locals the copies share rather than an array: there are
    [ways] copies of the walk half and the retire half, each small, since
-   the loop's body is (a written-out search, lowering.md L11). Every local
+   the loop's body is (a written-out search, lowering.md low-L11). Every local
    the copies bind is given a slot before the loop and each [Let] of it in
    a copy becomes an [Assign], so the copies of one slot, emitted in
    different places, name the same storage; a local only one part names
    stays a [Let] of its copy.
 
-   What qualifies, beyond the shape of I1 (a counted loop whose body holds
+   What qualifies, beyond the shape of il-I1 (a counted loop whose body holds
    a walk: a [Repeat] that assigns a local from an element it reads and
    reads an element at that local), is checked conservatively here:
 
@@ -57,13 +57,10 @@ open Cgt.Nodes
 (* The slots a loop runs at once: 32, or ZANE_INTERLEAVE_WAYS from 2 to 128,
    the widest the model measured; each slot is a copy of the body, so a
    wider setting is ignored rather than allowed to blow the build up. *)
-let ways () =
-  match Option.bind (Sys.getenv_opt "ZANE_INTERLEAVE_WAYS") int_of_string_opt with
-  | Some w when w >= 2 && w <= 128 -> w
-  | _ -> 32
+let ways () = Switches.get Switches.interleave_ways
 
 (* The bytes of the lists a walk reads below which the loop runs plain:
-   the I5 sweep's crossing for `chains` (docs/experiments/prefetch-reorder,
+   the il-I5 sweep's crossing for `chains` (docs/experiments/prefetch-reorder,
    round 8). A walk of a constant [long_walk] trips or more whose loop
    retires in any order runs interleaved at any size, as `tree` gained at
    every size swept; retiring in order costs too much in cache for that
@@ -456,7 +453,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       (match wr with Slot y | Pointer y -> if (not (mine y)) && Hashtbl.mem reads y then refuse __LOC__);
       List.iter (fun rd -> if not (apart wr rd) then refuse __LOC__) !read_lists)
     !written_lists;
-  (* Whether the retire half needs no order (I1, "Which retire halves skip
+  (* Whether the retire half needs no order (il-I1, "Which retire halves skip
      the ring"): it writes no list, and each outer local it writes is an
      integer it only ever combines with one operator that wraps and so
      gives the same bits in any order of the same terms, `a = a + e` or, as
@@ -755,14 +752,12 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
         Stat.Leave gate;
       ]
   in
-  if Sys.getenv_opt "ZANE_INTERLEAVE_REPORT" = Some "1" then
+  if Switches.get Switches.interleave_report then
     prerr_endline (Printf.sprintf "interleaved %s, retired %s" symbol (if order_free then "in any order" else "in order"));
   [
     eval_expand gate
       [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; pass = None; body = original } ];
   ]
-
-let reporting () = Sys.getenv_opt "ZANE_INTERLEAVE_REPORT" = Some "1"
 
 (* The interleaved form of the loop [Repeat { count; body }] in [f], when
    it qualifies. ZANE_INTERLEAVE_REPORT=1 reports which loops holding a walk
@@ -772,7 +767,7 @@ let attempt (f : Func.t) ~fresh count body =
   | Some counter, Stat.Assign { value; _ } :: _ when value.Expr.ty = Ty.I64 -> (
       try Some (plan ~symbol:f.Func.symbol ~params:f.Func.params ~fresh ~counter ~x_ty:value.Expr.ty ~count body)
       with Refused at ->
-        if reporting () && holds_walk body then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
+        if Switches.get Switches.interleave_report && holds_walk body then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
         None)
   (* Default: only a loop whose last statement steps a counter of [I64] is interleaved. *)
   | _ -> None
@@ -780,7 +775,7 @@ let attempt (f : Func.t) ~fresh count body =
 (* [f] with each counted loop that qualifies made to interleave, unless
    ZANE_INTERLEAVE=0. *)
 let func (f : Func.t) =
-  if Sys.getenv_opt "ZANE_INTERLEAVE" = Some "0" then f
+  if not (Switches.get Switches.interleave) then f
   else
     let next = ref (Cgt.Traverse.largest_id f.Func.body) in
     let fresh () =

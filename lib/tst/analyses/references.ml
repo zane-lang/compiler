@@ -1,6 +1,6 @@
 (* Where a reference may come from, and where one may be stored: the local
    half of the store rules, an analysis over the finished TST
-   (docs/design/semantics.md D1).
+   (docs/design/semantics.md sem-D1).
 
    This file checks two rules, each decided by looking at one store alone,
    and the rule about overwriting a foreign handle in place (ffi.md §4.3),

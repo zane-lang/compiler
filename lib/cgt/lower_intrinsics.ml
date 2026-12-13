@@ -47,7 +47,7 @@ let math w st ctx span (fn : Math.fn) args (t : Tty.t) : Expr.t =
 
 (* The program's filesystem (effects.md §6.7). The program has one
    filesystem, so the runtime needs nothing from the subject. The paths and the
-   bytes are borrowed values, which the runtime reads in place (L6). An
+   bytes are borrowed values, which the runtime reads in place (low-L6). An
    operation that fails gives the failure's code, which is not 0, and the
    call aborts with it: an operation with no result returns the code, and
    one with a string or a list writes the code to [status] and gives an
@@ -185,7 +185,7 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
   | Ti.Print, args, None -> (
       (* The program has one console (effects.md §6.6), so the runtime needs
          nothing from the subject. The text is a borrowed value, which the
-         runtime reads in place (L6). *)
+         runtime reads in place (low-L6). *)
       match args with
       | [ T.Arg.Value _console; T.Arg.Value text ] ->
           {

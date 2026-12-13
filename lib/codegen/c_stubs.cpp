@@ -1,5 +1,5 @@
 /* A package's C globals renamed before its module is linked into the
-   program's (docs/design/ffi.md F9): every global value it defines that
+   program's (docs/design/ffi.md ffi-F9): every global value it defines that
    other modules could link against -- a function, a variable, an alias or
    an indirect function -- takes the package's prefix before its C name,
    except the glue's thunks, named by their labels, whose names already
@@ -104,7 +104,7 @@ extern "C" value zane_rename_c_globals(value mod, value prefix, value global_pre
 }
 
 /* The root package's C globals offered under their C names as well
-   (docs/design/ffi.md F9): for each of [labels], the C names
+   (docs/design/ffi.md ffi-F9): for each of [labels], the C names
    [zane_rename_c_globals] renamed, that the module defines, an alias named
    by the C name of the renamed definition, with default visibility, and
    on COFF marked for a DLL to export, so that a host finds the symbol by
@@ -137,7 +137,7 @@ extern "C" value zane_offer_c_names(value mod, value prefix, value labels, value
    over: with it, LLVM takes the module for an executable's and reads a
    thread's variable it defines at a fixed offset from the thread's pointer,
    which a shared library may not do. A dynamic library's module is emitted
-   without it (docs/design/ffi.md F21). */
+   without it (docs/design/ffi.md ffi-F21). */
 extern "C" value zane_drop_pie_level(value mod) {
   CAMLparam1(mod);
   llvm::Module *m = module_of(mod);

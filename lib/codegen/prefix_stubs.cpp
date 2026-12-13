@@ -1,5 +1,5 @@
 /* What a function value C can call needs of LLVM that its C API does not
-   give (docs/design/ffi.md F11): prefix data, the constant LLVM places in
+   give (docs/design/ffi.md ffi-F11): prefix data, the constant LLVM places in
    the words just before a function's code. */
 
 #include "llvm/IR/Constant.h"

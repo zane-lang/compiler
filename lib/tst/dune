@@ -28,6 +28,13 @@
 ;              tree pass 5 builds;
 ; - render/    [To_tree_graph] and [To_span_text].
 ;
+; [Ty], [Signature], [Entries], [Intrinsics], [Traverse], [Env] and [States],
+; the modules every stage of semantics shares, each have an `.mli` that lists
+; the values other modules use, so a pass cannot reach their helpers even
+; though `unqualified` puts every module in one namespace. [Fresh] is the
+; counter a pass numbers ids with, carried in its state ([Env.counters]);
+; its `.mli` keeps the counter abstract, so only [Fresh.next] moves it.
+;
 ; [Semantics] runs them in order, and [Tst] is the entry module. [Index]
 ; turns what [Uses] recorded into the index the language server reads
 ; (docs/design/language-server.md).
@@ -35,4 +42,4 @@
 
 (library
  (name tst)
- (libraries c_interface cst diagnostic sst source tree_graph))
+ (libraries c_interface cst diagnostic sst source switches tree_graph))

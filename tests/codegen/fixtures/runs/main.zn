@@ -1,4 +1,4 @@
-/// Runs of statements folded whole (docs/design/optimization.md O6). A sieve
+/// Runs of statements folded whole (docs/design/optimization.md opt-O6). A sieve
 /// makes a list, changes it in place and reads it, and nothing after it names
 /// the list, so the optimized build computes the whole run while it compiles
 /// and keeps only what it printed. A list still named after the program's

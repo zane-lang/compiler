@@ -1,5 +1,5 @@
 /// Conversions whose result is only lent to a borrow parameter
-/// (docs/design/lowering.md L11, "lent conversions"): each call to a
+/// (docs/design/lowering.md low-L11, "lent conversions"): each call to a
 /// foreign verb taking `@primitives$String` reads the source's own string,
 /// so lentStrings.cgt holds no `copy`. An implicit conversion, one of a
 /// member reached through another call, and a verb of two parameters

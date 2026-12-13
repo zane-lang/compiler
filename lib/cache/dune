@@ -2,4 +2,4 @@
 ; end (lib/foreign/).
 (library
  (name cache)
- (libraries unix))
+ (libraries switches unix))

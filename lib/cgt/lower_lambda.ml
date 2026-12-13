@@ -6,7 +6,7 @@ module Tty = Tst.Ty
 open State
 open Verbs
 
-(* L14. A lambda captures nothing (functions.md §7.4), so it is lifted out
+(* low-L14. A lambda captures nothing (functions.md §7.4), so it is lifted out
    as a function of its own, once, and its value is that function's address.
    A call through the lambda ends only in the ways its type allows, which is
    why a lambda's body may not exit (control-flow.md §4.2). *)

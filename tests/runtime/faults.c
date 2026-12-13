@@ -1,5 +1,5 @@
 /* A store into a part of a context's range that is not usable yet, tested
-   in C on its own (docs/design/lowering.md L17). The store faults, the
+   in C on its own (docs/design/lowering.md low-L17). The store faults, the
    runtime's handler makes the step usable, and the store runs again: it
    must land where it was meant to, and nowhere else. Each check prints
    `yes` when it holds and `no` when it does not.

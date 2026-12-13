@@ -1,5 +1,5 @@
 (* The functions an unoptimized build inlines into every caller
-   (docs/design/optimization.md O12).
+   (docs/design/optimization.md opt-O12).
 
    `core` writes even `Int +` as a one-line wrapper over an intrinsic, and a
    program that calls each one runs several times slower than one that has
@@ -51,7 +51,7 @@ let small_locals data_layout f =
 
 (* A generic instance or a package constant, which an object defines for
    every object that links with it (docs/design/separate-compilation.md
-   C4), and which LLVM would drop once inlined into every caller here. *)
+   sep-C4), and which LLVM would drop once inlined into every caller here. *)
 let shared f =
   List.mem (Llvm.linkage f) Llvm.Linkage.[ Link_once; Link_once_odr; Weak; Weak_odr ]
 

@@ -48,7 +48,7 @@ type write_backs
     reachable stamped dependencies' functions with linkage that lets LLVM
     inline them and defines nothing, and [foreign_roots] lowers every thunk
     of a stamped dependency's glue, for a build that writes that glue again
-    to compare with its release's (docs/design/ffi.md F13). *)
+    to compare with its release's (docs/design/ffi.md ffi-F13). *)
 val lower :
   ?library:bool ->
   ?plugin:bool ->

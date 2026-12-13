@@ -1,6 +1,6 @@
 (* The locals a call marked `comptime` names (effects.md §5.6,
-   docs/design/comptime.md K2): an analysis over the finished TST
-   (docs/design/semantics.md D1).
+   docs/design/comptime.md ct-K2): an analysis over the finished TST
+   (docs/design/semantics.md sem-D1).
 
    Every build evaluates a marked call at compile time, so each local the
    call names must be computed at compile time too. An argument may depend on a literal, a

@@ -1,7 +1,7 @@
 (* The directory where builds keep compiled files, and how a file is
    written there. Codegen keeps the runtime and links there
    (docs/design/lowering.md §7), and the C front end keeps include
-   directories, headers and modules (docs/design/ffi.md F1, F3). The cache
+   directories, headers and modules (docs/design/ffi.md ffi-F1, ffi-F3). The cache
    is an optimization, so every write here may fail, and the build then
    compiles the file again. *)
 
@@ -10,7 +10,7 @@
    none. *)
 let dir () =
   let set name = match Sys.getenv_opt name with Some "" | None -> None | Some dir -> Some dir in
-  match set "ZANE_CACHE_DIR" with
+  match Switches.get Switches.cache_dir with
   | Some dir -> Some dir
   | None -> (
       let zane base = Some (Filename.concat base "zane") in

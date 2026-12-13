@@ -76,7 +76,7 @@ let folded_arithmetic () =
   check "~ wraps the most negative I32" (Eval.flip C.Ty.I32 (i32 (-2147483648L)) = i32 (-2147483648L))
 
 (* Every runtime function is in a class, and the outputs are the three
-   docs/design/optimization.md O3 names. The program's arguments are the one
+   docs/design/optimization.md opt-O3 names. The program's arguments are the one
    input an intrinsic reads; a worker's wait, which no replay could keep,
    the stop when C returns no handle, the end of the program when `main`
    aborts, the context a thread C started is given, a C-held object's

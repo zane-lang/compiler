@@ -17,7 +17,7 @@
    §6.1). A package given a stamp is one version of a published package
    (dependencies.md §6.1), and its identity is its stamped name, so two
    versions of one package, or two packages of one name, are two packages of
-   the build (§11, docs/design/separate-compilation.md C10). *)
+   the build (§11, docs/design/separate-compilation.md sep-C10). *)
 
 module Span = Source.Span
 
@@ -270,7 +270,7 @@ let load_package ?buffers ~is_root request =
     | paths ->
         (* Every file is loaded, whichever fail, and a file that does not
            parse reports each of its syntax errors: every mistake is reported
-           in one run (docs/design/semantics.md D4). *)
+           in one run (docs/design/semantics.md sem-D4). *)
         List.map (load_file ?buffers ~name ~given) paths
         |> all_or_problems
         |> Result.map (fun files -> { id; name; dir; is_root; files; imports = []; keyed = false })

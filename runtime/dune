@@ -1,4 +1,4 @@
-; The C runtime every program links with (docs/design/lowering.md L17).
+; The C runtime every program links with (docs/design/lowering.md low-L17).
 ; `zane.h` is the ABI emitted code calls, `zane_abi.h` the offsets and sizes
 ; emitted code relies on, `zane_internal.h` what the parts share, and each
 ; `.c` is one part of the runtime.

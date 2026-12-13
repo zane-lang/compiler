@@ -3,7 +3,7 @@
 /// reference types (types.md §2.1), so such a parameter is a borrow
 /// (memory.md §2.9), and lowering passes it as the address of the
 /// program's instance, as it passes any borrowed reference-type argument
-/// (docs/design/lowering.md L6). A borrow is read-only, so a function that
+/// (docs/design/lowering.md low-L6). A borrow is read-only, so a function that
 /// holds one reads the runtime's arguments, or passes either capability on
 /// to another borrow, and writes neither. Each build runs with the
 /// `arguments` file beside this one, a line each. Each check prints `yes`

@@ -3,7 +3,7 @@
    A span is a pair of byte offsets. An editor names a position by its line
    and by a character count along that line, in the units the server and the
    client agreed on: UTF-8 bytes or UTF-16 code units
-   (docs/design/language-server.md, D9). *)
+   (docs/design/language-server.md, lsp-D9). *)
 
 type encoding = Utf8 | Utf16
 
@@ -81,7 +81,7 @@ let replace text ~start ~stop replacement =
    start and at the end stay where they were, shifted by the change in
    length, and an offset inside the changed part has no place in [after]. A
    tree read from [before] is still right about everything outside the
-   change (docs/design/language-server.md, D7). *)
+   change (docs/design/language-server.md, lsp-D7). *)
 type shift = { prefix : int; old_suffix_start : int; delta : int }
 
 let shift ~before ~after =

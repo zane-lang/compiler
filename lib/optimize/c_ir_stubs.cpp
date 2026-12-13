@@ -1,5 +1,5 @@
 /* A function or a global of a package's C module written out as text, for
-   stage 5's C evaluator to read (docs/design/ffi.md F16, lib/optimize/c_ir.ml).
+   stage 5's C evaluator to read (docs/design/ffi.md ffi-F16, lib/optimize/c_ir.ml).
 
    The text is words separated by spaces: a number in decimal, a name as
    its length, a colon and its bytes, and a tag as a short word. It holds

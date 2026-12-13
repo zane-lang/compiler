@@ -1,0 +1,44 @@
+(* The interface of [Signature] (lib/tst/model/signature.ml): the values the other modules of
+   the compiler use. Each is described where signature.ml defines it. *)
+
+type owner = Declared of int | Intrinsic of Intrinsic.t
+type home = Package of string | Namespace of string
+
+type kind =
+  | Function
+  | Method
+  | Operator
+  | Flip
+  | Constructor of { implicit : bool; member : string option; fields : bool }
+  | Subscript
+
+type param = {
+  name : string;
+  ty : Ty.t;
+  pattern : Ty.t;
+  binds : Ty.param option;
+  has_default : bool;
+}
+
+type t = {
+  owner : owner;
+  name : string;
+  home : home;
+  kind : kind;
+  generics : Ty.param list;
+  params : param list;
+  ret : Ty.t;
+  abort : Ty.t option;
+  is_mut : bool;
+}
+
+val marking :
+  ?binds:Ty.param -> ?has_default:bool -> marked:Ty.param list -> string -> Ty.t -> param
+
+val param : ?binds:Ty.param -> ?has_default:bool -> string -> Ty.t -> param
+val marks : param -> bool
+val home_to_string : home -> string
+val is_method : t -> bool
+val is_implicit : t -> bool
+val to_string : t -> string
+val block_params : t -> int list

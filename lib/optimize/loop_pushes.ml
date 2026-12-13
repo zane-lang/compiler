@@ -7,7 +7,7 @@
 
 open Cgt.Nodes
 
-let on () = Sys.getenv_opt "ZANE_LOOP_PUSHES" <> Some "0"
+let on () = Switches.get Switches.loop_pushes
 
 (* The stride and layout of [f] when its body is a push of its second
    parameter onto the list its first names, and nothing else: `List`'s

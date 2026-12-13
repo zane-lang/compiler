@@ -8,7 +8,7 @@
 #include "zane_internal.h"
 
 /* ---------------------------------------------------------------------- */
-/* Foreign handles (spec ffi.md §4, docs/design/ffi.md F12)               */
+/* Foreign handles (spec ffi.md §4, docs/design/ffi.md ffi-F12)               */
 /* ---------------------------------------------------------------------- */
 
 /* A handle is its C object's pointer and its stamp: the next of one

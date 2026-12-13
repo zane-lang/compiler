@@ -1,6 +1,6 @@
 (* A description of each intrinsic, keyed by its spelling, which the
    language server shows on hover and with a completion item
-   (docs/design/language-server.md D17). An intrinsic has no source, so no
+   (docs/design/language-server.md lsp-D17). An intrinsic has no source, so no
    `///` comment can precede its declaration; this table stands in for
    those comments. Each spelling the catalogue of [Intrinsics] lists has an
    entry here, and a unit test (tests/unit/unit.ml) checks that the two lists

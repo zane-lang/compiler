@@ -6,7 +6,7 @@ module Assembly = Tst.Assembly
 module Span = Source.Span
 
 (* A file the editor has open. [parsed] is its last text that parsed, which
-   the build reads while the current text does not parse (D7), and
+   the build reads while the current text does not parse (lsp-D7), and
    [parse_errors] every syntax error in the current text, in source order. *)
 type document = {
   path : string;
@@ -24,7 +24,7 @@ type build = {
      links: what a document's path is compared with. *)
   dirs : string list;
   (* The interfaces of the packages' C code, compiled when the build loads
-     and again when a C file of the build is saved (D12). *)
+     and again when a C file of the build is saved (lsp-D12). *)
   mutable c : c_code;
   mutable c_problems : Diagnostic.t list;
   mutable analysis : analysis option;
@@ -243,7 +243,7 @@ let project_of t path =
           | Some p -> Some p
           | None -> Some (load_project t root)))
 
-(* The build a file is checked in: the first that holds it (D4). *)
+(* The build a file is checked in: the first that holds it (lsp-D4). *)
 let build_of t path =
   match project_of t path with
   | None -> None

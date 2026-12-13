@@ -1,0 +1,397 @@
+(* The interface of [Env] (lib/tst/model/env.ml): the values the other modules of
+   the compiler use. Each is described where env.ml defines it. *)
+
+module Cite = Diagnostic.Cite
+module N = Sst.Nodes
+module Span = Source.Span
+
+val where : Source.Span.t -> string
+val quote : string -> string
+
+type kind =
+  | Type_decl of {
+      name : N.Name.t;
+      params : N.Generic_param.t list;
+      value : N.Type_or_moulded.t;
+      alias : bool;
+    }
+  | Constant of {
+      name : N.Name.t;
+      type_ : N.Type_expr.t;
+      value : N.Expr.t;
+      export : N.Name.t option;
+    }
+  | Verb of N.Verb_decl.t
+  | Enum_map of {
+      enum : N.Type_expr.t;
+      property : N.Name.t;
+      type_ : N.Type_expr.t;
+      entries : (N.Name.t * N.Expr.t) list;
+    }
+
+type file = {
+  path : string;
+  package : string;
+  qualifiers : (string, string * Span.t) Hashtbl.t;
+  bare : (string, bare) Hashtbl.t;
+}
+
+and bare = { from : string; member : string; at : Span.t }
+
+type decl = { id : int; package : string; file : file; span : Span.t; kind : kind }
+
+type package = {
+  name : string;
+  declared : string;
+  imports : (string * string) list;
+  keyed : bool;
+  is_root : bool;
+  mutable export_lines : (string * Span.t) list;
+  files : file list;
+  mutable decls : decl list;
+  types : (string, decl) Hashtbl.t;
+  values : (string, decl list) Hashtbl.t;
+  method_names : (string, unit) Hashtbl.t;
+  any_methods : (string, decl) Hashtbl.t;
+}
+
+val decl_name : decl -> string
+val name_span : decl -> Cst.Nodes.Span.t option
+val is_private : string -> bool
+val is_upper : string -> bool
+val is_function : decl -> bool
+
+type definition = Types.definition =
+  | Struct of (string * Ty.t) list
+  | Variant of (string * Ty.t) list
+  | Enum of string list
+  | Distinct of Ty.t
+  | Handle of Handle.t
+
+type 'decl info = 'decl Types.info = {
+  tid : Ty.type_id;
+  decl : 'decl;
+  params : Ty.param list;
+  mutable definition : definition option;
+  mutable reference : bool option;
+}
+
+type type_info = decl info
+
+type alias_info = {
+  alias_decl : decl;
+  alias_params : Ty.param list;
+  mutable target : Ty.t option;
+  mutable resolving : bool;
+}
+
+type type_key = Declared_type of Ty.type_id | Intrinsic_type of string * string
+type enum_map = { map_decl : decl; map_enum : Ty.type_id; map_ty : Ty.t }
+
+type pending = {
+  p_decl : decl;
+  p_sig : Signature.t;
+  p_subst : Ty.subst;
+  p_at : Span.t;
+  p_provenance : Provenance.t;
+}
+
+type names = {
+  packages : (string, package) Hashtbl.t;
+  package_order : string list ref;
+  decls : (int, decl) Hashtbl.t;
+}
+
+type types = {
+  type_infos : (int, type_info) Hashtbl.t;
+  type_infos_by_id : (Ty.type_id, type_info) Hashtbl.t;
+  alias_infos : (int, alias_info) Hashtbl.t;
+  table : Types.t;
+}
+
+type deferred = {
+  marks : (Ty.t * Span.t) Queue.t;
+  kinds : (Ty.t * (Ty.arg * Span.t) list * Span.t) Queue.t;
+}
+
+type verbs = {
+  signatures : (int, Signature.t) Hashtbl.t;
+  constant_types : (int, Ty.t) Hashtbl.t;
+  constructors : (type_key, Signature.t) Hashtbl.t;
+  methods : (string, Signature.t) Hashtbl.t;
+  operators : (N.Operator.node, Signature.t) Hashtbl.t;
+  flips : Signature.t list ref;
+  subscripts : Signature.t list ref;
+  enum_maps : (Ty.type_id * string, enum_map list) Hashtbl.t;
+  promoted : (int, string list) Hashtbl.t;
+  own_numbers : (int, string list) Hashtbl.t;
+  handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
+  foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
+}
+
+type requests = {
+  instance_keys : (string, unit) Hashtbl.t;
+  instantiated : (int, unit) Hashtbl.t;
+  runaway : (int, unit) Hashtbl.t;
+  pending : pending Stack.t;
+}
+
+type instances = {
+  requests : requests option;
+  checked : Nodes.Instance.t list ref;
+  subscript_results : (string, Ty.t option) Hashtbl.t;
+  subscript_instances :
+    ( string,
+      Signature.t * Ty.subst * Nodes.Parameter.t list * Nodes.Expr.t * Provenance.t )
+    Hashtbl.t;
+  defaults : Nodes.Defaults.t list ref;
+}
+
+type deferred_block = {
+  deferred_id : int;
+  finish : Ty.t -> Nodes.Block.t;
+  mutable typed : Nodes.Block.t option;
+}
+
+type counters = {
+  decl_ids : Fresh.t;
+  param_ids : Fresh.t;
+  local_ids : Fresh.t;
+  block_ids : Fresh.t;
+}
+
+module Names : sig
+  type t
+
+  val view : names -> t
+  val package : t -> string -> package
+  val package_order : t -> string list
+  val decl : t -> int -> decl
+  val fold_decls : (int -> decl -> 'a -> 'a) -> t -> 'a -> 'a
+end
+
+module Type_table : sig
+  type t
+
+  val defining : types -> t
+  val defined : t -> t
+  val view : types -> t
+  val deferred : t -> deferred option
+  val table : t -> Types.t
+  val type_info : t -> int -> type_info option
+  val type_info_of_id : t -> Ty.type_id -> type_info option
+  val alias_info : t -> int -> alias_info option
+  val fold_type_infos : (int -> type_info -> 'a -> 'a) -> t -> 'a -> 'a
+  val fold_alias_infos : (int -> alias_info -> 'a -> 'a) -> t -> 'a -> 'a
+end
+
+module Verbs : sig
+  type t
+
+  val view : verbs -> t
+  val signature : t -> int -> Signature.t option
+  val constant_type : t -> int -> Ty.t option
+  val constructors : t -> type_key -> Signature.t list
+  val methods : t -> string -> Signature.t list
+  val fold_methods : (string -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
+  val operators : t -> N.Operator.node -> Signature.t list
+  val flips : t -> Signature.t list
+  val subscripts : t -> Signature.t list
+  val enum_maps : t -> Ty.type_id * string -> enum_map list option
+  val handle_kind : t -> Ty.type_id -> Nodes.Decl.handle_kind option
+  val foreign_verb : t -> int -> Nodes.Foreign.t option
+end
+
+type report = { diagnostic : Diagnostic.t; about : Span.t option; veiled : bool }
+
+type per_check = {
+  reports : report list ref;
+  pending_blocks : deferred_block list ref;
+  uses : Uses.t;
+}
+
+val empty_names : unit -> names
+val empty_types : unit -> types
+val empty_verbs : unit -> verbs
+val requests : unit -> requests
+val empty_instances : unit -> instances
+
+type base =
+  [ `Block_ids
+  | `Constant_values
+  | `Decl_ids
+  | `Diagnostics
+  | `Foreign_locals
+  | `Interfaces
+  | `Local_ids
+  | `Param_ids
+  | `Pending_blocks
+  | `Provenance
+  | `Set_foreign_locals
+  | `Uses ]
+
+type named =
+  [ `Block_ids
+  | `Constant_values
+  | `Decl_ids
+  | `Diagnostics
+  | `Foreign_locals
+  | `Interfaces
+  | `Local_ids
+  | `Names
+  | `Param_ids
+  | `Pending_blocks
+  | `Provenance
+  | `Set_foreign_locals
+  | `Uses ]
+
+type typed =
+  [ `Block_ids
+  | `Constant_values
+  | `Decl_ids
+  | `Diagnostics
+  | `Foreign_locals
+  | `Interfaces
+  | `Local_ids
+  | `Names
+  | `Param_ids
+  | `Pending_blocks
+  | `Provenance
+  | `Set_foreign_locals
+  | `Types
+  | `Uses ]
+
+type signed =
+  [ `Block_ids
+  | `Constant_values
+  | `Decl_ids
+  | `Diagnostics
+  | `Foreign_locals
+  | `Interfaces
+  | `Local_ids
+  | `Names
+  | `Param_ids
+  | `Pending_blocks
+  | `Provenance
+  | `Set_constant_types
+  | `Set_foreign_locals
+  | `Types
+  | `Uses
+  | `Verbs ]
+
+type all =
+  [ `Block_ids
+  | `Constant_values
+  | `Decl_ids
+  | `Diagnostics
+  | `Foreign_locals
+  | `Instances
+  | `Interfaces
+  | `Local_ids
+  | `Names
+  | `Param_ids
+  | `Pending_blocks
+  | `Provenance
+  | `Set_constant_types
+  | `Set_foreign_locals
+  | `Types
+  | `Uses
+  | `Verbs ]
+
+module Core : sig
+  type -'caps t
+
+  val start : ?uses:Uses.t -> ?interfaces:(string * C_interface.t) list -> unit -> base t
+  val with_names : base t -> names -> named t
+  val with_types : named t -> Type_table.t -> typed t
+  val with_verbs : typed t -> verbs -> signed t
+  val with_instances : signed t -> instances -> all t
+  val names : [> `Names ] t -> Names.t
+  val types : [> `Types ] t -> Type_table.t
+  val types_defined : ([> `Types ] as 'c) t -> 'c t
+  val verbs : [> `Verbs ] t -> Verbs.t
+  val set_constant_type : [> `Set_constant_types ] t -> int -> Ty.t -> unit
+  val instances : [> `Instances ] t -> instances
+  val without_requests : ([> `Instances ] as 'c) t -> 'c t
+  val reports : [> `Diagnostics ] t -> report list ref
+  val diagnostics : [> `Diagnostics ] t -> Diagnostic.t list
+  val uses : [> `Uses ] t -> Uses.t
+  val pending_blocks : [> `Pending_blocks ] t -> deferred_block list ref
+  val produced : [> `Diagnostics | `Pending_blocks | `Uses ] t -> per_check
+  val provenance : [> `Provenance ] t -> Provenance.t
+  val within : ([> `Provenance ] as 'c) t -> Provenance.t -> 'c t
+  val error : [> `Diagnostics ] t -> Span.t -> string -> unit
+  val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
+  val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
+  val fresh_decl_id : [> `Decl_ids ] t -> int
+  val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+  val fresh_local_id : [> `Local_ids ] t -> int
+  val fresh_block_id : [> `Block_ids ] t -> int
+  val next_block_id : [> `Block_ids ] t -> int
+  val interface : [> `Interfaces ] t -> string -> C_interface.t option
+  val is_foreign_local : [> `Foreign_locals ] t -> int -> bool
+  val set_foreign_local : [> `Set_foreign_locals ] t -> int -> unit
+  val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
+  val quietly : 'c t -> ('c t -> 'a) -> 'a
+end
+
+type 'caps t = 'caps Core.t
+
+val start : ?uses:Uses.t -> ?interfaces:(string * C_interface.t) list -> unit -> base t
+val with_names : base t -> names -> named t
+val with_types : named t -> Type_table.t -> typed t
+val with_verbs : typed t -> verbs -> signed t
+val with_instances : signed t -> instances -> all t
+val names : [> `Names ] t -> Names.t
+val types : [> `Types ] t -> Type_table.t
+val types_defined : ([> `Types ] as 'c) t -> 'c t
+val verbs : [> `Verbs ] t -> Verbs.t
+val set_constant_type : [> `Set_constant_types ] t -> int -> Ty.t -> unit
+val instances : [> `Instances ] t -> instances
+val without_requests : ([> `Instances ] as 'c) t -> 'c t
+val reports : [> `Diagnostics ] t -> report list ref
+val diagnostics : [> `Diagnostics ] t -> Diagnostic.t list
+val uses : [> `Uses ] t -> Uses.t
+val pending_blocks : [> `Pending_blocks ] t -> deferred_block list ref
+val produced : [> `Diagnostics | `Pending_blocks | `Uses ] t -> per_check
+val provenance : [> `Provenance ] t -> Provenance.t
+val within : ([> `Provenance ] as 'c) t -> Provenance.t -> 'c t
+val error : [> `Diagnostics ] t -> Span.t -> string -> unit
+val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
+val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
+val fresh_decl_id : [> `Decl_ids ] t -> int
+val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+val fresh_local_id : [> `Local_ids ] t -> int
+val fresh_block_id : [> `Block_ids ] t -> int
+val next_block_id : [> `Block_ids ] t -> int
+val interface : [> `Interfaces ] t -> string -> C_interface.t option
+val is_foreign_local : [> `Foreign_locals ] t -> int -> bool
+val set_foreign_local : [> `Set_foreign_locals ] t -> int -> unit
+val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
+val quietly : 'c t -> ('c t -> 'a) -> 'a
+val create : ?uses:Uses.t -> unit -> all t
+val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
+val package : [> `Names ] t -> string -> package
+
+type key = Found of string | Own | Unknown | Not_given | Ambiguous of string list
+
+val resolve_key : [> `Names ] t -> file -> String.t -> key
+val key_message : string -> key -> string option
+val accessible : from:String.t -> decl -> bool
+val package_types : [> `Names ] t -> string -> string -> decl list
+val package_values : [> `Names ] t -> string -> string -> decl list
+val lookup_types : [> `Names ] t -> file -> string -> decl list
+val lookup_values : [> `Names ] t -> file -> string -> decl list
+val bare_values : [> `Names ] t -> file -> string -> decl list
+val qualified_package : [> `Names ] t -> file -> String.t -> (string, string) result
+
+val qualified :
+  [> `Names ] t ->
+  file ->
+  String.t ->
+  'a ->
+  members:(string -> 'a -> decl list) ->
+  (string * decl list * decl list, string) result
+
+val missing_import_hint :
+  [> `Names ] t -> file -> 'a -> members:(String.t -> 'a -> decl list) -> string

@@ -31,12 +31,12 @@ whether its switches still exist.
 
 | Experiment | Question | Outcome |
 |---|---|---|
-| [`cross-package-optimization/`](cross-package-optimization/README.md) | What optimized builds gain from a dependency's bodies | Kept: C12 in [`separate-compilation.md`](../design/separate-compilation.md), O10 in [`optimization.md`](../design/optimization.md) |
+| [`cross-package-optimization/`](cross-package-optimization/README.md) | What optimized builds gain from a dependency's bodies | Kept: sep-C12 in [`separate-compilation.md`](../design/separate-compilation.md), opt-O10 in [`optimization.md`](../design/optimization.md) |
 | [`goose-comparison/`](goose-comparison/README.md) | Zane against Goose on allocation-heavy work | Finished; [`FINDINGS.md`](goose-comparison/FINDINGS.md) summarizes the memory model it ended with |
 | [`langarena-vs-goose/`](langarena-vs-goose/README.md) | How far below C LangArena's Zane port can go | Open-ended log; per-step results in `results/`, Goose runs in [`goose-progress.md`](langarena-vs-goose/goose-progress.md) |
-| [`lent-conversions/`](lent-conversions/README.md) | What lent conversions (lowering L11) gain a per-byte string loop | Kept |
+| [`lent-conversions/`](lent-conversions/README.md) | What lent conversions (lowering low-L11) gain a per-byte string loop | Kept |
 | [`llvm-facts/`](llvm-facts/README.md) | A larger unroll budget, and facts LLVM is not told | Unroll budgets became defaults (see `unroll-thresholds/`); the rest removed |
-| [`memo-gates/`](memo-gates/README.md) | Cheaper memo gates once a function stops looking | Both switches removed; memoization M3 records why |
+| [`memo-gates/`](memo-gates/README.md) | Cheaper memo gates once a function stops looking | Both switches removed; memoization memo-M3 records why |
 | [`prefetch-reorder/`](prefetch-reorder/README.md) | Prefetching and reordering random memory access | C model, then `zanec`; interleaving ([`interleaving.md`](../design/interleaving.md)) |
 | [`runtime-attrs/`](runtime-attrs/README.md) | The attributes the runtime's declarations give LLVM | Kept: `lib/codegen/runtime_facts.ml` |
 | [`subject-regions/`](subject-regions/README.md) | Whether a context's regions can go without a lock | Kept: subject regions are the only design |

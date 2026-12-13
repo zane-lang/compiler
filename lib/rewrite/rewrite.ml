@@ -1,6 +1,6 @@
 (* A library's object file with its `!` placeholder turned into a version
    stamp, as fetching does to a release's objects
-   (docs/design/separate-compilation.md C9, dependencies.md §6.1). ELF,
+   (docs/design/separate-compilation.md sep-C9, dependencies.md §6.1). ELF,
    Mach-O and COFF objects are read; each format's module describes how that
    format stores symbol names. *)
 
@@ -42,7 +42,7 @@ let rewrite ~stamp input =
 
 (* The object [input] with every reference to the package version stamped
    [from] moved to the version stamped [to_], as remapping does
-   (docs/design/separate-compilation.md C11, dependencies.md §15.6). Both
+   (docs/design/separate-compilation.md sep-C11, dependencies.md §15.6). Both
    are versions of one package, so the two stamps share their identity
    hash, and only the version tag changes. Remapping a stamp onto itself
    renames nothing, though the object is still read and checked. *)

@@ -12,7 +12,7 @@
 ; `geometry`.
 ;
 ; `assembly/reject` is one build that fails every way assembly can. Every problem is
-; reported in one run rather than the first alone (D4), and the golden file
+; reported in one run rather than the first alone (sem-D4), and the golden file
 ; is what shows it: a run that stopped early would be a shorter diff.
 
 (rule
@@ -230,7 +230,7 @@
 
 ; `instances/accept` calls a generic verb that never calls itself at 200
 ; distinct argument types. Each use is a chain of instantiations one deep, so
-; the instantiation limit, which is on a chain's depth (D12), does not count
+; the instantiation limit, which is on a chain's depth (sem-D12), does not count
 ; them together and the build checks with nothing to report.
 
 (rule

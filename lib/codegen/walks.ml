@@ -74,7 +74,7 @@ let global_prefix data_layout =
   if List.mem "m:o" parts || List.mem "m:x" parts then "_" else ""
 
 (* The IR name of a glue entry whose label is [symbol] after the target's
-   global prefix (docs/design/ffi.md F8): clang names a function with an
+   global prefix (docs/design/ffi.md ffi-F8): clang names a function with an
    `__asm__` label `\001` and the label when the target has a prefix, and
    by the label alone when it has none. *)
 let foreign_name m symbol =

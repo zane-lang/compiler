@@ -163,6 +163,13 @@ jobs:
         if: matrix.suite == 'compiler'
         run: pixi run just check-citations
 
+      # Every decision label a file cites names a decision and carries its
+      # note's key, and docs/decisions.md lists every decision
+      # (`just check-decisions`).
+      - name: Check decision labels
+        if: matrix.suite == 'compiler'
+        run: pixi run just check-decisions
+
       # Valgrind's memory checker, which tests/runtime/valgrind_test.py runs,
       # starts only where it can read the dynamic loader's symbols, which
       # Ubuntu ships apart in libc6-dbg.
@@ -261,10 +268,11 @@ jobs:
       - name: Check file sizes
         run: .github/scripts/file-sizes
 
-  # Four central modules of the checker state in their headers which passes
-  # go through them: Tst.Entries, Tst.Intrinsics, Tst.Traverse and Tst.Env,
-  # whose views hand out records only their own pass writes. The check fails
-  # when a pass goes around one of them outside the exceptions it lists
+  # Six central modules state in their headers which code goes through them:
+  # Tst.Entries, Tst.Intrinsics, Tst.Traverse, Tst.Env, whose views hand out
+  # records only their own pass writes, Tst.Messages, which words each shared
+  # diagnostic, and Switches, which alone reads a `ZANE_*` variable. The check
+  # fails when code goes around one of them outside the exceptions it lists
   # (`.github/scripts/central-modules`). It reads the source as text and needs
   # only git and Python.
   central-modules:

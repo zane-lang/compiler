@@ -6,7 +6,7 @@
 
    A constant's type comes from its written type, without its value, so a
    value may name its own constant: whether a constant is made before it is
-   read is a question for lowering (docs/design/lowering.md L16). A constant
+   read is a question for lowering (docs/design/lowering.md low-L16). A constant
    declared with a bare generic type name, `numbers Array([...])`, takes the
    type's arguments from its value instead, so its type is settled when its
    value is typed, and a value that names its own constant, directly or

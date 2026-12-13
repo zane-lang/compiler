@@ -1,6 +1,6 @@
 (* Scopes: a store may not put a value into a destination that outlives the
    owners the value names (lifetimes.md §1.1, §1.4, §1.7, §1.10, §1.11). An
-   analysis over the finished TST (docs/design/semantics.md D1).
+   analysis over the finished TST (docs/design/semantics.md sem-D1).
 
    Every place has a scope. A local's scope is the block that declares it,
    and a field's or element's scope is its root symbol's. A `^T` parameter is an owner of

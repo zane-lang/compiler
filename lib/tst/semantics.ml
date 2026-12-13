@@ -3,7 +3,7 @@
 
 type result = {
   program : Nodes.Program.t;
-  (* Every problem the passes found, in source order (D4). *)
+  (* Every problem the passes found, in source order (sem-D4). *)
   diagnostics : Diagnostic.t list;
   (* The names the check resolved, when [record] asked it to record them
      (docs/design/language-server.md). *)
@@ -17,7 +17,7 @@ type result = {
    handed the environment coerced to its own [reads] list
    (docs/design/semantics.md §3), so it can read nothing else. *)
 (* [interfaces] gives the declarations and definitions of each package's C
-   code, by package identity (docs/design/ffi.md F6); a package missing from
+   code, by package identity (docs/design/ffi.md ffi-F6); a package missing from
    [interfaces] has no C. With [record], the check records each name it
    resolves, and what it finds at [placeholder], in a recorder of its own. *)
 let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly.package list) =
@@ -34,7 +34,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   Verb_signatures.run (signed :> Verb_signatures.reads Env.t) verbs;
   let env = Env.with_instances signed (Env.empty_instances ()) in
   let program = Program.run (env :> Context.reads Env.t) in
-  (* The analyses over the finished tree (D1). The blocks that run more than
+  (* The analyses over the finished tree (sem-D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
   Read_only.run (env :> Read_only.reads Env.t) ~multi program;

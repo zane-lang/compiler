@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Check the decision labels of the design notes, and write their index.
+
+A design note under docs/design/ numbers its decisions with labels qualified
+by the note: `sem-D9` in semantics.md, `lsp-D1` in language-server.md. A
+decision opens with its label, in bold (`**sem-D9. Every inserted implicit
+constructor is a node.**`) or as a heading (`## memo-M1. Which functions get
+a table`). The key before the hyphen names the note, so one label names one
+decision anywhere in the repository, and `docs/decisions.md`, which this
+script writes, lists every decision with the note that holds it.
+
+The check fails when
+1. a note's decisions use more than one key, or two notes use one key;
+2. a decision of a note opens with a label that has no key (`**D9.`), or
+   with a label another decision of the note opens with;
+3. a tracked text file cites a qualified label that no note defines, or
+   whose key no note uses;
+4. a tracked text file names a note and then cites a label of it without
+   its key, the form the keys replaced;
+5. a tracked text file cites, in parentheses, labels without a key that a
+   note defines, such as L5 or D4 and D12 alone inside a pair of parentheses
+   or before a quoted section title inside them;
+6. docs/decisions.md differs from what this script writes.
+
+The dated records under docs/audit/ and docs/experiments/*/ keep the labels
+as they were written, so the check does not read them, and the Lean proofs
+under formal/ number their own conditions C1 to C4 in parentheses, so rule 5 does
+not read them.
+
+Usage: decisions [--write]. With --write, rewrites docs/decisions.md once
+rules 1 and 2 hold and then checks rules 3 to 5; without it, checks every
+rule. Either way it exits 1 naming each failure with its file and line.
+"""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+DESIGN = Path("docs/design")
+INDEX = Path("docs/decisions.md")
+RECORDS = ("docs/audit/", "docs/experiments/")
+OWN_NUMBERS = ("formal/",)
+BARE = re.compile(r"\(((?:[A-Z]\d{1,2})(?:(?:,\s*|\s+and\s+)[A-Z]\d{1,2})*)(?:\)|,\s*\")")
+LABEL = re.compile(r"^(?:\*\*|#+\s+)(?:([a-z]+)-)?([A-Z]\d+)\.\s*")
+CITED = re.compile(r"(?<![\w-])([a-z]+)-([A-Z]\d+)(?![\w-])")
+UNQUALIFIED = re.compile(
+    r"(?<![\w-])(?:docs/design/|design/)?([a-z][a-z-]*)\.md`?\)?`?,?\s+((?:[A-Z]\d+)(?:(?:,\s*|\s+and\s+)[A-Z]\d+)*)(?![\w-])"
+)
+
+
+def decisions():
+    """Each note's decisions, as (note, key, label, title, line), and the
+    failures of rules 1 and 2."""
+    found, failures, owner = [], [], {}
+    for note in sorted(DESIGN.glob("*.md")):
+        lines = note.read_text(encoding="utf-8").splitlines()
+        keys = set()
+        seen = {}
+        for i, line in enumerate(lines):
+            m = LABEL.match(line)
+            if not m:
+                continue
+            key, label = m.groups()
+            if key is None:
+                failures.append(f"{note}:{i + 1}: the decision {label} has no key naming its note")
+                continue
+            keys.add(key)
+            if line.startswith("**"):
+                text = line[m.end() :]
+                j = i
+                while "**" not in text and j + 1 < len(lines):
+                    j += 1
+                    text += " " + lines[j].strip()
+                title = text.split("**")[0].strip()
+            else:
+                title = line[m.end() :].strip()
+            if (key, label) in seen:
+                failures.append(f"{note}:{i + 1}: {key}-{label} opens a decision already, at line {seen[key, label]}")
+            seen[key, label] = i + 1
+            found.append((note.name, key, label, title, i + 1))
+        if len(keys) > 1:
+            failures.append(f"{note}: its decisions use the keys {', '.join(sorted(keys))}; use one")
+        for key in keys:
+            if key in owner and owner[key] != note.name:
+                failures.append(f"{note}: the key {key} is {owner[key]}'s already")
+            owner[key] = note.name
+    return found, failures, owner
+
+
+def index(found):
+    out = [
+        "# Decisions",
+        "",
+        "Every numbered decision of the design notes, by note. A label's key names",
+        "its note, so `sem-D9` is decision D9 of `semantics.md`. This file is",
+        "written by `just decisions`; `just check-decisions` fails when it is out of",
+        "date, or when a file cites a label no note defines.",
+    ]
+    note = None
+    for name, key, label, title, line in found:
+        if name != note:
+            note = name
+            out += ["", f"## [`{name}`](design/{name})", ""]
+        out.append(f"- **{key}-{label}** {title}")
+    return "\n".join(out) + "\n"
+
+
+def tracked_text():
+    listed = subprocess.run(["git", "ls-files"], check=True, capture_output=True, text=True).stdout.split("\n")
+    for f in listed:
+        if not f or f.startswith(RECORDS) and f != "docs/experiments/README.md":
+            continue
+        if f.startswith("vendor/") or not Path(f).is_file():
+            continue
+        try:
+            yield f, Path(f).read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+
+
+def main():
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True)
+    import os
+
+    os.chdir(root.stdout.strip())
+    found, failures, owner = decisions()
+    written = index(found)
+    if "--write" in sys.argv[1:]:
+        # An index of labels that break rules 1 and 2 would list them as if
+        # they were sound, so the index is written only once they hold; the
+        # checks of rules 3 to 5 run after it is written, as without --write.
+        if failures:
+            for failure in failures:
+                print(failure, file=sys.stderr)
+            print(f"{INDEX} is left as it was", file=sys.stderr)
+            return 1
+        INDEX.write_text(written, encoding="utf-8")
+    defined = {(key, label) for _, key, label, _, _ in found}
+    bare = {label for _, _, label, _, _ in found}
+    stems = {name[:-3] for name in owner.values()}
+    for path, text in tracked_text():
+        line = lambda offset: text.count("\n", 0, offset) + 1
+        for m in CITED.finditer(text):
+            key, label = m.groups()
+            if key not in owner:
+                failures.append(f"{path}:{line(m.start())}: no note uses the key {key} of {key}-{label}")
+            elif (key, label) not in defined:
+                failures.append(f"{path}:{line(m.start())}: {owner[key]} has no decision {key}-{label}")
+        if not path.startswith(OWN_NUMBERS):
+            for m in BARE.finditer(text):
+                if all(t in bare for t in re.findall(r"[A-Z]\d+", m.group(1))):
+                    failures.append(
+                        f"{path}:{line(m.start())}: `{m.group(0)}` cites a decision without its key; "
+                        "write it as docs/decisions.md lists it"
+                    )
+        for m in UNQUALIFIED.finditer(text):
+            if m.group(1) in stems:
+                failures.append(
+                    f"{path}:{line(m.start())}: `{m.group(0).strip()}` cites a decision without its key; "
+                    f"write it as docs/decisions.md lists it"
+                )
+    if not INDEX.exists() or INDEX.read_text(encoding="utf-8") != written:
+        failures.append(f"{INDEX} is out of date; run `just decisions` and commit it")
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

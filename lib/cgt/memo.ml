@@ -1,9 +1,9 @@
 (* Call results memoized while the program runs, unless `--no-memoize`
-   (docs/design/memoization.md): which functions get a table (M1), how each
+   (docs/design/memoization.md): which functions get a table (memo-M1), how each
    such function is split into a body copy and a plain copy beside the
-   dispatcher that codegen emits (M2), what a lookup is charged and a hit
-   credited (M3), and the loops that pick once whether their calls look
-   up their results (M4). *)
+   dispatcher that codegen emits (memo-M2), what a lookup is charged and a hit
+   credited (memo-M3), and the loops that pick once whether their calls look
+   up their results (memo-M4). *)
 
 open Nodes
 

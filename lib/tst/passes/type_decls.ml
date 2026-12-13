@@ -4,7 +4,7 @@
    The resolver is shared by the later passes too. Its scope lists which identifiers
    are parameters: a type's header, a verb signature's inline introductions
    (generics.md §3.2), or -- inside a body checked for one instantiation --
-   the concrete arguments those parameters stand for (D12). *)
+   the concrete arguments those parameters stand for (sem-D12). *)
 
 module Cite = Diagnostic.Cite
 
@@ -124,7 +124,7 @@ let rejected place (t : Ty.t) =
 
 (* The type later checks see for a type [t] written at [place]: [t] itself,
    or [Ty.Error] once [t] is reported, so a rejected type draws no second
-   diagnostic (D4). Every place that holds storage checks its type here, so
+   diagnostic (sem-D4). Every place that holds storage checks its type here, so
    the rule has one message: it names the concept type, the type that holds
    it, and the place. [of_] names the declaration the place belongs to; an
    instance that made the place is the provenance of [env] (Instances).
@@ -822,7 +822,7 @@ and param_type env scope (p : N.Param_type.t) : Ty.t =
             | N.Mode.Reference -> Ty.Reference t)
         | _ -> Ty.Error)
 
-(* An alias is expanded where it is written (D5), so it has no identity of
+(* An alias is expanded where it is written (sem-D5), so it has no identity of
    its own; resolving one that leads back to itself would never end. *)
 and alias_target env (alias : alias_info) =
   match alias.target with

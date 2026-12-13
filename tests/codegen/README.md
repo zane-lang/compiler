@@ -8,7 +8,7 @@ printed as the tree an optimized build makes of it when
 `golden/NAME.out` exists, unoptimized, optimized and tiered: the golden
 files hold the trees and what every build of the program wrote. The tiered
 build is tier 0 run with its tier 1 loaded before `main`
-(docs/design/tiers.md T8), so all of the program but `main` itself runs tier
+(docs/design/tiers.md tier-T8), so all of the program but `main` itself runs tier
 1's code, and a tier 1 that does not load stops it. A fixture whose
 `expected-status` file holds a nonzero status stops with it, and its `.out`
 holds stdout and stderr together. A fixture's `arguments` file, one argument
@@ -52,7 +52,7 @@ then run it again, read the golden diff and promote that.
 - `capabilityBorrows` is `@program$runtime` and `@program$console` passed to
   parameters declared without `&` (effects.md §6.6). The runtime types are
   reference types, so each such parameter is a borrow, and the call passes
-  the address of the program's instance (docs/design/lowering.md L6). The
+  the address of the program's instance (docs/design/lowering.md low-L6). The
   fixture covers a call written out where it is, a call to a function, a
   borrow passed on to another borrow, and a spawned call. Every build runs
   with the `arguments` file's lines, and every check prints `yes` when it
@@ -63,7 +63,7 @@ then run it again, read the golden diff and promote that.
   that every reading stays for the running program. Every check prints
   `yes` when it holds.
 - `expressions` is verbs whose body is one expression, written out where they
-  are called (docs/design/lowering.md L11): a generic one's instance, a chain
+  are called (docs/design/lowering.md low-L11): a generic one's instance, a chain
   of them, and one whose arguments print in the order they are written, each
   once. A spawned call to one still calls its function. `expressions.cgt`
   shows `main` calling only those kept as calls: `tripled`, `starts` and
@@ -290,7 +290,7 @@ then run it again, read the golden diff and promote that.
 - `entryArray`, `entryString`, `entryStruct` and `entryUnit` are a `main`
   that returns an `Array<I64, 10>`, a `String` that owns its block, a
   `#struct` that owns a list, and `Unit`, which the start function discards
-  (docs/design/lowering.md L16). Each `...Constant` twin adds a package
+  (docs/design/lowering.md low-L16). Each `...Constant` twin adds a package
   constant nothing reads, which once changed which entry the runtime called.
   `entryWide` returns an `ArrayRef` of 65,536 `I64`s, too many parts to load
   as one value: the start function holds it in a frame of its own, as any
@@ -339,7 +339,7 @@ then run it again, read the golden diff and promote that.
   A list still named after the arguments are read stays for the program.
   Every check prints `yes` when it holds.
 - `heldFolds` is a value folded where a scope held it (docs/design/
-  optimization.md O7): a list a call makes, held as the argument of a call
+  optimization.md opt-O7): a list a call makes, held as the argument of a call
   that copies it, folds to its pushes and is held by the same scope again,
   so the checked optimized build ends its block at the drain. The program's
   arguments keep the rest of `main` from folding.
@@ -350,7 +350,7 @@ then run it again, read the golden diff and promote that.
   it is given no address of, a string a `mut` call changed among them, but
   not an owner it reaches through a reference stored in another.
 - `doubling` is output replayed from a remembered call, charged and capped
-  (docs/design/optimization.md O6): a call that makes its previous level
+  (docs/design/optimization.md opt-O6): a call that makes its previous level
   twice and prints once at its base folds to its prints at ten levels, stays
   runtime code at seventeen levels of empty prints, which pass the output
   cap, and stops at the cap at forty levels, behind a condition that is
@@ -384,7 +384,7 @@ makes of them.
 - `recursion` nests calls without end, and stops with status 1 when the
   machine stack is full, rather than crashing.
 - `byteMemo` is a doubly recursive function of a `U8` with a `U8` result,
-  which gets a table (docs/design/memoization.md M1) whose key and result
+  which gets a table (docs/design/memoization.md memo-M1) whose key and result
   are one-byte scalars widened to a word and narrowed back. Without the
   table, `fib(90)` would not finish.
 - `literalElements` passes array literals of bare literals where the
@@ -526,7 +526,7 @@ runtime reads the range's bytes, and equal floats need not be equal bytes,
 so lowering takes only lists of integers.
 
 `comptimeRefused` is a refusal of the program itself too: calls marked
-`comptime` that the compiler refuses (docs/design/comptime.md K7, K9), one
+`comptime` that the compiler refuses (docs/design/comptime.md ct-K7, ct-K9), one
 that prints, one that reads past a list's end, one whose handler prints,
 one that prints only on a branch its evaluation never takes, one whose
 argument prints, one given a function value that prints, one that writes a

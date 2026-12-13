@@ -1,5 +1,5 @@
-(* The package constants that fold (docs/design/optimization.md O9). A
-   constant's maker (docs/design/lowering.md L16) is run as the program would
+(* The package constants that fold (docs/design/optimization.md opt-O9). A
+   constant's maker (docs/design/lowering.md low-L16) is run as the program would
    run it the first time the constant is read. A constant whose maker
    finishes with a value that can be written as code, and makes no output,
    folds: a read of the constant anywhere folds to that value. Making one

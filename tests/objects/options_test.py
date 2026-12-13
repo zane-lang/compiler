@@ -1,5 +1,5 @@
 """What `zanec` accepts for the options that name packages and stamps them
-(docs/design/separate-compilation.md C6, C10): a package name is held to the
+(docs/design/separate-compilation.md sep-C6, sep-C10): a package name is held to the
 lexer's identifier rule, Unicode letters included, and a stamp to the form
 `--rewrite` checks."""
 

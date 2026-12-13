@@ -1,6 +1,6 @@
 (* Moves: which values a store into an owner may take, and what a move leaves
    behind (lifetimes.md §1.2, §1.3, §1.6, §1.8). An analysis over the finished
-   TST (docs/design/semantics.md D1).
+   TST (docs/design/semantics.md sem-D1).
 
    A reference-type value is never copied, so storing one where an owner goes
    -- an owning local or field, a `^T` parameter, a return, an abort, an
@@ -51,7 +51,7 @@ type walk = {
 }
 
 (* Whether storage of type [t] owns the value stored in it. A reference names
-   an owner elsewhere, and a type parameter is filled per instance (D12). *)
+   an owner elsewhere, and a type parameter is filled per instance (sem-D12). *)
 let owning env (t : Ty.t) =
   match t with
   | Ty.Reference _ | Ty.Param _ | Ty.Roaming (Ty.Param _) | Ty.Error -> false

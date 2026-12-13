@@ -1,5 +1,5 @@
 /// When lowering refuses a construct inside an instance, its error names the
-/// instance's chain (docs/design/semantics.md D12): here `shown`'s instance
+/// instance's chain (docs/design/semantics.md sem-D12): here `shown`'s instance
 /// for `I64` calls `@primitives$text` on a list of integers.
 package refusedInInstance;
 

@@ -2,7 +2,7 @@
    compute at compile time, computed then. The package constants that
    fold are found first, so that a read of one folds wherever it is; then
    each function is folded from the leaves up. A call into C runs on the C modules [c]
-   (docs/design/ffi.md F16), which live while [run] does. *)
+   (docs/design/ffi.md ffi-F16), which live while [run] does. *)
 
 open Cgt.Nodes
 
@@ -13,7 +13,7 @@ let run ?(c = []) (p : Program.t) =
   let failed = Value.Key.create 64 in
   (* Callees first, a spawned call's thunk and a function named as a value
      among them, each folded body replacing its original, so that a
-     caller's evaluation runs what its callees folded to (O6). A call back
+     caller's evaluation runs what its callees folded to (opt-O6). A call back
      into a function still being folded runs its original body. *)
   let calls (f : Func.t) =
     let found = ref [] in

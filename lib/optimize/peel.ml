@@ -5,7 +5,7 @@
    cheap path: `make(depth - 1)` builds a leaf in its caller when `depth - 1`
    is 0, and `check(p.left)` counts one when `p.left` is a leaf, where each
    was a call before. LLVM never inlines a function into itself, and runs no
-   partial inliner at `-O2`, so stage 5 does it (O11).
+   partial inliner at `-O2`, so stage 5 does it (opt-O11).
 
    A function's copy is its body with every arm of a branch or a switch
    that calls anything, or does more than a few steps of work, replaced by
@@ -229,7 +229,7 @@ let rewrite copies (f : Func.t) : Func.t =
 (* The pass precedes every function's calls to itself with the copy, when the
    copy fits. The pass runs unless `ZANE_PARTIAL_INLINE` is 0. *)
 let program (p : Program.t) : Program.t =
-  if Sys.getenv_opt "ZANE_PARTIAL_INLINE" = Some "0" then p
+  if not (Switches.get Switches.partial_inline) then p
   else begin
     let copies = Hashtbl.create 16 in
     List.iter

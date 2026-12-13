@@ -345,7 +345,7 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
 
 (* A struct built member by member, in the order the members were written. A
    struct with a single member is that member, and an empty struct is no
-   value (L5). *)
+   value (low-L5). *)
 let record w st ctx span t (fields : T.Field_value.t list) =
   let lowered = ty st span t in
   let value (f : T.Field_value.t) =
@@ -374,7 +374,7 @@ let named_store st ctx v (p : T.Local.t) (e : T.Expr.t) id =
 
 (* One entry of a field constructor called out of slot order: the lets that
    store the entry's value as it runs, and the value passed in its slot. A
-   literal for a constructor expanded where it is called (L11) is passed
+   literal for a constructor expanded where it is called (low-L11) is passed
    unchanged, with its leaves captured in its turn (Capture.walk). *)
 let store_entry w st ctx span v ~out (slot, (e : T.Expr.t)) =
   let p = param_at span v slot in

@@ -1,5 +1,5 @@
 /* Clang's front end linked into the compiler, of the compiler's own LLVM
-   (docs/design/ffi.md F1), so a package's C is compiled in this process
+   (docs/design/ffi.md ffi-F1), so a package's C is compiled in this process
    and its IR read by the same LLVM that reads the Zane code's.
 
    Each entry takes a command line as clang's driver reads one, its first
@@ -333,7 +333,7 @@ public:
   }
 
   /* A function's parameter types and result type as the header spells
-     them, for the glue to name them by (docs/design/ffi.md F8): how many
+     them, for the glue to name them by (docs/design/ffi.md ffi-F8): how many
      parameters, then each, then the result. */
   void spellings(clang::QualType q) {
     const clang::PrintingPolicy &policy = ctx.getPrintingPolicy();
@@ -394,7 +394,7 @@ private:
 };
 
 /* Every function, variable and typedef whose expansion location is in the
-   main file: the interface header compiled alone (docs/design/ffi.md F6). */
+   main file: the interface header compiled alone (docs/design/ffi.md ffi-F6). */
 class Interface : public clang::ASTConsumer {
 public:
   explicit Interface(std::string &out) : out(out) {}
@@ -866,7 +866,7 @@ extern "C" value zane_bitcode_private_identities(value bitcode) {
 
 /* Every global object [bitcode]'s module places in an explicit section,
    with its section's name: the linker-set check reads them
-   (docs/design/ffi.md F9). */
+   (docs/design/ffi.md ffi-F9). */
 extern "C" value zane_bitcode_sections(value bitcode) {
   CAMLparam1(bitcode);
   CAMLlocal3(list, cell, pair);
@@ -899,7 +899,7 @@ extern "C" value zane_bitcode_sections(value bitcode) {
    the module's `module asm` text, or an `__asm__` statement, kept as an
    inline-assembly call. Either can name a symbol no global value stands
    for, which renaming the module's globals would miss
-   (docs/design/ffi.md F9). */
+   (docs/design/ffi.md ffi-F9). */
 extern "C" value zane_bitcode_has_assembly(value bitcode) {
   CAMLparam1(bitcode);
   bool found = false;
@@ -924,7 +924,7 @@ extern "C" value zane_bitcode_has_assembly(value bitcode) {
 /* What [bitcode]'s module defines visible to other modules, functions,
    variables, aliases and indirect functions, and whether it runs a
    constructor or destructor, local or external: the check of a header an archive
-   compiled too reads them (docs/design/ffi.md F9). Each is its C name, as
+   compiled too reads them (docs/design/ffi.md ffi-F9). Each is its C name, as
    an object's reader names it: a symbol name an `__asm__` label gave, which LLVM
    writes with a leading \1 and the target's global prefix spelled out, is
    the label. */
@@ -970,7 +970,7 @@ extern "C" value zane_bitcode_definitions(value bitcode) {
    functions and variables, each its C name as [zane_bitcode_definitions]
    gives one: what a header's constructor may reach in an archive that
    compiled the header too, as a variable the archive defines and its
-   folded copy of the constructor set (docs/design/ffi.md F9). */
+   folded copy of the constructor set (docs/design/ffi.md ffi-F9). */
 extern "C" value zane_bitcode_declarations(value bitcode) {
   CAMLparam1(bitcode);
   CAMLlocal2(list, cell);

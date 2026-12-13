@@ -1,30 +1,30 @@
 # The C interface: building, calling and folding C
 
 > **Status: built**, in the order of §8: compiling a
-> package's C (F1, F2, F3, F5) and reading its interface headers (F6), in
+> package's C (ffi-F1, ffi-F2, ffi-F3, ffi-F5) and reading its interface headers (ffi-F6), in
 > `lib/foreign/` and `lib/c_interface/`; foreign verbs, handles and
-> foreign variables in the grammar and semantics (F7); and calls of
+> foreign variables in the grammar and semantics (ffi-F7); and calls of
 > foreign verbs whose types are scalars, `Bool`, `Unit`, strings, arrays,
-> lists, C-compatible value types and handles, through the glue (F8), with
-> each package's C renamed (F9), linked into an optimized build (F13, the
+> lists, C-compatible value types and handles, through the glue (ffi-F8), with
+> each package's C renamed (ffi-F9), linked into an optimized build (ffi-F13, the
 > program's own packages) and compiled apart in an unoptimized or tiered
-> one (F14); handles and foreign variables at run time (F12); function
-> values as C functions (F11); and `c.coda`'s `archive` and `system`
+> one (ffi-F14); handles and foreign variables at run time (ffi-F12); function
+> values as C functions (ffi-F11); and `c.coda`'s `archive` and `system`
 > rows, with an archive's members and each source holding assembly
-> renamed as objects (F4, F9), both reaching a program built against a
-> release (F15); release archives' hashes of their C modules, with
+> renamed as objects (ffi-F4, ffi-F9), both reaching a program built against a
+> release (ffi-F15); release archives' hashes of their C modules, with
 > a dependency's C retained for an optimized build to inline where the
-> hashes match (F13, F15); and C folded at compile time, in `lib/optimize/`
-> (F16–F19); exported lambdas and dynamic libraries (F20, F21), with the
-> objects C holds (F22); the
+> hashes match (ffi-F13, ffi-F15); and C folded at compile time, in `lib/optimize/`
+> (ffi-F16–ffi-F19); exported lambdas and dynamic libraries (ffi-F20, ffi-F21), with the
+> objects C holds (ffi-F22); the
 > fixtures of §7 and the entries of
-> [`optimizations.md`](../optimizations.md) for F13 and F16 are in place
+> [`optimizations.md`](../optimizations.md) for ffi-F13 and ffi-F16 are in place
 > too, so every step of §8 is built. This page describes how the compiler implements the spec's C
 > interface
 > ([`ffi.md`](https://github.com/zane-lang/spec/blob/8ee0f38/spec/ffi.md)):
 > compiling a package's C code, checking foreign verbs against it, calling
 > it, and evaluating it at compile time. Each decision is numbered
-> (**F1**…), and §8 lists the order they are built in.
+> (**ffi-F1**…), and §8 lists the order they are built in.
 
 The two documents divide the C interface between them. The spec states
 everything a Zane program or a package's C code can rely on: what is
@@ -53,7 +53,7 @@ same IR to evaluate it.
 
 ## 1. Compiling C
 
-**F1. The C front end is a clang linked into `zanec`, of the compiler's own
+**ffi-F1. The C front end is a clang linked into `zanec`, of the compiler's own
 LLVM.** The compiler already links LLD into itself
 ([`lowering.md`](lowering.md) §7, `lib/codegen/lld_stubs.cpp`) so that a
 build never starts a second LLVM. It links clang's front end the same way,
@@ -61,14 +61,14 @@ in `lib/foreign/clang_stubs.cpp`, and runs a compilation in process: the
 linked clang's own driver (`clang::driver::Driver`) turns a command line
 for the target into a `clang::CompilerInvocation`, an `EmitLLVMOnlyAction`
 runs it, and the `llvm::Module` it makes is written as bitcode, the form
-the cache keeps it in (F3), which codegen reads into its own context.
+the cache keeps it in (ffi-F3), which codegen reads into its own context.
 Every front-end option is therefore one the linked clang made itself, so
 all of them are ones it accepts. The clang is the environment's, of the same
 LLVM 21 release (`pixi.toml`), so it links the same LLVM libraries.
 
 The clang has to be the compiler's own because LLVM IR crosses no LLVM
 release. The released toolchain's `zig cc` is built on its own LLVM, which
-need not be the compiler's (21, `lowering.md` L2), and its bitcode might
+need not be the compiler's (21, `lowering.md` low-L2), and its bitcode might
 not load. So
 the C compiler is asked only for the facts it has that the linked clang
 lacks: where the target's C library headers are. The first build for a C
@@ -118,7 +118,7 @@ way, and a build that finds `INCLUDE` unset fails with an error that recommends
 running from a developer shell. The default `ZANE_CC`, `zig cc`, needs neither,
 since it carries its own headers for every target.
 
-**F2. Every C source is compiled with fixed flags first, then the package's
+**ffi-F2. Every C source is compiled with fixed flags first, then the package's
 settings.** The fixed flags are `-std=c17`, `-ffp-contract=off`,
 `-fno-fast-math`, `-fno-finite-math-only`, `-fno-associative-math` and
 `-fno-rounding-math` (`ffi.md` §2.2), the target triple (the host's when the
@@ -132,9 +132,9 @@ baseline already),
 `-isystem` for the directory holding `zane_ffi.h`, and
 `-O2 -Xclang -disable-llvm-passes`, so the
 module comes out of the front end unoptimized but optimizable: `-O0` would
-mark every function `noinline`, which no later pipeline undoes, and F13's
+mark every function `noinline`, which no later pipeline undoes, and ffi-F13's
 inlining across the two languages would never happen. `-Wall` follows them;
-its warnings stop no build (F3 lists the warnings shown). A function the front
+its warnings stop no build (ffi-F3 lists the warnings shown). A function the front
 end stamps with the compile's own processor, its `target-cpu`,
 `target-features` and `tune-cpu`, loses them, as the runtime's bodies do,
 and is compiled for the program's target: LLVM inlines a body only into a
@@ -162,15 +162,15 @@ missing to it. `zanec --compile-commands OUT` writes the compilation
 database it reads, `compile_commands.json`: for each C source of each
 package without a stamp, the package's directory, the source's path, and
 the flags above with the package's rows and `-Wall`, its directories
-spelled as they are, with neither F3's maps nor the two flags that only
+spelled as they are, with neither ffi-F3's maps nor the two flags that only
 shape the module, `-O2 -Xclang -disable-llvm-passes`. It reads the
 `c.coda` files and checks nothing else, and the headers it names are the
 cache's, which it writes as a build does. `zane check` writes one at the
 project's root.
 
-**F3. One package's C is one module, cached by what it was made from.** Each
+**ffi-F3. One package's C is one module, cached by what it was made from.** Each
 C source compiles to a module of its own, and the package's modules, with its
-glue (F8), are linked into one with LLVM's linker. A source's module is kept
+glue (ffi-F8), are linked into one with LLVM's linker. A source's module is kept
 in the cache directory as bitcode of the compiler's own LLVM, under a hash of
 the source's preprocessed text, with its line markers, the front-end
 command, and the linked clang's full version, since that clang makes the
@@ -184,11 +184,11 @@ instead. With no cache directory, every build compiles every source.
 
 Two directories differ between machines without changing the code: the
 package's own, wherever its checkout lies, and the cache directory, which
-holds `zane_ffi.h` and the builtin headers (F1, F2). Each is mapped to a
+holds `zane_ffi.h` and the builtin headers (ffi-F1, ffi-F2). Each is mapped to a
 fixed name, `/zane/pkg` and `/zane/cache`: `-ffile-prefix-map` makes
 `__FILE__` and debug information spell them so, and the hash applies the
 same mapping to the line markers and the front-end command. So the hash is the same for the same code wherever it
-is built, which F13's comparison of a publisher's hash with a consumer's
+is built, which ffi-F13's comparison of a publisher's hash with a consumer's
 relies on, and a path elsewhere, such as a system header's, still changes
 it. A fixed name is also a directory the front end can read: a clang VFS
 overlay remaps each to the directory it stands for, so a source that
@@ -205,7 +205,7 @@ Windows host's hash is any host's. `-fno-file-reproducible` keeps the
 host's `/` in `__FILE__` for every target: for a Windows target clang
 would spell it `\zane\pkg\…`, a name a Unix host reads as one file
 in no directory, which no overlay root can name. The glue's directory, a build's own,
-is spelled `/zane/glue` the same way (F8). The overlay is a file of its
+is spelled `/zane/glue` the same way (ffi-F8). The overlay is a file of its
 own, named by a hash of its text, in the cache's `foreign/` directory
 beside the headers, or in the build's work directory for the glue, and the
 hash leaves it out of the front-end command, since the maps it follows
@@ -220,12 +220,12 @@ directly in a package's own directory, for the packages that carry no
 stamp: a vendored tree's, below it, and a dependency's are their authors'
 (`tests/ffi/fixtures/warnings`).
 
-**F4. Archives and system libraries go to the link.** An `archive` row's
+**ffi-F4. Archives and system libraries go to the link.** An `archive` row's
 static library is read member by member with LLVM's archive reader
 (`lib/foreign/object_stubs.cpp`) when the package's C is compiled, so a
 check reports what a build would: a member for another architecture than
 the build's target is refused there, naming the member, rather than at
-the link. Each member is renamed (F9) and
+the link. Each member is renamed (ffi-F9) and
 written back as a static library by LLVM's archive writer
 (`lib/codegen/archive_stubs.cpp`), in the archive format the target's linker reads:
 GNU's for ELF, Darwin's for Apple's targets and COFF's for Windows, with
@@ -233,7 +233,7 @@ a symbol table. The renamed libraries are passed to the link after every
 object, the program's and its dependencies', so each member an object
 uses is taken. A stamped dependency's archives reach the link of a
 program built against its release this way too: they are read from its
-source checkout and renamed with its stamped prefix (F15), so the members
+source checkout and renamed with its stamped prefix (ffi-F15), so the members
 match the C names its rewritten object defines and uses. A `system` row becomes a `-l` on the link command, in the
 order the rows are written, after the program's objects and archives and
 before the runtime and its libraries. A system library the target's C compiler cannot find is
@@ -250,7 +250,7 @@ for a foreign verb's thunk is the verb's symbol and `.ffi`. The error names
 the verb and the C function in their place
 (`tests/ffi/fixtures/reject/undefinedC`).
 
-**F5. `zanec` reads a package's `c.coda` itself.** The settings live in the
+**ffi-F5. `zanec` reads a package's `c.coda` itself.** The settings live in the
 package's directory (`ffi.md` §2.3), beside the `.c` and `.h` files the
 compiler already reads from each `--package` directory, so they need no flags
 and nothing from the `zane` CLI. The compiler parses the file, keeps the rows
@@ -267,7 +267,7 @@ row.
 
 ## 2. Checking foreign verbs
 
-**F6. Interface declarations are read from clang's AST, not parsed by the
+**ffi-F6. Interface declarations are read from clang's AST, not parsed by the
 compiler.** Each package's interface headers are compiled once more, with the
 package's flags, each as a translation unit of its own that includes only
 it, since two headers that are each valid need not be valid together (each
@@ -308,7 +308,7 @@ A type §3.3 refuses is reported with its type on the target and a pointer
 to the converting C function §3.3 requires. A C-compatible value type is compared field by field against the
 `struct`'s offsets and sizes, its fields laid out in declaration order as C
 lays a `struct` out ([`platforms.md`](platforms.md), "64-bit targets only"),
-which is the layout it crosses in (F10), and the two must
+which is the layout it crosses in (ffi-F10), and the two must
 have the same size and alignment: a `struct` aligned more strictly than its
 fields, as `_Alignas` makes one, is passed differently by C and would sit
 in an under-aligned slot. Two forms are
@@ -326,13 +326,13 @@ nothing itself, so a header may declare a struct of the tag of its own,
 and one laid out otherwise is refused. The check runs in
 every build, so `zane check` reports what a build would.
 
-**F7. The TST knows foreign verbs, handles and foreign variables.** The
+**ffi-F7. The TST knows foreign verbs, handles and foreign variables.** The
 grammar adds two keywords, `foreign` and `handle`. A foreign verb is a
 function or method whose SST declaration carries its C symbol in a
 `foreign` field, with an empty body over the `foreign` clause, so every
 pass that handles a function or a method handles it, and pass 5 checks no
 body. Its TST body is `Foreign { symbol; package; access; c_function }`:
-the C function's type is its entry in the table (F6), and its capability
+the C function's type is its entry in the table (ffi-F6), and its capability
 facts (`effects.md` §5.2) are not derived from a body but given by its
 signature, as `ffi.md` §5.2's table states, in `access` (`Pure`, `Reads`
 or `Writes`), which later stages read as they read a verb's derived ones.
@@ -360,7 +360,7 @@ capability's type, whose table gives the variable's linkage, thread-local
 storage, `const` qualification and C type for the checks of `ffi.md` §5.1:
 a `const` global is another C type than the capability's, whose `mut`
 methods C receives a writable pointer for. Whether the package's
-C code defines it is read from its compiled sources: F3's modules list the
+C code defines it is read from its compiled sources: ffi-F3's modules list the
 variables they define with external linkage, which the table carries as
 `defined`.
 
@@ -368,7 +368,7 @@ variables they define with external linkage, which the table carries as
 
 ## 3. Calling C
 
-**F8. Generated C does every call, so the compiler implements no C ABI.**
+**ffi-F8. Generated C does every call, so the compiler implements no C ABI.**
 How a `struct` is passed by value differs between SysV x86-64, Windows x64
 and AArch64, and LLVM leaves that classification to the front end. Rather
 than reimplement clang's for each target, the compiler writes, for each
@@ -413,11 +413,11 @@ that declares its C function. The glue holds:
   with the single pointer and the setter with the two. A library's object defines
   them for each of its handle types, since another object's ends and
   overwrites call them.
-- for function values, the entries of F11.
+- for function values, the entries of ffi-F11.
 
 A thunk's name is the foreign verb's symbol ([`symbols.md`](symbols.md))
 with `.ffi` after it, a free or set thunk's is the handle type's symbol with
-`.free` or `.setter`, and F11's entries are named the same way from the lambda's
+`.free` or `.setter`, and ffi-F11's entries are named the same way from the lambda's
 symbol, or by the object's package when other objects lift the lambda too,
 given in C with an `__asm__` label, since a verb's
 symbol is not a C identifier. Clang names a labelled function in IR `\01`
@@ -426,10 +426,10 @@ so the label is the symbol after the target's global prefix (`_` on macOS,
 read from the target's data layout), and lowering declares each glue entry
 under that same IR name, `@"\01_pkg.ffi"` on macOS, so a call and the
 glue's definition are one function once the modules are linked. An optimized build links the glue into the
-package's module (F13), where LLVM inlines each thunk into its caller, so an
+package's module (ffi-F13), where LLVM inlines each thunk into its caller, so an
 optimized call into C is a direct call with the target's own convention.
 
-**F9. A package's C globals are renamed before its module is linked.** Once a
+**ffi-F9. A package's C globals are renamed before its module is linked.** Once a
 package's C modules and glue are linked into one, every global value it
 defines with external linkage, except the glue's thunks, is renamed
 to the package's
@@ -464,9 +464,9 @@ leaves the glue's copy a declaration.
 An alias's target and an indirect function's resolver are renamed by the
 same rule when they are external, and keep their names when internal, as
 any internal global does. The fetch-time rewrite then stamps the
-placeholder like any other (`separate-compilation.md` C9). A name holding
+placeholder like any other (`separate-compilation.md` sep-C9). A name holding
 `%c$` cannot be a Zane symbol, since no package name starts with `%`.
-The glue's entries (F8, F11) keep their names, which lowering's calls
+The glue's entries (ffi-F8, ffi-F11) keep their names, which lowering's calls
 already use: they are derived from Zane symbols, so they carry the
 package's placeholder and cannot meet another package's. They are found
 by their labels, not as whatever the glue defines: a function an interface
@@ -485,7 +485,7 @@ so it runs once. A constructor or
 destructor that header defines `static` is local to each copy, so the glue's is
 left out of its list when a source that includes the header runs one of
 the same name whose instructions use the same constants and globals. A
-source's preprocessed text, read every build for its key (F3), names in
+source's preprocessed text, read every build for its key (ffi-F3), names in
 its line markers every file it includes, compared by real path, and the
 source can hold only one local function of that name, the header's: the
 constructor runs once, as it would for the C alone. One of a header no
@@ -567,7 +567,7 @@ the glue is linked into an empty module, so each glue module is still
 linked after one.
 
 An `archive` row's members are renamed through the object rewriter that
-stamps placeholders (C9). The set of symbols the package's archives define
+stamps placeholders (sep-C9). The set of symbols the package's archives define
 is read first, before the package's module is renamed, and joins the map:
 each member is rewritten with it, and so is every declaration in the
 package's module of a symbol an archive defines, such as a thunk's call of
@@ -583,14 +583,14 @@ can define or name a symbol (`.globl foo`, `jmp foo`) that no global
 value in the module stands for, so renaming the module's globals would
 leave the assembly on the old name. Such a module is never linked into
 the package's module. It is optimized with `-O2` and emitted as an object of its own
-for the build's target and processor, as F14 emits C, when the package's
+for the build's target and processor, as ffi-F14 emits C, when the package's
 C is compiled, so a check holds its sections to the test below, and the
 object is kept in the cache under how it is emitted, the module's key
-(F3), the target and the processor. Once assembled, its definitions and references are
+(ffi-F3), the target and the processor. Once assembled, its definitions and references are
 symbols like any object's: the symbols it defines join the map with the
 archives' before the package's module is renamed, and the object is
 rewritten with the map. Its functions are then called and never inlined
-or folded, since no module that F13 or F16 reads holds their bodies.
+or folded, since no module that ffi-F13 or ffi-F16 reads holds their bodies.
 Assembly that reaches the glue through an interface header has no such
 route, since the glue is linked into the package's module, and is
 refused with an error that recommends moving it into a C source.
@@ -604,14 +604,14 @@ global takes, the prefix and the package's symbol and `%c$` before the C
 name, so an object's definitions and references both move, and the
 module's calls into an object and an object's into the module meet. The
 rewriter renames each object's symbols in place
-([`separate-compilation.md`](separate-compilation.md) C9), so the
+([`separate-compilation.md`](separate-compilation.md) sep-C9), so the
 objects keep the sections, relocations and code the archive or the
 assembler made.
 
 Section names are not renamed, so a linker set is refused (`ffi.md` §2.5).
 Two versions that both place entries in a section named `plugins` would
 share one `__start_plugins`/`__stop_plugins` range, and the boundary
-symbols are undefined references, which keep their names. After F3 compiles
+symbols are undefined references, which keep their names. After ffi-F3 compiles
 a module, any global it places in an explicit section that is a linker set
 in its object format's form (`Settings.is_linker_set`) is an error naming
 the package, the section and the global:
@@ -669,7 +669,7 @@ the renamed names only. On COFF a root's C does not mark a definition
 the build renames, which the check below refuses, and the alias is
 exported in its place.
 
-**F10. A foreign call is one CGT node, with its arguments laid out for C.**
+**ffi-F10. A foreign call is one CGT node, with its arguments laid out for C.**
 Lowering gives each foreign verb a Zane function whose body is one
 `Foreign_call { thunk; args }`, and the program's list of thunks records
 how each argument and the result cross: as a scalar, a `Bool`, a view, a
@@ -682,7 +682,7 @@ its C layout, and the node passes the slots' addresses:
 |---|---|
 | scalar primitive | the scalar |
 | `@primitives$Bool` | an `i8`, 0 or 1 |
-| `@primitives$String` | a `zane_bytes`: the string's byte address and length, from its handle; for a `const char *` parameter the same, which the thunk terminates (F8) |
+| `@primitives$String` | a `zane_bytes`: the string's byte address and length, from its handle; for a `const char *` parameter the same, which the thunk terminates (ffi-F8) |
 | `@primitives$Array<T, n>` | the address of the array, which already lays out as `T[n]` |
 | `@primitives$List<T>` | a `zane_span`: the list's block address and count |
 | C-compatible value type | the value in C's layout, its fields in declaration order, with its padding bytes zeroed |
@@ -693,21 +693,21 @@ A string, array or list is passed where it is, never copied going in:
 the call. So is one a conversion such as `core`'s `implicit
 @primitives$String(v String) => v._value` gives, when nothing else in the
 call can write the source: the call reads the member where the source keeps
-it ([`lowering.md`](lowering.md) L11, "Lent conversions").
+it ([`lowering.md`](lowering.md) low-L11, "Lent conversions").
 
 So C is given a list's block and count as values, never the address of
 the list's handle, and a call into C changes no Zane list's count or
-block unless C calls back into Zane (F11). An optimized build of a whole
+block unless C calls back into Zane (ffi-F11). An optimized build of a whole
 program that gives C no function value, exports no lambda (an exported
 lambda with a `this T mut` subject may return a list, which lends C the
-list's view, F22), and holds every function's body,
+list's view, ffi-F22), and holds every function's body,
 counts on this: a loop that calls into C still reads the lists it indexes
 once before it ([`../optimizations.md`](../optimizations.md), "List
 handles read once before a loop").
 
 A C-compatible value type crosses as a copy, and its two layouts differ:
 Zane places a struct's fields by alignment
-([`lowering.md`](lowering.md) L5), and C in declaration order. So the
+([`lowering.md`](lowering.md) low-L5), and C in declaration order. So the
 foreign verb's function rebuilds the argument field by field in C's order,
 recursively for a struct field, before the call, and the result from C's
 order after it (`Callback.to_c`, `Callback.of_c` in `lib/cgt/nodes.ml`).
@@ -734,25 +734,25 @@ string does not take go back to their region then, since C keeps none of
 them, and a block of an earlier call, or memory since given to C at the
 same address, is never taken. The expect before the call is never
 folded: a fold would make its mark 0, and the running program's take
-would then free an outer call's blocks too (F18). A fold copies C's bytes either way (F18), and the stage-5
+would then free an outer call's blocks too (ffi-F18). A fold copies C's bytes either way (ffi-F18), and the stage-5
 evaluator's C library gives `zane_bytes_alloc` as `malloc`
 (`tests/ffi/fixtures/allocated`). A handle result is checked for
 null (`ffi.md` §3.5): the abort lowers as any `Unit` abort does
-([`lowering.md`](lowering.md) L12), and the stop prints "a foreign function
+([`lowering.md`](lowering.md) low-L12), and the stop prints "a foreign function
 returned no object".
 
-**F11. A function value of a C-compatible type is the address of a C
+**ffi-F11. A function value of a C-compatible type is the address of a C
 function.** C can call a function pointer and nothing else, and a C function
 pointer carries no context, so a value that only Zane can call cannot be
 handed to C. So every lambda whose type is C-compatible (`ffi.md` §3.6) is
-lifted with three functions: its Zane function (L14); an **adapter**, a
+lifted with three functions: its Zane function (low-L14); an **adapter**, a
 Zane function of a thunk's pointer ABI that reads the arguments from their
 slots, calls the Zane function and stores its result, a struct rebuilt
-between C's order and its own as F10's are, named by the
+between C's order and its own as ffi-F10's are, named by the
 lambda's symbol with `.adapter` after it; and a **C entry** in the glue,
 named with `.c`, which takes the arguments with the C convention, hands
 the adapter their addresses, a `Bool` as a byte, and returns what it
-stores in a result slot whose padding bytes are zeroed, as F10's are. The
+stores in a result slot whose padding bytes are zeroed, as ffi-F10's are. The
 C types the entry takes and gives are read from the lambda's Zane type when
 it is lowered, not from its CGT type: a value type of one field has its
 field's CGT type, and C passes a struct of one `float` and a `float`
@@ -768,12 +768,12 @@ room would. The adapter holds that copy in an arena of the call's, which
 ends it once the lambda returns, so the lambda reads nothing of C's while
 it runs, even bytes C writes during it. An array arrives as a pointer to its elements, which the adapter
 reads through. A data handle arrives as its C object's pointer, which the
-adapter stamps as a handle is made (F12), stopping the program on a null
+adapter stamps as a handle is made (ffi-F12), stopping the program on a null
 one as a foreign verb's handle result does: a borrowed handle is passed
 as the address of a place holding it, and a roaming owner as the handle,
 whose end, the lambda's, calls its free thunk
 (`tests/ffi/fixtures/callbackValues`). A fold reads a string and an array
-out of C memory as it reads a result (F18), and stops at a list or a C
+out of C memory as it reads a result (ffi-F18), and stops at a list or a C
 object C passes, which the running program alone makes values of. Every
 lambda of such a type gets the three functions, so one taking a string
 does whether or not C is ever handed it.
@@ -781,7 +781,7 @@ does whether or not C is ever handed it.
 The object that defines the lambda defines all three, after
 lowering (`lib/cgt/callbacks.ml`), and the object's C entries
 are a glue module of their own, compiled and linked as a package's glue is
-(F9, F13, F14). A lambda several objects lift, as each that makes a
+(ffi-F9, ffi-F13, ffi-F14). A lambda several objects lift, as each that makes a
 generic instance holding it does, has an entry of each object's own, named
 by its package with `$entry` and the lambda's symbol after it, and an
 adapter shared as the instance is, so that the linker keeps one.
@@ -802,7 +802,7 @@ can write: ELF, COFF and Mach-O, x86-64 Mach-O's included. Each object that
 defines a lambda gives its definition the prefix, so the copy of a lambda
 several objects define that the linker keeps points at an entry of its own
 object. Tier 0's value of a function is the entry that calls through its
-slot (`tiers.md` T4), which takes the prefix data with the function's
+slot (`tiers.md` tier-T4), which takes the prefix data with the function's
 other uses; tier 1 defines no C entry, so its value of such a lambda is
 tier 0's, read from its import table under the lambda's symbol with
 `.tier.value` after it, and tier 1 calls its own copy only directly.
@@ -825,11 +825,11 @@ The representation is fixed by the type alone, so it needs no analysis of
 where a function value flows, and the two agree in every object
 ([`lowering.md`](lowering.md), "Fixed while compiling").
 
-**F12. A handle is a pointer whose end calls its free thunk.** A handle's
+**ffi-F12. A handle is a pointer whose end calls its free thunk.** A handle's
 CGT type is a pair of words: the C object's pointer and the 64-bit stamp
 below, so the stamp travels with the handle wherever it is stored, in a
 local, a field or a list element, and needs no slot of its own. C
-receives only the pointer (F10). A handle type with a free function is a
+receives only the pointer (ffi-F10). A handle type with a free function is a
 position of its layout, as a string's handle is
 ([`lowering.md`](lowering.md) §9), naming its free and set thunks. Its end
 calls the runtime's `zane_handle_end`, which calls the free thunk when the
@@ -839,7 +839,7 @@ only where it lands. Its copy and move do nothing: a handle is a
 reference type and is never copied, and a C object never moves, so its
 two words move with the value that holds them. A capability is no
 position, since nothing frees a C global, and a foreign variable lowers
-to the address of its global under the name F9 gives it, with a stamp of
+to the address of its global under the name ffi-F9 gives it, with a stamp of
 0 that nothing reads.
 
 An assignment to a settled or lent place whose value holds a handle that
@@ -880,14 +880,14 @@ overwrite calls `zane_overwrite`, which collects nothing.
 
 ## 4. Optimized and unoptimized builds
 
-**F13. An optimized build links the C into the Zane module.** The package's
+**ffi-F13. An optimized build links the C into the Zane module.** The package's
 C module is linked into the module codegen makes for the package before
 LLVM's `-O2` pipeline runs, so the pipeline inlines across the two
 languages: a one-line Zane wrapper over a thunk over a small C function
 becomes the C function's body at the call site. A dependency's C is
-retained the way its Zane is (`separate-compilation.md` C12, and
-[`optimization.md`](optimization.md) O10): compiled from the checkout to a
-module (F3), linked with `available_externally` linkage so LLVM may inline it
+retained the way its Zane is (`separate-compilation.md` sep-C12, and
+[`optimization.md`](optimization.md) opt-O10): compiled from the checkout to a
+module (ffi-F3), linked with `available_externally` linkage so LLVM may inline it
 and emits nothing for it, and defined in the dependency's own object. The
 retained copy drops the module's `llvm.global_ctors`,
 `llvm.global_dtors`, `llvm.used` and `llvm.compiler.used`: a C constructor
@@ -899,9 +899,9 @@ Two conditions keep a retained body the same code the dependency's object
 runs:
 
 - **It is the code the object was built from.** A release archive records,
-  for each C source and for the package's glue (F8), the hash F3 keys its
+  for each C source and for the package's glue (ffi-F8), the hash ffi-F3 keys its
   module by: the preprocessed text, the front-end command and the
-  compiler's version (F15). The glue's files include every interface header between them, so
+  compiler's version (ffi-F15). The glue's files include every interface header between them, so
   its hash covers what the thunks were made from even for a package whose
   C is all in an archive or a system library, which has no C source to
   hash. The consumer
@@ -947,28 +947,28 @@ override, an alias and an indirect function: only bodies indistinguishable
 from the object's are copied. An optimized build links the retained
 modules into the program's module after the program's own C, since LLVM's
 linker takes an `available_externally` body only into a module that
-already uses it. A build that compiles the C apart (F14) retains none.
+already uses it. A build that compiles the C apart (ffi-F14) retains none.
 
-**F14. An unoptimized build compiles the C apart.** `zane run` builds
+**ffi-F14. An unoptimized build compiles the C apart.** `zane run` builds
 unoptimized and answers to the time from the command to the result
-([`optimization.md`](optimization.md) O12). C written to be compiled with
+([`optimization.md`](optimization.md) opt-O12). C written to be compiled with
 optimization is many times slower without it, and its module is cached
-(F3), so an unoptimized build optimizes the package's C module on its own
+(ffi-F3), so an unoptimized build optimizes the package's C module on its own
 with `-O2` and emits it as an object of its own, kept in the cache beside
 the module, with the package's renamed archives and assembled objects
-(F9) and a list naming them all, written last, so a later build takes
+(ffi-F9) and a list naming them all, written last, so a later build takes
 the whole set or compiles it again; the Zane module stays unoptimized and calls its thunks. A
 tiered build's tier 0 links the C the same way, and tier 1 takes none of
 it: tier 1 calls tier 0's thunks through its imports
-([`tiers.md`](tiers.md) T5), so the program has one copy of its C's
+([`tiers.md`](tiers.md) tier-T5), so the program has one copy of its C's
 state, as it has one of the runtime's, whichever tier is running.
 
-**F15. A release archive holds a package build's object, C included, and
+**ffi-F15. A release archive holds a package build's object, C included, and
 the objects of its sources holding assembly.** `--object OUT` writes the
-package's object with its C linked in (F13 or F14), and beside it
+package's object with its C linked in (ffi-F13 or ffi-F14), and beside it
 `STEM.c.hashes`, `STEM` being `OUT` without its extension: for each of
-the packages' C sources and glue modules, the hash F3 keys its module
-by, which F13's first condition reads (`lib/foreign/hashes.ml`). It is a
+the packages' C sources and glue modules, the hash ffi-F3 keys its module
+by, which ffi-F13's first condition reads (`lib/foreign/hashes.ml`). It is a
 Coda table, `c-hashes`, of the package as the object's symbols name it,
 the package as its glue's labels name it, whether the module is a
 `source` or `glue`, the source or interface header it was compiled from,
@@ -976,7 +976,7 @@ and the hash. `--rewrite` stamps the first column as it stamps the
 objects, and leaves the labels as they are; a consumer names the
 rewritten file with `--c-hashes`. An object holding no C module has no
 such file, and one an earlier build wrote there is removed. Each
-source holding assembly is an object of its own (F9), renamed with the
+source holding assembly is an object of its own (ffi-F9), renamed with the
 `!` placeholder as the package's object is, and `--object` writes these
 beside `OUT` too, as `STEM.c.0.o`, `STEM.c.1.o` and so on, `STEM` being
 `OUT` without its extension; one an earlier build wrote there under that
@@ -984,13 +984,13 @@ name is removed first. (`--object` also writes the empty marker
 `STEM.arguments` when a `comptime` call read the build's arguments, and
 removes one an earlier build left when none did; the marker concerns
 `comptime` calls rather than C: [`separate-compilation.md`](separate-compilation.md)
-C3.) LLVM's linkers cannot join objects into one for
+sep-C3.) LLVM's linkers cannot join objects into one for
 Apple's targets or Windows, so they stay apart: the release archive's
 `build/` directory holds them all (`dependencies.md` §3.1), fetching
-rewrites each (C9 of [`separate-compilation.md`](separate-compilation.md)),
+rewrites each (sep-C9 of [`separate-compilation.md`](separate-compilation.md)),
 and the consumer's link takes each with `--link`. An `archive` row's
 library is part of the source checkout and is renamed at the consumer's
-link (F4, F9). There they are renamed after the C names the
+link (ffi-F4, ffi-F9). There they are renamed after the C names the
 dependency's objects, the `--link` files, define with its stamped prefix:
 exactly the names its own build renamed, its glue's among them, which its
 archive's members use to reach the package's own C. Only the archives and
@@ -1000,14 +1000,14 @@ its `system` libraries reach the link.
 
 ## 5. Folding through C
 
-**F16. Stage 5 evaluates C by interpreting its LLVM IR.** `lib/optimize/c_eval.ml`
+**ffi-F16. Stage 5 evaluates C by interpreting its LLVM IR.** `lib/optimize/c_eval.ml`
 runs a function of a package's C module, before LLVM has optimized it, with
 the target's data layout. It is a second evaluator beside `eval.ml`, for a
 second language: `eval.ml` models a Zane program's meaning and never where
-its bytes are (O5), and C can tell where its bytes are, so `c_eval.ml`
+its bytes are (opt-O5), and C can tell where its bytes are, so `c_eval.ml`
 models memory as bytes.
 
-The module is the module an optimized build links (F13): every package's C
+The module is the module an optimized build links (ffi-F13): every package's C
 of the program, and each dependency's retained C where its hashes match,
 built before stage 5 runs and kept for codegen. `lib/optimize/c_ir_stubs.cpp`
 writes out each function and global the evaluator reaches, once, as text
@@ -1054,7 +1054,7 @@ calls nested more than 2,000 deep.
   target's sizes: integer arithmetic at its width, with `nsw` and `nuw`
   overflow giving poison; IEEE float arithmetic as `eval.ml` does it, except
   for a NaN's bits. `eval.ml` makes every NaN one canonical NaN, which no
-  Zane program can tell apart (O5), but C can read a float's bytes. So a NaN
+  Zane program can tell apart (opt-O5), but C can read a float's bytes. So a NaN
   that C arithmetic makes is a NaN of unknown bits: computing with it
   folds, and reading its representation, by a `bitcast`, by loading its
   bytes as an integer, or by copying them where they are read so, stops the
@@ -1062,7 +1062,7 @@ calls nested more than 2,000 deep.
   as bits, as a constant or by storing an integer, keeps the bits it was
   written with. A float instruction carrying any fast-math flag
   (`contract`, `reassoc`, `nnan`, `ninf`, `nsz`, `arcp`, `afn`) stops the
-  fold: a `#pragma` in the source can set one despite F2's flags, and the
+  fold: a `#pragma` in the source can set one despite ffi-F2's flags, and the
   optimized module may then fuse or reorder what the fold computed step by
   step; `getelementptr`
   with the target's offsets; `load` and `store`, except a `volatile` or
@@ -1082,7 +1082,7 @@ calls nested more than 2,000 deep.
   `memmove`, `memset`, `memcmp`, `memchr`, `strlen`, `strcmp`, `strncmp`,
   `malloc`, `calloc`, `realloc`, `free`, `abs`, `labs`, `llabs`. Any other is
   unknown, so the fold stops there, which is what keeps `sin` and its kin to
-  the run time, as the Zane approximate functions are kept (O3).
+  the run time, as the Zane approximate functions are kept (opt-O3).
 
   Two of these give less than an exact value, and are modelled by the C
   standard's guarantee. `memcmp`, `strcmp` and `strncmp` guarantee only the sign of their
@@ -1091,9 +1091,9 @@ calls nested more than 2,000 deep.
   it, storing it where Zane reads it, arithmetic on it) stops the fold.
   `malloc`, `calloc` and `realloc` of a size of zero may or may not give a
   null pointer, so a fold that makes one stops. An allocation of any other
-  size succeeds at compile time while it fits the budget (F19). A run that
+  size succeeds at compile time while it fits the budget (ffi-F19). A run that
   runs out of memory there is a run the program could have had and did not,
-  as a spawned call's order is one of the orders it could have had (O8):
+  as a spawned call's order is one of the orders it could have had (opt-O8):
   the folded program computes what a run with the memory it needed
   computes, and a Zane program out of memory stops anyway
   ([`lowering.md`](lowering.md) §9). A `malloc` allocation's bytes start
@@ -1107,7 +1107,7 @@ calls nested more than 2,000 deep.
   access outside an allocation or through a freed one, poison reaching a
   branch, a store or a call, a misaligned access, and a division by zero
   each stop evaluation and leave the call to run time, as an index out of
-  range does in `eval.ml` (O6). C code with undefined behavior has no
+  range does in `eval.ml` (opt-O6). C code with undefined behavior has no
   meaning the spec defines, so leaving it to run is never wrong, and folding
   it might be.
 
@@ -1122,13 +1122,13 @@ calls nested more than 2,000 deep.
 
 The IR evaluated is the IR the program runs, before the pipeline has
 optimized it. Code without undefined behavior behaves the same before and
-after optimization, and F2's fixed flags take away the two freedoms that
+after optimization, and ffi-F2's fixed flags take away the two freedoms that
 would let a float result differ between them: contraction into a fused
 operation and reassociation. So a folded call gives what the run would
 (`ffi.md` §5.4).
 
-**F17. A foreign call is classed by its signature.** The table of
-[`optimization.md`](optimization.md) O3 gains a row:
+**ffi-F17. A foreign call is classed by its signature.** The table of
+[`optimization.md`](optimization.md) opt-O3 gains a row:
 
 | Foreign call | Class |
 |---|---|
@@ -1137,25 +1137,25 @@ operation and reassociation. So a folded call gives what the run would
 | reading a capability | input |
 | writing a capability | input, and left in place |
 
-A write through a capability is not replayed the way a `print` is (O4): the
+A write through a capability is not replayed the way a `print` is (opt-O4): the
 evaluator cannot know what C would have written, so the call stays where it
 is, and nothing after it that depends on its result folds.
 
 Each thunk in the CGT (`Foreign.t`) records whether it reaches a capability:
-a foreign verb's when its signature reads or writes one (F7), and a handle
+a foreign verb's when its signature reads or writes one (ffi-F7), and a handle
 type's free and set thunks when the handle is an outside one. A fold
 reaching one stops. One whose C is in an archive or a system library
-reaches a function the module only declares, which stops it as F16 says.
+reaches a function the module only declares, which stops it as ffi-F16 says.
 
-**F18. Values cross between the evaluators in the target's C layout.** When
+**ffi-F18. Values cross between the evaluators in the target's C layout.** When
 a Zane fold reaches a `Foreign_call`, its arguments are known values of
 `eval.ml`; `c_eval.ml` writes each into an allocation of its own laid out as
-F10's slots are, padding bytes zero as there, runs the thunk, and reads the result back into an `eval.ml`
+ffi-F10's slots are, padding bytes zero as there, runs the thunk, and reads the result back into an `eval.ml`
 value. A function value C calls while it runs is run by `eval.ml` through
 `C_cross.adapter`, which rebuilds each struct argument from C's order in
-Zane's and the result back in C's, as the adapter does at run time (F11). A view into a string, array or list is a read-only allocation
+Zane's and the result back in C's, as the adapter does at run time (ffi-F11). A view into a string, array or list is a read-only allocation
 holding a copy of its bytes, and a store into it stops the fold. `eval.ml`
-models a value and not where it is stored (O5), so whether two views share
+models a value and not where it is stored (opt-O5), so whether two views share
 storage at run time is unknown: two arguments from one variable do, two
 equal strings from different variables do not. A view's allocation is
 therefore marked as standing for storage of unknown identity, and comparing
@@ -1172,34 +1172,34 @@ start of the object laid out next. Such a comparison stops the fold.
 A data handle made during a fold is an allocation of `c_eval.ml`'s,
 which the handle's `eval.ml` value names. A fold that ends with such a
 handle alive in a known local does not fold, as one that gives a lent
-address does not (O6): a C allocation has no CGT form, so it cannot be
-written back as code (O7). Released within the fold, by the evaluator's model of the handle's
-`.end`, it folds. The evaluator models F12's run-time rules: each handle a
+address does not (opt-O6): a C allocation has no CGT form, so it cannot be
+written back as code (opt-O7). Released within the fold, by the evaluator's model of the handle's
+`.end`, it folds. The evaluator models ffi-F12's run-time rules: each handle a
 fold makes takes the next stamp of a count the fold keeps, a scope's drain
 ends the handles its held slots hold, an overwrite ends the old value's
 handles or, in a settled place, calls the set thunk with the old and the
 incoming object, and the thunks a drain or an overwrite calls run by
 descending stamp. A handle ended is nulled, as the runtime leaves it.
 
-A C call to a function value's C entry (F11) is evaluated by `eval.ml`, with
+A C call to a function value's C entry (ffi-F11) is evaluated by `eval.ml`, with
 the arguments read from C memory, so a C sort with a Zane comparison folds.
 
-**F19. C evaluation spends the fold's budget.** Each instruction is a step,
+**ffi-F19. C evaluation spends the fold's budget.** Each instruction is a step,
 and work that grows with a size, a `memcpy` or a `memset`, costs a step for
-each 64 bytes, as O6 counts it. The limits of O6 hold across both
+each 64 bytes, as opt-O6 counts it. The limits of opt-O6 hold across both
 evaluators, so a fold that calls C cannot run longer than one that does not.
 
 ---
 
 ## 6. Exports and dynamic libraries
 
-**F20. An exported lambda is a C entry under its C name.** A package-scope
+**ffi-F20. An exported lambda is a C entry under its C name.** A package-scope
 lambda-variable followed by `export "cName";` (`packages.md` §8.2) is a
 lambda constant like any other in the TST, whose `Constant` records the
 C name. Pass 5 checks its signature against the function values C may
 call (`Tst.Check.Exports.check_lambda`, using the same tests of
 parameter and result types as `ffi.md` §3.6, `Foreign_decls.function_param`
-and `function_result`, or the C-held objects of F22): no abort type, a
+and `function_result`, or the C-held objects of ffi-F22): no abort type, a
 subject only of a type whose objects C may hold, and a C identifier for
 the exported symbol, the string after `export`. The program's `exports` lists the exported
 lambdas the build gives C symbols: the root's own and those of the
@@ -1208,13 +1208,13 @@ build without a root, where an exported lambda stays an ordinary lambda
 constant.
 
 Lowering lifts each listed lambda, which roots it whether or not any code
-calls it, and so gives it F11's adapter and C entry, with F22's shapes
+calls it, and so gives it ffi-F11's adapter and C entry, with ffi-F22's shapes
 for C-held objects (`Lower_foreign.export_signature`); the CGT's `exports`
 pairs the lifted symbol with the C name. The object's callbacks glue then
 defines one more C function per export, under its C name, with the C
 entry's body: it calls the lambda's adapter, which makes a context for a
-thread that has none (F11). The glue keeps those names when the package is
-renamed (F9), as it keeps its thunks'. The entries the program calls
+thread that has none (ffi-F11). The glue keeps those names when the package is
+renamed (ffi-F9), as it keeps its thunks'. The entries the program calls
 itself are hidden; an export is of default visibility, or `dllexport` on
 COFF. An exported lambda of a stamped dependency is defined in that
 dependency's object, whose adapter the root's glue calls, so the export
@@ -1229,7 +1229,7 @@ lambda in a package that is not the root is an error where it is
 resolved (`Name_values.constant_ref`), so a library calls none, its own
 included, and passes none on as a function value.
 
-**F21. A plugin package builds into a dynamic library.** A root without
+**ffi-F21. A plugin package builds into a dynamic library.** A root without
 `main` is a plugin's when it carries an export line or declares an
 exported lambda (`Driver.root_kind`), and `--library OUT` builds it into
 the dynamic library at the path `OUT`, whose extension (`.so`, `.dylib` or
@@ -1237,7 +1237,7 @@ the dynamic library at the path `OUT`, whose extension (`.so`, `.dylib` or
 program's root builds with `--build`, and each refuses the other's root.
 Lowering a plugin starts from its exports and has no entry, so no start
 function makes the package constants first: each constant's function
-makes it at its first read (`lowering.md` L16), on whatever thread the
+makes it at its first read (`lowering.md` low-L16), on whatever thread the
 host calls from. A plugin's program is never `exclusive`, since a host may
 call its exports from several threads at once (`concurrency.md` §4.7).
 
@@ -1248,7 +1248,7 @@ loads the file, once per loaded file, and makes the console, the regions,
 the program's own scope and the constants' region in a context no thread
 runs, with `arguments` empty, since a host passes no command line
 (`packages.md` §8.1). Each host call runs in a context the adapter makes
-for it, as F11's call on a thread C started does, and writes out what it
+for it, as ffi-F11's call on a thread C started does, and writes out what it
 printed before it returns (`zane_callback_detach`). An export's C function
 sets `zane_host_call` around its call of the adapter, so the runtime takes
 that context from a pool of host contexts whose range is `fixed-region`,
@@ -1285,7 +1285,7 @@ program's code reads the runtime's as it always does (`Walks.zane_open`).
 A release bundles the library runtime beside the program's
 (`Build.bundle_runtime`).
 
-**F22. C holds an object in a top-level scope of its own.** An exported
+**ffi-F22. C holds an object in a top-level scope of its own.** An exported
 lambda may pass C-held objects (`packages.md` §8.5): objects of a
 reference type that is no foreign handle (`Foreign_decls.c_held`). Pass 5
 checks the signature rules (`Exports.check_lambda`): a `^T` result makes
@@ -1299,7 +1299,7 @@ parameter that ends an object (`Moves.move_roaming`), so the object always
 dies with the lambda's scope.
 
 C holds each object as a pointer to the object's bytes, and the export's
-C function passes that pointer to the adapter, which F11 builds with one
+C function passes that pointer to the adapter, which ffi-F11 builds with one
 more shape, `Callback.Held`, and `runtime/held.c` keeps the object's
 scope:
 
@@ -1314,7 +1314,7 @@ scope:
   so the chunk map finds the scope from C's pointer.
 - For a borrowed `T` parameter or a subject, the adapter passes C's
   pointer on: a borrowed reference type passes the address of its place
-  (`lowering.md` L6), and the object's bytes are that place. A write
+  (`lowering.md` low-L6), and the object's bytes are that place. A write
   through a `this T mut` subject is an ordinary `mut` method's write, and
   the blocks it makes arrive in the object's scope, which is the region
   of the slot they are written to.
@@ -1410,11 +1410,11 @@ running program makes.
   as an `archive` row's library built by the test rules for the target,
   beside a `system` row and a function in file-scope assembly that C calls
   and that jumps to a C function of another of its sources. The same
-  program is linked against releases of its two packages too (F15): each
+  program is linked against releases of its two packages too (ffi-F15): each
   built by `--object`, its objects and its file of hashes rewritten with a
   stamp as fetching rewrites them, and the program built against them,
   its archives renamed from the checkout at its link.
-- A release's C retained (F13): a dependency's C linked as a release
+- A release's C retained (ffi-F13): a dependency's C linked as a release
   prints what it prints compiled in, and the optimized build still calls
   only what reaches a `static` counter or lets out a `static const`'s
   address, besides the code in its archives and assembled objects, a
@@ -1429,7 +1429,7 @@ running program makes.
   capability calls in place, the call reaching `sin` left as a call.
 - The `hazard` fixture holds the hazard of `ffi.md` §5.5 as this compiler shows it. A
   call that reaches the C library's own outside state, such as `getenv`,
-  never folds, since the C library has no body here (F16); what does fold
+  never folds, since the C library has no body here (ffi-F16); what does fold
   is C state of the package's own. So the fixture declares with no
   capability a C function that returns the next value of a file-scope
   counter, and calls it three times with its result printed and once with
@@ -1460,7 +1460,7 @@ running program makes.
   member defines, one defining a Mach-O symbol no C name
   renames, and a `system` row naming a library the
   linker cannot find.
-- `fixtures/plugin`, a plugin package (F20, F21), is built into a dynamic
+- `fixtures/plugin`, a plugin package (ffi-F20, ffi-F21), is built into a dynamic
   library unoptimized and optimized, and its C host `host.c` loads both at
   once and calls their exports, from its own thread and from four it
   starts (`golden/plugin.plugin.out`): each library prints through its
@@ -1469,7 +1469,7 @@ running program makes.
   `plugin_entry` under that name, which calls an export of the library
   its export line names, but no export of a library no line names and no
   symbol of the runtime. `fixtures/pluginHeld`'s host makes two C-held
-  objects (F22), writes and reads them through subjects and parameters,
+  objects (ffi-F22), writes and reads them through subjects and parameters,
   reads the list one of them lends as a view across a later write, and
   ends both, the second-made first, in both libraries, with drains checked
   and not; then one thread adds to a third object while another checks,
@@ -1482,7 +1482,7 @@ running program makes.
   write-back, a reader's epoch count, and its element read through a
   snapshot of the list's handle. `fixtures/pluginDepth`'s host nests one call's frames past
   `spawned-fixed-region` and then past `fixed-region`, which stops the
-  host (F21). `fixtures/testHost` is a test package whose C
+  host (ffi-F21). `fixtures/testHost` is a test package whose C
   calls the exports of a library its export line names and its own.
   `tests/semantics/` holds the rules (`typing.exports.err`,
   `project.plugin*`, `project.program-library.err`).
@@ -1491,24 +1491,24 @@ running program makes.
 
 ## 8. The order it is built in
 
-1. Reading `c.coda` and filtering its rows by target (F5), then the clang
+1. Reading `c.coda` and filtering its rows by target (ffi-F5), then the clang
    front end in process, with the C compiler's include directories kept in
    the cache, compiling a C file with the package's `include` and `define`
-   rows to a module of the compiler's context (F1, F2, F3).
-2. The interface table from the AST (F6).
+   rows to a module of the compiler's context (ffi-F1, ffi-F2, ffi-F3).
+2. The interface table from the AST (ffi-F6).
 3. Foreign verbs, handle types and foreign variables in the TST, with the
-   interface check and the signature-given capability facts (F7).
+   interface check and the signature-given capability facts (ffi-F7).
 4. The glue and its thunks, `Foreign_call` lowering and codegen, renaming and
    linking the package's C module, for scalar, string, array, list and value
-   type arguments and results (F8, F9, F10, F13, F14).
-5. Handles: free and set thunks, walks, null results (F12).
-6. Function values as C functions, with their C entries in prefix data (F11).
-7. `c.coda`'s `archive` and `system` rows (F4).
-8. Release archives and dependencies' C, retained for inlining (F13, F15).
+   type arguments and results (ffi-F8, ffi-F9, ffi-F10, ffi-F13, ffi-F14).
+5. Handles: free and set thunks, walks, null results (ffi-F12).
+6. Function values as C functions, with their C entries in prefix data (ffi-F11).
+7. `c.coda`'s `archive` and `system` rows (ffi-F4).
+8. Release archives and dependencies' C, retained for inlining (ffi-F13, ffi-F15).
 9. `c_eval.ml`, its classes in stage 5, and the crossing between the two
-   evaluators (F16–F19).
-10. Exported lambdas, export lines and dynamic libraries (F20, F21), then
-    the objects C holds (F22).
+   evaluators (ffi-F16–ffi-F19).
+10. Exported lambdas, export lines and dynamic libraries (ffi-F20, ffi-F21), then
+    the objects C holds (ffi-F22).
 11. The fixtures of §7 for each step as it lands, and an entry in
     [`optimizations.md`](../optimizations.md) for the cross-language
-    inlining (F13) and the folding through C (F16).
+    inlining (ffi-F13) and the folding through C (ffi-F16).

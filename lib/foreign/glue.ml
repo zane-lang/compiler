@@ -1,5 +1,5 @@
 (* The glue: the C that does every call into a package's C code, so the
-   compiler implements no C ABI of its own (docs/design/ffi.md F8).
+   compiler implements no C ABI of its own (docs/design/ffi.md ffi-F8).
 
    For each interface header that declares a function a foreign verb
    calls, one C file includes that header alone, `#undef`s each such
@@ -89,7 +89,7 @@ let thunk n (e : entry) (f : C_interface.func) =
       line "  __zane_r __zane_value = %s;" call;
       (* A string C returns from inside a terminated argument's copy,
          which is freed or whose frame ends as the thunk returns, is moved
-         into a block the runtime takes as it is (F10). The view is read
+         into a block the runtime takes as it is (ffi-F10). The view is read
          through a struct of the glue's own, since a header's `zane_bytes`
          is checked by its layout and may name its fields otherwise. *)
       if e.result = Text && List.mem Terminated e.params then begin
@@ -155,8 +155,8 @@ let declaring tables name =
    functions, in the order the headers are read, each file's thunks in the
    order of their labels: a release's consumer writes a dependency's glue
    again from the thunks its own calls reach first, and the file's text,
-   which F3 keys its module by, must be the publisher's
-   (docs/design/ffi.md F13). *)
+   which ffi-F3 keys its module by, must be the publisher's
+   (docs/design/ffi.md ffi-F13). *)
 let files tables entries =
   let entries = List.sort_uniq (fun (a : entry) (b : entry) -> compare a.label b.label) entries in
   let placed = List.map (fun (e : entry) -> (e, declaring tables e.c_function)) entries in
@@ -168,7 +168,7 @@ let files tables entries =
     tables
 
 (* What a function value's C entry passes (docs/design/ffi.md
-   F11): a scalar of the C type given, a `Bool` as `_Bool`, no value, a
+   ffi-F11): a scalar of the C type given, a `Bool` as `_Bool`, no value, a
    struct of scalars, arrays of them and such structs, laid out as the
    Zane value type is, a `zane_bytes` or `zane_span` C lends, which the
    slot holds as a handle whose room is [unit] per element, its count and

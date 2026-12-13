@@ -1,5 +1,5 @@
 (* LLVM's arithmetic, comparisons and casts on the C evaluator's values
-   (docs/design/ffi.md F16), at the target's widths: integers wrap at
+   (docs/design/ffi.md ffi-F16), at the target's widths: integers wrap at
    their width, an `nsw` or `nuw` overflow, an inexact `exact` and an
    overlapping `disjoint` give poison, and division by zero is undefined
    behavior. A float is computed in OCaml's doubles, which round a

@@ -17,7 +17,7 @@ val render : failure -> string list
     gives packages their stamps by path: each entry must
     name exactly one package and give a value that is a stamp. [imports]
     gives each package's import keys (docs/design/separate-compilation.md
-    C6, C10). *)
+    sep-C6, sep-C10). *)
 val assemble :
   ?buffers:(string * string) list ->
   ?root:bool ->
@@ -33,7 +33,7 @@ val c_code : ?target:string -> Tst.Assembly.package list -> (Foreign.package lis
 
 (** Writes the compilation database of the C sources of the packages
     without a stamp, in the format of `compile_commands.json`, to the given
-    file (docs/design/ffi.md F2). *)
+    file (docs/design/ffi.md ffi-F2). *)
 val compile_commands : ?target:string -> Tst.Assembly.package list -> string -> (unit, failure) result
 
 (** Semantics, which returns no tree when it finds a problem. *)
@@ -85,7 +85,7 @@ type regions = Build_flags.regions = { fixed : int option; spawned : int option 
     type is named.
     With [compare_glue], every thunk of a stamped dependency's glue is
     lowered too, for [c_modules] to write that glue again and compare it
-    with its release's (docs/design/ffi.md F13). A library given
+    with its release's (docs/design/ffi.md ffi-F13). A library given
     [program_write_backs], the file [write_backs] wrote for a program, is
     lowered for that program alone (docs/design/lowering.md §9,
     "Snapshots"). *)
@@ -105,15 +105,15 @@ val write_backs : Tst.Assembly.package list -> Tst.Nodes.Program.t -> output:str
 
 (** The C code each unstamped package of the build compiles into this
     object, with the glue for the thunks the tree's foreign calls go through
-    (docs/design/ffi.md F8, F9), for [target], or for the host when
+    (docs/design/ffi.md ffi-F8, ffi-F9), for [target], or for the host when
     [target] is absent. [c] is the result of [c_code] for the packages. A
     build without [root] builds a library, whose C globals are renamed for
     fetching to stamp. A stamped dependency's archives are renamed after
     the C names that [link]'s objects define with the dependency's prefix
-    (docs/design/ffi.md F15). The root of a [plugin] build, or of a test
-    build, keeps its C globals' C names (F9). The modules of the dependency's C whose hashes
+    (docs/design/ffi.md ffi-F15). The root of a [plugin] build, or of a test
+    build, keeps its C globals' C names (ffi-F9). The modules of the dependency's C whose hashes
     match [hashes], the rows its release published, are retained for an
-    optimized build to inline (F13). *)
+    optimized build to inline (ffi-F13). *)
 val c_modules :
   ?target:string ->
   ?link:string list ->
@@ -126,7 +126,7 @@ val c_modules :
   (Codegen.c_package list, failure) result
 
 (** The handling of the monotonic-clock readings that a tiered build's
-    `comptime` calls make (docs/design/tiers.md T12): [Record file], for tier
+    `comptime` calls make (docs/design/tiers.md tier-T12): [Record file], for tier
     0, writes them to [file], in order, once every call is evaluated;
     [Replay file], for tier 1, gives the calls the readings in [file],
     waiting for tier 0 to put it in place at the first reading. *)
@@ -152,7 +152,7 @@ val comptime :
 
 (** Stage 5 when [optimize] is true; otherwise the tree unchanged. A call
     into C is folded by running [c], the packages' C code for [target]
-    (docs/design/ffi.md F16). *)
+    (docs/design/ffi.md ffi-F16). *)
 val optimize :
   ?target:string ->
   ?c:Codegen.c_package list ->
@@ -222,7 +222,7 @@ val read_hashes : string list -> (Foreign.Hashes.row list, failure) result
 
 (** The hash rows for those packages of [c] (as [c_code] made them) that
     the object holds, taken from the packages [c_modules] returned. `--object`
-    writes these rows beside the object (docs/design/ffi.md F15). *)
+    writes these rows beside the object (docs/design/ffi.md ffi-F15). *)
 val hashes_of : Tst.Assembly.package list -> Foreign.package list -> Codegen.c_package list -> Foreign.Hashes.row list
 
 (** Writes [rows] beside the object [output] as `STEM.c.hashes`, after
@@ -266,7 +266,7 @@ val temporary_name : Random.State.t -> string -> string
     [rewrite] makes it from [input]'s contents, after checking that each of
     [stamps] is a stamp and, when there are two, that both are versions of one
     package (`--rewrite` and `--remap`, docs/design/separate-compilation.md
-    C9, C11). The object is written beside [output] under a name drawn from
+    sep-C9, sep-C11). The object is written beside [output] under a name drawn from
     [random] and renamed into place, so a failure leaves an existing [output]
     unchanged. A drawn name that is already taken is left alone and another
     name is drawn, up to eight names in all. *)

@@ -15,7 +15,7 @@ let namespace n = "%" ^ n
 (* The prefix before a package's name in a symbol: `!` for the library an
    object is built for, whose symbols fetching rewrites, a dependency's
    version and identity hash, or nothing
-   (docs/design/separate-compilation.md C5, C6). A type a package declares
+   (docs/design/separate-compilation.md sep-C5, sep-C6). A type a package declares
    carries the prefix as the package's verbs do, so that two versions of one
    library give an instance of the same generic two names. *)
 type stamp = string -> string

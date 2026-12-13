@@ -1,5 +1,5 @@
 (* Literal ranges: an analysis over the finished TST (docs/design/semantics.md
-   D1). A storage primitive's constructor embeds its literal (types.md §2.7),
+   sem-D1). A storage primitive's constructor embeds its literal (types.md §2.7),
    so the literal must fit the primitive: `@primitives$I64` holds a 64-bit
    integer, `I32` a 32-bit one, `F64` a finite double and `F32` a finite
    single. A literal

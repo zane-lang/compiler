@@ -227,7 +227,7 @@ let check_instance env (p : pending) =
 (* The uses of veiled values the declaration check reported join the other
    diagnostics. An instance's error about the same place in the body is that
    use failing for one type argument, so it is dropped: one mistake, one
-   diagnostic (D4). *)
+   diagnostic (sem-D4). *)
 let merge_veiled env =
   let reports = !(Env.reports env) in
   let spans =
@@ -263,7 +263,7 @@ let run (env : Context.reads Env.t) : T.Program.t =
     let p = Stack.pop requests.pending in
     check_instance (Env.within env p.p_provenance) p
   done;
-  (* D12 checks a generic body once per instantiation. Each generic body is
+  (* sem-D12 checks a generic body once per instantiation. Each generic body is
      also checked once where it is declared, with every type parameter
      standing for [Ty.Veiled]: code that depends on the parameter is
      accepted, as for any expression that failed to type, except a use of a

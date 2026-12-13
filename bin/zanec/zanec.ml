@@ -16,12 +16,14 @@ open Driver.Build_flags
    `--rewrite STAMP INPUT OUTPUT` is a step of fetching, not of a build: it
    writes out a library's object, built under the `!` placeholder, with the
    placeholder turned into the stamp (docs/design/separate-compilation.md
-   C9), and rewrites the file of C module hashes beside the object the same
-   way (docs/design/ffi.md F15). `--remap FROM TO INPUT OUTPUT` is the step of remapping: it
+   sep-C9), and rewrites the file of C module hashes beside the object the same
+   way (docs/design/ffi.md ffi-F15). `--remap FROM TO INPUT OUTPUT` is the step of remapping: it
    writes out an object with its references to one version of a package
-   moved to another version (C11). `--bundle-runtime DIR --target TRIPLE
+   moved to another version (sep-C11). `--bundle-runtime DIR --target TRIPLE
    [--optimize]` is a step of a release: it compiles the runtime for a target
-   into the toolchain's directory of runtimes (docs/design/lowering.md §7). *)
+   into the toolchain's directory of runtimes (docs/design/lowering.md §7).
+   `--switches` prints every `ZANE_*` variable the compiler reads, with its
+   value in this process and its default ([Switches.report]). *)
 type request =
   | File of stage * (string * string)
   | Packages of Driver.Build_flags.t
@@ -29,6 +31,7 @@ type request =
   | Rewrite of { stamp : string; input : string; output : string }
   | Remap of { from : string; to_ : string; input : string; output : string }
   | Bundle_runtime of { dir : string; target : string; optimize : bool }
+  | Switches
 
 (* A command the binary cannot run: the arguments form no [request], or a
    source file they name cannot be read. Exits with status 2. *)
@@ -58,7 +61,8 @@ let print_usage () =
   prerr_endline "       zanec --lsp [--zane PATH]";
   prerr_endline "       zanec --rewrite STAMP INPUT OUTPUT";
   prerr_endline "       zanec --remap FROM TO INPUT OUTPUT";
-  prerr_endline "       zanec --bundle-runtime DIR --target TRIPLE [--optimize]"
+  prerr_endline "       zanec --bundle-runtime DIR --target TRIPLE [--optimize]";
+  prerr_endline "       zanec --switches"
 
 (* The name reported in parse errors travels with the text, so reading from
    standard input still produces a located message. *)
@@ -90,6 +94,7 @@ let arguments () =
       Bundle_runtime { dir; target; optimize = false }
   | [ "--bundle-runtime"; dir; "--target"; target; "--optimize" ] when List.for_all is_value [ dir; target ] ->
       Bundle_runtime { dir; target; optimize = true }
+  | [ "--switches" ] -> Switches
   | [ "--lsp" ] -> Lsp None
   | [ "--lsp"; "--zane"; zane ] when is_value zane -> Lsp (Some zane)
   | flag :: _ as rest when Driver.Build_flags.starts flag -> (
@@ -116,7 +121,7 @@ let generate ~plugin packages c_code build program =
   let root = Option.value build.root ~default:true in
   let target = build.target and optimize = build.optimize and pack = build.pack and memoize = build.memoize in
   (* Only an optimized build retains a dependency's C (docs/design/ffi.md
-     F13), so only an optimized build given the dependency's hashes writes
+     ffi-F13), so only an optimized build given the dependency's hashes writes
      the glue again to compare it. *)
   let compare_glue = optimize && build.c_hashes <> [] in
   let* cgt =
@@ -125,7 +130,7 @@ let generate ~plugin packages c_code build program =
   in
   (* The C is made from the lowered tree, whose thunks and function values
      stage 5 keeps. An optimized build makes the C before stage 5, since
-     stage 5 folds calls into the C (docs/design/ffi.md F16). *)
+     stage 5 folds calls into the C (docs/design/ffi.md ffi-F16). *)
   let c_of cgt =
     let* hashes = Driver.read_hashes build.c_hashes in
     let hashes = if compare_glue then hashes else [] in
@@ -250,6 +255,9 @@ let () =
         | Bundle_runtime { dir; target; optimize } ->
             Cgt.Ref32.target := Some target;
             Driver.bundle_runtime ~target ~optimize dir
+        | Switches ->
+            List.iter print_endline (Switches.report ());
+            Ok ()
       in
       match result with
       | Ok () -> 0

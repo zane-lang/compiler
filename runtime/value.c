@@ -128,7 +128,7 @@ void zane_overwrite_settled(char *slot, char *incoming, int64_t size, const zane
 }
 
 /* ---------------------------------------------------------------------- */
-/* Package constants (docs/design/lowering.md L16)                        */
+/* Package constants (docs/design/lowering.md low-L16)                        */
 /* ---------------------------------------------------------------------- */
 
 /* A constant is made once, by the first context to read it. Its state is 0

@@ -4,4 +4,4 @@
 ; the inspection tools parse their arguments, call these steps, and print.
 (library
  (name driver)
- (libraries cgt codegen foreign diagnostic optimize rewrite source tst unix))
+ (libraries cgt codegen foreign diagnostic optimize rewrite source switches tst unix))

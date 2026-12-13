@@ -4,7 +4,7 @@
 
    A thread reads messages into a queue, so the server can take every
    message that arrived while it was checking and act on the last edit only
-   (docs/design/language-server.md, D10). *)
+   (docs/design/language-server.md, lsp-D10). *)
 
 type message =
   | Request of { id : Yojson.Safe.t; method_ : string; params : Yojson.Safe.t }
@@ -111,9 +111,7 @@ let respond_error oc id ~code message =
 let notify oc method_ params =
   write oc (`Assoc [ ("jsonrpc", `String "2.0"); ("method", `String method_); ("params", params) ])
 
-let next_id = ref 0
-
-let request oc method_ params =
-  incr next_id;
-  write oc
-    (`Assoc [ ("jsonrpc", `String "2.0"); ("id", `Int !next_id); ("method", `String method_); ("params", params) ])
+(* A request the server sends the client, numbered [id] by the server's
+   counter of requests ([Server.state.requests], a [Tst.Fresh.t]). *)
+let request oc ~id method_ params =
+  write oc (`Assoc [ ("jsonrpc", `String "2.0"); ("id", `Int id); ("method", `String method_); ("params", params) ])

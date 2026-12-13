@@ -17,14 +17,14 @@ The server offers:
 | Request | What the server answers |
 |---|---|
 | Diagnostics | Every problem semantics reports, published as the user types |
-| Hover | An identifier's declaration: a verb's signature, a type's definition, a local's type, with the `///` documentation before the declaration; for an intrinsic, its signatures and its description (D17) |
+| Hover | An identifier's declaration: a verb's signature, a type's definition, a local's type, with the `///` documentation before the declaration; for an intrinsic, its signatures and its description (lsp-D17) |
 | Go to definition | Where the identifier's target is declared, for the overload a call resolved to |
 | Go to type definition | The declaration of a value's type |
 | Find references | Every use of the target, across the files and builds of the project |
 | Rename | An edit of each use's identifier |
 | Document symbols | The declarations of a file, with a type's fields and cases under it |
 | Completion | The fields, cases, enum maps and methods after `.` and `:`, the intrinsic namespaces after `@` and their names after `@namespace$`, and the names in scope elsewhere |
-| Semantic tokens | The kind of each identifier, which Tree-sitter cannot tell from syntax alone; intrinsics get none (D13) |
+| Semantic tokens | The kind of each identifier, which Tree-sitter cannot tell from syntax alone; intrinsics get none (lsp-D13) |
 
 The code lives in `lib/language_server/`; semantics records what the server
 reads in `lib/tst/model/uses.ml` and `lib/tst/index.ml`.
@@ -33,20 +33,20 @@ reads in `lib/tst/model/uses.ml` and `lib/tst/index.ml`.
 
 ## 1. Decisions
 
-**D1. The server is part of `zanec`.** A program runs it as `zanec --lsp`.
+**lsp-D1. The server is part of `zanec`.** A program runs it as `zanec --lsp`.
 A server in its own binary would carry a second copy of the front end, and
 a project pinned to one compiler release would need the server of that same
 release; inside `zanec`, the pin that picks the compiler picks the server
 too.
 
-**D2. Editors start `zane lsp`.** `zane lsp` finds the compiler of the
+**lsp-D2. Editors start `zane lsp`.** `zane lsp` finds the compiler of the
 project the editor starts it in, as `zane check` does, and runs
 `zanec --lsp --zane ZANE` with its standard input and output, `ZANE` being
 the path of that `zane`. Outside any project it runs the newest installed
 compiler. `zanec --lsp` with no `--zane` also works, for an editor that names
-the builds itself (D3).
+the builds itself (lsp-D3).
 
-**D3. A project's builds come from `zane builds`.** For each project the
+**lsp-D3. A project's builds come from `zane builds`.** For each project the
 editor opens, the server runs `zane builds` in the project's root. It prints
 the builds `zane check` checks, each with the label `zane check` shows and
 the compiler flags it passes. So the server sees a project's packages,
@@ -61,7 +61,7 @@ itself. An editor without `zane` can name the builds instead, in the
 The server lists a project's builds again when its `zane.coda` or
 `zane-lock.coda` changes on disk.
 
-**D4. A file is checked in the first build that holds it.** A build holds a
+**lsp-D4. A file is checked in the first build that holds it.** A build holds a
 file when one of its `--package` directories is the file's directory. A
 library file appears in the library build and in every program's build, and
 the library build comes first, so a library's problems show once. A file
@@ -73,7 +73,7 @@ directory. So the editor matches a diagnostic or a location to its document
 even when it opened the project through a link, as macOS's `/var` links to
 `/private/var`.
 
-**D5. Semantics records each name it resolves.** When the server asks, a
+**lsp-D5. Semantics records each name it resolves.** When the server asks, a
 check records every use of an identifier: its span, its target (a declaration, a
 field or case, an enum member, a local, a type parameter, a package or an
 intrinsic) and whether the use declares the target. Semantics already
@@ -82,19 +82,19 @@ it, so the server never runs a second resolver. A build records nothing, and
 pays nothing for the record. A speculative check (semantics.md §3), such as
 pass 4 looking identifiers up ahead of pass 5, records nothing, since pass 5
 records those uses when it resolves them. The same record holds what a check found where
-a completion wrote its placeholder (D8). `Index` turns the record into what
+a completion wrote its placeholder (lsp-D8). `Index` turns the record into what
 the server reads: a description of each declaration, the type of each field, and the
 members and names a completion offers.
 
-**D6. A generic body that nothing instantiates is still answered.**
+**lsp-D6. A generic body that nothing instantiates is still answered.**
 Semantics types every generic verb's body once where it is declared, with
 each type parameter as a veiled type, and once per instance (semantics.md
-D12). For a body that nothing instantiates, the declaration-site check
+sem-D12). For a body that nothing instantiates, the declaration-site check
 records the uses, which are the server's for that body. For an instantiated
 body, the instances record the uses, and the declaration-site check records
 none, so no use is counted twice.
 
-**D7. A document that does not parse keeps its last parse.** While the user
+**lsp-D7. A document that does not parse keeps its last parse.** While the user
 types, a file is often not valid Zane. Its build then reads the file's last
 text that parsed, so every other file keeps its answers, and the document
 shows its parse diagnostics alone: the first syntax error in each declaration
@@ -106,42 +106,42 @@ is dropped. The outline is the exception: it needs no build, so it reads the
 current text past its syntax errors and lists every declaration that parses,
 up to a `{` that is never closed, after which everything reads as its body.
 
-**D8. Completion writes a placeholder at the cursor.** To learn what may
+**lsp-D8. Completion writes a placeholder at the cursor.** To learn what may
 stand at the cursor, the server writes a placeholder identifier there and
 checks the build. When the check reaches the placeholder it records what it
 found: after `.`, `:` or `!`, the type of the value before it, which a
 method name after `subject:@namespace$` records too; in a type, the type
 parameters in scope; elsewhere, the locals in scope and the file's package.
 The server offers that type's members, the type parameters with the file's
-types, or the locals with the file's declarations and imports. D17 says how
+types, or the locals with the file's declarations and imports. lsp-D17 says how
 the intrinsic namespaces use what the check records. When the
 text with the placeholder does not parse, the server tries again with the
 placeholder closed into a statement, and offers nothing when no attempt
 parses.
 
-**D9. Positions count UTF-8 bytes when the editor allows.** The protocol
+**lsp-D9. Positions count UTF-8 bytes when the editor allows.** The protocol
 counts a position's character in UTF-16 code units unless the client offers
 another encoding. The server chooses UTF-8, which the compiler's spans count,
 when the client offers it, and converts each position otherwise.
 
-**D10. One thread reads, and the main thread answers in order.** A reader
+**lsp-D10. One thread reads, and the main thread answers in order.** A reader
 thread takes each message off standard input and queues it. The main thread
 handles the queued messages in the order they came; before a request it
 brings every build the request reads up to date, so an answer always reflects
 the edits before it. A burst of edits costs one check, after the last of them.
 
-**D11. The protocol is handled in the server itself.** The server reads and
+**lsp-D11. The protocol is handled in the server itself.** The server reads and
 writes JSON with `yojson` and frames the messages itself; it needs a small
 part of the protocol, and a library of the protocol's types would add more
 code than the server has.
 
-**D12. C code compiles once per build.** A package's C changes the meaning
+**lsp-D12. C code compiles once per build.** A package's C changes the meaning
 of its foreign declarations, and compiling it takes much longer than a check.
 The server compiles a build's C the first time it checks the build, and
 again after a `.c` file, a `.h` file or the `c.coda` of one of the build's
 packages changes on disk, never on an edit to a Zane file.
 
-**D13. Semantic tokens mark identifiers only.** Tree-sitter highlights
+**lsp-D13. Semantic tokens mark identifiers only.** Tree-sitter highlights
 keywords, literals, comments and punctuation from syntax alone. What syntax
 cannot show is what an identifier names: a type, a function, a method, a
 field, a parameter, a local, an enum member or a package. The server's tokens
@@ -152,7 +152,7 @@ constant. A server token would cover the query's color only while the
 server's analysis matches the text, and an edit inside an intrinsic drops
 that token until the source checks again, which made the color flicker.
 
-**D14. Rename edits identifiers the project declares.** A rename edits each
+**lsp-D14. Rename edits identifiers the project declares.** A rename edits each
 use whose text is the old name, so an import that names the target under
 another spelling keeps that spelling. The server refuses to rename:
 
@@ -169,16 +169,16 @@ another spelling keeps that spelling. The server refuses to rename:
 A new name that clashes with another declaration is the next check's to
 report.
 
-**D15. A problem without a span goes where an editor shows it.** A problem
+**lsp-D15. A problem without a span goes where an editor shows it.** A problem
 about a file, such as a file that names the wrong package, goes on the
 file's first line. A problem about a directory or about the build's flags
 has no file, and goes to the editor as a message.
 
-**D16. The Neovim client is `zane-nvim`.** The plugin configures
+**lsp-D16. The Neovim client is `zane-nvim`.** The plugin configures
 `vim.lsp.config("zane")` to run `zane lsp` in the nearest directory above the
 file that holds `zane.coda`, and enables it once `zane` is on `PATH`.
 
-**D17. Intrinsics are answered from a table, as declarations are from
+**lsp-D17. Intrinsics are answered from a table, as declarations are from
 source.** An intrinsic has no source, so no `///` comment precedes it.
 `Intrinsics` lists the names a program writes in each namespace, with their
 signatures, and `Intrinsic_docs` holds a description of each, keyed by its
@@ -208,5 +208,5 @@ describes nothing else.
 `tests/lsp/lsp_test.py` starts `zanec --lsp` and drives it with the client in
 `tests/lsp/client.py`, against the project in `tests/lsp/fixtures/project/`:
 a library package and a program that imports it. The tests give the builds in
-the `initialize` request (D3), so they need no `zane`. `just test-compiler`
+the `initialize` request (lsp-D3), so they need no `zane`. `just test-compiler`
 runs them.

@@ -216,7 +216,7 @@ check-file-sizes:
 	.github/scripts/file-sizes
 
 [group('check')]
-[doc('No pass goes around Tst.Entries, Tst.Intrinsics or Tst.Traverse, or writes a record a view of Tst.Env hands out, outside the listed exceptions')]
+[doc('No pass goes around Tst.Entries, Tst.Intrinsics, Tst.Traverse or Tst.Messages, or writes a record a view of Tst.Env hands out, and no module but Switches reads a ZANE_* variable, outside the listed exceptions')]
 check-central-modules:
 	.github/scripts/central-modules
 
@@ -224,6 +224,15 @@ check-central-modules:
 [doc('Every section of the specification or of a design note that lib/ and bin/ cite exists, and every diagnostic cites through Diagnostic.Cite')]
 check-citations:
 	{{pixi_python}} .github/scripts/citations
+
+[group('check')]
+[doc("Every cited decision label exists and carries its note's key, and docs/decisions.md is current")]
+check-decisions:
+	{{pixi_python}} .github/scripts/decisions
+
+[doc("Write docs/decisions.md, the index of the design notes' decisions")]
+decisions:
+	{{pixi_python}} .github/scripts/decisions --write
 
 # The specification is another repository, so the citation check reads the
 # list of its sections this recipe writes from a checkout of REVISION.

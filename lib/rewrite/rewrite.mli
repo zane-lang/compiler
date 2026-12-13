@@ -1,5 +1,5 @@
 (** The rewriter: an object file with its symbol names changed, without
-    building it again (docs/design/separate-compilation.md C9, C11). *)
+    building it again (docs/design/separate-compilation.md sep-C9, sep-C11). *)
 
 (** Whether a string is a stamp: a version tag, then `%`, sixteen lowercase
     hexadecimal digits and `%`. *)
@@ -24,7 +24,7 @@ val remap : from:string -> to_:string -> string -> (string * int, string) result
 (** The object with each symbol renamed for which [rename] returns a new
     name, and how many symbols were renamed. This renames a package's C
     objects to the names its module's globals take (docs/design/ffi.md
-    F9). *)
+    ffi-F9). *)
 val rename : rename:(string -> string option) -> string -> (string * int, string) result
 
 (** [symbol] with every occurrence of [from] spelled [into]. [from] is a

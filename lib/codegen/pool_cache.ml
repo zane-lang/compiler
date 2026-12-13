@@ -16,8 +16,8 @@
 
 open Cgt.Nodes
 
-let unchecked () = Sys.getenv_opt "ZANE_POOL_UNCHECKED" = Some "1"
-let on () = Sys.getenv_opt "ZANE_POOL_REGISTERS" = Some "1" || Sys.getenv_opt "ZANE_POOL_UNCHECKED" = Some "1"
+let unchecked () = Switches.get Switches.pool_unchecked
+let on () = Switches.get Switches.pool_registers || unchecked ()
 
 (* The locals that hold [f]'s pool's address, its parameter first: a
    pointer parameter that some push builds into, and every local bound to

@@ -1,5 +1,5 @@
-(* The packages' C code in the program (docs/design/ffi.md F4, F9, F13,
-   F14): each package's C modules and glue linked into one module, its
+(* The packages' C code in the program (docs/design/ffi.md ffi-F4, ffi-F9, ffi-F13,
+   ffi-F14): each package's C modules and glue linked into one module, its
    globals renamed, and the packages' modules linked together. An optimized
    build links that into the program's module before its passes run, so
    LLVM inlines across the two languages; an unoptimized one optimizes it
@@ -31,7 +31,7 @@ type c_module = { key : string; bitcode : string; files : string list }
    those objects and archives define, and its `system` libraries.
 
    A stamped dependency's modules, when the consumer retains them
-   (docs/design/ffi.md F13), come with [labels]: the package as its glue's
+   (docs/design/ffi.md ffi-F13), come with [labels]: the package as its glue's
    labels name it, which is how its publisher named it, `!` before a
    library's own package, so that the glue compiles to the publisher's
    module. Its thunks take the package's stamped names back before the
@@ -40,7 +40,7 @@ type c_module = { key : string; bitcode : string; files : string list }
    A package that [keeps_names] has its C globals offered under their C
    names too, as the root of a dynamic-library or test build does, so that
    a host finds a symbol its C sources define by its name; its own code
-   reaches the renamed definitions (docs/design/ffi.md F9). *)
+   reaches the renamed definitions (docs/design/ffi.md ffi-F9). *)
 type package = {
   prefix : string;
   sources : c_module list;
@@ -177,7 +177,7 @@ let relabel ~global_prefix p glue labels =
 
 (* [packages] without what a build that compiles the C apart leaves out:
    the retained modules of stamped dependencies, whose bodies only an
-   optimized build linking the C in can inline (F13, F14). *)
+   optimized build linking the C in can inline (ffi-F13, ffi-F14). *)
 let unretained packages =
   List.map (fun p -> if p.labels = None then p else { p with sources = []; glue = []; thunks = []; labels = None }) packages
 
@@ -245,7 +245,7 @@ let package_module ctx ~triple ~data_layout p =
       error
 
 (* Every package's C as one module in [ctx], or [None] when there is none,
-   the retained modules of stamped dependencies apart from it (F13), and
+   the retained modules of stamped dependencies apart from it (ffi-F13), and
    every package's objects and archives. LLVM's linker takes an
    `available_externally` body only into a module that already uses it, so
    a retained module is linked into the program's own, never into the

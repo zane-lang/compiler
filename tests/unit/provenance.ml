@@ -1,5 +1,5 @@
 (* Provenance.report, which renders every diagnostic a check reports
-   (docs/design/semantics.md D12): outside every instance in place; in a
+   (docs/design/semantics.md sem-D12): outside every instance in place; in a
    generic declaration's own check in place, naming the declaration; in an
    instance with an origin at the origin, with the chain and the place in
    the body; and in an instance reported in place with the chain and the
@@ -15,7 +15,7 @@ let run check =
     let p = { Lexing.pos_fname = "p.zn"; pos_lnum = line; pos_bol = 0; pos_cnum = 0 } in
     { Span.start_ = p; end_ = p }
   in
-  let param = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let param = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
   let int = Ty.Named ({ Ty.package = "p"; name = "Int" }, []) in
   let link name line = { P.decl = Some line; name; args = [ (param, Ty.Type int) ]; at = span line } in
   let line (d : Diagnostic.t) =

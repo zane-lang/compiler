@@ -1,6 +1,6 @@
 /* What LLVM's C API offers and its OCaml bindings do not: a function or a
    variable placed in a COMDAT of its own name
-   (docs/design/separate-compilation.md C4), a loop's `llvm.loop` node,
+   (docs/design/separate-compilation.md sep-C4), a loop's `llvm.loop` node,
    which names itself, an assumption that carries operand bundles, a target triple in LLVM's
    normal form, an access made atomic at any ordering, whether arithmetic
    is marked `nuw`, a fence, an array type whose length takes more

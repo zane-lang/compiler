@@ -4,8 +4,8 @@ A generic type or verb is compiled once for each distinct set of arguments it is
 used at. This page covers two facts about such an instance: which package it
 belongs to, and what it is called. How a generic verb's body is type-checked,
 once where it is declared and once for each instance, is described in
-[`semantics.md`](semantics.md) D12, and how instances
-reach the CGT in [`lowering.md`](lowering.md) L4.
+[`semantics.md`](semantics.md) sem-D12, and how instances
+reach the CGT in [`lowering.md`](lowering.md) low-L4.
 
 ## Where an instance lives
 
@@ -20,7 +20,7 @@ instance is named there, whichever package used it. So:
 
 Once packages compile separately, the object that needs an instance emits it
 under its home package's name, and the linker keeps one copy
-([`separate-compilation.md`](separate-compilation.md) C4).
+([`separate-compilation.md`](separate-compilation.md) sep-C4).
 
 ## What an instance is called
 

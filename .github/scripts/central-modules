@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the claims that five central modules of the checker make in their headers.
+"""Hold the claims that six central modules make in their headers.
 
 Each check reads the OCaml source as text, with comments removed, so it sees
 only what the code writes, not what it means. A text check is no proof: it
@@ -52,6 +52,13 @@ not stay listed.
    "more than one implicit constructor converts" or "is private to the
    package": a message that more than one module reports is worded once,
    and every site reports it through Tst.Messages.
+
+6. Switches (lib/switches/switches.ml). No OCaml file under lib/, bin/ or
+   tests/ reads a `ZANE_*` variable from the environment by its name, so the
+   compiler reads none outside Switches (the grammar tools under tools/ pass
+   their own worker variable, ZANE_AMBIGUITY_WORKER, from parent to child): Switches declares each variable with its default and reads it once,
+   and every other module asks Switches.get, so two modules that ask about
+   one switch read it alike and `zanec --switches` lists every one.
 """
 
 import os
@@ -130,6 +137,9 @@ MESSAGE_TEMPLATE = re.compile(
     r"|the package %s has no member %s\"|%s has no member %s\"|a `mut` method, so it is called"
     r"|is out of range for"
 )
+
+# A read of a `ZANE_*` variable by its name, as `Sys.getenv_opt "ZANE_CC"`.
+SWITCH_READ = re.compile(r'getenv\w*\s*\(?\s*"ZANE_')
 
 VIEW_RECORD_WRITE = re.compile(r"\.(?:decls|export_lines|definition|reference|target|resolving)\s*<-")
 
@@ -331,6 +341,13 @@ def main():
         MESSAGE_TEMPLATE,
         True,
         MESSAGE_TEMPLATES,
+    )
+    failed |= counted(
+        "a `ZANE_*` variable is read outside Switches; declare it in lib/switches/switches.ml and ask Switches.get",
+        tracked("lib/*.ml", "bin/*.ml", "tests/*.ml"),
+        SWITCH_READ,
+        True,
+        {},
     )
     if failed:
         sys.exit(1)

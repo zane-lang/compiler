@@ -1,5 +1,5 @@
 /// A `main` that returns `Unit`, which the runtime's entry discards
-/// (docs/design/lowering.md L16).
+/// (docs/design/lowering.md low-L16).
 package entryUnit;
 
 alias Int = @primitives$I64;

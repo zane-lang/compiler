@@ -71,12 +71,12 @@ pkg$requestHandler
 ```
 
 That is the name of the function that makes a constant and gives its address
-([`lowering.md`](lowering.md) L16). Its two variables add `.value` and
+([`lowering.md`](lowering.md) low-L16). Its two variables add `.value` and
 `.state`: `pkg$limit.value` holds the constant, and `pkg$limit.state` how far
 its making has got.
 
 A lambda stored in a package variable is called by that variable's name
-([`lowering.md`](lowering.md) L14 lifts it to a function of its own).
+([`lowering.md`](lowering.md) low-L14 lifts it to a function of its own).
 
 Every other lambda, whether held by a local or written where a value goes, is
 called by the verb it is written in and its place among that verb's lambdas,
@@ -123,12 +123,12 @@ emitted code calls itself.
 The runtime is C, and it finds what it calls by a C name. These keep one:
 
 - the program's entry, `zane_main`, whatever its `main` is called
-  ([`lowering.md`](lowering.md) L16);
+  ([`lowering.md`](lowering.md) low-L16);
 - an exported lambda's C function, under the C name its `export` gives
   it, which a dynamic library offers its host and a test package's C
-  calls ([`ffi.md`](ffi.md) F20), and in a plugin's or a test package's
+  calls ([`ffi.md`](ffi.md) ffi-F20), and in a plugin's or a test package's
   build the root's own C globals, under the names its C gives them
-  ([`ffi.md`](ffi.md) F21); a `$` in every Zane symbol keeps these apart
+  ([`ffi.md`](ffi.md) ffi-F21); a `$` in every Zane symbol keeps these apart
   from it;
 - the runtime's own functions, all `zane_*`. The program's entry and every
   Zane symbol stay apart from them, since the entry is the runtime's own
@@ -157,23 +157,23 @@ program value such as `@program$console` holds (`zane.value.@program$console`).
   lambdas" describes. They are
   local to a program's object, and shared by every object of a library or a
   stamped dependency that reads them
-  ([`separate-compilation.md`](separate-compilation.md) C4).
-- A program builds into one module ([`lowering.md`](lowering.md) L15), so
+  ([`separate-compilation.md`](separate-compilation.md) sep-C4).
+- A program builds into one module ([`lowering.md`](lowering.md) low-L15), so
   every verb but `zane_main` is local to it: a verb's symbol is in the
   binary, for a debugger or a profiler, but no other object links against
   it. A plugin's dynamic library hides every verb, and offers only its
-  exports ([`ffi.md`](ffi.md) F21). A walk table is private and has no
+  exports ([`ffi.md`](ffi.md) ffi-F21). A walk table is private and has no
   symbol in the binary at all, and its walks are local.
 - A library built into an object of its own carries the `!` placeholder
   before its package's name, in its verbs' names and in its types' names
   wherever a symbol names one: `!geometry$sum(this !geometry$Point)`. Its
   verbs are exported, the instances of its generics are shared, and what it
   reaches in other packages is local
-  ([`separate-compilation.md`](separate-compilation.md) C4, C5).
+  ([`separate-compilation.md`](separate-compilation.md) sep-C4, sep-C5).
 - A dependency given a stamp is named with it, and arrives as objects of its
   own: its verbs are declared, not defined, and an instance of its generics
-  is made under its stamp and shared (C1, C6).
+  is made under its stamp and shared (sep-C1, sep-C6).
 - `zanec --rewrite` turns a library object's placeholders into its stamp,
-  as fetching does, for ELF, Mach-O and COFF objects (C9).
+  as fetching does, for ELF, Mach-O and COFF objects (sep-C9).
 - LLVM's struct types are unnamed: a CGT type is structural, and carries no
   name for a struct to take.

@@ -1,4 +1,4 @@
-(* Where the target's C library headers are (docs/design/ffi.md F1). The
+(* Where the target's C library headers are (docs/design/ffi.md ffi-F1). The
    linked clang knows how to compile C for any target, but not where a
    target's `<stdio.h>` lives, so the C compiler `ZANE_CC` names is asked:
    once, on an empty source with `-E -v` for the build's target, for the

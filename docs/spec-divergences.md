@@ -19,7 +19,7 @@ settles, in one pass rather than section by section. Until then:
 A choice the spec leaves open is recorded here when a running program can
 observe it. The rest sit beside the design they belong
 to: what the type checker determines is in
-[`design/semantics.md`](design/semantics.md) §9, with D12, and how
+[`design/semantics.md`](design/semantics.md) §9, with sem-D12, and how
 lowering and the runtime place and represent values is in
 [`design/lowering.md`](design/lowering.md) §9.
 
@@ -96,7 +96,7 @@ that call".
 **Compiler** — the evaluator that runs a marked call runs neither a worker
 pool nor a worker's timer, so a marked call that reaches one is a
 compile-time error naming the call.
-[`design/comptime.md`](design/comptime.md) K6 is the decision.
+[`design/comptime.md`](design/comptime.md) ct-K6 is the decision.
 
 Closing this divergence is **not planned**: no use for a pool at compile
 time has come up, so the spec may drop the rule instead.
@@ -118,7 +118,7 @@ inside the block names it. `x Int(0); loop(3) { x = Int(5); y Int =
 comptime double(x); }` is refused, though `x` holds 5 at every run of the
 call. The compiler cannot yet tell such an overwrite from `x = x + 1`,
 which gives the call another value on each run.
-[`design/comptime.md`](design/comptime.md) K2 is the decision, and
+[`design/comptime.md`](design/comptime.md) ct-K2 is the decision, and
 `tests/semantics/fixtures/typing/reject/bad/comptime.zn` the case.
 
 Reconciling means taking a write inside the loop as the local's value at
@@ -350,7 +350,7 @@ alone.
   §5.6 now refuses a write anywhere in a marked expression, its arguments
   and handler included, and the compiler finds every write the expression
   can reach before it runs it ([`design/comptime.md`](design/comptime.md)
-  K7). What remains is §16: pools are not run at compile time.
+  ct-K7). What remains is §16: pools are not run at compile time.
 
 - **A `match` arm whose body was a block took no `;`.** The spec terminated
   every arm, the same as every entry of a `{ }` body. It now ends a
@@ -487,7 +487,7 @@ alone.
   local whose type is not a value type, and a local written again in a loop
   around the call or by a write the statement holding the call makes besides
   its own assignment or `!` call
-  ([`design/comptime.md`](design/comptime.md) K2).
+  ([`design/comptime.md`](design/comptime.md) ct-K2).
 
 - **Only a local was forbidden to shadow.** The spec forbade an import from
   shadowing and was silent on every other declaration; the compiler refused
@@ -499,4 +499,4 @@ alone.
   §4.5), and the compiler checks parameters, type and number parameters,
   every binder and a type's `<>` header as well, with one message for
   every kind of declaration
-  ([`design/semantics.md`](design/semantics.md) D14).
+  ([`design/semantics.md`](design/semantics.md) sem-D14).

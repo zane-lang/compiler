@@ -22,25 +22,25 @@ type regions = { fixed : int option; spawned : int option }
    prints the code-generation tree (`--cgt`) or the LLVM module (`--ll`), or
    builds the program into an executable (`--build OUT`,
    docs/design/lowering.md §7) or the root package into an object file
-   (`--object OUT`, docs/design/separate-compilation.md C3). A package's
-   stamp puts the package's version and identity into its symbols (C6).
+   (`--object OUT`, docs/design/separate-compilation.md sep-C3). A package's
+   stamp puts the package's version and identity into its symbols (sep-C6).
    `--import` gives the package that each of a package's import keys names
-   (C10). `--link` adds a stamped dependency's object to the link (C7), and
+   (sep-C10). `--link` adds a stamped dependency's object to the link (sep-C7), and
    `--c-hashes` names the file of C module hashes written beside that
    object; an optimized build retains the dependency's C modules whose
-   hashes match (docs/design/ffi.md F13, F15). A tiered
+   hashes match (docs/design/ffi.md ffi-F13, ffi-F15). A tiered
    build (docs/design/tiers.md) takes two runs: `--build OUT --tiered` makes
    tier 0, and `--tier-up OUT` makes tier 1, the shared library that tier 0
    loads while it runs. `--comptime-readings FILE`, given to both runs,
    names the file in which tier 0 records the clock readings of its
-   `comptime` calls and from which tier 1 replays them (T12). `--library
+   `comptime` calls and from which tier 1 replays them (tier-T12). `--library
    OUT` builds a plugin package, a root without `main`, into a dynamic
    library a host loads (packages.md §8.1). `--check`
    runs semantics and prints only diagnostics, including the C compiler's
-   warnings (docs/design/ffi.md F3), so the exit status and the diagnostics
+   warnings (docs/design/ffi.md ffi-F3), so the exit status and the diagnostics
    are the whole result. `--compile-commands OUT` writes the compilation
    database of the C sources of the packages without a stamp, for an
-   editor's C language server, and checks nothing (docs/design/ffi.md F2).
+   editor's C language server, and checks nothing (docs/design/ffi.md ffi-F2).
    `--write-backs OUT` writes the places that a program's spawned calls
    write back into, and `--program-write-backs FILE` gives a library's build
    the file that a program's `--write-backs` wrote, so the library's object
@@ -66,7 +66,7 @@ type view =
    Without either flag, the first package is the root and `main` is required
    only for lowering. A build without a root lowers from every function it
    declares, with its symbols carrying the `!` placeholder
-   (docs/design/separate-compilation.md C5). *)
+   (docs/design/separate-compilation.md sep-C5). *)
 type t = {
   view : view;
   root : bool option;
@@ -79,7 +79,7 @@ type t = {
   (* Stamps given by package name, the objects `--build` links with the
      program, and each package's import keys, each as a triple of the
      importing package, the key and the imported package
-     (docs/design/separate-compilation.md C6, C7, C10). *)
+     (docs/design/separate-compilation.md sep-C6, sep-C7, sep-C10). *)
   stamps : (string * string) list;
   link : string list;
   c_hashes : string list;
@@ -104,7 +104,7 @@ type t = {
   build_arguments : string list;
   (* The file of the clock readings that the calls marked `comptime` make:
      tier 0 of a tiered build writes it, and `--tier-up` replays it
-     (docs/design/tiers.md T12). *)
+     (docs/design/tiers.md tier-T12). *)
   comptime_readings : string option;
 }
 

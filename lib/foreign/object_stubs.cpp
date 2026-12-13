@@ -1,5 +1,5 @@
 /* Object files read and made for a package's C that does not reach the
-   package's module (docs/design/ffi.md F4, F9): an `archive` row's static
+   package's module (docs/design/ffi.md ffi-F4, ffi-F9): an `archive` row's static
    library, read member by member, and a C source whose module holds
    assembly, optimized and emitted as an object of its own. What an entry
    gives back is plain data: bytes, names, and why it failed. */
@@ -93,7 +93,7 @@ value error(const std::string &message) {
 /* [bitcode]'s module optimized as clang's `-O2` would, then emitted as an
    object for [triple] and [cpu], position-independent, as the code
    generator an unoptimized build emits its C with makes one
-   (docs/design/ffi.md F14). Its assembly is assembled with it. */
+   (docs/design/ffi.md ffi-F14). Its assembly is assembled with it. */
 extern "C" value zane_object_emit(value bitcode, value triple, value cpu) {
   CAMLparam3(bitcode, triple, cpu);
   CAMLlocal1(result);

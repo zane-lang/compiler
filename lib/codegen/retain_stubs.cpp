@@ -1,4 +1,4 @@
-/* A dependency's C module made a retained copy (docs/design/ffi.md F13):
+/* A dependency's C module made a retained copy (docs/design/ffi.md ffi-F13):
    bodies LLVM may inline and emits nothing for, the dependency's own
    object defining each of them.
 

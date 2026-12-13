@@ -1,5 +1,5 @@
 (* A function's frame while it is built: its slots, the scopes and arenas
-   it opens and drains (L8), and the branch weights and loop metadata its
+   it opens and drains (low-L8), and the branch weights and loop metadata its
    control flow carries: the third part of Emit, which includes it after
    Emit_runtime. *)
 
@@ -19,7 +19,7 @@ type run = Ahead of int | Room of int
 (* What a function being built keeps: its symbol, its slots, the exit
    block of each expansion it is inside with how many arenas were open when
    it began, each open arena's record, the arenas open where it is building,
-   innermost first (L8), where in its arena's frame each slot is, how
+   innermost first (low-L8), where in its arena's frame each slot is, how
    many loops it is building inside, and its runs of pushes. *)
 type frame = {
   fn : Llvm.llvalue;
@@ -211,7 +211,7 @@ let enter env fr b size =
     (Llvm.const_int i64 16);
   frame
 
-(* A scope drains (L8). One that spawned nothing, has no dynamic chunk and
+(* A scope drains (low-L8). One that spawned nothing, has no dynamic chunk and
    holds no foreign handle, while its context is this thread's alone and
    drains are not checked, has nothing to wait for, end or give back but its
    frame, so the code moves the frontier back to its record itself.
@@ -268,7 +268,7 @@ let frame_slot env fr b scope id =
 (* With checked drains, a slot whose value may own blocks is listed as its
    value arrives, so the drain can return them (runtime/slot.c). One whose
    value may hold a foreign handle is listed whether or not drains are
-   checked, so the drain ends the handle (docs/design/ffi.md F12). *)
+   checked, so the drain ends the handle (docs/design/ffi.md ffi-F12). *)
 let hold env fr b slot l =
   if Walks.holds_handle (walks env) l then
     ignore (call_runtime env b Cgt.Runtime.Hold [| slot; layout env l |])
@@ -287,7 +287,7 @@ let hold env fr b slot l =
     Llvm.position_at_end after b
   end
 
-(* Every local is a stack slot in the entry block (L3); LLVM's `mem2reg`
+(* Every local is a stack slot in the entry block (low-L3); LLVM's `mem2reg`
    promotes the slots that can live in registers. *)
 let alloca env fr t =
   let top = Llvm.builder_at env.ctx (Llvm.instr_begin (Llvm.entry_block fr.fn)) in
@@ -308,7 +308,7 @@ let place env b t p v l =
      touch a list's handle and can keep its count in a register through a
      loop of pushes. *)
   | (Ty.Struct ts | Ty.Packed (Ty.Struct ts))
-    when Sys.getenv_opt "ZANE_LOOP_PUSHES" <> Some "0"
+    when Switches.get Switches.loop_pushes
          (* Default: only a scalar member is stored on its own; a struct with a member of any other
             type, a new one included, is stored whole, which is always correct. *)
          && List.for_all (function Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> true | _ -> false) ts ->

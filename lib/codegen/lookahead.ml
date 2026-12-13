@@ -322,7 +322,7 @@ let list_address bound names (l : Expr.t) =
 let targets body names =
   let f = Loop_shapes.facts body in
   match Loop_shapes.counter f body with
-  | _ when Sys.getenv_opt "ZANE_PREFETCH" = Some "0" || (not (heavy body)) || not (readable body) -> []
+  | _ when not (Switches.get Switches.prefetch) || (not (heavy body)) || not (readable body) -> []
   | None -> []
   | Some (x, step) ->
       let list = list_address (bound_in body) names in

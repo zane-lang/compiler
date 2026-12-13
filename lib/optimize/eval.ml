@@ -1,4 +1,4 @@
-(* The CGT run at compile time (docs/design/optimization.md O5). Each node
+(* The CGT run at compile time (docs/design/optimization.md opt-O5). Each node
    computes here what the code lib/codegen/emit.ml emits for it computes,
    and each runtime function computes the result of its C body in runtime/,
    except where the bytes of a value live: arenas, regions and the blocks that
@@ -16,7 +16,7 @@ open Value
 module Machine = Cgt.Machine
 
 (* A run's effects that the running program must still perform, in order
-   (O4): each call of a runtime function whose fold is [Output] on its row
+   (opt-O4): each call of a runtime function whose fold is [Output] on its row
    of [Cgt.Runtime.facts], with its arguments and their types, and the
    call's type, so that the call can be made again where the folded code
    was. *)
@@ -47,14 +47,14 @@ type explicit = {
    first, for tier 1 to replay ([Recorded], tier 0 of a tiered build); or
    the readings tier 0 kept, which the function gives in order, and [None]
    once they are used up ([Replayed], tier 1). Both tiers then fold the same
-   values, so they emit the same module (docs/design/tiers.md T3). *)
+   values, so they emit the same module (docs/design/tiers.md tier-T3). *)
 and clock = Live | Recorded of int64 list ref | Replayed of (unit -> int64 option)
 
 (* A write of capability-backed state inside a `comptime` call, which no
    such call may make (spec effects.md §5.6): a description of the write. *)
 exception Writes of string
 
-(* A package constant's two variables (docs/design/lowering.md L16), and its
+(* A package constant's two variables (docs/design/lowering.md low-L16), and its
    value once it is known to fold. *)
 type constant = { maker : string; state : string; value : string; mutable known : const option }
 
@@ -64,7 +64,7 @@ type constant = { maker : string; state : string; value : string; mutable known 
 type memo = { result : const; outputs : output list; count : int; text : int }
 
 (* A function the evaluator can call, and whether its calls are remembered
-   (O6): when its body makes more than one call, when it and the chain of
+   (opt-O6): when its body makes more than one call, when it and the chain of
    unremembered calls below it hold more than [large_body] nodes, or when a
    loop, a spawn, a call through a value, recursion, or work that grows with
    a value's size (a runtime function, a copy or an overwrite) is reachable
@@ -163,26 +163,26 @@ type program = {
   (* By the symbol of each of the constant's variables. *)
   constants : (string, constant) Hashtbl.t;
   (* A call's result and what it output, by the function and its
-     arguments (O6). *)
+     arguments (opt-O6). *)
   memo : memo Key.t;
   (* The steps every fold of the program may take together, so that many
      calls that each run out of budget cannot make a build slow. *)
   mutable left : int;
-  (* The program's C and its thunks (docs/design/ffi.md F16, F17). *)
+  (* The program's C and its thunks (docs/design/ffi.md ffi-F16, ffi-F17). *)
   c : C_cross.program;
   (* Whether a value of each layout looked up holds a foreign handle. *)
   holding : (Layout.t, bool) Hashtbl.t;
 }
 
 (* The steps one fold may take, all the folds of a program, and how deep
-   calls may go (O6). *)
+   calls may go (opt-O6). *)
 let budget = 5_000_000
 let total = 50_000_000
 let max_depth = 2_000
 
 (* What the evaluator knows of [p] before any run: its functions, layouts
    and variables, no constant computed yet, no call memoized, the whole
-   [total] left, and its C, [c] (F16). *)
+   [total] left, and its C, [c] (ffi-F16). *)
 let program_of ?(c = []) (p : Program.t) =
   let table f xs =
     let t = Hashtbl.create 64 in
@@ -262,11 +262,13 @@ type run = {
   making : string option;
   (* The run's C memory, made at its first call into C, and how many
      handles that C has made: each run starts from C's initial state, as
-     each run of the program does (docs/design/ffi.md F16). *)
+     each run of the program does (docs/design/ffi.md ffi-F16). *)
   mutable c_run : C_eval.t option;
   mutable stamps : int64;
+  (* The last id [written] handed out, counting down from -1. *)
+  mutable written_id : int;
   (* Each held slot whose value may hold a foreign handle, by the frame
-     and scope whose drain ends it (docs/design/ffi.md F12). *)
+     and scope whose drain ends it (docs/design/ffi.md ffi-F12). *)
   mutable held : (Locals.t * int * cell * Layout.t) list;
   (* Set when the run evaluates a call marked `comptime`. *)
   explicit : explicit option;
@@ -302,6 +304,7 @@ let start ?making ?explicit ?(bounded = Option.is_none explicit) ?visit prog =
     making;
     c_run = None;
     stamps = 0L;
+    written_id = 0;
     held = [];
   }
 
@@ -356,7 +359,7 @@ let output_writes o =
 (* Outputs made or replayed, charged by their size. Each output weighs its
    text's length and one more, so that many outputs with no text are not
    free, and a run whose outputs weigh more than a folded result may
-   materialize to stops (O6). A call's outputs are part of its run's, so a
+   materialize to stops (opt-O6). A call's outputs are part of its run's, so a
    call whose outputs pass the cap stops before it can be remembered. *)
 let charge_outputs run ?(first : output option) ~count ~text () =
   (match (first, run.explicit) with
@@ -374,7 +377,7 @@ let sized run (t : Ty.t) =
   let n = size_steps t in
   if n > 0 then spend run n
 
-(* Whether [g] is a foreign variable's C global (Cgt.Lower, F9): a variable
+(* Whether [g] is a foreign variable's C global (Cgt.Lower, ffi-F9): a variable
    another object defines, under its package's C prefix. *)
 let foreign_global run g =
   match Hashtbl.find_opt run.prog.globals g with
@@ -733,8 +736,6 @@ let make_room run (l : list_) =
         (fun i -> if i < l.count then l.items.(i) else cell Ty.Void VNull)
   end
 
-let written_ids = ref 0
-
 let rec expr run fr (e : Expr.t) : v =
   tick run;
   Option.iter (fun (f, _) -> f e) run.visit;
@@ -773,7 +774,7 @@ let rec expr run fr (e : Expr.t) : v =
       let values = List.map (expr run fr) args in
       let result = runtime run fn values in
       (* A call whose output the running program must still make is
-         recorded, to be made again where the folded code was (O4). *)
+         recorded, to be made again where the folded code was (opt-O4). *)
       if Intrinsics.classify fn = Intrinsics.Output then begin
         let arg (a : Expr.t) v =
           match export v with Some c -> (c, a.Expr.ty) | None -> stop "an output of a value it cannot make again"
@@ -781,8 +782,8 @@ let rec expr run fr (e : Expr.t) : v =
         output run { fn; args = List.map2 arg args values; ty = e.Expr.ty }
       end;
       result
-  (* A call into C runs C's code (docs/design/ffi.md F16), its arguments
-     laid out in C's memory as codegen lays them out (F18). *)
+  (* A call into C runs C's code (docs/design/ffi.md ffi-F16), its arguments
+     laid out in C's memory as codegen lays them out (ffi-F18). *)
   | Expr.Foreign_call { thunk; args } ->
       let values = List.map (fun (a : Expr.t) -> (expr run fr a, a.Expr.ty)) args in
       foreign run thunk values e.Expr.ty
@@ -855,26 +856,26 @@ let rec expr run fr (e : Expr.t) : v =
   (* A new list computes what the expansion it stands for computes, as
      codegen emits it (Cgt.Nodes.Stat.list_expansion). *)
   | Expr.Make_list { list; body } ->
-      written_out (fun () -> expr run fr (Stat.list_expansion ~fresh:written ~list ~body e.Expr.ty))
+      written_out run (fun () -> expr run fr (Stat.list_expansion ~fresh:(written run) ~list ~body e.Expr.ty))
   | Expr.Push { list; value; stride; layout } ->
-      written_out (fun () -> expr run fr (Stat.push_expansion ~fresh:written ~list ~value ~stride ~layout))
+      written_out run (fun () -> expr run fr (Stat.push_expansion ~fresh:(written run) ~list ~value ~stride ~layout))
   | Expr.Held { id; scope; value; layout } ->
-      written_out (fun () -> expr run fr (Stat.held_expansion ~fresh:written ~id ~scope ~value ~layout))
+      written_out run (fun () -> expr run fr (Stat.held_expansion ~fresh:(written run) ~id ~scope ~value ~layout))
 
 and stats run fr body = List.iter (stat run fr) body
 
 (* An id for what a node stands for, which no local of the code run has:
    counting down from -1. *)
-and written () =
-  decr written_ids;
-  !written_ids
+and written run () =
+  run.written_id <- run.written_id - 1;
+  run.written_id
 
 (* Runs a node's expansion. Its ids are dead once it has run, so the next
    node takes them again: a loop that pushes keeps as many of them in the
    frame's table as its nodes nest deep, not one set per pass. *)
-and written_out f =
-  let before = !written_ids in
-  Fun.protect ~finally:(fun () -> written_ids := before) f
+and written_out run f =
+  let before = run.written_id in
+  Fun.protect ~finally:(fun () -> run.written_id <- before) f
 
 and stat run fr (s : Stat.t) =
   tick run;
@@ -890,7 +891,7 @@ and stat run fr (s : Stat.t) =
       bind fr id value.Expr.ty v;
       hold run fr scope id layout
   (* Every way out of a scope drains it, ending the foreign handles its
-     held slots hold (docs/design/ffi.md F12). *)
+     held slots hold (docs/design/ffi.md ffi-F12). *)
   | Stat.Scope { id; body } -> (
       match stats run fr body with
       | () -> drain run fr id
@@ -969,7 +970,7 @@ and stat run fr (s : Stat.t) =
       let t = value.Expr.ty and layouts = run.prog.layouts in
       let old = load p in
       (* The old value's foreign handles end, or with [setters] are set
-         from the incoming handles where they are settled (F12). *)
+         from the incoming handles where they are settled (ffi-F12). *)
       let old, v =
         if run.stamps = 0L || not (holds run layout) then (old, v)
         else
@@ -990,7 +991,7 @@ and stat run fr (s : Stat.t) =
       bind fr id ty (zero ty);
       hold run fr scope id layout
   | Stat.Spawn { task; thunk; frame; args; dest; island; _ } ->
-      (* Run where it is spawned (O8): its arguments first, in order, then
+      (* Run where it is spawned (opt-O8): its arguments first, in order, then
          the call, whose result is copied back at once. *)
       let values = List.map (expr run fr) args in
       let held =
@@ -1031,7 +1032,7 @@ and hold run fr scope id layout =
     Option.iter (fun c -> run.held <- (fr.locals, scope, c, layout) :: run.held) (Locals.find_opt fr.locals id)
 
 (* The held slots of [scope] in [fr] ended: every foreign handle they hold
-   released by its free thunk, by descending stamp (F12). *)
+   released by its free thunk, by descending stamp (ffi-F12). *)
 and drain run fr scope =
   if run.held <> [] then begin
     let mine, others = List.partition (fun (l, s, _, _) -> l == fr.locals && s = scope) run.held in
@@ -1050,7 +1051,7 @@ and drain run fr scope =
 and handle_thunk run thunk args = ignore (foreign run thunk (List.map (fun a -> (a, Ty.Ptr)) args) Ty.Void)
 
 (* A call of the glue's [thunk]: one that reaches a capability is the
-   running program's (F17), and any other runs the C it calls. *)
+   running program's (ffi-F17), and any other runs the C it calls. *)
 and foreign run thunk args ret =
   match Hashtbl.find_opt run.prog.c.C_cross.thunks thunk with
   | None -> stop "a call into C with no thunk in the program"
@@ -1064,7 +1065,7 @@ and foreign run thunk args ret =
   | Some f -> C_cross.call run.prog.c (c_run run) f args ret
 
 (* The run's C memory, made at its first call into C. A function value C
-   calls is run here, by its adapter (F18). *)
+   calls is run here, by its adapter (ffi-F18). *)
 and c_run run =
   match (run.c_run, run.prog.c.C_cross.ir) with
   | Some c, _ -> c
@@ -1182,7 +1183,7 @@ and runtime run (fn : Cgt.Runtime.fn) args =
   | _, Cgt.Runtime.Set_threads, [ count ] -> VInt (if Int64.compare (int_of count) 1L < 0 then 0L else 1L)
   | _, Cgt.Runtime.Set_threads_auto, [] -> VUnit
   | _, Cgt.Runtime.Text_expect, [] -> VInt 0L
-  (* A fold reads C's bytes out of C's memory (F18), so it copies them
+  (* A fold reads C's bytes out of C's memory (ffi-F18), so it copies them
      whichever allocator gave them. *)
   | _, Cgt.Runtime.Text_taken, [ v; _ ] ->
       let v = text_of v in
@@ -1300,7 +1301,7 @@ and runtime run (fn : Cgt.Runtime.fn) args =
       store (ptr_of state) Ty.I64 (VInt (-1L));
       VUnit
   (* A handle C made during the run takes the next of the run's own
-     stamps, which order its end among the others the run made (F12). *)
+     stamps, which order its end among the others the run made (ffi-F12). *)
   | _, Cgt.Runtime.Handle_made, [ VNull ] -> VInt 0L
   | _, Cgt.Runtime.Handle_made, [ VForeign _ ] ->
       run.stamps <- Int64.succ run.stamps;

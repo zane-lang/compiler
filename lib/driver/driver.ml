@@ -5,7 +5,7 @@
    stage live here too: which package a `--stamp` names, and whether the
    root needs a `main`. Rewriting an object also lives here, although it is
    a step of fetching rather than of a build
-   (docs/design/separate-compilation.md C9, C11). *)
+   (docs/design/separate-compilation.md sep-C9, sep-C11). *)
 
 module Cite = Diagnostic.Cite
 
@@ -145,7 +145,7 @@ let write_replacing ~random ~output contents =
 
 (* Writes to [output] the compilation database of the C sources of the
    [packages] being worked on, which are those without a stamp
-   (docs/design/ffi.md F2). *)
+   (docs/design/ffi.md ffi-F2). *)
 let compile_commands ?target packages output =
   let dirs =
     List.filter_map
@@ -167,7 +167,7 @@ let compile_commands ?target packages output =
       | Error message -> fail [ Diagnostic.about_invocation ("the compilation database could not be written: " ^ message) ])
 
 (* Semantics, which reports every problem it finds (docs/design/semantics.md
-   D4) and returns no tree when it finds any problem. *)
+   sem-D4) and returns no tree when it finds any problem. *)
 let check ?(c = []) packages =
   (* [c] is the result of [c_code] for these packages, in the same order; a
      caller that compiled no C passes no [c]. *)
@@ -257,7 +257,7 @@ let no_regions = { fixed = None; spawned = None }
 
 (* Every build takes in the function bodies of its stamped dependencies.
    LLVM inlines these bodies and defines them in no object
-   (docs/design/separate-compilation.md C12), and an unoptimized build's
+   (docs/design/separate-compilation.md sep-C12), and an unoptimized build's
    inlining needs them as much as an optimized build's does. *)
 let lower ?(regions = no_regions) ?(compare_glue = false) ?program_write_backs ?(plugin = false) ~root packages program =
   let read path =
@@ -291,7 +291,7 @@ let write_backs packages program ~output =
       | Error why -> fail [ Diagnostic.about_invocation ("cannot write the program's write-backs: " ^ why) ])
 
 (* The modules of [f], the C of the stamped dependency [p], that an
-   optimized build retains (docs/design/ffi.md F13). These are the modules of
+   optimized build retains (docs/design/ffi.md ffi-F13). These are the modules of
    its C sources and of its glue whose hashes match the hashes its release
    published, [hashes]. The glue is written again from the dependency's
    thunks, [entries], under the labels that the publisher's glue used.
@@ -424,7 +424,7 @@ let write_arguments_marker ~output ~read =
       fail [ Diagnostic.about_invocation ("cannot write the marker of the build's arguments: " ^ why) ]
 
 (* The C code each package of the build compiles into this object, for
-   codegen to link (docs/design/ffi.md F8, F9): the modules of the package's
+   codegen to link (docs/design/ffi.md ffi-F8, ffi-F9): the modules of the package's
    C sources, and of its glue, made for the thunks that [cgt]'s foreign
    calls go through. A stamped dependency's C is in its own objects, and
    only its archives and `system` libraries reach this link. The C globals
@@ -435,7 +435,7 @@ let write_arguments_marker ~output ~read =
    root of a dynamic-library build or of a test build, of which a build has
    one copy, so that a host finds a symbol the root's C defines by the name
    it looks it up by, such as CLAP's `clap_entry` (packages.md §8.1,
-   docs/design/ffi.md F9). Every other package's are renamed after it. *)
+   docs/design/ffi.md ffi-F9). Every other package's are renamed after it. *)
 let keeps_c_names ~plugin (p : Assembly.package) = p.Assembly.is_root && (plugin || p.Assembly.name = "test")
 
 let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packages (c : Foreign.package list) (cgt : Cgt.Nodes.Program.t) =
@@ -444,7 +444,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
      packages with the first package's stamp are the project this object
      holds, and an unstamped dependency of a stamped package is compiled in
      with them. Only a library's own unstamped packages are named with the
-     `!` placeholder (separate-compilation.md C1, C6), as Cgt names them. *)
+     `!` placeholder (separate-compilation.md sep-C1, sep-C6), as Cgt names them. *)
   let stamp id = match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> "" in
   let project = match packages with (r : Assembly.package) :: _ -> stamp r.Assembly.id | [] -> "" in
   let prefix id = (if (not root) && project = "" && stamp id = "" then "!" else "") ^ id ^ "$%c$" in
@@ -541,7 +541,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
            `system` libraries and its archives. The archives are renamed
            after the C names that those objects define with the package's
            prefix, which are the names the dependency's own build renamed
-           (docs/design/ffi.md F15). *)
+           (docs/design/ffi.md ffi-F15). *)
         let elsewhere = stamp p.Assembly.id <> "" && stamp p.Assembly.id <> project in
         let ( let* ) = Result.bind in
         if elsewhere then
@@ -586,7 +586,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
             (Foreign.glue f (List.map entry entries))
       in
       (* The object's function values that C can call (docs/design/ffi.md
-         F11): the C entries of its lambdas, in one module of their own,
+         ffi-F11): the C entries of its lambdas, in one module of their own,
          named after the lambdas' symbols. *)
       let module C = Cgt.Nodes.Callback in
       let rec shape (s : C.shape) =
@@ -667,7 +667,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
       | Error { Foreign.diagnostics; sources } -> fail ~sources diagnostics)
 
 (* The handling of the clock readings that a tiered build's `comptime`
-   calls make (docs/design/tiers.md T12): tier 0 records them in a file,
+   calls make (docs/design/tiers.md tier-T12): tier 0 records them in a file,
    and tier 1 replays that file. *)
 type readings = Record of string | Replay of string
 
@@ -765,7 +765,7 @@ let comptime ?target ?(c = []) ?readings ~arguments packages cgt =
 
 (* Stage 5 (docs/design/optimization.md), which only an optimized build
    runs. A call into C is folded by running [c], the packages' C code
-   (docs/design/ffi.md F16). *)
+   (docs/design/ffi.md ffi-F16). *)
 let optimize ?target ?(c = []) ~optimize cgt =
   if not optimize then Ok cgt
   else if c = [] then Ok (Optimize.run cgt)

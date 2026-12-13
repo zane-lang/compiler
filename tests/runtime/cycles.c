@@ -1,5 +1,5 @@
 /* Package constants that wait for each other across contexts, tested in C
-   on their own (docs/design/lowering.md L16): a cycle of waits stops the
+   on their own (docs/design/lowering.md low-L16): a cycle of waits stops the
    program with its message instead of hanging. Each case runs in a child
    (system.h), which is stopped if it hangs, and prints `yes` when the child
    stopped with the message and status 1. */

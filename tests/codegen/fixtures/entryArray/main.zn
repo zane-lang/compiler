@@ -1,5 +1,5 @@
 /// A `main` that returns an `Array<I64, 10>`, which the runtime's entry
-/// discards (docs/design/lowering.md L16).
+/// discards (docs/design/lowering.md low-L16).
 package entryArray;
 
 alias Int = @primitives$I64;

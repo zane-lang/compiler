@@ -1,5 +1,5 @@
 (* Where a scope's blocks go, decided once every function is lowered
-   (docs/design/lowering.md L8, §9). Lowering gives a block an arena when the
+   (docs/design/lowering.md low-L8, §9). Lowering gives a block an arena when the
    block holds a value, and notes each fresh owner a block moves into a
    callee's `^T` parameter. This pass sees every function at once, and so
    knows which callees keep the values they are given:
@@ -1110,7 +1110,7 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                   in
                   reached after
                 in
-                if moved_here && unconditional && !takes = 1 && !addressed = 1 && Sys.getenv_opt "ZANE_ASSIGN_LET" <> Some "0" then
+                if moved_here && unconditional && !takes = 1 && !addressed = 1 && Switches.get Switches.assign_let then
                   let fe (e : Expr.t) =
                     match e.Expr.node with
                     | Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } when x = h ->

@@ -13,13 +13,15 @@ type json = Yojson.Safe.t
 type state = {
   project : P.t;
   out : out_channel;
+  (* The ids of the requests the server sends the client. *)
+  requests : Tst.Fresh.t;
   mutable encoding : Text.encoding;
   (* The paths each build published diagnostics for, so a file whose last
      problem was fixed is cleared. *)
   published : (string, unit) Hashtbl.t;
   (* The problems without a file each build last showed the user, by the
      project's root and the build's label: each is shown once while it
-     lasts, since a check runs after every edit (D15). *)
+     lasts, since a check runs after every edit (lsp-D15). *)
   shown : (string * string, string list) Hashtbl.t;
   mutable shutting_down : bool;
   (* What the client offered in `initialize`: registering file watchers
@@ -89,7 +91,7 @@ let parse_diagnostics st lines errors =
     errors
 
 (* The diagnostics of [path] in its current text: its parse errors alone
-   when it does not parse (D7), and otherwise the build's problems moved
+   when it does not parse (lsp-D7), and otherwise the build's problems moved
    onto the current text. *)
 let file_diagnostics st a by_path path current =
   let lines = Text.lines current in
@@ -123,7 +125,7 @@ let publish_file st (p : P.project) (b : P.build) a by_path path =
 
 (* Publishes the problems of every file whose build is [b]. A document that
    does not parse shows its parse errors alone, since the build read its last
-   text that parsed (D7). *)
+   text that parsed (lsp-D7). *)
 let publish_build st (p : P.project) (b : P.build) =
   match P.ensure st.project b with
   | None -> ()
@@ -478,7 +480,7 @@ let initialize st params =
    code changes on disk, where the client can watch files. *)
 let watch st =
   let glob g = `Assoc [ ("globPattern", `String g) ] in
-  Transport.request st.out "client/registerCapability"
+  Transport.request st.out ~id:(Tst.Fresh.next st.requests) "client/registerCapability"
     (`Assoc
        [
          ( "registrations",
@@ -612,13 +614,13 @@ let run ?zane () =
   set_binary_mode_out stdout true;
   let st_ref = ref None in
   let project = P.create ~zane ~log:(fun m -> match !st_ref with Some st -> log st m | None -> prerr_endline m) in
-  let st = { project; out = stdout; encoding = Text.Utf16; published = Hashtbl.create 16; shown = Hashtbl.create 4; shutting_down = false; can_watch = false; versioned_edits = false } in
+  let st = { project; out = stdout; requests = Tst.Fresh.start (); encoding = Text.Utf16; published = Hashtbl.create 16; shown = Hashtbl.create 4; shutting_down = false; can_watch = false; versioned_edits = false } in
   st_ref := Some st;
   let queue = Transport.start stdin in
   (* Messages are handled in the order they came. An edit only marks its
      builds stale; the check runs once, before the next request that needs
      it or after the last message waiting, so a burst of keystrokes is
-     checked once (D10). *)
+     checked once (lsp-D10). *)
   let rec loop () =
     let messages = Transport.take queue in
     let closed =

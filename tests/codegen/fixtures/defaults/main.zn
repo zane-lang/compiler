@@ -57,7 +57,7 @@ type Tagged<T Type> = struct {
 
 Tagged<T>{ value T Type; count Int(5); } => init{ value; count; }
 
-/// Expanded where it is called, since it takes a literal (L11).
+/// Expanded where it is called, since it takes a literal (low-L11).
 type Scaled = struct {
 	a Int;
 	b Int;

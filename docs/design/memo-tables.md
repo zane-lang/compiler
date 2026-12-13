@@ -1,7 +1,7 @@
 # Memo table layouts, measured
 
 The layouts a remembered function's table ([`memoization.md`](memoization.md)
-M2) was measured in before it became a direct-mapped table of at most
+memo-M2) was measured in before it became a direct-mapped table of at most
 256 KiB. They are recorded because the reasoning that recommends each of them
 is sound until it is measured, so each gets proposed again.
 
@@ -170,6 +170,6 @@ The four programs above took 13.35 ms at 256 KiB and 13.51 at 64 + 64; the
 sum of all 21 carries about 0.2 ms of noise a program. 256 KiB was chosen
 over the 64 + 64 cellar as the faster on those four and the simpler to share
 between threads: an entry is written by one miss and read by one guarded
-lookup ([`memoization.md`](memoization.md) M1), where a cellar's miss can
+lookup ([`memoization.md`](memoization.md) memo-M1), where a cellar's miss can
 write an overflow entry and a primary entry's marks, and its hits write a
 mark too.

@@ -17,7 +17,7 @@ let prim p = Ty.prim_ty p
 let int = prim Tst.Intrinsic.I64
 let float = prim Tst.Intrinsic.F64
 let named ?(args = []) name = Ty.Named ({ Ty.package = "app"; name }, args)
-let param name = Ty.fresh_param ~name ~kind:Ty.Type_kind
+let param name = Ty.fresh_param Test_params.counter ~name ~kind:Ty.Type_kind
 
 (* ---------------------------------------------------------------------- *)
 (* Ty                                                                     *)
@@ -97,7 +97,7 @@ let signatures () =
   check "is_method" (S.is_method m && not (S.is_method f));
   check "a block parameter writes its verb out at each call"
     (Tst.Call.expands (signature "g" [ ("b", Ty.Concept (Ty.Block Ty.unit_primitive)) ] int) []);
-  let t = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let t = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
   let binds = { (signature "h" [] int) with S.generics = [ t ]; params = [ S.param ~binds:t "T" (Ty.Concept Ty.Type_value); S.param "n" int ] } in
   check "a `T Type` parameter passes nothing, so it writes no verb out" (not (Tst.Call.expands binds []))
 
@@ -1137,7 +1137,7 @@ let runtime_tuning () =
 (* ---------------------------------------------------------------------- *)
 
 (* A release's thunk label names its package before the verb and in each
-   of the package's own types the verb names (docs/design/ffi.md F13). *)
+   of the package's own types the verb names (docs/design/ffi.md ffi-F13). *)
 let respelled_labels () =
   check "a package respelled throughout a symbol"
     (Rewrite.respell ~from:"v1%00%lib$" ~into:"!lib$" "v1%00%lib$next(this v1%00%lib$State).ffi"
@@ -1412,7 +1412,7 @@ let light_references () =
   let e node ty = { C.Expr.node; ty } in
   let stored = C.Stat.Let { id = 3; value = e (C.Expr.Convert (e (C.Expr.Address 2) C.Ty.Ptr)) C.Ty.Ref } in
   let scalar = C.Stat.Let { id = 3; value = e (C.Expr.Int 1L) C.Ty.I64 } in
-  let on = Sys.getenv_opt "ZANE_LIGHT_SCOPES" <> Some "0" in
+  let on = Switches.get Switches.light_scopes in
   check "a scope of scalars is light, unless switched off" (Codegen__Loop_shapes.light 1 [ scalar ] = on);
   check "not when it stores a reference" (Codegen__Loop_shapes.light 1 [ stored ] = (on && not (Cgt.Ref32.frames ())))
 
@@ -1517,6 +1517,7 @@ let () =
   Traversals.run check;
   Type_children.run check;
   Supplier.run check;
+  Switch_readings.run check;
   Provenance.run check;
   Type_members.run check;
   Layout_predicates.run check;

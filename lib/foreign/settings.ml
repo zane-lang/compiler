@@ -1,7 +1,7 @@
 (* A package's `c.coda` (spec ffi.md §2.3): its C build settings, one per
    row of its `c` table, each for the targets a pattern matches. The file
    lives in the package's directory, so `zanec` reads it from each
-   `--package` directory itself (docs/design/ffi.md F5).
+   `--package` directory itself (docs/design/ffi.md ffi-F5).
 
    Every path a row names stays inside the package's directory, and a
    `source` pattern that applies to the build matches some file. A problem
@@ -34,7 +34,7 @@ let glob_matches pattern text =
   go 0 0 None 0
 
 (* The macros the fixed flags of every C compilation set or rely on (spec
-   ffi.md §2.2, docs/design/ffi.md F2): a `define` of one would undo them. *)
+   ffi.md §2.2, docs/design/ffi.md ffi-F2): a `define` of one would undo them. *)
 let fixed_macros =
   [ "__FAST_MATH__"; "__FINITE_MATH_ONLY__"; "__STDC__"; "__STDC_VERSION__"; "__STDC_HOSTED__"; "__NO_MATH_ERRNO__"; "__ROUNDING_MATH__" ]
 

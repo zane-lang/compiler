@@ -1,5 +1,5 @@
 (* A package's C compiled to LLVM bitcode by the linked clang (spec ffi.md
-   §2.2, docs/design/ffi.md F2, F3).
+   §2.2, docs/design/ffi.md ffi-F2, ffi-F3).
 
    Every C source is compiled with the fixed flags first, then the
    package's `include` and `define` rows in the order its `c.coda` writes
@@ -382,7 +382,7 @@ let diagnostics (problems : Clang.problem list) =
 type failure = { diagnostics : Diagnostic.t list; sources : Source.Files.t }
 
 (* What [path], an interface header, declares, compiled alone with
-   [flags] (docs/design/ffi.md F6), and the warnings it gave. A header
+   [flags] (docs/design/ffi.md ffi-F6), and the warnings it gave. A header
    compiled as the main file has every `static` helper it defines unused
    and its `#pragma once` outside a header, which no source that includes
    it sees, so those warnings are not asked for. *)

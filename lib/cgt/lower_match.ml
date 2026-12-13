@@ -35,7 +35,7 @@ let handle w ?resolve ?dropped st ctx (h : T.Handler.t) label result span (value
   let body = bind @ w.block st inner h.T.Handler.body in
   close st scope body
 
-(* L13. The scrutinees are reached once, in order, and a switch on each one's
+(* low-L13. The scrutinees are reached once, in order, and a switch on each one's
    tag nests inside the switch on the previous scrutinee's tag; the semantic
    pass wrote one arm per combination of cases, so each arm is lowered once,
    where its combination is reached. A binder is the address of its case's

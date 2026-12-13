@@ -155,7 +155,7 @@ let compiled () =
       in
       let source = "#include <zane_ffi.h>\nint64_t zane_size(zane_bytes b) { return (int64_t)b.size; }\n" in
       let one = package "one" source and two = package "two" source in
-      let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+      let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
       let keys dir =
         match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target:None [ dir ] with
         | Ok [ { Foreign.sources = [ s ]; _ } ] -> Some (s.Compile.key, s.Compile.bitcode)
@@ -269,7 +269,7 @@ let compile_commands () =
       write_all (Filename.concat dir "a.c") "int f(void) { return 1; }\n";
       write_all (Filename.concat dir "c.coda")
         "c [\n    setting  value   target\n    include  inc     *\n    define   X=1     *\n]\n";
-      let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+      let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
       match Foreign.compile_commands ~cache:(Some (Filename.concat base "cache")) ~cc ~cpu:"" ~target:None [ dir ] with
       | Error _ -> check "a compilation database is made" false
       | Ok text ->
@@ -399,7 +399,7 @@ let interface_header () =
          struct Outer { struct { int x; } a; struct { double y; } b; struct { char c; }; };\n\
          void outer(struct Outer o);\n\
          MAKE(made)\n";
-      let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+      let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
       let table target =
         match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target [ dir ] with
         | Ok [ p ] -> Some p.Foreign.interface
@@ -492,7 +492,7 @@ let c_processor () =
     "long plain(long x) { return x + 1; }\n\
      __attribute__((target(\"avx2\"))) long own(long x) { return x + 2; }\n"
   in
-  let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+  let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
   (match ir ~cc ~cpu:"x86-64" "x86_64-apple-macos" source with
   | Some text ->
       check "a C function given a processor keeps it" (has text "+avx2")
@@ -579,7 +579,7 @@ let zane_aliases () =
      extern _Thread_local int64_t thread_named ZANE_ALIAS(\"per_thread\");\n\
      int64_t read_thread_named(void) { return thread_named; }\n"
   in
-  let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+  let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
   let aliased ?(tls = false) ~cc target =
     match compiled ~cc ~target (if tls then source ^ thread_local else source) with
     | Ok [ { Foreign.sources = [ s ]; _ } ] ->
@@ -636,7 +636,7 @@ let glue_refusals () =
         Sys.mkdir dir 0o755;
         let header = Source.Files.in_directory dir "api.h" in
         write_all header text;
-        let cc = match cc with Some cc -> cc | None -> Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+        let cc = match cc with Some cc -> cc | None -> Option.value ~default:"clang" (Switches.get Switches.cc) in
         match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target [ dir ] with
         | Ok [ p ] -> (
             let entry =
@@ -689,7 +689,7 @@ let glue_paths () =
       let dir = Filename.concat base "p\xc3\xa4ckage" in
       Sys.mkdir dir 0o755;
       write_all (Filename.concat dir "api.h") "static inline int fenced(void) { return 1; }\n";
-      let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+      let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
       let entry =
         { Foreign.Glue.label = "pkg.fenced.ffi"; c_function = "fenced"; params = []; result = Foreign.Glue.Scalar "int32_t" }
       in
@@ -708,7 +708,7 @@ let glue_prototypes () =
       Sys.mkdir dir 0o755;
       write_all (Filename.concat dir "a.h") "int twice();\n";
       write_all (Filename.concat dir "b.h") "int twice(int);\n";
-      let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+      let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
       let entry =
         {
           Foreign.Glue.label = "pkg.twice.ffi";
@@ -828,7 +828,7 @@ let indirect_alias () =
           check "both symbols of an alias are renamed" (count = 2);
           check "an alias's target is renamed with the symbol it names" (times "_p$foo" = 2 && times "_foo" = 0))
 
-(* A dependency's C module made a retained copy (docs/design/ffi.md F13,
+(* A dependency's C module made a retained copy (docs/design/ffi.md ffi-F13,
    retain_stubs.cpp): bodies that read only constants are
    `available_externally`, and one that reaches local state, a local
    constant in a section, or lets out a local constant's or function's
@@ -922,7 +922,7 @@ let retained () =
   Llvm.dispose_context ctx
 
 (* The file of C module hashes beside a package's object
-   (docs/design/ffi.md F15) reads back as written, and fetching's rewrite
+   (docs/design/ffi.md ffi-F15) reads back as written, and fetching's rewrite
    stamps its packages, never their labels. *)
 let hashes () =
   let module H = Foreign.Hashes in
@@ -989,7 +989,7 @@ let own_hashes () =
 
 (* A glue file's thunks come in the order of their labels, whatever order
    the calls reaching them came in, so a release's consumer writes the
-   publisher's glue (docs/design/ffi.md F13). *)
+   publisher's glue (docs/design/ffi.md ffi-F13). *)
 let glue_order () =
   let table =
     {

@@ -1,4 +1,4 @@
-/// Foreign handles at run time (ffi.md §4, docs/design/ffi.md F12): data
+/// Foreign handles at run time (ffi.md §4, docs/design/ffi.md ffi-F12): data
 /// handles made, written, replaced through their setters where they are
 /// settled and released where they roam, a struct holding a connection and
 /// a statement prepared on it overwritten whole, the release order of a

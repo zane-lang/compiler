@@ -1,5 +1,6 @@
 module Assembly = Assembly
 module Ty = Ty
+module Fresh = Fresh
 module Handle = Handle
 module Types = Types
 module Signature = Signature
