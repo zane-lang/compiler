@@ -91,7 +91,7 @@ class TypeValueTests(unittest.TestCase):
 
     def test_a_bracket_after_a_binder_is_settled_by_its_pipe(self) -> None:
         # lexical.md §5: `step [Int|Int] = ...` declares a lambda variable,
-        # `step[i] = ...` assigns through a subscript; both open with a name
+        # `step[i] = ...` assigns through a subscript; both open with an identifier
         # and a `[`, and the `|` decides.
         environment = engine_environment()
         if environment is None:

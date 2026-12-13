@@ -1,4 +1,4 @@
-# The numbered headings of zane-lang/spec at 788fc3cd292e6332408ad7bdaa782c18ab50fa3d; written by `just spec-sections`.
+# The numbered headings of zane-lang/spec at 3a30e370e32917fa9eb3f81e121d27910e308387; written by `just spec-sections`.
 adt.md §1
 adt.md §2
 adt.md §2.1
@@ -493,6 +493,7 @@ operators.md §2.4
 operators.md §2.5
 operators.md §2.6
 operators.md §2.7
+operators.md §2.8
 operators.md §3
 operators.md §3.1
 operators.md §4
