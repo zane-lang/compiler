@@ -225,6 +225,15 @@ check-central-modules:
 check-citations:
 	{{pixi_python}} .github/scripts/citations
 
+[group('check')]
+[doc("Every cited decision label exists and carries its note's key, and docs/decisions.md is current")]
+check-decisions:
+	{{pixi_python}} .github/scripts/decisions
+
+[doc("Write docs/decisions.md, the index of the design notes' decisions")]
+decisions:
+	{{pixi_python}} .github/scripts/decisions --write
+
 # The specification is another repository, so the citation check reads the
 # list of its sections this recipe writes from a checkout of REVISION.
 [doc('Write tests/citations/sections.txt from zane-lang/spec at REVISION, for check-citations')]

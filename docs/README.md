@@ -11,6 +11,9 @@ defines the language; these describe how this compiler implements it.
   constructor of the typed tree's or the code tree's node and type
   definitions, split by whether it has a default arm. `just match-sites`
   rewrites it from the code, and CI checks that it is current.
+- [`decisions.md`](decisions.md): every numbered decision of the design
+  notes, by its qualified label (`sem-D12`, `low-L16`). `just decisions`
+  rewrites it from the notes, and CI checks that it is current.
 - [`spec-divergences.md`](spec-divergences.md): where the compiler departs
   from the spec, or settles what the spec leaves open.
   Read it before relying on a spec section.
@@ -31,26 +34,26 @@ One document per stage, in the order the compiler runs them.
 - [`design/desugaring.md`](design/desugaring.md): stage 2, everything the SST
   rewrites away from the CST.
 - [`design/semantics.md`](design/semantics.md): stage 3, the passes that build
-  the typed tree, and the decisions they follow (D1…).
+  the typed tree, and the decisions they follow (sem-D1…).
 - [`design/concepts-vs-primitives.md`](design/concepts-vs-primitives.md): the
   two intrinsic namespaces, and which side of lowering each is on. A follow-on
   to `semantics.md` §4.
 - [`design/lowering.md`](design/lowering.md): stages 4 and 6, the
-  code-generation tree, codegen and the runtime, and their decisions (L1…).
+  code-generation tree, codegen and the runtime, and their decisions (low-L1…).
 - [`design/optimization.md`](design/optimization.md): stage 5, what an
   optimized build evaluates at compile time and how, and its decisions
-  (O1…).
+  (opt-O1…).
 - [`design/comptime.md`](design/comptime.md): calls marked `comptime`,
   which every build evaluates between lowering and stage 5, to completion
   and outside stage 5's budgets: what is checked, how the locals a marked
   call names are computed with it, how it is lifted, and what its
-  evaluation may read (K1…).
+  evaluation may read (ct-K1…).
 - [`design/tiers.md`](design/tiers.md): tiered builds, as `zane run` and
   `zane test` make them: a program starts unoptimized and moves to optimized
-  code while it runs (T1…).
+  code while it runs (tier-T1…).
 - [`design/memoization.md`](design/memoization.md): the calls memoized
   while the program runs, which functions get a table, and how a function
-  stops looking when looking does not pay (M1…).
+  stops looking when looking does not pay (memo-M1…).
 - [`design/memo-tables.md`](design/memo-tables.md): the table layouts
   measured against the layout memoization uses, and why each lost.
 - [`design/interleaving.md`](design/interleaving.md): built, experimental:
@@ -58,23 +61,23 @@ One document per stage, in the order the compiler runs them.
   why, retirement in iteration order, the size gate, and what the first
   version builds (I1…I9).
 - [`design/generics.md`](design/generics.md): which package a generic instance
-  belongs to and which symbol name it gets. A follow-on to `semantics.md` D12 and
-  `lowering.md` L4.
+  belongs to and which symbol name it gets. A follow-on to `semantics.md` sem-D12 and
+  `lowering.md` low-L4.
 - [`design/symbols.md`](design/symbols.md): the symbol name that every type, verb and variable
   gets in the IR and the binary.
 - [`design/separate-compilation.md`](design/separate-compilation.md): one
   object per package, the `!` placeholder and its stamp, and linking a
-  program against a dependency's prebuilt objects (C1…).
+  program against a dependency's prebuilt objects (sep-C1…).
 - [`design/language-server.md`](design/language-server.md): `zanec --lsp`,
   the language server an editor starts, which answers from stages 1 to 3:
   how it finds a project's builds, checks unsaved text, and what semantics
-  records for it (D1…).
+  records for it (lsp-D1…).
 - [`design/platforms.md`](design/platforms.md): the targets the compiler
   builds for, how well each is supported, and what building for them may
   need.
 - [`design/ffi.md`](design/ffi.md): the C interface: compiling a package's
   C with a clang of the compiler's own LLVM, checking foreign verbs, calling
-  C through generated glue, and folding C by interpreting its IR (F1…).
+  C through generated glue, and folding C by interpreting its IR (ffi-F1…).
 
 ## Experiments and audits
 

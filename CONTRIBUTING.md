@@ -148,6 +148,21 @@ exist. `tests/citations/sections.txt` lists the spec's sections at one
 revision, and `just spec-sections REVISION` writes it again when the spec
 moves on.
 
+### Cite a design decision by its qualified label
+
+A design note under `docs/design/` numbers its decisions with labels that
+carry the note's key, so one label names one decision anywhere in the
+repository: `sem-D12` is decision D12 of `semantics.md`, and `lsp-D12` is
+decision D12 of `language-server.md`. Cite a decision by that label, in code,
+docs and fixtures alike, as in `(docs/design/lowering.md low-L16)` or
+`(low-L16)`. A new decision opens with its qualified label, in bold or as a
+heading, as `**low-L17.` does in `lowering.md`, and `just decisions` writes
+it into `docs/decisions.md`, the index of every decision. `just
+check-decisions` fails when a label names no decision, when a note is cited
+with a label that lacks its key, or when the index is out of date. The dated
+records under `docs/audit/` and the experiments' directories keep the labels
+as they were written.
+
 ## What changes with the code
 
 A change carries its tests and its documentation in the same commit or pull
