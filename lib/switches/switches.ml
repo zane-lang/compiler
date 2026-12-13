@@ -4,12 +4,12 @@
    `just check-central-modules` fails on a `Sys.getenv` of one outside this
    file.
 
-   A process reads every variable once, at the first question it asks, so a
-   long-running process such as the language server answers every question
-   from one reading. Each variable's [decode] states what its values mean
-   (`0` turns off a switch that is on by default, `1` turns on a switch that
-   is off by default), so two modules that ask about one switch read it
-   alike.
+   A process reads every variable once, at its first call to [get], so a
+   long-running process such as the language server answers every call
+   from one reading. Each variable's [decode] turns its text into the value
+   [get] returns (`0` turns off a switch that is on by default, `1` turns on
+   a switch that is off by default), so two modules that call [get] on one
+   switch receive the same value.
 
    `zanec --switches` prints the table [report] makes: every variable, its
    value in this process and its default. *)
