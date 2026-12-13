@@ -12191,6 +12191,128 @@
   (diff golden/texts.out texts.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/typeOperands))
+ (targets typeOperands.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build typeOperands.exe --package fixtures/typeOperands)))
+
+(rule
+ (deps (source_tree fixtures/typeOperands))
+ (targets typeOperands.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build typeOperands.optimized.exe --optimize --package fixtures/typeOperands)))
+
+(rule
+ (deps (source_tree fixtures/typeOperands))
+ (targets typeOperands.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build typeOperands.tiered.exe --tiered --package fixtures/typeOperands)))
+
+(rule
+ (deps (source_tree fixtures/typeOperands))
+ (targets typeOperands.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up typeOperands.tier1 --package fixtures/typeOperands)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    typeOperands.checked.out.actual
+    (run ./typeOperands.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typeOperands.out typeOperands.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    typeOperands.unchecked.out.actual
+    (run ./typeOperands.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typeOperands.out typeOperands.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    typeOperands.optimized.checked.out.actual
+    (run ./typeOperands.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typeOperands.out typeOperands.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    typeOperands.optimized.unchecked.out.actual
+    (run ./typeOperands.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typeOperands.out typeOperands.optimized.unchecked.out.actual)))
+
+(rule
+ (deps typeOperands.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./typeOperands.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    typeOperands.tiered.checked.out.actual
+    (run ./typeOperands.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typeOperands.out typeOperands.tiered.checked.out.actual)))
+
+(rule
+ (deps typeOperands.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./typeOperands.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    typeOperands.tiered.unchecked.out.actual
+    (run ./typeOperands.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typeOperands.out typeOperands.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/typeValues))
  (action
   (with-stdout-to

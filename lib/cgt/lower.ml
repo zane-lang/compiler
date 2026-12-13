@@ -94,7 +94,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       match storage st ctx span e with
       | Some p -> loaded_ref ~slot:(ref_slot e.T.Expr.ty) { Expr.node = Expr.Deref p; ty = ty st span e.T.Expr.ty }
       | None -> Diagnostic.bug ~span "lowering: a subscript with no address")
-  | T.Expr.Op { op; impl = { owner; instance; _ }; left; right; swapped; handler } -> (
+  | T.Expr.Op { op; impl = { owner; instance; _ } as impl; left; right; swapped; handler } -> (
       let t = ty st span e.T.Expr.ty in
       (* [left] and [right] are in written order, and run in it
          (operators.md §2.3). When the desugaring swapped them, they are passed
@@ -108,7 +108,8 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       match owner with
       | S.Intrinsic _ -> Diagnostic.bug ~span "lowering: an operator no package declared"
       | S.Declared id -> (
-          let passed = if swapped then [ T.Arg.Value right; T.Arg.Value left ] else [ T.Arg.Value left; T.Arg.Value right ] in
+          let written = if swapped then [ T.Arg.Value right; T.Arg.Value left ] else [ T.Arg.Value left; T.Arg.Value right ] in
+          let passed = passed impl written in
           match Option.map (fun v -> (v, bound span v passed)) (verb_of st id instance) with
           | Some (v, [ ({ T.Parameter.local = pl; _ }, _); ({ T.Parameter.local = pr; _ }, _) ])
             when not (Lower_calls.writes_out walk st ctx span v passed) ->
@@ -121,6 +122,10 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
              expression, is expanded where it is called (low-L11). Its operands
              still run in written order: when the desugaring swapped them,
              the written left operand is held first. *)
+          (* A type operand picks the instance and passes nothing
+             (operators.md §2.8), so the operator's body takes the other
+             operand alone, and only that operand runs. *)
+          | Some (v, [ _ ]) -> Lower_calls.call walk st ctx span (Some v) passed handler e.T.Expr.ty
           | Some (v, [ _; ({ T.Parameter.local = pr; _ }, _) ]) ->
               let call args = Lower_calls.call walk st ctx span (Some v) args handler e.T.Expr.ty in
               if swapped then
