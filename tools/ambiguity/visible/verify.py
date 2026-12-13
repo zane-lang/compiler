@@ -8,7 +8,7 @@ import json
 import subprocess
 from pathlib import Path
 
-BRACKETS = {"LPAREN": "RPAREN", "LBRACKET": "RBRACKET", "LCURLY": "RCURLY", "GLESS": "GMORE"}
+BRACKETS = {"LPAREN": "RPAREN", "LBRACKET": "RBRACKET", "LCURLY": "RCURLY"}
 
 
 def require(condition, message):

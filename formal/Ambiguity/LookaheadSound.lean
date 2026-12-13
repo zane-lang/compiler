@@ -1,6 +1,6 @@
 import Ambiguity.Lookahead
 import Ambiguity.Plain
-import Ambiguity.AnglesSound
+import Ambiguity.QuotientSound
 
 /-!
 # Soundness of the lookahead product
@@ -11,6 +11,10 @@ grammar contains every specified tree.
 -/
 
 namespace Ambiguity
+
+theorem firstOr_append (u₁ u₂ : List Tok) (fol : Tok) :
+    firstOr (u₁ ++ u₂) fol = firstOr u₁ (firstOr u₂ fol) := by
+  cases u₁ <;> simp [firstOr]
 
 def lsymNts : List LSym → List LKey
   | [] => []

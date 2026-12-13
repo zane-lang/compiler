@@ -43,7 +43,7 @@ def verifyGlr (text : String) (G : Automaton) (g : GlrEvidence) : Bool :=
 
 theorem verify_wf {A : Automaton} {ev : Evidence} (h : verify A ev = true) : A.wf = true := by
   simp only [verify, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1.1.1.1.1.1.1.1.1
+  exact h.1.1.1.1.1.1.1.1.1.1.1.1
 
 /-- **The GLR parser's theorem.** -/
 theorem verifyGlr_sound (text : String) (G : Automaton) (g : GlrEvidence) (h : verifyGlr text G g = true) :

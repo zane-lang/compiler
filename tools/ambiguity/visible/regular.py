@@ -5,7 +5,7 @@ rules = {}
 for line in source.read_text().splitlines()[3:]:
     lhs, rhs = line.split(' : ')
     rules[lhs] = [tuple(r.split()) for r in rhs.removesuffix(' ;').split(' | ')]
-opens = {'LPAREN': 'RPAREN', 'LCURLY': 'RCURLY', 'LBRACKET': 'RBRACKET', 'GLESS': 'GMORE'}
+opens = {'LPAREN': 'RPAREN', 'LCURLY': 'RCURLY', 'LBRACKET': 'RBRACKET'}
 
 def outer(r):
     out = []

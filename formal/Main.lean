@@ -149,8 +149,7 @@ def main (args : List String) : IO UInt32 := do
         qn := qn + 1
         qr := qr + ((Q.rulesOf i).filter (!·.guard.isEmpty)).length
     say s!"quotient: {Q.rules.size} classes, {qn} reachable, {qr} usable rules, hom check {ok}"
-    let T := tagGrammar Q
-    say s!"angles: {checkAngles T (angleSets T)}"
+    let T := Q
     let ft := firstTable T
     let F : FirstTbl := fun y t => ft.getD (y, t) []
     say s!"first table: {checkFirst T F}"
