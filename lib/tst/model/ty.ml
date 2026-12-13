@@ -180,7 +180,7 @@ let literal (t : t) =
    type argument; and a function type's subject, parameters, result and
    abort type. Component order is written order for every constructor but
    a function type, which a program writes result first:
-   `Int?Error[Bool]` has the components `Bool`, `Int`, `Error`. A function type's `mut` is part of its head, not a
+   `[Int?Error|Bool]` has the components `Bool`, `Int`, `Error`. A function type's `mut` is part of its head, not a
    component ([zip]). This is the one list of what a type holds: every
    walk over types reaches the inner types through it, through [children],
    [numbers], [map_parts] or [zip], and names only the constructors where

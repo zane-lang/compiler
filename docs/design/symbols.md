@@ -19,7 +19,7 @@ arguments, each qualified the same way:
 
 ```text
 geometry$Point
-geometry$List<%primitives$Int>
+geometry$List[%primitives$Int]
 %primitives$Int
 ```
 
@@ -55,7 +55,7 @@ geometry$Point(%primitives$Int, %primitives$Int)
   parentheses.
 - A generic verb's instance writes its arguments after its name, as a type
   does, and its parameter types with those arguments in place:
-  `pkg$first<%primitives$Int>(this pkg$List<%primitives$Int>)`. An explicit
+  `pkg$first[%primitives$Int](this pkg$List[%primitives$Int])`. An explicit
   `T Type` or number parameter writes its concept (`Type`, `%concepts$Int`),
   since the argument it takes is already among the instance's.
 - The return type, parameter names and `mut` are left out. Overloads cannot

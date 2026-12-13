@@ -39,7 +39,7 @@ let rec expr_ends_in_brace (value : Nodes.Expr.t) =
   | Nodes.Expr.MethLambda { body; _ } -> body_ends_in_brace body
   | Nodes.Expr.DotAccess { abort_handle = Some handle; _ } ->
       abort_handle_ends_in_brace handle
-  (* Closed by `)`, `]`, `>`, or the identifier itself. *)
+  (* Closed by `)`, `]`, or the identifier itself. *)
   | Nodes.Expr.IntLit _ | Nodes.Expr.DecimalLit _ | Nodes.Expr.StrLit _
   | Nodes.Expr.BoolLit _ | Nodes.Expr.CollectionLit _ | Nodes.Expr.NameExpr _
   | Nodes.Expr.TypeMember _ | Nodes.Expr.TypeValue _ | Nodes.Expr.DotAccess _
@@ -114,8 +114,8 @@ let decl_ends_in_brace (value : Nodes.Decl.t) =
   | Nodes.Decl.Alias
       { value = { Nodes.Type_or_moulded.node = Nodes.Type_or_moulded.Moulded moulded; _ }; _ } ->
       moulded_ends_in_brace moulded
-  (* Cast from a bare type expression, which closes on an identifier, `]`, `>`
-   or `)`. *)
+  (* Cast from a bare type expression, which closes on an identifier, `]` or
+   `)`. *)
   | Nodes.Decl.Type _ | Nodes.Decl.Alias _ -> false
   (* The map's entries are a `{ }` body. *)
   | Nodes.Decl.EnumMap _ -> true
