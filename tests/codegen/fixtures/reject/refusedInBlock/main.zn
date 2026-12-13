@@ -1,6 +1,6 @@
 /// A block written in an instance and run by a verb expanded where it is
 /// called is still the instance's code, so a refusal in the block names the
-/// instance, not the verb that runs it (docs/design/semantics.md D12).
+/// instance, not the verb that runs it (docs/design/semantics.md sem-D12).
 package refusedInBlock;
 
 alias Bool = @primitives$Bool;

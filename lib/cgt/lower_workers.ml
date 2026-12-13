@@ -80,7 +80,7 @@ let field at frame i = { Expr.node = Expr.Deref (member at frame i); ty = Nodes.
 let step_frame = Nodes.Ty.Struct [ Ptr; Ptr; Ptr; Ptr; Ptr; I1 ]
 
 (* A step's thunk. The step is called with the element as its `this`,
-   lent by its address as a function value's subject is (L14), and, for a
+   lent by its address as a function value's subject is (low-L14), and, for a
    pool with state, the snapshot and the publish function; its result,
    converted by `test`, is stored in the frame. *)
 let step_thunk st span ~stateful ~state ~result =

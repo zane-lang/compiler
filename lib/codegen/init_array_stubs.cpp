@@ -1,5 +1,5 @@
 /* What a build's target machine needs of LLVM that neither its C API nor
-   its OCaml bindings give (docs/design/ffi.md F14): an ELF object's
+   its OCaml bindings give (docs/design/ffi.md ffi-F14): an ELF object's
    constructors and destructors placed in `.init_array` and `.fini_array`,
    as clang places them. LLVM's default is `.ctors` and `.dtors`, which the
    C library does not run, so a C constructor the optimizer did not fold

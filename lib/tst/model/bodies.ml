@@ -6,7 +6,7 @@
    comment at the filter that states why it skips the others.
 
    A body is one of:
-   - a verb's checked body, and each instance of a generic verb (D12);
+   - a verb's checked body, and each instance of a generic verb (sem-D12);
    - the place a subscript names (functions.md §2.9), for a declared
      subscript and for each instance of a generic subscript;
    - a constant's value, a lambda-variable's lambda included;

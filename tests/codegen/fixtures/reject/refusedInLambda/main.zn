@@ -1,5 +1,5 @@
 /// A lambda written in an instance is lowered after the instance's body, and
-/// a refusal in it still names the instance (docs/design/semantics.md D12).
+/// a refusal in it still names the instance (docs/design/semantics.md sem-D12).
 package refusedInLambda;
 
 alias I64 = @primitives$I64;

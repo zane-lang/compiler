@@ -1,5 +1,5 @@
 /// A recursion over a `U8` argument with a `U8` result gets a table
-/// (docs/design/memoization.md M1), whose key and result are one-byte
+/// (docs/design/memoization.md memo-M1), whose key and result are one-byte
 /// scalars, each widened to a word and narrowed back (`Memos.memo`).
 package byteMemo;
 

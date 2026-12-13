@@ -5,7 +5,7 @@
    code in place of every call of it. A call that can write
    capability-backed state, on any path (Comptime_writes), or that cannot be
    evaluated, is a compile-time error naming the call. The runs take nothing
-   from stage 5's budgets (optimization.md O6), and no budget of their own
+   from stage 5's budgets (optimization.md opt-O6), and no budget of their own
    ends them. *)
 
 open Cgt.Nodes
@@ -83,7 +83,7 @@ let run ?(c = []) ?(clock = Eval.Live) ~arguments (p : Program.t) =
     let values = Hashtbl.create 16 in
     let read_arguments = ref false in
     (* A marked call that can write is refused before it runs, since the
-       spec judges its writes from the code it reaches (K7). *)
+       spec judges its writes from the code it reaches (ct-K7). *)
     let writes = Hashtbl.of_seq (List.to_seq (Comptime_writes.find p)) in
     let errors =
       List.filter_map

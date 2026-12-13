@@ -5,7 +5,7 @@
    Library Exception; the compiler's LICENSE, at the root of its source and
    in share/ of its releases, holds both. */
 
-/* The Zane runtime's ABI (docs/design/lowering.md L17): what emitted code
+/* The Zane runtime's ABI (docs/design/lowering.md low-L17): what emitted code
    calls, and what a program defines for it. A program's `main` is `zane_main`,
    which the runtime's C `main` calls once the runtime is ready. A plugin
    package's dynamic library defines no `zane_main`: compiled with
@@ -78,7 +78,7 @@ typedef struct zane_work zane_work;
    compiler emits a table of five for each type that owns any
    (docs/design/lowering.md §9), the last an overwrite of a settled place,
    which replaces a foreign handle through its setter (docs/design/ffi.md
-   F12), and is the overwrite itself for a type that holds none. Each takes
+   ffi-F12), and is the overwrite itself for a type that holds none. Each takes
    the place the value is at, what the walk works with -- the region a copy
    or a move puts blocks in, or the value an overwrite writes -- and a
    number: where a move's blocks leave from, or the size of the value an
@@ -92,7 +92,7 @@ typedef struct {
 	zane_walk copy, end, move, overwrite, set;
 } zane_type;
 
-/* A thunk of a package's glue (docs/design/ffi.md F8): it takes the
+/* A thunk of a package's glue (docs/design/ffi.md ffi-F8): it takes the
    addresses of slots holding its arguments, and of a slot for its
    result. A handle's free and set thunks take its objects' pointers. */
 typedef void (*zane_thunk)(void *const *args, void *result);

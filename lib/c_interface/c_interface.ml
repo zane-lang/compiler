@@ -1,5 +1,5 @@
 (* What a package's interface headers declare (spec ffi.md §2.1,
-   docs/design/ffi.md F6), read from clang's AST rather than parsed here.
+   docs/design/ffi.md ffi-F6), read from clang's AST rather than parsed here.
 
    Each interface header is compiled alone with the package's flags, since
    two headers that are each valid need not be valid together. For each
@@ -62,7 +62,7 @@ and layout = { size : int; align : int; fields : field list }
 
 (* A function's type, whether it has external linkage, and the types of
    its parameters and result as the header spells them. The glue uses
-   these spellings to name the types (docs/design/ffi.md F8). *)
+   these spellings to name the types (docs/design/ffi.md ffi-F8). *)
 type func = { ty : ctype; external_ : bool; spelled : string list; spelled_result : string }
 (* A variable's type is read without its top-level `const`, which
    [constant] keeps. *)

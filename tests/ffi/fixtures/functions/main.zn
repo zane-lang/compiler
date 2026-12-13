@@ -1,4 +1,4 @@
-/// Function values crossing into C (ffi.md §3.6, docs/design/ffi.md F11):
+/// Function values crossing into C (ffi.md §3.6, docs/design/ffi.md ffi-F11):
 /// lambdas declared at package scope and written in place, passed to C and
 /// called there with numbers, a `Bool`, a value type holding an array, and
 /// no result; one that writes the console, called by C on this thread; a

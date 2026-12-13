@@ -113,7 +113,7 @@ let pours st span (v : verb) =
   && Option.is_none (size st v)
   && plain (outcome st span v)
 
-(* Lent conversions (docs/design/lowering.md L11). Whether a value of a type
+(* Lent conversions (docs/design/lowering.md low-L11). Whether a value of a type
    is only looked at and owned by nothing that could write it: the type is
    not a reference, an owner, a `^T` or a pooled variant, and not a literal
    or block that stands for itself. *)
@@ -193,7 +193,7 @@ let rec inert st ctx (e : T.Expr.t) =
 and inert_args st ctx args =
   List.for_all (function T.Arg.Value a -> inert st ctx a | T.Arg.Block _ -> false) args
 
-(* L11. A call of a verb [returns_path] picks, rewritten as the member
+(* low-L11. A call of a verb [returns_path] picks, rewritten as the member
    path it returns, rooted at the argument it was given: `f(conv(x))`
    becomes `f(x._value)`, which reads the member in place instead of
    copying it out (memory.md §2.9). The argument is a value place, or such
@@ -298,7 +298,7 @@ and plain_call w st ctx span v args handler ret =
   if writes_out w st ctx span v args then expand w st ctx span v args handler ret
   else invoke w st ctx span v (arguments w st ctx span v (lent_arguments st ctx span v args)) handler
 
-(* Whether this call to [v] is replaced by its body (L11). A call to an
+(* Whether this call to [v] is replaced by its body (low-L11). A call to an
    expression verb is not replaced when it gives a fresh value to a value
    parameter that owns blocks: written out, the value would be held in a slot
    of the caller's and copied wherever the body keeps it, whereas the verb's
@@ -482,7 +482,7 @@ and arguments w ?direct st ctx span v args =
       | T.Arg.Block _ -> Diagnostic.bug ~span "lowering: a block argument to a verb it does not expand")
     (bound span v args)
 
-(* An argument as the callee takes it (L6): a place the callee may write, or
+(* An argument as the callee takes it (low-L6): a place the callee may write, or
    a borrowed owner, is lent by its address, a reference is minted or copied,
    a `^T` argument is moved, and a value is borrowed.
 
@@ -512,7 +512,7 @@ and argument w ?(direct = true) st ctx span v (p : T.Local.t) a =
   end
   else w.borrow st ctx span a
 
-(* L12. A call that can end other than by finishing is switched on how it ended:
+(* low-L12. A call that can end other than by finishing is switched on how it ended:
    a finished call gives its result, an aborted call runs its handler or the
    abort of the `match` it flows out of, and an exit ends this invocation
    too. The call is to [v]'s function, or through [fn], a function value's
@@ -618,10 +618,10 @@ and bind_argument w st ctx span ~is_mut ~viewed ~into bind (p : T.Local.t) (a : 
   | Capture.Value _ -> bind_value w st ctx span ~is_mut ~viewed:(viewed ()) bind p a
 
 (* A value argument [a] bound to the parameter [p] of a verb being expanded
-   (L11), or to a block's binder, which receives its value as a parameter
+   (low-L11), or to a block's binder, which receives its value as a parameter
    does (control-flow.md §2.5): the subject or a borrowed owner to the
    caller's place, a `^T` argument to a slot this scope holds the moved value
-   in, and any other argument to a new slot holding its value (L6). [is_mut]
+   in, and any other argument to a new slot holding its value (low-L6). [is_mut]
    holds when the verb writes its parameters, and [viewed] when [p] is lent
    as a pooled variant's node. *)
 and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t) =
@@ -683,11 +683,11 @@ and bind_value w st ctx span ~is_mut ~viewed bind (p : T.Local.t) (a : T.Expr.t)
       bind p (slot st p.T.Local.ty id);
       [ Stat.Let { id; value } ]
 
-(* L11. A parameter is bound to the code or storage it stands for in the body: a block
+(* low-L11. A parameter is bound to the code or storage it stands for in the body: a block
    argument to its code, a literal to itself, the subject or a borrowed
    owner to the caller's place, a `^T` argument to a slot this scope holds
    the moved value in, and any other argument to a new slot holding its
-   value (L6). *)
+   value (low-L6). *)
 and expand w st ctx span v args handler ret =
   if List.exists (fun (_, key) -> String.equal key v.key) ctx.expanding then
     Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` expands into itself" v.signature.S.name);

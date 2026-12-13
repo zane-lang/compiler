@@ -1,5 +1,5 @@
 (* What the C evaluator computes with and the memory it computes in
-   (docs/design/ffi.md F16). C can tell where its bytes are, so memory is
+   (docs/design/ffi.md ffi-F16). C can tell where its bytes are, so memory is
    bytes: a set of allocations, each a byte array with a size, an
    alignment and a record of which bytes have been written. A pointer is
    an allocation and an offset into it, never a number.
@@ -25,7 +25,7 @@ type kind =
      no module defines a body for may be another function under a second
      name. *)
   | Function of { name : string; defined : bool }
-  (* A copy of a string, array or list Zane lends C (F18), standing for
+  (* A copy of a string, array or list Zane lends C (ffi-F18), standing for
      storage whose identity the evaluator does not know. *)
   | View of { empty : bool }
 

@@ -1,4 +1,4 @@
-(* The CGT as an LLVM module (docs/design/lowering.md L1, L2). Every CGT
+(* The CGT as an LLVM module (docs/design/lowering.md low-L1, low-L2). Every CGT
    function is one LLVM function and every CGT type one LLVM type; nothing
    is decided here that the tree does not already give.
 
@@ -612,14 +612,14 @@ and call ?into env fr b (e : Expr.t) =
       `Stored slot
   | _ -> `Value site
 
-(* A call into C through a thunk of the glue (docs/design/ffi.md F8, F10):
+(* A call into C through a thunk of the glue (docs/design/ffi.md ffi-F8, ffi-F10):
    the arguments run in order, each is stored in a slot of its own as C lays
    out its type, a struct's padding zeroed and a `Bool` a byte, and the
    thunk is handed an array of the slots' addresses and a zeroed slot for
    the result, from which the result is read back. A function value is
    handed over as its lambda's C entry, read from the constant whose offset
    from the lambda's code the 32 bits before it hold (docs/design/ffi.md
-   F11). *)
+   ffi-F11). *)
 and foreign_call env fr b thunk (args : Expr.t list) (ret : Ty.t) =
   let i8 = Llvm.i8_type env.ctx in
   let functions = Option.value ~default:[] (Hashtbl.find_opt env.entries thunk) in
@@ -774,7 +774,7 @@ and prefetch env fr b (targets : Lookahead.target list) =
         else x
     | Load { list; index; stride; offset; ty } ->
         let index = value index in
-        (* Packed elements put a member at any byte (lowering.md L5). *)
+        (* Packed elements put a member at any byte (lowering.md low-L5). *)
         let load = Llvm.build_load (lltype env ty) (inside list index stride offset) "" b in
         Llvm.set_alignment 1 load;
         load

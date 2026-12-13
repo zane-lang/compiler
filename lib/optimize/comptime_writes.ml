@@ -1,5 +1,5 @@
 (* The writes a call marked `comptime` can make (spec effects.md §5.6,
-   docs/design/comptime.md K7), found from the code before the call is
+   docs/design/comptime.md ct-K7), found from the code before the call is
    evaluated. A marked expression, its arguments and handler included, writes
    no capability-backed state. Whether an expression writes depends on the
    bodies of every verb it can reach, so a write on a path one evaluation

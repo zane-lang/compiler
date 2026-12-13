@@ -1,5 +1,5 @@
 (* Provenance.report, which renders every diagnostic a check reports
-   (docs/design/semantics.md D12): outside every instance in place; in a
+   (docs/design/semantics.md sem-D12): outside every instance in place; in a
    generic declaration's own check in place, naming the declaration; in an
    instance with an origin at the origin, with the chain and the place in
    the body; and in an instance reported in place with the chain and the

@@ -1,7 +1,7 @@
 (* The uses of a veiled value that generics.md §3.8 forbids, each reported
    where a generic body writes it. A veiled value is one whose type is a type
    parameter, [Ty.Veiled] in the check a generic body gets where it is
-   declared (docs/design/semantics.md D12). *)
+   declared (docs/design/semantics.md sem-D12). *)
 
 module Cite = Diagnostic.Cite
 

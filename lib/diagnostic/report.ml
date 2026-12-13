@@ -8,7 +8,7 @@
 module Severity = struct
   (* An error stops the build. A warning lets the build go on, such as a
      warning the C compiler gives about a package's own C code
-     (docs/design/ffi.md F2). *)
+     (docs/design/ffi.md ffi-F2). *)
   type t = Error | Warning
 
   let label = function Error -> "Error" | Warning -> "Warning"

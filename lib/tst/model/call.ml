@@ -119,7 +119,7 @@ let of_expr (e : T.Expr.t) =
 let passed passes = List.filter (fun p -> p.role <> Picks) passes
 
 (* A type a verb takes no function for: a block it runs, or a literal it
-   embeds (docs/design/lowering.md L11). *)
+   embeds (docs/design/lowering.md low-L11). *)
 (* Default: only a concept type takes no function; every other type, a new one included, does. *)
 let is_concept ty = match ty with Ty.Concept _ -> true | _ -> false
 
@@ -132,7 +132,7 @@ let takes_block passes =
 
 (* Whether a verb whose parameters that take a value have the types [tys], at
    one instance, has no function of its own and is written out at each call
-   instead (docs/design/lowering.md L11): one of them is a concept type,
+   instead (docs/design/lowering.md low-L11): one of them is a concept type,
    written so or filled in by the instance. Lowering asks this of a body's
    parameters, and [expands] of a signature. *)
 let expands_with tys = List.exists is_concept tys

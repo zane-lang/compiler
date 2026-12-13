@@ -21,8 +21,8 @@ module Cite : sig
       "(packages.md §8.2, §8.5, ffi.md §3.6)". *)
   val specs : (string * string list) list -> string -> string
 
-  (** [design "ffi.md" "F9" message] is [message] ending in
-      "(docs/design/ffi.md F9)". *)
+  (** [design "ffi.md" "ffi-F9" message] is [message] ending in
+      "(docs/design/ffi.md ffi-F9)". *)
   val design : string -> string -> string -> string
 end
 

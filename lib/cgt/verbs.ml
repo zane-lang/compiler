@@ -1,6 +1,6 @@
 (* Lowering's verbs (docs/design/lowering.md): how a verb is keyed, found,
-   named and queued, which verbs are written out where they are called (L11),
-   and how a function value is called as a verb (L14). *)
+   named and queued, which verbs are written out where they are called (low-L11),
+   and how a function value is called as a verb (low-L14). *)
 
 module T = Tst.Nodes
 module S = Tst.Signature
@@ -20,7 +20,7 @@ let symbol st (v : verb) =
       Queue.add v st.pending;
       s
 
-(* L16: the address of a package constant, which a function of its own
+(* low-L16: the address of a package constant, which a function of its own
    makes the first time it is called and returns from then on. Asking for
    the address queues that function to be lowered, once. *)
 let constant st decl =
@@ -50,11 +50,11 @@ let key decl (instance : (Tty.param * Tty.arg) list) =
    pick. *)
 let verb_of st id instance = Hashtbl.find_opt st.verbs (key id instance)
 
-(* L11: a verb with a concept parameter -- a block, or a literal it embeds --
+(* low-L11: a verb with a concept parameter -- a block, or a literal it embeds --
    has no function. Each call to it is replaced by its body. *)
 let expands (v : verb) = Tst.Call.expands_with (List.map (fun (p : T.Local.t) -> p.T.Local.ty) (locals v))
 
-(* L11: an expression verb, one whose body is a single expression it
+(* low-L11: an expression verb, one whose body is a single expression it
    returns, is written out where it is called too, though it keeps its
    function for every use that needs one: a spawned call, a function value,
    and an object built separately. Such a verb declares no abort, and
@@ -178,7 +178,7 @@ and size st (v : verb) =
 let inlines st ctx (v : verb) =
   (not (expands v)) && (not (List.mem_assoc v.decl ctx.expanding)) && Option.is_some (size st v)
 
-(* L11: a function called in a loop's body is written out there too when
+(* low-L11: a function called in a loop's body is written out there too when
    it is small and calls itself nowhere, so the loop's analyses see the code
    it runs: a search that walks a table or a tree, written as a function, is
    then a loop inside the caller's loop, and a `return` in it leaves only
@@ -229,7 +229,7 @@ let recursive st (v : verb) =
    that holds an address or an owner it borrows, and takes no owner. A
    function that is given only numbers computes rather than walks, and is the
    kind of function memoization may give a table (docs/design/memoization.md
-   M1), which a copy written out would not consult. *)
+   memo-M1), which a copy written out would not consult. *)
 let reads_through st (v : verb) =
   (* A walk takes no owner: a callee given an owner it may drop keeps its
      function, whose arena Regions settles (lowering.md §9). *)
@@ -263,15 +263,15 @@ let walk_size st (v : verb) =
 let walks st ctx (v : verb) =
   ctx.loop = Inside && (not (List.mem_assoc v.decl ctx.expanding)) && Option.is_some (walk_size st v)
 
-(* Whether a direct call to [v] is replaced by its body (L11). *)
+(* Whether a direct call to [v] is replaced by its body (low-L11). *)
 let written_out st ctx v = expands v || inlines st ctx v || walks st ctx v
 
-(* L6: a `mut` method's subject, a reference-type subject, and a borrowed
+(* low-L6: a `mut` method's subject, a reference-type subject, and a borrowed
    reference-type argument are passed as the address of the caller's place;
    the caller stays a full owner (memory.md §2.9). A `^T` argument is the
    moved value itself. An array given to a foreign verb is also lent in place,
    whatever its size, so C reads the caller's array (docs/design/ffi.md
-   F10). *)
+   ffi-F10). *)
 let rec by_address st (v : verb) (p : T.Local.t) =
   (v.signature.S.is_mut && p.T.Local.name = "this")
   || (owned st p.T.Local.ty && not (Tty.is_roaming p.T.Local.ty))
@@ -316,7 +316,7 @@ and stored (v : verb) (p : T.Local.t) =
 (* The binding of a parameter [by_address] passes. *)
 let pointer_binding st v (p : T.Local.t) id = if viewed st v p then Node id else Pointer id
 
-(* L14: a function value is called as a verb of its type would be, so its
+(* low-L14: a function value is called as a verb of its type would be, so its
    type determines the verb it is called as: the subject first, named `this`,
    as a lambda's own subject is. A function value's subject is always lent by
    its address, since a lambda that does not declare `mut` may be held by a

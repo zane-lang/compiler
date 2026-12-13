@@ -1,6 +1,6 @@
 (* The LLVM pass pipelines a module goes through (docs/optimizations.md):
    [unoptimized] for a plain build and tier 0, [optimized] for an optimized
-   build, and [tier1] for tier 1 (docs/design/tiers.md T2).
+   build, and [tier1] for tier 1 (docs/design/tiers.md tier-T2).
 
    `elif` branches on `~this and condition`, where `this` is what the `if`
    before it branched on, so each way into it already settles that half.
@@ -10,7 +10,7 @@
    simplifier turns a cheap `if` body into selects, and then both bodies'
    work runs every time round a loop. *)
 
-(* The passes an unoptimized build runs (docs/design/optimization.md O12):
+(* The passes an unoptimized build runs (docs/design/optimization.md opt-O12):
    inlining the functions [Wrappers.mark] picks, which takes the call out of
    each of `core`'s one-line wrappers over an intrinsic, then putting the
    wrappers' scalars back in registers, folding the values that step makes
@@ -35,10 +35,10 @@ let unoptimized =
 let optimized = O2_pipeline.optimized
 
 (* [optimized] with runtime loop unrolling off, for tier 1
-   (docs/design/tiers.md T2). *)
+   (docs/design/tiers.md tier-T2). *)
 let tier1 = O2_pipeline.tier1
 
-(* A packed value's stride is rarely a power of two (lowering.md L5), and
+(* A packed value's stride is rarely a power of two (lowering.md low-L5), and
    a loop whose index a loop-invariant condition picks multiplies it by
    the stride on every element rather than stepping a pointer by it.
    Non-trivial unswitching, which `-O3` runs and `-O2` does not, copies

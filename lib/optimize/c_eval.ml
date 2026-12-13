@@ -1,6 +1,6 @@
 (* C run at compile time, by interpreting the LLVM IR of the package's C
    module before LLVM has optimized it, with the target's data layout
-   (docs/design/ffi.md F16). It is a second evaluator beside [Eval], for a
+   (docs/design/ffi.md ffi-F16). It is a second evaluator beside [Eval], for a
    second language: memory is bytes ([C_memory]), each instruction
    computes what LLVM defines it to ([C_ops]), and a call to a function
    the module only declares runs when that function is one of the C
@@ -16,10 +16,10 @@ open Value
 open C_memory
 
 (* What a run spends and what it hands back to the Zane side: [spend]
-   charges the fold's budget (F19), [declared] runs a function the module
+   charges the fold's budget (ffi-F19), [declared] runs a function the module
    only declares, when the other evaluator owns that function, and
    [bounded] is whether calls nested deeper than [max_depth] end the run,
-   which they do not in a `comptime` call's (docs/design/comptime.md K5). *)
+   which they do not in a `comptime` call's (docs/design/comptime.md ct-K5). *)
 type hooks = {
   spend : int -> unit;
   declared : string -> value list -> value option;

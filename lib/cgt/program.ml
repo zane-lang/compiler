@@ -1,6 +1,6 @@
 (* A whole program lowered (docs/design/lowering.md): each verb's function,
    once the walk in [Lower] has reached it, the functions that make package
-   constants (L16), and the program's roots, `main` or a library's every
+   constants (low-L16), and the program's roots, `main` or a library's every
    verb. *)
 
 module T = Tst.Nodes
@@ -136,7 +136,7 @@ let func st (v : verb) : Func.t =
     { Func.symbol = symbol st v; linkage; params = given; places; ret = returned o; body; values = st.values }
   end
 
-(* L16. The function that makes a package constant: the first call makes the
+(* low-L16. The function that makes a package constant: the first call makes the
    constant's value, in a scope of its own, and stores it in the constant's
    variable, whose blocks then move into the constants' region; every call
    returns the variable's address. A context that finds another context
@@ -226,10 +226,10 @@ let name_lambdas st owner (code : Tst.Bodies.code) =
 
 (* The functions a library's object holds, besides the functions they call: every
    verb of each of its own packages that is not generic and has a function of its
-   own (L11), and every lambda-variable, which other objects call by name
-   (docs/design/separate-compilation.md C5); and the free and set thunks of
+   own (low-L11), and every lambda-variable, which other objects call by name
+   (docs/design/separate-compilation.md sep-C5); and the free and set thunks of
    each of its foreign handle types, which other objects call when they end
-   or overwrite a handle (docs/design/ffi.md F8). *)
+   or overwrite a handle (docs/design/ffi.md ffi-F8). *)
 let library_roots st (root : T.Package.t) =
   List.iter
     (fun (d : T.Decl.t) ->
@@ -243,7 +243,7 @@ let library_roots st (root : T.Package.t) =
       | T.Decl.Verb { signature; body = T.Decl.Checked _ | T.Decl.Foreign _ } -> declared signature
       | T.Decl.Subscript { signature; value = Some _; _ } -> declared signature
       (* An exported lambda's adapter passes C-held objects, which a root
-         that exports it calls (docs/design/ffi.md F20). *)
+         that exports it calls (docs/design/ffi.md ffi-F20). *)
       | T.Decl.Constant { value = { T.Expr.node = T.Expr.Lambda l; ty; span }; export; _ } ->
           Hashtbl.replace st.exported ("lambda " ^ Lower_lambda.lambda ~export:(Option.is_some export) st span ty l) ()
       | T.Decl.Type { name; params = []; definition = T.Decl.Handle (h, kind); _ } ->
@@ -255,7 +255,7 @@ let library_roots st (root : T.Package.t) =
 
 (* The thunks a stamped dependency's glue holds, which a consumer writes again
    to compare with the glue the dependency's release was built from
-   (docs/design/ffi.md F13): a thunk for every foreign verb of [pkg] and
+   (docs/design/ffi.md ffi-F13): a thunk for every foreign verb of [pkg] and
    the free and set thunks of each of its foreign handle types, as its own
    library build lowers them ([library_roots]), whichever of them the
    program's calls reach. *)
@@ -273,7 +273,7 @@ let roots_of_glue st (pkg : T.Package.t) =
 (* Every call the program spawns, and every worker pool it makes: a spawn or
    a pool anywhere in any package of the build, a stamped dependency's
    included, since its objects are built from the source checked here
-   (docs/design/separate-compilation.md C2). A spawn whose value is read
+   (docs/design/separate-compilation.md sep-C2). A spawn whose value is read
    where it is written runs at once, but counts too. *)
 let spawned (p : T.Program.t) =
   let found = ref [] in
@@ -402,17 +402,17 @@ let written_back st calls =
    the exported lambdas it gives C symbols.
 
    A package given a stamp is already named with it: its identity is its
-   stamped name (docs/design/separate-compilation.md C6, C10), which can be
+   stamped name (docs/design/separate-compilation.md sep-C6, sep-C10), which can be
    recognized by its `%`, since no package name contains one. The packages
    that share the first package's stamp, or are unstamped like it, are the
    project being compiled: its library packages, all of which a library's
    object holds (dependencies.md §3.1). A package with any other stamp is a
    dependency, which arrives as objects of its own, and an unstamped
    dependency of a stamped package is compiled into that package's module
-   (C6). A library's own packages without a stamp are named with the `!`
+   (sep-C6). A library's own packages without a stamp are named with the `!`
    placeholder, and packages with a stamp are named with their stamp, as a
    dependency compiled from source is. *)
-(* L16's constants, in the order they are made: the packages a package
+(* low-L16's constants, in the order they are made: the packages a package
    depends on first, and within a package in the order declared. A constant
    that is a lambda is a function, which needs no making. *)
 let constants_in_order (p : T.Program.t) =
@@ -739,7 +739,7 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
              (Tst.Exits). *)
           let span = main.body.T.Block.span in
           if (outcome st span main).exit_ then Diagnostic.bug ~span "lowering: `main` can exit";
-          (* L16: every package constant is made before `main` runs, the
+          (* low-L16: every package constant is made before `main` runs, the
              packages a package depends on first, and within a package in
              the order declared. A constant that reads another constant
              makes that constant first. *)

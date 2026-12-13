@@ -15,8 +15,8 @@ storage of their own:
 
 A concept is a type for checking only. A literal reaches a storage type
 through an implicit constructor, which the TST writes down as a node of its
-own ([`semantics.md`](semantics.md) D9), and a block never becomes a value at
-all: the verb that takes it is expanded at its call site ([`lowering.md`](lowering.md) L11). A concept
+own ([`semantics.md`](semantics.md) sem-D9), and a block never becomes a value at
+all: the verb that takes it is expanded at its call site ([`lowering.md`](lowering.md) low-L11). A concept
 type may fill a type parameter, but an instance that stores it is
 rejected ([`semantics.md`](semantics.md) §5), so such an instance only
 passes the literal on, as a concept parameter does. So no concept reaches
@@ -34,7 +34,7 @@ has no operators; the `@operators$` functions are what a package's own
 operators are written over.
 
 Lowering gives each primitive its machine layout ([`lowering.md`](lowering.md)
-L5): `@primitives$I64` is an `i64`, `I32` an `i32`, `F64` a `double`, `F32` a
+low-L5): `@primitives$I64` is an `i64`, `I32` an `i32`, `F64` a `double`, `F32` a
 `float`, `Bool` an `i1`, and
 `String`, `List` and `ListRef` are handles whose payload lives in the dynamic region,
 a `WorkerPool` is a handle to its runtime object, as a foreign handle is, and

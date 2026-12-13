@@ -566,7 +566,7 @@ let fatal_link () =
 (* `--object OUT` writes the objects of the package's C sources holding
    assembly beside `OUT`, as `STEM.c.N.o`, and removes those an earlier
    build left there, so a release carries only its own
-   (docs/design/ffi.md F15). *)
+   (docs/design/ffi.md ffi-F15). *)
 let assembled_beside () =
   let module Build = Codegen__Build in
   let directory = Filename.temp_dir "zane-beside" "" in

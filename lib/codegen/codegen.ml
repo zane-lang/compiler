@@ -16,7 +16,7 @@ let live_contexts () = Atomic.get live
 
 (* The program, emitted into [m], whose context and lifetime are its
    caller's ([with_program]). Its entry is named `zane_main` whatever its symbol,
-   since that is the name the runtime calls (L16). A function other objects
+   since that is the name the runtime calls (low-L16). A function other objects
    link against keeps its symbol in theirs too, and one a stamped
    dependency's objects define is only declared, or has an
    [available_externally] body that LLVM can inline but never emits
@@ -89,7 +89,7 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
       Hashtbl.replace env.entries f.Foreign.thunk (List.map (fun c -> c = Foreign.Function) f.Foreign.params))
     p.Program.foreign;
   (* A lambda's adapter is named as the glue's C entry declares it
-     (docs/design/ffi.md F11). Only that entry calls it, which an
+     (docs/design/ffi.md ffi-F11). Only that entry calls it, which an
      unoptimized build emits as an object of its own, so a shared one is
      kept where nothing in this module calls it. *)
   let adapters =
@@ -128,7 +128,7 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
   (* A lambda C can call is its Zane function, whose value a Zane call
      calls directly; the 32 bits before its code hold the offset from it of
      a constant of this object holding its C entry's address, which a call
-     into C reads (docs/design/ffi.md F11). An offset needs no relocation of
+     into C reads (docs/design/ffi.md ffi-F11). An offset needs no relocation of
      the code where the program is position-independent, and one to a
      variable this object defines can be written for every object format,
      x86-64 Mach-O's included, where the entry is another object's. *)
@@ -192,7 +192,7 @@ let with_module ?target ?pack ?memos ?version ?tiered ?fixed_region ?spawned_fix
    module are disposed however [f] or the emit ends, since LLVM's bindings
    free neither on their own. With [memoize], the functions [Cgt.Memo]
    picks are memoized, the same in every build, so a tiered build's two
-   tiers emit the same module (docs/design/tiers.md T3). With [version],
+   tiers emit the same module (docs/design/tiers.md tier-T3). With [version],
    each loop over elements the optimized passes can split is emitted twice
    for them to tell apart (Emit.versioned); a tiered build's two tiers
    both take it, and both pass [tiered] (Loop_copies.count_call_sites). *)
@@ -201,7 +201,7 @@ let with_program ?target ?pack ?(memoize = false) ?version ?tiered ?fixed_region
   with_module ?target ?pack ~memos ?version ?tiered ?fixed_region ?spawned_fixed_region ?c p f
 
 (* The packages' C as the program links it, for stage 5 to evaluate
-   (docs/design/ffi.md F16): each package's module renamed and linked, and
+   (docs/design/ffi.md ffi-F16): each package's module renamed and linked, and
    the retained modules of stamped dependencies beside them, in a context of
    their own that lives only while [f] runs. A package's objects and
    archives run their constructors in the program, and those may write the

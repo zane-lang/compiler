@@ -1,5 +1,5 @@
 /* The runtime's strings and the blocks they own, tested in C on their own
-   (docs/design/lowering.md L17), over hand-written walks. Each check prints `yes`
+   (docs/design/lowering.md low-L17), over hand-written walks. Each check prints `yes`
    when it holds and `no` when it does not. */
 
 #include "walks.h"

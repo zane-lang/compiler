@@ -49,7 +49,7 @@ What it does to the program, and what about Zane makes it sound.
 
 - **Builds:** every build
 - **Where:** `lib/cgt/lower.ml`, `lib/cgt/lower_calls.ml`
-- **Design:** [`design/lowering.md`](design/lowering.md) L11
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L11
 - **Effect:** not measured
 
 A verb with a `@concepts$Block<T>` parameter, or any other concept parameter
@@ -69,7 +69,7 @@ the function value (`tests/objects`, the `workers` perf program).
 - **Builds:** every build
 - **Where:** `lib/cgt/verbs.ml` (`size`, `inlines`), `lib/cgt/lower_calls.ml`
   (`writes_out`, `expand`)
-- **Design:** [`design/lowering.md`](design/lowering.md) L11
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L11
 - **Effect:** estimated cycles of the perf programs, plain and optimized:
   `trees` −8.9% and −4.9%, `copies` −3.2% and −4.0%, `stress` −2.1% and
   −0.5%, `flips` optimized +1.1% from branch placement alone, the rest
@@ -92,7 +92,7 @@ copying it.
 - **Builds:** every build
 - **Where:** `lib/cgt/verbs.ml` (`walk_size`, `walks`), `lib/cgt/lower.ml`
   (`code`), `lib/cgt/lower_calls.ml` (`writes_out`, `expand`)
-- **Design:** [`design/lowering.md`](design/lowering.md) L11
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L11
 - **Effect:** estimated cycles of the perf programs it changes, plain,
   optimized and tiered: `division` −10.0%, 0.0% and −0.4%, `paths` 0.0%,
   −0.6% and 0.0%, `stress` −0.2%, −0.4% and −0.3%; the rest build to
@@ -114,7 +114,7 @@ again, and the function stays for every call outside a loop.
 
 - **Builds:** every build
 - **Where:** `lib/cgt/lower_calls.ml` (`lent`, `lent_arguments`)
-- **Design:** [`design/lowering.md`](design/lowering.md) L11, "Lent
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L11, "Lent
   conversions"
 - **Effect:** a loop reading every byte of a string through a wrapper's
   implicit conversion into a foreign verb, as LangArena's `byte(text, i)`
@@ -135,7 +135,7 @@ allocation change.
 
 - **Builds:** every build
 - **Where:** `lib/cgt/lower_calls.ml` (`owner_path`)
-- **Design:** [`design/lowering.md`](design/lowering.md) L11, "Lent
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L11, "Lent
   conversions"
 - **Effect:** `tests/perf` `lent`, a byte loop through a wrapper's
   conversion of a reference-type document's member, takes 10 times the
@@ -247,8 +247,8 @@ snapshot when it is built for none.
 
 - **Builds:** every build
 - **Where:** `lib/cgt/program.ml` (`import_bodies`), `lib/driver/driver.ml`
-- **Design:** [`design/optimization.md`](design/optimization.md) O10,
-  [`design/separate-compilation.md`](design/separate-compilation.md) C12
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O10,
+  [`design/separate-compilation.md`](design/separate-compilation.md) sep-C12
 - **Effect:** [`experiments/cross-package-optimization/README.md`](experiments/cross-package-optimization/README.md):
   mandelbrot 7.6×, trialdiv 3.0×, fannkuch 1.9×, entities and listgrowth
   1.6× faster
@@ -264,7 +264,7 @@ otherwise a declaration for every `+`.
 
 - **Builds:** every build
 - **Where:** `lib/cgt/program.ml`
-- **Design:** [`design/lowering.md`](design/lowering.md) L4, §9, "A type
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L4, §9, "A type
   argument passes nothing"
 - **Effect:** not measured
 
@@ -307,8 +307,8 @@ memory the system backs only where an entry has been written.
 - **Where:** `lib/cgt/nodes.ml` (`Ty.order`, `Callback.to_c`,
   `Callback.of_c`), `lib/cgt/type_layout.ml` (`shape`, `member_index`),
   `lib/cgt/lower_foreign.ml`, `lib/cgt/callbacks.ml`
-- **Design:** [`design/lowering.md`](design/lowering.md) L5;
-  [`design/ffi.md`](design/ffi.md) F10
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L5;
+  [`design/ffi.md`](design/ffi.md) ffi-F10
 - **Effect:** a list of 2,000,000 `{Bool, Int, I32}` values peaks at
   34.1 MB instead of 49.8 MB, each element 16 bytes instead of 24
 
@@ -325,7 +325,7 @@ struct only as a copy, rebuilt in its declaration order as it crosses.
 - **Where:** `lib/cgt/nodes.ml` (`Ty.tight`, `Ty.byte_niche`, `Ty.spare`),
   `lib/cgt/type_layout.ml`, `lib/codegen/emit.ml`, `lib/codegen/walks.ml`,
   `lib/codegen/alignment.ml`
-- **Design:** [`design/lowering.md`](design/lowering.md) L5;
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L5;
   [`experiments/tight-layouts/README.md`](experiments/tight-layouts/README.md)
 - **Effect:** a list of padded values peaks at 25–71% less memory
   (`experiments/tight-layouts` `bench/layouts`); `entities` runs
@@ -442,7 +442,7 @@ since no stored box or reference is 0. A binarytrees node is then one
 - **Builds:** optimized only
 - **Where:** `lib/optimize/fold.ml`, `lib/optimize/eval.ml`,
   `lib/cgt/machine.ml`
-- **Design:** [`design/optimization.md`](design/optimization.md) O3, O5, O6
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O3, opt-O5, opt-O6
 - **Effect:** not measured
 
 Every expression whose inputs are all known is replaced by its value, from
@@ -459,7 +459,7 @@ the fold with the native build on every operation.
 - **Builds:** optimized only
 - **Where:** `lib/optimize/eval.ml`, `lib/optimize/intrinsics.ml`,
   `lib/optimize/materialize.ml`
-- **Design:** [`design/optimization.md`](design/optimization.md) O3, O5, O7
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O3, opt-O5, opt-O7
 - **Effect:** removes the list constructors, spawns and snapshots LLVM
   alone leaves in the `folding`, `runs` and `removalFolded` fixtures
 
@@ -478,7 +478,7 @@ result is the target's C library's.
 - **Builds:** optimized only
 - **Where:** `lib/optimize/c_eval.ml`, `lib/optimize/c_cross.ml`,
   `lib/optimize/c_ir_stubs.cpp`, `lib/optimize/handles.ml`
-- **Design:** [`design/ffi.md`](design/ffi.md) F16–F19
+- **Design:** [`design/ffi.md`](design/ffi.md) ffi-F16–ffi-F19
 - **Effect:** folds the checksum of a literal, a data handle's whole life,
   a C sort with a Zane comparison and a string C returns in the
   `folding` fixture of `tests/ffi/`
@@ -503,7 +503,7 @@ prints `1`, `1`, `1` optimized and `1`, `2`, `3` plain.
 
 - **Builds:** optimized only
 - **Where:** `lib/optimize/eval.ml`, `lib/optimize/materialize.ml`
-- **Design:** [`design/optimization.md`](design/optimization.md) O4
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O4
 - **Effect:** not measured
 
 A call that prints while computing still folds: its outputs, the runtime
@@ -515,7 +515,7 @@ point, then its value is used. A call that only outputs becomes its outputs alon
 
 - **Builds:** optimized only
 - **Where:** `lib/optimize/fold.ml`
-- **Design:** [`design/optimization.md`](design/optimization.md) O6
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O6
 - **Effect:** `runs` folds a whole sieve to its output
 
 A run of statements in one block is evaluated together, so a list made,
@@ -528,7 +528,7 @@ outputs and the locals it leaves.
 - **Builds:** optimized only
 - **Where:** `lib/optimize/fold.ml` (`reach`, `writes`, `store_back`),
   `lib/cgt/type_layout.ml` (`slot`)
-- **Design:** [`design/optimization.md`](design/optimization.md) O6
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O6
 - **Effect:** the perf program `kept`, optimized, −43% estimated cycles
   and −64% of its instructions, its plain build unchanged; the other perf
   programs and langbench's programs fold to the same trees as without it
@@ -544,7 +544,7 @@ overwrite.
 
 - **Builds:** optimized only
 - **Where:** `lib/optimize/eval.ml`
-- **Design:** [`design/optimization.md`](design/optimization.md) O8
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O8
 - **Effect:** not measured
 
 Inside code that folds, a `spawn` runs its call at once, which is one of
@@ -555,7 +555,7 @@ disappear from the binary.
 
 - **Builds:** optimized only
 - **Where:** `lib/optimize/constants.ml`
-- **Design:** [`design/optimization.md`](design/optimization.md) O9
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O9
 - **Effect:** not measured
 
 A constant whose maker finishes with no output has a known value, and
@@ -756,7 +756,7 @@ never hold and is removed, wherever it would lead.
 - **Builds:** optimized only
 - **Where:** `lib/codegen/passes.ml` (`optimized`, `run`),
   `lib/codegen/build.ml` (`prepare`, `level`)
-- **Design:** [`design/optimization.md`](design/optimization.md) O11, O12
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O11, opt-O12
 - **Effect:** not measured
 
 The module goes through LLVM's `default<O2>` pipeline: inlining, constant
@@ -764,7 +764,7 @@ folding, dead-code removal, common subexpressions, loop hoisting,
 unrolling and vectorization, with the passes the next entries name added
 to it. The runtime is compiled with `-O2` too, and so is the runtime linked by
 tier 0 of a tiered build, since tier 1 calls it
-([`design/tiers.md`](design/tiers.md) T5). The
+([`design/tiers.md`](design/tiers.md) tier-T5). The
 compiler implements a transformation itself only where it rests on a Zane
 rule hidden from LLVM.
 
@@ -773,7 +773,7 @@ rule hidden from LLVM.
 - **Builds:** optimized only, and both tiers of a tiered build
 - **Where:** `lib/codegen/runtime_bodies.ml`, `lib/codegen/build.ml`
 - **Design:** [`design/lowering.md`](design/lowering.md) §7,
-  [`design/tiers.md`](design/tiers.md) T5
+  [`design/tiers.md`](design/tiers.md) tier-T5
 - **Effect:** `tests/perf` `texts` 16% fewer estimated cycles optimized,
   `scopes` 7%, `zalloc` 4%, `returns` 4%, against the runtime linked as an
   object
@@ -796,7 +796,7 @@ slow-path call, whose fast path emitted code already has.
 - **Builds:** optimized only
 - **Where:** `lib/codegen/foreign_c.ml`, `lib/codegen/build.ml`,
   `lib/codegen/retain_stubs.cpp`, `lib/foreign/glue.ml`
-- **Design:** [`design/ffi.md`](design/ffi.md) F8, F13
+- **Design:** [`design/ffi.md`](design/ffi.md) ffi-F8, ffi-F13
 - **Effect:** not measured
 
 A package's C modules and its glue are linked into the program's module
@@ -804,11 +804,11 @@ before LLVM's passes run, so a foreign verb's function, the thunk it
 calls and the C function the thunk calls are one program to the inliner:
 a call into a small C function becomes its body at the call site, with
 no argument table or result slot left. Each package's C globals are
-renamed first (F9), so linking them in cannot bind one package's names
+renamed first (ffi-F9), so linking them in cannot bind one package's names
 to another's. A dependency linked as a release has its C and glue compiled
 from its checkout and linked in as bodies to inline only, where their
 hashes match the hashes the release published and an inlined copy is
-indistinguishable from the dependency's object (F13).
+indistinguishable from the dependency's object (ffi-F13).
 
 The `retained` fixture of `tests/ffi/` shows it: its
 `golden/retained.released.calls` lists which parts of a release's C the
@@ -821,13 +821,13 @@ dependency's object defines it, and the `archives` fixture's
 
 - **Builds:** unoptimized only, and a tiered build's tier 0
 - **Where:** `lib/codegen/build.ml`
-- **Design:** [`design/ffi.md`](design/ffi.md) F14
+- **Design:** [`design/ffi.md`](design/ffi.md) ffi-F14
 - **Effect:** not measured
 
 An unoptimized executable still runs its C optimized: the C modules and
 glue are linked into a module of their own, run through `-O2` and emitted
 as an object, which the cache keeps under a hash of the target, the
-compiler and each source's own key (F3), so a rebuild that changes only
+compiler and each source's own key (ffi-F3), so a rebuild that changes only
 Zane emits none of it again. The Zane module stays unoptimized and calls the thunks. A
 tiered build's tier 0 links the same object, and tier 1 calls its thunks
 through tier 0.
@@ -849,7 +849,7 @@ conflicts.
 
 - **Builds:** every build; `--no-memoize` turns tables off
 - **Where:** `lib/codegen/memos.ml` (`memo`)
-- **Design:** [`design/memoization.md`](design/memoization.md) M2
+- **Design:** [`design/memoization.md`](design/memoization.md) memo-M2
 - **Effect:** `tests/perf` `depths` kept from 72% more first-level cache
   misses when the table landed 16 bytes past a line
 
@@ -861,7 +861,7 @@ does not decide which of its entries straddle two cache lines.
 - **Builds:** unoptimized only
 - **Where:** `lib/codegen/wrappers.ml`, `lib/codegen/passes.ml`
   (`unoptimized`)
-- **Design:** [`design/optimization.md`](design/optimization.md) O12
+- **Design:** [`design/optimization.md`](design/optimization.md) opt-O12
 - **Effect:** a speech-analysis program (a 10 s signal through a
   short-time Fourier transform and a harmonic analysis), linked against
   `core` built as its own object as `zane run` links it, medians of 7
@@ -874,7 +874,7 @@ bytes, and whose callees are all such functions, is inlined into every
 caller: that is each of `core`'s one-line wrappers over an intrinsic, and
 never a recursive function or one holding a large value array, which would
 grow its caller's frame for good. A generic instance or a package constant
-stays a call, so an object still defines every one that C4 says it does;
+stays a call, so an object still defines every one that sep-C4 says it does;
 lowering has already written out the generic instances whose body is one
 expression.
 Passes then promote the wrappers' scalars to registers, simplify the values
@@ -1053,7 +1053,7 @@ x86-64 the copies cost more than they save, and the pass is left out.
 
 - **Builds:** every build (x86-64 targets)
 - **Where:** `lib/codegen/build.ml` (`cpu`)
-- **Design:** [`design/lowering.md`](design/lowering.md) L2
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L2
 - **Effect:** without it, `trialdiv` is 1.4× slower
   ([#203](https://github.com/zane-lang/compiler/issues/203))
 
@@ -1333,7 +1333,7 @@ another list, spawns, or calls a function that could, which a
 whole-program analysis detects in an optimized build. A call into C could
 only through a function value C was given, so it counts as one that could
 unless the program is a whole program that gives C none, exports no
-lambda, and holds every function's body ([`design/ffi.md`](design/ffi.md) F10). A struct of scalars is stored member by
+lambda, and holds every function's body ([`design/ffi.md`](design/ffi.md) ffi-F10). A struct of scalars is stored member by
 member with the scalar alias tag, so LLVM keeps the count and the
 element's address in registers through the loop.
 
@@ -1378,7 +1378,7 @@ such as `core`'s `push`, onto a list only the loop's function reaches. It may ca
 program that gives C no function value, exports no lambda, and holds
 every function's body, so C cannot call back into Zane: such a program
 lends C a list's elements, never its handle ([`design/ffi.md`](design/ffi.md)
-F10, F22).
+ffi-F10, ffi-F22).
 
 A list in an element of a list read before the loop, at an index the
 loop does not change, is read before it too: a member of such an element,
@@ -1500,7 +1500,7 @@ alias tag, so a loop of removals still keeps the count in a register.
   loops it took and left
 - **Where:** `lib/codegen/interleave.ml`, `lib/codegen/emit.ml`
   (`Runtime.Prefetch`, `func`)
-- **Design:** [`design/interleaving.md`](design/interleaving.md), I9;
+- **Design:** [`design/interleaving.md`](design/interleaving.md), il-I9;
   [`experiments/prefetch-reorder`](experiments/prefetch-reorder/README.md),
   rounds 8 and 9
 - **Effect:** wall clock, 4 KiB pages, paired runs on one cloud Xeon, best
@@ -1576,7 +1576,7 @@ branch, so the `sdiv` starts as soon as its operands are ready.
 - **Where:** `lib/cgt/machine.ml` (`math`, `convert`),
   `lib/codegen/emit.ml` (`machine`), `lib/codegen/emit_runtime.ml`
   (`llvm_intrinsic`)
-- **Design:** [`design/lowering.md`](design/lowering.md) L17, §9, "Integer
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L17, §9, "Integer
   division by zero, and a float truncated out of range"
 - **Effect:** not measured
 
@@ -1615,7 +1615,7 @@ each part is as aligned as its offset allows.
 
 - **Builds:** optimized only
 - **Where:** `lib/cgt/program.ml`, LLVM's inliner
-- **Design:** [`design/lowering.md`](design/lowering.md) L16
+- **Design:** [`design/lowering.md`](design/lowering.md) low-L16
 - **Effect:** not measured
 
 The program's entry is the start function `zane.start`, emitted as

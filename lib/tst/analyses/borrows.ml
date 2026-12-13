@@ -1,5 +1,5 @@
 (* Borrows that no other part of the call may disturb (memory.md §2.9.1, adt.md
-   §5.1): an analysis over the finished TST (docs/design/semantics.md D1).
+   §5.1): an analysis over the finished TST (docs/design/semantics.md sem-D1).
 
    A call's borrows are its subject and every argument it passes to a borrow
    parameter: a bare parameter, or a `^T` filled with a value type. Each

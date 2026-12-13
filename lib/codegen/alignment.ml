@@ -1,6 +1,6 @@
 (* Each read and write is as aligned as its address is known to be.
 
-   A packed value may begin at any byte (Nodes.Ty.tight, lowering.md L5),
+   A packed value may begin at any byte (Nodes.Ty.tight, lowering.md low-L5),
    so the alignment of the type read or written gives no bound on the
    address's: a member of a struct may sit at an odd offset inside a packed
    one. Every non-atomic load and store therefore takes the smaller of its

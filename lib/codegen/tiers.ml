@@ -38,7 +38,7 @@ let functions m =
        [] m)
 
 (* A lambda C can call, which carries its C entry's offset before its code
-   (docs/design/ffi.md F11): its value is tier 0's, under its name and
+   (docs/design/ffi.md ffi-F11): its value is tier 0's, under its name and
    [value_suffix], since tier 1 links no C entry. *)
 let value_suffix = ".tier.value"
 

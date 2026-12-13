@@ -17,7 +17,7 @@ program linked from several objects wrote.
   the package constant that one of its verbs reads. Its other generic verb has no instance,
   so the object holds nothing for it. Its lambda-variable `double` has a
   type C can call, so the object also defines its adapter and C entry
-  (docs/design/ffi.md F11), which call into the runtime for a context when
+  (docs/design/ffi.md ffi-F11), which call into the runtime for a context when
   C calls `double` on a thread of its own. The body of its generic verb
   `same` holds a lambda of such a type too, lifted with each instance, so
   that lambda's adapter and C entry are shared, as the instance is.
@@ -199,7 +199,7 @@ in the repository is Unicode.
 
 `arguments_test.py` checks the empty `STEM.arguments` marker that
 `--object` writes beside an object when a `comptime` call read the
-runtime's `arguments` (`docs/design/comptime.md` K6). A root whose marked
+runtime's `arguments` (`docs/design/comptime.md` ct-K6). A root whose marked
 call reads them, directly or through a library's verb, gets the marker,
 also when the build was given no arguments; a root whose marked call reads
 nothing gets none; and a second build that reads nothing removes the marker

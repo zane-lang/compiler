@@ -1,4 +1,4 @@
-(* What the evaluator computes with (docs/design/optimization.md O5): the
+(* What the evaluator computes with (docs/design/optimization.md opt-O5): the
    meaning of what a program holds, not where its bytes are.
 
    A [const] is a value that can be written back into the tree: it holds
@@ -47,7 +47,7 @@ type v =
   | VFunc of string
   | VLayout of Layout.t
   (* A foreign handle's pointer, made by C during the run
-     (docs/design/ffi.md F18): it has no CGT form, so nothing holding it
+     (docs/design/ffi.md ffi-F18): it has no CGT form, so nothing holding it
      folds. *)
   | VForeign of foreign
 
@@ -243,7 +243,7 @@ let rec weight = function
 
 (* The path to a foreign handle's stamp, from the path to its pointer,
    which a layout's position names: the two are the handle's words
-   (docs/design/ffi.md F12). *)
+   (docs/design/ffi.md ffi-F12). *)
 let stamp_path at =
   match List.rev at with Member 0 :: rest -> List.rev (Member 1 :: rest) | _ -> stop "a foreign handle laid out otherwise"
 
@@ -369,7 +369,7 @@ module Key = Hashtbl.Make (struct
 end)
 
 (* A folded value must not make the program much larger than the code it
-   replaces, and a run must not output more than that (O6). *)
+   replaces, and a run must not output more than that (opt-O6). *)
 let max_size = 65_536
 
 (* How many bytes a constant takes where it is written, which the size cap

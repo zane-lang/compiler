@@ -17,7 +17,7 @@ open Outcome
 open Build
 
 (* A spawned call needs a function to run on another thread, which a verb
-   expanded where it is called does not have (L11). Such a verb gets a
+   expanded where it is called does not have (low-L11). Such a verb gets a
    function of its own, named `zane.expanded.N`: the verb with each literal it
    was given bound where its body reads the literal, one function for each
    verb and set of literals. A block argument cannot be spawned (concurrency.md
@@ -128,7 +128,7 @@ let specialized st ctx span (v : verb) args =
    `@program$console`, stays where the call reads it. A `mut` method's
    subject that is a place of the program's is the function's own `mut`
    subject, `this`, lent by its address as a declared method's subject is
-   (L6), so the call writes the caller's place. *)
+   (low-L6), so the call writes the caller's place. *)
 let wrapped st span (callee : T.Verb_ref.t) args ret =
   let spelling = match callee.owner with S.Intrinsic r -> r.Tst.Intrinsic.spelling | S.Declared _ -> "" in
   let s = callee.T.Verb_ref.signature in
@@ -193,7 +193,7 @@ let spawn_call w st ctx span v fn ~writes passed handler =
   (* A `mut` subject reached through an owner is copied into the frame,
      and the call works on the copy, which it writes back when it
      returns (§4.4). A function value's subject is lent by its address
-     (L14), so a subject the function value may not write is read into the
+     (low-L14), so a subject the function value may not write is read into the
      frame here, where the spawn is written, as a subject passed by value
      is. *)
   let subject =
@@ -360,7 +360,7 @@ let spawn_call w st ctx span v fn ~writes passed handler =
     (pre @ [ first; spawned ], Future { settle; at })
 
 (* concurrency.md §3. A spawned call's arguments run here, as any call's do
-   (L6), and are stored in a frame in this block's arena. A function of its
+   (low-L6), and are stored in a frame in this block's arena. A function of its
    own reads them from there on a thread of the pool, calls the verb, and
    stores how the call ended at the frame's start. The block waits for the
    call before it drains (§4.1), and the result is copied back to a slot

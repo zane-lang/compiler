@@ -1,5 +1,5 @@
 (* Cgt.Capture, the one capture plan of a literal given to a concept-typed
-   parameter (docs/design/lowering.md §4, L11). Each call in [source]'s
+   parameter (docs/design/lowering.md §4, low-L11). Each call in [source]'s
    `main` passes a literal to a verb that expands, once as an ordinary call
    and once spawned. For every literal, the test lowers it through both
    paths and checks that each gives the plan's leaves, in written order:

@@ -1,7 +1,7 @@
 (* The directory where builds keep compiled files, and how a file is
    written there. Codegen keeps the runtime and links there
    (docs/design/lowering.md §7), and the C front end keeps include
-   directories, headers and modules (docs/design/ffi.md F1, F3). The cache
+   directories, headers and modules (docs/design/ffi.md ffi-F1, ffi-F3). The cache
    is an optimization, so every write here may fail, and the build then
    compiles the file again. *)
 

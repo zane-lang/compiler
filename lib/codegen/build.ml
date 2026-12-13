@@ -1,5 +1,5 @@
 (* A module to a binary: the target machine writes an object file, and the
-   system's C compiler links it with the runtime (docs/design/lowering.md L2, L17). *)
+   system's C compiler links it with the runtime (docs/design/lowering.md low-L2, low-L17). *)
 
 external normalize_triple : string -> string = "zane_normalize_triple"
 
@@ -119,9 +119,9 @@ let macho triple =
   List.exists contains [ "-apple-"; "darwin"; "macos"; "-ios" ]
 
 (* Every copy of a shared function, a generic instance or a lambda's
-   adapter (docs/design/ffi.md F11), and of a shared variable, a package
+   adapter (docs/design/ffi.md ffi-F11), and of a shared variable, a package
    constant's, is kept to one by the linker
-   (docs/design/separate-compilation.md C4). An ELF or COFF linker does that
+   (docs/design/separate-compilation.md sep-C4). An ELF or COFF linker does that
    for a definition in a COMDAT of its own; without one, a COFF linker
    refuses the second copy as a duplicate. Mach-O has no COMDATs, and its
    linker merges the copies by their weak definitions alone. *)
@@ -891,7 +891,7 @@ let c_module ?(alone = true) tm m packages =
           Llvm.dispose_module c;
           Error (Printf.sprintf "cannot optimize the C code: %s" why))
 
-(* The C attached to [m] linked into it (docs/design/ffi.md F13): as it
+(* The C attached to [m] linked into it (docs/design/ffi.md ffi-F13): as it
    was compiled for an optimized build, whose passes then run over both
    languages at once, and optimized on its own first otherwise. The
    retained modules of stamped dependencies are linked after it, for LLVM
@@ -985,7 +985,7 @@ let prepare_whole ?target ?(optimize = false) ?(tier = Tiers.Plain) ?fingerprint
       (* An unoptimized executable and tier 0 link the C as an object of
          their own ([executable]), and tier 1 takes none: it calls tier 0's
          thunks through its imports, so the program has one copy of the C's
-         state, as it has one of the runtime's (docs/design/tiers.md T5).
+         state, as it has one of the runtime's (docs/design/tiers.md tier-T5).
          Every other build links it into the module. *)
       let linked =
         if tier = Tiers.Tier1 then begin
@@ -1132,7 +1132,7 @@ let bundle_bitcode ~cc ~triple ~target dir work =
   | Ok _ | Error _ -> ( try Sys.remove path with Sys_error _ -> ())
 
 (* The linker command *cc* gives for a plugin's dynamic library for
-   [target] (docs/design/ffi.md F21), linked with [level] and the library
+   [target] (docs/design/ffi.md ffi-F21), linked with [level] and the library
    runtime at [runtime], kept as [bundle_link] keeps a program's. *)
 let bundle_library_link ~cc ~target ~triple ~tm level dir work runtime =
   let system = library_system_libraries (Some target) in
@@ -1217,7 +1217,7 @@ let cannot_write what message = Error (Diagnostic.cannot_write what message)
 
 (* [objects] written beside [output], after those an earlier build wrote
    there are removed, so a release built into the directory carries only
-   this build's (docs/design/ffi.md F15). *)
+   this build's (docs/design/ffi.md ffi-F15). *)
 let write_beside output objects =
   let dir = Filename.dirname output in
   match
@@ -1232,11 +1232,11 @@ let write_beside output objects =
   | exception Sys_error message -> cannot_write "the C code's objects" message
 
 (* The module's object file alone, for a package other objects link with
-   (docs/design/separate-compilation.md C3): no runtime, and no link. The
+   (docs/design/separate-compilation.md sep-C3): no runtime, and no link. The
    objects its C sources holding assembly were assembled into, renamed,
    are written beside it, and its archives are left to the consumer's
    link, which renames them from the package's source (docs/design/ffi.md
-   F15). *)
+   ffi-F15). *)
 let object_file ?target ?(optimize = false) ?tier m output =
   Result.bind (prepare_whole ?target ~optimize ?tier m) (fun (_, tm, _, (apart : Foreign_c.apart)) ->
       match Llvm_target.TargetMachine.emit_to_file m Llvm_target.CodeGenFileType.ObjectFile output tm with
@@ -1270,7 +1270,7 @@ let emit_c tm c dir =
   | () -> Ok fresh
 
 (* The files a program links for its C besides its own object
-   (docs/design/ffi.md F4, F14): objects, the C module's when it is
+   (docs/design/ffi.md ffi-F4, ffi-F14): objects, the C module's when it is
    emitted apart and those assembled from sources holding assembly, and
    the packages' archives, renamed. *)
 type c_files = { objects : string list; archives : string list }
@@ -1334,7 +1334,7 @@ let kept_c_files stem =
       if List.for_all Sys.file_exists (files.objects @ files.archives) then Some files else None
 
 (* The files an unoptimized executable links the C attached to [m] from
-   (docs/design/ffi.md F14): the C optimized on its own and emitted with
+   (docs/design/ffi.md ffi-F14): the C optimized on its own and emitted with
    the optimized code generator, beside the objects and archives that
    reach the link apart from it, kept in [cache]'s `foreign/object/` under
    [Foreign_c.key], or written to [dir] when there is no cache. None when
@@ -1368,14 +1368,14 @@ let c_object ?target ?cache ?(library = false) m dir =
           Ok (match stem with Some stem -> keep_c_files stem files | None -> files))
 
 (* [link] is the objects of the program's stamped dependencies, which the C
-   compiler links with it (docs/design/separate-compilation.md C7). [cache]
+   compiler links with it (docs/design/separate-compilation.md sep-C7). [cache]
    is where the compiled runtime is kept, [Cache.dir ()] unless given, and
    [bundled] where the toolchain keeps its own, [bundled_dir ()] unless
    given. The program's C links as the objects and archives it reaches the
    link as, the archives after every object, so each member a dependency's
    object or the program's own uses is taken, and then its `system`
    libraries, before the runtime and the libraries it links with
-   (docs/design/ffi.md F4). *)
+   (docs/design/ffi.md ffi-F4). *)
 let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundled_dir ()) ?(cache = Cache.dir ())
     m output =
   let libraries =
@@ -1406,7 +1406,7 @@ let executable ?target ?(optimize = false) ?tier ?(link = []) ?(bundled = bundle
       | exception Llvm_target.Error message -> cannot_write "the object file" message
       | exception Sys_error message -> cannot_write "the runtime's sources" message
       | () -> (
-          (* Tier 1 calls tier 0's runtime (docs/design/tiers.md T5), so tier
+          (* Tier 1 calls tier 0's runtime (docs/design/tiers.md tier-T5), so tier
              0 links the optimized runtime. *)
           let optimize = optimize || tier = Some Tiers.Tier0 in
           let runtime =

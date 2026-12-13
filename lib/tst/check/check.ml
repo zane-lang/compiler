@@ -2,13 +2,13 @@
    field-constructor default, constant and enum-map entry, typed against the
    signatures pass 4 settled.
 
-   Typing is bottom-up (D6): an expression's type comes from its parts, and
+   Typing is bottom-up (sem-D6): an expression's type comes from its parts, and
    the only place a destination type matters is a coercion site, where the
    destination is the parameter of the candidate being tried. So a call types
    its arguments first and then resolves its overloads in the three phases of
    functions.md §5.
 
-   A generic verb's body is checked once per instantiation (D12). Resolving a
+   A generic verb's body is checked once per instantiation (sem-D12). Resolving a
    call to a generic verb records the instance; [Program] checks each instance
    once, with its parameters replaced by the arguments it was called with, and
    checking an instance may request more instances.

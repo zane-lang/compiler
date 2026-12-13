@@ -1,4 +1,4 @@
-(* Stage 5's C evaluator (docs/design/ffi.md F16, F19), checked against
+(* Stage 5's C evaluator (docs/design/ffi.md ffi-F16, ffi-F19), checked against
    the same IR compiled and run: each function of [agreeing] is compiled by
    the linked clang, evaluated, and the bitcode linked into a program that
    prints what the target computes, and the two must agree. Then each of
@@ -11,7 +11,7 @@
    `byval` copy's after its call, a freed block's), a C function
    with no body, a zero-sized allocation, and a spent budget; and the sign-only
    result of `memcmp`.
-   Then C reading the views F18 passes it, which fold, and comparing,
+   Then C reading the views ffi-F18 passes it, which fold, and comparing,
    subtracting or writing them, which stop; a small struct AArch64 returns
    in registers, whose fields fold and whose padding stops when read; a `static` name two modules
    define, which stops; and a constructor that stops, which stops every
@@ -429,7 +429,7 @@ let stop base =
             | Error w -> String.starts_with ~prefix:"a comparison of addresses whose storage may be shared" w
             | Ok _ -> false))
 
-(* C given the views F18 makes of a string's bytes: read-only copies
+(* C given the views ffi-F18 makes of a string's bytes: read-only copies
    standing for storage whose identity is unknown. *)
 let views_source =
   {|

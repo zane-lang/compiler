@@ -23,11 +23,11 @@ open Nodes
      their first argument names (Loop_pushes.push_function), which change no
      other list;
    - [c_stays]: whether C cannot call into Zane: the program is a whole
-     program whose C is given no function value (docs/design/ffi.md F11),
-     that has no exported lambda (F20), and that calls no function of
+     program whose C is given no function value (docs/design/ffi.md ffi-F11),
+     that has no exported lambda (ffi-F20), and that calls no function of
      another object. Such a program lends C only a list's elements, never
-     its handle (F10), since only an exported lambda lends a list's view
-     (F22), so a call into C then changes no list's count or handle. *)
+     its handle (ffi-F10), since only an exported lambda lends a list's view
+     (ffi-F22), so a call into C then changes no list's count or handle. *)
 type t = List_facts.t = {
   functions : List_facts.Symbols.t;
   handles : List_facts.Symbols.t;

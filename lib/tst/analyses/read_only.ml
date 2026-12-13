@@ -1,5 +1,5 @@
 (* Read-only references (effects.md §4.4): the first analysis over the finished
-   TST (docs/design/semantics.md D1).
+   TST (docs/design/semantics.md sem-D1).
 
    A reference derived from a read-only binding is read-only wherever it goes:
    bound to a local, stored in a field, passed as an argument, or returned.

@@ -14,11 +14,11 @@ module Objects = Objects
 module Hashes = Hashes
 
 (* A C source whose module holds assembly, emitted as an object of its own
-   (docs/design/ffi.md F9): its module, the object, and what the object
+   (docs/design/ffi.md ffi-F9): its module, the object, and what the object
    holds. *)
 type assembled = { source : Compile.source; object_ : string; contents : Objects.contents }
 
-(* An `archive` row's static library (docs/design/ffi.md F4): its path, a
+(* An `archive` row's static library (docs/design/ffi.md ffi-F4): its path, a
    hash of its bytes, its members, each its name and its bytes, what they
    hold between them, and the names each member's linker directives name. *)
 type archive = {
@@ -122,7 +122,7 @@ let with_sources (dir, rows) =
    a linker set in its object format's form (Settings.is_linker_set, spec
    ffi.md §2.5). Its name is not renamed, so two versions
    of a package would share it, and the compiler rejects a module that
-   places a global in one (docs/design/ffi.md F9). [file] is what the diagnostic
+   places a global in one (docs/design/ffi.md ffi-F9). [file] is what the diagnostic
    names: the source, or the interface header a glue file includes. *)
 let linker_sets ~file (source : Compile.source) =
   match
@@ -144,7 +144,7 @@ let linker_sets ~file (source : Compile.source) =
         }
 
 (* A glue module holding assembly, which can name a symbol no global value
-   stands for (docs/design/ffi.md F9). The glue's module is linked into the
+   stands for (docs/design/ffi.md ffi-F9). The glue's module is linked into the
    package's, which is renamed by its global values, so assembly that
    reaches it through an interface header would keep a symbol name another
    version of the package shares. *)
@@ -155,7 +155,7 @@ let assembly ~header (source : Compile.source) =
         diagnostics =
           [
             Diagnostic.in_file header
-              (Cite.design "ffi.md" "F9" "this interface header holds assembly, which the glue that includes it cannot rename, \
+              (Cite.design "ffi.md" "ffi-F9" "this interface header holds assembly, which the glue that includes it cannot rename, \
                since the glue is linked into the package's C module; move the assembly into a C \
                source, which is assembled as an object of its own");
           ];
@@ -197,7 +197,7 @@ let unreachable_symbols ~file ~what (contents : Objects.contents) =
             List.map
               (fun name ->
                 Diagnostic.in_file file
-                  (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                  (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
                      "%s defines the global symbol `%s` without the `_` a C name takes on this target, as an `__asm__` label or assembly can, which renaming the package's symbols cannot reach, so two versions of the package would both define it"
                      what name))
               unprefixed;
@@ -214,7 +214,7 @@ let directed_renamed ~renamed assembled archives =
   List.iter (fun n -> Hashtbl.replace table n ()) renamed;
   let problem file what name =
     Diagnostic.in_file file
-      (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+      (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
          "%s names `%s` in a linker directive, such as the export `__declspec(dllexport)` writes, which renaming the package's symbols cannot reach, so the link would ask for the old name"
          what name)
   in
@@ -238,7 +238,7 @@ let directed_renamed ~renamed assembled archives =
 let refused file message = Error { diagnostics = [ Diagnostic.in_file file message ]; sources = [] }
 
 (* [source], whose module holds assembly, emitted for [triple] and [cpu] as
-   an object of its own and read (docs/design/ffi.md F9), from [cache]'s
+   an object of its own and read (docs/design/ffi.md ffi-F9), from [cache]'s
    when it holds it. *)
 let assemble ?cache ~triple ~cpu (source : Compile.source) =
   let ( let* ) = Result.bind in
@@ -450,7 +450,7 @@ let compile_packages ?(cache = Cache.dir ()) ~cc ~cpu ~target dirs =
     compile_all ?cache ~work:(work_dir ()) ~cc ~cpu ~triple ~target packages
   else Ok (List.map no_c packages)
 
-(* A compilation database (docs/design/ffi.md F2) for each C source of
+(* A compilation database (docs/design/ffi.md ffi-F2) for each C source of
    [dirs], as `compile_commands.json` holds one, for an editor's C
    language server: the flags a build compiles the source with, the
    package's directory spelled as it is rather than mapped, and none of
@@ -546,7 +546,7 @@ let glue_files p ~dir files =
    state its glue module does: the glue's copy of that state is the one
    source's including the header (Foreign_c), and C itself gives each
    including source a copy of its own, so no single copy belongs to the
-   header (docs/design/ffi.md F9). One source assembled apart that defines
+   header (docs/design/ffi.md ffi-F9). One source assembled apart that defines
    that state, or a private constant or function of the header's whose
    address the program can see, is rejected too, since its copy is in an
    object the glue's module cannot share, and so is an archive one of whose
@@ -597,19 +597,19 @@ let shared_state (p : package) compiled =
         | Some a ->
             Some
               (Diagnostic.in_file (file ())
-                 (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                 (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
                     "this interface header defines private state, or a private constant or function whose address the program can see, that `%s` holds a copy of, since a member of it includes it, so the glue, which calls the header's functions, cannot share it"
                     a.path)))
     | defining, [] ->
         Some
           (Diagnostic.in_file (file ())
-             (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+             (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
                 "this interface header defines private state that %s each define, since each includes it, so the glue, which calls the header's functions, cannot share the state of any one of them"
                 (listed (List.map path defining))))
     | _, assembled ->
         Some
           (Diagnostic.in_file (file ())
-             (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+             (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
                 "this interface header defines private state, or a private constant or function whose address the program can see, that %s, assembled apart since it holds assembly, defines too, since it includes it, so the glue, which calls the header's functions, cannot share it"
                 (listed (List.map path assembled))))
   in
@@ -629,7 +629,7 @@ let shared_state (p : package) compiled =
    are dropped for the archive's (Foreign_c), but which of the header's
    constructors a member runs, and whether that member is linked at all,
    the archive does not record, so the glue's could run beside them or in
-   their place (docs/design/ffi.md F9). *)
+   their place (docs/design/ffi.md ffi-F9). *)
 let archived_constructors (p : package) compiled =
   let refused (header, (glue : Compile.source)) =
     match Clang.definitions glue.bitcode with
@@ -646,13 +646,13 @@ let archived_constructors (p : package) compiled =
         | Some a, _ ->
             Some
               (Diagnostic.in_file (file ())
-                 (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                 (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
                     "this interface header runs constructors or destructors of its own, and `%s` defines what it defines or uses, as a member including it would, so the glue, which calls the header's functions, cannot tell which of them the archive runs"
                     a.path))
         | None, Some a ->
             Some
               (Diagnostic.in_file (file ())
-                 (Cite.design "ffi.md" "F9" @@ Printf.sprintf
+                 (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
                     "this interface header runs constructors or destructors of its own, and a member of `%s` runs some too, which may be the header's, since an archive does not say which headers its members include, so the glue, which calls the header's functions, cannot tell whether they would run twice"
                     a.path))
         | None, None -> None)
@@ -692,7 +692,7 @@ let glue p (entries : Glue.entry list) =
         (directed_glue p)
 
 (* The C entries of the function values C can call
-   (docs/design/ffi.md F11, Glue.callbacks_file), compiled for [target] and
+   (docs/design/ffi.md ffi-F11, Glue.callbacks_file), compiled for [target] and
    [cpu] by the linked clang, from the cache when it holds them. The file
    includes nothing, so it needs no C library's headers. *)
 let callbacks ?(cache = Cache.dir ()) ~cpu ~target (entries : Glue.callback list) =

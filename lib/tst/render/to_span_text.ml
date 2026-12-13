@@ -8,7 +8,7 @@
        expr Integer_lit      | 3
 
    These two lines show that the checker inserted an implicit constructor
-   around a literal (D9), and that the inserted node points at the argument it
+   around a literal (sem-D9), and that the inserted node points at the argument it
    converted. A node the checker built that pointed nowhere would print
    `<INVALID SPAN>`, and a node that pointed at the wrong syntax would print
    the wrong text.
@@ -222,7 +222,7 @@ let decl d (x : Decl.t) =
       opt d expr value
 
 (* An instance has no span of its own: it is its declaration's body, checked
-   again (D12). Its header points at that declaration. *)
+   again (sem-D12). Its header points at that declaration. *)
 let instance spans d (i : Instance.t) =
   line d
     (Printf.sprintf "instance %s with %s" i.Instance.signature.Signature.name

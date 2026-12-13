@@ -13,14 +13,14 @@ val windows_host_triple : string
 type c_module = { key : string; bitcode : string; files : string list }
 
 (** A package's `archive` row's static library: a hash of its bytes, and
-    its members, each its name and its bytes (docs/design/ffi.md F4). *)
+    its members, each its name and its bytes (docs/design/ffi.md ffi-F4). *)
 type c_archive = { digest : string; members : (string * string) list }
 
 (** A package's `system` row's library, and the row, as an error about it
     names it. *)
 type c_library = { name : string; row : string }
 
-(** One package's C code for the program (docs/design/ffi.md F4, F9): the
+(** One package's C code for the program (docs/design/ffi.md ffi-F4, ffi-F9): the
     prefix its globals are renamed with, its sources' and its glue's
     modules, and the symbols of the thunks its glue defines, which keep
     their names; the objects its sources holding assembly were assembled
@@ -28,11 +28,11 @@ type c_library = { name : string; row : string }
     objects and archives define, and its `system` libraries. A stamped
     dependency's C is in its objects, so it has its archives and libraries,
     and names the C names those objects define as its archives'
-    (docs/design/ffi.md F15); with [labels], the package as its publisher's
+    (docs/design/ffi.md ffi-F15); with [labels], the package as its publisher's
     glue labels named it, it also has the sources' and glue modules an
-    optimized build retains (F13). A package that [keeps_names] has its C
+    optimized build retains (ffi-F13). A package that [keeps_names] has its C
     globals renamed as any package's are and also offered under their C
-    names (F9). *)
+    names (ffi-F9). *)
 type c_package = {
   prefix : string;
   sources : c_module list;
@@ -63,7 +63,7 @@ type c_package = {
     tier 1's table of every function leaves no callee with a single caller
     to inline. [c] is the packages' C code, which an optimized build, a
     tier and an object link into the module, and an unoptimized executable
-    links as an object of its own (docs/design/ffi.md F13, F14). *)
+    links as an object of its own (docs/design/ffi.md ffi-F13, ffi-F14). *)
 val with_program :
   ?target:string ->
   ?pack:bool ->
@@ -80,7 +80,7 @@ val with_program :
 (** [f] run on the packages' C modules for [target], the host when it is
     absent, as the program links them: each package's renamed and linked,
     and the retained modules of stamped dependencies (docs/design/ffi.md
-    F13). Stage 5 evaluates them (F16). None are given when a package links
+    ffi-F13). Stage 5 evaluates them (ffi-F16). None are given when a package links
     objects or archives apart, whose constructors may write the modules'
     globals as the program starts. They and their context are disposed
     when [f] returns or raises, so nothing may keep them past it. *)
@@ -98,11 +98,11 @@ val target_cpu : ?target:string -> unit -> (string, string) result
 
 (** The global prefix of [target]'s symbols, as its data layout gives it: `_`
     on Mach-O, none on ELF and 64-bit COFF. A glue entry's `__asm__` label
-    is its symbol after it (docs/design/ffi.md F8). *)
+    is its symbol after it (docs/design/ffi.md ffi-F8). *)
 val global_prefix : ?target:string -> unit -> (string, string) result
 
 (** The C compiler a build runs: `ZANE_CC`, else `clang`. It links, and
-    it reports where a target's C headers are (docs/design/ffi.md F1). *)
+    it reports where a target's C headers are (docs/design/ffi.md ffi-F1). *)
 val c_compiler : unit -> string
 
 (** The module's text, as [prepare] left it, copied into an OCaml string

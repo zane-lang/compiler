@@ -247,13 +247,13 @@ void zane_context_release(zane_context *c) {
 }
 
 /* A thread the program did not start, one C made, that calls a function
-   value (docs/design/ffi.md F11), or a host's thread that calls an export
+   value (docs/design/ffi.md ffi-F11), or a host's thread that calls an export
    of a dynamic library (packages.md §8.1), runs it in a context of its own, made
    when the call comes in and back in the pool once it returns: the result
    C takes holds no block. The adapter calls these only when the thread
    has no context, so they stay out of it, cold. */
 /* Set by an exported lambda's C function while it calls the lambda's
-   adapter (docs/design/ffi.md F20): a host's call gets a context whose
+   adapter (docs/design/ffi.md ffi-F20): a host's call gets a context whose
    range is `fixed-region`, which bounds each host call (memory.md §3.7). */
 _Thread_local int zane_host_call;
 

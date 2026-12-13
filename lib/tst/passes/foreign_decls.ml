@@ -1,5 +1,5 @@
 (* The C interface's declarations, checked once every signature is known
-   (spec ffi.md §3, §4, docs/design/ffi.md F7): each foreign handle's C type
+   (spec ffi.md §3, §4, docs/design/ffi.md ffi-F7): each foreign handle's C type
    and C functions, each handle type's [handle_kind], and each foreign verb against
    the declaration of its C function in its package's interface headers, as
    the build's target sees them.
@@ -379,7 +379,7 @@ and field_offsets env fields =
    and alignment. C passes a struct aligned more strictly than its fields,
    as `_Alignas` makes one, differently, and its slot would be
    under-aligned. A struct with a bit-field corresponds to no Zane type
-   (docs/design/ffi.md F6). *)
+   (docs/design/ffi.md ffi-F6). *)
 let rec struct_matches env iface fields record =
   match List.assoc_opt record iface.C.records with
   | Some { C.union = false; layout = Some l; _ } ->
@@ -774,7 +774,7 @@ let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
       (Cite.spec "ffi.md" [ "5.1" ] "only the root package and the body of an exported lambda declare a foreign variable; every other package reaches a foreign capability through one passed to it")
   (* A declared type already reported, as one that failed to resolve or a
      misplaced `^` ([Type_decls.storage]), draws no second
-     diagnostic (D4). *)
+     diagnostic (sem-D4). *)
   else if Ty.unknown declared then { Nodes.Expr.node = Nodes.Expr.Invalid; ty = Ty.Error; span }
   else
     match handle_of env declared with

@@ -1,5 +1,5 @@
 ; Differential tests of the two places where one meaning has two
-; implementations (audit F22, docs/design/optimization.md O5): each runtime
+; implementations (audit F22, docs/design/optimization.md opt-O5): each runtime
 ; function the compile-time evaluator computes against its C body
 ; (runtime_corpus.ml, with runtime_driver.c making the C calls), and each CGT
 ; node the evaluator computes against the code codegen emits for it

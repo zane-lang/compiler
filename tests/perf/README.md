@@ -147,17 +147,17 @@ repo's `langbench/` and print what it prints at the same size.
 - `leaves` is a recursion whose arguments repeat only on its last level,
   where each call does least. A table of its results hits on half its
   calls, and must stop looking, since each hit saves less than the lookups
-  cost ([`memoization.md`](../../docs/design/memoization.md) M3).
+  cost ([`memoization.md`](../../docs/design/memoization.md) memo-M3).
 - `depths` is a recursion that calls itself once, called from a loop that
   passes the same 500 depths over and over. A table of its results finds
   every call after the first pass, so its numbers rise sharply when a table
   stops being picked for such a recursion or its hits stop paying
-  ([`memoization.md`](../../docs/design/memoization.md) M1).
+  ([`memoization.md`](../../docs/design/memoization.md) memo-M1).
 - `repeats` is a heavy call in a loop that passes the same 64 arguments
   over and over, with no recursion. A table of its results hits on all but
   the first 64 calls, so its numbers rise sharply when a table stops being
   picked for such a call or its hits stop paying
-  ([`memoization.md`](../../docs/design/memoization.md) M1).
+  ([`memoization.md`](../../docs/design/memoization.md) memo-M1).
 - `borrows` is two lists of floats in a struct, read through an `&`
   reference by a recursive function that stays out of line: one list on
   every pass of a loop, the other only on the passes a comparison picks. Its

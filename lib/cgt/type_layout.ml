@@ -1,4 +1,4 @@
-(* How a TST type becomes a CGT layout (docs/design/lowering.md L5): its
+(* How a TST type becomes a CGT layout (docs/design/lowering.md low-L5): its
    machine layout, the order and offsets of its members, and where its owned
    blocks are. What a type is -- its definition, whether it is a reference
    type, which storage primitive it is, whether a member is boxed, a variant
@@ -41,7 +41,7 @@ let down ?span st path t =
       Diagnostic.bug ?span
         (Printf.sprintf "lowering: the members of `%s` grow without end" (Tty.to_string t))
 
-(* L5: a storage primitive has a machine layout, a string or a list is a
+(* low-L5: a storage primitive has a machine layout, a string or a list is a
    handle, and an array is its elements inline. A value struct has its
    members' layouts, in the order Nodes.Ty.order places them, except that a
    struct of a single member has that member's layout
@@ -51,8 +51,8 @@ let down ?span st path t =
    same shape and nothing more (memory.md §3.3), a reference is the address
    of the owner it names (§4.1), and a boxed member a pointer (adt.md §4).
    A function value is the address of the function a lambda was lifted to
-   (L14). A foreign handle is its C object's pointer and its stamp
-   (docs/design/ffi.md F12). *)
+   (low-L14). A foreign handle is its C object's pointer and its stamp
+   (docs/design/ffi.md ffi-F12). *)
 (* A boxed member's type: the address of its block, in 32 bits with image
    boxes (experimental). *)
 let box_type () = if Ref32.image_boxes () then Nodes.Ty.Box32 else Nodes.Ty.Ptr
@@ -208,10 +208,10 @@ let stride st span t =
   let size, align = Nodes.Ty.size_align (if ref_slot t then Nodes.Ty.Ref else ty st span t) in
   max 1 (Nodes.Ty.round_up size align)
 
-(* A foreign handle type's free and set thunks (docs/design/ffi.md F8),
+(* A foreign handle type's free and set thunks (docs/design/ffi.md ffi-F8),
    each recorded for the glue the first time a layout names the type. Each
    thunk is named after the type, with a suffix that no walk of the type has.
-   An outside handle's thunks reach a capability (F17), since its object is
+   An outside handle's thunks reach a capability (ffi-F17), since its object is
    outside state. A capability has neither thunk. *)
 let handle_thunks st (t : Tty.t) ((h : T.Handle.t), kind) =
   match (t, h.T.Handle.free) with
@@ -555,7 +555,7 @@ and held_types st t =
 let owns st span t = (not (Tty.is_ref t)) && positions st span t 0 [] <> []
 
 (* Whether a local of this type is held in its scope's arena: an owner, or a
-   value that owns a block, whose blocks go when the scope drains (L8). *)
+   value that owns a block, whose blocks go when the scope drains (low-L8). *)
 let held st span t = owned st t || owns st span t
 
 (* Whether an overwrite of a settled place of this type replaces a foreign

@@ -1,5 +1,5 @@
-(* What the evaluator computed, as CGT again (docs/design/optimization.md O4,
-   O7): a constant as the expression that builds it, and an output as the
+(* What the evaluator computed, as CGT again (docs/design/optimization.md opt-O4,
+   opt-O7): a constant as the expression that builds it, and an output as the
    runtime call that makes it. *)
 
 open Cgt.Nodes

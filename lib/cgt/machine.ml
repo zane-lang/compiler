@@ -1,4 +1,4 @@
-(* The machine a scalar node runs on (docs/design/optimization.md O5): one
+(* The machine a scalar node runs on (docs/design/optimization.md opt-O5): one
    definition of what each scalar node computes, read by both the code that
    runs it at compile time (Optimize.Eval) and the code that emits it
    (Codegen.Emit).
@@ -37,7 +37,7 @@ let wrap (t : Ty.t) i =
 
 (* A NaN's sign and payload are the machine's, and no program can tell one
    NaN from another, so every NaN is one canonical NaN: the same source
-   folds the same way on any machine (O6). *)
+   folds the same way on any machine (opt-O6). *)
 let canonical f = if Float.is_nan f then Int64.float_of_bits 0x7FF8_0000_0000_0000L else f
 
 (* A float as a value of [t] holds it: an [F32]'s rounded once to a single,
@@ -267,7 +267,7 @@ let convert (from : Ty.t) (into : Ty.t) =
   (* Default: any other pair of types has no conversion, so the caller does not fold it. *)
   | _ -> None
 
-(* How a fold treats an operation (O3): every one is computed at compile
+(* How a fold treats an operation (opt-O3): every one is computed at compile
    time but a library function, whose result is the C library's where the
    program runs, which the compiler's own may not match, and an [F32]
    `fma`, which the evaluator's doubles would round twice. Those give a
@@ -291,7 +291,7 @@ exception No_meaning
 (* An approximate function of the C math library, computed by the build
    machine's own, through OCaml's, in double precision. Only a `comptime`
    run computes one, since [folds] gives it as an input
-   (docs/design/comptime.md K6). *)
+   (docs/design/comptime.md ct-K6). *)
 let library (fn : Math.fn) args =
   match (fn, args) with
   | Math.Cbrt, [ a ] -> Float.cbrt a

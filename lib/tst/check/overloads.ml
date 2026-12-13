@@ -452,7 +452,7 @@ let finish_blocks env (o : candidate) : outcome =
 (* Runs [f], which checks one call, and then settles the block arguments
    deferred while it ran. A block argument no resolution typed is typed with
    its binder at the error type, so the mistakes written in it are still
-   reported, once each (D4). Should [f] raise, its blocks are dropped
+   reported, once each (sem-D4). Should [f] raise, its blocks are dropped
    untyped. *)
 let with_call_blocks env f =
   let mark = Env.next_block_id env in

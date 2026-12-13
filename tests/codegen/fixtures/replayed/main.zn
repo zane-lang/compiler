@@ -1,4 +1,4 @@
-/// What folding keeps (docs/design/optimization.md O4, O6): output made
+/// What folding keeps (docs/design/optimization.md opt-O4, opt-O6): output made
 /// while computing a value is replayed where the code was, in order; a call
 /// that runs out of the step budget, one that nests calls too deep, and one
 /// whose value is past the size cap stay runtime code, with the constant code

@@ -1,5 +1,5 @@
 /// A generic verb that never calls itself, used at 200 distinct argument
-/// types: each use is its own chain of instantiations, one deep (D12).
+/// types: each use is its own chain of instantiations, one deep (sem-D12).
 package app;
 
 alias Int = @primitives$I64;

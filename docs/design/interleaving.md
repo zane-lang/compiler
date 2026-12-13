@@ -1,11 +1,11 @@
 # Interleaving independent walks
 
-**Status: built, experimental (I9).** An optimized build interleaves the
+**Status: built, experimental (il-I9).** An optimized build interleaves the
 loops this document describes (`lib/codegen/interleave.ml`;
-`ZANE_INTERLEAVE=0` turns it off). I9 says what the first version builds,
+`ZANE_INTERLEAVE=0` turns it off). il-I9 says what the first version builds,
 where it differs from the design below, and what it measured. Its
-prerequisite, writing out a search a loop calls (I8, "Walks in
-functions"), is lowering.md L11.
+prerequisite, writing out a search a loop calls (il-I8, "Walks in
+functions"), is lowering.md low-L11.
 
 A loop whose every iteration walks a chain (a tree lookup, a short linked
 list, a binary search, a hash probe that runs on) waits on one miss per
@@ -27,7 +27,7 @@ proposed; the batched form (`group`), which waits for all W to finish,
 lost to it everywhere and was slower than plain code on lists built in
 order.
 
-## I1. The loops that qualify
+## il-I1. The loops that qualify
 
 A counted `repeat` (`Stat.Repeat`) qualifies when all of the following
 hold. The transformation needs the shape conditions; the effect
@@ -42,7 +42,7 @@ interleaved computes the same results as running them in turn.
   the walk half leaves the loop itself: a
   `return` from the function, a `leave` of a block outside the loop and a
   `?` handler that aborts or returns sit in the retire half, or are staged
-  into it (I3). The body may leave expansions inside it, which is how a
+  into it (il-I3). The body may leave expansions inside it, which is how a
   walk ends.
 - Its body holds a *walk*: an inner `repeat`, bounded by its own count,
   that reads an element of a list at an index made from the element the
@@ -52,13 +52,13 @@ interleaved computes the same results as running them in turn.
   from interleaving that the lookahead prefetch does not already give it,
   and is left to that.
 - The walk runs in the loop's own body, or in a verb written out there
-  (L11). Zane has no `break`: a search `return`s from inside its loop, and
+  (low-L11). Zane has no `break`: a search `return`s from inside its loop, and
   work after it sits after a call to the verb that performs it
   ([`control-flow.md`](https://github.com/zane-lang/spec/blob/cdbe5bb/spec/control-flow.md)
   §3.5), so a walk is ordinarily its own verb. A loop's body writes out a
   small function it calls that reads what it is given and calls itself
-  nowhere (a walk, lowering.md L11), so such a walk is in the body by the
-  time this pass sees it (I8).
+  nowhere (a walk, lowering.md low-L11), so such a walk is in the body by the
+  time this pass sees it (il-I8).
 - The lists the walk reads have handles the top of the loop can read, as
   for the lookahead prefetch: their addresses are made of slots bound
   before the loop.
@@ -69,8 +69,8 @@ statement up to and including the walk and what follows it while it
 writes only the iteration's own locals; the *retire half* begins at the
 first statement after the walk that writes a place outside the iteration
 (an outer local, a field, a list) or leaves the loop, and runs to the end
-of the body. The walk halves of W iterations interleave (I2); the retire
-halves run one at a time, strictly in iteration order (I4). So a loop
+of the body. The walk halves of W iterations interleave (il-I2); the retire
+halves run one at a time, strictly in iteration order (il-I4). So a loop
 whose iterations depend on each other only through their retire
 halves qualifies: a sum of any type, a push, a write to `out[i]`, a
 running maximum that the next iteration's retire half reads, and an
@@ -104,7 +104,7 @@ before *j*'s retire half, so:
   ([`effects.md`](https://github.com/zane-lang/spec/blob/cdbe5bb/spec/effects.md)
   §3, §8.1), and whose body, and every body it calls, touches no
   capability-backed state (§5.2): the conditions memoization already
-  checks for a table (`docs/design/memoization.md` M1), whose analysis is
+  checks for a table (`docs/design/memoization.md` memo-M1), whose analysis is
   reused rather than written again. A call with no body here, through a
   function value or into C rules the loop out.
 - *The retire half's effects.* It runs in order, so it may read and write
@@ -114,14 +114,14 @@ before *j*'s retire half, so:
   `!` calls whose bodies the effect analysis sees. It touches no
   capability-backed state (output, input, the clock), because a later
   iteration's walk half may stop the program before this retire half runs
-  (I3), and a line printed by the plain loop would then be missing. And it
+  (il-I3), and a line printed by the plain loop would then be missing. And it
   holds no walk of its own, which would be a loop in order, not one this
   pass gains on.
 - *Spawns and joins* anywhere in the body rule the loop out.
 
 **Which retire halves skip the ring.** A retire half that only combines
 integers into accumulators needs no order, and the pass applies it as each
-walk finishes rather than in turn (I4). It qualifies when every statement
+walk finishes rather than in turn (il-I4). It qualifies when every statement
 in it is `a = a ⊕ e` where `a` is a local of the function, of an integer
 type, that nothing else in the loop reads or writes, `⊕` is `+`, `*`,
 `bitAnd`, `bitOr`, `bitXor`, `min` or `max`, and `e` reads only the
@@ -136,7 +136,7 @@ value local has no reference another place could read it through (a
 reference is minted only from a settled owner,
 [`memory.md`](https://github.com/zane-lang/spec/blob/cdbe5bb/spec/memory.md)
 §2.8), so no intermediate value is observed. If the program stops part way
-(I3), what the loop wrote to memory is never read: the process ends. A
+(il-I3), what the loop wrote to memory is never read: the process ends. A
 float sum, a push and anything that reads what an earlier retire half
 wrote keep their order.
 
@@ -169,7 +169,7 @@ value. This is what C cannot prove about a pointer it was given: in Zane
 the walked structure is read-only for the loop's whole run by
 construction, not by analysis of what else might hold a pointer to it.
 
-## I2. The loop body as a state machine
+## il-I2. The loop body as a state machine
 
 The body is split at its walk into four parts, each a straight run of
 CGT statements:
@@ -177,8 +177,8 @@ CGT statements:
 - **start**, the statements before the walk, for one iteration's index;
 - **step**, one trip of the walk's body;
 - **finish**, the statements after the walk that belong to the walk half
-  (I1): they bind the iteration's own locals and nothing else;
-- **retire**, the retire half, run in iteration order (I4).
+  (il-I1): they bind the iteration's own locals and nothing else;
+- **retire**, the retire half, run in iteration order (il-I4).
 
 Each iteration's *state* is every local that is live from one part to the
 next: the walk's cursor, the locals the walk carries from trip to trip
@@ -186,7 +186,7 @@ next: the walk's cursor, the locals the walk carries from trip to trip
 reads (the key in `tree`), and the locals retire reads, which are the
 iteration's *outcome*. The pass computes this set from the CGT, which
 names every local, and refuses a loop whose state is larger than 64 bytes,
-since W of them sit in a frame and R outcomes in a ring (I4).
+since W of them sit in a frame and R outcomes in a ring (il-I4).
 
 The transformed loop, in CGT terms (`Expr.Array` of W states in a light
 scope's frame, `Array_at` to reach one, a `Switch` on a slot's stage):
@@ -199,10 +199,10 @@ s = 0
 while live > 0:                        -- one step of one walk per turn
   if stage[s] == walking:
     run one trip of step on slot s's state
-    if the walk left (I3):  run finish on slot s's state
+    if the walk left (il-I3):  run finish on slot s's state
                             write its outcome to ring[its index mod R]
                             stage[s] = empty; live -= 1
-                            retire (I4)
+                            retire (il-I4)
                             refill
     else: prefetch the element the next trip reads
   s = s + 1 == W ? 0 : s + 1
@@ -230,9 +230,9 @@ tune.
 
 A step that does not miss costs the same as before, plus the load and
 store of the slot's state, which LLVM keeps in the frame. The cost model
-in I5 is what keeps that from showing on data that fits in cache.
+in il-I5 is what keeps that from showing on data that fits in cache.
 
-## I3. How a walk ends, and how the loop stops
+## il-I3. How a walk ends, and how the loop stops
 
 **Leaving a walk.** A walk ends when its count runs out or when it leaves
 its expansion (a written-out verb's `return`). Either moves the slot to
@@ -248,7 +248,7 @@ Interleaved, iteration *k+3* may take a step before iteration *k* takes
 the step that fails, and so may be the iteration that stops the program instead.
 In a loop that cannot leave by an abort or a `return`, that is not
 observable: every write a walk half makes is to its own locals, every
-write a retire half makes is to memory (I1), the program reads none of it
+write a retire half makes is to memory (il-I1), the program reads none of it
 after a stop, the message and exit status are the same whichever
 iteration stops it, and buffered output from before the loop is flushed,
 or not, the same way. A later iteration whose plain run would never have
@@ -271,19 +271,19 @@ stage it, and rules the loop out.
 `?` handler's `abort` or `return` does, ends the function at iteration *k*
 with the writes of every iteration before *k* made and none after
 ([`error-handling.md`](https://github.com/zane-lang/spec/blob/cdbe5bb/spec/error-handling.md)
-§4). A walk half calls only functions that write nothing (I1), so such a
+§4). A walk half calls only functions that write nothing (il-I1), so such a
 call there is staged too: its result, a value or an error, is part of the
 outcome, and the `?` handler runs in the retire half. A `return` written in
-the body is in the retire half by I1's split. Retired in order, the abort
+the body is in the retire half by il-I1's split. Retired in order, the abort
 or return of iteration *k* runs after the retire halves of every iteration
 before *k* and before any after it, which is exactly the plain loop's
 writes; the later walk halves that already ran wrote only their own
 locals, which the leave throws away. An abort a handler `resolve`s inside
 the body is a value like any other.
 
-## I4. Results in iteration order
+## il-I4. Results in iteration order
 
-Retirement is one mechanism for everything the decision in I8 lists:
+Retirement is one mechanism for everything the decision in il-I8 lists:
 float and integer sums, pushes, writes to `out[i]`, running values that the
 next retire half reads, and leaves. Finish writes the iteration's outcome,
 the locals the retire half reads plus its stage ("done", "stopped", or a
@@ -302,18 +302,18 @@ were empty with iterations left, every started iteration would have
 finished and been retired, so `oldest` would equal `next` and the ring
 would have room. Retiring costs a load, a compare and a branch per
 iteration, and a copy of the outcome, which is at most the 64 bytes of
-state (I2).
+state (il-I2).
 
-A retire half that qualifies to skip the ring (I1) runs straight after
+A retire half that qualifies to skip the ring (il-I1) runs straight after
 finish, in completion order, with no entry and no `oldest`. That is the
 common integer case (`tree`'s count of keys found, `chains`' sum), and it
 costs nothing over the model's form. The pass determines it from the CGT
-alone, by the syntactic rule I1 gives: every statement of the retire half
+alone, by the syntactic rule il-I1 gives: every statement of the retire half
 is an integer `a = a ⊕ e` on a local nothing else in the loop touches or
 a store to a fresh element of a list nothing else touches, and the loop
 cannot leave. Anything else goes through the ring.
 
-## I5. The size gate
+## il-I5. The size gate
 
 Interleaving costs about 25% on short chains in cache (`chains` at
 256 KiB: ×0.74 to ×0.79) and pays from 32 MiB up; long, branchy walks
@@ -329,16 +329,16 @@ emitted beside the interleaved loop as a versioned loop's copies are:
 
 The sweep (prefetch-reorder round 8, run twice, 64 KiB to 256 MiB) sets
 the threshold at 512 KiB: `chains` runs ×0.94 to ×0.97 interleaved at
-256 KiB and ×1.85 to ×1.99 at 512 KiB, below the 2 MiB L2 rather than at
+256 KiB and ×1.85 to ×1.99 at 512 KiB, below the 2 MiB low-L2 rather than at
 it, since 16-byte nodes in random places miss the near caches well before
-the L2 fills. `tree` gains at every size swept, ×1.2 at 64 KiB, so a walk
+the low-L2 fills. `tree` gains at every size swept, ×1.2 at 64 KiB, so a walk
 whose count is a constant of 32 or more takes no size gate: a long walk
 that branches on what it reads overlaps its mispredictions too.
 
 W is 32 by default: the model's best is 32 to 128 with little between
 them, and 32 states of 64 bytes are 2 KiB of frame.
 
-## I6. Where it goes
+## il-I6. Where it goes
 
 A CGT-to-CGT pass in `lib/codegen/`, `interleave.ml`, run before
 emission on each function of an optimized build, beside
@@ -347,16 +347,16 @@ the list addresses. Writing the result as CGT, rather than in `Emit`, keeps
 `Emit` as it is and lets the result be read with `zanec --cgt` and held to
 a golden file. It needs one node CGT does not have, a prefetch, which is a
 new `Stat.Prefetch of Expr.t` that `Emit` lowers to `llvm.prefetch` (the
-lookahead prefetch would move onto it too). The effect conditions (I1) read
+lookahead prefetch would move onto it too). The effect conditions (il-I1) read
 the same facts memoization reads, which the pass gets from the program
 rather than computing again. `ZANE_INTERLEAVE=0` turns it off, as the
 experimental passes beside it are turned off.
 
-## I7. How it is tested and measured
+## il-I7. How it is tested and measured
 
 - `tests/objects/facts_test.py` and a fixture: a `tree`-shaped loop is
   interleaved in an optimized build and not in a plain one; each rule of
-  I1 has a loop that breaks it and is left alone (a walk over a list the
+  il-I1 has a loop that breaks it and is left alone (a walk over a list the
   loop pushes onto, a probe of a table the loop inserts into, a write
   before the walk, a print in the retire half, a walk-half call through a
   function value); a walk that reads out of range stops the program with
@@ -370,17 +370,17 @@ experimental passes beside it are turned off.
 - The CGT of one interleaved loop held to a golden file.
 - `docs/experiments/prefetch-reorder/programs/`: `tree`, `chains` and a
   `combo` program, plain against interleaved, paired run by run, at
-  256 KiB, 32 MiB and 2 GiB, and the gate sweep of I5.
+  256 KiB, 32 MiB and 2 GiB, and the gate sweep of il-I5.
 - `tests/perf` measures estimated cycles, which cannot show the gain
   (Callgrind runs misses one after another) and will show the extra
   instructions; a program it slows is checked against the wall clock
   before the pass lands.
 
-## I8. Open questions for review
+## il-I8. Open questions for review
 
 - **Walks in functions. Decided and done.** The maintainer made writing
   functions out a prerequisite of this pass, and it is built (lowering.md
-  L11, "walk"): a call in a loop's body writes out a function that is given
+  low-L11, "walk"): a call in a loop's body writes out a function that is given
   a list or reference to read, writes none of it, takes no owner, calls
   itself nowhere, declares no abort and is at most 120 nodes. A `return`
   inside its loop leaves only the copy, and nothing inside a walk is
@@ -389,19 +389,19 @@ experimental passes beside it are turned off.
   written out where their loops call them.
 - **Ordered effects. Decided.** The first version handles anything that
   can be done in batch: the body splits into a walk half that runs out of
-  order and a retire half that runs strictly in iteration order (I1), and
-  retirement is one general mechanism, a ring of outcomes (I4), that
+  order and a retire half that runs strictly in iteration order (il-I1), and
+  retirement is one general mechanism, a ring of outcomes (il-I4), that
   carries integer and float sums, pushes, writes to `out[i]`, and aborts
   and returns, staged so the first failing iteration in source order is
-  the iteration that leaves (I3). Integer accumulators and stores to fresh
-  elements skip the ring by a syntactic rule, proved in I1. What still
-  rules a loop out is listed under I1's independence conditions.
+  the iteration that leaves (il-I3). Integer accumulators and stores to fresh
+  elements skip the ring by a syntactic rule, proved in il-I1. What still
+  rules a loop out is listed under il-I1's independence conditions.
 - **Huge pages.** The model found them worth ×2 to ×2.7 on light loops by
   themselves, which no transformation here gives. They are a runtime
   change (`madvise` on large blocks) and independent of this pass, but
   they multiply its gains; they could be the next step instead.
 
-## I9. What the first version builds
+## il-I9. What the first version builds
 
 The pass is a CGT-to-CGT rewrite of each function of an optimized build,
 run as `Emit` takes the function (`Interleave.func`), with one new node,
@@ -409,13 +409,13 @@ run as `Emit` takes the function (`Interleave.func`), with one new node,
 prefetch: the element at an index of a list, made only when the index is
 inside it. `ZANE_INTERLEAVE_REPORT=1` names each loop holding a walk and
 whether it was interleaved, and for one left alone, which check refused
-it. Where it differs from I1 to I6:
+it. Where it differs from il-I1 to il-I6:
 
 - **The slots are the ring (R = W).** Iteration *k* runs in slot *k* mod W,
   and a slot is given iteration *k* + W only once *k* has retired, so the
   iterations in flight are always the W after the oldest unretired iteration and
   retirement needs no separate ring. A slow walk holds its slot, and slots
-  that finish after it wait. A retire half that skips the ring (I1) is
+  that finish after it wait. A retire half that skips the ring (il-I1) is
   applied as soon as its walk ends and frees its slot at once, which is
   the model's `amac`; sums of integers, the common case, take that path.
 - **A slot's state is locals, not an array.** Each slot gets its own copy
@@ -432,9 +432,9 @@ it. Where it differs from I1 to I6:
   per-miss stages would give it.
 - **No leave of the loop yet.** A body that can `return` or leave the loop
   (an abort's handler that returns) is left alone, so the staged stop and
-  the ordered abort of I3 are designed and not built. A failed index
+  the ordered abort of il-I3 are designed and not built. A failed index
   check in a walk half stops the program at once, which is unobservable
-  in a loop that cannot leave (I3).
+  in a loop that cannot leave (il-I3).
 - **No calls.** Calls of any kind in the body rule the loop out rather
   than being checked against memoization's facts: the walk is written out
   by then, and a call in the retire half could print.
@@ -443,7 +443,7 @@ it. Where it differs from I1 to I6:
   points at, which was there before the slot; anything else is taken to
   overlap.
 - **The gate** is in the CGT: at least 2W iterations, and walked lists
-  whose count times stride add up to 512 KiB (I5), or, for a loop that
+  whose count times stride add up to 512 KiB (il-I5), or, for a loop that
   retires in any order, a walk whose count is a constant of 32 or more.
   A loop that retires in order took 17% longer in cache with a long walk
   and no size gate (`found` in round 9), so it keeps the gate.

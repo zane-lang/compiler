@@ -1137,7 +1137,7 @@ let runtime_tuning () =
 (* ---------------------------------------------------------------------- *)
 
 (* A release's thunk label names its package before the verb and in each
-   of the package's own types the verb names (docs/design/ffi.md F13). *)
+   of the package's own types the verb names (docs/design/ffi.md ffi-F13). *)
 let respelled_labels () =
   check "a package respelled throughout a symbol"
     (Rewrite.respell ~from:"v1%00%lib$" ~into:"!lib$" "v1%00%lib$next(this v1%00%lib$State).ffi"

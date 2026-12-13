@@ -1,12 +1,12 @@
 (* Values crossing between stage 5's two evaluators in the target's C
-   layout (docs/design/ffi.md F18). A foreign call's arguments, known
+   layout (docs/design/ffi.md ffi-F18). A foreign call's arguments, known
    values of [Eval], are each written into an allocation of the C
-   evaluator's laid out as codegen lays out the slot (F10), padding bytes
+   evaluator's laid out as codegen lays out the slot (ffi-F10), padding bytes
    zero; the thunk runs; and the result slot is read back. A string,
    array or list C reads is a read-only copy of its bytes standing for
    storage whose identity is unknown, so the fold stops where C compares
    its address with another address. A function value C takes is its C
-   entry (F11), and the Zane evaluator runs the entry's call of the
+   entry (ffi-F11), and the Zane evaluator runs the entry's call of the
    lambda's adapter. *)
 
 open Cgt.Nodes
@@ -41,7 +41,7 @@ let stride t =
    allocation of their own, and its address. *)
 let view c ~size ~align write =
   (* Copying the bytes costs a step for each 64, as C copying them does
-     (F19). *)
+     (ffi-F19). *)
   C_eval.spend c (size / 64);
   let a = M.alloc ~readonly:true (M.View { empty = size = 0 }) ~size ~align in
   write a;
@@ -56,13 +56,13 @@ let rec write prog c (p : M.ptr) (t : Ty.t) (v : v) =
   | Ty.I32, VInt i -> scalar (C_ir.Int 32) (M.int 32 i)
   | Ty.I64, VInt i -> scalar (C_ir.Int 64) (M.Int (64, i))
   (* A NaN of the Zane side has whatever bits the running program gave it:
-     no Zane program can tell those bits apart (O5), but C can. *)
+     no Zane program can tell those bits apart (opt-O5), but C can. *)
   | Ty.F32, VFloat x -> scalar C_ir.Float (C_ops.of_float false x)
   | Ty.F64, VFloat x -> scalar C_ir.Double (C_ops.of_float true x)
   | Ty.Ptr, VNull -> scalar C_ir.Ptr M.Null
   | Ty.Ptr, VForeign (C x) -> scalar C_ir.Ptr x
   | Ty.Ptr, VFunc s -> scalar C_ir.Ptr (entry prog c s)
-  (* An array lent in place (F10): C reads a copy of its elements. *)
+  (* An array lent in place (ffi-F10): C reads a copy of its elements. *)
   | Ty.Ptr, VPtr q -> (
       match ty_at q.cell.ty q.path with
       | Ty.Array (e, n) ->
@@ -97,7 +97,7 @@ let rec write prog c (p : M.ptr) (t : Ty.t) (v : v) =
      run. *)
   | _ -> stop "a value C cannot take"
 
-(* The C entry of the function value [symbol] (F11). *)
+(* The C entry of the function value [symbol] (ffi-F11). *)
 and entry prog c symbol =
   match (Hashtbl.find_opt prog.callbacks symbol, prog.ir) with
   | Some cb, Some ir -> C_eval.function_address c (C_ir.labelled ir cb.Callback.entry)
@@ -151,7 +151,7 @@ let rec read c (p : M.ptr) (t : Ty.t) =
   | _ -> stop "a result C cannot give"
 
 (* A slot of [t]'s C layout holding [v], its padding bytes zero, as
-   codegen's slots are (F10). *)
+   codegen's slots are (ffi-F10). *)
 let slot prog c t v =
   let size, align = Ty.size_align t in
   let a = M.alloc M.Stack ~size:(max size 1) ~align in
@@ -181,7 +181,7 @@ let call prog c (f : Foreign.t) (args : (v * Ty.t) list) (ret : Ty.t) =
   match result with Some r -> read c r ret | None -> VUnit
 
 (* The CGT type a value of shape [s] has as a function value's argument or
-   result (F11): a value type of one field has its field's type. *)
+   result (ffi-F11): a value type of one field has its field's type. *)
 let rec shape_ty (s : Callback.shape) =
   match s with
   | Callback.Scalar t -> t
@@ -222,7 +222,7 @@ let rec reorder ~to_c (s : Callback.shape) (v : v) =
    arguments read from the slots whose addresses the table holds, each
    struct rebuilt in Zane's order, the lambda run by [zane], and its result
    written into the result slot in C's order, as the adapter does at run
-   time (docs/design/ffi.md F11). *)
+   time (docs/design/ffi.md ffi-F11). *)
 let adapter prog c name args zane =
   match prog.ir with
   | None -> None

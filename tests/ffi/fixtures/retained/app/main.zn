@@ -1,4 +1,4 @@
-/// Calls into a dependency's C (docs/design/ffi.md F13): each prints the
+/// Calls into a dependency's C (docs/design/ffi.md ffi-F13): each prints the
 /// same whether the dependency is compiled in or linked as a release
 /// whose C the build retains, inlining what it may copy and calling the
 /// rest.

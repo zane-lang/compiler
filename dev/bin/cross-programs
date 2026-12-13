@@ -14,7 +14,7 @@ set -euo pipefail
 # (docs/design/tiers.md). `survey` is built against
 # geometry's objects, both the one built from source with geometry's stamp
 # and geometry's placeholder object rewritten with it
-# (docs/design/separate-compilation.md C7, C9). Each program NAME has
+# (docs/design/separate-compilation.md sep-C7, sep-C9). Each program NAME has
 # NAME.out, the output it must write, NAME.status, the status it must
 # exit with, and NAME.args when the fixture is run with arguments, one per
 # line; a fixture's `flags` file, one per line, is what both builds are made

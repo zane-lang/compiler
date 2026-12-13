@@ -1,5 +1,5 @@
 (* The rewriter's change to one symbol name (docs/design/separate-compilation.md
-   C5, C9): every `!` becomes the stamp. A symbol contains no other `!`,
+   sep-C5, sep-C9): every `!` becomes the stamp. A symbol contains no other `!`,
    since no operator is spelled with one and a mutating call's `!` is not
    part of the verb's name. *)
 
@@ -29,7 +29,7 @@ let is_tag_char = function
   | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '.' | '_' | '+' | '-' -> true
   | _ -> false
 
-(* Remapping's change to one symbol name (C11, dependencies.md §15.6):
+(* Remapping's change to one symbol name (sep-C11, dependencies.md §15.6):
    every stamp [from] becomes [to_]. A stamp starts a package's name, so an
    occurrence of [from] counts only where no tag character comes before it,
    or where only the `_` that Mach-O puts before every name comes before

@@ -4,7 +4,7 @@
 
    A thread reads messages into a queue, so the server can take every
    message that arrived while it was checking and act on the last edit only
-   (docs/design/language-server.md, D10). *)
+   (docs/design/language-server.md, lsp-D10). *)
 
 type message =
   | Request of { id : Yojson.Safe.t; method_ : string; params : Yojson.Safe.t }

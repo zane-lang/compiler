@@ -374,7 +374,7 @@ let owning parent (m : member) =
       false
 
 (* The members laid out in the holder's own bytes (docs/design/lowering.md
-   L5): its fields and payloads, the type a distinct type wraps, and a fixed
+   low-L5): its fields and payloads, the type a distinct type wraps, and a fixed
    array's elements. A reference holds an address, a list's elements are in
    its block, and an array of no elements holds nothing, so no cycle of
    layouts passes through any of these. *)
@@ -450,7 +450,7 @@ let reached t ~follow root =
   List.rev !out
 
 (* ---------------------------------------------------------------------- *)
-(* Boxing, pooling and collapsing (adt.md §4, docs/design/lowering.md L5)  *)
+(* Boxing, pooling and collapsing (adt.md §4, docs/design/lowering.md low-L5)  *)
 (* ---------------------------------------------------------------------- *)
 
 (* Whether [member]'s type leads back to [holder] along the members [follow]
@@ -485,7 +485,7 @@ let boxed t holder member =
 
 (* Experimental (docs/experiments/goose-comparison): with
    ZANE_POOLED_VARIANTS=1 in the environment, a variant whose payload leads
-   back to it is pooled (docs/design/lowering.md L5). *)
+   back to it is pooled (docs/design/lowering.md low-L5). *)
 let pooling () = Switches.get Switches.pooled_variants
 
 (* Default: only a roaming type has a mode to remove; every other type, a new one included, is
@@ -511,7 +511,7 @@ let cycle_struct t ty =
   | _ -> false
 
 (* A value struct with one member that is not boxed is laid out as that
-   member (L5), so reading or storing the member is reading or storing the
+   member (low-L5), so reading or storing the member is reading or storing the
    struct. *)
 let collapsed t ty =
   let ty = underlying t ty in

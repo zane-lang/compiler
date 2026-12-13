@@ -1,13 +1,13 @@
 (* The C runtime's functions that emitted code calls (docs/design/lowering.md
-   L17), as runtime/zane.h declares them. A call names a runtime function by
+   low-L17), as runtime/zane.h declares them. A call names a runtime function by
    this variant, so a misspelled function is a compile error, and the unit tests check
    every [signature] against the prototype in zane.h, so the two
    declarations cannot drift apart. [Region_at] to [Defer_return], and
    [Handle_end] and [Handle_set], are called only by the walks codegen
    emits for each type (lib/codegen/walks.ml). [Callback_attach] and
    [Callback_detach] are called only by a lambda's adapter, on a thread
-   without a context (docs/design/ffi.md F11), and [C_held_new] to
-   [C_held_end] only by an exported lambda's adapter (F22). A removal records
+   without a context (docs/design/ffi.md ffi-F11), and [C_held_new] to
+   [C_held_end] only by an exported lambda's adapter (ffi-F22). A removal records
    whether the list's elements are scalars only, with no handle among their
    bytes (Ty.holds_handle): codegen makes the removal in line, and its tag for
    the elements it moves depends on that flag (Emit.remove). *)
@@ -163,7 +163,7 @@ type fn =
    and [Ptr] any pointer, a function's included. *)
 type ty = Void | I32 | I64 | F32 | F64 | Ptr
 
-(* How a fold treats a call (docs/design/optimization.md O3, read by
+(* How a fold treats a call (docs/design/optimization.md opt-O3, read by
    Optimize.Intrinsics). [Computed] runs at compile time. [Output] runs too,
    and its output is replayed where the folded code was. [Input] gives a
    value only the running program has, such as its arguments, or one the
@@ -176,7 +176,7 @@ type write = Prints | Sets_threads | Writes_files
 
 (* The capability-backed state a call reads (spec effects.md §5.3), which
    no implicit fold may read and which a call marked `comptime` reads from
-   the build machine (docs/design/comptime.md K6): the program's arguments,
+   the build machine (docs/design/comptime.md ct-K6): the program's arguments,
    the monotonic clock, and the program's files. *)
 type read = Reads_arguments | Reads_clock | Reads_files
 

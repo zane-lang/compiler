@@ -1,10 +1,10 @@
-(* Where lowering places a struct's members (docs/design/lowering.md L5):
+(* Where lowering places a struct's members (docs/design/lowering.md low-L5):
    in decreasing order of alignment, those of one alignment in declaration
    order, packed when C's layout would pad them, and a member reached by
    its place there; how a sum is laid out, packed with a one-byte tag or
    its tag in a spare byte of its payload; and a C-compatible value type
    rebuilt in C's declaration order as it crosses into C and back
-   (docs/design/ffi.md F10). *)
+   (docs/design/ffi.md ffi-F10). *)
 
 open Support
 module Ty = Tst.Ty

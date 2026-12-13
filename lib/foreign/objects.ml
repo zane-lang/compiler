@@ -1,5 +1,5 @@
 (* A package's C that reaches the link as objects rather than through its
-   module (docs/design/ffi.md F4, F9): an `archive` row's static library,
+   module (docs/design/ffi.md ffi-F4, ffi-F9): an `archive` row's static library,
    read member by member, and each C source whose module holds assembly,
    emitted as an object of its own (object_stubs.cpp). The symbols an
    object defines are what renaming needs of it, and its sections what

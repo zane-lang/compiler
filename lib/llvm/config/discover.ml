@@ -205,7 +205,7 @@ let add pipeline a b c =
    simplification, once each function's locals are in registers, and
    inductive range check elimination after the loop passes that first
    rotate each loop and hoist its loads. A second pipeline is the same with
-   runtime loop unrolling off, for tier 1 (docs/design/tiers.md T2). The
+   runtime loop unrolling off, for tier 1 (docs/design/tiers.md tier-T2). The
    pipeline text is printed by the `opt` of the LLVM that llvm-config
    describes, so it is exactly that LLVM's pipeline. *)
 let o2_pipeline () =
@@ -222,7 +222,7 @@ let o2_pipeline () =
    intrinsics), as an OCaml list of each file's name and text, taken from
    clang's resource directory. They are written into the cache and named with
    `-resource-dir`, so the C compiler that is asked for the target's headers
-   never supplies its own (docs/design/ffi.md F1). Only the top level is
+   never supplies its own (docs/design/ffi.md ffi-F1). Only the top level is
    taken: the subdirectories wrap other languages' headers (CUDA, OpenMP,
    C++). *)
 let builtin_headers () =

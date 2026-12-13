@@ -1,7 +1,7 @@
 # Semantics: designing the TST
 
 > **Status: built.** Stage 3 — the passes that turn the SST into the typed
-> syntax tree — follows this design. Each decision is numbered (**D1**…). The
+> syntax tree — follows this design. Each decision is numbered (**sem-D1**…). The
 > questions the first draft left open are answered in §8. Where the spec is
 > silent and the compiler had to pick a rule, §9 records the rule it follows.
 
@@ -27,19 +27,19 @@ modules by role; module names stay flat, so `passes/collect.ml` is `Collect`:
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
 | `passes/introductions.ml` | The introductions a verb's signature writes, as a list that passes 2, 4 and 5 query: which parameter introduces each type parameter, which type parameters a parameter marks, and whether a method's subject is a type parameter |
 | `model/messages.ml` | The diagnostic messages that more than one module reports, such as the list of implicit constructors that make a conversion ambiguous, each worded once |
-| `model/scope.ml` | The identifiers visible at a declaration, each with the span of its declaration, and `Scope.declare`, which reports a declaration that declares an identifier twice in one list or reuses one in scope (D14) |
+| `model/scope.ml` | The identifiers visible at a declaration, each with the span of its declaration, and `Scope.declare`, which reports a declaration that declares an identifier twice in one list or reuses one in scope (sem-D14) |
 | `passes/verb_signatures.ml` | Pass 4 |
 | `check/` | Pass 5: the recursive walk, one module per kind of construct (`expressions.ml`, `statements.ml`, `function_calls.ml` and the others `check.ml` lists), which `check.ml` assembles by handing its two recursive entry points to each body's first context as a record (`Context.walk`, read through `walk.ml`), and beside it the one resolution every form of call goes through (`call_sites.ml`), its scopes (`context.ml`), instantiation (`instances.ml`), the rule a local and a package constant are declared by (`declarations.ml`), each constant's type and value (`constants.ml`), overload resolution (`overloads.ml`), the arguments the checker supplies to a call (`supplied.ml`), `termination.ml`, `coverage.ml`, and `program.ml`, which runs the walk over every body |
 | `model/ty.ml`, `model/signature.ml` | Types (§4), and the facts a call site needs about a verb |
-| `model/call.ml` | The view of one resolved call that every analysis and lowering reads: each argument with the parameter it fills, that parameter's type at the call's instance, and its role (D8) |
+| `model/call.ml` | The view of one resolved call that every analysis and lowering reads: each argument with the parameter it fills, that parameter's type at the call's instance, and its role (sem-D8) |
 | `model/types.ml` | The type table pass 3 fills, the members a value of each type holds and the walk over those members, and each type's classification, which the checker and lowering both read (§4) |
 | `model/intrinsic.ml` | The closed variants of the intrinsics: the primitive types, each intrinsic's lowering, and the row of its behaviour (§2) |
-| `model/intrinsics.ml` | The intrinsic namespaces (D3): each primitive type, each intrinsic's signature with its row, and the catalogue of the names a program writes in them, which the language server offers |
-| `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` D17) |
+| `model/intrinsics.ml` | The intrinsic namespaces (sem-D3): each primitive type, each intrinsic's signature with its row, and the catalogue of the names a program writes in them, which the language server offers |
+| `model/intrinsic_docs.ml` | A description of each intrinsic, which the language server shows (`language-server.md` lsp-D17) |
 | `model/traverse.ml` | The children of each expression and statement, which the collecting analyses walk the tree by, and `Traverse.iter`, which visits every statement and expression of a body; its header names each collecting walk and the context it carries |
-| `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (D9); the module's header names the passes that still bind a literal's payload themselves, and why |
-| `analyses/` | The analyses over the finished tree (D1) |
-| `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` D5) |
+| `model/entries.ml` | The entries of an array or map literal by the part each falls in (elements, keys or values), and the entry types of its concept type, which a pass that steps into a literal reads (sem-D9); the module's header names the passes that still bind a literal's payload themselves, and why |
+| `analyses/` | The analyses over the finished tree (sem-D1) |
+| `model/uses.ml` | Each name a check resolved and its target, recorded when the language server asks (`language-server.md` lsp-D5) |
 | `index.ml` | What the language server reads of a check: the recorded uses, and a description of each declaration, from the names, types and signatures of passes 1 to 4 |
 | `semantics.ml` | The passes, run in order |
 
@@ -71,7 +71,7 @@ Stage 3 is "semantics" — name resolution, type checking, and every other check
 the spec states. Those are not all the same kind of work, and not all of them
 belong in the pass that builds the tree.
 
-**D1. The TST is the output of name resolution and type checking. Every other
+**sem-D1. The TST is the output of name resolution and type checking. Every other
 semantic check is an analysis *over* the finished TST.** An analysis reads the
 tree and reports diagnostics; it adds no nodes. Where it produces a fact a
 caller needs — a parameter's resting place — the fact goes in a
@@ -105,7 +105,7 @@ Whether a call reads or writes capability-backed state
 ([`effects.md`](https://github.com/zane-lang/spec/blob/54b3566/spec/effects.md) §5.2) is not a semantic check either. No program is
 rejected for it: it settles only what may be evaluated at compile time or
 run in parallel, which is stage 5's to decide
-([`optimization.md`](optimization.md) O3).
+([`optimization.md`](optimization.md) opt-O3).
 
 ---
 
@@ -125,7 +125,7 @@ for stages 1 and 2, which never look past the file. It is not enough for stage
   dependency. Without one, a program writes the storage primitives
   (`@primitives$I64`) directly or declares its own types over them.
 
-**D2. Semantics takes a set of packages: the root plus its dependencies, each
+**sem-D2. Semantics takes a set of packages: the root plus its dependencies, each
 given as a directory.** Fetching, versioning and the manifest
 ([`dependencies.md`](https://github.com/zane-lang/spec/blob/e0b4249/spec/dependencies.md))
 stay out of scope: they are `zane`'s, which reads the manifest and hands the
@@ -140,13 +140,13 @@ fixtures name theirs. Each file must begin with a `package` line naming it
 stamp is known by its stamped name, and no two packages may share that
 identity; a package's imports name packages through the keys the driver
 gives it, or by name when the build is given no keys at all
-([`separate-compilation.md`](separate-compilation.md) C10). `--check` runs semantics and prints only diagnostics, the C compiler's
-warnings of the packages being worked on among them ([`ffi.md`](ffi.md) F3), and
+([`separate-compilation.md`](separate-compilation.md) sep-C10). `--check` runs semantics and prints only diagnostics, the C compiler's
+warnings of the packages being worked on among them ([`ffi.md`](ffi.md) ffi-F3), and
 `--root` makes a root without `main` an error (§6.2), unless it is a
 plugin package's, which carries an export line or declares an exported
 lambda (`packages.md` §8.1, `Driver.root_kind`).
 
-**D3. The compiler never names `core`.** `core` is an ordinary package
+**sem-D3. The compiler never names `core`.** `core` is an ordinary package
 ([`types.md`](https://github.com/zane-lang/spec/blob/b0675d6/spec/types.md) §2.6), so the compiler reads it as source and checks it by the
 same rules as every other package, and names none of its members. Whether
 `Int` is a distinct type over `@primitives$I64` or a struct wrapping one is
@@ -340,7 +340,7 @@ its own walk, rather than with a fork.
    pool's state or events filled with a reference type
    ([`concurrency.md`](https://github.com/zane-lang/spec/blob/bdb1070/spec/concurrency.md)
    §6.1; what an element's `&`s name is checked per element, under **Pool
-   elements** in D1), and through
+   elements** in sem-D1), and through
    a generic alias as through the type it names; a type that holds itself at
    a growing argument
    ([`generics.md`](https://github.com/zane-lang/spec/blob/8298a3a/spec/generics.md)
@@ -391,7 +391,7 @@ its own walk, rather than with a fork.
      (`types.md` §4.4–§4.5);
    - enum-map exhaustiveness (`adt.md` §6);
    - the C interface's declarations, last, once every signature is known
-     (`lib/tst/passes/foreign_decls.ml`, [`ffi.md`](ffi.md) F7): each
+     (`lib/tst/passes/foreign_decls.ml`, [`ffi.md`](ffi.md) ffi-F7): each
      foreign handle's C type and C functions, each handle type's `handle_kind`, read
      from the foreign verbs that make it, and each foreign verb against its
      C function's declaration in its package's interface headers, with what
@@ -412,7 +412,7 @@ its own walk, rather than with a fork.
    its type when its value is typed, so a value that names its own constant,
    directly or through other such constants, is an error.
 
-Then the analyses of D1's right-hand column run over the finished tree.
+Then the analyses of sem-D1's right-hand column run over the finished tree.
 `lib/tst/model/bodies.ml` lists the code they walk: each verb's body, each
 declared subscript's value, each constant's value, each enum map's entries,
 each field constructor's default, and each instance of a generic verb or
@@ -575,7 +575,7 @@ The root's `main` cannot exit either: the runtime calls it from no block
 
 **Expansions** (`lib/tst/analyses/expansions.ml`). A verb that takes a block
 or a literal has no function of its own: each call to it is written out in
-place of the call ([`lowering.md`](lowering.md) L11). So such a verb is an
+place of the call ([`lowering.md`](lowering.md) low-L11). So such a verb is an
 error when its body reaches a call to itself, directly or through other such
 verbs. A call in the default of an entry that a field-constructor call
 omits counts as written at that call, since lowering writes the default out
@@ -699,7 +699,7 @@ parameters and a handler's binder have no arguments to check and are not constan
 the `this` of a lambda written as a pool's step, which is an element of a
 pool and so already passes.
 
-**D4. Diagnostics accumulate.** A pass that stops at the first error fails the
+**sem-D4. Diagnostics accumulate.** A pass that stops at the first error fails the
 author once per mistake. The parser reports the first syntax error in each
 declaration that does not parse and restarts at the next declaration after
 it, though a file with any syntax error goes no further than the parse. A `{`
@@ -728,8 +728,8 @@ type t =
   | Concept of concept                            (* literals, blocks, Type *)
   | Verb of verb                                  (* a function type *)
   | Param of param                                (* inside a generic declaration *)
-  | Veiled of param                               (* a veiled value's type, see D4 *)
-  | Error                                         (* see D4 *)
+  | Veiled of param                               (* a veiled value's type, see sem-D4 *)
+  | Error                                         (* see sem-D4 *)
 
 and arg = Type of t | Number of number
 and number = Known of int | Number_param of param
@@ -769,7 +769,7 @@ check does not look inside a function type. `Ty.to_string` and
 own spelling. `tests/unit/type_children.ml` checks each constructor's
 parts, and that `Ty.map_parts` and `Ty.zip` keep each part in its place.
 
-**D5. An `alias` is expanded when it is resolved, and a `type` gets an identity
+**sem-D5. An `alias` is expanded when it is resolved, and a `type` gets an identity
 of its own.** An alias is "an interchangeable alternate name"
 (`types.md` §5.2), so after pass 3 it has no identity left to carry. A `type`
 is "structurally equal to its right-hand side but not interchangeable with it"
@@ -779,10 +779,10 @@ type table as its definition. Type equality is then structural equality on
 `Ty.Error` and a veiled type equal only themselves, so a search, a
 deduplication or a lookup never matches a type that failed to resolve.
 `Ty.agrees` checks an actual type against an expected one, and accepts
-`Ty.Error` and a veiled type at any depth (D4).
+`Ty.Error` and a veiled type at any depth (sem-D4).
 
 `Type_id` is the defining package's identity
-([`separate-compilation.md`](separate-compilation.md) C10) plus the name. That is also how a symbol will
+([`separate-compilation.md`](separate-compilation.md) sep-C10) plus the name. That is also how a symbol will
 be named in the binary, because "the package name a compiled symbol carries is
 always the defining package's own name" (`packages.md` §3.3). The type table
 keeps, for each `Type_id`:
@@ -851,7 +851,7 @@ whether or not anything uses the type. Its graph is the one Go's
 cycle through a growing edge. The rule is wider than a cycle: `A<T, U>`
 holding `A<Array<U, 2>, U>` passes back a larger argument and is rejected,
 though its instances are finite. The member's type becomes the type of an
-expression that failed to type (D4), so no later walk follows it.
+expression that failed to type (sem-D4), so no later walk follows it.
 
 `&` members are followed like any other. A reference is an address, so an
 expanding one would not stop a layout, but the borrow checker follows
@@ -884,7 +884,7 @@ its length for each member.
 
 ## 5. Typing is bottom-up
 
-**D6. Every expression's type is computed from its parts alone; no expected type
+**sem-D6. Every expression's type is computed from its parts alone; no expected type
 flows down.** The spec supports this directly:
 
 - A literal's type is a concept type. `20` is `@concepts$Int` and `2.5`
@@ -983,9 +983,9 @@ Where the typing rules need care:
 | Method call | Candidates from the subject type's home package, then the current package, then, when neither has one that applies, the methods for a subject of any type that the file writes bare: the current package's and those an import brings (`functions.md` §6.1, `generics.md` §3.7). A method for any type is in no type's home, so only that third stage and a qualified callee reach it; a qualified callee names its package. The subject is never coerced (`types.md` §4.6): `Overloads.try_candidate` converts no argument at a method's first parameter (`Call.is_subject`). `:` must call a non-`mut` method and `!` a `mut` one (§2.5). |
 | Worker | `subject!@controlflow$work(step)` and `subject!@controlflow$register(source, step)` are `mut` methods over a generic subject `S` in the intrinsic table, named with their namespace (`functions.md` §6.2). `Method_calls.method_call` sends them to `Function_calls.worker_call`, and the function form is rejected. Every check and analysis that follows a `!` call's write follows theirs: the subject is never coerced and must be writable. The step is `R[this S] mut`; the checker reads `R` off it and appends a last argument, `test`, a lambda `@primitives$Bool(result R)` returning `result` through the implicit constructor to `@primitives$Bool`, so the conversion a condition gets at `branch` is made of the step's result (`control-flow.md` §4.1). |
 | Worker pool | `@primitives$WorkerPool<T, S, E>` is a reference primitive and `@primitives$EventSource` a value primitive, a timer's interval as an `I64` (`concurrency.md` §6). The constructor's funnel is `F[this S, E] mut`, so `E` is read off its parameter, and `F` is any type, so that `core` passes a funnel returning its own `Unit`. `start` has four overloads, with state or without and with sources or without, each spelled apart (`@primitives$start`, `startOn`, `startAlone`, `startAloneOn`). A call resolves against the overload without its last parameters, and `Supplied.pool_method` then appends what the checker supplies: `test`, as for a worker, and for a pool with state `publish`, a lambda `P(event E) { return @primitives$publish(event); }` whose return converts the `@primitives$Unit` to the `P` the step's publish function returns, through the implicit constructor. No program names `@primitives$publish`. The stateless overloads take a pool of any `S` and `E`, which `core` narrows. `elements` is rejected on a pool of reference-typed elements, since a copy of an owner would be a second owner. |
-| Operator | Candidates from the operand types' home packages only; imports add none (`operators.md` §2.2). An operand is passed as written, so resolution stops after the generic phase and a literal operand needs an overload declaring its concept type (§2.7). `~` on a numeric literal calls nothing: it is typed as the literal of the opposite sign, and on a literal parameter as an internal `@concepts$negate` call that lowering folds once the literal is known. A swapped `Op` is resolved as the primitive with operands in passed order (see D8). |
-| Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
-| `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) K1, K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. A marked call, like a spawned one, takes no block: `Calls.takes_no_block` reads the checked call's view (`Call.takes_block`), so the rule sees the parameter types at the instance the call names, and holds for a constructor as for a verb. |
+| Operator | Candidates from the operand types' home packages only; imports add none (`operators.md` §2.2). An operand is passed as written, so resolution stops after the generic phase and a literal operand needs an overload declaring its concept type (§2.7). `~` on a numeric literal calls nothing: it is typed as the literal of the opposite sign, and on a literal parameter as an internal `@concepts$negate` call that lowering folds once the literal is known. A swapped `Op` is resolved as the primitive with operands in passed order (see sem-D8). |
+| Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (sem-D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
+| `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) ct-K1, ct-K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. A marked call, like a spawned one, takes no block: `Calls.takes_no_block` reads the checked call's view (`Call.takes_block`), so the rule sees the parameter types at the instance the call names, and holds for a constructor as for a verb. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
 | Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). Until its call resolves, the checker holds the argument as `Overloads.Pending.Deferred_block`, an id, so no untyped block can reach the tree; `Overloads.with_call_blocks` brackets each call, and types a block no resolution reached with its binder at the error type, so its mistakes are still reported. After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter of type `T`: it borrows the value, or holds the reference when `T` is an `&` type. `Block<&T>` and `Block<T>` are therefore different types, and a block parameter is handed on only where its type argument matches. A type parameter that a block parameter's type argument names is fixed by an `&` argument to that `&` type, the argument's own type (`generics.md` §5.2), so `run` given an `&T` value runs its block with `&T` (`Overloads.held`); a `^` argument fixes it without the `^`, so `run` borrows a roaming owner. A block is no value: it fixes no type parameter, no function type takes one, and no `return` or `abort` hands one on. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1). No introduction appears anywhere inside `Block<...>`, because the type argument introduces no parameter (`generics.md` §4.4, §5.5), and an instance's type argument is checked as a parameter's type is (`Type_decls.wrong_kind`). A block parameter that a body passes at two calls counts as running more than once (`Repeats`). |
 | Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements `T` is their concept type, which fixes a parameter at a marked occurrence like any other type (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type as a concrete type or a bare occurrence (`types.md` §4.2). A map literal's `@concepts$Map<K, V>` is read the same way, its keys and values each converting. Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
@@ -998,7 +998,7 @@ Where the typing rules need care:
 differences commented where they occur. Every `Expr.t` gains `ty : Ty.t`. The
 differences that matter:
 
-**D7. Names become references.** `NameExpr` becomes `Var of Name_ref.t`:
+**sem-D7. Names become references.** `NameExpr` becomes `Var of Name_ref.t`:
 
 ```ocaml
 type Name_ref.t =
@@ -1008,7 +1008,7 @@ type Name_ref.t =
   | Intrinsic of Intrinsic.t   (* @program$console, ... *)
 ```
 
-**D8. Calls name their callee, and `Call_form` goes.**
+**sem-D8. Calls name their callee, and `Call_form` goes.**
 
 - `Call` holds `callee : Verb_ref.t`, the resolved declaration, the
   signature it resolved to, and the generic arguments it was instantiated
@@ -1043,7 +1043,7 @@ evaluated in written order, passed the other way round
 Folding `Op` into `Call` would force `Call` to carry `swapped` too, on a node
 where it is otherwise always false.
 
-**D9. Every inserted implicit constructor is a node.**
+**sem-D9. Every inserted implicit constructor is a node.**
 `Coerce { ctor : Verb_ref.t; value : Expr.t }` wraps the argument it converted
 and takes that argument's span. A literal passed to an `Int` parameter is
 therefore a `Coerce` of that type's implicit constructor from `@concepts$Int`
@@ -1064,7 +1064,7 @@ builds paths and their types through it, and
 lowering follows them, and runs each entry of a literal once, through it
 too.
 
-**D10. Constructor calls resolve to their real construct.** The SST's `Constructor`
+**sem-D10. Constructor calls resolve to their real construct.** The SST's `Constructor`
 covers three different constructs, which the checker separates by types alone:
 
 - `Construct { ctor; args }`: a positional, named or field constructor.
@@ -1079,20 +1079,20 @@ The SST's `TypeMember`, `TypeValue` and `DotAccess` resolve the same way:
 
 | SST node | Becomes one of |
 |---|---|
-| `DotAccess` | field read (a slot index); variant member read (abortable, D13); enum-map read |
+| `DotAccess` | field read (a slot index); variant member read (abortable, sem-D13); enum-map read |
 | `TypeMember` | enum member; variant case; named constructor |
 | `TypeValue` | a `Type` argument passed to an explicit `Type` parameter (`generics.md` §5.3): any type, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected by the rule a `< >` argument follows (`Type_decls.type_argument`), with the same message |
 
 An expression that failed to type is an `Invalid` node of type `Ty.Error`
-(D4). A declaration carries what passes 3 and 4 resolved about it, and a verb
+(sem-D4). A declaration carries what passes 3 and 4 resolved about it, and a verb
 its typed body — or, for a generic verb, none: its bodies are the instances
-(D12), which the tree lists after the packages. A field constructor's
+(sem-D12), which the tree lists after the packages. A field constructor's
 defaults (`types.md` §3.3) are typed where it is declared, and the tree lists
 them last, per entry slot: a declaration's, and each instance's of a generic
 one, so a call that leaves an entry out passes the default its instance
 typed.
 
-**D11. Facts for later analyses live beside the tree, not in it.** Resting
+**sem-D11. Facts for later analyses live beside the tree, not in it.** Resting
 places per parameter and the list of generic instances are side tables keyed
 by `Decl_id`. The tree stays one shape for every consumer.
 
@@ -1111,7 +1111,7 @@ what it added, the way the SST landed:
 5. Pass 4: signatures and overload-set checks.
 6. Pass 5: expressions, calls and overload resolution, coercion, abort
    handlers, `match`.
-7. Generic instantiation (D12).
+7. Generic instantiation (sem-D12).
 
 The driver prints three views of a package build:
 
@@ -1139,7 +1139,7 @@ there what it points at.
 
 The first draft left four questions open. These are the answers.
 
-**D12. A generic verb's body is checked once where it is declared and once
+**sem-D12. A generic verb's body is checked once where it is declared and once
 per instantiation.** A parameter's only bound is `Type` or `@concepts$Int`
 (`generics.md` §3.3). So a body that writes `a + b` on a `T` has nothing to
 resolve `+` against until `T` is known. The signature is checked once. The body
@@ -1173,7 +1173,7 @@ no more instances.
 Every generic verb is also checked once where it is declared, with each
 type parameter standing for a **veiled** type (`Ty.Veiled`). A veiled value is
 one whose type is a type parameter (`generics.md` §3.8). Every check accepts a
-veiled type as it accepts the error type (D4), except at the uses §3.8
+veiled type as it accepts the error type (sem-D4), except at the uses §3.8
 forbids: reading or writing a field, reading an enum map, naming an enum
 member through the parameter (`T.red`), a `match`, and calling the value as a
 function value. Each of those is reported where the body writes it, whether
@@ -1208,7 +1208,7 @@ name `T.name(...)` calls, is reported at the origin of its type arguments
 language, so it stays out of the spec. This fits the home-package
 instantiation plan in [`generics.md`](generics.md).
 
-**D13. A member read takes an abort handler.** `adt.md` §3 makes a variant
+**sem-D13. A member read takes an abort handler.** `adt.md` §3 makes a variant
 member read "an **abortable** access (`?` / `??`)". Whether a read is of a
 variant is a question about the target's type, so the grammar accepts a handler
 on any member read: `DotAccess` carries an optional abort handle in the CST and
@@ -1216,7 +1216,7 @@ the SST, attached by `attach_abort_handle` in `lib/cst/parser_actions.ml` as a
 call's is. Typing then requires one on a variant read and rejects one on a
 total read, the same rule it applies to calls.
 
-**D14. No declaration reuses an identifier visible where it appears.**
+**sem-D14. No declaration reuses an identifier visible where it appears.**
 `lexical.md` §4.5 forbids shadowing for every declaration a file reaches by a
 bare identifier, and the checker reports a collision at the declaration that
 reuses the identifier. One value, `Scope.t`, holds every identifier
@@ -1258,13 +1258,13 @@ arms' binders, or the binders of two blocks written one after the other.
 
 The fourth question, what `core` declares, turned out not to be one. `core` is
 an ordinary package, so the compiler has no more need to know its declarations
-than any other package's, as D3 states.
+than any other package's, as sem-D3 states.
 
 ---
 
 ## 9. Where the spec is silent
 
-These are this compiler's choices, not the language's, so like D12 they stay
+These are this compiler's choices, not the language's, so like sem-D12 they stay
 out of the spec.
 
 **Literals.** `true` and `false` have the type `@primitives$Bool`; the spec
@@ -1323,7 +1323,7 @@ measured(values, n)` hands `n` to `measured`'s number parameter, so it is
 generic too; nothing in `Int`'s constructor depends on `value`, so `value` is
 an ordinary parameter. A generic and an ordinary `@concepts$Int` parameter
 are compile-time integers either way (`syntax.md` §2.8). The distinction is
-what keeps D12 affordable: were every such parameter generic, each distinct
+what keeps sem-D12 affordable: were every such parameter generic, each distinct
 literal a program writes would be a new instance of `Int`'s constructor, a
 body to check and a function to write out.
 
@@ -1388,9 +1388,9 @@ return from or abort the verb, or call an exiting verb outside a block of
 its own. The statements taken run in the function the call is lifted into,
 so `Comptime_writes` refuses a write of capability-backed state that they
 can make, on any path, as `Comptime_writes` refuses a write the call can make
-([`comptime.md`](comptime.md) K7). The
+([`comptime.md`](comptime.md) ct-K7). The
 statements taken for each call go in the program's `comptime` table, keyed by the marked expression, which lowering reads
-([`comptime.md`](comptime.md) K2, K3). A lambda's body is a body of its own,
+([`comptime.md`](comptime.md) ct-K2, ct-K3). A lambda's body is a body of its own,
 since a lambda names no local of the code around it.
 
 **Constructor and enum-map lookup.** A type's constructors are the
@@ -1549,4 +1549,4 @@ identifier for a lambda name), checks its body with root-package rights, and
 refuses a name resolving to one in any package but the root. A root that
 declares `main` carries no export lines unless it is a test package, named
 `test`. The program lists the exports the build gives C symbols, each C
-name once ([`ffi.md`](ffi.md) F20).
+name once ([`ffi.md`](ffi.md) ffi-F20).

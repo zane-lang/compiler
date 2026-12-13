@@ -28,7 +28,7 @@
    slot gets a copy of the body with locals of its own, so a slot's state
    is a set of locals the copies share rather than an array: there are
    [ways] copies of the walk half and the retire half, each small, since
-   the loop's body is (a written-out search, lowering.md L11). Every local
+   the loop's body is (a written-out search, lowering.md low-L11). Every local
    the copies bind is given a slot before the loop and each [Let] of it in
    a copy becomes an [Assign], so the copies of one slot, emitted in
    different places, name the same storage; a local only one part names

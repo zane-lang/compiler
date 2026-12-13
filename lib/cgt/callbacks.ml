@@ -1,4 +1,4 @@
-(* Function values C can call (docs/design/ffi.md F11): after lowering,
+(* Function values C can call (docs/design/ffi.md ffi-F11): after lowering,
    each lambda defined in this object whose type C can call
    (Lower_foreign.c_signature) gains its adapter. The glue defines the
    lambdas' C entries, and codegen puts each entry's offset in the word
@@ -20,7 +20,7 @@ let context = { Global.symbol = "zane_self"; linkage = Linkage.Imported; ty = Ty
    before the adapter makes any argument: a string or a list that C lent is
    copied into a value of the program's own, an array is read through its
    pointer, and a handle's C object is stamped as a handle
-   (docs/design/ffi.md F12); a null C object stops the program, as it does
+   (docs/design/ffi.md ffi-F12); a null C object stops the program, as it does
    for a foreign verb. C's entry calls the adapter, so the adapter is
    exported from this object, and C names it by its symbol; the adapter is
    shared when [f] is not exported, since each object that lifts [f]
@@ -29,7 +29,7 @@ let context = { Global.symbol = "zane_self"; linkage = Linkage.Imported; ty = Ty
    An exported lambda's adapter also passes C-held objects (packages.md
    §8.5, runtime/held.c), each as the pointer to its bytes: a borrowed
    object or a subject as that pointer, which is the address of its place
-   (docs/design/lowering.md L6), and an object a `^T` parameter ends as
+   (docs/design/lowering.md low-L6), and an object a `^T` parameter ends as
    the value read through the pointer, whose top-level scope drains once
    the lambda's scope has. A `this T mut` subject first ends the values
    the calls before lent C. A `^T` result is written into a new top-level

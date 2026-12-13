@@ -25,7 +25,7 @@ module Parameter = struct
   type t = { param : Signature.param; index : int; local : Local.t; subject : bool }
 end
 
-(* D8: a call names its callee, the signature the overload resolved to
+(* sem-D8: a call names its callee, the signature the overload resolved to
    (before the instance is applied), and the generic arguments it was
    instantiated at. [Call] reads the two together for the parameter each
    argument fills. *)
@@ -42,14 +42,14 @@ end
    converts (lib/tst/model/part.ml). *)
 module Part = Part
 
-(* D7: an identifier read as a value. *)
+(* sem-D7: an identifier read as a value. *)
 module Name_ref = struct
   type t =
     | Local of Local.t
     (* A package constant or lambda-variable, by declaration. *)
     | Global of { decl : int; name : string }
     (* A number parameter read in a body position (generics.md §3.5). Its
-       value is known, because a body is checked per instantiation (D12). *)
+       value is known, because a body is checked per instantiation (sem-D12). *)
     | Number_param of { name : string; value : Ty.number }
     (* `@program$console` and every other intrinsic value. *)
     | Intrinsic of string
@@ -95,7 +95,7 @@ module rec Expr : sig
     (* A type written where a value goes, passed to an explicit `Type`
        parameter (generics.md §5.3). *)
     | Type_arg of Ty.t
-    (* D10: the SST's [TypeMember] and [Constructor], split by whether each
+    (* sem-D10: the SST's [TypeMember] and [Constructor], split by whether each
        resolved to an enum member, a case form or a constructor call. *)
     | Enum_member of string
     | Case of { case : string; payload : t }
@@ -126,7 +126,7 @@ module rec Expr : sig
     | Comptime of t
     | Match of Match.t
     | Call of { callee : Verb_ref.t; args : Arg.t list; handler : Handler.t option }
-    (* Calling a lambda-variable: there is no declaration to name (D8). *)
+    (* Calling a lambda-variable: there is no declaration to name (sem-D8). *)
     | Call_value of { callee : t; args : Arg.t list; handler : Handler.t option }
     | Op of {
         op : Sst.Nodes.Operator.node;
@@ -137,7 +137,7 @@ module rec Expr : sig
         handler : Handler.t option;
       }
     | Flip of { impl : Verb_ref.t; value : t; handler : Handler.t option }
-    (* D9: an implicit constructor the compiler inserted at a coercion site,
+    (* sem-D9: an implicit constructor the compiler inserted at a coercion site,
        around the argument it converted and with that argument's span. *)
     | Coerce of { ctor : Verb_ref.t; value : t }
     (* An array or map literal passed on by a concept parameter, with each
@@ -158,7 +158,7 @@ module rec Expr : sig
        type. Its [ty] is that type. *)
     | Foreign_global of { symbol : string; package : string }
     (* What an expression that failed to type becomes. Its [ty] is
-       [Ty.Error], and the diagnostic has already been reported (D4). *)
+       [Ty.Error], and the diagnostic has already been reported (sem-D4). *)
     | Invalid
 
   (* An interpolated value is the `@primitives$String` its site requires: the
@@ -239,7 +239,7 @@ module Handle = Handle
 module Decl = struct
   type body =
     | Checked of { params : Parameter.t list; body : Block.t }
-    (* A generic verb's body is checked once per instantiation (D12), so the
+    (* A generic verb's body is checked once per instantiation (sem-D12), so the
        declaration itself carries no body; its instances do. *)
     | Per_instance
     (* A foreign verb's body is a C function (ffi.md §3.1): a call to it is
@@ -283,7 +283,7 @@ module Decl = struct
 end
 
 (* One body per distinct set of arguments a generic verb or subscript was
-   called with (D12). *)
+   called with (sem-D12). *)
 module Instance = struct
   (* A verb's instance holds a block; a subscript's holds the place its body
      names (functions.md §2.9), as a declared subscript does. *)

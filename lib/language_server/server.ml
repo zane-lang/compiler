@@ -21,7 +21,7 @@ type state = {
   published : (string, unit) Hashtbl.t;
   (* The problems without a file each build last showed the user, by the
      project's root and the build's label: each is shown once while it
-     lasts, since a check runs after every edit (D15). *)
+     lasts, since a check runs after every edit (lsp-D15). *)
   shown : (string * string, string list) Hashtbl.t;
   mutable shutting_down : bool;
   (* What the client offered in `initialize`: registering file watchers
@@ -91,7 +91,7 @@ let parse_diagnostics st lines errors =
     errors
 
 (* The diagnostics of [path] in its current text: its parse errors alone
-   when it does not parse (D7), and otherwise the build's problems moved
+   when it does not parse (lsp-D7), and otherwise the build's problems moved
    onto the current text. *)
 let file_diagnostics st a by_path path current =
   let lines = Text.lines current in
@@ -125,7 +125,7 @@ let publish_file st (p : P.project) (b : P.build) a by_path path =
 
 (* Publishes the problems of every file whose build is [b]. A document that
    does not parse shows its parse errors alone, since the build read its last
-   text that parsed (D7). *)
+   text that parsed (lsp-D7). *)
 let publish_build st (p : P.project) (b : P.build) =
   match P.ensure st.project b with
   | None -> ()
@@ -620,7 +620,7 @@ let run ?zane () =
   (* Messages are handled in the order they came. An edit only marks its
      builds stale; the check runs once, before the next request that needs
      it or after the last message waiting, so a burst of keystrokes is
-     checked once (D10). *)
+     checked once (lsp-D10). *)
   let rec loop () =
     let messages = Transport.take queue in
     let closed =

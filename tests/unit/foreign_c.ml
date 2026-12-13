@@ -828,7 +828,7 @@ let indirect_alias () =
           check "both symbols of an alias are renamed" (count = 2);
           check "an alias's target is renamed with the symbol it names" (times "_p$foo" = 2 && times "_foo" = 0))
 
-(* A dependency's C module made a retained copy (docs/design/ffi.md F13,
+(* A dependency's C module made a retained copy (docs/design/ffi.md ffi-F13,
    retain_stubs.cpp): bodies that read only constants are
    `available_externally`, and one that reaches local state, a local
    constant in a section, or lets out a local constant's or function's
@@ -922,7 +922,7 @@ let retained () =
   Llvm.dispose_context ctx
 
 (* The file of C module hashes beside a package's object
-   (docs/design/ffi.md F15) reads back as written, and fetching's rewrite
+   (docs/design/ffi.md ffi-F15) reads back as written, and fetching's rewrite
    stamps its packages, never their labels. *)
 let hashes () =
   let module H = Foreign.Hashes in
@@ -989,7 +989,7 @@ let own_hashes () =
 
 (* A glue file's thunks come in the order of their labels, whatever order
    the calls reaching them came in, so a release's consumer writes the
-   publisher's glue (docs/design/ffi.md F13). *)
+   publisher's glue (docs/design/ffi.md ffi-F13). *)
 let glue_order () =
   let table =
     {

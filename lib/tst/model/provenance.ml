@@ -1,6 +1,6 @@
 (* Where a check is running, for the diagnostics it reports: outside every
    generic body, in a generic body checked where it is declared, or in a
-   generic instance (D12). A provenance is a value: pass 5 makes one when it
+   generic instance (sem-D12). A provenance is a value: pass 5 makes one when it
    instantiates a generic verb, the environment a check runs in carries it
    ([Env.within]), and [report] renders every diagnostic through it, so the
    place a diagnostic is reported at and the note it carries come from one

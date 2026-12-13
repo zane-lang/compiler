@@ -5,17 +5,17 @@
    be understood. The tree grows with each step of docs/design/lowering.md §8;
    the nodes here are those that lowering handles so far. *)
 
-(* A CGT type is a machine layout (L5). [Handle] is `@primitives$String`
+(* A CGT type is a machine layout (low-L5). [Handle] is `@primitives$String`
    (types.md §2.7), `@primitives$List<T>`, `@primitives$ListRef<T>` and `@primitives$ByteSet`, laid out as a list of bytes: a handle (memory.md §3.6), a
    pointer to the first byte or element, the length in bytes or elements,
    with no terminator, and the room in bytes of the block they are in, which
    is 0 when the handle owns no block: a literal's bytes belong to the module.
    [Void] is `Unit`, which has no storage. [Array] is
    `@primitives$Array<T, n>`: [n] elements inline, each at the element's
-   stride, its size rounded up to its alignment (L5).
+   stride, its size rounded up to its alignment (low-L5).
    [Struct] is a struct's members in the order [order] places them, [Sum] a variant's or
    enum's cases: a tag and room for the widest payload. [Ptr] is the address
-   of a place, which is how a `mut` subject and a borrow are passed (L6),
+   of a place, which is how a `mut` subject and a borrow are passed (low-L6),
    and what a reference holds: the address of the settled owner it names
    (memory.md §4.1). [I32] is `@primitives$I32`, [I64] `I64`, [F32] `F32`
    and [F64] `F64`. A boxed member is a [Ptr]
@@ -92,7 +92,7 @@ module Ty = struct
      room at offset 8, the form a runtime record such as an outcome keeps;
      lowering gives a value's type through [tight], which keeps a [Struct]
      only when it has no padding and a [Sum] only as a niche or byte niche,
-     and packs the rest (docs/design/lowering.md L5). [Too_large] when the
+     and packs the rest (docs/design/lowering.md low-L5). [Too_large] when the
      type takes [limit] bytes or more. *)
   let rec size_align = function
     | Void -> (0, 1)
@@ -202,7 +202,7 @@ module Ty = struct
      struct's layout. Members are placed in decreasing order of alignment,
      those of one alignment in declaration order. Every layout's size is a
      multiple of its alignment, so no padding falls between members: only
-     the tail is rounded up (docs/design/lowering.md L5). The order depends
+     the tail is rounded up (docs/design/lowering.md low-L5). The order depends
      only on the member types, so every object that lays out a type lays it
      out the same way, and the order is the identity when the members are
      already sorted. *)
@@ -219,7 +219,7 @@ module Ty = struct
     positions
 
   (* The layout lowering gives a struct or sum of already-laid-out members
-     (docs/design/lowering.md L5). A struct that C's layout would pad is
+     (docs/design/lowering.md low-L5). A struct that C's layout would pad is
      packed: no padding, its tail included, and alignment 1; a struct with
      no padding keeps its natural layout and alignment. A sum with a niche or
      a byte niche is laid out as that niche; any other sum of at most 256
@@ -401,7 +401,7 @@ module Layout = struct
        there are. *)
     | Array of { count : int; stride : int; elements : string }
     | Box of { size : int; payload : string }
-    (* A foreign handle that owns its C object (docs/design/ffi.md F12):
+    (* A foreign handle that owns its C object (docs/design/ffi.md ffi-F12):
        its pointer and its stamp, ended by the free thunk [free] and, in a
        settled place, overwritten through the set thunk [set]. *)
     | Foreign of { free : string; set : string option }
@@ -487,17 +487,17 @@ module Expr = struct
     (* The address of a local's slot, and the value at an address. *)
     | Address of int
     | Deref of t
-    (* A call to a function of the program, by its symbol (L6). *)
+    (* A call to a function of the program, by its symbol (low-L6). *)
     | Call of { fn : string; args : t list }
     (* A call through a function value: [fn] is the function's address, run
-       before [args] (L14). *)
+       before [args] (low-L14). *)
     | Call_value of { fn : t; args : t list }
-    (* A call into the C runtime (L17), by the runtime's symbol. A string
+    (* A call into the C runtime (low-L17), by the runtime's symbol. A string
        is passed to the runtime, and returned from it, through the address
        of a copy. *)
     | Runtime of { fn : Runtime.fn; args : t list }
     (* A call of a foreign verb's C function through the thunk the glue
-       gives it (docs/design/ffi.md F8, F10): each argument, run in the
+       gives it (docs/design/ffi.md ffi-F8, ffi-F10): each argument, run in the
        order listed, is laid out as C lays out its type in a slot of its
        own, its padding bytes zeroed, and the thunk is handed the slots'
        addresses and the address of a zeroed slot for the result. A
@@ -520,7 +520,7 @@ module Expr = struct
        float truncated toward zero to an integer, which saturates when the
        result does not fit and gives zero for a NaN. *)
     | Convert of t
-    (* A verb expanded where it is called (L11): its body runs here, and a
+    (* A verb expanded where it is called (low-L11): its body runs here, and a
        `return` in it stores [result] and leaves [label]. The expression's
        value is [result] once the body is left. *)
     | Expand of { label : int; body : stat list; result : int option }
@@ -571,7 +571,7 @@ module Expr = struct
        [Place]), or stored when there is none, as a folded list's plain
        values are. *)
     | Push of { list : t; value : t; stride : int; layout : Layout.t option }
-    (* A fresh value borrowed where it is read (L6): [value] runs and is
+    (* A fresh value borrowed where it is read (low-L6): [value] runs and is
        held in the local [id], in the arena [scope] as a [Hold] holds it,
        so that arena's drain ends the value and returns its blocks. The
        node's value is the local's, read in place. A value parameter or an
@@ -585,14 +585,14 @@ module Expr = struct
      it names, then a member path through the struct of type [ty]. *)
   and place = { local : int; deref : bool; ty : Ty.t; path : int list }
 
-  (* A local is a slot the function owns (L3): [Let] fills a new one,
+  (* A local is a slot the function owns (low-L3): [Let] fills a new one,
      [Assign] a place in an existing one, and [Expr.Local] reads it. [If] and
      [Repeat] are `@controlflow$branch` and `@controlflow$repeat`, whose
      pass number is a counter local of its own; `@controlflow$run` binds
      its value and runs its block in place. [While] is
      `@controlflow$work` and `@controlflow$register`, [Switch]
-     jumps on a sum's tag (L13), and [Leave] ends the [Expand] its label
-     names. [Scope] is a block's arena (L8), entered before its body and
+     jumps on a sum's tag (low-L13), and [Leave] ends the [Expand] its label
+     names. [Scope] is a block's arena (low-L8), entered before its body and
      drained on every way out of it, and [Hold] fills a new local whose slot
      is in that arena. *)
   and stat =
@@ -803,9 +803,9 @@ end
 
 (* Which objects link against a function (docs/design/separate-compilation.md):
    only its own object, every object, or every object that also makes it, with
-   the linker keeping one copy, as a generic instance is (C4). An imported
+   the linker keeping one copy, as a generic instance is (sep-C4). An imported
    function is a stamped dependency's, defined in that dependency's objects,
-   so this object declares it and has no body for it (C1). *)
+   so this object declares it and has no body for it (sep-C1). *)
 module Linkage = struct
   (* [Available] retains a dependency's body for optimization, but emits no
      definition in this object. Residual calls use the dependency's object. *)
@@ -813,7 +813,7 @@ module Linkage = struct
 end
 
 (* A variable of the program, zeroed until it is stored to: a package
-   constant's value, and how far its making has got (L16). *)
+   constant's value, and how far its making has got (low-L16). *)
 (* A variable of the program's. A [per_thread] variable has a copy on each
    thread, which starts out zero on that thread. *)
 module Global = struct
@@ -839,13 +839,13 @@ module Func = struct
   }
 end
 
-(* A thunk for the glue to define (docs/design/ffi.md F8), a foreign
+(* A thunk for the glue to define (docs/design/ffi.md ffi-F8), a foreign
    verb's or a handle type's free or set thunk: its symbol, the package
    whose C code it calls, the C function, how each argument and the
    result are passed, as [Foreign_call] lays them out, and whether a call of
    it reads or writes capability-backed state, as a method on a foreign
    capability and an outside handle's free or set thunk do: stage 5 never
-   folds such a call (F17). [writes] is whether it writes that state, as a
+   folds such a call (ffi-F17). [writes] is whether it writes that state, as a
    `mut` method on a capability and an outside handle's thunks do: a call
    marked `comptime` may make a call that only reads it
    (docs/design/comptime.md). *)
@@ -882,7 +882,7 @@ module Foreign = struct
   }
 end
 
-(* A function value whose type C can call (docs/design/ffi.md F11; spec
+(* A function value whose type C can call (docs/design/ffi.md ffi-F11; spec
    ffi.md §3.6), and the C types its parameters and result are passed as,
    read from its Zane type when it is lowered: a scalar, a `Bool` as
    [Truth], `Unit` as [Nothing], and a C-compatible value type as a [Record]
@@ -960,10 +960,10 @@ module Callback = struct
     | Lent _ -> "lent view"
 
   (* A value of a C-compatible type is passed to C, and back, in C's layout:
-     its fields in declaration order (docs/design/ffi.md F10). In Zane the
+     its fields in declaration order (docs/design/ffi.md ffi-F10). In Zane the
      fields are where Ty.order places them, a struct of one field is that
      field, and a struct of no fields is no value (docs/design/lowering.md
-     L5). A struct is passed as a copy, so its fields are moved between the
+     low-L5). A struct is passed as a copy, so its fields are moved between the
      two orders as it is copied, and no struct lies in memory that both
      languages read. [zane] and [c] are the two layouts of a shape. *)
   let rec layout ~c = function
@@ -1029,8 +1029,8 @@ module Callback = struct
   let of_c = rebuild ~to_c:false
 end
 
-(* One program is one module (L15). [entry] is the symbol of the function
-   the runtime's C `main` calls (L16): always one that makes the package
+(* One program is one module (low-L15). [entry] is the symbol of the function
+   the runtime's C `main` calls (low-L16): always one that makes the package
    constants, if any, and then calls the root package's `main`. A library has
    no entry. [layouts] is each layout the program names, [globals] each of
    its variables, and [foreign] each thunk of the glue it calls.
@@ -1067,7 +1067,7 @@ module List_facts = struct
   let none = { functions = Symbols.empty; handles = Symbols.empty; pushers = Symbols.empty; c_stays = false }
 end
 
-(* A package constant (L16): [maker], the function that makes its value the
+(* A package constant (low-L16): [maker], the function that makes its value the
    first time a program reads it and gives the address of [value], the
    variable that holds the value; [state] is the variable that marks how far
    the making has got. *)
@@ -1092,7 +1092,7 @@ module Program = struct
     list_facts : List_facts.t;
     (* The package constants lowering made makers for, which compile-time
        evaluation makes as the program would (docs/design/optimization.md
-       O9). *)
+       opt-O9). *)
     constants : Constant.t list;
   }
 end

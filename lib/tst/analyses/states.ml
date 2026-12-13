@@ -120,5 +120,5 @@ let rec field_path (e : T.Expr.t) =
 
 (* Every body's place states at once, for the analyses and for a pass after
    semantics that looks up a place's state: lowering looks up the state of
-   an overwritten place holding a foreign handle (docs/design/ffi.md F12). *)
+   an overwritten place holding a foreign handle (docs/design/ffi.md ffi-F12). *)
 let of_program (p : T.Program.t) = { bindings = Bindings.of_program p; projections = projections p }

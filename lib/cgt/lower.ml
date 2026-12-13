@@ -118,7 +118,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
                 (fun () -> Lower_calls.argument walk st ctx span v for_right right)
                 (fun l r -> Lower_calls.invoke walk st ctx span v [ l; r ] handler)
           (* An operator that takes a literal, or whose body is one
-             expression, is expanded where it is called (L11). Its operands
+             expression, is expanded where it is called (low-L11). Its operands
              still run in written order: when the desugaring swapped them,
              the written left operand is held first. *)
           | Some (v, [ _; ({ T.Parameter.local = pr; _ }, _) ]) ->
@@ -191,8 +191,8 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
   | T.Expr.Call_value { callee; args; handler } ->
       Lower_calls.call_value walk st ctx span callee args handler
   (* A foreign variable's capability is the address of its C global, under
-     the name its package's renaming gives it (docs/design/ffi.md F9,
-     F12), and a stamp that no drain reads, since nothing ends a
+     the name its package's renaming gives it (docs/design/ffi.md ffi-F9,
+     ffi-F12), and a stamp that no drain reads, since nothing ends a
      capability. *)
   | T.Expr.Foreign_global { symbol; package } ->
       let global = st.stamp package ^ package ^ "$%c$" ^ symbol in
@@ -265,7 +265,7 @@ and read st ctx (e : T.Expr.t) =
     | None -> expr st ctx e
   else expr st ctx e
 
-(* The address of the value a place holds (L10): for a reference, the owner
+(* The address of the value a place holds (low-L10): for a reference, the owner
    the reference names (memory.md §4.1); otherwise the place's own
    storage. *)
 and addr st ctx span (e : T.Expr.t) : Expr.t option =
@@ -399,7 +399,7 @@ and borrow st ctx span (e : T.Expr.t) =
   end
   else value_of st ctx e
 
-(* The address a callee is lent (L6): the caller's place, or the address of a
+(* The address a callee is lent (low-L6): the caller's place, or the address of a
    fresh value first stored here, which this scope then holds. *)
 and lend st ctx span (a : T.Expr.t) =
   match addr st ctx span a with
@@ -673,7 +673,7 @@ and pool_into st ctx span dest t case payload =
 (* Blocks, statements and places                                          *)
 (* ---------------------------------------------------------------------- *)
 
-(* L8: a block that holds a reference-type local has an arena of its own.
+(* low-L8: a block that holds a reference-type local has an arena of its own.
    [enter] runs first, in the block's scope: a function's `^T` parameters
    are held there, so the body's drain ends any `^T` parameter the body did
    not move on. *)

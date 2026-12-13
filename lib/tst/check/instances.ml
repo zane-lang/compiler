@@ -1,4 +1,4 @@
-(* Generic instances (D12): the instances pass 5 records as calls resolve to
+(* Generic instances (sem-D12): the instances pass 5 records as calls resolve to
    generic verbs, how many instances of one declaration count as endless
    recursion, and the rule that a concept type is never storage. *)
 

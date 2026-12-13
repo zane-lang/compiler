@@ -1,5 +1,5 @@
 /// A C-held object that owns a foreign handle (packages.md §8.5,
-/// docs/design/ffi.md F22): `meter_step` writes the handle's C object
+/// docs/design/ffi.md ffi-F22): `meter_step` writes the handle's C object
 /// through a `this Meter mut` subject while `meter_even` reads it through a
 /// `this Meter` subject. A copy of the object would share the handle's C
 /// object, so the two exports exclude each other through the object's lock

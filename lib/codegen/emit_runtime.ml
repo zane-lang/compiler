@@ -1,6 +1,6 @@
 (* The runtime's functions as the emitted code declares and calls them, the
    alias tags its accesses carry, `@math$`'s functions and string literals
-   (docs/design/lowering.md L2, §9): the second part of Emit, which includes
+   (docs/design/lowering.md low-L2, §9): the second part of Emit, which includes
    it after Emit_types. *)
 
 open Cgt.Nodes

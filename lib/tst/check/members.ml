@@ -1,4 +1,4 @@
-(* Pass 5: member reads -- field reads, case reads and enum-map reads (D10)
+(* Pass 5: member reads -- field reads, case reads and enum-map reads (sem-D10)
    -- payloadless enum members written on their type, and `init{ }`. *)
 
 
@@ -42,8 +42,8 @@ let private_field env ctx span (tid : Ty.type_id) f =
     error env span
       (Messages.private_to ~field:true ~package:tid.Ty.package f)
 
-(* D10: a member read is a field read, a case read or an enum-map read, and
-   only the target's type determines which. D13: a case read can fail, so it takes a
+(* sem-D10: a member read is a field read, a case read or an enum-map read, and
+   only the target's type determines which. sem-D13: a case read can fail, so it takes a
    handler, and the others cannot, so they take none. *)
 let member env ~flow ctx span target (field : N.Name.t) handle =
   let target = expr env ctx target in

@@ -203,4 +203,4 @@ on the code and the table that tier 1 adds.
 
 A program that spawns or makes a worker pool, and a library, which such a
 program may call, share each table between threads
-([`docs/design/memoization.md`](../../../docs/design/memoization.md) M1).
+([`docs/design/memoization.md`](../../../docs/design/memoization.md) memo-M1).

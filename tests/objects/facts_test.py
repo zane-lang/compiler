@@ -538,7 +538,7 @@ class FactsTests(unittest.TestCase):
         # payload is read beside its tag, so testing the case and the
         # payload is a select, with no branch on the tag around a load of
         # the payload (`-instcombine-code-sinking=false` in Passes.llvm_options). Tier 1 runs the optimized
-        # build's passes with the same options (tiers.md T2).
+        # build's passes with the same options (tiers.md tier-T2).
         ir = run(ZANEC, "--ll", "--optimize", *packages("cases"))
         # The counting loop is inlined into `zane_main`.
         main = re.search(r"^define [^\n]*@zane_main\(.*?^}$", ir, re.S | re.M).group()

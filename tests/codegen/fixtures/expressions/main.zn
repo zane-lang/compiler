@@ -1,5 +1,5 @@
 /// Verbs whose body is one expression, written out where they are called
-/// (docs/design/lowering.md L11): an instance of a generic one, a chain of
+/// (docs/design/lowering.md low-L11): an instance of a generic one, a chain of
 /// them, and one whose arguments run in the order they are written, as a
 /// call's do, each once however often the body names it. A spawned call to
 /// one calls its function, which it keeps. `noted` is written as

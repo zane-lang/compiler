@@ -10,7 +10,7 @@ The pass that picks the functions and rewrites the program is
 table. `dev/bench/memo/` holds the programs it was measured on and the
 results.
 
-## M1. Which functions get a table
+## memo-M1. Which functions get a table
 
 A function gets a table when:
 
@@ -27,7 +27,7 @@ A function gets a table when:
   name, and may print with them
   ([`effects.md` §6.6](https://github.com/zane-lang/spec/blob/b480975/spec/effects.md#66-the-programs-console-and-runtime)),
   and reach outside state through a foreign variable they declare, whose
-  capability is the address of a C global ([`ffi.md`](ffi.md) F12). So the
+  capability is the address of a C global ([`ffi.md`](ffi.md) ffi-F12). So the
   function's body, and the body of every function it calls, names none of
   these, makes no call through a function value or to a C function, which
   can read and change state of its own, and calls no runtime function that
@@ -47,7 +47,7 @@ A function gets a table when:
   call, as a search reaches a position twice, or across calls, as a loop
   passes the same depth again. A function outside any cycle gets a table
   when a loop in another function calls it and one call runs at least twice
-  the operations of a lookup (M3), so a hit saves more than its lookup
+  the operations of a lookup (memo-M3), so a hit saves more than its lookup
   costs. A call's operations estimate what an optimized build runs: one for
   each computation, memory access and branch, a loop's body as often as a
   constant count gives or else eight times, a switch's dearest case, and one
@@ -59,7 +59,7 @@ A function gets a table when:
 
 The choice reads the tree alone, never the code LLVM makes of the program. So
 the two tiers of a tiered build, which lower the same tree, plan the same
-tables and emit the same module ([`tiers.md`](tiers.md) T3).
+tables and emit the same module ([`tiers.md`](tiers.md) tier-T3).
 
 In a program that spawns or makes a worker pool, and in a library, whose
 functions such a program may call, every thread uses one table for each function, so a result
@@ -85,7 +85,7 @@ tables in its object, which the program's calls into it use; the bodies the
 program takes in to optimize with get none. A program that spawns nothing
 and makes no worker pool keeps plain entries, which no miss marks.
 
-## M2. A function becomes four
+## memo-M2. A function becomes four
 
 A function given a table becomes:
 
@@ -95,7 +95,7 @@ A function given a table becomes:
 - **The lookup, which is never inlined.** It hashes the arguments' words and
   probes one entry of the table. On a hit it returns the remembered result.
   On a miss it runs the body copy and writes the entry over, when no other
-  thread is writing it (M1).
+  thread is writing it (memo-M1).
 - **The body copy, the function as written.** Its calls back into the cycle
   go through the gates again.
 - **The plain copy.** Its calls into the cycle go straight to the other
@@ -126,7 +126,7 @@ undefined, the room past a smaller case's payload, are frozen first, so
 comparing them compares fixed bits: the worst they can cause is a miss,
 never a hit LLVM made up.
 
-## M3. A function stops looking when looking does not pay
+## memo-M3. A function stops looking when looking does not pay
 
 Each function's state is a score, in sixteenths of one of its calls:
 
@@ -175,7 +175,7 @@ A `preserve_most` lookup and a tier-0 gate that calls through a route
 instead of reading the score were measured against it and removed
 ([`docs/experiments/memo-gates`](../experiments/memo-gates/README.md)).
 
-## M4. A loop picks its version once
+## memo-M4. A loop picks its version once
 
 A loop that calls a function with a table from outside that function's cycle
 runs in one of two versions, chosen before its first round:
@@ -193,7 +193,7 @@ instructions that showed when each call did little (5% on `shallowin`,
 `dev/bench/memo/`). The second copy's ids are numbered afresh, since one
 numbering covers a function's locals, scopes and labels.
 
-## M5. What a remembered call changes
+## memo-M5. What a remembered call changes
 
 A hit returns what the body would have returned for the same arguments, so
 the program computes and outputs the same values. What can change is how far its

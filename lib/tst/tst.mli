@@ -53,7 +53,7 @@ module Bindings = Bindings
 
 (** The state of the place an expression denotes, which lowering asks for
     an overwritten place holding a foreign handle (docs/design/ffi.md
-    F12). *)
+    ffi-F12). *)
 module States = States
 
 (** The intrinsics as closed variants: the primitive

@@ -105,7 +105,7 @@ let rec literal_of ctx (e : T.Expr.t) =
   | _ -> e
 
 (* An array literal of stored elements that a call already made into an
-   array in a slot (L11), as the literal of a read of each element, so a
+   array in a slot (low-L11), as the literal of a read of each element, so a
    conversion reads the slot and no element runs twice. Any other literal
    is itself. *)
 and element_reads ctx (lit : T.Expr.t) =

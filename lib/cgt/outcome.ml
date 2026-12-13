@@ -1,4 +1,4 @@
-(* How a call can end (docs/design/lowering.md L12), and the sum that a
+(* How a call can end (docs/design/lowering.md low-L12), and the sum that a
    function that can abort or exit returns. *)
 
 module T = Tst.Nodes
@@ -8,7 +8,7 @@ open Nodes
 open State
 open Type_layout
 
-(* How a verb's call can end (L12): with its primary result, with the abort
+(* How a verb's call can end (low-L12): with its primary result, with the abort
    value when the verb declares an abort type, and with an exit when the verb
    can exit. *)
 type outcome = { ok : Nodes.Ty.t; aborts : Nodes.Ty.t option; exit_ : bool }

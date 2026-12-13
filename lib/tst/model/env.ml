@@ -187,7 +187,7 @@ type enum_map = {
   map_ty : Ty.t;
 }
 
-(* A generic instance that pass 5 still has to check (D12), with its
+(* A generic instance that pass 5 still has to check (sem-D12), with its
    provenance: the chain of instances that led to it, this one last, and
    the origin of their type arguments, where an error the instance exposes
    is reported (generics.md §3.6, §3.8). *)
@@ -591,11 +591,11 @@ end = struct
     per_check : per_check;
     (* Where the check is running: in a generic body or instance, an error
        is reported at the instance's origin or names the body
-       ([Provenance.report], D12). *)
+       ([Provenance.report], sem-D12). *)
     provenance : Provenance.t;
     counters : counters;
     (* The declarations and definitions in each package's C code, by package
-       identity (docs/design/ffi.md F6), which foreign verbs are checked
+       identity (docs/design/ffi.md ffi-F6), which foreign verbs are checked
        against. *)
     interfaces : (string, C_interface.t) Hashtbl.t;
     (* Each local declared as a foreign variable (ffi.md §5.1), by id: its
@@ -667,7 +667,7 @@ end = struct
   let veiled_error env span message = add env ~veiled:true (Provenance.in_place env.provenance) span message
 
   (* An error reported where [span] is even inside an instance: one about
-     the chain of instantiations itself (D12). *)
+     the chain of instantiations itself (sem-D12). *)
   let error_here env span message = add env (Provenance.in_place env.provenance) span message
 
   let fresh_decl_id env = Fresh.next env.counters.decl_ids

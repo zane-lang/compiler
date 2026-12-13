@@ -1,5 +1,5 @@
 (* Where a scope's blocks go, decided once every function is lowered
-   (docs/design/lowering.md L8, §9). Lowering gives a block an arena when the
+   (docs/design/lowering.md low-L8, §9). Lowering gives a block an arena when the
    block holds a value, and notes each fresh owner a block moves into a
    callee's `^T` parameter. This pass sees every function at once, and so
    knows which callees keep the values they are given:

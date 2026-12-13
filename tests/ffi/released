@@ -1,9 +1,9 @@
 #!/bin/sh
 # What the fixture DIR's root prints linked against its other packages as a
-# consumer links a release of them (docs/design/ffi.md F15): each built on
+# consumer links a release of them (docs/design/ffi.md ffi-F15): each built on
 # its own by `zanec --object`, its objects and the file of its C modules'
 # hashes rewritten with a stamp as fetching rewrites them
-# (separate-compilation.md C9), and the root built against them with that
+# (separate-compilation.md sep-C9), and the root built against them with that
 # stamp, given those hashes, unoptimized and optimized, each run with its
 # drains checked and unchecked, and optimized once more with the first
 # source's hash of each file disagreeing, so the build retains the rest of
@@ -15,7 +15,7 @@
 # optimized build's module still calls, their thunks and their C
 # functions, by their names without the stamp, one per line in name
 # order: what it retained of their C and inlined is gone from the list
-# (F13). Then, after a line `disagreeing:`, the same for hashes none of
+# (ffi-F13). Then, after a line `disagreeing:`, the same for hashes none of
 # which agree, as a consumer compiling against other system headers gets,
 # where nothing is retained and every thunk is called.
 set -eu

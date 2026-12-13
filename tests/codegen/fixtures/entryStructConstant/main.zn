@@ -1,5 +1,5 @@
 /// A `main` that returns a `#struct` that owns a list, which the runtime's
-/// entry discards (docs/design/lowering.md L16), in a package with a constant
+/// entry discards (docs/design/lowering.md low-L16), in a package with a constant
 /// nothing reads.
 package entryStructConstant;
 

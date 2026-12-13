@@ -263,12 +263,12 @@ An intrinsic is the qualified name whose text starts with `@`, and its captures
 are builtin ones: `@module.builtin` for the namespace, `@type.builtin` for a type,
 `@function.builtin` for a callee and `@constant.builtin` for any other name. The
 language server sends no semantic token for an intrinsic, so these captures
-alone set its color (`docs/design/language-server.md` D13). The
+alone set its color (`docs/design/language-server.md` lsp-D13). The
 shared query marks a parameter where it is declared. Neovim's query
 also marks each use, through `zane-bound?`, which looks for a parameter of that
 name in an enclosing verb or lambda. That needs no further name resolution
 because no declaration may reuse a parameter's identifier (spec `lexical.md` §4.5,
-`docs/design/semantics.md` D14).
+`docs/design/semantics.md` sem-D14).
 The overlay's `binders` names the rules that bind an identifier; the generator passes
 them to each `zane-bound?` call, with the node types the grammar lets hold one
 as a direct child, so the predicate scans only those and the plugin holds

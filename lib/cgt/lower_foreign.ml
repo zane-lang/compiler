@@ -1,9 +1,9 @@
-(* A foreign verb's function (docs/design/ffi.md F10): it takes its
+(* A foreign verb's function (docs/design/ffi.md ffi-F10): it takes its
    arguments as any verb's function does, lays each out for C, and calls
    the thunk the glue defines for it, whose symbol is the verb's with
-   `.ffi` after it (F8). Every call of the verb calls this function, which
+   `.ffi` after it (ffi-F8). Every call of the verb calls this function, which
    an optimized build inlines, together with the thunk once the glue is
-   linked in (F13). *)
+   linked in (ffi-F13). *)
 
 module T = Tst.Nodes
 module S = Tst.Signature
@@ -13,7 +13,7 @@ open State
 open Type_layout
 
 (* The C type that a value of the Zane type [t] is passed as in a function
-   value C calls (spec ffi.md §3.6, docs/design/ffi.md F11), when [t] can be
+   value C calls (spec ffi.md §3.6, docs/design/ffi.md ffi-F11), when [t] can be
    passed: a scalar, a `Bool`, or a C-compatible value type (§3.3),
    including one with no fields, which C declares as an empty struct. A
    value type that holds itself, through the types [seen] it is reached
@@ -145,7 +145,7 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
   | _ when Types.scalar t -> Foreign.Scalar (ty st span t)
   | _ when Types.is_text t || Types.is_list t -> Foreign.View
   | _ when Option.is_some (Types.array_of t) -> Foreign.Address
-  (* A function value hands C its lambda's C entry (F11), which only a
+  (* A function value hands C its lambda's C entry (ffi-F11), which only a
      lambda of a type that [c_signature] accepts has. *)
   | Tty.Verb fv when Option.is_some (c_signature st span fv) -> Foreign.Function
   | Tty.Verb _ -> Diagnostic.bug ~span ("lowering: C cannot call `" ^ Tty.to_string t ^ "`, which semantics let cross")
@@ -164,7 +164,7 @@ let in_c st span t (v : Expr.t) =
 (* The thunk of the verb whose function is [symbol]. *)
 let thunk symbol = symbol ^ ".ffi"
 
-(* A handle C returned: stamped as it is made (docs/design/ffi.md F12),
+(* A handle C returned: stamped as it is made (docs/design/ffi.md ffi-F12),
    and a null pointer, which the runtime stamps 0, aborts the call with
    `Unit` when the verb declares that abort, and otherwise stops the
    program (spec ffi.md §3.5). *)
@@ -201,7 +201,7 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
       | _ -> Diagnostic.bug ~span "lowering: a foreign verb's parameter has no slot"
     in
     match (crossing st span p.T.Local.ty, value.Expr.node) with
-    (* An array is lent where it is (F10): C reads it through its address. *)
+    (* An array is lent where it is (ffi-F10): C reads it through its address. *)
     | Foreign.Address, Expr.Local id -> (Foreign.Address, { Expr.node = Expr.Address id; ty = Nodes.Ty.Ptr })
     | Foreign.Address, Expr.Deref p -> (Foreign.Address, p)
     (* A struct goes in C's layout, its fields in declaration order. *)
@@ -246,7 +246,7 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
     :: st.thunks;
   match result with
   | Foreign.Unit -> [ Stat.Eval call ]
-  (* A string C returns is taken before anything else runs (F10): a block
+  (* A string C returns is taken before anything else runs (ffi-F10): a block
      that `zane_bytes_alloc` gave C during the call is taken unchanged, and
      any other bytes, which are C's own, are copied into a block of the
      string's own. *)

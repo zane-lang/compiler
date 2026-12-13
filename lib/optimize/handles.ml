@@ -1,5 +1,5 @@
 (* Foreign handles at the end of their lives in a fold (docs/design/ffi.md
-   F12, F18): a drain ending the slots of a scope that hold them, and an
+   ffi-F12, ffi-F18): a drain ending the slots of a scope that hold them, and an
    overwrite replacing them. Each ends a handle by running its free thunk,
    or, where a settled overwrite replaces it, its set thunk, and both run
    by descending stamp, the order the running program runs them in. A

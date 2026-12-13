@@ -1,5 +1,5 @@
 /* The runtime's reads of input, tested in C on their own (docs/design/lowering.md
-   L17): numbers read from a string's text (types.md §2.10), held to the
+   low-L17): numbers read from a string's text (types.md §2.10), held to the
    cases tests/unit/ holds the compile-time evaluator to, and the program's
    arguments as a list of strings (effects.md §6.6). Each check prints `yes`
    when it holds and `no` when it does not. */

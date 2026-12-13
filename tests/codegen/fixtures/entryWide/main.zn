@@ -1,7 +1,7 @@
 /// A `main` that returns a 512 KiB `ArrayRef`, which the runtime's entry
 /// discards. The entry holds it in a frame of the program's range, as any
 /// dropped owner is held, so it takes no slot on the machine stack
-/// (docs/design/lowering.md L16).
+/// (docs/design/lowering.md low-L16).
 package entryWide;
 
 alias Int = @primitives$I64;

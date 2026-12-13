@@ -1,4 +1,4 @@
-(* Folding one function from the leaves up (docs/design/optimization.md O6).
+(* Folding one function from the leaves up (docs/design/optimization.md opt-O6).
 
    The walk goes through a body in the order it runs and keeps the values it
    has found: each local whose value is a constant here. An expression whose inputs are

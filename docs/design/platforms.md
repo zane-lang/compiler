@@ -16,7 +16,7 @@ and a problem there may wait.
   needs no SDK of their own.
   - On Linux every test runs, building, linking and running programs.
   - On Windows, objects are built and rewritten
-    ([`separate-compilation.md`](separate-compilation.md) C9), and the tests
+    ([`separate-compilation.md`](separate-compilation.md) sep-C9), and the tests
     hold them to what the stamped build defines. Every codegen test program,
     plain and optimized, and a program linked against a dependency's
     prebuilt objects are built for `x86_64-windows-gnu` on Linux, linked by
@@ -54,7 +54,7 @@ on Linux only.
 The compiler builds for 64-bit targets only. Lowering lays out every type
 for a target whose pointers are 8 bytes and which aligns `i64` and `double`
 to 8 bytes: a handle is 24 bytes, a struct C would pad is packed instead
-([`lowering.md`](lowering.md) L5), and a scope's
+([`lowering.md`](lowering.md) low-L5), and a scope's
 record and a spawned call's header
 are 224 and 96 bytes (`lib/cgt/nodes.ml`, `runtime/zane_abi.h`). Every
 offset and size of the runtime's records that emitted code relies on is
@@ -108,7 +108,7 @@ the architecture.
 ## The C math library
 
 The approximate math functions of `@math$` are the C math library's where
-the program runs ([`lowering.md`](lowering.md) L17). Every platform's C
+the program runs ([`lowering.md`](lowering.md) low-L17). Every platform's C
 library holds it: `libSystem` on macOS and MinGW's C library on Windows,
 which a program links already, and glibc on Linux, where it is a library
 of its own and a program is linked with `-lm`. Their results can differ in
@@ -221,7 +221,7 @@ program as a shared library, through each platform's own loader:
 | Windows | `.dll` | `LoadLibraryW` | the path is converted from UTF-8 to UTF-16, as the arguments are; `zig cc` names no entry for a MinGW DLL, so the link names MinGW's, `DllMainCRTStartup` |
 
 Tier 1 links against the C library alone and takes everything else from tier
-0 through its import table (T5), so no platform needs the program to export
+0 through its import table (tier-T5), so no platform needs the program to export
 a symbol, nor an import library on Windows. Every codegen fixture runs tiered
 on Linux and, as Windows programs do, on Windows; a tiered `hello`, linked by
 each platform's released toolchain, runs on that platform.

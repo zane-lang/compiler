@@ -1,7 +1,7 @@
 package bad;
 
 /// A verb that takes a block or a literal is written out at each call to it
-/// (docs/design/lowering.md L11), so it cannot reach a call to itself: not
+/// (docs/design/lowering.md low-L11), so it cannot reach a call to itself: not
 /// directly, and not through another such verb.
 Unit forever(body @concepts$Block<@primitives$Unit>) {
 	forever(body);

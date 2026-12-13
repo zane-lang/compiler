@@ -4,7 +4,7 @@
 > one package into an object file of its own, so a library can ship prebuilt
 > objects ([`dependencies.md`](https://github.com/zane-lang/spec/blob/main/spec/dependencies.md)
 > §3.1) and a program can link against them. Each decision is numbered
-> (**C1**…). §5 lists the order they are built in, and §6 the questions still
+> (**sep-C1**…). §5 lists the order they are built in, and §6 the questions still
 > open. The targets these objects are built for, and how well each is
 > supported, are [`platforms.md`](platforms.md)'s.
 
@@ -19,17 +19,17 @@ against its dependencies' source, and generates code for that package alone.
 
 ## 1. What one compilation reads and writes
 
-**C1. A compilation generates code for its first package and every package
+**sep-C1. A compilation generates code for its first package and every package
 that shares its stamp.** The first `--package` comes first, and the others
 are its dependencies, direct and transitive. Every package is loaded and
 checked, since the first package's types and calls name theirs. The packages
 whose stamp is the first package's, or that are unstamped with it, are the
 project being compiled: its library packages and, in a program's build, the
-program package (`packages.md` §2.1). A package with another stamp (C6) is a
+program package (`packages.md` §2.1). A package with another stamp (sep-C6) is a
 dependency that arrives as prebuilt objects, so lowering and codegen emit
 nothing it declares: only what the project's own packages declare, plus the
-generic instances they need (C4). Every build also retains reachable
-dependency bodies for inlining and folding alone (C12); their ordinary definitions
+generic instances they need (sep-C4). Every build also retains reachable
+dependency bodies for inlining and folding alone (sep-C12); their ordinary definitions
 still belong to the dependency objects. With no stamps at all, that is the whole
 program in one module.
 
@@ -40,38 +40,38 @@ which do in any package (`packages.md` §8.4). A library's build, given
 packages reaches `@program$` outside an exported lambda, and none of its
 exported lambdas gets a C symbol: the build that names the library in an
 export line defines that symbol, calling the adapter the library's object
-defines ([`ffi.md`](ffi.md) F20).
+defines ([`ffi.md`](ffi.md) ffi-F20).
 
-**C2. A dependency is read from source.** The compiler type-checks against a
+**sep-C2. A dependency is read from source.** The compiler type-checks against a
 dependency's source, the same `.zn` files its objects were built from at the
 pinned commit, rather than against an interface file. So nothing besides the
 source and the objects needs publishing, and nothing new needs versioning
 with the compiler. The cost is that every build parses and checks every
 package in the graph; caching that is left to measurement (§6).
 
-**C3. `--object OUT` writes the project's object file.** It holds every
-library package the project compiles (C1), subpackages and `_`-prefixed
+**sep-C3. `--object OUT` writes the project's object file.** It holds every
+library package the project compiles (sep-C1), subpackages and `_`-prefixed
 packages included (`dependencies.md` §3.1). It is the library's counterpart
 to `--build`: no runtime and no link, only the object, and beside it the
 objects of the packages' C sources holding assembly, which cannot be
 renamed inside it, and the file of its C modules' hashes
-([`ffi.md`](ffi.md) F15). When a `comptime` call of the build read the
+([`ffi.md`](ffi.md) ffi-F15). When a `comptime` call of the build read the
 runtime's `arguments`, `--object` also writes an empty `STEM.arguments`
 beside the object, `STEM` being `OUT` without its extension, and when none
 did, it removes such a file an earlier build wrote there
-([`comptime.md`](comptime.md) K6). `zane` reads the marker to key its
+([`comptime.md`](comptime.md) ct-K6). `zane` reads the marker to key its
 cache of the object on the build's arguments. Only the root package
 reaches `@program$runtime`, so only a build with a root can write the
 marker: the object of a library's build, given `--no-root`, never carries
 it. `zanec` refuses an `OUT` whose extension is `.arguments` in any letter
 case, since that object would be its own marker on a file system that
 ignores case. A release whose objects
-carry the marker is one `zane` compiles from source, so `--rewrite` (C9)
+carry the marker is one `zane` compiles from source, so `--rewrite` (sep-C9)
 is never given the marker.
 `--build OUT` keeps its meaning, a linked executable, and for a root with
-dependencies it compiles the root's object and links it with theirs (C7).
+dependencies it compiles the root's object and links it with theirs (sep-C7).
 
-**C10. A package is known by its identity, and imports through its own
+**sep-C10. A package is known by its identity, and imports through its own
 keys.** A package's identity is its path within its project's `lib/`, after
 its stamp when it has one: `v1.0.1%3f9a1c02b7e4d6a8%math`, or
 `v1.0.1%3f9a1c02b7e4d6a8%gui.opengl` for a subpackage, whose directory names
@@ -112,7 +112,7 @@ share is an error at the import, naming both.
 
 ## 2. The symbols
 
-**C4. A generic instance is emitted where it is needed, and named by its home
+**sep-C4. A generic instance is emitted where it is needed, and named by its home
 package.** An instance belongs to the generic's home package and is named
 there ([`generics.md`](generics.md)). A library's prebuilt objects cannot
 hold the instances a consumer needs, since the library was built before the
@@ -123,7 +123,7 @@ itself uses is in the library's objects, and a consumer that needs the same
 instance emits a copy that merges with it.
 
 A package constant of a library is shared the same way. Its function and
-its two variables ([`lowering.md`](lowering.md) L16) are emitted in every
+its two variables ([`lowering.md`](lowering.md) low-L16) are emitted in every
 object that reads the constant, with `linkonce_odr` linkage, so one program
 has one copy of each, and the constant is made once whichever object reads it
 first. The library needs no initializer of its own: the program that links
@@ -135,11 +135,11 @@ duplicate, so without one two objects that make the same instance would not
 link. Mach-O has no COMDATs; its linker merges the copies as weak
 definitions.
 
-**C5. Every symbol a library defines carries the `!` placeholder.** That
+**sep-C5. Every symbol a library defines carries the `!` placeholder.** That
 covers its public verbs, its `_`-private ones, its lambdas, and the generic
 instances it emits, whatever package their arguments come from. Private
 verbs need it as much as public ones: a public generic verb's instance,
-emitted in a consumer's object (C4), calls the library's private verbs, and
+emitted in a consumer's object (sep-C4), calls the library's private verbs, and
 two versions of one library define the same private names. So the
 placeholder marks what the library *defines*, and fetching rewrites all of
 it to the version and identity hash (`dependencies.md` §6.1).
@@ -148,7 +148,7 @@ A type the library declares carries the placeholder too, wherever a symbol
 names it: in a verb's parameters, and in a generic instance's arguments.
 Two versions of one library lay out their types each in their own way, so an
 instance of another package's generic at each version's type must have a
-name of its own, or the linker would keep one copy for both (C4):
+name of its own, or the linker would keep one copy for both (sep-C4):
 
 ```text
 !math$length(this !math$Vec)   →   v1.0.1%3f9a1c02b7e4d6a8%math$length(this v1.0.1%3f9a1c02b7e4d6a8%math$Vec)
@@ -159,12 +159,12 @@ can stand in a symbol: no operator is spelled with one
 ([`operators.md`](https://github.com/zane-lang/spec/blob/main/spec/operators.md)
 §5.2), and a mutating call's `!` is call syntax, not part of the verb's name
 ([`functions.md`](https://github.com/zane-lang/spec/blob/main/spec/functions.md)
-§2.5). So the rewriter replaces every `!` it finds (C9).
+§2.5). So the rewriter replaces every `!` it finds (sep-C9).
 
 A program's root package defines no placeholder symbols: nothing links
 against it.
 
-**C6. A reference to a dependency's symbol is written already stamped.** When
+**sep-C6. A reference to a dependency's symbol is written already stamped.** When
 a package calls into its dependency `math`, the compiler writes the stamped
 name, `v1.0.1%3f9a1c02b7e4d6a8%math$length(...)`, which is what `math`'s
 rewritten objects define. So the compiler takes each dependency's stamp from
@@ -176,8 +176,8 @@ the driver:
 
 `zane` computes the stamp: the pinned tag, `%`, the identity hash of the
 package's URL, and `%` (`dependencies.md` §6.1). A dependency given no
-`--stamp` is compiled into the same module as the root (C1). Instances of a
-dependency's generics (C4) carry that dependency's stamp too.
+`--stamp` is compiled into the same module as the root (sep-C1). Instances of a
+dependency's generics (sep-C4) carry that dependency's stamp too.
 
 A library's own packages are named with the `!` placeholder when they have
 no stamp. Fetching rewrites the library's `!` placeholders and leaves the stamped names alone, which is what
@@ -194,24 +194,24 @@ needed.
 
 ## 3. Rewriting and linking
 
-**C7. A program links its root object, its dependencies' objects, and the
+**sep-C7. A program links its root object, its dependencies' objects, and the
 runtime.** `--build OUT` takes each dependency's rewritten objects with
 `--link FILE`, and has `clang` link them with the root's object and the
 runtime, as it links the runtime today. The program's entry stays
-`zane_main` ([`lowering.md`](lowering.md) L16), so only the root may
+`zane_main` ([`lowering.md`](lowering.md) low-L16), so only the root may
 declare it.
 
-**C8. Walk tables stay private to each object.** A type's walk table is read
+**sep-C8. Walk tables stay private to each object.** A type's walk table is read
 only by the runtime, through the pointer its object passes, and its walks are
 called only by that table and that object's code ([`symbols.md`](symbols.md)).
 Each object that needs a type's walks makes its own, and nothing compares two
 tables' addresses, so private copies cost a little code and need no shared
 name.
 
-**C9. `zanec --rewrite STAMP INPUT OUTPUT` turns a library's placeholder into
+**sep-C9. `zanec --rewrite STAMP INPUT OUTPUT` turns a library's placeholder into
 its stamp.** Fetching runs it on each object a release archive carries
 (`dependencies.md` §6.1), and on the file of C module hashes beside them,
-whose packages it stamps ([`ffi.md`](ffi.md) F15). It is the compiler's step rather than `zane`'s
+whose packages it stamps ([`ffi.md`](ffi.md) ffi-F15). It is the compiler's step rather than `zane`'s
 because the symbol spelling is the compiler's: the `zanec` that the project
 pins rewrites objects that it or an earlier compiler of its major built, and a
 major keeps its symbol spelling, so `zane` never has to know how any version
@@ -232,7 +232,7 @@ relocations, section groups and COMDATs name a symbol by its index. The
 rewritten object defines exactly the symbols of an object built from source
 with `--stamp`.
 
-**C11. `zanec --remap FROM TO INPUT OUTPUT` moves an object's references
+**sep-C11. `zanec --remap FROM TO INPUT OUTPUT` moves an object's references
 from one version of a package to another.** Remapping collapses versions of
 a package that its `version-pattern` says are interchangeable onto one
 (`dependencies.md` §15), so an object built against a displaced version has
@@ -242,12 +242,12 @@ to name the chosen version instead: every symbol that starts with the stamp
 (§15.6). The two stamps must share their identity hash, since remapping
 moves a reference between versions of one package and never to another
 package. A stamp counts only where it starts a package's name, so `v1.0%…%`
-inside `xv1.0%…%` is left alone. It renames the symbol table the way C9
+inside `xv1.0%…%` is left alone. It renames the symbol table the way sep-C9
 does, and an instance the object made at a displaced version's types is
-renamed with it, so it merges with the chosen version's copies (C4).
+renamed with it, so it merges with the chosen version's copies (sep-C4).
 
-**C12. A caller can see a dependency's body without defining it.** The
-checked source C2 already loads contains the bodies at the pinned commit. In
+**sep-C12. A caller can see a dependency's body without defining it.** The
+checked source sep-C2 already loads contains the bodies at the pinned commit. In
 every build, lowering retains each reachable ordinary dependency function as
 `Available`, and follows what it calls, including private helpers and other
 stamped dependencies. In an optimized build, stage 5 evaluates calls with
@@ -260,7 +260,7 @@ copies calls a local copy of it, `<symbol>.taken`, defined in the caller's own
 object ([`lowering.md`](lowering.md) §9), so the dependency object needs no
 symbol for it.
 Named lambda-variables use the same linkage; generic
-instances and package constants retain C4's shared definitions. The original
+instances and package constants retain sep-C4's shared definitions. The original
 object may be optimized or unoptimized. Symbols still contain their full
 package identity, so different versions' bodies cannot replace one another.
 
@@ -288,7 +288,7 @@ rewritten with (`dependencies.md` §7), and refuses to reuse it under another.
 
 Major `0` is exempt from that promise (`dependencies.md` §14). While the
 compiler is at major `0`, a release may change layouts, signatures, the
-symbol spelling of C9 and the language itself, and it carries no code to
+symbol spelling of sep-C9 and the language itself, and it carries no code to
 read source, objects or flags of an earlier `0.x` compiler. `zane` adds no
 check of its own for major `0`: it accepts a dependency whose floor is an
 earlier `0.x`, and that build may fail, or link objects that do not match
@@ -302,24 +302,24 @@ Each step is one PR, ends with programs that run, and keeps every earlier
 test passing.
 
 1. **This design.** [`generics.md`](generics.md) and
-   [`lowering.md`](lowering.md) L15 point here.
+   [`lowering.md`](lowering.md) low-L15 point here.
 2. **One object per package.** `--object`, codegen for the root package only,
-   `!` on a library's symbols (C5), and generic instances as `linkonce_odr`
-   (C4). A test builds a library's object and lists its symbols.
-3. **Stamps and linking.** `--stamp` and `--link` (C6, C7). A test builds a
+   `!` on a library's symbols (sep-C5), and generic instances as `linkonce_odr`
+   (sep-C4). A test builds a library's object and lists its symbols.
+3. **Stamps and linking.** `--stamp` and `--link` (sep-C6, sep-C7). A test builds a
    library's object, renames its `!` symbols as fetching will, and links a
    program against it.
-4. **The rewriter for ELF.** `--rewrite` (C9) for ELF objects. A test
+4. **The rewriter for ELF.** `--rewrite` (sep-C9) for ELF objects. A test
    rewrites a library's object, compares its symbols with the same library
    built from source with its stamp, and links a program against it.
 5. **The rewriter for Mach-O and COFF.** The same, for macOS and Windows
-   objects, and generic instances in COMDATs on COFF and ELF (C4). The tests
+   objects, and generic instances in COMDATs on COFF and ELF (sep-C4). The tests
    compare a rewritten object's symbols with the stamped build's, since a
    Linux runner cannot link for those targets.
-6. **Identities and keys.** Stamped `--package` names and `--import` (C10).
+6. **Identities and keys.** Stamped `--package` names and `--import` (sep-C10).
    A test links a program with two versions of one library, one of them
    through another library and the other under a key that is not its name.
-7. **Remapping.** `--remap` (C11). A test remaps a library's object from one
+7. **Remapping.** `--remap` (sep-C11). A test remaps a library's object from one
    version of its dependency onto another, checks no reference to the first
    is left, and links a program with the second alone.
 
@@ -327,5 +327,5 @@ test passing.
 
 ## 6. Open questions
 
-- **Checking every package on every build.** C2 parses and checks the whole
+- **Checking every package on every build.** sep-C2 parses and checks the whole
   graph each time. Caching a checked dependency is left to measurement.

@@ -1,6 +1,6 @@
 (* A worker pool's element may hold an `&` only to a package constant or a
    capability (concurrency.md §6.4): an analysis over the finished TST
-   (docs/design/semantics.md D1).
+   (docs/design/semantics.md sem-D1).
 
    An `&` whose target type is a capability names a capability wherever it
    was taken. Every other `&` an element holds must have been taken from a

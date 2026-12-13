@@ -1,7 +1,7 @@
 (* The types an expression can have. See docs/design/semantics.md §4.
 
    A [Named] type is a `type` declaration applied to its arguments; an `alias`
-   never appears here, because it is expanded where it is written (D5), so two
+   never appears here, because it is expanded where it is written (sem-D5), so two
    spellings of one type are one [t], and [same] compares two types
    structurally. A check of an actual type against an expected one calls
    [agrees], which also accepts [Error] and [Veiled] at any depth.
@@ -49,7 +49,7 @@ type t =
      veiled value that §3.8 forbids, which report it. No instance has it. *)
   | Veiled of param
   (* The type of an expression that failed to type. Every check accepts it
-     silently, so one mistake is one diagnostic (D4). *)
+     silently, so one mistake is one diagnostic (sem-D4). *)
   | Error
 
 and arg = Type of t | Number of number
@@ -517,7 +517,7 @@ end
 
 (* The passing mode is not part of a value's type: a `&T` value, a `^T` value
    and a `T` value carry the same type, and the lifetime analysis, not typing,
-   settles which mode a position may take (docs/design/semantics.md D1). So the
+   settles which mode a position may take (docs/design/semantics.md sem-D1). So the
    comparisons below look through a mode marker, `&` or `^`, at the top of either side. *)
 (* Default: only [Reference] and [Roaming] are mode markers; every other type is its own unmarked
    type. *)
@@ -534,7 +534,7 @@ let is_roaming = function Roaming _ -> true | _ -> false
    type against an expected one:
    [Error] and [Veiled], on either side and at any depth, agree with every
    type, so an expression that failed to type draws no second diagnostic
-   (D4). *)
+   (sem-D4). *)
 let rec compare_with ~tolerant a b =
   let unknown_leaf = function
     | Error | Veiled _ -> true

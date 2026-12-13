@@ -8,7 +8,7 @@
 #include "zane_internal.h"
 
 /* ---------------------------------------------------------------------- */
-/* C-held objects (packages.md §8.5, docs/design/ffi.md F22)              */
+/* C-held objects (packages.md §8.5, docs/design/ffi.md ffi-F22)              */
 /* ---------------------------------------------------------------------- */
 
 /* An owner an exported lambda returns to C settles in a top-level scope of
