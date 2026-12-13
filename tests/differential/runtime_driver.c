@@ -176,7 +176,7 @@ static void call(char *at) {
 	} else if (strcmp(op, "array") == 0) {
 		int64_t count = integer(&at), index = integer(&at);
 		static char cells[8 * 1024];
-		line("%" PRId64, ((char *)zane_array_at(cells, index, count, 8) - cells) / 8);
+		line("%" PRId64, (int64_t)(((char *)zane_array_at(cells, index, count, 8) - cells) / 8));
 	} else if (strcmp(op, "threads") == 0) {
 		line("%" PRId64, zane_set_threads(integer(&at)));
 	} else if (strcmp(op, "auto") == 0) {
