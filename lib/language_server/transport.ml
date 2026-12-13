@@ -112,6 +112,6 @@ let notify oc method_ params =
   write oc (`Assoc [ ("jsonrpc", `String "2.0"); ("method", `String method_); ("params", params) ])
 
 (* A request the server sends the client, numbered [id] by the server's
-   own counter (Server.state). *)
+   counter of requests ([Server.state.requests], a [Tst.Fresh.t]). *)
 let request oc ~id method_ params =
   write oc (`Assoc [ ("jsonrpc", `String "2.0"); ("id", `Int id); ("method", `String method_); ("params", params) ])

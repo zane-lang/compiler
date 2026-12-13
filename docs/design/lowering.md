@@ -1788,7 +1788,7 @@ test passing.
     in the registers a call gives it as that many 8-byte words, every word
     an integer, as clang passes a small C struct: the caller stores the value
     in a slot of words and passes them, and the callee stores them back into
-    one it uses as the parameter's slot. `{ il-I8; il-I8; il-I8; }` then takes one
+    one it uses as the parameter's slot. `{ I8; I8; I8; }` then takes one
     register and `{ I32; I32; I32; I32; }` two, so on a two-register target
     both travel in registers, and on x86-64 Windows only the first. It costs
     a few instructions around each call. The option is off by default.

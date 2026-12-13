@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the claims that six central modules of the checker make in their headers.
+"""Hold the claims that six central modules make in their headers.
 
 Each check reads the OCaml source as text, with comments removed, so it sees
 only what the code writes, not what it means. A text check is no proof: it
@@ -53,9 +53,10 @@ not stay listed.
    package": a message that more than one module reports is worded once,
    and every site reports it through Tst.Messages.
 
-6. Switches (lib/switches/switches.ml). No OCaml file under lib/, bin/,
-   tools/ or tests/ reads a `ZANE_*` variable from the environment by its
-   name: Switches declares each variable with its default and reads it once,
+6. Switches (lib/switches/switches.ml). No OCaml file under lib/, bin/ or
+   tests/ reads a `ZANE_*` variable from the environment by its name, so the
+   compiler reads none outside Switches (the grammar tools under tools/ pass
+   their own worker variable, ZANE_AMBIGUITY_WORKER, from parent to child): Switches declares each variable with its default and reads it once,
    and every other module asks Switches.get, so two modules that ask about
    one switch read it alike and `zanec --switches` lists every one.
 """
@@ -343,7 +344,7 @@ def main():
     )
     failed |= counted(
         "a `ZANE_*` variable is read outside Switches; declare it in lib/switches/switches.ml and ask Switches.get",
-        tracked("lib/*.ml", "bin/*.ml", "tools/*.ml", "tests/*.ml"),
+        tracked("lib/*.ml", "bin/*.ml", "tests/*.ml"),
         SWITCH_READ,
         True,
         {},

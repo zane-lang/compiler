@@ -155,4 +155,15 @@ add lib/tst/check/extra.ml '(* Pass 1 sets p.decls <- []. *)
 let f p = p.decls'
 check pass
 
+# A `ZANE_*` variable read outside Switches.
+fresh
+add lib/cgt/extra.ml 'let on () = Sys.getenv_opt "ZANE_EXTRA" = Some "1"'
+check "lib/cgt/extra.ml:1: a \`ZANE_*\` variable is read outside Switches"
+
+# Asking Switches, or naming a variable in a comment, still passes.
+fresh
+add lib/cgt/extra.ml '(* Sys.getenv_opt "ZANE_EXTRA" is read in Switches. *)
+let on () = Switches.get Switches.loop_pushes'
+check pass
+
 echo "central-modules: all checks passed"

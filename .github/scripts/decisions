@@ -13,12 +13,16 @@ The check fails when
 1. a note's decisions use more than one key, or two notes use one key;
 2. a decision of a note opens with a label that has no key (`**D9.`);
 3. a tracked text file cites a qualified label that no note defines;
-4. a tracked text file cites a note and then a label without its key
-   (`docs/design/lowering.md L5`), the form the keys replaced;
-5. docs/decisions.md differs from what this script writes.
+4. a tracked text file names a note and then cites a label of it without
+   its key, the form the keys replaced;
+5. a tracked text file cites, in parentheses, labels without a key that a
+   note defines, such as L5 or D4 and D12 alone inside a pair of parentheses;
+6. docs/decisions.md differs from what this script writes.
 
 The dated records under docs/audit/ and docs/experiments/*/ keep the labels
-as they were written, so the check does not read them.
+as they were written, so the check does not read them, and the Lean proofs
+under formal/ number their own conditions C1 to C4 in parentheses, so rule 5 does
+not read them.
 
 Usage: decisions [--write]. With --write, rewrites docs/decisions.md; without
 it, checks, and exits 1 naming each failure with its file and line.
@@ -32,6 +36,8 @@ from pathlib import Path
 DESIGN = Path("docs/design")
 INDEX = Path("docs/decisions.md")
 RECORDS = ("docs/audit/", "docs/experiments/")
+OWN_NUMBERS = ("formal/",)
+BARE = re.compile(r"\(((?:[A-Z]\d{1,2})(?:(?:,\s*|\s+and\s+)[A-Z]\d{1,2})*)\)")
 LABEL = re.compile(r"^(?:\*\*|#+\s+)(?:([a-z]+)-)?([A-Z]\d+)\.\s*")
 CITED = re.compile(r"(?<![\w-])([a-z]+)-([A-Z]\d+)(?![\w-])")
 UNQUALIFIED = re.compile(
@@ -116,6 +122,7 @@ def main():
         INDEX.write_text(written, encoding="utf-8")
         return 0
     defined = {(key, label) for _, key, label, _, _ in found}
+    bare = {label for _, _, label, _, _ in found}
     stems = {name[:-3] for name in owner.values()}
     for path, text in tracked_text():
         line = lambda offset: text.count("\n", 0, offset) + 1
@@ -123,6 +130,13 @@ def main():
             key, label = m.groups()
             if key in owner and (key, label) not in defined:
                 failures.append(f"{path}:{line(m.start())}: {owner[key]} has no decision {key}-{label}")
+        if not path.startswith(OWN_NUMBERS):
+            for m in BARE.finditer(text):
+                if all(t in bare for t in re.findall(r"[A-Z]\d+", m.group(1))):
+                    failures.append(
+                        f"{path}:{line(m.start())}: `{m.group(0)}` cites a decision without its key; "
+                        "write it as docs/decisions.md lists it"
+                    )
         for m in UNQUALIFIED.finditer(text):
             if m.group(1) in stems:
                 failures.append(

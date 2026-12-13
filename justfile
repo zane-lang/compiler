@@ -216,7 +216,7 @@ check-file-sizes:
 	.github/scripts/file-sizes
 
 [group('check')]
-[doc('No pass goes around Tst.Entries, Tst.Intrinsics or Tst.Traverse, or writes a record a view of Tst.Env hands out, outside the listed exceptions')]
+[doc('No pass goes around Tst.Entries, Tst.Intrinsics, Tst.Traverse or Tst.Messages, or writes a record a view of Tst.Env hands out, and no module but Switches reads a ZANE_* variable, outside the listed exceptions')]
 check-central-modules:
 	.github/scripts/central-modules
 

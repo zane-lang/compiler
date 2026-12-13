@@ -5,10 +5,10 @@
    misses of [ways] chains overlap where the plain loop waits on each in
    turn.
 
-   An iteration's body splits at its walk (I1, I2): the *walk half* is the
+   An iteration's body splits at its walk (il-I1, il-I2): the *walk half* is the
    statements before the walk and the walk itself, and writes only the
    iteration's own locals; the *retire half*, everything after the walk,
-   runs strictly in iteration order (I4). A slot holds one iteration; the
+   runs strictly in iteration order (il-I4). A slot holds one iteration; the
    iterations in flight are always the [ways] after the oldest iteration not yet
    retired, iteration k in slot k mod [ways], so the slots themselves are
    the ring the design describes, with R = W. A walk that finishes early

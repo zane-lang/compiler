@@ -101,7 +101,8 @@ val target_cpu : ?target:string -> unit -> (string, string) result
     is its symbol after it (docs/design/ffi.md ffi-F8). *)
 val global_prefix : ?target:string -> unit -> (string, string) result
 
-(** The C compiler a build runs: `ZANE_CC`, else `clang`. It links, and
+(** The C compiler a build runs: `ZANE_CC`, else a released toolchain's
+    `zig cc`, else `clang`. It links, and
     it reports where a target's C headers are (docs/design/ffi.md ffi-F1). *)
 val c_compiler : unit -> string
 

@@ -59,7 +59,7 @@ One document per stage, in the order the compiler runs them.
 - [`design/interleaving.md`](design/interleaving.md): built, experimental:
   running a loop's independent walks W at a time, which loops qualify and
   why, retirement in iteration order, the size gate, and what the first
-  version builds (I1…I9).
+  version builds (il-I1…il-I9).
 - [`design/generics.md`](design/generics.md): which package a generic instance
   belongs to and which symbol name it gets. A follow-on to `semantics.md` sem-D12 and
   `lowering.md` low-L4.
