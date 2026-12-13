@@ -6,6 +6,39 @@ This plan orders the work on the findings of
 `main` by its own session. A step starts only after the previous step's pull
 request has merged, so every step builds on the code the previous step left.
 
+## Status
+
+The remediation is complete. All 17 steps merged between 7 and 13 December
+2026. Step 15 was too large for one review, so it landed as two sequential
+pull requests, one for the front end and one for the back end. Every other
+step landed as one pull request. F20 and F26 remain open, because the
+maintainer deferred them (decision 1 below).
+
+| Step | Pull request |
+|---|---|
+| 1 | [#461](https://github.com/zane-lang/compiler/pull/461) |
+| 2 | [#462](https://github.com/zane-lang/compiler/pull/462) |
+| 3 | [#463](https://github.com/zane-lang/compiler/pull/463) |
+| 4 | [#466](https://github.com/zane-lang/compiler/pull/466) |
+| 5 | [#467](https://github.com/zane-lang/compiler/pull/467) |
+| 6 | [#468](https://github.com/zane-lang/compiler/pull/468) |
+| 7 | [#469](https://github.com/zane-lang/compiler/pull/469) |
+| 8 | [#470](https://github.com/zane-lang/compiler/pull/470) |
+| 9 | [#471](https://github.com/zane-lang/compiler/pull/471) |
+| 10 | [#472](https://github.com/zane-lang/compiler/pull/472) |
+| 11 | [#473](https://github.com/zane-lang/compiler/pull/473) |
+| 12 | [#474](https://github.com/zane-lang/compiler/pull/474) |
+| 13 | [#475](https://github.com/zane-lang/compiler/pull/475) |
+| 14 | [#476](https://github.com/zane-lang/compiler/pull/476) |
+| 15 | [#478](https://github.com/zane-lang/compiler/pull/478) and [#479](https://github.com/zane-lang/compiler/pull/479) |
+| 16 | [#480](https://github.com/zane-lang/compiler/pull/480) |
+| 17 | [#481](https://github.com/zane-lang/compiler/pull/481) |
+
+Issue [#477](https://github.com/zane-lang/compiler/issues/477) tracks a
+follow-up to step 14's fix for float rounding on Windows: printing floats
+with Ryū instead of the printf and strtod candidate loop. That work is
+outside this plan.
+
 ## Decisions
 
 1. **Out of scope for now: F20 and F26.** The maintainer deferred the
