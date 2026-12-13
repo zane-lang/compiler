@@ -683,8 +683,8 @@ its C layout, and the node passes the slots' addresses:
 | scalar primitive | the scalar |
 | `@primitives$Bool` | an `i8`, 0 or 1 |
 | `@primitives$String` | a `zane_bytes`: the string's byte address and length, from its handle; for a `const char *` parameter the same, which the thunk terminates (ffi-F8) |
-| `@primitives$Array<T, n>` | the address of the array, which already lays out as `T[n]` |
-| `@primitives$List<T>` | a `zane_span`: the list's block address and count |
+| `@primitives$Array[T, n]` | the address of the array, which already lays out as `T[n]` |
+| `@primitives$List[T]` | a `zane_span`: the list's block address and count |
 | C-compatible value type | the value in C's layout, its fields in declaration order, with its padding bytes zeroed |
 | a handle | its pointer |
 

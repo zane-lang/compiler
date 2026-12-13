@@ -144,9 +144,9 @@ then run it again, read the golden diff and promote that.
   hands a list's references on as themselves. Blocks without a binder ignore
   the value.
 - `namedGeneric` is named constructors on a generic type (types.md §3.4):
-  `Vector2<T>.zeros(T Type)`, given its type as an argument (generics.md
+  `Vector2[T].zeros(T Type)`, given its type as an argument (generics.md
   §5.3) and converting `T(0)`, built at `I64` and `I32`, and
-  `Vector2<T>.splat`, which infers `T` from its argument. `namedGeneric.cgt`
+  `Vector2[T].splat`, which infers `T` from its argument. `namedGeneric.cgt`
   shows each call written out as a record of its own instance's width.
 - `mouldConstructors` is constructors on every mould (types.md §3.1,
   adt.md §2.2, §3.3): an enum's anonymous, named and implicit constructors
@@ -158,18 +158,18 @@ then run it again, read the golden diff and promote that.
   `T`.
 - `typeValues` is a type passed to a call as an applied type or a
   reference (generics.md §5.3): a generic bag makes an empty
-  `@primitives$ListRef(Pair<T>)` over its own parameter, pushed to and read
-  back at `Int`; the same list over `Pair<Int>`; and a constructor at `&Port`
-  and `Pair<&Port>`, and `Array<Int, n>` over a number parameter `n` that
+  `@primitives$ListRef(Pair[T])` over its own parameter, pushed to and read
+  back at `Int`; the same list over `Pair[Int]`; and a constructor at `&Port`
+  and `Pair[&Port]`, and `Array[Int, n]` over a number parameter `n` that
   only the passed type writes; and a verb type, a generic list of callbacks
-  `@primitives$ListRef(T[T])` run at `Int`, and `@primitives$ListRef(Int[Int])`.
+  `@primitives$ListRef([T|T])` run at `Int`, and `@primitives$ListRef([Int|Int])`.
   A function takes a type the same way: `emptyOf(T Type)` makes a list of a
-  type the package does not own, at `Pair<Int>` and `Int[Int]`;
-  `pairsOf(T Type)` passes its own parameter on as `Pair<T>`; and
+  type the package does not own, at `Pair[Int]` and `[Int|Int]`;
+  `pairsOf(T Type)` passes its own parameter on as `Pair[T]`; and
   `zeroOf(T Type)` returns `T(0)` at `I64` and `I32`. A method,
-  `port:tallied(Pair<Int>)`, passes the type it is given to a constructor,
-  and a `mut` one, `ports!grow(Pair<Int>)`, takes a type beside its subject.
-  `typeValues.cgt` shows the list built at `Pair<I64>` inside the bag's
+  `port:tallied(Pair[Int])`, passes the type it is given to a constructor,
+  and a `mut` one, `ports!grow(Pair[Int])`, takes a type beside its subject.
+  `typeValues.cgt` shows the list built at `Pair[I64]` inside the bag's
   instance.
 - `pushRuns` is runs of pushes onto a new list, each given its room at its
   first push (`Loop_shapes.runs`): one that fits the first block a scope makes
@@ -184,8 +184,8 @@ then run it again, read the golden diff and promote that.
   a distinct type of a reference struct built by its own constructor, one
   of a value struct, which a copy keeps apart from its source, one of a
   struct whose layout orders its members by alignment, a generic
-  distinct type `Wrap<Pair>`, one of a variant whose payload is boxed
-  because it leads back to the variant, `Chain`, which wraps `Opt<Chain>`
+  distinct type `Wrap[Pair]`, one of a variant whose payload is boxed
+  because it leads back to the variant, `Chain`, which wraps `Opt[Chain]`
   and so leads back to itself, and a variant `Ring` whose payload is a
   distinct type of `Ring`. Each reads its members and matches
   its cases as the type it wraps.
@@ -203,10 +203,10 @@ then run it again, read the golden diff and promote that.
   `Unit` only changes its count.
   `removalFolded` is removals the optimizer runs while folding. `removeRange`
   removes past a list's end, which stops the program as reading there does.
-- `reflists` is a list of references, `@primitives$ListRef<&T>`: pushed from
+- `reflists` is a list of references, `@primitives$ListRef[&T]`: pushed from
   settled owners and from a reference, read and repointed by index, written
   to through an element, and removed from by `remove` and `swapRemove`,
-  which hand the reference back; a generic owner over a `ListRef<T>` filled
+  which hand the reference back; a generic owner over a `ListRef[T]` filled
   with an `&` type, and an `ArrayRef.roaming` literal of references. Then
   `List`, `ListRef`, `ListRef.refs` and `ListRef.roaming` built from
   literals, and an `Array` made by `Array.fill`.
@@ -288,7 +288,7 @@ then run it again, read the golden diff and promote that.
   before it and one whose value names a later constant with a bare generic
   type name.
 - `entryArray`, `entryString`, `entryStruct` and `entryUnit` are a `main`
-  that returns an `Array<I64, 10>`, a `String` that owns its block, a
+  that returns an `Array[I64, 10]`, a `String` that owns its block, a
   `#struct` that owns a list, and `Unit`, which the start function discards
   (docs/design/lowering.md low-L16). Each `...Constant` twin adds a package
   constant nothing reads, which once changed which entry the runtime called.
@@ -497,7 +497,7 @@ its primitive, which reaches the primitive through a verb's literal parameter
 and so is found only where the verb is written out.
 
 `textOfInts` is a refusal of the program itself too: `@primitives$text` on a
-`List<I64>`. The intrinsic is generic, so that `core`'s `List<U8>` passes,
+`List[I64]`. The intrinsic is generic, so that `core`'s `List[U8]` passes,
 but it copies the list's storage as the string's bytes, so lowering takes
 only a list whose elements are each one byte.
 
@@ -510,18 +510,18 @@ a block the instance passes to a verb expanded where it is called: the block
 is the instance's code, so its error names the instance, not the verb that
 runs the block.
 
-`appendOwners` is one too: `@primitives$appendRange` on a `List<String>`.
+`appendOwners` is one too: `@primitives$appendRange` on a `List[String]`.
 The runtime copies the range's bytes, so lowering takes only elements that
 own no blocks.
 
 `byteSetFlags` is one too: `@primitives$byteSet` on an
-`ArrayRef<I64, 256>`, whose flags are eight bytes each.
+`ArrayRef[I64, 256]`, whose flags are eight bytes each.
 
-`sortFloats` is one too: `@primitives$sort` on a `List<F64>`. The runtime
+`sortFloats` is one too: `@primitives$sort` on a `List[F64]`. The runtime
 sorts the elements as integers of their width, so lowering takes only lists
 of integers.
 
-`rangeFloats` is one too: `@primitives$hashRange` on a `List<F64>`. The
+`rangeFloats` is one too: `@primitives$hashRange` on a `List[F64]`. The
 runtime reads the range's bytes, and equal floats need not be equal bytes,
 so lowering takes only lists of integers.
 
@@ -533,9 +533,9 @@ argument prints, one given a function value that prints, one that writes a
 file and one that reads a file, each reported at its call.
 
 `hugeArray`, `nestedArray`, `beyondLimit` and `beyondLimitField` are refusals of a type too
-large to hold (docs/design/lowering.md §9): an `Array<I64, 4294967296>` and
-an `Array<Array<I64, 65536>, 65536>`, each 32 GiB, more than the main
-context's range of frames, and an `Array<I64, 1152921504606846976>`, whose
+large to hold (docs/design/lowering.md §9): an `Array[I64, 4294967296]` and
+an `Array[Array[I64, 65536], 65536]`, each 32 GiB, more than the main
+context's range of frames, and an `Array[I64, 1152921504606846976]`, whose
 size wrapped to 0 before it was checked and is past the `2^48` bytes any
 type is limited to. `beyondLimitField` holds that array in a struct beside an
 `I32`, whose fields are ordered before the struct is measured.

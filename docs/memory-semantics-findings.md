@@ -62,13 +62,13 @@ Findings are numbered by severity and classified:
 | 3 | Bug | `binders` | A match binder dangles once its arm overwrites the scrutinee |
 | 4 | Bug | `storeorder`, `subjectorder` | `list[i] = <grows list>` and `list[i]!m(<grows list>)` write into the list's freed block |
 | 5 | Bug | `deepvalue` | Overwriting a recursive value deeper than about 22,700 levels overflows the C stack and segfaults |
-| 6 | Bug | `reflist` | Nothing can be pushed into a `List<&T>` |
+| 6 | Bug | `reflist` | Nothing can be pushed into a `List[&T]` |
 | 7 | Bug | `refelems` | Building a read of an `&T` element of an `ArrayRef` or `List` overflows the compiler's stack |
 | 8 | Bug | `bigarray` | Building a fixed array of 512 KiB or more segfaults the compiler |
 | 9 | Bug | `aliasing` | A value parameter is passed by copy, which `v!setFrom(v)` observes; memory.md §2.9 makes it a borrow |
 | 10 | Bug | `blockstore` | A `!` call that stores a read-only reference is refused in a block argument that runs at most once, and reported more than once |
 | 11 | Bug | `aliaskind` | Value-downstream is not checked where a value-type generic is written through an alias |
-| 12 | Gap | `genref` | `Box(r)` with `r &Port` infers `Box<Port>`; no way to make a `Box<&Port>` |
+| 12 | Gap | `genref` | `Box(r)` with `r &Port` infers `Box[Port]`; no way to make a `Box[&Port]` |
 | 13 | Gap | `modes` | Returning `&T` minted from a package constant is accepted; `lifetimes.md` §1.7 says only an `&T` parameter is a root |
 | 14 | Gap | `throughparam` | `lifetimes.md` §1.11's resting place "reachable from another `&T` parameter" cannot be written |
 | 15 | Nit | `genref` | An error inside a generic instance names neither the instance nor the call that made it |
@@ -91,7 +91,7 @@ found at `5bc7684`, and the `.out` files show what they print now.
 | 3 | While a binder names its payload, the arm writes the scrutinee only through it (`adt.md` §5.1) |
 | 4 | A destination, and a `!` call's subject, are located after the value and the arguments (`memory.md` §2.12) |
 | 5 | The runtime's copy, overwrite, move and end walk a heap stack instead of the C stack |
-| 6 | A `^T` is never filled with an `&` type, so `List<&T>` is ill-formed (`generics.md` §3.6, §8.3); an `ArrayRef` of references stays legal |
+| 6 | A `^T` is never filled with an `&` type, so `List[&T]` is ill-formed (`generics.md` §3.6, §8.3); an `ArrayRef` of references stays legal |
 | 7 | The `&` element read is built from the element's storage, not its address |
 | 8 | A load of an aggregate of 4 KiB or more that is only stored becomes a `memcpy` (`design/lowering.md` §9) |
 | 10 | A block run at most once is walked once by the read-only analysis, and one run more than once is settled silently before the walk that reports |
@@ -322,9 +322,9 @@ leaves `plug.port` naming `near`'s slot after `near`'s block has drained.
 The probe then declares `victim Port(Int(100))` in a fresh block, which lands
 in the same slot, writes `plug.port!set(Int(999))`, and reads `victim.n`: it
 is no longer 100. The same happens when the lambda is passed as a
-`Unit[this Plug, &Port] mut` parameter and called there, and when a lambda
+`[Unit|this Plug, &Port] mut` parameter and called there, and when a lambda
 `push`es a `^Plug` carrying a reference to an inner owner into an outer
-`List<Plug>`. All three print `NO`, in both builds. The *result* of a call
+`List[Plug]`. All three print `NO`, in both builds. The *result* of a call
 through a function value is checked (`r = passer(near)` is reported, in
 `launder`); only stores into the subject or another parameter escape.
 
@@ -438,8 +438,8 @@ ints[Int(1)] = ints!growAndGive(Int(1000));   // pushes 1,000, returns 4242
 
 The destination's address is computed first, the right-hand side then
 relocates the backing store and returns the old block to its size stack, and
-the store lands in that freed block. For `List<Int>` the element keeps its
-old value; for `List<Engine>` the same; and with both cases in one program
+the store lands in that freed block. For `List[Int]` the element keeps its
+old value; for `List[Engine]` the same; and with both cases in one program
 the first write corrupts the allocator's free stack and the second
 segfaults inside `zane_alloc`. (A block allocated after each list keeps
 the growth from happening in place, which would hide the bug.)
@@ -474,11 +474,11 @@ member can be a loop, which removes the limit for list-like values.
 The program's output before the crash is lost too, because stdout is
 buffered and the segfault never flushes it.
 
-### 6. Nothing can be pushed into a `List<&T>` (bug)
+### 6. Nothing can be pushed into a `List[&T]` (bug)
 
 Probe `reflist`. `memory.md` §2.2 speaks of "an `&T` stored *as an element
 value*" and §2.8 reads `current &Weapon = weapons[1]` out of a
-`List<&Weapon>`. The compiler accepts the type and its constructor
+`List[&Weapon]`. The compiler accepts the type and its constructor
 (`@primitives$List(PortRef)` through `alias PortRef = &Port`; the probe names
 the type through an alias, although a call also takes a whole type such as
 `&Port` as a positional argument, as the closed entry "A type was passed only
@@ -486,32 +486,32 @@ to a constructor" in `spec-divergences.md` records), but rejects every push:
 
 ```text
 refs!push(r);   // r &Port
-Error: no method `push` accepts (@primitives$List<&reflist$Port>, &reflist$Port);
-the candidate is `@primitives$Unit push(this @primitives$List<T>, ^T) mut`
+Error: no method `push` accepts (@primitives$List[&reflist$Port], &reflist$Port);
+the candidate is `@primitives$Unit push(this @primitives$List[T], ^T) mut`
 ```
 
 Minting at the call (`refs!push(p)` with `p` settled) fails the same way. With
 `T = &Port`, `^T` should take an `&Port` — `memory.md` §2.9 defines `^T`
 for a reference type and a value type, but not for `T` filled with an `&`, so
 the spec needs a sentence too. An explicit `refs!push(&p)` is rejected with the same
-error. The `ArrayRef<&Port, 2>` built from `[r, r]` is accepted, so only the
+error. The `ArrayRef[&Port, 2]` built from `[r, r]` is accepted, so only the
 list's `push` is refused; reading an element of either crashes the compiler
 (7). As it stands a list of references can be declared but never filled.
 
 ### 7. Reading an `&T` element crashes the compiler (bug)
 
 Probe `refelems`. A program that reads an element of an
-`ArrayRef<&Port, 2>` checks, and building it, plain or optimized, stops with
+`ArrayRef[&Port, 2]` checks, and building it, plain or optimized, stops with
 `internal compiler error: the stack overflowed` (exit 3):
 
 ```zane
-row @primitives$ArrayRef<&Port, 2> = @primitives$ArrayRef.refs([p, q]);
+row @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([p, q]);
 x &Port = row[Int(1)];          // legal; the build overflows here
 ```
 
 Constructing the array and storing into an element (`row[Int(1)] = q`) build
 and run; any read, `row[Int(1)]` or `row[Int(1)].n`, crashes. Reading
-`refs[Int(1)]` from a `List<&Port>` crashes the same way, which 6 otherwise
+`refs[Int(1)]` from a `List[&Port]` crashes the same way, which 6 otherwise
 hides. The loop is in lowering (`lib/cgt/lower.ml`): `expr` lowers a
 subscript through `addr` (line 140), and `addr` lowers any expression whose
 type is an `&` back through `expr` (line 407), so for an element whose type
@@ -520,10 +520,10 @@ out. Nothing is miscompiled, but no program can use a stored reference.
 
 ### 8. A fixed array of 512 KiB or more crashes the compiler (bug)
 
-Probe `bigarray`. An `ArrayRef<Int, 65536>` built with `ArrayRef.fill`
+Probe `bigarray`. An `ArrayRef[Int, 65536]` built with `ArrayRef.fill`
 checks, and building it, plain or optimized, kills `zanec` with SIGSEGV
 (exit 139) and an empty stderr. The boundary is the value's size, not its
-length: `ArrayRef<Int, 65535>` (524,280 bytes) builds and runs, and an
+length: `ArrayRef[Int, 65535]` (524,280 bytes) builds and runs, and an
 array of 32,767 two-`Int` structs builds, while 32,768 of them (524,288
 bytes) crash the same way. `--check` and `--ll` succeed; the emitted LLVM moves
 the whole array as one aggregate (`load [65536 x i64]`, then `store [65536 x
@@ -609,10 +609,10 @@ false positives.
 Probe `aliaskind`. memory.md §2.10 bars a reference type from a value type
 transitively, and generics.md §3.6 reports a rejected type "where the type
 enters". Written directly, `type ArrOfRef = struct { arr
-@primitives$Array<Engine, 2>; }` and a `#struct` field `Gen<Engine>` are
+@primitives$Array[Engine, 2]; }` and a `#struct` field `Gen[Engine]` are
 reported at the declaration (`downstream`). Written through an alias —
-`alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>`, or
-`alias G<T Type> = Gen<T>` — the same field type, and a parameter of that
+`alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n]`, or
+`alias G[T Type] = Gen[T]` — the same field type, and a parameter of that
 type, are accepted. A type using the bad struct as a field is then
 reported instead, with a full path, and nothing unsafe follows, since no
 value of the type can be made. But the declaration that holds the mistake
@@ -622,17 +622,17 @@ The cause is `apply` in `lib/tst/passes/type_decls.ml`: an intrinsic or
 declared type is passed through `check_kinds` once its arguments are
 applied, and the alias case instantiates the alias's target without it.
 
-### 12. `Box(r)` infers `Box<Port>` from an `&Port` argument (gap)
+### 12. `Box(r)` infers `Box[Port]` from an `&Port` argument (gap)
 
-Probe `genref`. With `Box<T>(item T Type)` and `r &Port`, `Box(r)` infers
-`T = Port`, so `a Box<&Port> = Box(r)` is a type mismatch. A constructor call
-takes no `< >` and a type argument is passed only as a bare name, so there is
-no other way to ask for `Box<&Port>`. The instance it does make, `Box<Port>`,
+Probe `genref`. With `Box[T](item T Type)` and `r &Port`, `Box(r)` infers
+`T = Port`, so `a Box[&Port] = Box(r)` is a type mismatch. A constructor call
+takes no `[ ]` and a type argument is passed only as a bare name, so there is
+no other way to ask for `Box[&Port]`. The instance it does make, `Box[Port]`,
 then fails because a bare `T` over a reference type is a borrow. The spec's
-idiom for a generic that stores a reference is a dedicated `Pin<T>(at &T
+idiom for a generic that stores a reference is a dedicated `Pin[T](at &T
 Type)` over a `&T` field (generics.md §3.2), and that works; but
 generics.md never says whether inference from an `&X` argument binds `T` to
-`X` or to `&X`, and `List<&T>` shows the compiler does allow `T` to be an `&`.
+`X` or to `&X`, and `List[&T]` shows the compiler does allow `T` to be an `&`.
 
 ### 13. A reference to a package constant may be returned (gap)
 
@@ -665,15 +665,15 @@ effects.md §4.1 makes an exception for it; the spec should pick one.
 
 ### 15. An error inside a generic instance names nothing that made it (nit)
 
-Probe `genref`. The `Box<Port>` instance from 12 reports
+Probe `genref`. The `Box[Port]` instance from 12 reports
 
 ```text
 File "genref/main.zn", line 18 ...
-18 | Box<T>(item T Type) => init{ item; }
+18 | Box[T](item T Type) => init{ item; }
 Error: `item` is a borrow: ...
 ```
 
-against the generic's own text, with no mention of `Box<Port>` or of line 26,
+against the generic's own text, with no mention of `Box[Port]` or of line 26,
 whose call made the instance; delete line 26 and the error goes away.
 `design/semantics.md` §9 says such an error "is reported inside the
 instance, which names the call that required it".

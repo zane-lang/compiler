@@ -108,9 +108,16 @@ class DiscoveryTests(unittest.TestCase):
         # suffix (docs/ambiguity/proof-obligations.md). A block's binder
         # `(name);` adds one more: after `{ ( name` a `)` either closes the
         # binder or a parenthesized name, and the `;` that follows determines
-        # which.
-        self.assertEqual(len(report['conflicts']), 15)
-        self.assertEqual(len({tuple(c['rules']) for c in report['conflicts']}), 15)
+        # which. A function type opens with `[`, so a `[` after a name at the
+        # start of a statement, after a type member and after a lambda
+        # parameter's name opens either the function type it declares or a
+        # subscript, and the `|` inside settles which: three conflicts. A type
+        # is an operand, so an operator after a type in an argument either
+        # continues the operand's expression or follows a lambda's return
+        # type: one more. `<` no longer opens a type argument list, which
+        # removes the three conflicts it had.
+        self.assertEqual(len(report['conflicts']), 16)
+        self.assertEqual(len({tuple(c['rules']) for c in report['conflicts']}), 16)
         # No generated file or authored conflict list is read by discovery.
         self.assertIn('conflicts: $ => [', result['editors/tree-sitter-zane/grammar.js'])
 

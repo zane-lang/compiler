@@ -315,18 +315,20 @@ alone.
   value"
   ([`generics.md`](https://github.com/zane-lang/spec/blob/034f11a/spec/generics.md)
   §5.3). The compiler took a type only as a whole positional argument of a
-  constructor call. A type as an operand has to stay out: there
-  `x Result = Foo<1>[]() {}` is both a lambda returning `Foo<1>[]` and
-  `(Foo < 1) > ([]() {})`. A whole argument is never an operand, since the
-  `,`, `)` or `;` after it ends it, so the line at constructors was a choice,
-  not a grammar requirement. The compiler now takes a type as a whole
-  positional argument of every call, a function's and a method's included:
-  `emptyOf(Pair<Int>)`, `registry!add(Int)`, `port:tallied(&Port)`. As there,
-  the token after the type settles the choice between the argument and a
-  lambda it begins ([`ambiguity/experiments.md`](ambiguity/experiments.md#a-type-in-every-call)).
-  A named argument takes no type, as the spec's "positionally" says: it fills
-  a field constructor's entry, which is one of the type's fields, and `Type`
-  is a concept, never storage.
+  constructor call, and later of every call, because `<` both compared and
+  opened a type argument list: as an operand, `x Result = Foo<1>[]() {}` was
+  both a lambda returning `Foo<1>[]` and `(Foo < 1) > ([]() {})`. Spec PR
+  [#316](https://github.com/zane-lang/spec/pull/316) moved type argument lists
+  and function types into `[ ]`
+  ([`lexical.md`](https://github.com/zane-lang/spec/blob/3a30e37/spec/lexical.md)
+  §5), which leaves `<` and `>` to comparisons, and made a type an operand of
+  any operator
+  ([`operators.md`](https://github.com/zane-lang/spec/blob/3a30e37/spec/operators.md)
+  §2.8). The compiler follows: a type is an expression, so it may be an
+  argument, an operand, an entry or an initial value, and the type checker
+  rejects it wherever no `Type` parameter takes it. `count * Int` resolves to
+  an operator such as `Size *(count Count, T Type)` in the home package of
+  `Count`, and an operator with two type operands finds no candidate.
 
 - **A spawned worker's wait no longer holds back the pool.** The spec had a
   stalling call made with `spawn`, or in a worker pool's step, "parked by the
@@ -497,6 +499,6 @@ alone.
   every declaration a file reaches by a bare identifier
   ([`lexical.md`](https://github.com/zane-lang/spec/blob/788fc3c/spec/lexical.md#45-a-bare-identifier-names-one-declaration-wherever-it-is-visible)
   §4.5), and the compiler checks parameters, type and number parameters,
-  every binder and a type's `<>` header as well, with one message for
+  every binder and a type's `[ ]` header as well, with one message for
   every kind of declaration
   ([`design/semantics.md`](design/semantics.md) sem-D14).

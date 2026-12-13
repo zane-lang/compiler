@@ -10,7 +10,7 @@ reach the CGT in [`lowering.md`](lowering.md) low-L4.
 ## Where an instance lives
 
 An instance belongs to the **home package of the generic**. When the compiler
-meets `List<Int>`, it requests that instance from `List`'s package, and the
+meets `List[Int]`, it requests that instance from `List`'s package, and the
 instance is named there, whichever package used it. So:
 
 - each instance exists exactly once in a linked program, however many

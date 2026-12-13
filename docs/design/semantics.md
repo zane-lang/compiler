@@ -352,7 +352,7 @@ its own walk, rather than with a fork.
    inline generic parameters at their first marked occurrence (`generics.md`
    §3.2, §4.4). Each parameter also keeps its type as inference reads it
    (`Signature.param.pattern`). A parameter marks the type parameters its
-   own type introduces, as `x T Type`, `Array<T Type, n>` and
+   own type introduces, as `x T Type`, `Array[T Type, n]` and
    `this S Type` do, and `Signature.marking` turns every other type
    parameter in its type into a wildcard (`Ty.wildcard`), so the pattern
    records which occurrences are `x T Type` and which are `y T`
@@ -383,7 +383,7 @@ its own walk, rather than with a fork.
    - no concept type inside a storage type in a parameter's type, and none
      as a result or an abort type: a parameter's own type may be a concept
      type, and so may an entry type of a concept type, such as
-     `@concepts$Array<@concepts$Array<@concepts$Int, 2>, n>`
+     `@concepts$Array[@concepts$Array[@concepts$Int, 2], n]`
      ([`syntax.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/syntax.md) §2.8).
      `Type_decls.storage` checks a parameter, a result and an abort type,
      as it checks a field, a type's definition, a local, a constant, an enum
@@ -725,7 +725,7 @@ exits non-zero if there is any.
 type t =
   | Named of type_id * arg list                   (* a declared type, applied *)
   | Intrinsic of { namespace : string; name : string; args : arg list }
-                                                  (* @primitives$I64, @runtime$List<T>, ... *)
+                                                  (* @primitives$I64, @runtime$List[T], ... *)
   | Reference of t                                (* &T *)
   | Roaming of t                                  (* ^T *)
   | Concept of concept                            (* literals, blocks, Type *)
@@ -739,10 +739,10 @@ and number = Known of int | Number_param of param
 
 and concept =
   | Integer_lit | Decimal_lit | Text_lit           (* @concepts$Int, Float, String *)
-  | Array_lit of t * number                        (* @concepts$Array<T, n> *)
+  | Array_lit of t * number                        (* @concepts$Array[T, n] *)
   | Mixed_lit of t * number                        (* owners of T and &T, undecided *)
-  | Map_lit of t * t                               (* @concepts$Map<K, V> *)
-  | Block of t                                     (* @concepts$Block<T> *)
+  | Map_lit of t * t                               (* @concepts$Map[K, V] *)
+  | Block of t                                     (* @concepts$Block[T] *)
   | Block_arg                                      (* a written block *)
   | Type_value                                     (* a type written as a value *)
 
@@ -756,7 +756,7 @@ arguments, the type under `&` or `^`, a function type's subject,
 parameters, result and abort, a block's type, and a literal concept type's
 entry types and length. Component order is written order for every
 constructor but a function type, which a program writes result first:
-`Int?Error[Bool]` has the components `Bool`, `Int`, `Error`.
+`[Int?Error|Bool]` has the components `Bool`, `Int`, `Error`.
 `Ty.children` keeps the types among those parts, and `Ty.numbers` the
 numbers. `Ty.map`, `Ty.exists`, `Ty.iter` and `Ty.fold` walk a type through
 `Ty.children`, and `Ty.zip` pairs the children of two types that have the
@@ -837,11 +837,11 @@ Once every definition is resolved, pass 3 holds them to the growing-argument
 rule ([`generics.md`](https://github.com/zane-lang/spec/blob/8298a3a/spec/generics.md)
 §2.4): where a type leads back to itself through its members, each argument
 it passes back is one of its own parameters as written or names none of them.
-`type Grow<T Type> = variant { done Unit; more Grow<Array<T, 2>>; }` breaks
-it. `Grow<Int>` holds a `Grow<Array<Int, 2>>`, and so on without end, and
+`type Grow[T Type] = variant { done Unit; more Grow[Array[T, 2]]; }` breaks
+it. `Grow[Int]` holds a `Grow[Array[Int, 2]]`, and so on without end, and
 lowering, which writes out every instance with its own layout, could never
 finish one. The check runs over a graph whose nodes are the generic types'
-parameters. Each occurrence of `B<args>` in a member of `A`, inside `&`,
+parameters. Each occurrence of `B[args]` in a member of `A`, inside `&`,
 `^` and the element types of `Array`, `ArrayRef`, `List` and `ListRef` too, gives an
 edge from each parameter of `A` an argument names to the parameter of `B`
 it fills: plain when the argument is that parameter itself, growing
@@ -851,8 +851,8 @@ declaration has a parameter that reaches the edge and a parameter the edge
 reaches. The error names the member that holds the edge, and is reported
 whether or not anything uses the type. Its graph is the one Go's
 "instantiation cycle" check builds over type parameters, which reports a
-cycle through a growing edge. The rule is wider than a cycle: `A<T, U>`
-holding `A<Array<U, 2>, U>` passes back a larger argument and is rejected,
+cycle through a growing edge. The rule is wider than a cycle: `A[T, U]`
+holding `A[Array[U, 2], U]` passes back a larger argument and is rejected,
 though its instances are finite. The member's type becomes the type of an
 expression that failed to type (sem-D4), so no later walk follows it.
 
@@ -861,7 +861,7 @@ expanding one would not stop a layout, but the borrow checker follows
 references to every type behind them (`Spawns.behind_references`, which
 the spawn and borrow checkers share), and
 such a member usually cannot be filled: an `&` is never empty, so a
-`Node<Int>` would need a `Node<Array<Int, 2>>` to exist first, which would
+`Node[Int]` would need a `Node[Array[Int, 2]]` to exist first, which would
 need a larger instance in turn, without end.
 
 Whether a member is boxed is decided per instance (`Types.boxed`,
@@ -906,15 +906,15 @@ flows down.** The spec supports this directly:
   sites. `x Int = 20` is therefore a
   type error, not a coercion (§4.2).
 - An array literal's elements become coercion sites when the literal is an
-  argument whose parameter is `@concepts$Array<T, n>` with `T` concrete or
+  argument whose parameter is `@concepts$Array[T, n]` with `T` concrete or
   a bare occurrence, fixed by the signature, the subject's type or another
   argument of the same call, such as a `T Type` (`types.md` §4.2). A map
   literal's keys and values are coercion sites on the same terms, against a
-  parameter `@concepts$Map<K, V>`. `Overloads.convert_elements` converts
+  parameter `@concepts$Map[K, V]`. `Overloads.convert_elements` converts
   each element, key or value through the one implicit constructor from the
   literal's type for it, and an entry that is itself an array or map
   literal entry by entry in turn, so `[[1, 2]]` reaches
-  `@concepts$Array<@concepts$Array<Num, 2>, n>`. It converts in the
+  `@concepts$Array[@concepts$Array[Num, 2], n]`. It converts in the
   implicit phase only, so an operator's operand is still passed as
   written. The length still matches exactly, and
   `Overloads.literal_length` binds a parameter `n` from it before the
@@ -927,7 +927,7 @@ flows down.** The spec supports this directly:
   wildcard. A literal there fixes the parameter to its concept type: a
   bare literal such as `1` to `@concepts$Int`, and an array literal of
   bare literals to its own concept type, so `T echo(value T Type)` called
-  as `echo([1, 2])` fixes `T` to `@concepts$Array<@concepts$Int, 2>`
+  as `echo([1, 2])` fixes `T` to `@concepts$Array[@concepts$Int, 2]`
   (§5.4). Only an array literal of
   owners and references, which only `&T` elements take, fixes nothing
   (`Ty.fixes_no_type`). An argument at a marked occurrence is never
@@ -951,7 +951,7 @@ flows down.** The spec supports this directly:
   ([`generics.md`](https://github.com/zane-lang/spec/blob/25a5ef8/spec/generics.md) §3.6). `Instances.check_result` reports an instance whose
   result or abort type holds one, or whose parameter stores one, as a
   function value that returns `T` does, `Vector(2, 3)` building a
-  `Vector<@concepts$Int>` included, and the instance's body reports a local
+  `Vector[@concepts$Int]` included, and the instance's body reports a local
   that holds one. Each is reported at the argument the concept type was
   read from, a value or a block written at the call, the literal `2` here (for a result that holds two concept
   types, the argument that supplied the concept type the message names),
@@ -984,14 +984,14 @@ Where the typing rules need care:
 |---|---|
 | Name | Looked up in local scopes, then the file's import map and own package (§2–§3 of `packages.md`). A lambda body sees no enclosing locals: "Lambdas do not capture" (`functions.md` §7.4). A block argument does (`control-flow.md` §2.2). |
 | Method call | Candidates from the subject type's home package, then the current package, then, when neither has one that applies, the methods for a subject of any type that the file writes bare: the current package's and those an import brings (`functions.md` §6.1, `generics.md` §3.7). A method for any type is in no type's home, so only that third stage and a qualified callee reach it; a qualified callee names its package. The subject is never coerced (`types.md` §4.6): `Overloads.try_candidate` converts no argument at a method's first parameter (`Call.is_subject`). `:` must call a non-`mut` method and `!` a `mut` one (§2.5). |
-| Worker | `subject!@controlflow$work(step)` and `subject!@controlflow$register(source, step)` are `mut` methods over a generic subject `S` in the intrinsic table, named with their namespace (`functions.md` §6.2). `Method_calls.method_call` sends them to `Function_calls.worker_call`, and the function form is rejected. Every check and analysis that follows a `!` call's write follows theirs: the subject is never coerced and must be writable. The step is `R[this S] mut`; the checker reads `R` off it and appends a last argument, `test`, a lambda `@primitives$Bool(result R)` returning `result` through the implicit constructor to `@primitives$Bool`, so the conversion a condition gets at `branch` is made of the step's result (`control-flow.md` §4.1). |
-| Worker pool | `@primitives$WorkerPool<T, S, E>` is a reference primitive and `@primitives$EventSource` a value primitive, a timer's interval as an `I64` (`concurrency.md` §6). The constructor's funnel is `F[this S, E] mut`, so `E` is read off its parameter, and `F` is any type, so that `core` passes a funnel returning its own `Unit`. `start` has four overloads, with state or without and with sources or without, each spelled apart (`@primitives$start`, `startOn`, `startAlone`, `startAloneOn`). A call resolves against the overload without its last parameters, and `Supplied.pool_method` then appends what the checker supplies: `test`, as for a worker, and for a pool with state `publish`, a lambda `P(event E) { return @primitives$publish(event); }` whose return converts the `@primitives$Unit` to the `P` the step's publish function returns, through the implicit constructor. No program names `@primitives$publish`. The stateless overloads take a pool of any `S` and `E`, which `core` narrows. `elements` is rejected on a pool of reference-typed elements, since a copy of an owner would be a second owner. |
-| Operator | Candidates from the operand types' home packages only; imports add none (`operators.md` §2.2). An operand is passed as written, so resolution stops after the generic phase and a literal operand needs an overload declaring its concept type (§2.7). `~` on a numeric literal calls nothing: it is typed as the literal of the opposite sign, and on a literal parameter as an internal `@concepts$negate` call that lowering folds once the literal is known. A swapped `Op` is resolved as the primitive with operands in passed order (see sem-D8). |
+| Worker | `subject!@controlflow$work(step)` and `subject!@controlflow$register(source, step)` are `mut` methods over a generic subject `S` in the intrinsic table, named with their namespace (`functions.md` §6.2). `Method_calls.method_call` sends them to `Function_calls.worker_call`, and the function form is rejected. Every check and analysis that follows a `!` call's write follows theirs: the subject is never coerced and must be writable. The step is `[R|this S] mut`; the checker reads `R` off it and appends a last argument, `test`, a lambda `@primitives$Bool(result R)` returning `result` through the implicit constructor to `@primitives$Bool`, so the conversion a condition gets at `branch` is made of the step's result (`control-flow.md` §4.1). |
+| Worker pool | `@primitives$WorkerPool[T, S, E]` is a reference primitive and `@primitives$EventSource` a value primitive, a timer's interval as an `I64` (`concurrency.md` §6). The constructor's funnel is `[F|this S, E] mut`, so `E` is read off its parameter, and `F` is any type, so that `core` passes a funnel returning its own `Unit`. `start` has four overloads, with state or without and with sources or without, each spelled apart (`@primitives$start`, `startOn`, `startAlone`, `startAloneOn`). A call resolves against the overload without its last parameters, and `Supplied.pool_method` then appends what the checker supplies: `test`, as for a worker, and for a pool with state `publish`, a lambda `P(event E) { return @primitives$publish(event); }` whose return converts the `@primitives$Unit` to the `P` the step's publish function returns, through the implicit constructor. No program names `@primitives$publish`. The stateless overloads take a pool of any `S` and `E`, which `core` narrows. `elements` is rejected on a pool of reference-typed elements, since a copy of an owner would be a second owner. |
+| Operator | Candidates from the operand types' home packages only; imports add none (`operators.md` §2.2). A type operand has no home package, so the other operand's home supplies the candidate, and two type operands find none (`operators.md` §2.8). An operand is passed as written, so resolution stops after the generic phase and a literal operand needs an overload declaring its concept type (§2.7). `~` on a numeric literal calls nothing: it is typed as the literal of the opposite sign, and on a literal parameter as an internal `@concepts$negate` call that lowering folds once the literal is known. A swapped `Op` is resolved as the primitive with operands in passed order (see sem-D8). |
 | Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (sem-D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
 | `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) ct-K1, ct-K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. A marked call, like a spawned one, takes no block: `Calls.takes_no_block` reads the checked call's view (`Call.takes_block`), so the rule sees the parameter types at the instance the call names, and holds for a constructor as for a verb. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
-| Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block<T>` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). Until its call resolves, the checker holds the argument as `Overloads.Pending.Deferred_block`, an id, so no untyped block can reach the tree; `Overloads.with_call_blocks` brackets each call, and types a block no resolution reached with its binder at the error type, so its mistakes are still reported. After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter of type `T`: it borrows the value, or holds the reference when `T` is an `&` type. `Block<&T>` and `Block<T>` are therefore different types, and a block parameter is handed on only where its type argument matches. A type parameter that a block parameter's type argument names is fixed by an `&` argument to that `&` type, the argument's own type (`generics.md` §5.2), so `run` given an `&T` value runs its block with `&T` (`Overloads.held`); a `^` argument fixes it without the `^`, so `run` borrows a roaming owner. A block is no value: it fixes no type parameter, no function type takes one, and no `return` or `abort` hands one on. A `@concepts$Block<T>` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1). No introduction appears anywhere inside `Block<...>`, because the type argument introduces no parameter (`generics.md` §4.4, §5.5), and an instance's type argument is checked as a parameter's type is (`Type_decls.wrong_kind`). A block parameter that a body passes at two calls counts as running more than once (`Repeats`). |
-| Collection literal | `@concepts$Array<T, n>` when every element has the same type `T`; with bare literal elements `T` is their concept type, which fixes a parameter at a marked occurrence like any other type (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type as a concrete type or a bare occurrence (`types.md` §4.2). A map literal's `@concepts$Map<K, V>` is read the same way, its keys and values each converting. Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
+| Block argument | A block argument yields nothing (`control-flow.md` §2.4) and is typed `Block_arg`, which matches any `@concepts$Block[T]` parameter, so a block fixes no type parameter and the checker selects the callee from the other arguments alone (`generics.md` §5.5). Until its call resolves, the checker holds the argument as `Overloads.Pending.Deferred_block`, an id, so no untyped block can reach the tree; `Overloads.with_call_blocks` brackets each call, and types a block no resolution reached with its binder at the error type, so its mistakes are still reported. After resolution, `Overloads.finish_blocks` types the block's body, giving its binder `(name);` the parameter's `T` after substitution (`control-flow.md` §2.5). The binder is read-only (`Places.check_writable`), and the analyses treat it as a parameter of type `T`: it borrows the value, or holds the reference when `T` is an `&` type. `Block[&T]` and `Block[T]` are therefore different types, and a block parameter is handed on only where its type argument matches. A type parameter that a block parameter's type argument names is fixed by an `&` argument to that `&` type, the argument's own type (`generics.md` §5.2), so `run` given an `&T` value runs its block with `&T` (`Overloads.held`); a `^` argument fixes it without the `^`, so `run` borrows a roaming owner. A block is no value: it fixes no type parameter, no function type takes one, and no `return` or `abort` hands one on. A `@concepts$Block[T]` parameter type is canonical without `T`, so two overloads that differ only by it conflict (`functions.md` §4.1). No introduction appears anywhere inside `Block<...>`, because the type argument introduces no parameter (`generics.md` §4.4, §5.5), and an instance's type argument is checked as a parameter's type is (`Type_decls.wrong_kind`). A block parameter that a body passes at two calls counts as running more than once (`Repeats`). |
+| Collection literal | `@concepts$Array[T, n]` when every element has the same type `T`; with bare literal elements `T` is their concept type, which fixes a parameter at a marked occurrence like any other type (`generics.md` §5.4), and its elements convert one by one where a parameter fixes the element type as a concrete type or a bare occurrence (`types.md` §4.2). A map literal's `@concepts$Map[K, V]` is read the same way, its keys and values each converting. Elements of both `T` and `&T` make a literal that only `&T` elements take, `ArrayRef.refs([p, r])` (`generics.md` §8.4). |
 
 ---
 
@@ -1084,7 +1084,7 @@ The SST's `TypeMember`, `TypeValue` and `DotAccess` resolve the same way:
 |---|---|
 | `DotAccess` | field read (a slot index); variant member read (abortable, sem-D13); enum-map read |
 | `TypeMember` | enum member; variant case; named constructor |
-| `TypeValue` | a `Type` argument passed to an explicit `Type` parameter (`generics.md` §5.3): any type, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected by the rule a `< >` argument follows (`Type_decls.type_argument`), with the same message |
+| `TypeValue` | a type used as a value, an argument or operand that fills an explicit `Type` parameter (`generics.md` §5.3, `operators.md` §2.8): any type, typed `Type`, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected by the rule a `[ ]` argument follows (`Type_decls.type_argument`), with the same message |
 
 An expression that failed to type is an `Invalid` node of type `Ty.Error`
 (sem-D4). A declaration carries what passes 3 and 4 resolved about it, and a verb
@@ -1159,17 +1159,17 @@ the next; a chain of more than four instances shows its first three and its
 last.
 
 An instance asked for while another is checked extends that one's chain of
-instantiations: `main` calling `f<Int>`, whose body calls `g<Pair<Int>>`, is
+instantiations: `main` calling `f[Int]`, whose body calls `g[Pair[Int]]`, is
 the chain `f`, `g`. A generic subscript's instance joins the chain too. A declaration that occurs more than 64 times along one
 chain is reported where the call that would extend it is written, with the
-first links of the chain: `f<T>` calling `f<Pair<T>>` asks for a new instance
+first links of the chain: `f[T]` calling `f[Pair[T]]` asks for a new instance
 at every step and never reaches a fixed set. Since instances are memoized, a
 chain that only revisits a fixed set of instances stops growing, so only such
 a chain gets that deep. The limit is on one chain's depth; uses on separate
 chains are not counted together, so one generic verb can be used at any number
 of distinct arguments. The latest instance requested is checked first, so a
-chain is followed to its end before the instances beside it: `f<T>` calling both
-`f<Jar<T>>` and `f<Crate<T>>` is reported after about 64 instances, not after
+chain is followed to its end before the instances beside it: `f[T]` calling both
+`f[Jar[T]]` and `f[Crate[T]]` is reported after about 64 instances, not after
 the `2^64` its branches would need. Once reported, a declaration is given
 no more instances.
 
@@ -1189,7 +1189,7 @@ overload takes it, and reports nothing when none does or several do. The
 call's result keeps the overload's result type. In `echoed(x).level`, with
 `T echoed(x T Type)`, the field read is therefore of a veiled value and is
 reported, and so is `(k + k).held.level` when `+` is declared on
-`Keeper<T Type>`. A subscript typed at a veiled argument is the check's own, and the program
+`Keeper[T Type]`. A subscript typed at a veiled argument is the check's own, and the program
 holds only the subscript's instances at real type arguments.
 
 What this check reports besides depends on whether anything instantiates the
@@ -1242,7 +1242,7 @@ import that collides through the same two functions,
 - `Verb_signatures` declares a verb's parameters, a field constructor's
   entries and the `~` operand included, and the type and number parameters
   its signature introduces (`Scope.declare_generic`), and
-  `Type_decls.header_params` declares a type's `<>` header the same way.
+  `Type_decls.header_params` declares a type's `[ ]` header the same way.
 - `Lambdas.lambda` declares a lambda's parameters in a scope that
   `Scope.lambda` cut down to the file and the verb's generic parameters,
   since a lambda captures nothing (`functions.md` §7.4) and so no enclosing
@@ -1313,15 +1313,15 @@ literal, `weapons[1]`, which only a coercion site allows.
 
 **An `@concepts$Int` value parameter is a number parameter only when the
 verb uses it as one.** The spec spells an explicit number parameter,
-`Array<T, n>(T Type, n @concepts$Int)`, the same way as a parameter that
+`Array[T, n](T Type, n @concepts$Int)`, the same way as a parameter that
 takes an integer literal, `implicit Int(value @concepts$Int)`
 (`generics.md` §5.3, §5.4). This compiler infers genericity from the uses
 rather than
 the concept: a parameter is generic when the verb puts its name where a number
 goes. That is either a type the verb writes -- in its signature, or in its
 body's local declarations and lambdas -- or an argument to another verb's
-number parameter. `Array<T, n>` writes `n` in the type it returns, so `n` is
-generic; `relayed(values Array<Int, 3>, n @concepts$Int) =>
+number parameter. `Array[T, n]` writes `n` in the type it returns, so `n` is
+generic; `relayed(values Array[Int, 3], n @concepts$Int) =>
 measured(values, n)` hands `n` to `measured`'s number parameter, so it is
 generic too; nothing in `Int`'s constructor depends on `value`, so `value` is
 an ordinary parameter. A generic and an ordinary `@concepts$Int` parameter
@@ -1341,7 +1341,7 @@ overload the promotion did not anticipate leaves a parameter generic that did
 not need to be; that costs instances, never correctness.
 
 An explicit number and one inferred from another argument must be equal, so
-`measured(values Array<Int, n>, n @concepts$Int)` called with a
+`measured(values Array[Int, n], n @concepts$Int)` called with a
 three-element array and `4` matches nothing.
 
 **Borrows** (`lib/tst/analyses/borrows.ml`, [`memory.md`](https://github.com/zane-lang/spec/blob/2a02e33/spec/memory.md) §2.9.1,
@@ -1419,10 +1419,10 @@ constructors. When a variant declares none, the error suggests naming a case
 instead.
 
 **A name that fixes every type argument builds that type.** An alias such as
-`alias IntPick = Pick<Int>` and a type parameter bound in an instance each
+`alias IntPick = Pick[Int]` and a type parameter bound in an instance each
 name a type with no argument left to infer. A generic constructor
-`Pick<T>(x T Type)` could still infer `T` from the call, so `IntPick(String("x"))`
-would build a `Pick<String>`. Pass 5 compares the result with the type the
+`Pick[T](x T Type)` could still infer `T` from the call, so `IntPick(String("x"))`
+would build a `Pick[String]`. Pass 5 compares the result with the type the
 name builds and reports an error when the two differ, for a struct, an enum
 and a variant alike.
 
@@ -1437,7 +1437,7 @@ reported as "the field `shelf` is given twice" in both.
 
 **A generic type named bare in a local declaration** takes its arguments from
 the value: `p Pair(Int(1), Int(2))` declares `p` as `Pair`, since the shorthand
-writes the constructor's name and a call carries no `< >` (`generics.md`
+writes the constructor's name and a call carries no `[ ]` (`generics.md`
 §5.1).
 
 **The read-only analysis's defaults where it cannot see.** Each choice can
@@ -1515,7 +1515,7 @@ a type that holds it.
 
 **Where `^` is written, beyond what the spec shows.**
 - A function type's `^T` result over a type parameter is filled by a value
-  type's result written bare: `ArrayRef.fill`'s lambda is `^T[I]`, and an
+  type's result written bare: `ArrayRef.fill`'s lambda is `[^T|I]`, and an
   `Int(n Int)` lambda fills it with `T` = `Int`.
 
 **`ArrayRef.fill`'s position.** Its lambda takes the position as `I`, read
@@ -1527,7 +1527,7 @@ as it supplies a worker's `test` (`Supplied.worker_test`); both are built by
 `Supplied.conversion_lambda`.
 
 **Introductions in a function type.** A function type's return or parameter
-slot may introduce a type parameter, `^T Type[Int]` (spec generics.md §3.2).
+slot may introduce a type parameter, `[^T Type|Int]` (spec generics.md §3.2).
 The grammar takes one only in a parameter's or field's own type
 (`field_type`) and in a function type's parameter slots (`verb_type_param`);
 the return slot's introduction is `Ret_type.Introduced`. Both are found with
@@ -1545,7 +1545,7 @@ exported lambda as a constant that records its C symbol, and pass 2
 resolves each export line's package by its key, as it resolves an
 import's, refusing a line outside the root, one naming the file's own
 package, and a package named twice. The grammar has no form yet for a
-line naming an instance of a parameterized package, `export lib<Args>;`,
+line naming an instance of a parameterized package, `export lib[Args];`,
 since zanec does not support parameterized packages. Pass 5 checks an exported lambda's signature (no abort
 type, no subject, parameters and a result C passes and takes, a C
 identifier for a lambda name), checks its body with root-package rights, and

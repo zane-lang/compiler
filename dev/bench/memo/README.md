@@ -68,7 +68,7 @@ measured on; `run` takes the directories `generate` writes for them.
 | program | its calls |
 |---|---|
 | `fib`, `corefib`, `binom`, `tri` | repeat their scalar arguments often: the case a cache is for |
-| `ttt` | a tic-tac-toe minimax with the board, an `Array<I32, 9>`, as the argument; different move orders reach the same positions |
+| `ttt` | a tic-tac-toe minimax with the board, an `Array[I32, 9]`, as the argument; different move orders reach the same positions |
 | `moves` | a three-way recursion keyed on a variant, one of whose cases has no payload |
 | `overlap` | hits by accident: trees grown from consecutive seeds share subtrees |
 | `phase` | a Fibonacci warm-up, then 20,000 small trees whose second argument never repeats |

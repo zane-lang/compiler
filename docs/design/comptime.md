@@ -32,7 +32,7 @@ body is typed (ct-K2):
 
 | Rule | Spec |
 |---|---|
-| The marked call is a function call, a `:` method call, a constructor call, or a call through a function value; never a `!` call, and never a call to a verb that declares a `@concepts$Block<T>` parameter | §5.6, syntax.md §4.10 |
+| The marked call is a function call, a `:` method call, a constructor call, or a call through a function value; never a `!` call, and never a call to a verb that declares a `@concepts$Block[T]` parameter | §5.6, syntax.md §4.10 |
 | Its result type is a value type (`Type_decls.is_value`), so no reference, capability or handle crosses into the program | §5.6 |
 | Each local it names has a value that the statements before it fix from literals, constants, foreign variables and other marked calls (ct-K2) | §5.3, §5.6 |
 | No call in its arguments, other than another marked call, is given a value that reaches a capability, through fields or elements at any depth, since such a call could read capability-backed state outside a marked call; a lambda in the arguments is held to the same rule unless it is given to the marked call itself, in which it runs | §5.6, conservatively |

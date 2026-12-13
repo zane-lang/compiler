@@ -59,12 +59,13 @@ numbers in a proof report refer to.
 
 | Automaton | Conflict states | with shift/reduce | with reduce/reduce |
 | --------- | --------------: | ----------------: | -----------------: |
-| `--GLR`, the parser that ships | 52 | 47 | 5 |
-| stock | 45 | 40 | 5 |
+| `--GLR`, the parser that ships | 41 | 36 | 6 |
+| stock | 30 | 25 | 6 |
 
 Menhir explains each conflict state once, so the explanations file holds one
 block per state; a state with both kinds of conflict counts in both of Menhir's
-warnings, which is why those do not add up to the state count. The state count
+warnings, which is why those do not add up to the state count. One state has
+both: the type before an operator token, below. The state count
 and its families are checked for both automata; the per-kind columns are
 Menhir's own warnings, which `dune build` prints and nothing compares. `dune
 runtest` summarises each explanations file by family into
@@ -74,14 +75,16 @@ change that moves either is a diff to read, reconcile with this section, and
 promote.
 
 The two are the same forks, reported at different places. With the empty
-generic list expanded away, a fork the stock automaton reports as reducing
-`loption_generics_ ->` is reported as reducing the name itself —
-`type_expr -> UIDENT` and its qualified and `&` forms — and a fork on whether
+type argument list expanded away, a fork the stock automaton reports as
+reducing `loption_generics_ ->` is reported as reducing the name itself —
+`type_expr -> UIDENT` and its qualified and `^` forms — and a fork on whether
 an empty `( )` is a call or a parameter list, which the stock automaton settles
-at the `(` by reducing the empty generics, the `--GLR` automaton settles at the `)`,
-by reducing the empty parameter list. Every family in one census has its
-counterpart in the other; what differs is the productions it is reported under
-and how many states it spans.
+at the `(` by reducing the empty type argument list, the `--GLR` automaton
+settles at the `)`, by reducing the empty parameter list. A name before `[`
+is reported the same way in both, once more in the shipped census for each
+form of a type member. Every family in one census has its counterpart in the
+other; what differs is the productions it is reported under and how many
+states it spans.
 
 The rewrite happens only on the way to generated code, so
 `menhir --GLR --no-code-generation --explain` reports the stock census. The
@@ -94,21 +97,19 @@ are not independent problems:
 
 | Lookahead | States | Reduction | Root |
 | --------- | -----: | --------- | ---- |
-| `(`             | 9 | `loption_generics_ ->` | before a call or a lambda, including a type passed as a whole call argument |
-| `<`             | 18 | `loption_generics_ ->` | against `<` as a declared operator |
-| `(` `<` `{` `.` | 3 | `loption_generics_ ->` | a named type opening a constructor body |
-| `(`             | 3 | `list_verb_type_suffix_ ->` | a type opening a statement, against a call |
+| `(`             | 9 | `loption_generics_ ->` | a named type before a call, a lambda or a declaration's parameter list |
+| `(`             | 3 | `type_expr -> UIDENT loption_generics_` and its qualified forms | the same fork, reported at the named type once its argument list is read |
+| `(` `{` `.`     | 3 | `loption_generics_ ->` | a named type opening a constructor body |
+| `[`             | 2 | `primary -> LIDENT`, `primary -> THIS` | a name before a function type it declares, against a subscript of the name |
+| `*` `/` `+` `<` `==` `and` `or` `?` | 1 | `expr -> type_expr` | a type in an argument, as an operand against a lambda's return type |
 | `export`        | 5 | `body -> block_body`, and the `expr -> …` forms of a block call, a braced application and a braced `spawn` or `comptime` call | a lambda-variable ending in `}` against an `export` suffix (reduce/reduce) |
 | `?` `??`        | 6 | `expr -> SPAWN unbraced_verb_call`, `expr -> SPAWN braced_verb_call`, `expr -> COMPTIME unbraced_verb_call`, `expr -> COMPTIME braced_verb_call`, `func_callee -> unbraced_verb_call`, `member_braced -> braced_verb_call` | a spawned or `comptime` call against what follows it |
 | `)`             | 1 | `primary -> LIDENT` | a block argument's binder `(name);` against a statement that opens with a parenthesized name, such as `(name)!step();` |
 
 `&` begins no expression: a reference is minted by storing a place into an
-`&` slot, so `&` only ever marks a type. Every fork that read a leading `&` as
-either a type or a reference to the expression after it went away with the prefix
-form, ten states in each automaton: the three `(` / `<` states of a named type
-opening a constructor argument, and the same name, qualified name, type member
-and callee after `= &` that the package-scope `(` rows below counted without
-one.
+`&` slot, so `&` only ever marks a type. A type is an expression, but only a
+whole one: `&Port` is a type value, and `&` before any other expression is a
+parse error.
 
 The instantiation shorthand reaches the first `(` row a second time behind a
 `^`: `car ^Car(Int(1))` declares a roaming owner, and after `car ^Car` the
@@ -120,34 +121,37 @@ counts them in this row; the shipped census reports them as reducing the marked
 name, `type_expr -> CARET UIDENT` and its two qualified forms, beside the
 unmarked `type_expr -> UIDENT` lines.
 
-Restricting standalone type values to whole constructor arguments removed the
-three stock `expr -> ... UIDENT` forks and the three mixed operator/type
-conflicts. The constructor-specific argument rules introduce nine additional
-states in the `(` / empty-generics family. Thus the total state count grows by
-three while the reduce/reduce count falls to one. Taking type values out of
-named arguments later removed six of those nine. LR conflict counts measure
-local parser forks, not complete competing parses.
+**A function type is settled by its `|`.** A function type is written
+`[Ret|Params]` ([`lexical.md`](https://github.com/zane-lang/spec/blob/3a30e37/spec/lexical.md)
+§5), so after a name at the start of a statement a `[` opens either the
+function type of a declaration, `step [Int|Int] = next;`, or a subscript of
+the name, `step[i] = next;`. Both readings shift the `[`, and the parser keeps
+both until a top-level `|` inside the brackets, which only a function type
+has, or the closing `]` without one, which only a subscript or an array
+literal reaches. A subscript declaration opens the same way after `(this`,
+which is the second stock state. The shipped census counts the type member
+forms too, `Color.render [String|Int] = …` against `Color.red[i]`, since its
+expansion reports a qualified name at the `[`. Both readings of each case
+are measured with one derivation in
+[`tests/grammar/type_arguments_test.py`](../../tests/grammar/type_arguments_test.py).
 
-The [visible-stack certificate](visible-proof.md) covers every retained fork
-in both current automata, conditional on its documented trusted components.
-The remaining `(` forks distinguish a call argument ending in a type from a
-constructor call or lambda continuing after that name. The type-argument
-regression checks the permitted and rejected spellings; an operator operand
-cannot be a type.
+**A type is an operand.** A type may be an operand of any operator
+([`operators.md`](https://github.com/zane-lang/spec/blob/3a30e37/spec/operators.md)
+§2.8), so `expr -> type_expr` is an expression production. In a call
+argument, a type followed by an operator token is an operand, `f(Int * c)`.
+The same state also holds the type as a lambda's return type, and Menhir's
+merged lookahead for that return type carries the operator tokens, which a
+declared operator's name, `Int *(a Int, b Int)`, brings from package scope.
+So Menhir reports both reductions on those tokens, and the lambda's branch
+dies at the operator, since a lambda's return type is followed by `(`. At `?`
+the fork is real: the `?` either begins a lambda's abort type,
+`f(Int?Error(x Int) { … })`, or a handler after the type operand, and the
+token after it settles which. The ambiguity tests count one derivation for
+each.
 
-The `<` row is about the declaration form, not the comparison. Its eighteen states
-all reduce toward `ret_type "<" "(" params ")" body`, the declaration of the
-`<` operator, against shifting `<` as the opening bracket of a generic argument
-list: after a name type, `Foo<Int> …` and `Foo <(a Int) { }` open with the same
-two tokens. Six of the eighteen are the same fork after an abort type,
-`Int?Foo<Int>` against `Int?Foo <(a Int) { }`. Each fork comes three times,
-once for each way a return type may name its type: bare, `&Foo` and `^Foo`,
-the roaming owner a reference-typed return is written as. The `&` and `^`
-forms add six states each and nothing else, since neither begins an
-expression. Dropping `<` and `>` from the
-operators a declaration may name removes all eighteen and nothing else, which is what identifies the family; it is a
-language change rather than a restructuring, so it is a measurement here and
-not a proposal.
+`<` and `>` are comparisons and nothing else. Type argument lists and type
+headers use `[ ]`, so a `<` after a type is the comparison operator, or the
+name of a declared `<` operator at package scope, and no fork remains on it.
 
 **A package-scope declaration is closed by its own terminator too.** Until the
 spec gave package scope the statement rule (lexical.md §6.3), only `package`
@@ -378,46 +382,24 @@ an argument inside the `( )` gives every spelling one. By comparison, the casing
 rule keeps `do() { ... }` safe: a lower-case callee cannot be a return
 type, so no lambda reading exists to collide with.
 
-**A type value is a whole call argument.** Previously a bare
-name also belonged to `expr`. That left `Foo<1>[]() {}` with two complete
-parses: a lambda returning `Foo<1>[]`, and `(Foo < 1) > ([]() {})`. Restricting
-collection calls alone did not close the family: `Foo<1>[][Int]() {}` could
-subscript the collection before calling it.
+**A type is an expression, never a postfix base.** A type is an `expr` of
+its own (`expr -> type_expr`), so it may be an argument, an operand, an entry
+or an initial value, and the type checker rejects it wherever no `Type`
+parameter takes it. It never takes `.`, a call or a subscript: those take an
+`app`, and a type is not one, so `Foo[Int].zero` and `Vector[Int](Int(2))`
+are parse errors, and a `[` after a type name always opens its type argument
+list. Every call, a constructor's, a function's and a method's, takes a type
+positionally; named arguments take one too, as an entry the checker holds to
+the field it fills. The visible-stack certificate proves the grammar
+unambiguous with it, and
+[`tests/grammar/type_arguments_test.py`](../../tests/grammar/type_arguments_test.py)
+counts one derivation for each place a type may stand and none for each
+place it may not.
 
-The grammar excludes type values from `expr` and accepts them through
-`argument_value`, beside ordinary expressions. The positional arguments of
-every call -- a constructor's, a function's and a method's -- use that rule;
-named arguments, collection elements, operator operands and nested
-expressions do not. The rule applies to a whole argument, so `Ctor(Int)` and
-`func(Int)` are accepted and `func(Int + 1)` is rejected. Type annotations, generic arguments, type members and constructed
-values retain their explicit grammar positions.
-
-Both witnesses now have one complete derivation, including when nested in a
-call argument. `tests/grammar/type_arguments_test.py` checks that the
-rule does not leak into ordinary expressions. This closes the identified
-type-value/comparison family, not every remaining proof obligation.
-
-**A type argument is any type, passed positionally.**
-The previous `expr` production was measured to add three reduce/reduce states
-when extended to applied types, against `list_verb_type_suffix_ ->`. Inside
-`argument_value` a whole `type_expr` adds none, and dropping type values
-from named arguments removes six `(` states from each automaton
-([experiments.md](experiments.md#every-type-as-a-type-value)). Giving every
-call that rule adds no conflict state; the visible-stack certificate proves
-the grammar unambiguous with it
-([experiments.md](experiments.md#a-type-in-every-call)).
-
-The state counts below describe the earlier census and must be regenerated
-before being used as measurements of the current grammar.
-
-Thirty states reduce `loption_generics_ ->`: 21 predate the terminator change,
-and three came with the abort type's own position (below). The empty generics reduction is load-bearing rather
-than an artifact: expanding the option into two explicit alternatives raises
-the count, and dropping generics from named types raises it too, both by
-trading shift/reduce states for reduce/reduce ones. What it stands in for is a
-genuine overlap in the surface syntax — `x Foo(…)` is either a constructor
-shorthand or a lambda declaration whose return type is `Foo`, and nothing
-before the closing bracket determines which.
+The empty type argument list is load-bearing rather than an artifact: what it
+stands in for is a genuine overlap in the surface syntax — `x Foo(…)` is
+either a constructor shorthand or a lambda declaration whose return type is
+`Foo`, and nothing before the closing bracket determines which.
 
 ## An exported lambda's `export` waits for the token after it
 
@@ -453,30 +435,13 @@ declaration of `p` at the type `(Int)` and an assignment to the call `p(Int)`,
 which passes a type as a value. Measured with `--check-tokens` it had two
 parses, and the parser stopped on it with no merge function to call.
 
-The form also carried the one spelling of an abortable verb type,
-`(Int ? Error)[Int]`, because `Int ? Error[Int]` read as a return of `Int`
-aborting with the verb type `Error[Int]`. Both go together. §2.13 spells the
-verb type `Int?Error[Int]`: the abort type stays attached to the return type
-written before it. So an abort type is now a bare type atom, a type name or `&` a
-type name, and never takes a verb suffix of its own. `type_expr -> abort_ret_type
-verb_type_suffix+` is the verb type, and a verb's own `Int?Error` return is
-`abort_ret_type` with nothing after it. The two part at the `[`.
-
-The census moves by one state in the shipped automaton and by none in the stock
-one, where the families shift:
-
-- `primary -> LIDENT` and `primary -> THIS` at `(` are gone, all three states.
-  That was the fork of a bare name before a `(` that could open a parenthesised
-  type, and the witness above sat in that fork.
-- Three `loption_generics_ ->` states at `<` are added. They are the declared
-  `<` operator's fork again, after an abort type rather than a return type,
-  and belong to that family.
-- The three `loption_generics_ ->` states whose lookahead held `)` keep their
-  count and lose the `)`, since a type no longer closes on one.
-
-The ambiguous sentence now has one parse, an abortable verb type written in
-§2.13's spelling has one in a declaration and in a return position, and the
-parenthesised spelling has none. Each is a case in
+An abort type is written right after the return type it belongs to, and a
+function type writes both inside its brackets, `[Int?Error|String]`. A
+verb's own abortable return is `Int?Error` with nothing after it, and an
+abort type is a type atom, which may itself be a function type:
+`Unit?[Unit|] retry()` aborts with a function value, and
+`[Unit?Unit|] retry()` returns an abortable function. The parenthesised
+spelling has no parse, and each of these is a case in
 [`tests/grammar/ambiguity_test.py`](../../tests/grammar/ambiguity_test.py).
 
 ## `and` and `or` cost nothing

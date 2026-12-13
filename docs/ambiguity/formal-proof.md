@@ -53,12 +53,11 @@ The checks follow the same pipeline as the Python tools:
 
 1. LR context extraction.
 2. Quotienting.
-3. Generic-angle tagging.
-4. Lookahead-guard elimination.
-5. Counted horizontal compilation and the final visible-stack fixed point.
+3. Lookahead-guard elimination.
+4. Counted horizontal compilation and the final visible-stack fixed point.
 
 An unverified producer computes the evidence for every stage: quotient maps,
-angle sets, determinization vectors, minimization maps, witnesses and the
+FIRST tables, determinization vectors, minimization maps, witnesses and the
 certificate. The verified checks accept or reject that evidence. Each
 soundness theorem derives its statement from a `true` answer, so no producer
 needs to be correct for that statement to hold.

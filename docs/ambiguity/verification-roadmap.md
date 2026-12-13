@@ -75,7 +75,6 @@ code, or verify the transformation itself. The required obligations are:
 | Regularity and bracket decomposition | Accepted productions satisfy the structural hypotheses used by compilation; nested bodies remain represented. |
 | Aliases, epsilon elimination, factoring, and quotienting | Alternatives and their multiplicities are preserved, including nullable and cyclic cases. |
 | Lookahead-guard elimination | An accepted yield determines its annotations uniquely, and guarded derivations correspond to the resulting CFG derivations. |
-| Generic-angle tagging | Every competing parse of a token string receives the same uniquely determined tags; tagging preserves derivations. |
 | LR context extraction | Exported retained-action runs and guarded grammar derivations correspond, with the correct start, end-of-input condition, shifts, gotos, reductions, and lookahead guards. |
 | Model binding | The checked model is the result covered by those correspondences; acceptance, weights, repeated alternatives, and child/continuation pairing are preserved. |
 
@@ -92,7 +91,6 @@ stages:
 
 - context extraction: `CtxSound`;
 - quotienting: `QuotientSound`;
-- angles: `AnglesSound`;
 - lookahead guards: `LookaheadSound`, `Plain`;
 - horizontal compilation and model binding: `HorizMain`, `RuleSound`,
   `DetSound`, `MinSound`, `ChainSound`, `BwdSound`;
