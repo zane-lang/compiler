@@ -9,11 +9,11 @@ alias Float = @primitives$F64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -24,7 +24,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
 Int size(fallback Int) {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
 	});
@@ -60,7 +60,7 @@ Int next(this Rng) mut {
 Int pick(this Rng, bound Int) mut => modulo(over(this!next(), Int(65536)), bound);
 
 Int square(at Int) {
-	table @primitives$Array<Int, 16> = @primitives$Array([Int(0), Int(1), Int(4), Int(9), Int(16), Int(25), Int(36), Int(49), Int(64), Int(81), Int(100), Int(121), Int(144), Int(169), Int(196), Int(225)]);
+	table @primitives$Array[Int, 16] = @primitives$Array([Int(0), Int(1), Int(4), Int(9), Int(16), Int(25), Int(36), Int(49), Int(64), Int(81), Int(100), Int(121), Int(144), Int(169), Int(196), Int(225)]);
 	return table[at];
 }
 

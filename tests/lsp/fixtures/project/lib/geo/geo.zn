@@ -55,8 +55,8 @@ Pair{ both Float; } => init{ left = both; right = both; _spare = both; }
 T pick(first T Type, second T Type) => first;
 
 /// A row of `size` numbers.
-type Row<size @concepts$Int> = struct {
-	cells @primitives$Array<Float, size>;
+type Row[size @concepts$Int] = struct {
+	cells @primitives$Array[Float, size];
 }
 
 /// The subject, unchanged.

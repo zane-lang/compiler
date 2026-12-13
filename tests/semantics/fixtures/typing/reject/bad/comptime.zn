@@ -26,7 +26,7 @@ MarkedSlot(held Int) => init{ held; }
 
 Int markedSame(n Int) => n;
 
-Int markedEach(n Int, body @concepts$Block<@primitives$I64>) {
+Int markedEach(n Int, body @concepts$Block[@primitives$I64]) {
 	@controlflow$repeat(n, body);
 	return n;
 }
@@ -37,14 +37,14 @@ Int markedCount(runtime &@runtime$Runtime) => runtime:arguments():size();
 /// than a verb that takes one.
 type MarkedRun = struct { n Int; }
 
-MarkedRun(n Int, body @concepts$Block<@primitives$I64>) {
+MarkedRun(n Int, body @concepts$Block[@primitives$I64]) {
 	@controlflow$repeat(n, body);
 	return init{ n; }
 }
 
 Int markedClock(runtime &@runtime$Runtime) => runtime:monotonicNanoseconds();
 
-Int markedApply(f Int[Int]) => f(Int(0));
+Int markedApply(f [Int|Int]) => f(Int(0));
 
 Int markedNext(this MarkedTally) mut {
 	this.count = @operators$add(this.count, Int(1));

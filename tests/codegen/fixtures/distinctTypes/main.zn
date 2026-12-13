@@ -56,9 +56,9 @@ type R = Mixed;
 
 R(flag Bool, n Int, low @primitives$I32) => init{ flag; n; low; }
 
-type Wrap<T Type> = T;
+type Wrap[T Type] = T;
 
-alias Wrapped = Wrap<Pair>;
+alias Wrapped = Wrap[Pair];
 
 Wrapped(a Int, b Int) => init{ a; b; }
 
@@ -81,12 +81,12 @@ Int steps(c Count) => match (c) {
 	m more => @operators$add(Int(1), depth(m));
 }
 
-type Opt<T Type> = variant {
+type Opt[T Type] = variant {
 	none Unit;
 	some T;
 }
 
-type Chain = Opt<Chain>;
+type Chain = Opt[Chain];
 
 Int links(c Chain) => match (c) {
 	n none => Int(0);

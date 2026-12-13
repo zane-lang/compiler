@@ -10,7 +10,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias Wide = @primitives$ArrayRef<Int, 65536>;
+alias Wide = @primitives$ArrayRef[Int, 65536];
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");

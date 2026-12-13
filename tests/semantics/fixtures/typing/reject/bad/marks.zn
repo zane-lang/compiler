@@ -7,7 +7,7 @@ Kite(span Int) => init{ span; }
 /// parameter or a return type, and nowhere else (syntax.md §2.3).
 type Tether = #struct { kite ^Kite; }
 
-alias Kites = ListRef<^Kite>;
+alias Kites = ListRef[^Kite];
 
 Unit fly(span ^Int) => Unit();
 
@@ -18,7 +18,7 @@ Unit tug(this ^Kite) => Unit();
 /// return does, so an abort type follows the same rule.
 Kite build() => Kite(Int(1));
 Int?Kite refuse() => Int(0);
-Unit launch(make Kite[Int]) => Unit();
+Unit launch(make [Kite|Int]) => Unit();
 
 /// Overloads differ by more than a passing mode (functions.md §4.1).
 Unit hold(kite Kite) => Unit();
@@ -28,15 +28,15 @@ Unit hold(kite ^Kite) => Unit();
 /// reported where the type enters (generics.md §3.6): the explicit argument,
 /// or the value an inferred one is read from, not inside a verb that
 /// forwards it.
-type Hamper<T Type> = struct { item T; }
-Hamper<T>(item ^T Type) => init{ item; }
-Hamper<T> pack(item ^T Type) => Hamper(item);
+type Hamper[T Type] = struct { item T; }
+Hamper[T](item ^T Type) => init{ item; }
+Hamper[T] pack(item ^T Type) => Hamper(item);
 
-alias Kited = Hamper<Kite>;
+alias Kited = Hamper[Kite];
 
 Unit wrong() {
 	a Hamper(Kite(Int(2)));
-	b Hamper<Int> = pack(Int(3));
+	b Hamper[Int] = pack(Int(3));
 	c Hamper = pack(Kite(Int(4)));
 	d @primitives$Array([Kite(Int(5)), Kite(Int(6))]);
 	return Unit();
@@ -46,11 +46,11 @@ Unit wrong() {
 /// over a type parameter is an error, reported where it enters
 /// (generics.md §3.6): the explicit argument, or the value an inferred one is
 /// read from.
-type Peg<T Type> = #struct { at &T; }
-Peg<T>(at &T Type) => init{ at; }
+type Peg[T Type] = #struct { at &T; }
+Peg[T](at &T Type) => init{ at; }
 Unit tap(at &T Type) => Unit();
 
-alias Pegged = Peg<Int>;
+alias Pegged = Peg[Int];
 
 Unit pegs(kite Kite) {
 	count Int = Int(7);
@@ -62,7 +62,7 @@ Unit pegs(kite Kite) {
 	return Unit();
 }
 
-Unit spool(row @primitives$ArrayRef<&Kite, 2>) => Unit();
+Unit spool(row @primitives$ArrayRef[&Kite, 2]) => Unit();
 
 /// An instantiation shorthand takes `^` as its long form does, so on a value
 /// type it is the same mistake (syntax.md §1.1).
@@ -75,12 +75,12 @@ Unit roam() {
 /// A function type that returns a reference type bare is rejected at any
 /// depth: in another function type's abort type, in a verb's own abort
 /// type, and in the entry types of an array or map concept type.
-alias KiteMaker = Kite[Int];
-Unit launchOr(make Int?KiteMaker[Int]) => Unit();
+alias KiteMaker = [Kite|Int];
+Unit launchOr(make [Int?KiteMaker|Int]) => Unit();
 Unit?KiteMaker refuseMaker() => Unit();
-Unit launchAll(makes @concepts$Array<Kite[Int], 2>) => Unit();
-Unit launchKeyed(makes @concepts$Map<Int, Kite[Int]>) => Unit();
-Unit launchEach(body @concepts$Block<Kite[Int]>) => Unit();
+Unit launchAll(makes @concepts$Array[[Kite|Int], 2]) => Unit();
+Unit launchKeyed(makes @concepts$Map[Int, [Kite|Int]]) => Unit();
+Unit launchEach(body @concepts$Block[[Kite|Int]]) => Unit();
 
 /// A misplaced `^` is reported where it is written, and the storage takes
 /// the error type, so no value read from it is reported again.

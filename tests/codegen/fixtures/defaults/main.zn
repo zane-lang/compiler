@@ -50,12 +50,12 @@ Person{ name String("nobody"); age Int(0); } {
 	return init{ name; age; }
 }
 
-type Tagged<T Type> = struct {
+type Tagged[T Type] = struct {
 	value T;
 	count Int;
 }
 
-Tagged<T>{ value T Type; count Int(5); } => init{ value; count; }
+Tagged[T]{ value T Type; count Int(5); } => init{ value; count; }
 
 /// Expanded where it is called, since it takes a literal (low-L11).
 type Scaled = struct {
@@ -73,9 +73,9 @@ Unit main() {
 	p Person{ age = Int(36); }
 	q Person{ name = String("ada"); }
 	check(@operators$equal(@operators$add(p.age, q.age), Int(36)));
-	g Tagged<Bool> = Tagged{ value = true; }
+	g Tagged[Bool] = Tagged{ value = true; }
 	check(@operators$conjoin(g.value, @operators$equal(g.count, Int(5))));
-	h Tagged<Int> = Tagged{ count = Int(2); value = Int(9); }
+	h Tagged[Int] = Tagged{ count = Int(2); value = Int(9); }
 	check(@operators$equal(@operators$add(h.value, h.count), Int(11)));
 	s Scaled{ by = 3; b = noisy(String.escaped("b\n"), Int(2)); }
 	check(@operators$equal(@operators$add(s.a, s.b), Int(9)));

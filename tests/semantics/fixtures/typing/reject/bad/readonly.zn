@@ -71,12 +71,12 @@ Unit loop(pen &Pen) {
 /// runs it more than once too.
 type Drill = #struct { turns Int; }
 
-Drill(turns Int, body @concepts$Block<@primitives$I64>) {
+Drill(turns Int, body @concepts$Block[@primitives$I64]) {
 	@controlflow$repeat(turns, body);
 	return init{ turns; }
 }
 
-Unit twice(body @concepts$Block<@primitives$I64>) {
+Unit twice(body @concepts$Block[@primitives$I64]) {
 	drill Drill(Int(2), body);
 	return Unit();
 }
@@ -94,8 +94,8 @@ Unit bore(pen &Pen) {
 /// A number given to an explicit number parameter picks the instance and
 /// takes none of its parameters, so the block after it is still found to
 /// run twice.
-Unit counted(n @concepts$Int, body @concepts$Block<@primitives$I64>) {
-	measure Int(held Array<Int, n>) => Int(n);
+Unit counted(n @concepts$Int, body @concepts$Block[@primitives$I64]) {
+	measure Int(held Array[Int, n]) => Int(n);
 	@controlflow$repeat(Int(2), body);
 	return Unit();
 }
@@ -168,7 +168,7 @@ Unit once(this Desk, pen &Pen) mut {
 /// value parameter pushed into a list leaves `this` free of read-only
 /// references: `@primitives$push` filled with `Int` takes an `Int`, and so
 /// does a generic verb that pushes for it.
-type Bag = #struct { items List<Int>; }
+type Bag = #struct { items List[Int]; }
 
 Bag() => init{ items = @primitives$List(Int); }
 
@@ -180,7 +180,7 @@ Unit add(this Bag, h Int) mut {
 	return Unit();
 }
 
-Unit append(this List<T Type>, v T) mut {
+Unit append(this List[T Type], v T) mut {
 	this!push(v);
 	return Unit();
 }
@@ -195,16 +195,16 @@ Unit addThrough(this Bag, h Int) mut {
 /// `Crib<&Pen>` makes the summary store `v` in `this`. On a `Crib<Pen>` the
 /// argument is an owner of a type that holds no reference, so `stack` may
 /// still call `this!shake()` after it, though `hang` stores a reference.
-type Crib<T Type> = #struct { items ListRef<T>; }
+type Crib[T Type] = #struct { items ListRef[T]; }
 
-Crib<T>(T Type) => init{ items = @primitives$ListRef(T); }
+Crib[T](T Type) => init{ items = @primitives$ListRef(T); }
 
-Unit keep(this Crib<T Type>, v ^T) mut {
+Unit keep(this Crib[T Type], v ^T) mut {
 	this.items!push(v);
 	return Unit();
 }
 
-type Easel = #struct { pens Crib<Pen>; refs Crib<&Pen>; }
+type Easel = #struct { pens Crib[Pen]; refs Crib[&Pen]; }
 
 Easel() => init{ pens = Crib(Pen); refs = Crib(&Pen); }
 
@@ -224,11 +224,11 @@ Unit stack(this Easel, pen ^Pen) mut {
 /// A literal that mixes an owner and a reference taken from a read-only
 /// parameter passes the reference on, as a literal of references does: the
 /// rack each builds reaches `pen` (generics.md §8.4).
-type PenRack<T Type, n @concepts$Int> = #struct { pens @primitives$ArrayRef<&T, n>; }
+type PenRack[T Type, n @concepts$Int] = #struct { pens @primitives$ArrayRef[&T, n]; }
 
-PenRack<T, n>(xs @concepts$Array<&T Type, n @concepts$Int>) => init{ pens = @primitives$ArrayRef.refs(xs); }
+PenRack[T, n](xs @concepts$Array[&T Type, n @concepts$Int]) => init{ pens = @primitives$ArrayRef.refs(xs); }
 
-Unit use(this PenRack<Pen, 2>) mut {
+Unit use(this PenRack[Pen, 2]) mut {
 	this.pens[Int(1)]!fill();
 	return Unit();
 }
@@ -253,7 +253,7 @@ Unit sneakPlain(pen &Pen) {
 Int scribble(this Pen) mut => Int(0);
 
 Unit scrawl(pen &Pen) {
-	counts ListRef<Int> = @primitives$ListRef(Int);
+	counts ListRef[Int] = @primitives$ListRef(Int);
 	k &Pen = pen;
 	counts[k!scribble()] = Int(1);
 	return Unit();
@@ -264,7 +264,7 @@ Unit scrawl(pen &Pen) {
 /// before `pen` is stored in it, when `row` reaches only `own`.
 Unit sketch(pen &Pen) {
 	own Pen(Int(2));
-	row @primitives$ArrayRef<&Pen, 1> = @primitives$ArrayRef.refs([own]);
+	row @primitives$ArrayRef[&Pen, 1] = @primitives$ArrayRef.refs([own]);
 	row[row[Int(0)]!scribble()] = pen;
 	return Unit();
 }

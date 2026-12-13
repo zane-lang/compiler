@@ -31,7 +31,7 @@ Int bitXor(a Int, b Int) => Int(@math$bitXor(a._value, b._value));
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step, as core's `to` does.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat((end - this + Int(1))._value, {
 		@controlflow$branch(true, body);
 		this = this + Int(1);
@@ -42,7 +42,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
 Int size(fallback Int) {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), I64(1)), {
 		return fallback;
 	});
@@ -70,8 +70,8 @@ Int pick(this Rng, bound Int) mut {
 
 I32 word(v Int) => I32.wrap(v._value);
 
-Int hash(data @primitives$List<U8>, seed Int) {
-	hashes @primitives$Array<I32, 8> = @primitives$Array([word(seed), word(Int(2)), word(Int(3)), word(Int(4)), word(Int(5)), word(Int(6)), word(Int(7)), word(Int(8))]);
+Int hash(data @primitives$List[U8], seed Int) {
+	hashes @primitives$Array[I32, 8] = @primitives$Array([word(seed), word(Int(2)), word(Int(3)), word(Int(4)), word(Int(5)), word(Int(6)), word(Int(7)), word(Int(8))]);
 	i Int = Int(1);
 	i!to(Int(data:size())) {
 		lane Int = bitAnd(i - Int(1), Int(7)) + Int(1);
@@ -83,7 +83,7 @@ Int hash(data @primitives$List<U8>, seed Int) {
 }
 
 /// The CRC-32 of the bytes, bit by bit.
-Int crc32(data @primitives$List<U8>) {
+Int crc32(data @primitives$List[U8]) {
 	crc Int = Int(4294967295);
 	i Int = Int(1);
 	i!to(Int(data:size())) {
@@ -104,7 +104,7 @@ Int crc32(data @primitives$List<U8>) {
 /// whether its rounds take the CRC rather than the hash, as the port's
 /// state picks by the benchmark's name.
 type State = #struct {
-	data @primitives$List<U8>;
+	data @primitives$List[U8];
 	rng Rng;
 	checksum Int;
 	crc @primitives$Bool;

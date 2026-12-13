@@ -13,9 +13,9 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
@@ -37,16 +37,16 @@ Port(n Int) => init{ n; }
 
 /// A constructor's own `@concepts$Array` parameter names the mode its
 /// elements are passed in, as the `ArrayRef` constructors do.
-type Roster<T Type, n @concepts$Int> = #struct { items @primitives$ArrayRef<T, n>; }
-Roster<T, n>(xs @concepts$Array<^T Type, n @concepts$Int>) => init{ items = @primitives$ArrayRef.roaming(xs); }
+type Roster[T Type, n @concepts$Int] = #struct { items @primitives$ArrayRef[T, n]; }
+Roster[T, n](xs @concepts$Array[^T Type, n @concepts$Int]) => init{ items = @primitives$ArrayRef.roaming(xs); }
 
-type Pinned<T Type, n @concepts$Int> = #struct { items @primitives$ArrayRef<&T, n>; }
-Pinned<T, n>(xs @concepts$Array<&T Type, n @concepts$Int>) => init{ items = @primitives$ArrayRef.refs(xs); }
+type Pinned[T Type, n @concepts$Int] = #struct { items @primitives$ArrayRef[&T, n]; }
+Pinned[T, n](xs @concepts$Array[&T Type, n @concepts$Int]) => init{ items = @primitives$ArrayRef.refs(xs); }
 
 Unit references() {
 	p Port(Int(1));
 	q Port(Int(2));
-	row @primitives$ArrayRef<&Port, 2> = @primitives$ArrayRef.refs([p, q]);
+	row @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([p, q]);
 	x &Port = row[Int(1)];
 	check(String("an `&` element is read"), @operators$equal(x.n, Int(1)));
 	check(String("through it"), @operators$equal(row[Int(2)].n, Int(2)));
@@ -54,9 +54,9 @@ Unit references() {
 	check(String("a copied reference keeps its owner"), @operators$equal(x.n, Int(1)));
 	check(String("the element names its new owner"), @operators$equal(row[Int(1)].n, Int(2)));
 	r &Port = q;
-	mixed @primitives$ArrayRef<&Port, 2> = @primitives$ArrayRef.refs([p, r]);
+	mixed @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([p, r]);
 	check(String("one literal mints and copies"), @operators$equal(@operators$add(mixed[Int(1)].n, mixed[Int(2)].n), Int(3)));
-	swapped @primitives$ArrayRef<&Port, 2> = @primitives$ArrayRef.refs([r, p]);
+	swapped @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([r, p]);
 	check(String("in either order"), @operators$equal(swapped[Int(1)].n, Int(2)));
 	roster Roster([Port(Int(3)), Port(Int(4))]);
 	check(String("a `^T` element takes each owner"), @operators$equal(roster.items[Int(2)].n, Int(4)));
@@ -89,12 +89,12 @@ Unit deep() {
 }
 
 Unit large() {
-	a @primitives$ArrayRef<Int, 65536> = @primitives$ArrayRef.fill(65536, Int(i Int) => i);
+	a @primitives$ArrayRef[Int, 65536] = @primitives$ArrayRef.fill(65536, Int(i Int) => i);
 	check(String("a 512 KiB array"), @operators$equal(a[Int(65536)], Int(65536)));
 	return Unit();
 }
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -102,7 +102,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	return Unit();
 }
 
-Int growAndGive(this ListRef<Int>, n Int) mut {
+Int growAndGive(this ListRef[Int], n Int) mut {
 	i Int(1);
 	i!to(n) { this!push(i); }
 	return Int(4242);
@@ -114,16 +114,16 @@ Unit bump(this Int, by Int) mut {
 }
 
 Unit order() {
-	ints ListRef<Int> = @primitives$ListRef(Int);
+	ints ListRef[Int] = @primitives$ListRef(Int);
 	ints!push(Int(1));
 	ints!push(Int(2));
-	pad ListRef<Int> = @primitives$ListRef(Int);
+	pad ListRef[Int] = @primitives$ListRef(Int);
 	pad!push(Int(0));
 	ints[Int(1)] = ints!growAndGive(Int(1000));
 	check(String("a store whose value grows the list"), @operators$equal(ints[Int(1)], Int(4242)));
 	ints[Int(2)]!bump(ints!growAndGive(Int(1000)));
 	check(String("a `!` call whose argument grows the list"), @operators$equal(ints[Int(2)], Int(4244)));
-	more ListRef<Int> = @primitives$ListRef(Int);
+	more ListRef[Int] = @primitives$ListRef(Int);
 	more!push(Int(3));
 	bumper Unit(this Int, by Int) mut {
 		this = @operators$add(this, by);

@@ -12,7 +12,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 
 Int loud(n Int) {
 	@program$console!print(String("loud\n"));
@@ -20,7 +20,7 @@ Int loud(n Int) {
 }
 
 Int last() {
-	values List<Int> = @primitives$List(Int);
+	values List[Int] = @primitives$List(Int);
 	values!push(Int(1));
 	return values[Int(2)];
 }
@@ -41,7 +41,7 @@ Int setup(verbose Bool) {
 
 Int same(n Int) => n;
 
-Int apply(f Int[Int], x Int) => f(x);
+Int apply(f [Int|Int], x Int) => f(x);
 
 shout Int(n Int) {
 	@program$console!print(String("shout\n"));

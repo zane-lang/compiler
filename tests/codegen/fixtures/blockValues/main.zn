@@ -13,9 +13,9 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
-Bool if(condition Bool, body @concepts$Block<Unit>) {
+Bool if(condition Bool, body @concepts$Block[Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
@@ -29,13 +29,13 @@ Unit guard(condition Bool) {
 }
 
 /// Passes 1 through `count`.
-Unit loop(count Int, body @concepts$Block<Int>) {
+Unit loop(count Int, body @concepts$Block[Int]) {
 	@controlflow$repeat(count, body);
 	return Unit();
 }
 
 /// Passes `start` through `end`, both included.
-Unit loop(start Int, end Int, body @concepts$Block<Int>) {
+Unit loop(start Int, end Int, body @concepts$Block[Int]) {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(start)), Int(1)), {
 		(pass);
 		@controlflow$run(@operators$add(start, @operators$add(pass, @operators$negate(Int(1)))), body);
@@ -44,7 +44,7 @@ Unit loop(start Int, end Int, body @concepts$Block<Int>) {
 }
 
 /// Passes each element, first to last.
-Unit in(values &ListRef<T Type>, body @concepts$Block<T>) {
+Unit in(values &ListRef[T Type], body @concepts$Block[T]) {
 	@controlflow$repeat(values:size(), {
 		(position);
 		@controlflow$run(values[position], body);
@@ -53,14 +53,14 @@ Unit in(values &ListRef<T Type>, body @concepts$Block<T>) {
 }
 
 /// Runs the block once with each of two values.
-Unit both(first T Type, second T, body @concepts$Block<T>) {
+Unit both(first T Type, second T, body @concepts$Block[T]) {
 	@controlflow$run(first, body);
 	@controlflow$run(second, body);
 	return Unit();
 }
 
 /// A method on the Unit value, which borrows its `this` in place.
-Unit again(this Unit, body @concepts$Block<Unit>) {
+Unit again(this Unit, body @concepts$Block[Unit]) {
 	@controlflow$branch(true, body);
 	return Unit();
 }
@@ -177,7 +177,7 @@ Unit main() {
 	check(@operators$equal(total, Int(13)));
 
 	// Owners in a list are lent to the binder, which reads them in place.
-	people ListRef<Person> = @primitives$ListRef(Person);
+	people ListRef[Person] = @primitives$ListRef(Person);
 	people!push(Person(String("Ada"), Int(36)));
 	people!push(Person(String("Grace"), Int(45)));
 	ages Int(0);
@@ -190,7 +190,7 @@ Unit main() {
 	// A list of references passes each reference.
 	first Person(String("Alan"), Int(41));
 	second Person(String("Barbara"), Int(30));
-	refs ListRef<&Person> = @primitives$ListRef(&Person);
+	refs ListRef[&Person] = @primitives$ListRef(&Person);
 	refs!push(first);
 	refs!push(second);
 	oldest Int(0);

@@ -6,11 +6,11 @@ package beyondLimitField;
 alias Int = @primitives$I64;
 alias I32 = @primitives$I32;
 alias Unit = @primitives$Unit;
-alias Array<T Type, n @concepts$Int> = @primitives$Array<T, n>;
+alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
 type Holder = struct {
 	small I32;
-	xs Array<Int, 1152921504606846976>;
+	xs Array[Int, 1152921504606846976];
 }
 
 Holder make() => make();

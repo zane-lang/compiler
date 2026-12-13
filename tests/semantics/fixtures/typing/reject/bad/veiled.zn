@@ -65,41 +65,41 @@ Unit veiledCalls() {
 
 // A generic type's own structure is not veiled, but the field of type `T`
 // it yields is.
-type Keeper<T Type> = struct { held T; }
-Int heldLevel(this Keeper<T Type>) => this.held.level;
+type Keeper[T Type] = struct { held T; }
+Int heldLevel(this Keeper[T Type]) => this.held.level;
 
 // A generic subscript's body is checked the same way: a veiled use once,
 // where the body writes it, and an error only an instance exposes at the
 // origin of that instance's type arguments.
-(this Keeper<T Type>)[n Int] => this.held.level;
-type Pannier<T Type> = struct { held T; }
-(this Pannier<T Type>)[n Int] => this.held:read();
-Int keptLevel(k Keeper<Tint>) => k[Int(1)];
-Int keptRead(s Pannier<Tint>) => s[Int(1)];
+(this Keeper[T Type])[n Int] => this.held.level;
+type Pannier[T Type] = struct { held T; }
+(this Pannier[T Type])[n Int] => this.held:read();
+Int keptLevel(k Keeper[Tint]) => k[Int(1)];
+Int keptRead(s Pannier[Tint]) => s[Int(1)];
 
 // A call with a veiled argument keeps its veiled result, so a field of
 // that result is reported as a field of the argument would be.
 T echoed(x T Type) => x;
 Int sameLevel(x T Type) => echoed(x).level;
-Int appliedLevel(x T Type, f T[T]) => f(x).level;
+Int appliedLevel(x T Type, f [T|T]) => f(x).level;
 
 // An operator, a flip and a subscript resolve with a veiled operand too,
 // when a candidate is generic over the parameter, and keep their veiled
 // result.
-Keeper<T Type> +(left Keeper<T Type>, right Keeper<T Type>) => left;
-Keeper<T Type> ~(value Keeper<T Type>) => value;
+Keeper[T Type] +(left Keeper[T Type], right Keeper[T Type]) => left;
+Keeper[T Type] ~(value Keeper[T Type]) => value;
 type Perch = struct { width Int; }
 (this Perch)[x T Type] => x;
-Int summedLevel(k Keeper<T Type>) => (k + k).held.level;
-Int flippedLevel(k Keeper<T Type>) => (~k).held.level;
+Int summedLevel(k Keeper[T Type]) => (k + k).held.level;
+Int flippedLevel(k Keeper[T Type]) => (~k).held.level;
 Int perchedLevel(s Perch, x T Type) => s[x].level;
 
 // A field constructor and a case form with a veiled argument resolve as
 // well, and keep the type they build.
-type Tote<T Type> = struct { held T; }
-Tote<T>{held T Type;} => init{ held = held; }
+type Tote[T Type] = struct { held T; }
+Tote[T]{held T Type;} => init{ held = held; }
 Int builtLevel(x T Type) => Tote{held = x;}.held.level;
-type Knapsack<T Type> = variant { full T; empty Unit; }
+type Knapsack[T Type] = variant { full T; empty Unit; }
 Int pouchedLevel(x T Type) => match (Knapsack.full(x)) {
     v full => v.level;
     empty => Int(0);

@@ -8,12 +8,12 @@ alias Unit = @primitives$Unit;
 
 /// An event, which owns a list.
 type Tick = struct {
-	values @primitives$List<Int>;
+	values @primitives$List[Int];
 }
 Tick(n Int) => init{ values = repeated(n); }
 
-@primitives$List<Int> repeated(n Int) {
-	out @primitives$List<Int> = @primitives$List(Int);
+@primitives$List[Int] repeated(n Int) {
+	out @primitives$List[Int] = @primitives$List(Int);
 	value Int = n;
 	@controlflow$repeat(n, { out!push(value); });
 	return out;
@@ -45,7 +45,7 @@ Unit counted(this Total, tick Tick) mut {
 /// A pool whose funnel adds up the events, made `depth` calls down. A call
 /// to itself is never inlined whole, so the pool is made by the code in
 /// this library's object, not by a copy a program inlined.
-^@primitives$WorkerPool<Task, Total, Tick> pool(depth Int) {
+^@primitives$WorkerPool[Task, Total, Tick] pool(depth Int) {
 	@controlflow$branch(@operators$lessThan(Int(0), depth), {
 		return pool(@operators$add(depth, @operators$negate(Int(1))));
 	});

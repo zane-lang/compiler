@@ -8,7 +8,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");
@@ -928,7 +928,7 @@ String text(m Many) => match (m) {
 }
 
 Unit main() {
-	ms ListRef<Many> = @primitives$ListRef(Many);
+	ms ListRef[Many] = @primitives$ListRef(Many);
 	ms!push(Many.c257(@operators$concat(String("ab"), String("c"))));
 	ms!push(Many.c1(@operators$concat(String("d"), String("e"))));
 	ms!push(Many.c0(Unit()));

@@ -16,7 +16,7 @@ Unit warm(this Grid) mut {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	grid Grid();
 	grid!fill(n);

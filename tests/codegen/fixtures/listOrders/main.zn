@@ -13,7 +13,7 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit to(this I64, end I64, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this I64, end I64, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), I64(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, I64(1));
@@ -36,7 +36,7 @@ Unit check(ok Bool) {
 Bool same(a I64, b I64) => @operators$equal(a, b);
 
 /// `keys`, once `orders` has grown by many lists, so that its block moves.
-@primitives$List<I64> grownFirst(this @primitives$List<@primitives$List<I32>>, keys @primitives$List<I64>) mut {
+@primitives$List[I64] grownFirst(this @primitives$List[@primitives$List[I32]], keys @primitives$List[I64]) mut {
 	n I64(1);
 	n!to(I64(64)) {
 		this!push(@primitives$List(I32));
@@ -59,7 +59,7 @@ I64 note(this Order, digit I64, value I64) mut {
 
 /// Whether `order`'s indices name `keys` in ascending order, equal keys'
 /// indices ascending too.
-Bool sorted(order @primitives$List<I32>, keys @primitives$List<I64>) {
+Bool sorted(order @primitives$List[I32], keys @primitives$List[I64]) {
 	i I64(2);
 	i!to(order:size()) {
 		a I64 = @primitives$I64(order[@operators$add(i, @operators$negate(I64(1)))]);
@@ -76,8 +76,8 @@ Bool sorted(order @primitives$List<I32>, keys @primitives$List<I64>) {
 
 Unit main() {
 	// copyRange from another list, then within one list both ways.
-	a @primitives$List<I64> = @primitives$List(I64);
-	b @primitives$List<I64> = @primitives$List(I64);
+	a @primitives$List[I64] = @primitives$List(I64);
+	b @primitives$List[I64] = @primitives$List(I64);
 	i I64(1);
 	i!to(I64(10)) {
 		a!push(i);
@@ -93,14 +93,14 @@ Unit main() {
 	a!copyRange(I64(4), b, I64(4), I64(0));
 	check(same(a[I64(4)], I64(600)));
 	// Operands run in written order: the position before the list copied from.
-	sources @primitives$List<@primitives$List<I64>> = @primitives$List(@primitives$List<I64>);
+	sources @primitives$List[@primitives$List[I64]] = @primitives$List(@primitives$List[I64]);
 	sources!push(b);
 	o Order();
 	a!copyRange(o!note(I64(1), I64(2)), sources[o!note(I64(2), I64(1))], o!note(I64(3), I64(1)), o!note(I64(4), I64(1)));
 	check(@operators$conjoin(same(o.seen, I64(1234)), same(a[I64(2)], I64(100))));
 	// sortBy over keys with repeats, in runs of every shape.
-	keys @primitives$List<I64> = @primitives$List(I64);
-	order @primitives$List<I32> = @primitives$List(I32);
+	keys @primitives$List[I64] = @primitives$List(I64);
+	order @primitives$List[I32] = @primitives$List(I32);
 	k I64(1);
 	k!to(I64(100)) {
 		key I64 = @operators$add(@operators$multiply(@operators$divide(@operators$multiply(k, I64(37)), I64(11)), I64(3)), I64(0));
@@ -116,15 +116,15 @@ Unit main() {
 	order!sortBy(keys);
 	check(sorted(order, keys));
 	check(same(order:size(), I64(100)));
-	few @primitives$List<I32> = @primitives$List(I32);
+	few @primitives$List[I32] = @primitives$List(I32);
 	few!push(I32.wrap(I64(3)));
 	few!push(I32.wrap(I64(1)));
 	few!sortBy(keys);
 	check(sorted(few, keys));
 	// A list that is an element is sorted where it is once the keys have
 	// run, though they grow the list holding it.
-	orders @primitives$List<@primitives$List<I32>> = @primitives$List(@primitives$List<I32>);
-	mixed @primitives$List<I32> = @primitives$List(I32);
+	orders @primitives$List[@primitives$List[I32]] = @primitives$List(@primitives$List[I32]);
+	mixed @primitives$List[I32] = @primitives$List(I32);
 	m I64(1);
 	m!to(I64(100)) {
 		mixed!push(I32.wrap(m));

@@ -5,7 +5,7 @@ import lib$Thing;
 /// A block's binder names the value its callee passes to each run
 /// (control-flow.md §2.5). It is read-only, and like every declaration it may not reuse
 /// an identifier in scope (lexical.md §4.5).
-Unit ticks(count Int, body @concepts$Block<@primitives$I64>) {
+Unit ticks(count Int, body @concepts$Block[@primitives$I64]) {
 	@controlflow$repeat(count, body);
 	return Unit();
 }
@@ -46,13 +46,13 @@ Unit tokenMoves() {
 
 /// A block's type argument introduces no parameter, and two overloads that
 /// differ only by it conflict.
-Unit guessed(value T Type, body @concepts$Block<U Type>) => Unit();
+Unit guessed(value T Type, body @concepts$Block[U Type]) => Unit();
 
-Unit forked(body @concepts$Block<@primitives$Unit>) => Unit();
-Unit forked(body @concepts$Block<@primitives$I64>) => Unit();
+Unit forked(body @concepts$Block[@primitives$Unit]) => Unit();
+Unit forked(body @concepts$Block[@primitives$I64]) => Unit();
 
 /// `repeat` passes pass numbers, which a `Block<Unit>` does not take.
-Unit spin(body @concepts$Block<@primitives$Unit>) {
+Unit spin(body @concepts$Block[@primitives$Unit]) {
 	@controlflow$repeat(Int(2), body);
 	return Unit();
 }
@@ -62,7 +62,7 @@ Unit spin(body @concepts$Block<@primitives$Unit>) {
 /// A lambda captures nothing, so `near` is not visible in it.
 Unit shaded(ticks Int, value Token Type, other Thing Type) {
 	near Int(1);
-	doubler Int[Int] = Int(spend Int) => spend;
+	doubler [Int|Int] = Int(spend Int) => spend;
 	@controlflow$branch(true, {
 		near Int(2);
 	});
@@ -71,14 +71,14 @@ Unit shaded(ticks Int, value Token Type, other Thing Type) {
 
 /// A parameter may not reuse the number parameter `n` that its sibling's
 /// type introduces, and a lambda may not declare one parameter twice.
-Unit numbered(values @primitives$Array<T Type, n @concepts$Int>, n @primitives$I64) {
-	twinned Int[Int, Int] = Int(slots Int, slots Int) => slots;
+Unit numbered(values @primitives$Array[T Type, n @concepts$Int], n @primitives$I64) {
+	twinned [Int|Int, Int] = Int(slots Int, slots Int) => slots;
 	return Unit();
 }
 
 /// A reference binder carries what the call's arguments name, so a reference
 /// to a local owner cannot leave through it.
-Unit strewn(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
+Unit strewn(values &@primitives$ListRef[T Type], body @concepts$Block[T]) {
 	@controlflow$repeat(values:size(), {
 		(position);
 		@controlflow$run(values[position], body);
@@ -87,7 +87,7 @@ Unit strewn(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
 }
 
 &Token handed(fallback &Token) {
-	tokens @primitives$ListRef<&Token> = @primitives$ListRef(&Token);
+	tokens @primitives$ListRef[&Token] = @primitives$ListRef(&Token);
 	local Token(Int(1));
 	tokens!push(local);
 	strewn(tokens) {
@@ -101,19 +101,19 @@ Unit strewn(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
 /// `Block<&Token>` holds a reference, and `Block<Token>` borrows. `run`
 /// given an owner passes a borrow, which a `Block<&Token>` does not take,
 /// and one block parameter is not handed on as the other.
-Unit handsOn(body @concepts$Block<&Token>) {
+Unit handsOn(body @concepts$Block[&Token]) {
 	@controlflow$run(Token(Int(1)), body);
 	return Unit();
 }
 
-Unit sealedIn(body @concepts$Block<Token>) {
+Unit sealedIn(body @concepts$Block[Token]) {
 	handsOn(body);
 	return Unit();
 }
 
 /// A verb hands its block parameter no reference to its own storage: the
 /// caller's block reads its binder after the verb returns.
-Unit storedRuns(body @concepts$Block<&Token>) {
+Unit storedRuns(body @concepts$Block[&Token]) {
 	kept Token(Int(1));
 	view &Token = kept;
 	@controlflow$run(view, body);
@@ -130,7 +130,7 @@ Unit raised(this Token) mut {
 	return Unit();
 }
 
-Int weighedRef(token Token, body @concepts$Block<@primitives$Unit>) => token.worth;
+Int weighedRef(token Token, body @concepts$Block[@primitives$Unit]) => token.worth;
 
 Unit pointedAt() {
 	coin Token(Int(1));
@@ -149,7 +149,7 @@ Unit pointedAt() {
 /// A pool's element may hold an `&` only to a package constant, and a
 /// binder holds what its call's arguments hold.
 Unit pooledBinder() {
-	pointing Pool<Pointing, Unit, Unit> = @primitives$WorkerPool(Pointing);
+	pointing Pool[Pointing, Unit, Unit] = @primitives$WorkerPool(Pointing);
 	box PoolBox = PoolBox();
 	view &PoolBox = box;
 	@controlflow$run(view, {
@@ -161,7 +161,7 @@ Unit pooledBinder() {
 
 /// A block parameter passed at two calls runs twice, so a `comptime` call in
 /// the block cannot read a local the block writes.
-Unit twoRuns(first Int, second Int, body @concepts$Block<Int>) {
+Unit twoRuns(first Int, second Int, body @concepts$Block[Int]) {
 	@controlflow$run(first, body);
 	@controlflow$run(second, body);
 	return Unit();
@@ -185,25 +185,25 @@ Int staleRun() {
 /// one, and nothing returns or aborts with one.
 Unit discarded(x T Type) => Unit();
 
-Unit ranBlock(body @concepts$Block<@primitives$Unit>) {
+Unit ranBlock(body @concepts$Block[@primitives$Unit]) {
 	discarded(body);
 	discarded() {
 	}
-	runner Unit[@concepts$Block<@primitives$Unit>] = Unit(inner @concepts$Block<@primitives$Unit>) => Unit();
+	runner [Unit|@concepts$Block[@primitives$Unit]] = Unit(inner @concepts$Block[@primitives$Unit]) => Unit();
 	return Unit();
 }
 
-Unit?@concepts$Block<@primitives$Unit> abortsBlock(body @concepts$Block<@primitives$Unit>) {
+Unit?@concepts$Block[@primitives$Unit] abortsBlock(body @concepts$Block[@primitives$Unit]) {
 	abort body;
 }
 
 /// A block's type argument is checked as a parameter's type is: nothing
 /// inside it introduces a parameter, it holds no concept as storage, and the
 /// type an instance fills it with is well formed.
-Unit nestedIn(body @concepts$Block<@primitives$List<T Type>>) => Unit();
-Unit countedIn(body @concepts$Block<n @concepts$Int>) => Unit();
-Unit storesConcept(body @concepts$Block<@primitives$List<@concepts$Int>>) => Unit();
-Unit walkedRef(x T Type, body @concepts$Block<&T>) => Unit();
+Unit nestedIn(body @concepts$Block[@primitives$List[T Type]]) => Unit();
+Unit countedIn(body @concepts$Block[n @concepts$Int]) => Unit();
+Unit storesConcept(body @concepts$Block[@primitives$List[@concepts$Int]]) => Unit();
+Unit walkedRef(x T Type, body @concepts$Block[&T]) => Unit();
 
 Unit filledRef() {
 	walkedRef(Int(1)) {

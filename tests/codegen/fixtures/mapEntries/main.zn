@@ -13,8 +13,8 @@ alias I64 = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
-alias List<T Type> = @primitives$List<T>;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias List[T Type] = @primitives$List[T];
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 type Jar = #struct {
 	beans I64;
@@ -43,9 +43,9 @@ I64 tick(label String, n I64) {
 
 /// The sum of the keys times 100, plus the sum of the values, and the
 /// number of each, as one number.
-I64 summed(values @concepts$Map<I64, I64>) {
-	keys List<I64> = @primitives$List.keys(values);
-	items List<I64> = @primitives$List.values(values);
+I64 summed(values @concepts$Map[I64, I64]) {
+	keys List[I64] = @primitives$List.keys(values);
+	items List[I64] = @primitives$List.values(values);
 	total I64 = I64(0);
 	i I64 = I64(1);
 	@controlflow$repeat(keys:size(), {
@@ -57,8 +57,8 @@ I64 summed(values @concepts$Map<I64, I64>) {
 }
 
 /// The keys of a literal of strings, joined.
-String joined(values @concepts$Map<String, I64>) {
-	keys List<String> = @primitives$List.keys(values);
+String joined(values @concepts$Map[String, I64]) {
+	keys List[String] = @primitives$List.keys(values);
 	out String = String("");
 	i I64 = I64(1);
 	@controlflow$repeat(keys:size(), {
@@ -69,8 +69,8 @@ String joined(values @concepts$Map<String, I64>) {
 }
 
 /// The beans in each owner, the first times 10 plus the last.
-I64 allBeans(values @concepts$Map<I64, Jar>) {
-	owners ListRef<Jar> = @primitives$ListRef.values(values);
+I64 allBeans(values @concepts$Map[I64, Jar]) {
+	owners ListRef[Jar] = @primitives$ListRef.values(values);
 	return @operators$add(@operators$multiply(owners[I64(1)].beans, I64(10)), owners[owners:size()].beans);
 }
 
@@ -90,8 +90,8 @@ Unit main() {
 	spare ^Jar = Jar(I64(7));
 	check(same(allBeans({ I64(1), Jar(I64(4)); I64(2), spare; }), I64(47)));
 	// Read straight from the literal, the unread half still runs.
-	direct List<I64> = @primitives$List.keys({ tick(String("k3"), I64(5)), tick(String("v3"), I64(6)); });
-	values List<I64> = @primitives$List.values({ tick(String("k4"), I64(7)), tick(String("v4"), I64(8)); });
+	direct List[I64] = @primitives$List.keys({ tick(String("k3"), I64(5)), tick(String("v3"), I64(6)); });
+	values List[I64] = @primitives$List.values({ tick(String("k4"), I64(7)), tick(String("v4"), I64(8)); });
 	@program$console!print(String.escaped("\n"));
 	check(same(@operators$add(direct[I64(1)], values[I64(1)]), I64(13)));
 	return Unit();

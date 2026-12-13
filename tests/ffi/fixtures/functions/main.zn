@@ -24,10 +24,10 @@ alias String = @primitives$String;
 type Point = struct {
 	x I32;
 	y I32;
-	scale @primitives$Array<F64, 2>;
+	scale @primitives$Array[F64, 2];
 }
 
-Point(x I32, y I32, scale @primitives$Array<F64, 2>) => init{ x; y; scale; }
+Point(x I32, y I32, scale @primitives$Array[F64, 2]) => init{ x; y; scale; }
 
 /// A value type of one field, which C passes as that field's struct.
 type Ratio = struct {
@@ -38,10 +38,10 @@ Ratio(v F32) => init{ v; }
 
 /// A value type holding only an array.
 type Quad = struct {
-	xs @primitives$Array<I64, 4>;
+	xs @primitives$Array[I64, 4];
 }
 
-Quad(xs @primitives$Array<I64, 4>) => init{ xs; }
+Quad(xs @primitives$Array[I64, 4]) => init{ xs; }
 
 /// A value type with no fields, which C declares as an empty struct.
 type Nothing = struct {
@@ -73,17 +73,17 @@ type Wrap = struct {
 
 Wrap(w F32, d Duo) => init{ w; d; }
 
-F64 apply(f F64[F64], x F64) foreign "apply";
-I64 sumEach(f I64[I64], n I64) foreign "sum_each";
-I32 countIf(p Bool[I32], n I32) foreign "count_if";
-Point mapPoint(f Point[Point], p Point) foreign "map_point";
-Unit each(f Unit[I64], n I64) foreign "each";
-Ratio scaleRatio(f Ratio[Ratio], r Ratio) foreign "scale_ratio";
-Quad rotateQuad(f Quad[Quad], q Quad) foreign "rotate_quad";
-Boxed openBox(f Boxed[Boxed], b Boxed) foreign "open_box";
-Wrap throughWrap(f Wrap[Wrap], w Wrap) foreign "through_wrap";
-I64 onThreads(f I64[I64], x I64) foreign "on_threads";
-I64 sorted(before Bool[I64, I64], xs @primitives$Array<I64, 4>) foreign "sorted";
+F64 apply(f [F64|F64], x F64) foreign "apply";
+I64 sumEach(f [I64|I64], n I64) foreign "sum_each";
+I32 countIf(p [Bool|I32], n I32) foreign "count_if";
+Point mapPoint(f [Point|Point], p Point) foreign "map_point";
+Unit each(f [Unit|I64], n I64) foreign "each";
+Ratio scaleRatio(f [Ratio|Ratio], r Ratio) foreign "scale_ratio";
+Quad rotateQuad(f [Quad|Quad], q Quad) foreign "rotate_quad";
+Boxed openBox(f [Boxed|Boxed], b Boxed) foreign "open_box";
+Wrap throughWrap(f [Wrap|Wrap], w Wrap) foreign "through_wrap";
+I64 onThreads(f [I64|I64], x I64) foreign "on_threads";
+I64 sorted(before [Bool|I64, I64], xs @primitives$Array[I64, 4]) foreign "sorted";
 
 Unit show(text String) {
 	@program$console!print(text);
@@ -98,7 +98,7 @@ half F64(x F64) {
 
 /// A list built on whatever thread runs it.
 built I64(n I64) {
-	xs @primitives$List<I64> = @primitives$List(I64);
+	xs @primitives$List[I64] = @primitives$List(I64);
 	@controlflow$repeat(n, {
 		xs!push(n);
 	});
@@ -111,25 +111,25 @@ type Chain = struct {
 }
 
 type Holder = struct {
-	f I64[I64];
+	f [I64|I64];
 }
 
-Holder(f I64[I64]) => init{ f; }
+Holder(f [I64|I64]) => init{ f; }
 
-I64 twice(f I64[I64], x I64) => f(f(x));
-Point again(f Point[Point], p Point) => f(p);
+I64 twice(f [I64|I64], x I64) => f(f(x));
+Point again(f [Point|Point], p Point) => f(p);
 
-Unit when(p Bool[I32], i I32) {
+Unit when(p [Bool|I32], i I32) {
 	@controlflow$branch(p(i), {
 		show(String("held"));
 	});
 	return Unit();
 }
 
-I64 given(f I64[Unit, I64], x I64) => f(Unit(), x);
-I64 unused(f I64[Chain]) => I64(0);
+I64 given(f [I64|Unit, I64], x I64) => f(Unit(), x);
+I64 unused(f [I64|Chain]) => I64(0);
 
-Unit call(f Unit[I64], n I64) {
+Unit call(f [Unit|I64], n I64) {
 	f(n);
 	return Unit();
 }
@@ -149,7 +149,7 @@ Unit main() {
 		return Unit();
 	}, I64(3));
 	show(String(onThreads(built, I64(3))));
-	digits @primitives$Array<I64, 4> = @primitives$Array([I64(3), I64(1), I64(4), I64(2)]);
+	digits @primitives$Array[I64, 4] = @primitives$Array([I64(3), I64(1), I64(4), I64(2)]);
 	show(String(sorted(Bool(a I64, b I64) { return @operators$lessThan(b, a); }, digits)));
 	show(String(sumEach(I64(n I64) { return sumEach(I64(k I64) { return k; }, n); }, I64(4))));
 	show(String(twice(I64(x I64) { return @operators$add(x, I64(10)); }, I64(1))));

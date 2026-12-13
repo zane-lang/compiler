@@ -15,7 +15,7 @@ alias String = @primitives$String;
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -160,7 +160,7 @@ Unit main() {
 
 	// A value that is a single address, read out of a list, is one snapshot
 	// load; the copy made from it owns blocks of its own.
-	solos @primitives$ListRef<Solo> = @primitives$ListRef(Solo);
+	solos @primitives$ListRef[Solo] = @primitives$ListRef(Solo);
 	solos!push(Solo(Knot.go(Solo(Knot.go(Solo(Knot.stop(Unit())))))));
 	read Solo = solos[Int(1)];
 	check(@operators$equal(knots(read.next), Int(2)));

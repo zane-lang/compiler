@@ -27,7 +27,7 @@ Int modulo(a Int, b Int) => Int(@operators$add(a._value, @operators$negate(@oper
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-@primitives$Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+@primitives$Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end._value, @operators$negate(this._value)), @primitives$I64(1)), {
 		@controlflow$branch(true, body);
 		this = plus(this, Int(@primitives$I64(1)));
@@ -35,26 +35,26 @@ Int modulo(a Int, b Int) => Int(@operators$add(a._value, @operators$negate(@oper
 	return @primitives$Unit();
 }
 
-type List<T Type> = struct {
-	_value @primitives$List<T>;
+type List[T Type] = struct {
+	_value @primitives$List[T];
 }
-List<T>(T Type) => init{ _value = @primitives$List(T); }
-@primitives$Unit push(this List<T Type>, value T) mut {
+List[T](T Type) => init{ _value = @primitives$List(T); }
+@primitives$Unit push(this List[T Type], value T) mut {
 	this._value!push(value);
 	return @primitives$Unit();
 }
-Int size(this List<T Type>) => Int(this._value:size());
-(this List<T Type>)[index Int] => this._value[index._value];
+Int size(this List[T Type]) => Int(this._value:size());
+(this List[T Type])[index Int] => this._value[index._value];
 
 /// `states` states over `classes` classes of input, each state's moves
 /// spread over the others.
 type Machine = #struct {
-	trans List<I32>;
+	trans List[I32];
 	classes Int;
 }
 
 Machine(states Int, classes Int) {
-	trans List<I32> = List(I32);
+	trans List[I32] = List(I32);
 	s Int = Int(@primitives$I64(1));
 	s!to(states) {
 		c Int = Int(@primitives$I64(1));
@@ -69,7 +69,7 @@ Machine(states Int, classes Int) {
 /// each element a class, starting over after each, as a DFA counts
 /// matches: a search too large for its caller to take in, so the caller
 /// runs this object's code.
-Int run(this Machine, input List<I32>) {
+Int run(this Machine, input List[I32]) {
 	n Int = input:size();
 	accept Int = Int(@primitives$I64(63));
 	found Int = Int(@primitives$I64(0));

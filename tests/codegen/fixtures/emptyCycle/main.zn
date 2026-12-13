@@ -25,12 +25,12 @@ type A = #struct {
 A(b ^B) => init{ b; }
 
 type B = #struct {
-	end @primitives$ArrayRef<A, 0>;
+	end @primitives$ArrayRef[A, 0];
 	value Int;
 }
 
 B(value Int) {
-	end ^@primitives$ArrayRef<A, 0> = @primitives$ArrayRef.fill(0, ^A(i Int) => A(B(i)));
+	end ^@primitives$ArrayRef[A, 0] = @primitives$ArrayRef.fill(0, ^A(i Int) => A(B(i)));
 	return init{ end; value; }
 }
 

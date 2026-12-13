@@ -6,17 +6,17 @@ package fills;
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 
 /// Pushes `x` onto the list.
-Unit add(this List<Int>, x Int) mut {
+Unit add(this List[Int], x Int) mut {
 	this!push(x);
 	return Unit();
 }
 
 /// `n` sevens.
-List<Int> sevens(n Int) {
-	out List<Int> = @primitives$List(Int);
+List[Int] sevens(n Int) {
+	out List[Int] = @primitives$List(Int);
 	@controlflow$repeat(n, {
 		out!add(Int(7));
 	});
@@ -24,8 +24,8 @@ List<Int> sevens(n Int) {
 }
 
 /// Up to `n` sevens, stopping at the first round past `stop`.
-List<Int> until(n Int, stop Int) {
-	out List<Int> = @primitives$List(Int);
+List[Int] until(n Int, stop Int) {
+	out List[Int] = @primitives$List(Int);
 	@controlflow$repeat(n, {
 		@controlflow$branch(@operators$lessThan(stop, out:size()), {
 			return out;
@@ -36,10 +36,10 @@ List<Int> until(n Int, stop Int) {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
-	all List<Int> = sevens(n);
-	some List<Int> = until(n, Int(2));
+	all List[Int] = sevens(n);
+	some List[Int] = until(n, Int(2));
 	@program$console!print(String(@operators$add(all:size(), some:size())));
 	@program$console!print(String.escaped("\n"));
 	return Unit();

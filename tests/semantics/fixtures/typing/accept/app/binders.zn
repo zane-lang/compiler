@@ -26,7 +26,7 @@ type Lamp = #struct { watts Int; }
 
 Lamp(watts Int) => init{ watts; }
 
-Unit each(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
+Unit each(values &@primitives$ListRef[T Type], body @concepts$Block[T]) {
 	@controlflow$repeat(values:size(), {
 		(position);
 		@controlflow$run(values[position], body);
@@ -35,14 +35,14 @@ Unit each(values &@primitives$ListRef<T Type>, body @concepts$Block<T>) {
 }
 
 Int lit() {
-	lamps @primitives$ListRef<Lamp> = @primitives$ListRef(Lamp);
+	lamps @primitives$ListRef[Lamp] = @primitives$ListRef(Lamp);
 	lamps!push(Lamp(Int(40)));
 	total Int(0);
 	each(lamps) {
 		(lamp);
 		total = @operators$add(total, lamp.watts);
 	}
-	views @primitives$ListRef<&Lamp> = @primitives$ListRef(&Lamp);
+	views @primitives$ListRef[&Lamp] = @primitives$ListRef(&Lamp);
 	desk Lamp(Int(60));
 	views!push(desk);
 	each(views) {
@@ -54,7 +54,7 @@ Int lit() {
 
 /// A reference binder may leave through `return` when the list its callee
 /// reads it from is the caller's.
-&Lamp brightest(views &@primitives$ListRef<&Lamp>, fallback &Lamp) {
+&Lamp brightest(views &@primitives$ListRef[&Lamp], fallback &Lamp) {
 	each(views) {
 		(view);
 		return view;

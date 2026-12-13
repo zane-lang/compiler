@@ -6,13 +6,13 @@ alias I64 = @primitives$I64;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-String shown(items @primitives$List<T Type>) {
-	f String[@primitives$List<T>] = String(xs @primitives$List<T>) { return xs:text(); }
+String shown(items @primitives$List[T Type]) {
+	f [String|@primitives$List[T]] = String(xs @primitives$List[T]) { return xs:text(); }
 	return f(items);
 }
 
 Unit main() {
-	numbers @primitives$List<I64> = @primitives$List(I64);
+	numbers @primitives$List[I64] = @primitives$List(I64);
 	numbers!push(I64(65));
 	@program$console!print(shown(numbers));
 	return Unit();

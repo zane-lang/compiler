@@ -10,9 +10,9 @@ import bench$;
 /// counters that step from one permutation to the next.
 type Fannkuch = #struct {
 	n Int;
-	perm1 ArrayRef<Int, 32>;
-	perm ArrayRef<Int, 32>;
-	count ArrayRef<Int, 32>;
+	perm1 ArrayRef[Int, 32];
+	perm ArrayRef[Int, 32];
+	count ArrayRef[Int, 32];
 }
 
 Fannkuch(n Int) => init{

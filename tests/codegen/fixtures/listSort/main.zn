@@ -13,7 +13,7 @@ alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
 Unit main() {
-	small @primitives$List<I32> = @primitives$List(I32);
+	small @primitives$List[I32] = @primitives$List(I32);
 	seed I64 = I64(7);
 	@controlflow$repeat(I64(1000)) {
 		seed = @operators$add(@operators$multiply(seed, I64(1103515245)), I64(12345));
@@ -25,7 +25,7 @@ Unit main() {
 		before = @operators$add(before, I64(small[i]));
 		i = @operators$add(i, I64(1));
 	}
-	unsorted @primitives$List<I32> = small;
+	unsorted @primitives$List[I32] = small;
 	small!sort();
 	after I64 = I64(0);
 	bad I64 = I64(0);
@@ -66,7 +66,7 @@ Unit main() {
 	@program$console!print(String(I64(small[I64(1)])));
 	@program$console!print(String(I64(small[I64(500)])));
 	@program$console!print(String(I64(small[I64(1000)])));
-	big @primitives$List<I64> = @primitives$List(I64);
+	big @primitives$List[I64] = @primitives$List(I64);
 	n I64 = I64(300);
 	@controlflow$repeat(I64(300)) {
 		big!push(n);

@@ -16,15 +16,15 @@ package held;
 
 alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 alias Bool = @primitives$Bool;
 
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
 
-Unit to(this I64, last I64, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this I64, last I64, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(last, @operators$negate(this)), I64(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, I64(1));
@@ -34,7 +34,7 @@ Unit to(this I64, last I64, body @concepts$Block<@primitives$Unit>) mut {
 
 type Tally = #struct {
 	total I64;
-	seen List<I64>;
+	seen List[I64];
 }
 
 Tally(start I64) => init{ total = start; seen = @primitives$List(I64); }
@@ -53,15 +53,15 @@ total I64(this Tally) => this.total export "tally_total";
 
 sum I64(a Tally, b Tally) => @operators$add(a.total, b.total) export "tally_sum";
 
-seen List<I64>(this Tally) mut {
-	copy List<I64> = this.seen;
+seen List[I64](this Tally) mut {
+	copy List[I64] = this.seen;
 	return copy;
 } export "tally_seen";
 
 /// The size of the list of what was added when it holds 1, 2, … up to its
 /// size, as the host's writer thread adds them, and otherwise -1.
 check I64(this Tally) {
-	items List<I64> = this.seen;
+	items List[I64] = this.seen;
 	bad Bool = false;
 	i I64(1);
 	i!to(items:size()) {
@@ -80,7 +80,7 @@ check I64(this Tally) {
 /// and count are of one value. The list only grows, so the first `n`
 /// elements, `n` taken from a copy, are there in every later value.
 direct I64(this Tally) {
-	copy List<I64> = this.seen;
+	copy List[I64] = this.seen;
 	n I64 = copy:size();
 	bad Bool = false;
 	i I64(1);

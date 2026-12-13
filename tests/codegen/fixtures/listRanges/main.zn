@@ -10,7 +10,7 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit to(this I64, end I64, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this I64, end I64, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), I64(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, I64(1));
@@ -32,7 +32,7 @@ Unit check(ok Bool) {
 
 Unit main() {
 	// 1..50 twice over, so a range and the same one 50 on are equal.
-	bytes @primitives$List<I64> = @primitives$List(I64);
+	bytes @primitives$List[I64] = @primitives$List(I64);
 	j I64(1);
 	j!to(I64(100)) {
 		back I64 = @operators$multiply(I64(50), @operators$divide(@operators$add(j, @operators$negate(I64(1))), I64(50)));
@@ -42,7 +42,7 @@ Unit main() {
 	check(bytes:sameRange(I64(3), bytes, I64(53), I64(7)));
 	check(@operators$not(bytes:sameRange(I64(1), bytes, I64(52), I64(49))));
 	check(bytes:sameRange(I64(5), bytes, I64(5), I64(0)));
-	other @primitives$List<I64> = @primitives$List(I64);
+	other @primitives$List[I64] = @primitives$List(I64);
 	other!push(I64(10));
 	other!push(I64(11));
 	check(bytes:sameRange(I64(10), other, I64(1), I64(2)));
@@ -58,7 +58,7 @@ Unit main() {
 	// block: a copy with only that element changed hashes differently.
 	m I64(1);
 	m!to(I64(45)) {
-		alt @primitives$List<I64> = @primitives$List(I64);
+		alt @primitives$List[I64] = @primitives$List(I64);
 		alt!appendRange(bytes, I64(2), m);
 		alt[m] = @operators$add(alt[m], I64(1000));
 		check(@operators$not(@operators$equal(alt:hashRange(I64(1), m), bytes:hashRange(I64(2), m))));

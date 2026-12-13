@@ -9,12 +9,12 @@ alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
 /// Runs the block when the condition holds.
-Unit when(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Unit when(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return Unit();
 }
 
-Unit shown(items @primitives$List<T Type>) {
+Unit shown(items @primitives$List[T Type]) {
 	when(true) {
 		@program$console!print(items:text());
 	}
@@ -22,7 +22,7 @@ Unit shown(items @primitives$List<T Type>) {
 }
 
 Unit main() {
-	numbers @primitives$List<I64> = @primitives$List(I64);
+	numbers @primitives$List[I64] = @primitives$List(I64);
 	numbers!push(I64(65));
 	shown(numbers);
 	return Unit();

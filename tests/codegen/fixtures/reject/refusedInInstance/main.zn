@@ -7,10 +7,10 @@ alias I64 = @primitives$I64;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-String shown(items @primitives$List<T Type>) => items:text();
+String shown(items @primitives$List[T Type]) => items:text();
 
 Unit main() {
-	numbers @primitives$List<I64> = @primitives$List(I64);
+	numbers @primitives$List[I64] = @primitives$List(I64);
 	numbers!push(I64(65));
 	@program$console!print(shown(numbers));
 	return Unit();

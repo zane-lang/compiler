@@ -10,7 +10,7 @@ Unit main() {
 	console Console(@program$console);
 	runtime Runtime(@program$runtime);
 	n Int = size(runtime, Int(1000));
-	list List<Int> = List(Int);
+	list List[Int] = List(Int);
 	i Int = Int(1);
 	i!to(n) {
 		list!push(i);

@@ -65,13 +65,13 @@ stepWide Wide(w Wide, k Int) {
 /// The functions each call goes through, held where LLVM cannot see which
 /// they are.
 type Steps = struct {
-	two Two[Two, Int];
-	three Three[Three, Int];
-	text Int[String, Int];
-	wide Wide[Wide, Int];
+	two [Two|Two, Int];
+	three [Three|Three, Int];
+	text [Int|String, Int];
+	wide [Wide|Wide, Int];
 }
 
-Steps(two Two[Two, Int], three Three[Three, Int], text Int[String, Int], wide Wide[Wide, Int]) => init{
+Steps(two [Two|Two, Int], three [Three|Three, Int], text [Int|String, Int], wide [Wide|Wide, Int]) => init{
 	two; three; text; wide;
 }
 
@@ -92,7 +92,7 @@ Unit main() {
 	console Console(@program$console);
 	runtime Runtime(@program$runtime);
 	n Int = size(runtime, Int(1000));
-	steps List<Steps> = List(Steps);
+	steps List[Steps] = List(Steps);
 	steps!push(Steps(stepTwo, stepThree, stepText, stepWide));
 	two Two = Two(Int(1), Int(2));
 	three Three = Three(Bool(true), Bool(false), Bool(false));

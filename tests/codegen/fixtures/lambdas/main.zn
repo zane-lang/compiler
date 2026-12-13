@@ -11,7 +11,7 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
 /// Runs the block when the condition holds, and reports whether it did.
-Bool if(condition Bool, body @concepts$Block<@primitives$Unit>) {
+Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
 	return condition;
 }
@@ -21,10 +21,10 @@ square Int(x Int) {
 	return @operators$multiply(x, x);
 }
 
-Int twice(f Int[Int], x Int) => f(f(x));
+Int twice(f [Int|Int], x Int) => f(f(x));
 
 /// A function value returned: the lambda written here, or the package's.
-Int[Int] pick(squaring Bool) {
+[Int|Int] pick(squaring Bool) {
 	if(squaring) {
 		return square;
 	}
@@ -32,11 +32,11 @@ Int[Int] pick(squaring Bool) {
 }
 
 type Step = struct {
-	apply Int[Int];
+	apply [Int|Int];
 	times Int;
 }
 
-Step(apply Int[Int], times Int) => init{ apply; times; }
+Step(apply [Int|Int], times Int) => init{ apply; times; }
 
 /// A function value read from a member, and called.
 Int run(step Step, x Int) {
@@ -55,7 +55,7 @@ Counter(count Int) => init{ count; }
 
 /// A function value with a subject: its type's `mut` lets it write the
 /// subject, and one that does not declare `mut` may be held there too.
-Unit bump(this Counter, by Int, f Unit[this Counter, Int] mut) mut {
+Unit bump(this Counter, by Int, f [Unit|this Counter, Int] mut) mut {
 	f(this, by);
 	return Unit();
 }
@@ -70,7 +70,7 @@ Tally(total Int) => init{ total; }
 /// An enum map whose entries are function values.
 type Op = enum [ twice, thrice ];
 
-Op.apply Int[Int] {
+Op.apply [Int|Int] {
 	twice = Int(x Int) { return @operators$add(x, x); };
 	thrice = Int(x Int) { return @operators$multiply(x, Int(3)); };
 }
@@ -106,7 +106,7 @@ Unit main() {
 
 	// Returned, then called.
 	check(@operators$equal(pick(true)(Int(5)), Int(25)));
-	inc Int[Int] = pick(false);
+	inc [Int|Int] = pick(false);
 	check(@operators$equal(inc(Int(5)), Int(6)));
 
 	// Stored in a member, and replaced.
@@ -184,7 +184,7 @@ Unit main() {
 
 	// Function values read from an enum map.
 	op Op = Op.thrice;
-	scale Int[Int] = op.apply;
+	scale [Int|Int] = op.apply;
 	check(@operators$equal(scale(Int(5)), Int(15)));
 	check(@operators$equal(twice(Op.twice.apply, Int(3)), Int(12)));
 

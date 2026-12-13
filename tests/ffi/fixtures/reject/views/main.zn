@@ -12,7 +12,7 @@ alias F64 = @primitives$F64;
 alias String = @primitives$String;
 
 String readName() foreign "read_name";
-I64 count(xs @primitives$List<I64>) foreign "count";
+I64 count(xs @primitives$List[I64]) foreign "count";
 
 Unit main() {
 	return Unit();

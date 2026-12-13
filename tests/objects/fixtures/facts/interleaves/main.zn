@@ -14,11 +14,11 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias Float = @primitives$F64;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -26,7 +26,7 @@ Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
 	return Unit();
 }
 
-Int argument(args @primitives$List<String>, at Int) => args[at]:parseI64() ?? Int(0);
+Int argument(args @primitives$List[String], at Int) => args[at]:parseI64() ?? Int(0);
 
 Int plus(a Int, b Int) => @operators$add(a, b);
 Bool below(a Int, b Int) => @operators$lessThan(a, b);
@@ -43,7 +43,7 @@ Node(key Int, left I32, right I32) => init{ key; left; right; }
 /// Places the keys `lo` to `hi` - 1, each twice its place plus one, as a
 /// subtree whose root is the node at the middle place plus one, and returns
 /// that node's id, 0 for none.
-Int build(this ListRef<Node>, lo Int, hi Int) mut {
+Int build(this ListRef[Node], lo Int, hi Int) mut {
 	@controlflow$branch(@operators$not(below(lo, hi)), {
 		return Int(0);
 	});
@@ -55,7 +55,7 @@ Int build(this ListRef<Node>, lo Int, hi Int) mut {
 }
 
 /// The id of the node holding `key`, or 0.
-Int find(nodes ListRef<Node>, root Int, key Int) {
+Int find(nodes ListRef[Node], root Int, key Int) {
 	c Int = root;
 	d Int(1);
 	d!to(Int(64)) {
@@ -75,7 +75,7 @@ Int find(nodes ListRef<Node>, root Int, key Int) {
 }
 
 /// The ids found for the first `reach` keys, summed: retired in any order.
-Int count(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
+Int count(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
 	sum Int(0);
 	i Int(1);
 	i!to(reach) {
@@ -85,8 +85,8 @@ Int count(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
 }
 
 /// The ids found, pushed in order, and each weighed by its place.
-Int pushed(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
-	found ListRef<Int> = @primitives$ListRef(Int);
+Int pushed(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
+	found ListRef[Int] = @primitives$ListRef(Int);
 	i Int(1);
 	i!to(reach) {
 		found!push(find(nodes, root, keys[i]));
@@ -101,7 +101,7 @@ Int pushed(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
 
 /// A float sum halved before each term is added, whose bits depend on the
 /// order the terms come in.
-Float weighed(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
+Float weighed(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
 	sum Float(0.0);
 	i Int(1);
 	i!to(reach) {
@@ -111,8 +111,8 @@ Float weighed(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
 }
 
 /// The ids found, stored at the key's place in a list of the loop's own.
-Int stored(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
-	out ListRef<Int> = @primitives$ListRef(Int);
+Int stored(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
+	out ListRef[Int] = @primitives$ListRef(Int);
 	k Int(1);
 	k!to(reach) {
 		out!push(Int(0));
@@ -131,7 +131,7 @@ Int stored(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
 
 /// A search bounded by a running total: each iteration's key is the value
 /// the iterations before it found, so the iterations are not independent.
-Int chained(nodes ListRef<Node>, root Int, reach Int) {
+Int chained(nodes ListRef[Node], root Int, reach Int) {
 	sum Int(1);
 	i Int(1);
 	i!to(reach) {
@@ -141,7 +141,7 @@ Int chained(nodes ListRef<Node>, root Int, reach Int) {
 }
 
 /// A walk of the list the loop pushes onto.
-Int grows(this ListRef<Node>, root Int, keys ListRef<Int>, reach Int) mut {
+Int grows(this ListRef[Node], root Int, keys ListRef[Int], reach Int) mut {
 	sum Int(0);
 	i Int(1);
 	i!to(reach) {
@@ -152,7 +152,7 @@ Int grows(this ListRef<Node>, root Int, keys ListRef<Int>, reach Int) mut {
 }
 
 /// A write to a local outside the iteration before the walk.
-Int early(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
+Int early(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
 	seen Int(0);
 	sum Int(0);
 	i Int(1);
@@ -172,7 +172,7 @@ Link(value Int, next Int) => init{ value; next; }
 
 /// The sum along the chain from `head`, up to 32 links: a walk that long is
 /// interleaved at any size.
-Int walk(links ListRef<Link>, head Int) {
+Int walk(links ListRef[Link], head Int) {
 	s Int(0);
 	c Int = head;
 	d Int(1);
@@ -187,7 +187,7 @@ Int walk(links ListRef<Link>, head Int) {
 }
 
 /// The chains' sums from each of `heads`.
-Int chains(links ListRef<Link>, heads ListRef<Int>) {
+Int chains(links ListRef[Link], heads ListRef[Int]) {
 	sum Int(0);
 	i Int(1);
 	i!to(heads:size()) {
@@ -198,7 +198,7 @@ Int chains(links ListRef<Link>, heads ListRef<Int>) {
 
 /// The last chain's sum: each iteration overwrites `last`, so the iterations
 /// retire in order, or a short chain's sum that finishes late would win.
-Int latest(links ListRef<Link>, heads ListRef<Int>) {
+Int latest(links ListRef[Link], heads ListRef[Int]) {
 	last Int(0);
 	i Int(1);
 	i!to(heads:size()) {
@@ -210,7 +210,7 @@ Int latest(links ListRef<Link>, heads ListRef<Int>) {
 /// The sum along the chain from `head` two links at a time, the link
 /// between named only inside each step: what the walk prefetches is a
 /// local of one trip.
-Int skip(links ListRef<Link>, head Int) {
+Int skip(links ListRef[Link], head Int) {
 	s Int(0);
 	c Int = head;
 	d Int(1);
@@ -228,7 +228,7 @@ Int skip(links ListRef<Link>, head Int) {
 	return s;
 }
 
-Int skips(links ListRef<Link>, heads ListRef<Int>) {
+Int skips(links ListRef[Link], heads ListRef[Int]) {
 	sum Int(0);
 	i Int(1);
 	i!to(heads:size()) {
@@ -239,7 +239,7 @@ Int skips(links ListRef<Link>, heads ListRef<Int>) {
 
 /// A sum that stops growing once it passes a cap: the condition reads the
 /// running sum, so the iterations retire in order.
-Int capped(nodes ListRef<Node>, root Int, keys ListRef<Int>, reach Int) {
+Int capped(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
 	sum Int(0);
 	i Int(1);
 	i!to(reach) {
@@ -257,23 +257,23 @@ Unit say(text String) {
 }
 
 Unit main() {
-	args @primitives$List<String> = @program$runtime:arguments();
+	args @primitives$List[String] = @program$runtime:arguments();
 	n Int = argument(args, Int(1));
 	m Int = argument(args, Int(2));
 	broken Int = argument(args, Int(3));
-	nodes ListRef<Node> = @primitives$ListRef(Node);
+	nodes ListRef[Node] = @primitives$ListRef(Node);
 	z Int(1);
 	z!to(n) {
 		nodes!push(Node(Int(0), I32(0), I32(0)));
 	}
 	root Int = nodes!build(Int(0), n);
-	keys ListRef<Int> = @primitives$ListRef(Int);
+	keys ListRef[Int] = @primitives$ListRef(Int);
 	q Int(1);
 	q!to(m) {
 		keys!push(@math$bitAnd(@operators$multiply(q, Int(7919)), Int(1023)));
 	}
-	links ListRef<Link> = @primitives$ListRef(Link);
-	heads ListRef<Int> = @primitives$ListRef(Int);
+	links ListRef[Link] = @primitives$ListRef(Link);
+	heads ListRef[Int] = @primitives$ListRef(Int);
 	l Int(1);
 	l!to(m) {
 		next Int = @math$bitAnd(@operators$multiply(l, Int(31)), Int(7));

@@ -43,7 +43,7 @@ reads Unit(this Box, other Box) {
 	return Unit();
 } export "lib_reads";
 
-listed @primitives$List<I64>(this Box) => @primitives$List(I64) export "lib_listed";
+listed @primitives$List[I64](this Box) => @primitives$List(I64) export "lib_listed";
 
 kept ^Box(box ^Box) {
 	return box;
@@ -57,7 +57,7 @@ named I64() => I64(1) export "not a C name";
 
 calls I64() => twice(I64(1));
 
-held I64[I64] = twice;
+held [I64|I64] = twice;
 
 rights Unit() {
 	@program$console!print(String.escaped("allowed\n"));

@@ -20,17 +20,17 @@ Hue.tinted() => init{ level = unlit; }
 
 // A type name that fixes every type argument builds that type, so the
 // checker reports a generic constructor that would infer another from the call.
-type Pouch<T Type> = struct { held T; }
-Pouch<T>(x T Type) => init{ held = x; }
-alias IntPouch = Pouch<Int>;
-type Draw<T Type> = variant { one T; none Unit; }
-Draw<T>(x T Type) => Draw.one(x);
-alias IntDraw = Draw<Int>;
+type Pouch[T Type] = struct { held T; }
+Pouch[T](x T Type) => init{ held = x; }
+alias IntPouch = Pouch[Int];
+type Draw[T Type] = variant { one T; none Unit; }
+Draw[T](x T Type) => Draw.one(x);
+alias IntDraw = Draw[Int];
 
 Unit pouches() {
     fits IntPouch(Int(1));
-    misbuilt Pouch<String> = IntPouch(String("x"));
-    drawn Draw<String> = IntDraw(String("y"));
+    misbuilt Pouch[String] = IntPouch(String("x"));
+    drawn Draw[String] = IntDraw(String("y"));
     return Unit();
 }
 

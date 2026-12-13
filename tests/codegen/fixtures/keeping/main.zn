@@ -22,11 +22,11 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));
@@ -77,7 +77,7 @@ Int nodes(tree Tree) => match (tree) {
 }
 
 type Node = #struct {
-	children ListRef<Node>;
+	children ListRef[Node];
 }
 
 Node() => init{ children = @primitives$ListRef(Node); }
@@ -111,7 +111,7 @@ Int members(node Node) {
 
 type Item = #struct {
 	name String;
-	tags ListRef<String>;
+	tags ListRef[String];
 }
 
 Item(name String) => init{ name; tags = @primitives$ListRef(String); }
@@ -123,7 +123,7 @@ Int weigh(item ^Item) => item.tags:size();
 ^Item latter(first ^Item, second ^Item) => second;
 
 type Shelf = #struct {
-	items ListRef<Item>;
+	items ListRef[Item];
 }
 
 Shelf() => init{ items = @primitives$ListRef(Item); }

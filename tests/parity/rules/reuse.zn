@@ -5,7 +5,7 @@ alias Int = @primitives$I64;
 Unit clash() => Unit();
 type Clash = struct { held Int; }
 type Mark = variant { tick Int; none Unit; }
-Unit ticks(body @concepts$Block<@primitives$I64>) => Unit();
+Unit ticks(body @concepts$Block[@primitives$I64]) => Unit();
 Int?Int risky() => Int(1);
 type Flag = struct { up Int; }
 // --- case: local | a local | clash
@@ -21,9 +21,9 @@ Unit useParam(clash Int) => Unit();
 // --- case: verb type parameter | a type or number parameter | Clash
 Unit useTypeParam(x Clash Type) => Unit();
 // --- case: lambda parameter | a parameter | clash
-Unit useLambda() { f Int[Int] = Int(clash Int) => clash; return Unit(); }
+Unit useLambda() { f [Int|Int] = Int(clash Int) => clash; return Unit(); }
 // --- case: type header | a type or number parameter | Clash
-type Box<Clash Type> = struct { held Clash; }
+type Box[Clash Type] = struct { held Clash; }
 // --- case: field entry | a parameter | clash
 Flag{ clash Int; } => init{ up = clash; }
 // --- case: flip operand | a parameter | clash

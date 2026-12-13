@@ -30,7 +30,7 @@ T same(value T Type) {
 	return kept;
 }
 
-Int _through(f Int[Int], x Int) => f(x);
+Int _through(f [Int|Int], x Int) => f(x);
 
 Int twice(x Int) => @operators$add(same(x), same(x));
 

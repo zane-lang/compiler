@@ -8,11 +8,11 @@ alias Bool = @primitives$Bool;
 alias Float = @primitives$F64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 
 /// `n` falses, pushed one by one: a call the optimizer folds when `n` is known.
-List<Bool> flags(n Int) {
-	made List<Bool> = @primitives$List(Bool);
+List[Bool] flags(n Int) {
+	made List[Bool] = @primitives$List(Bool);
 	@controlflow$repeat(n, {
 		made!push(false);
 	});
@@ -20,8 +20,8 @@ List<Bool> flags(n Int) {
 }
 
 /// 0, 1, 2 and on to `n - 1`: a folded list of mixed elements.
-List<Int> counting(n Int) {
-	made List<Int> = @primitives$List(Int);
+List[Int] counting(n Int) {
+	made List[Int] = @primitives$List(Int);
 	i Int = Int(0);
 	@controlflow$repeat(n, {
 		made!push(i);
@@ -37,8 +37,8 @@ Unit print(n Int) {
 
 /// 16 zeros, the last negative: a folded list whose elements compare
 /// equal but are two values.
-List<Float> zeros() {
-	made List<Float> = @primitives$List(Float);
+List[Float] zeros() {
+	made List[Float] = @primitives$List(Float);
 	@controlflow$repeat(Int(15), {
 		made!push(Float(0.0));
 	});
@@ -47,7 +47,7 @@ List<Float> zeros() {
 }
 
 /// The count of `list`'s true elements.
-Int trues(list List<Bool>) {
+Int trues(list List[Bool]) {
 	total Int = Int(0);
 	i Int = Int(1);
 	@controlflow$repeat(list:size(), {
@@ -60,18 +60,18 @@ Int trues(list List<Bool>) {
 }
 
 Unit main() {
-	args List<String> = @program$runtime:arguments();
+	args List[String] = @program$runtime:arguments();
 	at Int = args[Int(1)]:parseI64() ?? Int(1);
-	long List<Bool> = flags(Int(256));
+	long List[Bool] = flags(Int(256));
 	long[at] = true;
-	short List<Bool> = flags(Int(4));
+	short List[Bool] = flags(Int(4));
 	short[Int(1)] = true;
-	mixed List<Int> = counting(Int(32));
+	mixed List[Int] = counting(Int(32));
 	print(long:size());
 	print(trues(long));
 	print(trues(short));
 	print(mixed[at]);
-	signs List<Float> = zeros();
+	signs List[Float] = zeros();
 	@program$console!print(@operators$concat(String(@operators$divide(Float(1.0), signs[@operators$add(at, Int(9))])), String.escaped("\n")));
 	return Unit();
 }

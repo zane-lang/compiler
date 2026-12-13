@@ -14,7 +14,7 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit to(this I64, end I64, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this I64, end I64, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), I64(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, I64(1));
@@ -36,7 +36,7 @@ Unit check(ok Bool) {
 
 Bool same(a I64, b I64) => @operators$equal(a, b);
 
-alias Flags = @primitives$ArrayRef<Bool, 256>;
+alias Flags = @primitives$ArrayRef[Bool, 256];
 
 /// No byte's flag set.
 ^Flags none() => @primitives$ArrayRef.fill(256, Bool(i I64) => false);

@@ -8,16 +8,16 @@ package wrapped;
 
 alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 
-type Wrap<T Type> = T;
+type Wrap[T Type] = T;
 
 type Counter = #struct {
 	n I64;
-	seen List<I64>;
+	seen List[I64];
 }
 
-alias Counted = Wrap<Counter>;
+alias Counted = Wrap[Counter];
 
 Counted(n I64) => init{ n; seen = @primitives$List(I64); }
 

@@ -16,15 +16,15 @@ Unit setFrom(this Tally, other Tally) mut {
 	return Unit();
 }
 
-Unit stack(this ListRef<Cargo>, cargo Cargo) mut => Unit();
+Unit stack(this ListRef[Cargo], cargo Cargo) mut => Unit();
 Unit empty(this Lot) mut => Unit();
 Int lift(this Cargo) mut => this.weight;
-Int weigh(cargo Cargo, body @concepts$Block<@primitives$Unit>) => cargo.weight;
+Int weigh(cargo Cargo, body @concepts$Block[@primitives$Unit]) => cargo.weight;
 Int compare(cargo Cargo, other Int) => cargo.weight;
-Int grown(this ListRef<Cargo>) mut => Int(1);
+Int grown(this ListRef[Cargo]) mut => Int(1);
 
 Unit borrows() {
-	own ListRef<Cargo> = @primitives$ListRef(Cargo);
+	own ListRef[Cargo] = @primitives$ListRef(Cargo);
 	t Tally(Int(1));
 	t!setFrom(t);
 	own!stack(own[Int(1)]);
@@ -48,7 +48,7 @@ Unit borrows() {
 	if(dirty) {
 		dirty = false;
 	}
-	tallies ListRef<Tally> = @primitives$ListRef(Tally);
+	tallies ListRef[Tally] = @primitives$ListRef(Tally);
 	front Tally = tallies[Int(1)];
 	tallies!push(front);
 	was Bool = dirty;
@@ -62,17 +62,17 @@ Unit borrows() {
 /// can: the binding runs before the loop body's next run, and inside a
 /// block argument before the block's later statements.
 Unit rebinds() {
-	heap ListRef<Int> = @primitives$ListRef(Int);
-	other ListRef<Int> = @primitives$ListRef(Int);
-	a &ListRef<Int> = other;
-	b &ListRef<Int> = heap;
+	heap ListRef[Int] = @primitives$ListRef(Int);
+	other ListRef[Int] = @primitives$ListRef(Int);
+	a &ListRef[Int] = other;
+	b &ListRef[Int] = heap;
 	@controlflow$repeat(Int(2), {
 		a!push(b[Int(1)]);
 		b = other;
 	});
-	own ListRef<Cargo> = @primitives$ListRef(Cargo);
-	spare ListRef<Cargo> = @primitives$ListRef(Cargo);
-	r &ListRef<Cargo> = spare;
+	own ListRef[Cargo] = @primitives$ListRef(Cargo);
+	spare ListRef[Cargo] = @primitives$ListRef(Cargo);
+	r &ListRef[Cargo] = spare;
 	weigh(own[Int(1)], {
 		r = own;
 		r!stack(Cargo(Int(1)));
@@ -82,8 +82,8 @@ Unit rebinds() {
 
 /// What locates an assignment's destination runs as part of the block too.
 Unit locates() {
-	own ListRef<Cargo> = @primitives$ListRef(Cargo);
-	counts ListRef<Int> = @primitives$ListRef(Int);
+	own ListRef[Cargo] = @primitives$ListRef(Cargo);
+	counts ListRef[Int] = @primitives$ListRef(Int);
 	weigh(own[Int(1)], {
 		counts[own!grown()] = Int(1);
 	});
@@ -92,7 +92,7 @@ Unit locates() {
 
 /// A lambda at package scope is checked like a verb body.
 stacks Unit() {
-	own ListRef<Cargo> = @primitives$ListRef(Cargo);
+	own ListRef[Cargo] = @primitives$ListRef(Cargo);
 	own!stack(own[Int(1)]);
 	return Unit();
 }
@@ -101,33 +101,33 @@ stacks Unit() {
 /// parameter while the body runs; each call keeps its arguments apart in
 /// turn, and a caller that passes its own `&T` parameter along keeps it
 /// apart for its own callers.
-Unit append(this ListRef<Int>, from &ListRef<Int>) mut {
+Unit append(this ListRef[Int], from &ListRef[Int]) mut {
 	this!push(from[Int(1)]);
 	return Unit();
 }
 
-Unit relay(this ListRef<Int>, via &ListRef<Int>) mut {
+Unit relay(this ListRef[Int], via &ListRef[Int]) mut {
 	this!append(via);
 	return Unit();
 }
 
-Int readAfter(n Int, body @concepts$Block<@primitives$Unit>) {
+Int readAfter(n Int, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(true, body);
 	return n;
 }
 
-Int glance(from &ListRef<Int>, body @concepts$Block<@primitives$Unit>) => readAfter(from[Int(1)], body);
+Int glance(from &ListRef[Int], body @concepts$Block[@primitives$Unit]) => readAfter(from[Int(1)], body);
 
 Unit apart() {
-	ints ListRef<Int> = @primitives$ListRef(Int);
-	more ListRef<Int> = @primitives$ListRef(Int);
+	ints ListRef[Int] = @primitives$ListRef(Int);
+	more ListRef[Int] = @primitives$ListRef(Int);
 	ints!append(more);
 	ints!append(ints);
 	ints!relay(more);
 	ints!relay(ints);
-	r &ListRef<Int> = more;
+	r &ListRef[Int] = more;
 	ints!append(r);
-	s &ListRef<Int> = more;
+	s &ListRef[Int] = more;
 	s = ints;
 	ints!append(s);
 	a Int = glance(more, { ints!push(Int(1)); });
@@ -137,9 +137,9 @@ Unit apart() {
 
 /// Two `&` fields may name one object, and a `!` call writes what its
 /// subject reaches through its `&` fields too.
-type Twin = #struct { left &ListRef<Int>; right &ListRef<Int>; count Int; }
+type Twin = #struct { left &ListRef[Int]; right &ListRef[Int]; count Int; }
 
-Twin(left &ListRef<Int>, right &ListRef<Int>, count Int) => init{ left; right; count; }
+Twin(left &ListRef[Int], right &ListRef[Int], count Int) => init{ left; right; count; }
 
 Unit grow(this Twin) mut {
 	this.left!push(this.right[Int(1)]);
@@ -152,7 +152,7 @@ Unit fill(this Twin, n Int) mut {
 }
 
 Unit twins() {
-	ints ListRef<Int> = @primitives$ListRef(Int);
+	ints ListRef[Int] = @primitives$ListRef(Int);
 	t Twin(ints, ints, Int(0));
 	n Int = Int(3);
 	t!fill(n);
@@ -162,18 +162,18 @@ Unit twins() {
 
 /// A type passed to a binding parameter takes no place among the
 /// arguments a summary counts.
-type Meter<T Type> = #struct { n Int; }
+type Meter[T Type] = #struct { n Int; }
 
-Meter<T>(T Type, from &ListRef<Int>, body @concepts$Block<@primitives$Unit>) {
+Meter[T](T Type, from &ListRef[Int], body @concepts$Block[@primitives$Unit]) {
 	got Int = readAfter(from[Int(1)], body);
 	return init{ n = got; }
 }
 
 Unit meters() {
-	ints ListRef<Int> = @primitives$ListRef(Int);
-	more ListRef<Int> = @primitives$ListRef(Int);
-	a Meter<Int> = Meter(Int, more, { ints!push(Int(1)); });
-	b Meter<Int> = Meter(Int, ints, { ints!push(Int(1)); });
+	ints ListRef[Int] = @primitives$ListRef(Int);
+	more ListRef[Int] = @primitives$ListRef(Int);
+	a Meter[Int] = Meter(Int, more, { ints!push(Int(1)); });
+	b Meter[Int] = Meter(Int, ints, { ints!push(Int(1)); });
 	return Unit();
 }
 
@@ -182,7 +182,7 @@ type Socket = #struct { to &Cargo; }
 
 Socket(to &Cargo) => init{ to; }
 
-Int holding(socket Socket, body @concepts$Block<@primitives$Unit>) => Int(1);
+Int holding(socket Socket, body @concepts$Block[@primitives$Unit]) => Int(1);
 
 Unit repoint() {
 	near Cargo(Int(1));
@@ -194,9 +194,9 @@ Unit repoint() {
 
 /// A `!` call writes what its subject reaches through a reference element
 /// as much as through an `&` field.
-type Holdall = #struct { lists @primitives$ArrayRef<&ListRef<Int>, 1>; }
+type Holdall = #struct { lists @primitives$ArrayRef[&ListRef[Int], 1]; }
 
-Holdall(lists ^@primitives$ArrayRef<&ListRef<Int>, 1>) => init{ lists; }
+Holdall(lists ^@primitives$ArrayRef[&ListRef[Int], 1]) => init{ lists; }
 
 Unit store(this Holdall, n Int) mut {
 	this.lists[Int(1)]!push(n);
@@ -204,9 +204,9 @@ Unit store(this Holdall, n Int) mut {
 }
 
 Unit holdalls() {
-	ints ListRef<Int> = @primitives$ListRef(Int);
+	ints ListRef[Int] = @primitives$ListRef(Int);
 	ints!push(Int(1));
-	list &ListRef<Int> = ints;
+	list &ListRef[Int] = ints;
 	holdall Holdall(@primitives$ArrayRef([list]));
 	k Int = Int(2);
 	holdall!store(k);
@@ -217,21 +217,21 @@ Unit holdalls() {
 /// A field constructor is a call like any other: its entries run in written
 /// order, and an owner moved into a `^` field is written.
 type Coffer = struct { first Int; second Int; }
-type Bale = #struct { cargos ListRef<Cargo>; }
+type Bale = #struct { cargos ListRef[Cargo]; }
 
 Coffer{ first Int; second Int; } => init{ first; second; }
-Bale{ cargos ^ListRef<Cargo>; } => init{ cargos; }
-Bale(cargos ^ListRef<Cargo>) => init{ cargos; }
-Int swell(this ListRef<Int>) mut => Int(1);
+Bale{ cargos ^ListRef[Cargo]; } => init{ cargos; }
+Bale(cargos ^ListRef[Cargo]) => init{ cargos; }
+Int swell(this ListRef[Int]) mut => Int(1);
 Int weighBale(cargo Cargo, bale Bale) => cargo.weight;
 
 Unit coffers() {
-	ints ListRef<Int> = @primitives$ListRef(Int);
+	ints ListRef[Int] = @primitives$ListRef(Int);
 	c Coffer{ first = ints[Int(1)]; second = ints!swell(); }
 	d Coffer{ second = ints[Int(1)]; first = ints!swell(); }
-	spare ^ListRef<Cargo> = @primitives$ListRef(Cargo);
+	spare ^ListRef[Cargo] = @primitives$ListRef(Cargo);
 	n Int = weighBale(spare[Int(1)], Bale{ cargos = spare; });
-	other ^ListRef<Cargo> = @primitives$ListRef(Cargo);
+	other ^ListRef[Cargo] = @primitives$ListRef(Cargo);
 	m Int = weighBale(other[Int(1)], Bale(other));
 	return Unit();
 }

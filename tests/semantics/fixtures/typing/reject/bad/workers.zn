@@ -5,7 +5,7 @@ package bad;
 import lib;
 
 /// A subject that introduces a parameter names it bare (generics.md §3.7).
-Unit nested(this List<T Type> Type) => Unit();
+Unit nested(this List[T Type] Type) => Unit();
 
 type Steps = struct { n Int; }
 Steps() => init{ n = Int(0); }

@@ -36,12 +36,12 @@ Unit push(this Buffer, x I64) mut foreign "buffer_push";
 I64 sum(this Buffer) foreign "buffer_sum";
 I64 next(this Ticker) mut foreign "ticker_next";
 F64 sine(x F64) foreign "fold_sine";
-I64 sorted(before Bool[I64, I64], xs @primitives$List<I64>) foreign "fold_sorted";
+I64 sorted(before [Bool|I64, I64], xs @primitives$List[I64]) foreign "fold_sorted";
 String shout(text String) foreign "fold_shout";
 String version() foreign "fold_version";
 Trio trio(t Trio) foreign "fold_trio";
-I64 pick(f I64[Trio], t Trio) foreign "fold_pick";
-Trio remap(f Trio[Trio], t Trio) foreign "fold_remap";
+I64 pick(f [I64|Trio], t Trio) foreign "fold_pick";
+Trio remap(f [Trio|Trio], t Trio) foreign "fold_remap";
 
 Unit show(text String) {
 	@program$console!print(text);
@@ -67,7 +67,7 @@ Unit main() {
 	show(String(buffered()));
 	show(String(ticker!next()));
 	show(String(sine(F64(0.0))));
-	digits @primitives$List<I64> = @primitives$List(I64);
+	digits @primitives$List[I64] = @primitives$List(I64);
 	digits!push(I64(3));
 	digits!push(I64(1));
 	digits!push(I64(4));

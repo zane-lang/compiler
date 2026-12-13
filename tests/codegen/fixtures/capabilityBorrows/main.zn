@@ -29,7 +29,7 @@ Int count(runtime @runtime$Runtime) => runtime:arguments():size();
 /// A body of statements, so a call to it is a call to its function: 1 when
 /// the first argument is `one`, and 0 otherwise.
 Int first(runtime @runtime$Runtime) {
-	args @primitives$List<String> = runtime:arguments();
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$equal(args:size(), Int(0)), {
 		return Int(0);
 	});

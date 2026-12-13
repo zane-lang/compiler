@@ -14,7 +14,7 @@ Int weightOf(bell &Bell) => bell.tone;
 /// from one, or from a reference, through struct fields (memory.md §2.8).
 /// A list's element, a payload and a temporary are not one; a value that is
 /// already a reference is copied, from any place.
-Unit mint(rack &Rack, bells &ListRef<Bell>, hooks &@primitives$ArrayRef<&Bell, 2>, slot &Slot) {
+Unit mint(rack &Rack, bells &ListRef[Bell], hooks &@primitives$ArrayRef[&Bell, 2], slot &Slot) {
 	a &Bell = rack.bell;
 	b &Bell = bells[Int(1)];
 	c &Bell = hooks[Int(1)];
@@ -26,7 +26,7 @@ Unit mint(rack &Rack, bells &ListRef<Bell>, hooks &@primitives$ArrayRef<&Bell, 2
 		x full => ring(x).tone;
 		empty => Int(0);
 	}
-	tones ListRef<Int> = @primitives$ListRef(Int);
+	tones ListRef[Int] = @primitives$ListRef(Int);
 	tones[weightOf(bells[Int(1)])] = Int(1);
 	return Unit();
 }
@@ -37,17 +37,17 @@ Unit mint(rack &Rack, bells &ListRef<Bell>, hooks &@primitives$ArrayRef<&Bell, 2
 Unit fixedPlaces() {
 	spare ^Bell = Bell(Int(5));
 	s &Bell = spare;
-	row @primitives$ArrayRef<Bell, 2> = @primitives$ArrayRef.roaming([Bell(Int(1)), Bell(Int(2))]);
+	row @primitives$ArrayRef[Bell, 2] = @primitives$ArrayRef.roaming([Bell(Int(1)), Bell(Int(2))]);
 	r &Bell = row[Int(1)];
-	loose ^@primitives$ArrayRef<Bell, 2> = @primitives$ArrayRef.roaming([Bell(Int(3)), Bell(Int(4))]);
+	loose ^@primitives$ArrayRef[Bell, 2] = @primitives$ArrayRef.roaming([Bell(Int(3)), Bell(Int(4))]);
 	l &Bell = loose[Int(1)];
 	return Unit();
 }
 
 /// A declared subscript is a reference source exactly when the projection
 /// its body ends at is one (functions.md §2.9).
-type Belfry = #struct { _row @primitives$ArrayRef<Bell, 2>; }
-type Cupboard = #struct { _items ListRef<Bell>; }
+type Belfry = #struct { _row @primitives$ArrayRef[Bell, 2]; }
+type Cupboard = #struct { _items ListRef[Bell]; }
 
 (this Belfry)[index Int] => this._row[index];
 (this Cupboard)[index Int] => this._items[index];
@@ -101,18 +101,18 @@ Unit typed() {
 	bell Bell(Int(6));
 	spare ^Bell = Bell(Int(7));
 	rung &Bell = bell;
-	temps @primitives$ArrayRef<Bell, 1> = @primitives$ArrayRef([Bell(Int(8))]);
-	undecided @primitives$ArrayRef<&Bell, 2> = @primitives$ArrayRef([bell, rung]);
-	owning @primitives$ArrayRef<Bell, 2> = @primitives$ArrayRef.roaming([bell, rung]);
-	roaming @primitives$ArrayRef<&Bell, 2> = @primitives$ArrayRef.refs([spare, rung]);
+	temps @primitives$ArrayRef[Bell, 1] = @primitives$ArrayRef([Bell(Int(8))]);
+	undecided @primitives$ArrayRef[&Bell, 2] = @primitives$ArrayRef([bell, rung]);
+	owning @primitives$ArrayRef[Bell, 2] = @primitives$ArrayRef.roaming([bell, rung]);
+	roaming @primitives$ArrayRef[&Bell, 2] = @primitives$ArrayRef.refs([spare, rung]);
 	retains([bell, rung]);
-	held @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.refs([bell]);
-	made @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.refs([Bell(Int(8))]);
-	moving @primitives$ArrayRef<&Bell, 1> = @primitives$ArrayRef.refs([spare]);
-	settledIn @primitives$ArrayRef<Bell, 1> = @primitives$ArrayRef.roaming([bell]);
+	held @primitives$ArrayRef[&Bell, 1] = @primitives$ArrayRef.refs([bell]);
+	made @primitives$ArrayRef[&Bell, 1] = @primitives$ArrayRef.refs([Bell(Int(8))]);
+	moving @primitives$ArrayRef[&Bell, 1] = @primitives$ArrayRef.refs([spare]);
+	settledIn @primitives$ArrayRef[Bell, 1] = @primitives$ArrayRef.roaming([bell]);
 	count Int(1);
 	counts @primitives$ArrayRef.refs([count]);
-	copied @primitives$ArrayRef<Int, 1> = @primitives$ArrayRef([count]);
+	copied @primitives$ArrayRef[Int, 1] = @primitives$ArrayRef([count]);
 	return Unit();
 }
 
@@ -120,17 +120,17 @@ Unit typed() {
 /// elements as `^T Type` or `&T Type`, and the elements are checked as at
 /// `ArrayRef.roaming` and `ArrayRef.refs`. That is the one place a marked
 /// introduction stands inside type arguments.
-type Peal<T Type, n @concepts$Int> = #struct { bells @primitives$ArrayRef<T, n>; }
-Peal<T, n>(xs @concepts$Array<^T Type, n @concepts$Int>) => init{ bells = @primitives$ArrayRef.roaming(xs); }
+type Peal[T Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[T, n]; }
+Peal[T, n](xs @concepts$Array[^T Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.roaming(xs); }
 
-type Chime<T Type, n @concepts$Int> = #struct { bells @primitives$ArrayRef<&T, n>; }
-Chime<T, n>(xs @concepts$Array<&T Type, n @concepts$Int>) => init{ bells = @primitives$ArrayRef.refs(xs); }
+type Chime[T Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[&T, n]; }
+Chime[T, n](xs @concepts$Array[&T Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.refs(xs); }
 
-Unit carried(row @primitives$ArrayRef<^T Type, 1>) {
+Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
 	return Unit();
 }
 
-Unit wrapped(row @primitives$ArrayRef<@concepts$Array<&T Type, n @concepts$Int>, 1>) {
+Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
 	return Unit();
 }
 

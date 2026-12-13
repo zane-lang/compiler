@@ -10,11 +10,11 @@
 package bad;
 
 type Gong = #struct { tone Int; }
-type Couple<T Type> = #struct { left T; right T; }
-type Hopper<T Type> = #struct { items @primitives$ListRef<T>; }
+type Couple[T Type] = #struct { left T; right T; }
+type Hopper[T Type] = #struct { items @primitives$ListRef[T]; }
 
-Hopper<T>(T Type) => init{ items = @primitives$ListRef(T); }
-^@primitives$ListRef<T> emptyOf(T Type) => @primitives$ListRef(T);
+Hopper[T](T Type) => init{ items = @primitives$ListRef(T); }
+^@primitives$ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
 Int counted(value Int) => value;
 Int sized(this Int, T Type) => this;
 type Knell = struct { tone Int; }
@@ -22,24 +22,24 @@ T zeroOf(T Type) => T(0);
 /// A type argument in `< >` and a passed type are held to one rule: `^` on a
 /// value type reports both the marker and the roaming owner, in either form,
 /// and `^` on a type that does not resolve reports only the missing type.
-Unit shelve(list @primitives$ListRef<^Knell>) => Unit();
-Unit pile(list @primitives$ListRef<^Absent>) => Unit();
+Unit shelve(list @primitives$ListRef[^Knell]) => Unit();
+Unit pile(list @primitives$ListRef[^Absent]) => Unit();
 
 Unit typeValues() {
-	tooMany Hopper(Couple<Int, Int>);
-	number Hopper(Couple<3>);
-	unknown Hopper(Missing<Int>);
+	tooMany Hopper(Couple[Int, Int]);
+	number Hopper(Couple[3]);
+	unknown Hopper(Missing[Int]);
 	unknownRef @primitives$ListRef(&Missing);
 	bare @primitives$ListRef(Couple);
-	introduced Hopper(Couple<U Type>);
+	introduced Hopper(Couple[U Type]);
 	roaming Hopper(^Gong);
 	roamingValue Hopper(^Knell);
 	roamingMissing Hopper(^Absent);
-	bareResult Hopper(Gong[Int]);
-	fnTooMany ^@primitives$ListRef<Couple<Int>> = emptyOf(Couple<Int, Int>);
+	bareResult Hopper([Gong|Int]);
+	fnTooMany ^@primitives$ListRef[Couple[Int]] = emptyOf(Couple[Int, Int]);
 	fnRoaming Int = Int(1):sized(^Gong);
 	typeForValue Int = counted(Int);
-	valueForType ^@primitives$ListRef<Int> = emptyOf(Int(1));
+	valueForType ^@primitives$ListRef[Int] = emptyOf(Int(1));
 	unbuildable Knell = zeroOf(Knell);
 	takesType Unit(T Type) => Unit();
 	takesType(Int);

@@ -13,14 +13,14 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias Strings = @primitives$ArrayRef<String, 100000>;
-alias Half = @primitives$ArrayRef<String, 50000>;
-alias Ten = @primitives$Array<String, 10>;
-alias Hundred = @primitives$Array<Ten, 10>;
-alias Thousand = @primitives$Array<Hundred, 10>;
-alias Some = @primitives$Array<Thousand, 20>;
+alias Strings = @primitives$ArrayRef[String, 100000];
+alias Half = @primitives$ArrayRef[String, 50000];
+alias Ten = @primitives$Array[String, 10];
+alias Hundred = @primitives$Array[Ten, 10];
+alias Thousand = @primitives$Array[Hundred, 10];
+alias Some = @primitives$Array[Thousand, 20];
 
-Unit to(this Int, end Int, body @concepts$Block<@primitives$Unit>) mut {
+Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
 		@controlflow$branch(true, body);
 		this = @operators$add(this, Int(1));

@@ -26,9 +26,9 @@ type Pair = struct {
 	b Int;
 }
 
-type Wrap<T Type> = T;
+type Wrap[T Type] = T;
 
-alias Twice = Wrap<Wrap<Pair>>;
+alias Twice = Wrap[Wrap[Pair]];
 
 Twice(a Int, b Int) => init{ a; b; }
 
@@ -38,7 +38,7 @@ type Obj = #struct {
 	n Int;
 }
 
-alias Owned = Wrap<Wrap<Obj>>;
+alias Owned = Wrap[Wrap[Obj]];
 
 Owned(n Int) => init{ n; }
 

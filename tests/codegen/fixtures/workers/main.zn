@@ -33,17 +33,17 @@ Unit check(ok @primitives$Bool) {
 	return Unit();
 }
 
-Unit work(this S Type, step Bool[this S] mut) mut {
+Unit work(this S Type, step [Bool|this S] mut) mut {
 	this!@controlflow$work(step);
 	return Unit();
 }
 
-Unit workPlain(this S Type, step @primitives$Bool[this S] mut) mut {
+Unit workPlain(this S Type, step [@primitives$Bool|this S] mut) mut {
 	this!@controlflow$work(step);
 	return Unit();
 }
 
-Unit setInterval(this S Type, every I64, step Bool[this S] mut) mut {
+Unit setInterval(this S Type, every I64, step [Bool|this S] mut) mut {
 	this!@controlflow$register(@primitives$EventSource.every(every), step);
 	return Unit();
 }
@@ -56,7 +56,7 @@ Counter(limit I64) => init{ steps = I64(0); limit; }
 
 /// A worker's state with a block of its own: a log of every step.
 type Log = struct {
-	lines @primitives$List<I64>;
+	lines @primitives$List[I64];
 	limit I64;
 }
 Log(limit I64) => init{ lines = @primitives$List(I64); limit; }
@@ -72,7 +72,7 @@ I64 next(this Picker) mut {
 }
 
 /// A step that counts to the subject's limit, whatever it is made from.
-Bool[this Counter] mut counting(seed I64) {
+[Bool|this Counter] mut counting(seed I64) {
 	return Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(@operators$lessThan(this.steps, this.limit));
@@ -84,7 +84,7 @@ type Own = struct {
 	ran I64;
 }
 Own() => init{ ran = I64(0); }
-Unit work(this Own, step Bool[this Own] mut) mut {
+Unit work(this Own, step [Bool|this Own] mut) mut {
 	this.ran = @operators$negate(I64(1));
 	return Unit();
 }
@@ -177,7 +177,7 @@ Unit main() {
 
 	// The subject is settled once, before the first step: an element's
 	// index is read once, and a temporary is made once.
-	counters @primitives$List<Counter> = @primitives$List(Counter);
+	counters @primitives$List[Counter] = @primitives$List(Counter);
 	counters!push(Counter(I64(3)));
 	counters!push(Counter(I64(3)));
 	picker Picker = Picker();

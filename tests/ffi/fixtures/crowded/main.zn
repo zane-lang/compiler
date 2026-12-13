@@ -8,7 +8,7 @@ package crowded;
 alias Unit = @primitives$Unit;
 alias I64 = @primitives$I64;
 alias String = @primitives$String;
-alias ListRef<T Type> = @primitives$ListRef<T>;
+alias ListRef[T Type] = @primitives$ListRef[T];
 
 type Crowd = #handle{ cType = "crowd_t"; }
 
@@ -24,8 +24,8 @@ Unit show(text String) {
 /// elements: together they outgrow what their scope's frame stretches to
 /// hold, so a block of theirs takes a dynamic chunk.
 I64 total(n I64) {
-	odds ^ListRef<I64> = @primitives$ListRef(I64);
-	evens ^ListRef<I64> = @primitives$ListRef(I64);
+	odds ^ListRef[I64] = @primitives$ListRef(I64);
+	evens ^ListRef[I64] = @primitives$ListRef(I64);
 	i I64(0);
 	@controlflow$repeat(n, {
 		i = @operators$add(i, I64(1));
