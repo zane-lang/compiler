@@ -68,8 +68,8 @@ spec `ffi.md` §5.5 names and the `hazard` fixture holds for a fold
 
 ```zane
 total Int(0);
-i Int(1);
-i!to(Int(4)) {
+loop(Int(4)) {
+    (i);
     total = total + i;
 }
 twice Int = comptime double(total);   // the loop runs at compile time too: 20
