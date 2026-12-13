@@ -15,7 +15,7 @@
    waits in its slot until the iterations before it have retired. A retire half
    that only combines integers into accumulators with one wrapping
    operator each gives the same bits in any order, and retires as soon as
-   its walk ends, freeing the slot at once (I1, "Which retire halves skip
+   its walk ends, freeing the slot at once (il-I1, "Which retire halves skip
    the ring").
 
    The loop runs interleaved when it has at least 2 x [ways] iterations
@@ -34,7 +34,7 @@
    different places, name the same storage; a local only one part names
    stays a [Let] of its copy.
 
-   What qualifies, beyond the shape of I1 (a counted loop whose body holds
+   What qualifies, beyond the shape of il-I1 (a counted loop whose body holds
    a walk: a [Repeat] that assigns a local from an element it reads and
    reads an element at that local), is checked conservatively here:
 
@@ -60,7 +60,7 @@ open Cgt.Nodes
 let ways () = Switches.get Switches.interleave_ways
 
 (* The bytes of the lists a walk reads below which the loop runs plain:
-   the I5 sweep's crossing for `chains` (docs/experiments/prefetch-reorder,
+   the il-I5 sweep's crossing for `chains` (docs/experiments/prefetch-reorder,
    round 8). A walk of a constant [long_walk] trips or more whose loop
    retires in any order runs interleaved at any size, as `tree` gained at
    every size swept; retiring in order costs too much in cache for that
@@ -453,7 +453,7 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
       (match wr with Slot y | Pointer y -> if (not (mine y)) && Hashtbl.mem reads y then refuse __LOC__);
       List.iter (fun rd -> if not (apart wr rd) then refuse __LOC__) !read_lists)
     !written_lists;
-  (* Whether the retire half needs no order (I1, "Which retire halves skip
+  (* Whether the retire half needs no order (il-I1, "Which retire halves skip
      the ring"): it writes no list, and each outer local it writes is an
      integer it only ever combines with one operator that wraps and so
      gives the same bits in any order of the same terms, `a = a + e` or, as

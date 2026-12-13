@@ -46,7 +46,6 @@ val operator_token : Sst.Nodes.Operator.node -> string
 val negate_signature : S.t
 val negated_digits : string -> string
 val conversions : (I.prim * string option * I.prim) list
-val params : Fresh.t
 val constructors : ((string * string) * S.t) list
 val subscripts : S.t list
 val pool_methods : (string * S.t) list
@@ -74,3 +73,4 @@ val spelling_of : entry -> string
 val entries : entry list
 val find_entries : string -> entry list
 val named_constructors : string -> string -> (string * S.t list) list
+val last_param : int

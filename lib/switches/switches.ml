@@ -222,12 +222,17 @@ let value name =
 (* The value of [switch]. *)
 let get switch = switch.decode (value switch.variable.name)
 
-(* Runs [f] with each variable of [values] reading as given instead of as
+(* A value a test gives a switch's variable: [None] reads as unset. *)
+type binding = string * string option
+
+let set switch value = (switch.variable.name, value)
+
+(* Runs [f] with each variable of [bindings] reading as given instead of as
    the environment gives it, for a test that compares two settings in one
    process. *)
-let with_values values f =
+let with_values bindings f =
   let before = !given in
-  given := values @ before;
+  given := bindings @ before;
   Fun.protect ~finally:(fun () -> given := before) f
 
 (* The table `zanec --switches` prints: for each variable, its name, its

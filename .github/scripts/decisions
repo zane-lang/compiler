@@ -18,7 +18,8 @@ The check fails when
 4. a tracked text file names a note and then cites a label of it without
    its key, the form the keys replaced;
 5. a tracked text file cites, in parentheses, labels without a key that a
-   note defines, such as L5 or D4 and D12 alone inside a pair of parentheses;
+   note defines, such as L5 or D4 and D12 alone inside a pair of parentheses
+   or before a quoted section title inside them;
 6. docs/decisions.md differs from what this script writes.
 
 The dated records under docs/audit/ and docs/experiments/*/ keep the labels
@@ -26,8 +27,9 @@ as they were written, so the check does not read them, and the Lean proofs
 under formal/ number their own conditions C1 to C4 in parentheses, so rule 5 does
 not read them.
 
-Usage: decisions [--write]. With --write, rewrites docs/decisions.md; without
-it, checks, and exits 1 naming each failure with its file and line.
+Usage: decisions [--write]. With --write, rewrites docs/decisions.md once
+rules 1 and 2 hold and then checks rules 3 to 5; without it, checks every
+rule. Either way it exits 1 naming each failure with its file and line.
 """
 
 import re
@@ -39,7 +41,7 @@ DESIGN = Path("docs/design")
 INDEX = Path("docs/decisions.md")
 RECORDS = ("docs/audit/", "docs/experiments/")
 OWN_NUMBERS = ("formal/",)
-BARE = re.compile(r"\(((?:[A-Z]\d{1,2})(?:(?:,\s*|\s+and\s+)[A-Z]\d{1,2})*)\)")
+BARE = re.compile(r"\(((?:[A-Z]\d{1,2})(?:(?:,\s*|\s+and\s+)[A-Z]\d{1,2})*)(?:\)|,\s*\")")
 LABEL = re.compile(r"^(?:\*\*|#+\s+)(?:([a-z]+)-)?([A-Z]\d+)\.\s*")
 CITED = re.compile(r"(?<![\w-])([a-z]+)-([A-Z]\d+)(?![\w-])")
 UNQUALIFIED = re.compile(
@@ -125,8 +127,15 @@ def main():
     found, failures, owner = decisions()
     written = index(found)
     if "--write" in sys.argv[1:]:
+        # An index of labels that break rules 1 and 2 would list them as if
+        # they were sound, so the index is written only once they hold; the
+        # checks of rules 3 to 5 run after it is written, as without --write.
+        if failures:
+            for failure in failures:
+                print(failure, file=sys.stderr)
+            print(f"{INDEX} is left as it was", file=sys.stderr)
+            return 1
         INDEX.write_text(written, encoding="utf-8")
-        return 0
     defined = {(key, label) for _, key, label, _, _ in found}
     bare = {label for _, _, label, _, _ in found}
     stems = {name[:-3] for name in owner.values()}

@@ -83,8 +83,10 @@ it links through the C compiler instead.
 are `ZANE_*` environment variables. `lib/switches/switches.ml` declares every
 one with its default and the experiment or design note it belongs to, and
 `zanec --switches` lists them with their values in the current environment.
-A new variable is declared there; `just check-central-modules` fails on a
-read of a `ZANE_*` variable anywhere else.
+A new variable is declared there, since `switches.mli` exports no way to
+declare one elsewhere, and `just check-central-modules` fails on a read of
+a `ZANE_*` variable anywhere else. A test gives a switch a value with
+`Switches.with_values [ Switches.set Switches.verbose (Some "1") ]`.
 
 ## What each OS runs
 

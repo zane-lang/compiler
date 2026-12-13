@@ -624,7 +624,7 @@ end = struct
       counters =
         {
           decl_ids = Fresh.start ();
-          param_ids = Fresh.start ~after:(Fresh.last Intrinsics.params) ();
+          param_ids = Fresh.start ~after:Intrinsics.last_param ();
           local_ids = Fresh.start ();
           block_ids = Fresh.start ();
         };

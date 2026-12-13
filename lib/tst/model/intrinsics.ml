@@ -267,8 +267,8 @@ let conversions =
    implicit: a concept becomes a primitive only where the constructor is
    written, or inside a type's own implicit conversion. *)
 (* The counter the intrinsic namespaces' own type parameters are numbered
-   by, once, as this module loads; a check numbers its type parameters after
-   them ([Env.start]). *)
+   by, once, as this module loads. It stays private: other modules read
+   [last_param], the id it stopped at. *)
 let params = Fresh.start ()
 
 let constructors =
@@ -958,3 +958,8 @@ let named_constructors namespace name =
       | _ -> ())
     constructors;
   List.rev_map (fun m -> (m, List.rev (Hashtbl.find_all table m))) !order
+
+(* The last id the intrinsic namespaces' type parameters took, fixed once
+   every intrinsic is built; a check numbers its own type parameters after
+   it ([Env.start]). *)
+let last_param = Fresh.last params

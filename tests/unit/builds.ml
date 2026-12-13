@@ -246,7 +246,7 @@ let linked_in_process () =
          ]
       && not (Build.unfound_library "cannot find -lmx" "m")
       && not (Build.unfound_library "unable to find dynamic system library \"mx\"" "m"));
-    let quiet = Switches.with_values [ ("ZANE_VERBOSE", Some "1") ] (fun () -> linked gnu ~output:"x") in
+    let quiet = Switches.with_values [ Switches.set Switches.verbose (Some "1") ] (fun () -> linked gnu ~output:"x") in
     check "ZANE_VERBOSE says why the C compiler links"
       (Result.is_ok quiet && Buffer.contents said = Printf.sprintf "zanec: `%s` links: its linker is not LLD\n" gnu);
     check "and is quiet when LLD links"
@@ -406,7 +406,7 @@ let released_toolchain () =
   check "another C compiler takes both"
     (Build.released ~executable ~cc:(Some "cc") ~zig:None = Some { zig_cc = None; runtimes = None });
   check "and runtimes the environment names are not a release's"
-    (Switches.with_values [ ("ZANE_RUNTIME_OBJECTS", Some "/inherited") ] (fun () ->
+    (Switches.with_values [ Switches.set Switches.runtime_objects (Some "/inherited") ] (fun () ->
          Build.released ~executable ~cc:None ~zig:None)
     = Some { zig_cc = Some zig_cc; runtimes = Some runtimes })
 
@@ -451,7 +451,7 @@ exit 1
         Unix.chmod newer 0o755;
         check "a C compiler whose bitcode this LLVM cannot read gives none" (bitcode ~cc:newer = None);
         check "the bitcode's own C compiler is the one ZANE_BITCODE_CC names"
-          (Switches.with_values [ ("ZANE_BITCODE_CC", Some newer) ] Build.bitcode_cc = newer);
+          (Switches.with_values [ Switches.set Switches.bitcode_cc (Some newer) ] Build.bitcode_cc = newer);
         check "and the C compiler otherwise" (Build.bitcode_cc () = Build.cc ())
       end;
       let unreadable = Filename.concat directory "unreadable.bc" in

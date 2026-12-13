@@ -89,8 +89,8 @@ and verb = {
 }
 
 (* A type parameter with the next id of [counter]. The intrinsic
-   namespaces number theirs with [Intrinsics.params], and a check numbers
-   its own after those, through [Env.fresh_param]. *)
+   namespaces number theirs as Intrinsics loads, and a check numbers its
+   own after [Intrinsics.last_param], through [Env.fresh_param]. *)
 let fresh_param counter ~name ~kind = { id = Fresh.next counter; name; kind }
 
 (* The primitive type [p] (Intrinsic.prim) with the arguments [args]. *)
