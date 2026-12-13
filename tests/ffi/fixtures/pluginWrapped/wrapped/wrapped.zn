@@ -1,5 +1,5 @@
 /// C-held objects of a generic distinct type (packages.md §8.5, types.md
-/// §5.1): `Counted` names `Wrap<Counter>`, a distinct type of the reference
+/// §5.1): `Counted` names `Wrap[Counter]`, a distinct type of the reference
 /// struct `Counter`, so a host holds a `Counted` as it holds a `Counter`.
 /// `counted_new` makes one, `counted_add` writes it through a
 /// `this Counted mut` subject, `counted_get` and `counted_count` borrow it

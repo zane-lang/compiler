@@ -49,7 +49,7 @@ class DeclarationTests(ParserSyntaxTestCase):
 
             Vector2.zeros() => init{x = Float(0); y = Float(0);}
             Vector2.fromPair{x Float; y Float = Float(0);} => init{x; y;}
-            Vector2<T>{x T Type; y T;} => init{x; y;}
+            Vector2[T]{x T Type; y T;} => init{x; y;}
             implicit Vector2(v Float) => init{x = v; y = v;}
 
             Unit use() {
@@ -83,7 +83,7 @@ class DeclarationTests(ParserSyntaxTestCase):
         # exception.
         self.assert_parses(
             '''
-            type Handler = struct { fire Unit[]; }
+            type Handler = struct { fire [Unit|]; }
 
             Handler.idle() => init{ fire = Unit() { return Unit(); }; }
             '''
@@ -143,14 +143,14 @@ class DeclarationTests(ParserSyntaxTestCase):
     def test_generic_parameter_introduction_and_collection_literals(self) -> None:
         self.assert_parses(
             '''
-            type Buffer<T Type, n @concepts$Int> = struct {
-                data Array<T, n>;
+            type Buffer[T Type, n @concepts$Int] = struct {
+                data Array[T, n];
             }
 
-            T first(values Array<T Type, n @concepts$Int>) => values[0];
+            T first(values Array[T Type, n @concepts$Int]) => values[0];
 
             Unit literals() {
-                values Array<Int, 3> = Array([Int(1), Int(2), Int(3)]);
+                values Array[Int, 3] = Array([Int(1), Int(2), Int(3)]);
                 return Unit();
             }
             '''
@@ -159,13 +159,13 @@ class DeclarationTests(ParserSyntaxTestCase):
         # in any type argument; the checker keeps it to the element of a
         # parameter's `@concepts$Array` (generics.md §8.4).
         self.assert_parses(
-            "Crew<T, n>(xs @concepts$Array<^T Type, n @concepts$Int>) => init{ }"
+            "Crew[T, n](xs @concepts$Array[^T Type, n @concepts$Int]) => init{ }"
         )
         self.assert_parses(
-            "Pins<T, n>(xs @concepts$Array<&T Type, n @concepts$Int>) => init{ }"
+            "Pins[T, n](xs @concepts$Array[&T Type, n @concepts$Int]) => init{ }"
         )
         self.assert_rejects(
-            "Crew<T, n>(xs @concepts$Array<^&T Type, n @concepts$Int>) => init{ }"
+            "Crew[T, n](xs @concepts$Array[^&T Type, n @concepts$Int]) => init{ }"
         )
 
     def test_a_type_is_passed_as_a_call_argument(self) -> None:
@@ -173,14 +173,14 @@ class DeclarationTests(ParserSyntaxTestCase):
         # a function or a method (generics.md §5.3).
         self.assert_parses(
             '''
-            type Vector<T Type> = struct {
+            type Vector[T Type] = struct {
                 x T;
                 y T;
             }
 
-            Vector<T>(T Type) => init{ x = T(0); y = T(0); }
+            Vector[T](T Type) => init{ x = T(0); y = T(0); }
 
-            Array<T, n>(T Type, n @concepts$Int) => init{ }
+            Array[T, n](T Type, n @concepts$Int) => init{ }
 
             Unit use() {
                 vec Vector(Int);
@@ -193,12 +193,14 @@ class DeclarationTests(ParserSyntaxTestCase):
         self.assert_parses("Unit use() { register(Float); }")
         self.assert_parses("Unit use() { registry!add(math$Vector); }")
         self.assert_parses("Unit use() { n Int = registry:count(Int); }")
-        self.assert_rejects("Unit use() { machine Slot = @primitives$I64; }")
+        # A type is an expression, so a local's initial value may be one; the
+        # type checker rejects it unless the local's type takes it.
+        self.assert_parses("Unit use() { machine Slot = @primitives$I64; }")
         # A named constructor takes one on the same terms, declared on a
         # generic type as its positional constructor is.
         self.assert_parses(
             '''
-            Vector2<T>.zeros(T Type) => init{ x = T(0); y = T(0); }
+            Vector2[T].zeros(T Type) => init{ x = T(0); y = T(0); }
 
             Unit use() { v Vector2.zeros(Int); }
             '''
@@ -208,63 +210,61 @@ class DeclarationTests(ParserSyntaxTestCase):
         self.assert_parses(
             """
             Unit use() {
-                v Vector2.zeros(Array<Int, 4>);
-                vec Vector(Array<Int, 4>);
-                room Slots(Array<Int, 4>, 2);
-                pairs @primitives$ListRef(Pair<Int>);
-                deep Slots(math$Grid<@primitives$I64, 3>, 2);
+                v Vector2.zeros(Array[Int, 4]);
+                vec Vector(Array[Int, 4]);
+                room Slots(Array[Int, 4], 2);
+                pairs @primitives$ListRef(Pair[Int]);
+                deep Slots(math$Grid[@primitives$I64, 3], 2);
                 row ArrayRef([p, q], &Port);
-                bound Slots(&Pair<Int>, 2);
-                calls Slots(Int[Int], 2);
-                methods Slots(Int[this Port, Int] mut, 2);
-                failing Slots(Int?Error[String], 2);
+                bound Slots(&Pair[Int], 2);
+                calls Slots([Int|Int], 2);
+                methods Slots([Int|this Port, Int] mut, 2);
+                failing Slots([Int?Error|String], 2);
                 return Unit();
             }
             """
         )
         self.assert_parses(
-            "Bag<T>(T Type) => init{ items = @primitives$ListRef(Pair<T>); }"
+            "Bag[T](T Type) => init{ items = @primitives$ListRef(Pair[T]); }"
         )
         self.assert_parses(
-            "Hooks<T>(T Type) => init{ items = @primitives$ListRef(Unit[T]); }"
+            "Hooks[T](T Type) => init{ items = @primitives$ListRef([Unit|T]); }"
         )
         # A function and a method take every spelling a constructor does.
         self.assert_parses(
             '''
-            ^ListRef<T> emptyOf(T Type) => ListRef(T);
+            ^ListRef[T] emptyOf(T Type) => ListRef(T);
 
             Unit use() {
-                pairs ^ListRef<Pair<Int>> = emptyOf(Pair<Int>);
-                ports ^ListRef<&Port> = emptyOf(&Port);
-                calls ^ListRef<Int[Int]> = emptyOf(Int[Int]);
-                registry!add(Array<Int, 4>);
-                n Int = registry:count(Int?Error[String]);
+                pairs ^ListRef[Pair[Int]] = emptyOf(Pair[Int]);
+                ports ^ListRef[&Port] = emptyOf(&Port);
+                calls ^ListRef[[Int|Int]] = emptyOf([Int|Int]);
+                registry!add(Array[Int, 4]);
+                n Int = registry:count([Int?Error|String]);
                 return Unit();
             }
             '''
         )
         self.assert_parses(
-            "^ListRef<Pair<T>> pairsOf(T Type) => emptyOf(Pair<T>);"
+            "^ListRef[Pair[T]] pairsOf(T Type) => emptyOf(Pair[T]);"
         )
         # The inferred half is unchanged and still the half a literal drives.
         self.assert_parses(
             "Unit use() { vec Vector(Int(2), Int(3)); }"
         )
 
-    def test_a_type_value_is_a_whole_call_argument(self) -> None:
-        # A type is never an operand, so `<` after a type name opens its `<>`
-        # list and `&` before one makes it a reference. A call takes one only
-        # whole and only positionally: a field constructor's entries are the
-        # type's fields, and a type is never stored.
-        self.assert_rejects("Unit use() { register(Int[3]); }")
-        self.assert_rejects("Unit use() { register(Array<Int, 4> + 1); }")
-        self.assert_rejects("Unit use() { registry!add(&Int + 1); }")
-        self.assert_rejects("Unit use() { item Slot{kind = Int;} }")
-        self.assert_rejects("Unit use() { item Slot{kind = Array<Int, 4>;} }")
-        self.assert_rejects("Unit use() { room Slots(Int[Int] + 1, 2); }")
-        self.assert_rejects("Unit use() { room Slots(Array<Int, 4> + 1, 2); }")
-        self.assert_rejects("Unit use() { room Slots(&Int + 1, 2); }")
-        self.assert_rejects("Unit use() { held Pair<Int> = Pair<Int>; }")
+    def test_a_type_is_an_expression(self) -> None:
+        # A type is an expression (lexical.md §5, operators.md §2.8): it may
+        # be an operand of any operator, a field constructor's entry or a
+        # local's initial value, and the type checker decides whether a verb
+        # takes it. `[` after a type opens its argument list, and `&` before
+        # one makes it a reference.
+        self.assert_parses("Unit use() { register(Int[3]); }")
+        self.assert_parses("Unit use() { register(Array[Int, 4] + 1); }")
+        self.assert_parses("Unit use() { registry!add(&Int + 1); }")
+        self.assert_parses("Unit use() { item Slot{kind = Array[Int, 4];} }")
+        self.assert_parses("Unit use() { room Slots([Int|Int] + 1, 2); }")
+        self.assert_parses("Unit use() { held Pair[Int] = Pair[Int]; }")
         # `Type` is a concept: legal in a parameter position, never as storage.
         self.assert_rejects("Unit use() { held Type = Int; }")
         self.assert_rejects("Type pick() { return Int; }")
@@ -274,12 +274,12 @@ class DeclarationTests(ParserSyntaxTestCase):
         # @concepts$Int`, the concept type an integer literal carries, in
         # a type's header, inline in a verb, and as an explicit parameter.
         self.assert_parses(
-            "type Buffer<T Type, n @concepts$Int> = struct { data Array<T, n>; }"
+            "type Buffer[T Type, n @concepts$Int] = struct { data Array[T, n]; }"
         )
         self.assert_parses(
-            "Int size(this Buffer<T Type, n @concepts$Int>) => Int(n);"
+            "Int size(this Buffer[T Type, n @concepts$Int]) => Int(n);"
         )
-        self.assert_parses("Array<T, n>(T Type, n @concepts$Int) => init{ }")
+        self.assert_parses("Array[T, n](T Type, n @concepts$Int) => init{ }")
         self.assert_parses("implicit Float(value @concepts$Float) => init{ }")
         # There is no `Number` keyword, so the word is an ordinary type name.
         self.assert_parses("type Number = struct { raw Int; }")
@@ -717,7 +717,7 @@ class LiteralTests(ParserSyntaxTestCase):
         self.assert_parses(
             '''
             Unit use() {
-                scores Map<String, Int> = {
+                scores Map[String, Int] = {
                     String("first"), Int(1);
                     String("second"), Int(2);
                 }
@@ -785,7 +785,7 @@ class MatchAndEnumMapTests(ParserSyntaxTestCase):
             '''
             type Color = enum [ red, green ];
 
-            Color.render String[Int] {
+            Color.render [String|Int] {
                 red = renderRed;
                 green = renderGreen;
             }
@@ -822,7 +822,7 @@ class MouldTests(ParserSyntaxTestCase):
             type Listed = enum [ red, green ];
 
             type Meters = Int;
-            type Mapper<T Type> = T;
+            type Mapper[T Type] = T;
             alias Metres = Meters;
             '''
         )

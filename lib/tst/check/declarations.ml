@@ -10,7 +10,7 @@ module T = Nodes
 open Context
 
 (* `p Pair(Int(1), Int(2))` declares `p` as the bare `Pair`, since the
-   shorthand writes the constructor's name and a call carries no `< >`. A
+   shorthand writes the constructor's name and a call carries no `[ ]`. A
    generic type named with no arguments takes its arguments from the value it
    is declared with. *)
 let rec declared_type env ctx (te : N.Type_expr.t) (value_ty : Ty.t) =

@@ -60,7 +60,7 @@ type Count = variant { done Int; more Count; }
 	abort Engine(power, @operators$concat(String("aborted"), String("!")));
 }
 Int depth(c Count) => match (c) { n done => n; m more => @operators$add(depth(m), Int(1)); }
-type Bag = #struct { items @primitives$List<Int>; }
+type Bag = #struct { items @primitives$List[Int]; }
 Bag() => init{ items = @primitives$List(Int); }
 '''
 cases={
@@ -71,12 +71,12 @@ cases={
 "inner_owner": ("", "e Engine = make(i);"),
 "roaming_refill": ("keep Car(make(Int(0)));", "r ^Engine = make(i); keep = Car(r); r = make(i); keep = Car(r);"),
 "aborted_owner": ("", "x ^Engine = risky(i) ? e { resolve e; }"),
-"control_push_grows": ("l ListRef<Car> = @primitives$ListRef(Car);", "l!push(Car(make(i)));"),
+"control_push_grows": ("l ListRef[Car] = @primitives$ListRef(Car);", "l!push(Car(make(i)));"),
 "deep_copy": ("c Count = Count.more(Count.more(Count.more(Count.done(Int(1))))); d Count = c;", "d = c;"),
-"list_elem_overwrite": ("l ListRef<Car> = @primitives$ListRef(Car); l!push(Car(make(Int(0))));", "l[Int(1)] = Car(make(i));"),
+"list_elem_overwrite": ("l ListRef[Car] = @primitives$ListRef(Car); l!push(Car(make(Int(0))));", "l[Int(1)] = Car(make(i));"),
 "string_concat_reset": ("s String(\"\"); k Int(0);", "s = @operators$concat(s, String(\"a\")); k = @operators$add(k, Int(1)); if(@operators$equal(k, Int(64))) { s = String(\"\"); k = Int(0); }"),
-"value_list_rebuild": ("l ListRef<Int> = @primitives$ListRef(Int);", "l = @primitives$ListRef(Int); l!push(i); l!push(i);"),
-"list_copy": ("l @primitives$List<String> = @primitives$List(String); l!push(String(\"abc\")); m @primitives$List<String> = l;", "m = l; m!push(String(\"d\"));"),
+"value_list_rebuild": ("l ListRef[Int] = @primitives$ListRef(Int);", "l = @primitives$ListRef(Int); l!push(i); l!push(i);"),
+"list_copy": ("l @primitives$List[String] = @primitives$List(String); l!push(String(\"abc\")); m @primitives$List[String] = l;", "m = l; m!push(String(\"d\"));"),
 # A field's list past 1 MiB replaced by a fresh list each time round: each
 # new list grows into the block of the list it replaced (memory.md §3.6).
 "field_list_replace": ("bag Bag = Bag();", "bag.items = @primitives$List(Int); j Int(1); j!to(Int(300000)) { bag.items!push(j); }", (4, 40)),

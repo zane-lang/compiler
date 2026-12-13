@@ -1,4 +1,4 @@
-/// HITS ON A FIXED-SIZE VALUE: tic-tac-toe minimax with the board, an Array<I32, 9>, as the argument; different move orders reach the same positions.
+/// HITS ON A FIXED-SIZE VALUE: tic-tac-toe minimax with the board, an Array[I32, 9], as the argument; different move orders reach the same positions.
 package ttt;
 
 

@@ -684,7 +684,7 @@ class FactsTests(unittest.TestCase):
         self.assertEqual(funcs["takes$main()"].count("fn: " + text + ".taken"), 1)
         # A generic constructor's instance is shared, not imported, and its
         # calls keep their signature too.
-        held = STAMP + "taking$Held<%primitives$String>(%primitives$String)"
+        held = STAMP + "taking$Held[%primitives$String](%primitives$String)"
         self.assertIn("linkage: shared", funcs[held])
         self.assertNotIn("> copy:", funcs[held + ".taken"])
         self.assertIn("fn: " + held + ".taken", funcs["takes$main()"])
@@ -857,7 +857,7 @@ class FactsTests(unittest.TestCase):
         cgt = run(ZANEC, "--cgt", *packages("walks"))
         funcs = {chunk.split("\n", 1)[0].strip(): chunk for chunk in cgt.split("symbol: ")[1:]}
         main = funcs["walks$main()"]
-        self.assertIn("walks$find(%primitives$ListRef<%primitives$I64>, %primitives$I64)", funcs)
+        self.assertIn("walks$find(%primitives$ListRef[%primitives$I64], %primitives$I64)", funcs)
         self.assertEqual(main.count("fn: walks$find("), 1)
         self.assertEqual(main.count("fn: walks$depth("), 1)
         self.assertEqual(main.count("fn: walks$spin("), 1)

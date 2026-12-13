@@ -1,4 +1,4 @@
-/// Lists: `@primitives$ListRef<T>`, a handle to a block that grows (memory.md
+/// Lists: `@primitives$ListRef[T]`, a handle to a block that grows (memory.md
 /// §3.6). Pushed to, measured, indexed and written at an index; lists of
 /// scalars, strings, owners and lists; a generic type over one with a
 /// declared subscript, and a generic verb. A roaming owner moves into a

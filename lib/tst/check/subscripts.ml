@@ -64,7 +64,7 @@ let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
              no program holds it. Nor does an instance the declaration check
              of a generic body reaches, which runs without requests: its
              number parameters are still parameters, as `n` is in
-             `arr[Int(1)]` with `arr Array<Int, n>`. *)
+             `arr[Int(1)]` with `arr Array[Int, n]`. *)
           if (Env.instances env).requests <> None
              && not (List.exists (fun (_, a) -> Ty.arg_contains_error a) subst)
           then

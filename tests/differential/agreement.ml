@@ -204,7 +204,7 @@ let source s =
   add "package agree%s;" s.name;
   add "";
   List.iter (fun t -> add "alias %s = @primitives$%s;" t t) [ "I32"; "I64"; "F32"; "F64"; "U8"; "Bool"; "Unit"; "String" ];
-  add "alias Values = @primitives$ListRef<%s>;" s.name;
+  add "alias Values = @primitives$ListRef[%s];" s.name;
   add "";
   add "Unit show(value String) {";
   add "\t@program$console!print(@operators$concat(value, String.escaped(\"\\n\")));";

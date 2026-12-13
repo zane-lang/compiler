@@ -7,19 +7,19 @@
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[2] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$I64>
+    │   ├── type: %primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[3] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$String>
+    │   ├── type: %primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[4] > layout:
     │   ├── type: folding$Countdown
     │   └── positions[0]: box @0 of folding$Countdown (4 bytes) when [0]=-2
     ├── layouts[5] > layout:
-    │   ├── type: ^%primitives$ListRef<%primitives$I64>
+    │   ├── type: ^%primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[6] > layout:
-    │   ├── type: ^%primitives$ListRef<%primitives$String>
+    │   ├── type: ^%primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── globals[0]: zane_self : i64, imported
     ├── callbacks[0] > callback:
@@ -622,7 +622,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── list: #13
     │       │   │   └── body:
-    │       │   └── layout: %primitives$ListRef<%primitives$I64>
+    │       │   └── layout: %primitives$ListRef[%primitives$I64]
     │       ├── body[1] > let:
     │       │   ├── local: #4
     │       │   └── value: 1 : i64
@@ -853,9 +853,9 @@
     │   └── body[3] > return > escape:
     │       ├── exit: function
     │       ├── value: local #2 : handle16
-    │       └── layout: ^%primitives$ListRef<%primitives$I64>
+    │       └── layout: ^%primitives$ListRef[%primitives$I64]
     ├── funcs[13] > func:
-    │   ├── symbol: folding$sum(&%primitives$ListRef<%primitives$I64>)
+    │   ├── symbol: folding$sum(&%primitives$ListRef[%primitives$I64])
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: i64
     │   ├── body[0] > let:
@@ -933,7 +933,7 @@
     │   └── body[3] > return > escape:
     │       ├── exit: function
     │       ├── value: local #1 : handle16
-    │       └── layout: ^%primitives$ListRef<%primitives$String>
+    │       └── layout: ^%primitives$ListRef[%primitives$String]
     ├── funcs[15] > func:
     │   ├── symbol: folding$countdown(%primitives$I64)
     │   ├── params[0]: local #1 : i64

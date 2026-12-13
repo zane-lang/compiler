@@ -128,7 +128,7 @@ module Constructor_name = struct
 end
 
 (* What a parameter is declared with when it is not a value's type: `Type`,
-   the concept of a type parameter, or -- in a type's `<>` header only -- the
+   the concept of a type parameter, or -- in a type's `[ ]` header only -- the
    named concept a number parameter is declared with, `n @concepts$Int`
    (generics.md §3.3). The header takes a qualified name rather than a keyword because
    the spec spells the number concept as an ordinary intrinsic type; which
@@ -225,11 +225,11 @@ module rec Expr : sig
     | CollectionLit of t list
     | NameExpr of Name_expr.t
     | TypeMember of { type_ : Name_type.t; member : Name.t }
-    (* A type passed to a call, as in Array(Int, 10000), Slots(&Port, 2),
-       emptyOf(Pair<Int>) or registry!add(Int[Int]) (generics.md §5.3). The
-       parser admits this node only as an entire positional argument of a
-       call. It is not a general expression operand; see
-       docs/ambiguity/proof-obligations.md. *)
+    (* A type used as a value, as in Array(Int, 10000), Slots(&Port, 2),
+       emptyOf(Pair[Int]), registry!add([Int|Int]) or count * Int
+       (generics.md §5.3, operators.md §2.8). A type is an expression: an
+       argument, an operand or an initial value. It never takes `.`, a call
+       or a subscript; see docs/ambiguity/proof-obligations.md. *)
     | TypeValue of Type_expr.t
     (* [abort_handle] because a member read can fail: reading a member of a
        variant "is **partial**: the case may not be the live one", so it is

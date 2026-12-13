@@ -332,8 +332,8 @@ T first(values Array[T Type, n @concepts$Int]) => values[1];
 /// A concept-typed parameter accepts a source literal and lowers it.
 String quote(text @concepts$String) => "\"" + String(text) + "\"";
 
-/// A map literal carries `@concepts$Map<K, V>` the way an array literal
-/// carries `@concepts$Array<T, n>`, and is lowered by whatever consumes it.
+/// A map literal carries `@concepts$Map[K, V]` the way an array literal
+/// carries `@concepts$Array[T, n]`, and is lowered by whatever consumes it.
 Unit record(entries @concepts$Map[String, Float]) {
 	return Unit();
 }
@@ -354,7 +354,7 @@ Slots[T, n](T Type, n @concepts$Int) => init{ items = Array(T, n); }
 // Retrying: constructors that take the last argument after the `)`
 // ---------------------------------------------------------------------------
 
-/// A verb declaring a `@concepts$Block<@primitives$Unit>` parameter is how a package that is not
+/// A verb declaring a `@concepts$Block[@primitives$Unit]` parameter is how a package that is not
 /// `core` writes control flow of its own. A constructor may declare one too,
 /// since a constructor is an ordinary call -- so its last argument trails the
 /// `)` the way a function call's does.

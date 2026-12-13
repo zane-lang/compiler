@@ -1,6 +1,6 @@
 /// A type passed to a call as an applied type or a reference
 /// (generics.md §5.3). A generic bag makes an empty list of a compound element
-/// over its own parameter, `@primitives$ListRef(Pair<T>)`, and is pushed to
+/// over its own parameter, `@primitives$ListRef(Pair[T])`, and is pushed to
 /// and read back at `Int`; the same list is made over a concrete applied
 /// type; and a constructor takes a reference type and an applied type over
 /// one, and one over a number parameter written nowhere else. A verb type is

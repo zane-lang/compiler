@@ -4,7 +4,7 @@
    method's subject is the [Subject]; an argument at a `T Type` parameter
    [Picks] the instance and [Call.passed] drops it; a field constructor's
    entries are each passed at the field they name. The two paths of issue
-   #451 are here too: a value pushed into a `List<Int>`, through the
+   #451 are here too: a value pushed into a `List[Int]`, through the
    intrinsic `push` and through a generic verb that pushes for it, passes at
    `Int`, not at the generic `T`. A body's parameter rows (Nodes.Parameter)
    are numbered by the same signature positions as the view, and a call
@@ -21,9 +21,9 @@ let source =
 
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
-alias List<T Type> = @primitives$List<T>;
+alias List[T Type] = @primitives$List[T];
 
-type Bag = #struct { items List<Int>; }
+type Bag = #struct { items List[Int]; }
 type Point = #struct { x Int; y Int; }
 
 Bag() => init{ items = @primitives$List(Int); }
@@ -39,7 +39,7 @@ Unit add(this Bag, h Int) mut {
 	return Unit();
 }
 
-Unit append(this List<T Type>, v T) mut {
+Unit append(this List[T Type], v T) mut {
 	this!push(v);
 	return Unit();
 }
@@ -162,11 +162,11 @@ let run () =
       (match view p ~verb:"add" "push" with
       | Some passes ->
           expect "#451: push's subject is the list" (roles passes) [ Call.Subject; Call.Value ];
-          expect "#451: push on a List<Int> takes an Int" (List.nth (types passes) 1) ("^" ^ int)
+          expect "#451: push on a List[Int] takes an Int" (List.nth (types passes) 1) ("^" ^ int)
       | None -> check "add pushes" false);
       (* Issue #451, through the generic `append`: its instance takes `Int`. *)
       (match view p ~verb:"addThrough" "append" with
-      | Some passes -> expect "#451: append on a List<Int> takes an Int" (List.nth (types passes) 1) int
+      | Some passes -> expect "#451: append on a List[Int] takes an Int" (List.nth (types passes) 1) int
       | None -> check "addThrough appends" false);
       (match view p ~verb:"append" "push" with
       | Some passes -> expect "#451: the instance of append pushes an Int" (List.nth (types passes) 1) ("^" ^ int)

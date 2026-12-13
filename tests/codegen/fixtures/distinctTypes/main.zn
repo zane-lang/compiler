@@ -2,10 +2,10 @@
 /// out as the type it wraps, and its members and cases are that type's. `W`
 /// wraps a reference struct and is built by a constructor of its own, `P`
 /// a value struct, `R` a struct whose layout puts its members in another
-/// order than they are declared in, `Wrap<Pair>` is a generic distinct
+/// order than they are declared in, `Wrap[Pair]` is a generic distinct
 /// type of a value struct, and
 /// `Count` wraps a variant whose payload is boxed, since `Countdown` leads
-/// back to itself. `Chain` wraps `Opt<Chain>`, so it leads back to itself
+/// back to itself. `Chain` wraps `Opt[Chain]`, so it leads back to itself
 /// through `Opt`'s payload, which is boxed as any payload that leads back to
 /// the variant holding it is. `Ring`'s payload `Loop` is a distinct type of
 /// `Ring` itself, so it is boxed too. Each check prints `yes` when it holds and `no` when it

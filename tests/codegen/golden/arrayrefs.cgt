@@ -4,13 +4,13 @@
     │   ├── type: arrayrefs$Player
     │   └── positions[0]: text @8
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$ArrayRef<arrayrefs$Player, 3>
+    │   ├── type: %primitives$ArrayRef[arrayrefs$Player, 3]
     │   └── positions[0]: array @0 of 3 arrayrefs$Player (32 bytes apart)
     ├── layouts[2] > layout:
-    │   ├── type: %primitives$ArrayRef<arrayrefs$Player, 100>
+    │   ├── type: %primitives$ArrayRef[arrayrefs$Player, 100]
     │   └── positions[0]: array @0 of 100 arrayrefs$Player (32 bytes apart)
     ├── layouts[3] > layout:
-    │   ├── type: ^%primitives$ArrayRef<arrayrefs$Player, 3>
+    │   ├── type: ^%primitives$ArrayRef[arrayrefs$Player, 3]
     │   └── positions[0]: array @0 of 3 arrayrefs$Player (32 bytes apart)
     ├── layouts[4] > layout:
     │   ├── type: arrayrefs$Squad
@@ -19,10 +19,10 @@
     │   ├── type: arrayrefs$Roster
     │   └── positions:
     ├── layouts[6] > layout:
-    │   ├── type: arrayrefs$Shelf<&arrayrefs$Player, 2>
+    │   ├── type: arrayrefs$Shelf[&arrayrefs$Player, 2]
     │   └── positions:
     ├── layouts[7] > layout:
-    │   ├── type: %primitives$ArrayRef<arrayrefs$Player, 4>
+    │   ├── type: %primitives$ArrayRef[arrayrefs$Player, 4]
     │   └── positions[0]: array @0 of 4 arrayrefs$Player (32 bytes apart)
     ├── layouts[8] > layout:
     │   ├── type: %primitives$String
@@ -100,7 +100,7 @@
     │       │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │       │       └── layout: arrayrefs$Player
     │       │   │       └── body[2]: leave @8
-    │       │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 3>
+    │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: arrayrefs$check(%primitives$Bool)
@@ -321,7 +321,7 @@
     │       │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │       │       └── layout: arrayrefs$Player
     │       │   │       └── body[2]: leave @31
-    │       │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 3>
+    │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
     │       ├── body[13] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: arrayrefs$check(%primitives$Bool)
@@ -346,7 +346,7 @@
     │       │   │   │   ├── local: #33
     │       │   │   │   ├── scope: %11
     │       │   │   │   ├── type: [100 x {i64, handle}]
-    │       │   │   │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 100>
+    │       │   │   │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 100]
     │       │   │   ├── body[1] > repeat:
     │       │   │   │   ├── count: 100 : i64
     │       │   │   │   ├── pass: #34
@@ -371,8 +371,8 @@
     │       │   │       └── value > take:
     │       │   │           ├── type: [100 x {i64, handle}]
     │       │   │           ├── address: address of #33 : ptr
-    │       │   │           └── layout: %primitives$ArrayRef<arrayrefs$Player, 100>
-    │       │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 100>
+    │       │   │           └── layout: %primitives$ArrayRef[arrayrefs$Player, 100]
+    │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 100]
     │       ├── body[15] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: arrayrefs$check(%primitives$Bool)
@@ -474,7 +474,7 @@
     │       │   │   │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       │       └── layout: arrayrefs$Player
     │       │   │   │   │       └── body[2]: leave @46
-    │       │   │   │   └── layout: ^%primitives$ArrayRef<arrayrefs$Player, 3>
+    │       │   │   │   └── layout: ^%primitives$ArrayRef[arrayrefs$Player, 3]
     │       │   │   ├── body[1] > assign:
     │       │   │   │   ├── place: #50
     │       │   │   │   └── value > escape:
@@ -484,7 +484,7 @@
     │       │   │   │       │   └── members[0] > member 0 > take:
     │       │   │   │       │       ├── type: [3 x {i64, handle}]
     │       │   │   │       │       ├── address: address of #48 : ptr
-    │       │   │   │       │       └── layout: %primitives$ArrayRef<arrayrefs$Player, 3>
+    │       │   │   │       │       └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
     │       │   │   │       └── layout: arrayrefs$Squad
     │       │   │   └── body[2]: leave @49
     │       │   └── layout: arrayrefs$Squad
@@ -719,9 +719,9 @@
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {[2 x ref]}
     │       │   │   │       │   └── members[0] > member 0: local #81 : [2 x ref]
-    │       │   │   │       └── layout: arrayrefs$Shelf<&arrayrefs$Player, 2>
+    │       │   │   │       └── layout: arrayrefs$Shelf[&arrayrefs$Player, 2]
     │       │   │   └── body[2]: leave @82
-    │       │   └── layout: arrayrefs$Shelf<&arrayrefs$Player, 2>
+    │       │   └── layout: arrayrefs$Shelf[&arrayrefs$Player, 2]
     │       ├── body[27] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: arrayrefs$check(%primitives$Bool)
@@ -927,7 +927,7 @@
     │       │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │       │       └── layout: arrayrefs$Player
     │       │   │       └── body[2]: leave @111
-    │       │   └── layout: ^%primitives$ArrayRef<arrayrefs$Player, 3>
+    │       │   └── layout: ^%primitives$ArrayRef[arrayrefs$Player, 3]
     │       ├── body[35] > eval > expand:
     │       │   ├── type: void
     │       │   ├── label: @116
@@ -954,8 +954,8 @@
     │       │   ├── value > take:
     │       │   │   ├── type: [3 x {i64, handle}]
     │       │   │   ├── address: address of #113 : ptr
-    │       │   │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 3>
-    │       │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 3>
+    │       │   │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
+    │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
     │       ├── body[37] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: arrayrefs$check(%primitives$Bool)
@@ -1014,7 +1014,7 @@
     │       │   │   │       │   │   │   ├── local: #124
     │       │   │   │       │   │   │   ├── scope: %129
     │       │   │   │       │   │   │   ├── type: [4 x {i64, handle}]
-    │       │   │   │       │   │   │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 4>
+    │       │   │   │       │   │   │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 4]
     │       │   │   │       │   │   ├── body[1] > repeat:
     │       │   │   │       │   │   │   ├── count: 4 : i64
     │       │   │   │       │   │   │   ├── pass: #125
@@ -1039,8 +1039,8 @@
     │       │   │   │       │   │       └── value > take:
     │       │   │   │       │   │           ├── type: [4 x {i64, handle}]
     │       │   │   │       │   │           ├── address: address of #124 : ptr
-    │       │   │   │       │   │           └── layout: %primitives$ArrayRef<arrayrefs$Player, 4>
-    │       │   │   │       │   └── layout: %primitives$ArrayRef<arrayrefs$Player, 4>
+    │       │   │   │       │   │           └── layout: %primitives$ArrayRef[arrayrefs$Player, 4]
+    │       │   │   │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 4]
     │       │   │   │       └── body[1] > assign:
     │       │   │   │           ├── place: #118
     │       │   │   │           └── value > binary:

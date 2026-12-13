@@ -51,7 +51,7 @@ Unit guessed(value T Type, body @concepts$Block[U Type]) => Unit();
 Unit forked(body @concepts$Block[@primitives$Unit]) => Unit();
 Unit forked(body @concepts$Block[@primitives$I64]) => Unit();
 
-/// `repeat` passes pass numbers, which a `Block<Unit>` does not take.
+/// `repeat` passes pass numbers, which a `Block[Unit]` does not take.
 Unit spin(body @concepts$Block[@primitives$Unit]) {
 	@controlflow$repeat(Int(2), body);
 	return Unit();
@@ -98,8 +98,8 @@ Unit strewn(values &@primitives$ListRef[T Type], body @concepts$Block[T]) {
 }
 
 /// A binder holds its value in the mode its block's type argument writes:
-/// `Block<&Token>` holds a reference, and `Block<Token>` borrows. `run`
-/// given an owner passes a borrow, which a `Block<&Token>` does not take,
+/// `Block[&Token]` holds a reference, and `Block[Token]` borrows. `run`
+/// given an owner passes a borrow, which a `Block[&Token]` does not take,
 /// and one block parameter is not handed on as the other.
 Unit handsOn(body @concepts$Block[&Token]) {
 	@controlflow$run(Token(Int(1)), body);

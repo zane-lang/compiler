@@ -7,7 +7,7 @@
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[2] > layout:
-    │   ├── type: %primitives$List<%primitives$I64>
+    │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── thunks[0] > thunk:
     │   ├── symbol: app$twice(%primitives$I64).ffi
@@ -41,14 +41,14 @@
     │   ├── params[0]: bool
     │   └── result: i32
     ├── thunks[5] > thunk:
-    │   ├── symbol: app$sum(%primitives$Array<%primitives$F64, 4>, %primitives$List<%primitives$I64>).ffi
+    │   ├── symbol: app$sum(%primitives$Array[%primitives$F64, 4], %primitives$List[%primitives$I64]).ffi
     │   ├── package: app
     │   ├── calls: sum
     │   ├── params[0]: address
     │   ├── params[1]: view
     │   └── result: f64
     ├── thunks[6] > thunk:
-    │   ├── symbol: app$same(%primitives$Array<%primitives$F64, 4>, %primitives$Array<%primitives$F64, 4>).ffi
+    │   ├── symbol: app$same(%primitives$Array[%primitives$F64, 4], %primitives$Array[%primitives$F64, 4]).ffi
     │   ├── package: app
     │   ├── calls: same
     │   ├── params[0]: address
@@ -440,7 +440,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── list: #97
     │       │   │   └── body:
-    │       │   └── layout: %primitives$List<%primitives$I64>
+    │       │   └── layout: %primitives$List[%primitives$I64]
     │       ├── body[7] > eval > push:
     │       │   ├── list: address of #8 : ptr
     │       │   ├── value: 10 : i64
@@ -462,7 +462,7 @@
     │       │       │   ├── fn: zane_text_f64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: f64
-    │       │       │       ├── fn: app$sum(%primitives$Array<%primitives$F64, 4>, %primitives$List<%primitives$I64>)
+    │       │       │       ├── fn: app$sum(%primitives$Array[%primitives$F64, 4], %primitives$List[%primitives$I64])
     │       │       │       ├── args[0]: address of #7 : ptr
     │       │       │       └── args[1]: local #8 : handle16
     │       │       └── layout: %primitives$String
@@ -480,7 +480,7 @@
     │       │       │       ├── fn: app$fromBool(%primitives$Bool)
     │       │       │       └── args[0] > call:
     │       │       │           ├── type: i1
-    │       │       │           ├── fn: app$same(%primitives$Array<%primitives$F64, 4>, %primitives$Array<%primitives$F64, 4>)
+    │       │       │           ├── fn: app$same(%primitives$Array[%primitives$F64, 4], %primitives$Array[%primitives$F64, 4])
     │       │       │           ├── args[0]: address of #7 : ptr
     │       │       │           └── args[1]: address of #7 : ptr
     │       │       └── layout: %primitives$String
@@ -1402,23 +1402,23 @@
     │       ├── fn: app$fromBool(%primitives$Bool).ffi
     │       └── args[0]: local #1 : i1
     ├── funcs[8] > func:
-    │   ├── symbol: app$sum(%primitives$Array<%primitives$F64, 4>, %primitives$List<%primitives$I64>)
+    │   ├── symbol: app$sum(%primitives$Array[%primitives$F64, 4], %primitives$List[%primitives$I64])
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : handle16
     │   ├── ret: f64
     │   └── body[0] > return > foreign call:
     │       ├── type: f64
-    │       ├── fn: app$sum(%primitives$Array<%primitives$F64, 4>, %primitives$List<%primitives$I64>).ffi
+    │       ├── fn: app$sum(%primitives$Array[%primitives$F64, 4], %primitives$List[%primitives$I64]).ffi
     │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : handle16
     ├── funcs[9] > func:
-    │   ├── symbol: app$same(%primitives$Array<%primitives$F64, 4>, %primitives$Array<%primitives$F64, 4>)
+    │   ├── symbol: app$same(%primitives$Array[%primitives$F64, 4], %primitives$Array[%primitives$F64, 4])
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : ptr
     │   ├── ret: i1
     │   └── body[0] > return > foreign call:
     │       ├── type: i1
-    │       ├── fn: app$same(%primitives$Array<%primitives$F64, 4>, %primitives$Array<%primitives$F64, 4>).ffi
+    │       ├── fn: app$same(%primitives$Array[%primitives$F64, 4], %primitives$Array[%primitives$F64, 4]).ffi
     │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : ptr
     ├── funcs[10] > func:

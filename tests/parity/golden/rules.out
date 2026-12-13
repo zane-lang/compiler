@@ -6,12 +6,12 @@ reuse.zn
   block binder at 1:30
   verb parameter at 1:15
   verb type parameter at 1:21
-  lambda parameter at 1:37
+  lambda parameter at 1:38
   type header at 1:10
   field entry at 1:7
   flip operand at 1:8
 storage.zn
-  `@primitives$List<@concepts$Int>` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be <role>
+  `@primitives$List[@concepts$Int]` holds `@concepts$Int`, a concept type, which is never storage, so it cannot be <role>
   local at 1:22
   constant at 1:4
   field at 1:24
@@ -26,7 +26,7 @@ twice.zn
   <role> `<name>` is already declared at <where>
   verb parameter at 1:23
   explicit type parameter at 1:23
-  lambda parameter at 1:49
+  lambda parameter at 1:50
   field entry at 1:14
   type header at 1:18
   field at 1:29

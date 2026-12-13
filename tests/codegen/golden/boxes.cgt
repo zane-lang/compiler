@@ -36,7 +36,7 @@
     │   ├── type: boxes$Solo
     │   └── positions[0]: box @0 of boxes$Solo (4 bytes) when [0]=-2
     ├── layouts[11] > layout:
-    │   ├── type: %primitives$ListRef<boxes$Solo>
+    │   ├── type: %primitives$ListRef[boxes$Solo]
     │   └── positions[0]: list @0 of boxes$Solo (4 bytes apart)
     ├── layouts[12] > layout:
     │   ├── type: boxes$Knot
@@ -1244,7 +1244,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<boxes$Solo>
+    │       │   └── layout: %primitives$ListRef[boxes$Solo]
     │       ├── body[28] > eval > push:
     │       │   ├── list: address of #146 : ptr
     │       │   ├── value > call:

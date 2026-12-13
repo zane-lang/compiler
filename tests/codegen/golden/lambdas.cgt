@@ -319,7 +319,7 @@
     │       │   └── value: function lambdas$main()$lambda4
     │       ├── body[17] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lambdas$bump(this lambdas$Counter, %primitives$I64, %primitives$Unit[this lambdas$Counter, %primitives$I64] mut)
+    │       │   ├── fn: lambdas$bump(this lambdas$Counter, %primitives$I64, [%primitives$Unit|this lambdas$Counter, %primitives$I64] mut)
     │       │   ├── args[0]: address of #29 : ptr
     │       │   ├── args[1]: 4 : i64
     │       │   └── args[2]: local #30 : ptr
@@ -333,7 +333,7 @@
     │       │       └── right: 5 : i64
     │       ├── body[19] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lambdas$bump(this lambdas$Counter, %primitives$I64, %primitives$Unit[this lambdas$Counter, %primitives$I64] mut)
+    │       │   ├── fn: lambdas$bump(this lambdas$Counter, %primitives$I64, [%primitives$Unit|this lambdas$Counter, %primitives$I64] mut)
     │       │   ├── args[0]: address of #29 : ptr
     │       │   ├── args[1]: 4 : i64
     │       │   └── args[2]: function lambdas$main()$lambda5
@@ -342,7 +342,7 @@
     │       │   └── value: function lambdas$main()$lambda6
     │       ├── body[21] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lambdas$bump(this lambdas$Counter, %primitives$I64, %primitives$Unit[this lambdas$Counter, %primitives$I64] mut)
+    │       │   ├── fn: lambdas$bump(this lambdas$Counter, %primitives$I64, [%primitives$Unit|this lambdas$Counter, %primitives$I64] mut)
     │       │   ├── args[0]: address of #29 : ptr
     │       │   ├── args[1]: 4 : i64
     │       │   └── args[2]: local #31 : ptr
@@ -992,7 +992,7 @@
     │   │       └── right: local #2 : i64
     │   └── body[1] > return: unit : void
     ├── funcs[10] > func:
-    │   ├── symbol: lambdas$bump(this lambdas$Counter, %primitives$I64, %primitives$Unit[this lambdas$Counter, %primitives$I64] mut)
+    │   ├── symbol: lambdas$bump(this lambdas$Counter, %primitives$I64, [%primitives$Unit|this lambdas$Counter, %primitives$I64] mut)
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : i64
     │   ├── params[2]: local #3 : ptr

@@ -1,6 +1,6 @@
 /// A table-driven automaton, written as core writes its packages: its own
 /// `Int`, `I32` and `List` wrapping the primitives, and a loop that reads
-/// `trans[state * classes + class]` from a `List<I32>` member of an owner,
+/// `trans[state * classes + class]` from a `List[I32]` member of an owner,
 /// as core's regex package runs its DFA. Built as a library's object, as
 /// `zane` compiles a dependency from source, for the program alone.
 package dfa;

@@ -23,7 +23,7 @@ type stamp = string -> string
 let unstamped : stamp = fun _ -> ""
 
 (* A type's name: its package or namespace, its name, and its arguments,
-   `geometry$List<%primitives$Int>`. A symbol only ever names a concrete type,
+   `geometry$List[%primitives$Int]`. A symbol only ever names a concrete type,
    so a parameter or an ill-typed spot reaching here is a bug in lowering. *)
 let rec ty_ stamp = function
   | Tty.Named ({ Tty.package; name }, args) ->
@@ -38,7 +38,7 @@ let rec ty_ stamp = function
 
 and args_ stamp = function
   | [] -> ""
-  | args -> "<" ^ String.concat ", " (List.map (arg stamp) args) ^ ">"
+  | args -> "[" ^ String.concat ", " (List.map (arg stamp) args) ^ "]"
 
 and arg stamp = function
   | Tty.Type t -> ty_ stamp t
@@ -54,21 +54,21 @@ and concept stamp = function
   | Tty.Decimal_lit -> namespace "concepts" ^ "$Float"
   | Tty.Text_lit -> namespace "concepts" ^ "$String"
   | Tty.Array_lit (t, n) ->
-      namespace "concepts" ^ "$Array<" ^ ty_ stamp t ^ ", " ^ number n ^ ">"
+      namespace "concepts" ^ "$Array[" ^ ty_ stamp t ^ ", " ^ number n ^ "]"
   | Tty.Mixed_lit _ -> Diagnostic.bug "Symbol.concept: a mixed array literal is never a parameter's type"
   | Tty.Map_lit (k, v) ->
-      namespace "concepts" ^ "$Map<" ^ ty_ stamp k ^ ", " ^ ty_ stamp v ^ ">"
+      namespace "concepts" ^ "$Map[" ^ ty_ stamp k ^ ", " ^ ty_ stamp v ^ "]"
   | Tty.Block _ | Tty.Block_arg -> namespace "concepts" ^ "$Block"
   | Tty.Type_value -> "Type"
 
-(* A verb type: its result, `?` and its abort type when the verb type has one, and its
-   parameters in brackets, `%primitives$Int[this pkg$Player, pkg$Weapon] mut`. *)
+(* A verb type: in brackets, its result, `?` and its abort type when the verb type has
+   one, then `|` and its parameters, `[%primitives$Int|this pkg$Player, pkg$Weapon] mut`. *)
 and verb_type stamp (v : Tty.verb) =
   let ty = ty_ stamp in
   let this_ = match v.Tty.this_ with None -> [] | Some t -> [ "this " ^ ty t ] in
-  ty v.Tty.ret
+  "[" ^ ty v.Tty.ret
   ^ (match v.Tty.abort with Some a -> "?" ^ ty a | None -> "")
-  ^ "[" ^ String.concat ", " (this_ @ List.map ty v.Tty.params) ^ "]"
+  ^ "|" ^ String.concat ", " (this_ @ List.map ty v.Tty.params) ^ "]"
   ^ if v.Tty.is_mut then " mut" else ""
 
 let ty ?(stamp = unstamped) t = ty_ stamp t
@@ -77,7 +77,7 @@ let ty ?(stamp = unstamped) t = ty_ stamp t
    its parameter types, with `this` before a method's subject:
 
      pkg$swapWeapon(this pkg$Player, pkg$Weapon)
-     pkg$first<%primitives$Int>(this pkg$List<%primitives$Int>)
+     pkg$first[%primitives$Int](this pkg$List[%primitives$Int])
 
    A field constructor writes its entries in braces, each with its name, as
    it is declared, so it is not taken for a positional constructor of the

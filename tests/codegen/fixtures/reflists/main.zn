@@ -1,10 +1,10 @@
-/// A `@primitives$ListRef<&T>`, a list of references (generics.md §8.5).
+/// A `@primitives$ListRef[&T]`, a list of references (generics.md §8.5).
 /// `push`, `remove` and `swapRemove` take and give the element through `^T`,
 /// and with `T` an `&` type that is an `&T` (memory.md §2.9): `push` mints a
 /// reference from a settled owner or copies one, and the other two hand the
 /// stored reference back. Each element names its owner, so a write to the
 /// owner shows through the list, and an element is repointed by assignment.
-/// A generic type over a `ListRef<T>` holds references the same way, and
+/// A generic type over a `ListRef[T]` holds references the same way, and
 /// an `ArrayRef.roaming` literal of references takes each one as `&T`. The
 /// list primitives are built from literals as an `ArrayRef` is, and an
 /// `Array` by `fill`. Each check prints `yes` when it holds and `no` when it

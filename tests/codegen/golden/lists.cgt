@@ -4,31 +4,31 @@
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$I64>
+    │   ├── type: %primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[2] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── layouts[3] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$String>
+    │   ├── type: %primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[4] > layout:
     │   ├── type: lists$Person
     │   └── positions[0]: text @0
     ├── layouts[5] > layout:
-    │   ├── type: %primitives$ListRef<lists$Person>
+    │   ├── type: %primitives$ListRef[lists$Person]
     │   └── positions[0]: list @0 of lists$Person (32 bytes apart)
     ├── layouts[6] > layout:
     │   ├── type: ^lists$Person
     │   └── positions[0]: text @0
     ├── layouts[7] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$ListRef<%primitives$I64>>
-    │   └── positions[0]: list @0 of %primitives$ListRef<%primitives$I64> (16 bytes apart)
+    │   ├── type: %primitives$ListRef[%primitives$ListRef[%primitives$I64]]
+    │   └── positions[0]: list @0 of %primitives$ListRef[%primitives$I64] (16 bytes apart)
     ├── layouts[8] > layout:
-    │   ├── type: ^%primitives$ListRef<%primitives$I64>
+    │   ├── type: ^%primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[9] > layout:
-    │   ├── type: lists$Stack<%primitives$String>
+    │   ├── type: lists$Stack[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
@@ -51,7 +51,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<%primitives$I64>
+    │       │   └── layout: %primitives$ListRef[%primitives$I64]
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lists$check(%primitives$Bool)
@@ -175,7 +175,7 @@
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
-    │       │       │   ├── fn: lists$sum(&%primitives$ListRef<%primitives$I64>)
+    │       │       │   ├── fn: lists$sum(&%primitives$ListRef[%primitives$I64])
     │       │       │   └── args[0]: address of #1 : ptr
     │       │       └── right: 5000 : i64
     │       ├── body[10] > hold:
@@ -185,7 +185,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<%primitives$String>
+    │       │   └── layout: %primitives$ListRef[%primitives$String]
     │       ├── body[11] > eval > push:
     │       │   ├── list: address of #13 : ptr
     │       │   ├── value: "to" : handle
@@ -282,7 +282,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<lists$Person>
+    │       │   └── layout: %primitives$ListRef[lists$Person]
     │       ├── body[20] > hold:
     │       │   ├── local: #22
     │       │   ├── scope: %2
@@ -450,7 +450,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<%primitives$ListRef<%primitives$I64>>
+    │       │   └── layout: %primitives$ListRef[%primitives$ListRef[%primitives$I64]]
     │       ├── body[32] > let:
     │       │   ├── local: #36
     │       │   └── value: 1 : i64
@@ -483,7 +483,7 @@
     │       │   │   │       │   │   ├── type: handle16
     │       │   │   │       │   │   ├── fn: zane_list_new
     │       │   │   │       │   │   └── args:
-    │       │   │   │       │   └── layout: ^%primitives$ListRef<%primitives$I64>
+    │       │   │   │       │   └── layout: ^%primitives$ListRef[%primitives$I64]
     │       │   │   │       ├── body[1] > eval > push:
     │       │   │   │       │   ├── list: address of #41 : ptr
     │       │   │   │       │   ├── value: local #36 : i64
@@ -503,9 +503,9 @@
     │       │   │   │           ├── value > take:
     │       │   │   │           │   ├── type: handle16
     │       │   │   │           │   ├── address: address of #41 : ptr
-    │       │   │   │           │   └── layout: %primitives$ListRef<%primitives$I64>
+    │       │   │   │           │   └── layout: %primitives$ListRef[%primitives$I64]
     │       │   │   │           ├── stride: 16
-    │       │   │   │           └── layout: %primitives$ListRef<%primitives$I64>
+    │       │   │   │           └── layout: %primitives$ListRef[%primitives$I64]
     │       │   │   └── body[1] > assign:
     │       │   │       ├── place: #36
     │       │   │       └── value > binary:
@@ -552,17 +552,17 @@
     │       │   │   │       │       ├── type: handle16
     │       │   │   │       │       ├── fn: zane_list_new
     │       │   │   │       │       └── args:
-    │       │   │   │       └── layout: lists$Stack<%primitives$String>
+    │       │   │   │       └── layout: lists$Stack[%primitives$String]
     │       │   │   └── body[1]: leave @43
-    │       │   └── layout: lists$Stack<%primitives$String>
+    │       │   └── layout: lists$Stack[%primitives$String]
     │       ├── body[36] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$add<%primitives$String>(this lists$Stack<%primitives$String>, %primitives$String)
+    │       │   ├── fn: lists$add[%primitives$String](this lists$Stack[%primitives$String], %primitives$String)
     │       │   ├── args[0]: address of #45 : ptr
     │       │   └── args[1]: "first" : handle
     │       ├── body[37] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$add<%primitives$String>(this lists$Stack<%primitives$String>, %primitives$String)
+    │       │   ├── fn: lists$add[%primitives$String](this lists$Stack[%primitives$String], %primitives$String)
     │       │   ├── args[0]: address of #45 : ptr
     │       │   └── args[1]: "second" : handle
     │       ├── body[38] > eval > call:
@@ -664,7 +664,7 @@
     │       │       └── args[0]: local #4 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[3] > func:
-    │   ├── symbol: lists$sum(&%primitives$ListRef<%primitives$I64>)
+    │   ├── symbol: lists$sum(&%primitives$ListRef[%primitives$I64])
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: i64
     │   ├── body[0] > let:
@@ -737,7 +737,7 @@
     │       │   └── members[1] > member 1: local #2 : i64
     │       └── layout: lists$Person
     └── funcs[5] > func:
-        ├── symbol: lists$add<%primitives$String>(this lists$Stack<%primitives$String>, %primitives$String)
+        ├── symbol: lists$add[%primitives$String](this lists$Stack[%primitives$String], %primitives$String)
         ├── params[0]: local #1 : ptr
         ├── params[1]: local #2 : handle
         ├── ret: void

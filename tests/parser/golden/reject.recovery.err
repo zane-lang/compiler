@@ -18,7 +18,7 @@ File "fixtures/reject/recovery.zn", line 23, characters 14-15:
 23 | Unit broken( {}
    |              ^
 Error: Parse error
-File "fixtures/reject/recovery.zn", line 25, characters 34-34:
+File "fixtures/reject/recovery.zn", line 25, characters 34-35:
 25 | String piped(op Operator) => show|op;
    |                                  ^
 Error: Parse error

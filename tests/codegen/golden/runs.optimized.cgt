@@ -4,19 +4,19 @@
     │   ├── type: %primitives$Bool
     │   └── positions:
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$Bool>
+    │   ├── type: %primitives$ListRef[%primitives$Bool]
     │   └── positions[0]: list @0 of %primitives$Bool (1 bytes apart)
     ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[3] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$I64>
+    │   ├── type: %primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[4] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── layouts[5] > layout:
-    │   ├── type: %primitives$List<%primitives$String>
+    │   ├── type: %primitives$List[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
@@ -47,7 +47,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── list: #28
     │       │   │   └── body:
-    │       │   └── layout: %primitives$ListRef<%primitives$I64>
+    │       │   └── layout: %primitives$ListRef[%primitives$I64]
     │       ├── body[3] > eval > push:
     │       │   ├── list: address of #26 : ptr
     │       │   ├── value: 1 : i64
@@ -60,7 +60,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_arguments
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$String>
+    │       │   └── layout: %primitives$List[%primitives$String]
     │       ├── body[5] > eval > push:
     │       │   ├── list: address of #26 : ptr
     │       │   ├── value > convert:

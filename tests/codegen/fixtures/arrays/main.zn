@@ -1,4 +1,4 @@
-/// Fixed arrays, `@primitives$Array<T, n>`: elements inline, built from a
+/// Fixed arrays, `@primitives$Array[T, n]`: elements inline, built from a
 /// literal, read and written at an index, copied whole, held in a struct, a
 /// host and a variant, and of a type that boxes itself through one. A
 /// number parameter is read as the number it was given. Then

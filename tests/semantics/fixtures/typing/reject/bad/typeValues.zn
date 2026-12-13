@@ -1,4 +1,4 @@
-/// A type passed to a call is checked as a type where it is written
+/// A type used as a value is checked as a type where it is written
 /// (generics.md §5.3): its arguments' count and kinds, the names it uses,
 /// what the type it fills holds, and a verb type's result. A roaming owner
 /// is never passed, as it is never a type argument. A type fills only a
@@ -6,7 +6,11 @@
 /// through its type parameter resolves the constructor in each instance,
 /// and a type with no constructor is reported where it is passed. A lambda
 /// is one value with one exact type (functions.md §7.2), so none of its
-/// parameters has a concept type.
+/// parameters has a concept type. A type is an expression, so it may be an
+/// operand, a local's initial value or a field constructor's entry, and
+/// the checker rejects it wherever no `Type` parameter takes it: an
+/// operator finds a candidate only in the home package of an operand that
+/// is not a type (operators.md §2.8).
 package bad;
 
 type Gong = #struct { tone Int; }
@@ -19,7 +23,9 @@ Int counted(value Int) => value;
 Int sized(this Int, T Type) => this;
 type Knell = struct { tone Int; }
 T zeroOf(T Type) => T(0);
-/// A type argument in `< >` and a passed type are held to one rule: `^` on a
+type Carillon = struct { tone Int; }
+Carillon{tone Int;} => init{ tone; }
+/// A type argument in `[ ]` and a passed type are held to one rule: `^` on a
 /// value type reports both the marker and the roaming owner, in either form,
 /// and `^` on a type that does not resolve reports only the missing type.
 Unit shelve(list @primitives$ListRef[^Knell]) => Unit();
@@ -44,5 +50,9 @@ Unit typeValues() {
 	takesType Unit(T Type) => Unit();
 	takesType(Int);
 	literal Int(n @concepts$Int) => Int(n);
+	bothTypes Int = Int * Gong;
+	noOperator Int = Int(1) * Gong;
+	kept Int = Int;
+	entry Carillon = Carillon{ tone = Int; }
 	return Unit();
 }

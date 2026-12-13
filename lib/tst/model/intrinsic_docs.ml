@@ -98,12 +98,12 @@ let types =
       "The type of a string literal: its text fragments and the `@primitives$String` values interpolated into \
        it. The interpolated values may be known only at run time (types.md §2.8)." );
     ( "@concepts$Array",
-      "`@concepts$Array<T, n>`, the type of an array literal of `n` elements of type `T` (syntax.md §2.8)." );
+      "`@concepts$Array[T, n]`, the type of an array literal of `n` elements of type `T` (syntax.md §2.8)." );
     ( "@concepts$Map",
-      "`@concepts$Map<K, V>`, the type of a map literal whose keys have type `K` and values type `V` (syntax.md \
+      "`@concepts$Map[K, V]`, the type of a map literal whose keys have type `K` and values type `V` (syntax.md \
        §2.8)." );
     ( "@concepts$Block",
-      "The type of a block argument, `@concepts$Block<T>`: a braced run of statements the callee executes, \
+      "The type of a block argument, `@concepts$Block[T]`: a braced run of statements the callee executes, \
        each run receiving one value of type `T`, which the block names with a binder `(name);` as its first \
        statement. A block is never a value, and a verb that takes one is expanded at its call site \
        (control-flow.md §2)." );

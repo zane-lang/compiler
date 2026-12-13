@@ -10,11 +10,11 @@
     │   ├── decls[2] > verb:
     │   │   └── signature: Lamp(@primitives$I64) #3
     │   ├── decls[3] > verb:
-    │   │   └── signature: @primitives$Unit each(&@primitives$ListRef<T>, @concepts$Block<T>) #4
+    │   │   └── signature: @primitives$Unit each(&@primitives$ListRef[T], @concepts$Block[T]) #4
     │   ├── decls[4] > verb:
     │   │   └── signature: @primitives$I64 lit() #5
     │   ├── decls[5] > verb:
-    │   │   └── signature: &app$Lamp brightest(&@primitives$ListRef<&app$Lamp>, &app$Lamp) #6
+    │   │   └── signature: &app$Lamp brightest(&@primitives$ListRef[&app$Lamp], &app$Lamp) #6
     │   ├── decls[6] > verb:
     │   │   └── signature: @primitives$I64 passedOn(@primitives$I64) #7
     │   ├── decls[7] > verb:
@@ -37,15 +37,15 @@
     │   ├── decls[13] > alias:
     │   │   ├── name: Array #14
     │   │   ├── params: T Type, n @concepts$Int
-    │   │   └── target: @primitives$Array<T, n>
+    │   │   └── target: @primitives$Array[T, n]
     │   ├── decls[14] > verb:
-    │   │   └── signature: @primitives$Bool if(@primitives$Bool, @concepts$Block<@primitives$Unit>) #15
+    │   │   └── signature: @primitives$Bool if(@primitives$Bool, @concepts$Block[@primitives$Unit]) #15
     │   ├── decls[15] > verb:
-    │   │   └── signature: @primitives$Unit elif(this @primitives$Bool, @primitives$Bool, @concepts$Block<@primitives$Unit>) mut #16
+    │   │   └── signature: @primitives$Unit elif(this @primitives$Bool, @primitives$Bool, @concepts$Block[@primitives$Unit]) mut #16
     │   ├── decls[16] > verb:
-    │   │   └── signature: @primitives$Unit else(this @primitives$Bool, @concepts$Block<@primitives$Unit>) #17
+    │   │   └── signature: @primitives$Unit else(this @primitives$Bool, @concepts$Block[@primitives$Unit]) #17
     │   ├── decls[17] > verb:
-    │   │   └── signature: @primitives$Unit to(this @primitives$I64, @primitives$I64, @concepts$Block<@primitives$Unit>) mut #18
+    │   │   └── signature: @primitives$Unit to(this @primitives$I64, @primitives$I64, @concepts$Block[@primitives$Unit]) mut #18
     │   ├── decls[18] > verb:
     │   │   └── signature: @primitives$Unit say(@primitives$String) #19
     │   ├── decls[19] > verb:
@@ -59,21 +59,21 @@
     │   ├── decls[21] > verb:
     │   │   └── signature: Pair(T, T) #22
     │   ├── decls[22] > verb:
-    │   │   └── signature: T sum(app$Pair<T>) #23
+    │   │   └── signature: T sum(app$Pair[T]) #23
     │   ├── decls[23] > verb:
-    │   │   └── signature: @primitives$I64 elementCount(@primitives$Array<T, n>) #24
+    │   │   └── signature: @primitives$I64 elementCount(@primitives$Array[T, n]) #24
     │   ├── decls[24] > verb:
-    │   │   └── signature: @primitives$I64 measured(@primitives$Array<@primitives$I64, n>, n @concepts$Int) #25
+    │   │   └── signature: @primitives$I64 measured(@primitives$Array[@primitives$I64, n], n @concepts$Int) #25
     │   ├── decls[25] > verb:
-    │   │   └── signature: @primitives$I64 relayed(@primitives$Array<@primitives$I64, 3>, n @concepts$Int) #26
+    │   │   └── signature: @primitives$I64 relayed(@primitives$Array[@primitives$I64, 3], n @concepts$Int) #26
     │   ├── decls[26] > verb:
-    │   │   └── signature: @primitives$I64 forwarded(@primitives$Array<@primitives$I64, 3>, count @concepts$Int) #27
+    │   │   └── signature: @primitives$I64 forwarded(@primitives$Array[@primitives$I64, 3], count @concepts$Int) #27
     │   ├── decls[27] > verb:
-    │   │   └── signature: @primitives$I64 sizedLike(@primitives$Array<@primitives$I64, 3>, n @concepts$Int) #28
+    │   │   └── signature: @primitives$I64 sizedLike(@primitives$Array[@primitives$I64, 3], n @concepts$Int) #28
     │   ├── decls[28] > verb:
-    │   │   └── signature: app$Pair<@primitives$I64> pairOf(@concepts$Int, @concepts$Int) #29
+    │   │   └── signature: app$Pair[@primitives$I64] pairOf(@concepts$Int, @concepts$Int) #29
     │   ├── decls[29] > verb:
-    │   │   └── signature: app$Pair<@primitives$F64> pairOf(@concepts$Float, @concepts$Float) #30
+    │   │   └── signature: app$Pair[@primitives$F64] pairOf(@concepts$Float, @concepts$Float) #30
     │   ├── decls[30] > verb:
     │   │   └── signature: @primitives$F64?@primitives$String safeDivide(@primitives$F64, @primitives$F64) #31
     │   ├── decls[31] > type:
@@ -122,7 +122,7 @@
     │   │   ├── name: Rack #48
     │   │   ├── params: T Type
     │   │   ├── kind: reference
-    │   │   └── struct[0]: duos : @primitives$ListRef<app$Duo<T>>
+    │   │   └── struct[0]: duos : @primitives$ListRef[app$Duo[T]]
     │   ├── decls[48] > type:
     │   │   ├── name: Tally #49
     │   │   ├── params: T Type, n @concepts$Int
@@ -136,13 +136,13 @@
     │   │   ├── name: Grid #52
     │   │   ├── params: T Type, n @concepts$Int
     │   │   ├── kind: reference
-    │   │   └── struct[0]: rows : app$Tally<@primitives$Array<T, n>, n>
+    │   │   └── struct[0]: rows : app$Tally[@primitives$Array[T, n], n]
     │   ├── decls[52] > verb:
     │   │   └── signature: Grid(T Type, n @concepts$Int) #53
     │   ├── decls[53] > verb:
     │   │   └── signature: @primitives$Unit racks() #54
     │   ├── decls[54] > verb:
-    │   │   └── signature: ^@primitives$ListRef<T> emptyOf(T Type) #55
+    │   │   └── signature: ^@primitives$ListRef[T] emptyOf(T Type) #55
     │   ├── decls[55] > verb:
     │   │   └── signature: T zeroOf(T Type) #56
     │   ├── decls[56] > verb:
@@ -182,7 +182,7 @@
     │   ├── decls[70] > verb:
     │   │   └── signature: @primitives$Unit turn(this app$Level) mut #71
     │   ├── decls[71] > verb:
-    │   │   └── signature: @primitives$Unit times(@primitives$I64, @concepts$Block<@primitives$I64>) #72
+    │   │   └── signature: @primitives$Unit times(@primitives$I64, @concepts$Block[@primitives$I64]) #72
     │   ├── decls[72] > verb:
     │   │   └── signature: @primitives$Unit branched(@primitives$Bool) #73
     │   ├── decls[73] > verb:
@@ -285,6 +285,6 @@
         ├── decls[21] > verb:
         │   └── signature: @primitives$F64 area(&shapes$Shape) #110
         ├── decls[22] > verb:
-        │   └── signature: @primitives$Unit drive(this S, @primitives$Bool[this S] mut) mut #111
+        │   └── signature: @primitives$Unit drive(this S, [@primitives$Bool|this S] mut) mut #111
         └── decls[23] > verb:
             └── signature: implicit @primitives$String(shapes$Vec2) #112

@@ -256,8 +256,8 @@ let scalar_name s =
    fields' types.
 
    A struct that holds itself, which [path] finds, has no size and so is not
-   C-compatible. Only a struct whose arguments grow at each step, as `N<T>`
-   holding an `N<Wrap<T>>`, never repeats; it has no size either, and the
+   C-compatible. Only a struct whose arguments grow at each step, as `N[T]`
+   holding an `N[Wrap[T]]`, never repeats; it has no size either, and the
    walk gives up on it after [budget] types. [checked] holds the result for
    each type the walk has already examined, so a type that a struct holds
    many times, as when each field holds two of the previous field's type,
@@ -493,7 +493,7 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
       | C.Pointer { const = true; pointee } when full_width s pointee -> Ok ()
       | _ ->
           differ
-            (Printf.sprintf "`@primitives$Array<%s, %d>` crosses as a `const` pointer to a full-width C type of its element"
+            (Printf.sprintf "`@primitives$Array[%s, %d]` crosses as a `const` pointer to a full-width C type of its element"
                (scalar_name s) n))
   | Some (Span _) when position = Param -> (
       match c with

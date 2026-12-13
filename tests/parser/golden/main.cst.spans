@@ -111,13 +111,13 @@ package | package main; /// Every im … rk(step); return Unit(); }
         constructor_args | (1)
           call_arg | 1
             expr | 1
-  decl | Operator.fold Float[Float, … loat, b Float) => a / b; }
+  decl | Operator.fold [Float|Float … loat, b Float) => a / b; }
     type_expr | Operator
       name_type | Operator
         ident Operator | Operator
     property fold | fold
-    type_expr | Float[Float, Float]
-      verb_type | Float[Float, Float]
+    type_expr | [Float|Float, Float]
+      verb_type | [Float|Float, Float]
         param_type | Float
           type_expr | Float
             name_type | Float
@@ -501,15 +501,15 @@ package | package main; /// Every im … rk(step); return Unit(); }
             name message | message
           field_arg | span
             name span | span
-  decl | type Formatter = #struct { render String[Float]; }
+  decl | type Formatter = #struct { render [String|Float]; }
     name Formatter | Formatter
-    type_or_moulded | #struct { render String[Float]; }
-      moulded | #struct { render String[Float]; }
-        mould | struct { render String[Float]; }
-          body_field | render String[Float];
+    type_or_moulded | #struct { render [String|Float]; }
+      moulded | #struct { render [String|Float]; }
+        mould | struct { render [String|Float]; }
+          body_field | render [String|Float];
             name render | render
-            type_expr | String[Float]
-              verb_type | String[Float]
+            type_expr | [String|Float]
+              verb_type | [String|Float]
                 param_type | Float
                   type_expr | Float
                     name_type | Float
@@ -664,14 +664,14 @@ package | package main; /// Every im … rk(step); return Unit(); }
               name_type | Expr
                 ident Expr | Expr
         type_axis | #
-  decl | type Environment = #struct … y<Float, 4>; _count Int; }
+  decl | type Environment = #struct … y[Float, 4]; _count Int; }
     name Environment | Environment
-    type_or_moulded | #struct { names Array<Stri … y<Float, 4>; _count Int; }
-      moulded | #struct { names Array<Stri … y<Float, 4>; _count Int; }
-        mould | struct { names Array<Strin … y<Float, 4>; _count Int; }
-          body_field | names Array<String, 4>;
+    type_or_moulded | #struct { names Array[Stri … y[Float, 4]; _count Int; }
+      moulded | #struct { names Array[Stri … y[Float, 4]; _count Int; }
+        mould | struct { names Array[Strin … y[Float, 4]; _count Int; }
+          body_field | names Array[String, 4];
             name names | names
-            type_expr | Array<String, 4>
+            type_expr | Array[String, 4]
               name_type | Array
                 ident Array | Array
               generic_arg | String
@@ -679,9 +679,9 @@ package | package main; /// Every im … rk(step); return Unit(); }
                   name_type | String
                     ident String | String
               generic_arg | 4
-          body_field | values Array<Float, 4>;
+          body_field | values Array[Float, 4];
             name values | values
-            type_expr | Array<Float, 4>
+            type_expr | Array[Float, 4]
               name_type | Array
                 ident Array | Array
               generic_arg | Float
@@ -701,11 +701,11 @@ package | package main; /// Every im … rk(step); return Unit(); }
         name_type | Environment
           ident Environment | Environment
       member of | of
-      constructor_params | (names Array<String, 4>, values Array<Float, 4>)
-        param | names Array<String, 4>
+      constructor_params | (names Array[String, 4], values Array[Float, 4])
+        param | names Array[String, 4]
           name names | names
-          param_type | Array<String, 4>
-            type_expr | Array<String, 4>
+          param_type | Array[String, 4]
+            type_expr | Array[String, 4]
               name_type | Array
                 ident Array | Array
               generic_arg | String
@@ -713,10 +713,10 @@ package | package main; /// Every im … rk(step); return Unit(); }
                   name_type | String
                     ident String | String
               generic_arg | 4
-        param | values Array<Float, 4>
+        param | values Array[Float, 4]
           name values | values
-          param_type | Array<Float, 4>
-            type_expr | Array<Float, 4>
+          param_type | Array[Float, 4]
+            type_expr | Array[Float, 4]
               name_type | Array
                 ident Array | Array
               generic_arg | Float
@@ -1469,7 +1469,7 @@ package | package main; /// Every im … rk(step); return Unit(); }
                       ident op | op
                   field symbol | symbol
             expr | " operator"
-  decl | type Pair<T Type> = struct { left T; right T; }
+  decl | type Pair[T Type] = struct { left T; right T; }
     name Pair | Pair
     generic_param | T Type
       name T | T
@@ -1488,9 +1488,9 @@ package | package main; /// Every im … rk(step); return Unit(); }
               name_type | T
                 ident T | T
         type_axis | struct { left T; right T; }
-  decl | Pair<T>(left T Type, right T) => init{ left; right; }
-    verb_decl | Pair<T>(left T Type, right T) => init{ left; right; }
-      type_expr | Pair<T>
+  decl | Pair[T](left T Type, right T) => init{ left; right; }
+    verb_decl | Pair[T](left T Type, right T) => init{ left; right; }
+      type_expr | Pair[T]
         name_type | Pair
           ident Pair | Pair
         generic_arg | T
@@ -1515,13 +1515,13 @@ package | package main; /// Every im … rk(step); return Unit(); }
             name left | left
           field_arg | right
             name right | right
-  decl | Pair<T> +(a Pair<T Type>,  … b.left, a.right + b.right)
-    verb_decl | Pair<T> +(a Pair<T Type>,  … b.left, a.right + b.right)
+  decl | Pair[T] +(a Pair[T Type],  … b.left, a.right + b.right)
+    verb_decl | Pair[T] +(a Pair[T Type],  … b.left, a.right + b.right)
       operator | +
-      param | a Pair<T Type>
+      param | a Pair[T Type]
         name a | a
-        param_type | Pair<T Type>
-          type_expr | Pair<T Type>
+        param_type | Pair[T Type]
+          type_expr | Pair[T Type]
             name_type | Pair
               ident Pair | Pair
             generic_arg | T Type
@@ -1529,18 +1529,18 @@ package | package main; /// Every im … rk(step); return Unit(); }
                 name T | T
                 param_type | Type
                   concept Type | Type
-      param | b Pair<T>
+      param | b Pair[T]
         name b | b
-        param_type | Pair<T>
-          type_expr | Pair<T>
+        param_type | Pair[T]
+          type_expr | Pair[T]
             name_type | Pair
               ident Pair | Pair
             generic_arg | T
               type_expr | T
                 name_type | T
                   ident T | T
-      ret_type | Pair<T>
-        type_expr | Pair<T>
+      ret_type | Pair[T]
+        type_expr | Pair[T]
           name_type | Pair
             ident Pair | Pair
           generic_arg | T
@@ -1582,12 +1582,12 @@ package | package main; /// Every im … rk(step); return Unit(); }
                         name_expr | b
                           ident b | b
                       field right | right
-  decl | Pair<T> ~(value Pair<T Typ … ~value.left, ~value.right)
-    verb_decl | Pair<T> ~(value Pair<T Typ … ~value.left, ~value.right)
-      param | value Pair<T Type>
+  decl | Pair[T] ~(value Pair[T Typ … ~value.left, ~value.right)
+    verb_decl | Pair[T] ~(value Pair[T Typ … ~value.left, ~value.right)
+      param | value Pair[T Type]
         name value | value
-        param_type | Pair<T Type>
-          type_expr | Pair<T Type>
+        param_type | Pair[T Type]
+          type_expr | Pair[T Type]
             name_type | Pair
               ident Pair | Pair
             generic_arg | T Type
@@ -1595,8 +1595,8 @@ package | package main; /// Every im … rk(step); return Unit(); }
                 name T | T
                 param_type | Type
                   concept Type | Type
-      ret_type | Pair<T>
-        type_expr | Pair<T>
+      ret_type | Pair[T]
+        type_expr | Pair[T]
           name_type | Pair
             ident Pair | Pair
           generic_arg | T
@@ -1626,13 +1626,13 @@ package | package main; /// Every im … rk(step); return Unit(); }
                         name_expr | value
                           ident value | value
                       field right | right
-  decl | T first(values Array<T Typ … oncepts$Int>) => values[1]
-    verb_decl | T first(values Array<T Typ … oncepts$Int>) => values[1]
+  decl | T first(values Array[T Typ … oncepts$Int]) => values[1]
+    verb_decl | T first(values Array[T Typ … oncepts$Int]) => values[1]
       name first | first
-      param | values Array<T Type, n @concepts$Int>
+      param | values Array[T Type, n @concepts$Int]
         name values | values
-        param_type | Array<T Type, n @concepts$Int>
-          type_expr | Array<T Type, n @concepts$Int>
+        param_type | Array[T Type, n @concepts$Int]
+          type_expr | Array[T Type, n @concepts$Int]
             name_type | Array
               ident Array | Array
             generic_arg | T Type
@@ -1691,13 +1691,13 @@ package | package main; /// Every im … rk(step); return Unit(); }
                           name_expr | text
                             ident text | text
             expr | "\""
-  decl | Unit record(entries @conce … Float>) { return Unit(); }
-    verb_decl | Unit record(entries @conce … Float>) { return Unit(); }
+  decl | Unit record(entries @conce … Float]) { return Unit(); }
+    verb_decl | Unit record(entries @conce … Float]) { return Unit(); }
       name record | record
-      param | entries @concepts$Map<String, Float>
+      param | entries @concepts$Map[String, Float]
         name entries | entries
-        param_type | @concepts$Map<String, Float>
-          type_expr | @concepts$Map<String, Float>
+        param_type | @concepts$Map[String, Float]
+          type_expr | @concepts$Map[String, Float]
             name_type | @concepts$Map
               package concepts | concepts
               ident Map | Map
@@ -1722,7 +1722,7 @@ package | package main; /// Every im … rk(step); return Unit(); }
                   name_type | Unit
                     ident Unit | Unit
                 constructor_args | ()
-  decl | type Slots<T Type, n @conc … uct { items Array<T, n>; }
+  decl | type Slots[T Type, n @conc … uct { items Array[T, n]; }
     name Slots | Slots
     generic_param | T Type
       name T | T
@@ -1733,12 +1733,12 @@ package | package main; /// Every im … rk(step); return Unit(); }
         name_type | @concepts$Int
           package concepts | concepts
           ident Int | Int
-    type_or_moulded | struct { items Array<T, n>; }
-      moulded | struct { items Array<T, n>; }
-        mould | struct { items Array<T, n>; }
-          body_field | items Array<T, n>;
+    type_or_moulded | struct { items Array[T, n]; }
+      moulded | struct { items Array[T, n]; }
+        mould | struct { items Array[T, n]; }
+          body_field | items Array[T, n];
             name items | items
-            type_expr | Array<T, n>
+            type_expr | Array[T, n]
               name_type | Array
                 ident Array | Array
               generic_arg | T
@@ -1747,10 +1747,10 @@ package | package main; /// Every im … rk(step); return Unit(); }
                     ident T | T
               generic_arg | n
                 number_ref n | n
-        type_axis | struct { items Array<T, n>; }
-  decl | Slots<T, n>(T Type, n @con … it{ items = Array(T, n); }
-    verb_decl | Slots<T, n>(T Type, n @con … it{ items = Array(T, n); }
-      type_expr | Slots<T, n>
+        type_axis | struct { items Array[T, n]; }
+  decl | Slots[T, n](T Type, n @con … it{ items = Array(T, n); }
+    verb_decl | Slots[T, n](T Type, n @con … it{ items = Array(T, n); }
+      type_expr | Slots[T, n]
         name_type | Slots
           ident Slots | Slots
         generic_arg | T
@@ -1806,17 +1806,17 @@ package | package main; /// Every im … rk(step); return Unit(); }
       type_expr | Retry
         name_type | Retry
           ident Retry | Retry
-      constructor_params | (attempts Int, body @concepts$Block<@primitives$I64>)
+      constructor_params | (attempts Int, body @concepts$Block[@primitives$I64])
         param | attempts Int
           name attempts | attempts
           param_type | Int
             type_expr | Int
               name_type | Int
                 ident Int | Int
-        param | body @concepts$Block<@primitives$I64>
+        param | body @concepts$Block[@primitives$I64]
           name body | body
-          param_type | @concepts$Block<@primitives$I64>
-            type_expr | @concepts$Block<@primitives$I64>
+          param_type | @concepts$Block[@primitives$I64]
+            type_expr | @concepts$Block[@primitives$I64]
               name_type | @concepts$Block
                 package concepts | concepts
                 ident Block | Block
@@ -1852,17 +1852,17 @@ package | package main; /// Every im … rk(step); return Unit(); }
         name_type | Retry
           ident Retry | Retry
       member upTo | upTo
-      constructor_params | (limit Int, body @concepts$Block<@primitives$I64>)
+      constructor_params | (limit Int, body @concepts$Block[@primitives$I64])
         param | limit Int
           name limit | limit
           param_type | Int
             type_expr | Int
               name_type | Int
                 ident Int | Int
-        param | body @concepts$Block<@primitives$I64>
+        param | body @concepts$Block[@primitives$I64]
           name body | body
-          param_type | @concepts$Block<@primitives$I64>
-            type_expr | @concepts$Block<@primitives$I64>
+          param_type | @concepts$Block[@primitives$I64]
+            type_expr | @concepts$Block[@primitives$I64]
               name_type | @concepts$Block
                 package concepts | concepts
                 ident Block | Block
@@ -1895,19 +1895,19 @@ package | package main; /// Every im … rk(step); return Unit(); }
                 expr | limit
                   name_expr | limit
                     ident limit | limit
-  decl | type Snapshot = #struct {  … aken Map<String, Float>; }
+  decl | type Snapshot = #struct {  … aken Map[String, Float]; }
     name Snapshot | Snapshot
-    type_or_moulded | #struct { label String; taken Map<String, Float>; }
-      moulded | #struct { label String; taken Map<String, Float>; }
-        mould | struct { label String; taken Map<String, Float>; }
+    type_or_moulded | #struct { label String; taken Map[String, Float]; }
+      moulded | #struct { label String; taken Map[String, Float]; }
+        mould | struct { label String; taken Map[String, Float]; }
           body_field | label String;
             name label | label
             type_expr | String
               name_type | String
                 ident String | String
-          body_field | taken Map<String, Float>;
+          body_field | taken Map[String, Float];
             name taken | taken
-            type_expr | Map<String, Float>
+            type_expr | Map[String, Float]
               name_type | Map
                 ident Map | Map
               generic_arg | String
@@ -1924,17 +1924,17 @@ package | package main; /// Every im … rk(step); return Unit(); }
       type_expr | Snapshot
         name_type | Snapshot
           ident Snapshot | Snapshot
-      constructor_params | (label String, taken @concepts$Map<String, Float>)
+      constructor_params | (label String, taken @concepts$Map[String, Float])
         param | label String
           name label | label
           param_type | String
             type_expr | String
               name_type | String
                 ident String | String
-        param | taken @concepts$Map<String, Float>
+        param | taken @concepts$Map[String, Float]
           name taken | taken
-          param_type | @concepts$Map<String, Float>
-            type_expr | @concepts$Map<String, Float>
+          param_type | @concepts$Map[String, Float]
+            type_expr | @concepts$Map[String, Float]
               name_type | @concepts$Map
                 package concepts | concepts
                 ident Map | Map
@@ -2392,12 +2392,12 @@ package | package main; /// Every im … rk(step); return Unit(); }
                       constructor_args | (0)
                         call_arg | 0
                           expr | 0
-        statement | blend Float[Float, Float]  … at) => (a + b) / Float(2);
-          stat | blend Float[Float, Float]  … at) => (a + b) / Float(2);
-            decl | blend Float[Float, Float]  … oat) => (a + b) / Float(2)
+        statement | blend [Float|Float, Float] … at) => (a + b) / Float(2);
+          stat | blend [Float|Float, Float] … at) => (a + b) / Float(2);
+            decl | blend [Float|Float, Float] … oat) => (a + b) / Float(2)
               name blend | blend
-              type_expr | Float[Float, Float]
-                verb_type | Float[Float, Float]
+              type_expr | [Float|Float, Float]
+                verb_type | [Float|Float, Float]
                   param_type | Float
                     type_expr | Float
                       name_type | Float
@@ -2566,11 +2566,11 @@ package | package main; /// Every im … rk(step); return Unit(); }
                       name_type | Operator
                         ident Operator | Operator
                       member mul | mul
-        statement | labels Map<String, Float>  … Float(3); "y", Float(4); }
-          stat | labels Map<String, Float>  … Float(3); "y", Float(4); }
-            decl | labels Map<String, Float>  … Float(3); "y", Float(4); }
+        statement | labels Map[String, Float]  … Float(3); "y", Float(4); }
+          stat | labels Map[String, Float]  … Float(3); "y", Float(4); }
+            decl | labels Map[String, Float]  … Float(3); "y", Float(4); }
               name labels | labels
-              type_expr | Map<String, Float>
+              type_expr | Map[String, Float]
                 name_type | Map
                   ident Map | Map
                 generic_arg | String
@@ -2806,17 +2806,17 @@ package | package main; /// Every im … rk(step); return Unit(); }
                         ident Int | Int
                 call_arg | 4
                   expr | 4
-        statement | shelf Slots(Pair<Int>, 2);
-          stat | shelf Slots(Pair<Int>, 2);
-            decl | shelf Slots(Pair<Int>, 2)
+        statement | shelf Slots(Pair[Int], 2);
+          stat | shelf Slots(Pair[Int], 2);
+            decl | shelf Slots(Pair[Int], 2)
               name shelf | shelf
               constructor_name | Slots
                 name_type | Slots
                   ident Slots | Slots
-              constructor_args | (Pair<Int>, 2)
-                call_arg | Pair<Int>
-                  expr | Pair<Int>
-                    type_expr | Pair<Int>
+              constructor_args | (Pair[Int], 2)
+                call_arg | Pair[Int]
+                  expr | Pair[Int]
+                    type_expr | Pair[Int]
                       name_type | Pair
                         ident Pair | Pair
                       generic_arg | Int
@@ -2825,18 +2825,18 @@ package | package main; /// Every im … rk(step); return Unit(); }
                             ident Int | Int
                 call_arg | 2
                   expr | 2
-        statement | bound Slots(&Pair<Int>, 2);
-          stat | bound Slots(&Pair<Int>, 2);
-            decl | bound Slots(&Pair<Int>, 2)
+        statement | bound Slots(&Pair[Int], 2);
+          stat | bound Slots(&Pair[Int], 2);
+            decl | bound Slots(&Pair[Int], 2)
               name bound | bound
               constructor_name | Slots
                 name_type | Slots
                   ident Slots | Slots
-              constructor_args | (&Pair<Int>, 2)
-                call_arg | &Pair<Int>
-                  expr | &Pair<Int>
-                    type_expr | &Pair<Int>
-                      type_expr | Pair<Int>
+              constructor_args | (&Pair[Int], 2)
+                call_arg | &Pair[Int]
+                  expr | &Pair[Int]
+                    type_expr | &Pair[Int]
+                      type_expr | Pair[Int]
                         name_type | Pair
                           ident Pair | Pair
                         generic_arg | Int
@@ -3099,11 +3099,11 @@ package | package main; /// Every im … rk(step); return Unit(); }
                 expr | spread
                   name_expr | spread
                     ident spread | spread
-        statement | shifted Pair<Int> = ~Pair( … mark.length) + Pair(1, 1);
-          stat | shifted Pair<Int> = ~Pair( … mark.length) + Pair(1, 1);
-            decl | shifted Pair<Int> = ~Pair( …  mark.length) + Pair(1, 1)
+        statement | shifted Pair[Int] = ~Pair( … mark.length) + Pair(1, 1);
+          stat | shifted Pair[Int] = ~Pair( … mark.length) + Pair(1, 1);
+            decl | shifted Pair[Int] = ~Pair( …  mark.length) + Pair(1, 1)
               name shifted | shifted
-              type_expr | Pair<Int>
+              type_expr | Pair[Int]
                 name_type | Pair
                   ident Pair | Pair
                 generic_arg | Int
@@ -3418,11 +3418,11 @@ package | package main; /// Every im … rk(step); return Unit(); }
         name_type | S
           ident S | S
       this_introduces | S
-      param | step Bool[this S] mut
+      param | step [Bool|this S] mut
         name step | step
-        param_type | Bool[this S] mut
-          type_expr | Bool[this S] mut
-            verb_type | Bool[this S] mut
+        param_type | [Bool|this S] mut
+          type_expr | [Bool|this S] mut
+            verb_type | [Bool|this S] mut
               type_expr | S
                 name_type | S
                   ident S | S

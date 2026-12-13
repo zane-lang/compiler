@@ -1,4 +1,4 @@
-/// `@primitives$ArrayRef<T, n>` (generics.md §8.4): `Array`'s layout as a
+/// `@primitives$ArrayRef[T, n]` (generics.md §8.4): `Array`'s layout as a
 /// reference type. Built from a literal, its elements moved in, or by
 /// `fill`, which calls a lambda once per position in order. Its elements are
 /// fixed storage: an element of a settled `ArrayRef` may be referenced, and

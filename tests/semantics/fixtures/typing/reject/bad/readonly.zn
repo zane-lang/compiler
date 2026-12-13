@@ -192,7 +192,7 @@ Unit addThrough(this Bag, h Int) mut {
 }
 
 /// Every instance of a generic shares one summary, so `keep` on a
-/// `Crib<&Pen>` makes the summary store `v` in `this`. On a `Crib<Pen>` the
+/// `Crib[&Pen]` makes the summary store `v` in `this`. On a `Crib[Pen]` the
 /// argument is an owner of a type that holds no reference, so `stack` may
 /// still call `this!shake()` after it, though `hang` stores a reference.
 type Crib[T Type] = #struct { items ListRef[T]; }

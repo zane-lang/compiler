@@ -4,7 +4,7 @@
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── layouts[1] > layout:
-    │   ├── type: %primitives$ListRef<%primitives$String>
+    │   ├── type: %primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
@@ -25,10 +25,10 @@
     │   ├── type: spawned$Record
     │   └── positions:
     ├── layouts[8] > layout:
-    │   ├── type: %primitives$ListRef<spawned$Record>
+    │   ├── type: %primitives$ListRef[spawned$Record]
     │   └── positions[0]: list @0 of spawned$Record (9 bytes apart)
     ├── layouts[9] > layout:
-    │   ├── type: %primitives$I64[this spawned$Counter, %primitives$I64]
+    │   ├── type: [%primitives$I64|this spawned$Counter, %primitives$I64]
     │   └── positions:
     ├── layouts[10] > layout:
     │   ├── type: spawned$Tagged
@@ -54,7 +54,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<%primitives$String>
+    │       │   └── layout: %primitives$ListRef[%primitives$String]
     │       ├── body[1] > eval > push:
     │       │   ├── list: address of #1 : ptr
     │       │   ├── value: "a" : handle
@@ -582,7 +582,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<spawned$Record>
+    │       │   └── layout: %primitives$ListRef[spawned$Record]
     │       ├── body[28] > eval > push:
     │       │   ├── list: address of #80 : ptr
     │       │   ├── value > expand:
@@ -698,7 +698,7 @@
     │       │   ├── frame: {ptr}
     │       │   ├── args:
     │       │   ├── dest: #105
-    │       │   └── layout: %primitives$I64[this spawned$Counter, %primitives$I64]
+    │       │   └── layout: [%primitives$I64|this spawned$Counter, %primitives$I64]
     │       ├── body[36] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: spawned$check(%primitives$Bool)

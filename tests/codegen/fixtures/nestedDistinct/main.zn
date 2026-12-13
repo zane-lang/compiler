@@ -1,6 +1,6 @@
-/// Nested generic distinct types (types.md §5.1): `Wrap<Wrap<Pair>>` stands for `Pair`
+/// Nested generic distinct types (types.md §5.1): `Wrap[Wrap[Pair]]` stands for `Pair`
 /// through two wrappers, so its fields and constructor are `Pair`'s, and
-/// `Wrap<Wrap<Obj>>` is a reference type, as `Obj` is, so `&` marks it. A
+/// `Wrap[Wrap[Obj]]` is a reference type, as `Obj` is, so `&` marks it. A
 /// chain of distinct types ends where an instantiated type repeats, not
 /// where a declaration does. Each check prints `yes` when it holds and `no`
 /// when it does not.

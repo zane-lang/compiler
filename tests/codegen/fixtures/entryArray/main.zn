@@ -1,4 +1,4 @@
-/// A `main` that returns an `Array<I64, 10>`, which the runtime's entry
+/// A `main` that returns an `Array[I64, 10]`, which the runtime's entry
 /// discards (docs/design/lowering.md low-L16).
 package entryArray;
 

@@ -7,10 +7,10 @@
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[2] > layout:
-    │   ├── type: %primitives$List<%primitives$I64>
+    │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[3] > layout:
-    │   ├── type: %primitives$List<%primitives$String>
+    │   ├── type: %primitives$List[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[4] > layout:
     │   ├── type: comptimeCalls$Vec
@@ -355,7 +355,7 @@
     │       │   │       ├── value: 25 : i64
     │       │   │       ├── stride: 8
     │       │   │       └── layout: %primitives$I64
-    │       │   └── layout: %primitives$List<%primitives$I64>
+    │       │   └── layout: %primitives$List[%primitives$I64]
     │       ├── body[15] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(%primitives$Bool)
@@ -572,7 +572,7 @@
     │       │       │           │   ├── type: handle16
     │       │       │           │   ├── fn: zane_arguments
     │       │       │           │   └── args:
-    │       │       │           └── layout: %primitives$List<%primitives$String>
+    │       │       │           └── layout: %primitives$List[%primitives$String]
     │       │       └── right: 0 : i64
     │       ├── body[37] > eval > call:
     │       │   ├── type: void
@@ -729,7 +729,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$I64>
+    │       │   └── layout: %primitives$List[%primitives$I64]
     │       ├── body[16] > eval > push:
     │       │   ├── list: address of #10 : ptr
     │       │   ├── value: 3 : i64
@@ -1097,7 +1097,7 @@
     │   └── body[3] > return > escape:
     │       ├── exit: function
     │       ├── value: local #2 : handle16
-    │       └── layout: %primitives$List<%primitives$I64>
+    │       └── layout: %primitives$List[%primitives$I64]
     ├── funcs[9] > func:
     │   ├── symbol: comptimeCalls$doubler
     │   ├── params[0]: local #1 : i64
@@ -1154,7 +1154,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_arguments
     │       │   │   └── args:
-    │       │   └── layout: %primitives$List<%primitives$String>
+    │       │   └── layout: %primitives$List[%primitives$String]
     │       ├── body[1] > hold:
     │       │   ├── local: #4
     │       │   ├── scope: %3
@@ -1304,7 +1304,7 @@
     │               │               │   ├── type: handle16
     │               │               │   ├── fn: zane_arguments
     │               │               │   └── args:
-    │               │               └── layout: %primitives$List<%primitives$String>
+    │               │               └── layout: %primitives$List[%primitives$String]
     │               └── body[1]: leave @3
     ├── funcs[14] > func:
     │   ├── symbol: comptimeCalls$counted(%primitives$I64)

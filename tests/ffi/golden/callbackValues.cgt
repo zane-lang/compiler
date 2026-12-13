@@ -10,7 +10,7 @@
     │   ├── type: %primitives$I64
     │   └── positions:
     ├── layouts[3] > layout:
-    │   ├── type: %primitives$List<%primitives$I64>
+    │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
     ├── layouts[4] > layout:
     │   ├── type: ^callbackValues$Obj
@@ -24,20 +24,20 @@
     │   ├── params[0]: handle
     │   └── result: void
     ├── thunks[1] > thunk:
-    │   ├── symbol: callbackValues$eachWord(%primitives$I64[%primitives$String], %primitives$String).ffi
+    │   ├── symbol: callbackValues$eachWord([%primitives$I64|%primitives$String], %primitives$String).ffi
     │   ├── package: callbackValues
     │   ├── calls: each_word
     │   ├── params[0]: function
     │   ├── params[1]: view
     │   └── result: i64
     ├── thunks[2] > thunk:
-    │   ├── symbol: callbackValues$withList(%primitives$I64[%primitives$List<%primitives$I64>]).ffi
+    │   ├── symbol: callbackValues$withList([%primitives$I64|%primitives$List[%primitives$I64]]).ffi
     │   ├── package: callbackValues
     │   ├── calls: with_list
     │   ├── params[0]: function
     │   └── result: i64
     ├── thunks[3] > thunk:
-    │   ├── symbol: callbackValues$withArray(%primitives$I64[%primitives$Array<%primitives$I64, 3>]).ffi
+    │   ├── symbol: callbackValues$withArray([%primitives$I64|%primitives$Array[%primitives$I64, 3]]).ffi
     │   ├── package: callbackValues
     │   ├── calls: with_array
     │   ├── params[0]: function
@@ -49,14 +49,14 @@
     │   ├── params[0]: i64
     │   └── result: handle
     ├── thunks[5] > thunk:
-    │   ├── symbol: callbackValues$withObject(%primitives$I64[callbackValues$Obj], callbackValues$Obj).ffi
+    │   ├── symbol: callbackValues$withObject([%primitives$I64|callbackValues$Obj], callbackValues$Obj).ffi
     │   ├── package: callbackValues
     │   ├── calls: with_object
     │   ├── params[0]: function
     │   ├── params[1]: handle
     │   └── result: i64
     ├── thunks[6] > thunk:
-    │   ├── symbol: callbackValues$give(this callbackValues$Log, %primitives$Unit[^callbackValues$Obj], %primitives$I64).ffi
+    │   ├── symbol: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64).ffi
     │   ├── package: callbackValues
     │   ├── calls: log_give
     │   ├── params[0]: handle
@@ -72,7 +72,7 @@
     │   ├── result: i64
     │   └── reaches: a capability
     ├── thunks[8] > thunk:
-    │   ├── symbol: callbackValues$withScratch(%primitives$I64[%primitives$String]).ffi
+    │   ├── symbol: callbackValues$withScratch([%primitives$I64|%primitives$String]).ffi
     │   ├── package: callbackValues
     │   ├── calls: with_scratch
     │   ├── params[0]: function
@@ -152,7 +152,7 @@
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
-    │       │       │       ├── fn: callbackValues$eachWord(%primitives$I64[%primitives$String], %primitives$String)
+    │       │       │       ├── fn: callbackValues$eachWord([%primitives$I64|%primitives$String], %primitives$String)
     │       │       │       ├── args[0]: function callbackValues$main()$lambda1
     │       │       │       └── args[1] > held:
     │       │       │           ├── local: #3
@@ -171,7 +171,7 @@
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
-    │       │       │       ├── fn: callbackValues$withList(%primitives$I64[%primitives$List<%primitives$I64>])
+    │       │       │       ├── fn: callbackValues$withList([%primitives$I64|%primitives$List[%primitives$I64]])
     │       │       │       └── args[0]: function callbackValues$main()$lambda2
     │       │       └── layout: %primitives$String
     │       ├── body[3] > eval > call:
@@ -185,7 +185,7 @@
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
-    │       │       │       ├── fn: callbackValues$withArray(%primitives$I64[%primitives$Array<%primitives$I64, 3>])
+    │       │       │       ├── fn: callbackValues$withArray([%primitives$I64|%primitives$Array[%primitives$I64, 3]])
     │       │       │       └── args[0]: function callbackValues$main()$lambda3
     │       │       └── layout: %primitives$String
     │       ├── body[4] > hold:
@@ -207,13 +207,13 @@
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
-    │       │       │       ├── fn: callbackValues$withObject(%primitives$I64[callbackValues$Obj], callbackValues$Obj)
+    │       │       │       ├── fn: callbackValues$withObject([%primitives$I64|callbackValues$Obj], callbackValues$Obj)
     │       │       │       ├── args[0]: function callbackValues$main()$lambda4
     │       │       │       └── args[1]: address of #7 : ptr
     │       │       └── layout: %primitives$String
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: callbackValues$give(this callbackValues$Log, %primitives$Unit[^callbackValues$Obj], %primitives$I64)
+    │       │   ├── fn: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64)
     │       │   ├── args[0]: address of #1 : ptr
     │       │   ├── args[1]: function callbackValues$main()$lambda5
     │       │   └── args[2]: 7 : i64
@@ -242,7 +242,7 @@
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
-    │       │       │       ├── fn: callbackValues$withScratch(%primitives$I64[%primitives$String])
+    │       │       │       ├── fn: callbackValues$withScratch([%primitives$I64|%primitives$String])
     │       │       │       └── args[0]: function callbackValues$main()$lambda6
     │       │       └── layout: %primitives$String
     │       └── body[9] > return: unit : void
@@ -256,13 +256,13 @@
     │   │   └── args[0]: local #1 : handle
     │   └── body[1] > return: 1 : i64
     ├── funcs[3] > func:
-    │   ├── symbol: callbackValues$eachWord(%primitives$I64[%primitives$String], %primitives$String)
+    │   ├── symbol: callbackValues$eachWord([%primitives$I64|%primitives$String], %primitives$String)
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : handle
     │   ├── ret: i64
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
-    │       ├── fn: callbackValues$eachWord(%primitives$I64[%primitives$String], %primitives$String).ffi
+    │       ├── fn: callbackValues$eachWord([%primitives$I64|%primitives$String], %primitives$String).ffi
     │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : handle
     ├── funcs[4] > func:
@@ -306,12 +306,12 @@
     │               ├── args[1]: 3 : i64
     │               └── args[2]: 8 : i64
     ├── funcs[6] > func:
-    │   ├── symbol: callbackValues$withList(%primitives$I64[%primitives$List<%primitives$I64>])
+    │   ├── symbol: callbackValues$withList([%primitives$I64|%primitives$List[%primitives$I64]])
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: i64
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
-    │       ├── fn: callbackValues$withList(%primitives$I64[%primitives$List<%primitives$I64>]).ffi
+    │       ├── fn: callbackValues$withList([%primitives$I64|%primitives$List[%primitives$I64]]).ffi
     │       └── args[0]: local #1 : ptr
     ├── funcs[7] > func:
     │   ├── symbol: callbackValues$main()$lambda3
@@ -339,12 +339,12 @@
     │               ├── args[2]: 3 : i64
     │               └── args[3]: 8 : i64
     ├── funcs[8] > func:
-    │   ├── symbol: callbackValues$withArray(%primitives$I64[%primitives$Array<%primitives$I64, 3>])
+    │   ├── symbol: callbackValues$withArray([%primitives$I64|%primitives$Array[%primitives$I64, 3]])
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: i64
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
-    │       ├── fn: callbackValues$withArray(%primitives$I64[%primitives$Array<%primitives$I64, 3>]).ffi
+    │       ├── fn: callbackValues$withArray([%primitives$I64|%primitives$Array[%primitives$I64, 3]]).ffi
     │       └── args[0]: local #1 : ptr
     ├── funcs[9] > func:
     │   ├── symbol: callbackValues$make(%primitives$I64)
@@ -385,13 +385,13 @@
     │       ├── fn: callbackValues$value(this callbackValues$Obj)
     │       └── args[0]: local #1 : ptr
     ├── funcs[11] > func:
-    │   ├── symbol: callbackValues$withObject(%primitives$I64[callbackValues$Obj], callbackValues$Obj)
+    │   ├── symbol: callbackValues$withObject([%primitives$I64|callbackValues$Obj], callbackValues$Obj)
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : ptr
     │   ├── ret: i64
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
-    │       ├── fn: callbackValues$withObject(%primitives$I64[callbackValues$Obj], callbackValues$Obj).ffi
+    │       ├── fn: callbackValues$withObject([%primitives$I64|callbackValues$Obj], callbackValues$Obj).ffi
     │       ├── args[0]: local #1 : ptr
     │       └── args[1] > deref:
     │           ├── type: {ptr, i64}
@@ -423,14 +423,14 @@
     │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void
     ├── funcs[13] > func:
-    │   ├── symbol: callbackValues$give(this callbackValues$Log, %primitives$Unit[^callbackValues$Obj], %primitives$I64)
+    │   ├── symbol: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64)
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : ptr
     │   ├── params[2]: local #3 : i64
     │   ├── ret: void
     │   └── body[0] > eval > foreign call:
     │       ├── type: void
-    │       ├── fn: callbackValues$give(this callbackValues$Log, %primitives$Unit[^callbackValues$Obj], %primitives$I64).ffi
+    │       ├── fn: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64).ffi
     │       ├── args[0] > deref:
     │       │   ├── type: {ptr, i64}
     │       │   └── ptr: local #1 : ptr
@@ -462,12 +462,12 @@
     │   │   └── args[0]: local #1 : handle
     │   └── body[2] > return: local #2 : i64
     ├── funcs[16] > func:
-    │   ├── symbol: callbackValues$withScratch(%primitives$I64[%primitives$String])
+    │   ├── symbol: callbackValues$withScratch([%primitives$I64|%primitives$String])
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: i64
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
-    │       ├── fn: callbackValues$withScratch(%primitives$I64[%primitives$String]).ffi
+    │       ├── fn: callbackValues$withScratch([%primitives$I64|%primitives$String]).ffi
     │       └── args[0]: local #1 : ptr
     ├── funcs[17] > func:
     │   ├── symbol: callbackValues$value(this callbackValues$Obj)
@@ -573,8 +573,8 @@
     │   │   │   │   │           ├── within: {ptr}
     │   │   │   │   │           ├── path: 0
     │   │   │   │   │           └── base: local #0 : ptr
-    │   │   │   │   └── layout: %primitives$List<%primitives$I64>
-    │   │   │   └── layout: %primitives$List<%primitives$I64>
+    │   │   │   │   └── layout: %primitives$List[%primitives$I64]
+    │   │   │   └── layout: %primitives$List[%primitives$I64]
     │   │   └── body[1] > store:
     │   │       ├── address: local #1 : ptr
     │   │       └── value > call:

@@ -1,7 +1,7 @@
 package rules;
 alias Unit = @primitives$Unit;
 alias Int = @primitives$I64;
-/// Every case puts `@primitives$List<@concepts$Int>`, which holds a concept
+/// Every case puts `@primitives$List[@concepts$Int]`, which holds a concept
 /// type, where storage goes (syntax.md §2.8).
 @primitives$List[T] wrap(x T Type) => @primitives$List(T);
 Unit run(f [Unit|@primitives$List[Int]]) => Unit();

@@ -49,7 +49,7 @@ package app
   decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
   decl Verb lit | Int lit() { lamps @primiti … .watts); } return total; }
     block | { lamps @primitives$ListRe … .watts); } return total; }
-      stat Let | lamps @primitives$ListRef< … @primitives$ListRef(Lamp);
+      stat Let | lamps @primitives$ListRef[ … @primitives$ListRef(Lamp);
         local lamps | lamps
         expr Construct @primitives$ListRef | @primitives$ListRef(Lamp)
           expr Type_arg app$Lamp | Lamp
@@ -74,7 +74,7 @@ package app
                 expr Var total | total
                 expr Field watts | lamp.watts
                   expr Var lamp | lamp
-      stat Let | views @primitives$ListRef< … primitives$ListRef(&Lamp);
+      stat Let | views @primitives$ListRef[ … primitives$ListRef(&Lamp);
         local views | views
         expr Construct @primitives$ListRef | @primitives$ListRef(&Lamp)
           expr Type_arg &app$Lamp | &Lamp
@@ -101,7 +101,7 @@ package app
       stat Return | return total;
         expr Var total | total
   decl Verb brightest | &Lamp brightest(views &@pr … view; } return fallback; }
-    param views | views &@primitives$ListRef<&Lamp>
+    param views | views &@primitives$ListRef[&Lamp]
     param fallback | fallback &Lamp
     block | { each(views) { (view); re … view; } return fallback; }
       stat Expr | each(views) { (view); return view; }
@@ -144,10 +144,10 @@ package app
   decl Alias Bool | alias Bool = @primitives$Bool
   decl Alias Unit | alias Unit = @primitives$Unit
   decl Alias String | alias String = @primitives$String
-  decl Alias Array | alias Array<T Type, n @con …  = @primitives$Array<T, n>
+  decl Alias Array | alias Array[T Type, n @con …  = @primitives$Array[T, n]
   decl Verb if | Bool if(condition Bool, bo … body); return condition; }
     param condition | condition Bool
-    param body | body @concepts$Block<@primitives$Unit>
+    param body | body @concepts$Block[@primitives$Unit]
     block | { @controlflow$branch(cond … body); return condition; }
       stat Expr | @controlflow$branch(condition, body);
         expr Call @controlflow$branch | @controlflow$branch(condition, body)
@@ -158,7 +158,7 @@ package app
   decl Verb elif | Unit elif(this Bool, condi … ndition); return Unit(); }
     param this | Bool
     param condition | condition Bool
-    param body | body @concepts$Block<@primitives$Unit>
+    param body | body @concepts$Block[@primitives$Unit]
     block | { @controlflow$branch(@ope … ndition); return Unit(); }
       stat Expr | @controlflow$branch(@opera … (this), condition), body);
         expr Call @controlflow$branch | @controlflow$branch(@opera … t(this), condition), body)
@@ -176,7 +176,7 @@ package app
         expr Construct @primitives$Unit | Unit()
   decl Verb else | Unit else(this Bool, body  … ), body); return Unit(); }
     param this | Bool
-    param body | body @concepts$Block<@primitives$Unit>
+    param body | body @concepts$Block[@primitives$Unit]
     block | { @controlflow$branch(@ope … ), body); return Unit(); }
       stat Expr | @controlflow$branch(@operators$not(this), body);
         expr Call @controlflow$branch | @controlflow$branch(@operators$not(this), body)
@@ -188,7 +188,7 @@ package app
   decl Verb to | Unit to(this Int, end Int, … (1)); }); return Unit(); }
     param this | Int
     param end | end Int
-    param body | body @concepts$Block<@primitives$Unit>
+    param body | body @concepts$Block[@primitives$Unit]
     block | { @controlflow$repeat(@ope … (1)); }); return Unit(); }
       stat Expr | @controlflow$repeat(@opera … ors$add(this, Int(1)); });
         expr Call @controlflow$repeat | @controlflow$repeat(@opera … tors$add(this, Int(1)); })
@@ -222,15 +222,15 @@ package app
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Verb pick | T pick(first T Type, secon …  first; } return chosen; }
-  decl Type Pair | type Pair<T Type> = struct { left T; right T; }
-  decl Verb Pair | Pair<T>(left T Type, right T) => init{ left; right; }
-  decl Verb sum | T sum(pair Pair<T Type>) = … add(pair.left, pair.right)
-  decl Verb elementCount | Int elementCount(values Ar …  @concepts$Int>) => Int(n)
-  decl Verb measured | Int measured(values Array< … n @concepts$Int) => Int(n)
-  decl Verb relayed | Int relayed(values Array<I … nt) => measured(values, n)
+  decl Type Pair | type Pair[T Type] = struct { left T; right T; }
+  decl Verb Pair | Pair[T](left T Type, right T) => init{ left; right; }
+  decl Verb sum | T sum(pair Pair[T Type]) = … add(pair.left, pair.right)
+  decl Verb elementCount | Int elementCount(values Ar …  @concepts$Int]) => Int(n)
+  decl Verb measured | Int measured(values Array[ … n @concepts$Int) => Int(n)
+  decl Verb relayed | Int relayed(values Array[I … nt) => measured(values, n)
   decl Verb forwarded | Int forwarded(values Array …  => relayed(values, count)
   decl Verb sizedLike | Int sizedLike(values Array …  return measure(values); }
-  decl Verb pairOf | Pair<Int> pairOf(x @concep … t) => Pair(Int(x), Int(y))
+  decl Verb pairOf | Pair[Int] pairOf(x @concep … t) => Pair(Int(x), Int(y))
     param x | x @concepts$Int
     param y | y @concepts$Int
     block | => Pair(Int(x), Int(y))
@@ -240,7 +240,7 @@ package app
             expr Var x | x
           expr Construct @primitives$I64 | Int(y)
             expr Var y | y
-  decl Verb pairOf | Pair<Float> pairOf(x @conc … > Pair(Float(x), Float(y))
+  decl Verb pairOf | Pair[Float] pairOf(x @conc … > Pair(Float(x), Float(y))
     param x | x @concepts$Float
     param y | y @concepts$Float
     block | => Pair(Float(x), Float(y))
@@ -303,8 +303,8 @@ package app
       stat Return | => crew.lead
         expr Field lead | crew.lead
           expr Var crew | crew
-  decl Type Holder | type Holder<T Type> = #struct { item T; }
-  decl Verb Holder | Holder<T>(item T Type) => init{ item; }
+  decl Type Holder | type Holder[T Type] = #struct { item T; }
+  decl Verb Holder | Holder[T](item T Type) => init{ item; }
   decl Verb relayed | ^T relayed(seed ^T Type) { …  ^T = seed; return kept; }
   decl Verb zeroed | ^T zeroed(like T Type) { made ^T(0); return made; }
   decl Verb describe | String describe(corner Cor … ht] => String("bottom"); }
@@ -515,7 +515,7 @@ package app
           expr Array_lit | [shape, lead]
             expr Var shape | shape
             expr Var lead | lead
-      stat Let | numbers Array<Int, 3> = @p … [Int(1), Int(2), Int(3)]);
+      stat Let | numbers Array[Int, 3] = @p … [Int(1), Int(2), Int(3)]);
         local numbers | numbers
         expr Construct @primitives$Array | @primitives$Array([Int(1), Int(2), Int(3)])
           expr Array_lit | [Int(1), Int(2), Int(3)]
@@ -550,12 +550,12 @@ package app
         expr Call forwarded | forwarded(numbers, 3)
           expr Var numbers | numbers
           expr Integer_lit | 3
-      stat Let | ints Pair<Int> = pairOf(2, 3);
+      stat Let | ints Pair[Int] = pairOf(2, 3);
         local ints | ints
         expr Call pairOf | pairOf(2, 3)
           expr Integer_lit | 2
           expr Integer_lit | 3
-      stat Let | decimals Pair<Float> = pairOf(2.5, 3.5);
+      stat Let | decimals Pair[Float] = pairOf(2.5, 3.5);
         local decimals | decimals
         expr Call pairOf | pairOf(2.5, 3.5)
           expr Decimal_lit | 2.5
@@ -729,66 +729,66 @@ package app
         expr Call @math$atan2 | @math$atan2(y, x)
           expr Var y | y
           expr Var x | x
-  decl Verb Pair.zeros | Pair<T>.zeros(T Type) => i … ft = T(0); right = T(0); }
-  decl Type Duo | type Duo<T Type> = #struct { left T; right T; }
-  decl Type Rack | type Rack<T Type> = #struc … mitives$ListRef<Duo<T>>; }
-  decl Type Tally | type Tally<T Type, n @conc … > = #struct { count Int; }
-  decl Verb Rack | Rack<T>(T Type) => init{ d … mitives$ListRef(Duo<T>); }
-  decl Verb Tally | Tally<T, n>(T Type, n @con … => init{ count = Int(0); }
-  decl Type Grid | type Grid<T Type, n @conce … s Tally<Array<T, n>, n>; }
-  decl Verb Grid | Grid<T, n>(T Type, n @conc … = Tally(Array<T, n>, n); }
-  decl Verb racks | Unit racks() { ints Rack(I … nt>], 1); return Unit(); }
-    block | { ints Rack(Int); duos @pr … nt>], 1); return Unit(); }
+  decl Verb Pair.zeros | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
+  decl Type Duo | type Duo[T Type] = #struct { left T; right T; }
+  decl Type Rack | type Rack[T Type] = #struc … mitives$ListRef[Duo[T]]; }
+  decl Type Tally | type Tally[T Type, n @conc … ] = #struct { count Int; }
+  decl Verb Rack | Rack[T](T Type) => init{ d … mitives$ListRef(Duo[T]); }
+  decl Verb Tally | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
+  decl Type Grid | type Grid[T Type, n @conce … s Tally[Array[T, n], n]; }
+  decl Verb Grid | Grid[T, n](T Type, n @conc … = Tally(Array[T, n], n); }
+  decl Verb racks | Unit racks() { ints Rack(I … nt]], 1); return Unit(); }
+    block | { ints Rack(Int); duos @pr … nt]], 1); return Unit(); }
       stat Let | ints Rack(Int);
         local ints | ints
         expr Construct Rack | Rack(Int)
           expr Type_arg @primitives$I64 | Int
-      stat Let | duos @primitives$ListRef<D … tives$ListRef(Duo<Float>);
+      stat Let | duos @primitives$ListRef[D … tives$ListRef(Duo[Float]);
         local duos | duos
-        expr Construct @primitives$ListRef | @primitives$ListRef(Duo<Float>)
-          expr Type_arg app$Duo<@primitives$F64> | Duo<Float>
+        expr Construct @primitives$ListRef | @primitives$ListRef(Duo[Float])
+          expr Type_arg app$Duo[@primitives$F64] | Duo[Float]
       stat Let | pointed Tally(&Shape, 2);
         local pointed | pointed
         expr Construct Tally | Tally(&Shape, 2)
           expr Type_arg &shapes$Shape | &Shape
           expr Integer_lit | 2
-      stat Let | paired Tally(Duo<&Shape>, 3);
+      stat Let | paired Tally(Duo[&Shape], 3);
         local paired | paired
-        expr Construct Tally | Tally(Duo<&Shape>, 3)
-          expr Type_arg app$Duo<&shapes$Shape> | Duo<&Shape>
+        expr Construct Tally | Tally(Duo[&Shape], 3)
+          expr Type_arg app$Duo[&shapes$Shape] | Duo[&Shape]
           expr Integer_lit | 3
       stat Let | grid Grid(Int, 4);
         local grid | grid
         expr Construct Grid | Grid(Int, 4)
           expr Type_arg @primitives$I64 | Int
           expr Integer_lit | 4
-      stat Let | calls Tally(Int[Float], 1);
+      stat Let | calls Tally([Int|Float], 1);
         local calls | calls
-        expr Construct Tally | Tally(Int[Float], 1)
-          expr Type_arg @primitives$I64[@primitives$F64] | Int[Float]
+        expr Construct Tally | Tally([Int|Float], 1)
+          expr Type_arg [@primitives$I64|@primitives$F64] | [Int|Float]
           expr Integer_lit | 1
-      stat Let | failing Tally(Int?String[Duo<Int>], 1);
+      stat Let | failing Tally([Int?String|Duo[Int]], 1);
         local failing | failing
-        expr Construct Tally | Tally(Int?String[Duo<Int>], 1)
-          expr Type_arg @primitives$I64?@primitives$String[app$Duo<@primitives$I64>] | Int?String[Duo<Int>]
+        expr Construct Tally | Tally([Int?String|Duo[Int]], 1)
+          expr Type_arg [@primitives$I64?@primitives$String|app$Duo[@primitives$I64]] | [Int?String|Duo[Int]]
           expr Integer_lit | 1
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
-  decl Verb emptyOf | ^@primitives$ListRef<T> em …  => @primitives$ListRef(T)
+  decl Verb emptyOf | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
   decl Verb zeroOf | T zeroOf(T Type) => T(0)
   decl Verb sized | Int sized(this Int, T Type) => this
   decl Verb bump | Unit bump(this Int, T Type …  Int(1)); return Unit(); }
   decl Verb unusedZero | T unusedZero(T Type) => T(0)
-  decl Verb takers | Unit takers() { duos ^@pri … <Float>); return Unit(); }
-    block | { duos ^@primitives$ListRe … <Float>); return Unit(); }
-      stat Let | duos ^@primitives$ListRef<Duo<Int>> = emptyOf(Duo<Int>);
+  decl Verb takers | Unit takers() { duos ^@pri … [Float]); return Unit(); }
+    block | { duos ^@primitives$ListRe … [Float]); return Unit(); }
+      stat Let | duos ^@primitives$ListRef[Duo[Int]] = emptyOf(Duo[Int]);
         local duos | duos
-        expr Call emptyOf | emptyOf(Duo<Int>)
-          expr Type_arg app$Duo<@primitives$I64> | Duo<Int>
-      stat Let | pointed ^@primitives$ListR … >> = emptyOf(Duo<&Shape>);
+        expr Call emptyOf | emptyOf(Duo[Int])
+          expr Type_arg app$Duo[@primitives$I64] | Duo[Int]
+      stat Let | pointed ^@primitives$ListR … ]] = emptyOf(Duo[&Shape]);
         local pointed | pointed
-        expr Call emptyOf | emptyOf(Duo<&Shape>)
-          expr Type_arg app$Duo<&shapes$Shape> | Duo<&Shape>
+        expr Call emptyOf | emptyOf(Duo[&Shape])
+          expr Type_arg app$Duo[&shapes$Shape] | Duo[&Shape]
       stat Let | shapes Int = Int(2):sized(&Shape);
         local shapes | shapes
         expr Call sized | Int(2):sized(&Shape)
@@ -799,14 +799,14 @@ package app
         local bumped | bumped
         expr Construct @primitives$I64 | Int(0)
           expr Integer_lit | 0
-      stat Expr | bumped!bump(Duo<Int>);
-        expr Call bump | bumped!bump(Duo<Int>)
+      stat Expr | bumped!bump(Duo[Int]);
+        expr Call bump | bumped!bump(Duo[Int])
           expr Var bumped | bumped
-          expr Type_arg app$Duo<@primitives$I64> | Duo<Int>
-      stat Let | calls ^@primitives$ListRef … t]> = emptyOf(Int[Float]);
+          expr Type_arg app$Duo[@primitives$I64] | Duo[Int]
+      stat Let | calls ^@primitives$ListRef … ]] = emptyOf([Int|Float]);
         local calls | calls
-        expr Call emptyOf | emptyOf(Int[Float])
-          expr Type_arg @primitives$I64[@primitives$F64] | Int[Float]
+        expr Call emptyOf | emptyOf([Int|Float])
+          expr Type_arg [@primitives$I64|@primitives$F64] | [Int|Float]
       stat Let | zero Int = zeroOf(Int);
         local zero | zero
         expr Call zeroOf | zeroOf(Int)
@@ -815,12 +815,12 @@ package app
         local small | small
         expr Call zeroOf | zeroOf(@primitives$I32)
           expr Type_arg @primitives$I32 | @primitives$I32
-      stat Let | read Int = Int(3):sized(Duo<Float>);
+      stat Let | read Int = Int(3):sized(Duo[Float]);
         local read | read
-        expr Call sized | Int(3):sized(Duo<Float>)
+        expr Call sized | Int(3):sized(Duo[Float])
           expr Construct @primitives$I64 | Int(3)
             expr Integer_lit | 3
-          expr Type_arg app$Duo<@primitives$F64> | Duo<Float>
+          expr Type_arg app$Duo[@primitives$F64] | Duo[Float]
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Type Steps | type Steps = struct { n Int; }
@@ -920,7 +920,7 @@ package app
         expr Construct @primitives$Unit | Unit()
   decl Verb times | Unit times(count Int, body … t, body); return Unit(); }
     param count | count Int
-    param body | body @concepts$Block<@primitives$I64>
+    param body | body @concepts$Block[@primitives$I64]
     block | { @controlflow$repeat(count, body); return Unit(); }
       stat Expr | @controlflow$repeat(count, body);
         expr Call @controlflow$repeat | @controlflow$repeat(count, body)
@@ -1509,8 +1509,8 @@ package shapes
           expr Text_lit | "vec2"
 instances
   instance each with T = &app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
-    param values | values &@primitives$ListRef<T Type>
-    param body | body @concepts$Block<T>
+    param values | values &@primitives$ListRef[T Type]
+    param body | body @concepts$Block[T]
     block | { @controlflow$repeat(valu … ody); }); return Unit(); }
       stat Expr | @controlflow$repeat(values … lues[position], body); });
         expr Call @controlflow$repeat | @controlflow$repeat(values … alues[position], body); })
@@ -1527,8 +1527,8 @@ instances
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   instance each with T = app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
-    param values | values &@primitives$ListRef<T Type>
-    param body | body @concepts$Block<T>
+    param values | values &@primitives$ListRef[T Type]
+    param body | body @concepts$Block[T]
     block | { @controlflow$repeat(valu … ody); }); return Unit(); }
       stat Expr | @controlflow$repeat(values … lues[position], body); });
         expr Call @controlflow$repeat | @controlflow$repeat(values … alues[position], body); })
@@ -1580,7 +1580,7 @@ instances
               expr Var first | first
       stat Return | return chosen;
         expr Var chosen | chosen
-  instance Pair with T = @primitives$F64 | Pair<T>(left T Type, right T) => init{ left; right; }
+  instance Pair with T = @primitives$F64 | Pair[T](left T Type, right T) => init{ left; right; }
     param left | left T Type
     param right | right T
     block | => init{ left; right; }
@@ -1590,7 +1590,7 @@ instances
             expr Var left | left
           field right | right
             expr Var right | right
-  instance Pair with T = @primitives$I64 | Pair<T>(left T Type, right T) => init{ left; right; }
+  instance Pair with T = @primitives$I64 | Pair[T](left T Type, right T) => init{ left; right; }
     param left | left T Type
     param right | right T
     block | => init{ left; right; }
@@ -1600,8 +1600,8 @@ instances
             expr Var left | left
           field right | right
             expr Var right | right
-  instance sum with T = @primitives$F64 | T sum(pair Pair<T Type>) = … add(pair.left, pair.right)
-    param pair | pair Pair<T Type>
+  instance sum with T = @primitives$F64 | T sum(pair Pair[T Type]) = … add(pair.left, pair.right)
+    param pair | pair Pair[T Type]
     block | => @operators$add(pair.left, pair.right)
       stat Return | => @operators$add(pair.left, pair.right)
         expr Call @operators$add | @operators$add(pair.left, pair.right)
@@ -1609,8 +1609,8 @@ instances
             expr Var pair | pair
           expr Field right | pair.right
             expr Var pair | pair
-  instance sum with T = @primitives$I64 | T sum(pair Pair<T Type>) = … add(pair.left, pair.right)
-    param pair | pair Pair<T Type>
+  instance sum with T = @primitives$I64 | T sum(pair Pair[T Type]) = … add(pair.left, pair.right)
+    param pair | pair Pair[T Type]
     block | => @operators$add(pair.left, pair.right)
       stat Return | => @operators$add(pair.left, pair.right)
         expr Call @operators$add | @operators$add(pair.left, pair.right)
@@ -1618,39 +1618,39 @@ instances
             expr Var pair | pair
           expr Field right | pair.right
             expr Var pair | pair
-  instance elementCount with T = @primitives$I64, n = 3 | Int elementCount(values Ar …  @concepts$Int>) => Int(n)
-    param values | values Array<T Type, n @concepts$Int>
+  instance elementCount with T = @primitives$I64, n = 3 | Int elementCount(values Ar …  @concepts$Int]) => Int(n)
+    param values | values Array[T Type, n @concepts$Int]
     block | => Int(n)
       stat Return | => Int(n)
         expr Construct @primitives$I64 | Int(n)
           expr Var n | n
-  instance measured with n = 3 | Int measured(values Array< … n @concepts$Int) => Int(n)
-    param values | values Array<Int, n>
+  instance measured with n = 3 | Int measured(values Array[ … n @concepts$Int) => Int(n)
+    param values | values Array[Int, n]
     block | => Int(n)
       stat Return | => Int(n)
         expr Construct @primitives$I64 | Int(n)
           expr Var n | n
-  instance relayed with n = 3 | Int relayed(values Array<I … nt) => measured(values, n)
-    param values | values Array<Int, 3>
+  instance relayed with n = 3 | Int relayed(values Array[I … nt) => measured(values, n)
+    param values | values Array[Int, 3]
     block | => measured(values, n)
       stat Return | => measured(values, n)
         expr Call measured | measured(values, n)
           expr Var values | values
           expr Var n | n
   instance forwarded with count = 3 | Int forwarded(values Array …  => relayed(values, count)
-    param values | values Array<Int, 3>
+    param values | values Array[Int, 3]
     block | => relayed(values, count)
       stat Return | => relayed(values, count)
         expr Call relayed | relayed(values, count)
           expr Var values | values
           expr Var count | count
   instance sizedLike with n = 3 | Int sizedLike(values Array …  return measure(values); }
-    param values | values Array<Int, 3>
-    block | { measure Int(held Array<I …  return measure(values); }
-      stat Let | measure Int(held Array<Int, n>) => Int(n);
+    param values | values Array[Int, 3]
+    block | { measure Int(held Array[I …  return measure(values); }
+      stat Let | measure Int(held Array[Int, n]) => Int(n);
         local measure | measure
-        expr Lambda | Int(held Array<Int, n>) => Int(n)
-          param held | held Array<Int, n>
+        expr Lambda | Int(held Array[Int, n]) => Int(n)
+          param held | held Array[Int, n]
           block | => Int(n)
             stat Return | => Int(n)
               expr Construct @primitives$I64 | Int(n)
@@ -1659,7 +1659,7 @@ instances
         expr Call_value | measure(values)
           expr Var measure | measure
           expr Var values | values
-  instance Holder with T = @primitives$I64 | Holder<T>(item T Type) => init{ item; }
+  instance Holder with T = @primitives$I64 | Holder[T](item T Type) => init{ item; }
     param item | item T Type
     block | => init{ item; }
       stat Return | => init{ item; }
@@ -1691,7 +1691,7 @@ instances
           expr Integer_lit | 0
       stat Return | return made;
         expr Var made | made
-  instance Pair.zeros with T = @primitives$I32 | Pair<T>.zeros(T Type) => i … ft = T(0); right = T(0); }
+  instance Pair.zeros with T = @primitives$I32 | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
     block | => init{ left = T(0); right = T(0); }
       stat Return | => init{ left = T(0); right = T(0); }
         expr Init | init{ left = T(0); right = T(0); }
@@ -1701,7 +1701,7 @@ instances
           field right | right = T(0)
             expr Construct @primitives$I32 | T(0)
               expr Integer_lit | 0
-  instance Pair.zeros with T = @primitives$I64 | Pair<T>.zeros(T Type) => i … ft = T(0); right = T(0); }
+  instance Pair.zeros with T = @primitives$I64 | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
     block | => init{ left = T(0); right = T(0); }
       stat Return | => init{ left = T(0); right = T(0); }
         expr Init | init{ left = T(0); right = T(0); }
@@ -1711,71 +1711,71 @@ instances
           field right | right = T(0)
             expr Construct @primitives$I64 | T(0)
               expr Integer_lit | 0
-  instance Rack with T = @primitives$I64 | Rack<T>(T Type) => init{ d … mitives$ListRef(Duo<T>); }
-    block | => init{ duos = @primitives$ListRef(Duo<T>); }
-      stat Return | => init{ duos = @primitives$ListRef(Duo<T>); }
-        expr Init | init{ duos = @primitives$ListRef(Duo<T>); }
-          field duos | duos = @primitives$ListRef(Duo<T>)
-            expr Construct @primitives$ListRef | @primitives$ListRef(Duo<T>)
-              expr Type_arg app$Duo<@primitives$I64> | Duo<T>
-  instance Tally with T = &shapes$Shape, n = 2 | Tally<T, n>(T Type, n @con … => init{ count = Int(0); }
+  instance Rack with T = @primitives$I64 | Rack[T](T Type) => init{ d … mitives$ListRef(Duo[T]); }
+    block | => init{ duos = @primitives$ListRef(Duo[T]); }
+      stat Return | => init{ duos = @primitives$ListRef(Duo[T]); }
+        expr Init | init{ duos = @primitives$ListRef(Duo[T]); }
+          field duos | duos = @primitives$ListRef(Duo[T])
+            expr Construct @primitives$ListRef | @primitives$ListRef(Duo[T])
+              expr Type_arg app$Duo[@primitives$I64] | Duo[T]
+  instance Tally with T = &shapes$Shape, n = 2 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = @primitives$Array<@primitives$I64, 4>, n = 4 | Tally<T, n>(T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = @primitives$Array[@primitives$I64, 4], n = 4 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = @primitives$I64?@primitives$String[app$Duo<@primitives$I64>], n = 1 | Tally<T, n>(T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = [@primitives$I64?@primitives$String|app$Duo[@primitives$I64]], n = 1 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = @primitives$I64[@primitives$F64], n = 1 | Tally<T, n>(T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = [@primitives$I64|@primitives$F64], n = 1 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = app$Duo<&shapes$Shape>, n = 3 | Tally<T, n>(T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = app$Duo[&shapes$Shape], n = 3 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Grid with T = @primitives$I64, n = 4 | Grid<T, n>(T Type, n @conc … = Tally(Array<T, n>, n); }
-    block | => init{ rows = Tally(Array<T, n>, n); }
-      stat Return | => init{ rows = Tally(Array<T, n>, n); }
-        expr Init | init{ rows = Tally(Array<T, n>, n); }
-          field rows | rows = Tally(Array<T, n>, n)
-            expr Construct Tally | Tally(Array<T, n>, n)
-              expr Type_arg @primitives$Array<@primitives$I64, 4> | Array<T, n>
+  instance Grid with T = @primitives$I64, n = 4 | Grid[T, n](T Type, n @conc … = Tally(Array[T, n], n); }
+    block | => init{ rows = Tally(Array[T, n], n); }
+      stat Return | => init{ rows = Tally(Array[T, n], n); }
+        expr Init | init{ rows = Tally(Array[T, n], n); }
+          field rows | rows = Tally(Array[T, n], n)
+            expr Construct Tally | Tally(Array[T, n], n)
+              expr Type_arg @primitives$Array[@primitives$I64, 4] | Array[T, n]
               expr Var n | n
-  instance emptyOf with T = @primitives$I64[@primitives$F64] | ^@primitives$ListRef<T> em …  => @primitives$ListRef(T)
+  instance emptyOf with T = [@primitives$I64|@primitives$F64] | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
     block | => @primitives$ListRef(T)
       stat Return | => @primitives$ListRef(T)
         expr Construct @primitives$ListRef | @primitives$ListRef(T)
-          expr Type_arg @primitives$I64[@primitives$F64] | T
-  instance emptyOf with T = app$Duo<&shapes$Shape> | ^@primitives$ListRef<T> em …  => @primitives$ListRef(T)
+          expr Type_arg [@primitives$I64|@primitives$F64] | T
+  instance emptyOf with T = app$Duo[&shapes$Shape] | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
     block | => @primitives$ListRef(T)
       stat Return | => @primitives$ListRef(T)
         expr Construct @primitives$ListRef | @primitives$ListRef(T)
-          expr Type_arg app$Duo<&shapes$Shape> | T
-  instance emptyOf with T = app$Duo<@primitives$I64> | ^@primitives$ListRef<T> em …  => @primitives$ListRef(T)
+          expr Type_arg app$Duo[&shapes$Shape] | T
+  instance emptyOf with T = app$Duo[@primitives$I64] | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
     block | => @primitives$ListRef(T)
       stat Return | => @primitives$ListRef(T)
         expr Construct @primitives$ListRef | @primitives$ListRef(T)
-          expr Type_arg app$Duo<@primitives$I64> | T
+          expr Type_arg app$Duo[@primitives$I64] | T
   instance zeroOf with T = @primitives$I32 | T zeroOf(T Type) => T(0)
     block | => T(0)
       stat Return | => T(0)
@@ -1791,12 +1791,12 @@ instances
     block | => this
       stat Return | => this
         expr Var this | this
-  instance sized with T = app$Duo<@primitives$F64> | Int sized(this Int, T Type) => this
+  instance sized with T = app$Duo[@primitives$F64] | Int sized(this Int, T Type) => this
     param this | Int
     block | => this
       stat Return | => this
         expr Var this | this
-  instance bump with T = app$Duo<@primitives$I64> | Unit bump(this Int, T Type …  Int(1)); return Unit(); }
+  instance bump with T = app$Duo[@primitives$I64] | Unit bump(this Int, T Type …  Int(1)); return Unit(); }
     param this | Int
     block | { this = @operators$add(this, Int(1)); return Unit(); }
       stat Assign | this = @operators$add(this, Int(1));
@@ -1816,7 +1816,7 @@ instances
           expr Var n | n
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
-    param step | step @primitives$Bool[this S] mut
+    param step | step [@primitives$Bool|this S] mut
     block | { this!@controlflow$work(step); return Unit(); }
       stat Expr | this!@controlflow$work(step);
         expr Call @controlflow$work | this!@controlflow$work(step)

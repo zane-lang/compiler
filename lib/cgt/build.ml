@@ -100,12 +100,12 @@ let loaded_ref ~slot (read : Expr.t) =
 let stored_ref ~slot (value : Expr.t) =
   if slot then { Expr.node = Expr.Convert value; ty = Nodes.Ty.Ref } else value
 
-(* `@primitives$Array<T, n>`. *)
+(* `@primitives$Array[T, n]`. *)
 let array_type t n =
   Tty.prim_ty Tst.Intrinsic.Array ~args:[ Tty.Type t; Tty.Number n ]
 
 (* Whether an array literal's elements have storage. Elements that are
-   themselves literals, as in a `@concepts$Array<@concepts$Int, n>`
+   themselves literals, as in a `@concepts$Array[@concepts$Int, n]`
    parameter, have none: the literal is passed on as written, as a lone
    `@concepts$Int` is, and becomes storage only once its elements are
    converted to a fixed element type. *)

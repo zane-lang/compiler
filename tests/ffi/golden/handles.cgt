@@ -23,10 +23,10 @@
     │   ├── positions[0]: handle @0 freed by handles$Conn.free, set by handles$Conn.setter
     │   └── positions[1]: handle @16 freed by handles$Stmt.free, set by handles$Stmt.setter
     ├── layouts[7] > layout:
-    │   ├── type: %primitives$ListRef<handles$Conn>
+    │   ├── type: %primitives$ListRef[handles$Conn]
     │   └── positions[0]: list @0 of handles$Conn (16 bytes apart)
     ├── layouts[8] > layout:
-    │   ├── type: ^%primitives$ListRef<handles$Conn>
+    │   ├── type: ^%primitives$ListRef[handles$Conn]
     │   └── positions[0]: list @0 of handles$Conn (16 bytes apart)
     ├── layouts[9] > layout:
     │   ├── type: %primitives$I32
@@ -697,7 +697,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: %primitives$ListRef<handles$Conn>
+    │       │   └── layout: %primitives$ListRef[handles$Conn]
     │       ├── body[1] > eval > push:
     │       │   ├── list: address of #1 : ptr
     │       │   ├── value > call:
@@ -777,7 +777,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: ^%primitives$ListRef<handles$Conn>
+    │       │   └── layout: ^%primitives$ListRef[handles$Conn]
     │       ├── body[9] > eval > push:
     │       │   ├── list: address of #7 : ptr
     │       │   ├── value > call:
@@ -791,8 +791,8 @@
     │       │   ├── value > take:
     │       │   │   ├── type: handle16
     │       │   │   ├── address: address of #7 : ptr
-    │       │   │   └── layout: %primitives$ListRef<handles$Conn>
-    │       │   └── layout: %primitives$ListRef<handles$Conn>
+    │       │   │   └── layout: %primitives$ListRef[handles$Conn]
+    │       │   └── layout: %primitives$ListRef[handles$Conn]
     │       ├── body[11] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: handles$show(%primitives$String)

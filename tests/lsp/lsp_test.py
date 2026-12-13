@@ -329,7 +329,7 @@ class ReferencesTest(ServerTest):
     def test_a_number_parameter_in_a_type_argument(self):
         geo = self.geo.read_text()
         # The parameter's declaration, and its use as the array's length.
-        self.assertEqual(len(self.refs(self.geo, geo, "size>;")), 2)
+        self.assertEqual(len(self.refs(self.geo, geo, "size];")), 2)
 
 
 class RenameTest(ServerTest):

@@ -80,7 +80,7 @@ let coerce_value (e : T.Expr.t) (s, subst) =
 
 (* Bind an explicit `T Type` or `n @concepts$Int` parameter from its
    argument. Another argument may already have fixed it -- `n` in
-   `measured(values Array<Int, n>, n @concepts$Int)` -- and then the two
+   `measured(values Array[Int, n], n @concepts$Int)` -- and then the two
    must agree. *)
 let bind_explicit (p : Ty.param) (a : actual) subst =
   let bind arg =

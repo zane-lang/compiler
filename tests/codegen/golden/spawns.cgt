@@ -13,7 +13,7 @@
     │   ├── type: ^spawns$Person
     │   └── positions[0]: text @0
     ├── layouts[4] > layout:
-    │   ├── type: ^%primitives$ListRef<%primitives$String>
+    │   ├── type: ^%primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
     ├── layouts[5] > layout:
     │   ├── type: %primitives$Unit
@@ -320,7 +320,7 @@
     │       │   ├── frame: {handle16, i64}
     │       │   ├── args[0]: 50 : i64
     │       │   ├── dest: #49
-    │       │   └── layout: ^%primitives$ListRef<%primitives$String>
+    │       │   └── layout: ^%primitives$ListRef[%primitives$String]
     │       ├── body[22] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: spawns$check(%primitives$Bool)
@@ -902,7 +902,7 @@
     │       │       │   ├── frame: {handle16, i64}
     │       │       │   ├── args[0]: 5 : i64
     │       │       │   ├── dest: #155
-    │       │       │   └── layout: ^%primitives$ListRef<%primitives$String>
+    │       │       │   └── layout: ^%primitives$ListRef[%primitives$String]
     │       │       └── body[3] > spawn:
     │       │           ├── task: #157
     │       │           ├── scope: %145
@@ -940,7 +940,7 @@
     │       │       │   ├── frame: {handle16, i64}
     │       │       │   ├── args[0]: 20 : i64
     │       │       │   ├── dest: #164
-    │       │       │   └── layout: ^%primitives$ListRef<%primitives$String>
+    │       │       │   └── layout: ^%primitives$ListRef[%primitives$String]
     │       │       ├── body[1] > eval > expand:
     │       │       │   ├── type: void
     │       │       │   ├── label: @166
@@ -968,7 +968,7 @@
     │       │           ├── frame: {handle16, i64}
     │       │           ├── args[0]: 20 : i64
     │       │           ├── dest: #171
-    │       │           └── layout: ^%primitives$ListRef<%primitives$String>
+    │       │           └── layout: ^%primitives$ListRef[%primitives$String]
     │       ├── body[47] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_set_threads_auto
@@ -2078,7 +2078,7 @@
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
-    │       │   └── layout: ^%primitives$ListRef<%primitives$String>
+    │       │   └── layout: ^%primitives$ListRef[%primitives$String]
     │       ├── body[1] > let:
     │       │   ├── local: #4
     │       │   └── value: 1 : i64
@@ -2135,8 +2135,8 @@
     │           ├── value > take:
     │           │   ├── type: handle16
     │           │   ├── address: address of #2 : ptr
-    │           │   └── layout: ^%primitives$ListRef<%primitives$String>
-    │           └── layout: ^%primitives$ListRef<%primitives$String>
+    │           │   └── layout: ^%primitives$ListRef[%primitives$String]
+    │           └── layout: ^%primitives$ListRef[%primitives$String]
     ├── funcs[10] > func:
     │   ├── symbol: spawns$add(this spawns$Tally, %primitives$I64)
     │   ├── params[0]: local #1 : ptr
