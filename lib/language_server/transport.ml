@@ -111,9 +111,7 @@ let respond_error oc id ~code message =
 let notify oc method_ params =
   write oc (`Assoc [ ("jsonrpc", `String "2.0"); ("method", `String method_); ("params", params) ])
 
-let next_id = ref 0
-
-let request oc method_ params =
-  incr next_id;
-  write oc
-    (`Assoc [ ("jsonrpc", `String "2.0"); ("id", `Int !next_id); ("method", `String method_); ("params", params) ])
+(* A request the server sends the client, numbered [id] by the server's
+   own counter (Server.state). *)
+let request oc ~id method_ params =
+  write oc (`Assoc [ ("jsonrpc", `String "2.0"); ("id", `Int id); ("method", `String method_); ("params", params) ])

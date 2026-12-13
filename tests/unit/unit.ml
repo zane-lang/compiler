@@ -17,7 +17,7 @@ let prim p = Ty.prim_ty p
 let int = prim Tst.Intrinsic.I64
 let float = prim Tst.Intrinsic.F64
 let named ?(args = []) name = Ty.Named ({ Ty.package = "app"; name }, args)
-let param name = Ty.fresh_param ~name ~kind:Ty.Type_kind
+let param name = Ty.fresh_param Test_params.counter ~name ~kind:Ty.Type_kind
 
 (* ---------------------------------------------------------------------- *)
 (* Ty                                                                     *)
@@ -97,7 +97,7 @@ let signatures () =
   check "is_method" (S.is_method m && not (S.is_method f));
   check "a block parameter writes its verb out at each call"
     (Tst.Call.expands (signature "g" [ ("b", Ty.Concept (Ty.Block Ty.unit_primitive)) ] int) []);
-  let t = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let t = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
   let binds = { (signature "h" [] int) with S.generics = [ t ]; params = [ S.param ~binds:t "T" (Ty.Concept Ty.Type_value); S.param "n" int ] } in
   check "a `T Type` parameter passes nothing, so it writes no verb out" (not (Tst.Call.expands binds []))
 

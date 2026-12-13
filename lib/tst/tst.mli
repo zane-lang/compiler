@@ -6,6 +6,10 @@ module Assembly = Assembly
 
 module Ty = Ty
 
+(** A counter of fresh ids, carried in the state of the pass that numbers
+    with it. *)
+module Fresh = Fresh
+
 (** A foreign handle's declaration (ffi.md §4.1). *)
 module Handle = Handle
 

@@ -21,7 +21,7 @@ let named ?(args = []) name = Ty.Named ({ Ty.package = "app"; name }, args)
 
 let layouts () =
   let st = State.create ~region:Cgt.Runtime.default_fixed_region ~import_bodies:false ~library:false ~exclusive:false ~exports:(fun _ -> false) ~stamp:(fun _ -> "") ~stamped:(fun _ -> false) in
-  let t = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let t = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
   st.State.types <-
     types_table
       [

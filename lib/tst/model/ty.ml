@@ -88,14 +88,10 @@ and verb = {
   is_mut : bool;
 }
 
-(* The intrinsic namespaces' own parameters, made once as [Intrinsics]
-   loads. A check numbers its own parameters after these, through
-   [Env.fresh_param]. *)
-let next_param = ref 0
-
-let fresh_param ~name ~kind =
-  incr next_param;
-  { id = !next_param; name; kind }
+(* A type parameter with the next id of [counter]. The intrinsic
+   namespaces number theirs with [Intrinsics.params], and a check numbers
+   its own after those, through [Env.fresh_param]. *)
+let fresh_param counter ~name ~kind = { id = Fresh.next counter; name; kind }
 
 (* The primitive type [p] (Intrinsic.prim) with the arguments [args]. *)
 let prim_ty ?(args = []) p =

@@ -13,6 +13,8 @@ type json = Yojson.Safe.t
 type state = {
   project : P.t;
   out : out_channel;
+  (* The ids of the requests the server sends the client. *)
+  requests : Tst.Fresh.t;
   mutable encoding : Text.encoding;
   (* The paths each build published diagnostics for, so a file whose last
      problem was fixed is cleared. *)
@@ -478,7 +480,7 @@ let initialize st params =
    code changes on disk, where the client can watch files. *)
 let watch st =
   let glob g = `Assoc [ ("globPattern", `String g) ] in
-  Transport.request st.out "client/registerCapability"
+  Transport.request st.out ~id:(Tst.Fresh.next st.requests) "client/registerCapability"
     (`Assoc
        [
          ( "registrations",
@@ -612,7 +614,7 @@ let run ?zane () =
   set_binary_mode_out stdout true;
   let st_ref = ref None in
   let project = P.create ~zane ~log:(fun m -> match !st_ref with Some st -> log st m | None -> prerr_endline m) in
-  let st = { project; out = stdout; encoding = Text.Utf16; published = Hashtbl.create 16; shown = Hashtbl.create 4; shutting_down = false; can_watch = false; versioned_edits = false } in
+  let st = { project; out = stdout; requests = Tst.Fresh.start (); encoding = Text.Utf16; published = Hashtbl.create 16; shown = Hashtbl.create 4; shutting_down = false; can_watch = false; versioned_edits = false } in
   st_ref := Some st;
   let queue = Transport.start stdin in
   (* Messages are handled in the order they came. An edit only marks its

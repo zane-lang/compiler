@@ -33,9 +33,9 @@ let tag : Ty.t -> int = function
 let count = 17
 
 (* A type of its own, told apart from every other by identity. *)
-let leaf () = Ty.Param (Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind)
+let leaf () = Ty.Param (Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind)
 
-let number () = Ty.Number_param (Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind)
+let number () = Ty.Number_param (Ty.fresh_param Test_params.counter ~name:"n" ~kind:Ty.Number_kind)
 
 let same_arg a b =
   match (a, b) with
@@ -98,7 +98,7 @@ let samples () =
     none (Ty.Concept Ty.Type_value);
     verb;
     none (leaf ());
-    none (Ty.Veiled (Ty.fresh_param ~name:"V" ~kind:Ty.Type_kind));
+    none (Ty.Veiled (Ty.fresh_param Test_params.counter ~name:"V" ~kind:Ty.Type_kind));
     none Ty.Error;
   ]
 
@@ -162,7 +162,7 @@ let run check =
   let other_package = { Ty.package = "q"; name = "Box" } in
   let intrinsic ?(namespace = "primitives") ?(name = "List") args = Ty.Intrinsic { namespace; name; args } in
   let verb ?this_ ?abort ?(is_mut = false) params = Ty.Verb { this_; params; ret = y; abort; is_mut } in
-  let p1 = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind and p2 = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let p1 = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind and p2 = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
   let n1 = Ty.Known 1 in
   List.iter
     (fun (what, a, b) ->
@@ -203,7 +203,7 @@ let run check =
     (Ty.size (Ty.Concept (Ty.Block (Ty.Reference Ty.i64_primitive))) = 3);
   (* Parameters come out in the order they are written, a number argument
      before a type argument that follows it. *)
-  let p = Ty.fresh_param ~name:"n" ~kind:Ty.Number_kind and q = Ty.fresh_param ~name:"T" ~kind:Ty.Type_kind in
+  let p = Ty.fresh_param Test_params.counter ~name:"n" ~kind:Ty.Number_kind and q = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
   let id = { Ty.package = "p"; name = "Box" } in
   check "Ty.free_params keeps written order across numbers and types"
     (List.map (fun (x : Ty.param) -> x.Ty.id) (Ty.free_params (Ty.Named (id, [ Ty.Number (Ty.Number_param p); Ty.Type (Ty.Param q) ])))

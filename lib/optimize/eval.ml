@@ -265,6 +265,8 @@ type run = {
      each run of the program does (docs/design/ffi.md F16). *)
   mutable c_run : C_eval.t option;
   mutable stamps : int64;
+  (* The last id [written] handed out, counting down from -1. *)
+  mutable written_id : int;
   (* Each held slot whose value may hold a foreign handle, by the frame
      and scope whose drain ends it (docs/design/ffi.md F12). *)
   mutable held : (Locals.t * int * cell * Layout.t) list;
@@ -302,6 +304,7 @@ let start ?making ?explicit ?(bounded = Option.is_none explicit) ?visit prog =
     making;
     c_run = None;
     stamps = 0L;
+    written_id = 0;
     held = [];
   }
 
@@ -733,8 +736,6 @@ let make_room run (l : list_) =
         (fun i -> if i < l.count then l.items.(i) else cell Ty.Void VNull)
   end
 
-let written_ids = ref 0
-
 let rec expr run fr (e : Expr.t) : v =
   tick run;
   Option.iter (fun (f, _) -> f e) run.visit;
@@ -855,26 +856,26 @@ let rec expr run fr (e : Expr.t) : v =
   (* A new list computes what the expansion it stands for computes, as
      codegen emits it (Cgt.Nodes.Stat.list_expansion). *)
   | Expr.Make_list { list; body } ->
-      written_out (fun () -> expr run fr (Stat.list_expansion ~fresh:written ~list ~body e.Expr.ty))
+      written_out run (fun () -> expr run fr (Stat.list_expansion ~fresh:(written run) ~list ~body e.Expr.ty))
   | Expr.Push { list; value; stride; layout } ->
-      written_out (fun () -> expr run fr (Stat.push_expansion ~fresh:written ~list ~value ~stride ~layout))
+      written_out run (fun () -> expr run fr (Stat.push_expansion ~fresh:(written run) ~list ~value ~stride ~layout))
   | Expr.Held { id; scope; value; layout } ->
-      written_out (fun () -> expr run fr (Stat.held_expansion ~fresh:written ~id ~scope ~value ~layout))
+      written_out run (fun () -> expr run fr (Stat.held_expansion ~fresh:(written run) ~id ~scope ~value ~layout))
 
 and stats run fr body = List.iter (stat run fr) body
 
 (* An id for what a node stands for, which no local of the code run has:
    counting down from -1. *)
-and written () =
-  decr written_ids;
-  !written_ids
+and written run () =
+  run.written_id <- run.written_id - 1;
+  run.written_id
 
 (* Runs a node's expansion. Its ids are dead once it has run, so the next
    node takes them again: a loop that pushes keeps as many of them in the
    frame's table as its nodes nest deep, not one set per pass. *)
-and written_out f =
-  let before = !written_ids in
-  Fun.protect ~finally:(fun () -> written_ids := before) f
+and written_out run f =
+  let before = run.written_id in
+  Fun.protect ~finally:(fun () -> run.written_id <- before) f
 
 and stat run fr (s : Stat.t) =
   tick run;
