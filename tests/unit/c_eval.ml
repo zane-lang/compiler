@@ -288,7 +288,7 @@ let compile ?cc ?target base name source =
   let dir = Filename.concat base name in
   Sys.mkdir dir 0o755;
   write_all (Filename.concat dir "a.c") source;
-  let cc = match cc with Some cc -> cc | None -> Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+  let cc = match cc with Some cc -> cc | None -> Option.value ~default:"clang" (Switches.get Switches.cc) in
   match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target [ dir ] with
   | Ok [ { Foreign.sources = [ s ]; _ } ] -> Some s.Foreign.Compile.bitcode
   | _ -> None
@@ -349,7 +349,7 @@ let natively base bitcode =
      rounding mode. *)
   let mingw = "#ifdef __MINGW32__\ndouble roundeven(double x) { return __builtin_rint(x); }\nfloat roundevenf(float x) { return __builtin_rintf(x); }\n#endif\n" in
   write_all harness (Printf.sprintf "#include <stdio.h>\n%s%sint main(void) {\n%s  return 0;\n}\n" mingw decls calls);
-  let cc = Option.value ~default:"clang" (Sys.getenv_opt "ZANE_CC") in
+  let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
   let out = Filename.concat base "out.txt" in
   if Sys.command (Printf.sprintf "%s -w %s %s -o %s -lm && %s > %s" cc (Filename.quote harness) (Filename.quote bc) (Filename.quote exe) (Filename.quote exe) (Filename.quote out)) <> 0
   then None

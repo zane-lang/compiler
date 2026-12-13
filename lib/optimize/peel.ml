@@ -229,7 +229,7 @@ let rewrite copies (f : Func.t) : Func.t =
 (* The pass precedes every function's calls to itself with the copy, when the
    copy fits. The pass runs unless `ZANE_PARTIAL_INLINE` is 0. *)
 let program (p : Program.t) : Program.t =
-  if Sys.getenv_opt "ZANE_PARTIAL_INLINE" = Some "0" then p
+  if not (Switches.get Switches.partial_inline) then p
   else begin
     let copies = Hashtbl.create 16 in
     List.iter

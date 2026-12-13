@@ -1,0 +1,4 @@
+; The `ZANE_*` environment variables the compiler reads, each read in one
+; place (switches.ml). Every other library reads a variable through this one.
+(library
+ (name switches))

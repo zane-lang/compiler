@@ -156,31 +156,31 @@ let probe_stack triple m =
    `zig cc` made, which a build uses only with that `zig`. *)
 type released = { zig_cc : string option; runtimes : string option }
 
-(* The toolchain the compiler at [executable] was released in, read from
-   the environment [getenv]: one whose directory above the executable's
-   holds the release's `toolchain.coda`, as `bin/zanec`, `bin/zanec.exe`
-   and Linux's `lib/` loader that runs `libexec/zanec` all are. Its `zig
-   cc` links unless `ZANE_CC` names another C compiler, and its runtimes
-   are used only then and when `ZIG` names no other `zig`; a directory of
+(* The toolchain the compiler at [executable] was released in: one whose
+   directory above the executable's holds the release's `toolchain.coda`, as
+   `bin/zanec`, `bin/zanec.exe` and Linux's `lib/` loader that runs
+   `libexec/zanec` all are. Its `zig cc` links unless [cc], the value of
+   `ZANE_CC`, names another C compiler, and its runtimes are used only then
+   and when [zig], the value of `ZIG`, names no other `zig`; a directory of
    runtimes the environment names is never a released compiler's. *)
-let released ~executable ~getenv =
+let released ~executable ~cc ~zig =
   let root = Filename.dirname (Filename.dirname executable) in
   if not (Sys.file_exists (Filename.concat root "toolchain.coda")) then None
   else
-    let own = getenv "ZANE_CC" = None in
+    let own = cc = None in
     let zig_cc = Filename.concat (Filename.concat root "bin") (if Sys.win32 then "zig-cc.cmd" else "zig-cc") in
     Some
       {
         zig_cc = (if own then Some zig_cc else None);
-        runtimes = (if own && getenv "ZIG" = None then Some (Filename.concat (Filename.concat root "share") "runtime") else None);
+        runtimes = (if own && zig = None then Some (Filename.concat (Filename.concat root "share") "runtime") else None);
       }
 
-let release = lazy (released ~executable:Sys.executable_name ~getenv:Sys.getenv_opt)
+let release = lazy (released ~executable:Sys.executable_name ~cc:(Switches.get Switches.cc) ~zig:(Sys.getenv_opt "ZIG"))
 
 (* The C compiler that links: `ZANE_CC` if set, else a released
    toolchain's `zig cc`, else `clang`. *)
 let cc () =
-  match (Sys.getenv_opt "ZANE_CC", Lazy.force release) with
+  match (Switches.get Switches.cc, Lazy.force release) with
   | Some cc, _ -> cc
   | None, Some { zig_cc = Some cc; _ } -> cc
   | None, _ -> "clang"
@@ -189,7 +189,7 @@ let cc () =
    when it is set and *cc* otherwise: a release's, whose own C compiler
    writes bitcode newer than this LLVM reads (docs/design/lowering.md §7). *)
 let bitcode_cc () =
-  match Sys.getenv_opt "ZANE_BITCODE_CC" with Some "" | None -> cc () | Some cc -> cc
+  match Switches.get Switches.bitcode_cc with None -> cc () | Some cc -> cc
 
 (* The runtime as it is laid out in runtime/: its three headers beside the
    one translation unit that includes them. *)
@@ -244,7 +244,7 @@ let runtime_key ~cc ~identity ~triple flags =
 let bundled_dir () =
   match Lazy.force release with
   | Some { runtimes; _ } -> runtimes
-  | None -> ( match Sys.getenv_opt "ZANE_RUNTIME_OBJECTS" with Some "" | None -> None | Some dir -> Some dir)
+  | None -> Switches.get Switches.runtime_objects
 
 (* The name a runtime compiled with [level] for [triple] is bundled under.
    It names no C compiler, since a bundle is used only with the C compiler that
@@ -603,7 +603,7 @@ let lld_run command =
   else Error text
 
 (* Whether to report how a build links: `ZANE_VERBOSE` is set. *)
-let verbose () = match Sys.getenv_opt "ZANE_VERBOSE" with Some "" | None -> false | Some _ -> true
+let verbose () = Switches.get Switches.verbose
 
 include Link_errors
 
@@ -913,7 +913,7 @@ let link_c ~optimize tm m =
    links its runtime when `ZANE_CC` passes it `-fsanitize=thread`
    (docs/experiments/subject-regions/tsan-cc). Otherwise [pipeline] is as
    given. *)
-let thread_sanitizing () = Sys.getenv_opt "ZANE_TSAN" = Some "1"
+let thread_sanitizing () = Switches.get Switches.tsan
 
 let thread_sanitized m pipeline =
   if not (thread_sanitizing ()) then pipeline
@@ -1022,7 +1022,7 @@ let prepare_whole ?target ?(optimize = false) ?(tier = Tiers.Plain) ?fingerprint
              if optimize then rewrites tm m;
              (* A debugging aid: with `ZANE_DUMP_OPT` set to a path, the optimized
                 module is printed there as LLVM IR, for reading. *)
-             Option.iter (fun path -> Llvm.print_module path m) (Sys.getenv_opt "ZANE_DUMP_OPT"))
+             Option.iter (fun path -> Llvm.print_module path m) (Switches.get Switches.dump_opt))
       |> Fun.flip Result.bind (fun () -> finish_tier m ~hash exports definitions)
       |> Result.map (fun () -> (triple, tm, whole, apart)))
 

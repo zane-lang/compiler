@@ -21,7 +21,7 @@
    after its base is made, so a frame placed again, in a later iteration
    or by another inlined copy, is a new instance of it. *)
 
-let on () = Sys.getenv_opt "ZANE_FRAME_SCOPES" = Some "1"
+let on () = Switches.get Switches.frame_scopes
 
 let list_calls = [ "zane_list_push"; "zane_list_reserve"; "zane_list_room" ]
 
@@ -114,7 +114,7 @@ let func ctx m dl (f : Llvm.llvalue) =
           [] ranges
         |> List.rev
       in
-      if Sys.getenv_opt "ZANE_FRAME_SCOPES_DEBUG" = Some "1" then
+      if Switches.get Switches.frame_scopes_debug then
         Printf.eprintf "frame scopes: %s base %d: %d accesses, %d groups, %d list calls\n" (Llvm.value_name f) bi
           (List.length mine) (List.length groups)
           (List.length (List.filter (fun (i, _, _, _) -> Llvm.instr_opcode i = Llvm.Opcode.Call) mine));

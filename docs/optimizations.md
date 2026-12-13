@@ -17,7 +17,9 @@ lines and links there.
   description:
   - **Builds:** `every build`, `optimized only` (`--optimize`),
     `unoptimized only`, or `opt-in` (with the flag that turns it on). An
-    optimization a flag turns off names the flag after the builds.
+    optimization a flag turns off names the flag after the builds. A
+    `ZANE_*` variable that turns one on or off is declared in
+    `lib/switches/switches.ml`, which `zanec --switches` lists.
   - **Where:** the files that implement it.
   - **Design:** the section of `docs/design/` that explains it.
   - **Effect:** a measured result, or `not measured`.

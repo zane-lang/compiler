@@ -20,7 +20,7 @@
  (foreign_stubs
   (language c)
   (names clock_stubs))
- (libraries cgt diagnostic llvm unix))
+ (libraries cgt diagnostic llvm switches unix))
 
 (rule
  (target llvm_cxx.sexp)

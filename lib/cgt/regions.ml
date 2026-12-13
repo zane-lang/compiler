@@ -1110,7 +1110,7 @@ let assigned_moves ?(owned = fun _ _ -> false) (f : Func.t) =
                   in
                   reached after
                 in
-                if moved_here && unconditional && !takes = 1 && !addressed = 1 && Sys.getenv_opt "ZANE_ASSIGN_LET" <> Some "0" then
+                if moved_here && unconditional && !takes = 1 && !addressed = 1 && Switches.get Switches.assign_let then
                   let fe (e : Expr.t) =
                     match e.Expr.node with
                     | Expr.Take { address = { Expr.node = Expr.Address x; _ }; _ } when x = h ->

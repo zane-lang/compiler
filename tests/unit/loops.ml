@@ -14,7 +14,7 @@ let looped_pushes () =
     C.Stat.Eval (e (C.Expr.Push { list = e (C.Expr.Address 1) C.Ty.Ptr; value; stride = 8; layout = None }) C.Ty.Void)
   in
   let grow = e (C.Expr.Call { fn = "app$grow"; args = [ e (C.Expr.Local 2) C.Ty.Ptr ] }) C.Ty.I64 in
-  let on = Sys.getenv_opt "ZANE_LOOP_PUSHES" <> Some "0" in
+  let on = Switches.get Switches.loop_pushes in
   let looped = Codegen__Loop_shapes.looped_pushes ~list_facts:Cgt.List_pure.none in
   check "a loop's lone push has its room made ahead, unless switched off"
     (looped [ push (e (C.Expr.Int 3L) C.Ty.I64) ] = if on then [ (1, 8L) ] else []);
@@ -111,7 +111,7 @@ let invariant_lists () =
   let facts = ref Cgt.List_pure.none in
   let lists ?(own = fun x -> x = 5) body = fst (Codegen__Loop_shapes.invariant_lists ~list_facts:!facts ~own body) in
   let may_grow s = Codegen__Loop_shapes.may_grow ~list_facts:!facts s in
-  let on = Sys.getenv_opt "ZANE_HOIST_HANDLES" <> Some "0" in
+  let on = Switches.get Switches.hoist_handles in
   let hoisted = if on then [ xs ] else [] in
   check "a loop that only reads a list reads it once before" (lists [ read xs ] = hoisted);
   check "and one that also pushes onto a list only its function reaches" (lists [ read xs; push queue ] = hoisted);

@@ -464,7 +464,7 @@ let leads_back t ?(follow = inline) holder member =
    A variant's payload that leads back to it is boxed as before; a struct's
    member is boxed only when it leads back without passing through such a
    payload, since that payload's box already breaks the cycle. *)
-let one_box () = Sys.getenv_opt "ZANE_ONE_BOX" <> Some "0" && Sys.getenv_opt "ZANE_POOLED_VARIANTS" <> Some "1"
+let one_box () = Switches.get Switches.one_box && not (Switches.get Switches.pooled_variants)
 
 (* The members a struct's member leads through on its way back to the
    struct under [one_box]: the inline members, except a variant's payloads
@@ -486,14 +486,14 @@ let boxed t holder member =
 (* Experimental (docs/experiments/goose-comparison): with
    ZANE_POOLED_VARIANTS=1 in the environment, a variant whose payload leads
    back to it is pooled (docs/design/lowering.md L5). *)
-let pooling = Sys.getenv_opt "ZANE_POOLED_VARIANTS" = Some "1"
+let pooling () = Switches.get Switches.pooled_variants
 
 (* Default: only a roaming type has a mode to remove; every other type, a new one included, is
    returned as it is. *)
 let unroamed = function Ty.Roaming ty -> ty | ty -> ty
 
 let pooled t ty =
-  pooling
+  pooling ()
   &&
   let ty = underlying t (unroamed ty) in
   match definition t ty with
@@ -503,7 +503,7 @@ let pooled t ty =
 (* A struct that is a pooled variant's payload, inline in its node: a struct
    with a member of a pooled variant that leads back to the struct. *)
 let cycle_struct t ty =
-  pooling
+  pooling ()
   &&
   let ty = underlying t (unroamed ty) in
   match definition t ty with

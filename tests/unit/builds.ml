@@ -246,9 +246,7 @@ let linked_in_process () =
          ]
       && not (Build.unfound_library "cannot find -lmx" "m")
       && not (Build.unfound_library "unable to find dynamic system library \"mx\"" "m"));
-    Unix.putenv "ZANE_VERBOSE" "1";
-    let quiet = linked gnu ~output:"x" in
-    Unix.putenv "ZANE_VERBOSE" "";
+    let quiet = Switches.with_values [ ("ZANE_VERBOSE", Some "1") ] (fun () -> linked gnu ~output:"x") in
     check "ZANE_VERBOSE says why the C compiler links"
       (Result.is_ok quiet && Buffer.contents said = Printf.sprintf "zanec: `%s` links: its linker is not LLD\n" gnu);
     check "and is quiet when LLD links"
@@ -394,22 +392,22 @@ let released_toolchain () =
   Sys.mkdir root 0o755;
   Sys.mkdir bin 0o755;
   let executable = Filename.concat bin "zanec" in
-  let env vars name = List.assoc_opt name vars in
-  check "a compiler outside a release is told nothing" (Build.released ~executable ~getenv:(env []) = None);
+  check "a compiler outside a release is told nothing" (Build.released ~executable ~cc:None ~zig:None = None);
   Out_channel.with_open_bin (Filename.concat root "toolchain.coda") (fun oc -> output_string oc "commit x\n");
   let zig_cc = Filename.concat bin (if Sys.win32 then "zig-cc.cmd" else "zig-cc")
   and runtimes = Filename.concat (Filename.concat root "share") "runtime" in
   check "a released compiler links with its toolchain's zig cc and runtimes"
-    (Build.released ~executable ~getenv:(env []) = Some { zig_cc = Some zig_cc; runtimes = Some runtimes });
+    (Build.released ~executable ~cc:None ~zig:None = Some { zig_cc = Some zig_cc; runtimes = Some runtimes });
   check "as does Linux's loader, in lib/ beside bin/"
-    (Build.released ~executable:(Filename.concat (Filename.concat root "lib") "ld-linux-x86-64.so.2") ~getenv:(env [])
+    (Build.released ~executable:(Filename.concat (Filename.concat root "lib") "ld-linux-x86-64.so.2") ~cc:None ~zig:None
     = Some { zig_cc = Some zig_cc; runtimes = Some runtimes });
   check "another zig takes the runtimes, which only the toolchain's made"
-    (Build.released ~executable ~getenv:(env [ ("ZIG", "/other/zig") ]) = Some { zig_cc = Some zig_cc; runtimes = None });
+    (Build.released ~executable ~cc:None ~zig:(Some "/other/zig") = Some { zig_cc = Some zig_cc; runtimes = None });
   check "another C compiler takes both"
-    (Build.released ~executable ~getenv:(env [ ("ZANE_CC", "cc") ]) = Some { zig_cc = None; runtimes = None });
+    (Build.released ~executable ~cc:(Some "cc") ~zig:None = Some { zig_cc = None; runtimes = None });
   check "and runtimes the environment names are not a release's"
-    (Build.released ~executable ~getenv:(env [ ("ZANE_RUNTIME_OBJECTS", "/inherited") ])
+    (Switches.with_values [ ("ZANE_RUNTIME_OBJECTS", Some "/inherited") ] (fun () ->
+         Build.released ~executable ~cc:None ~zig:None)
     = Some { zig_cc = Some zig_cc; runtimes = Some runtimes })
 
 (* An optimized build takes the bodies of the runtime's functions it calls
@@ -452,9 +450,8 @@ exit 1
            while [ \"$1\" != -o ]; do shift; done; printf 'BC\\300\\336ZZZZZZZZ' > \"$2\"\n";
         Unix.chmod newer 0o755;
         check "a C compiler whose bitcode this LLVM cannot read gives none" (bitcode ~cc:newer = None);
-        Unix.putenv "ZANE_BITCODE_CC" newer;
-        check "the bitcode's own C compiler is the one ZANE_BITCODE_CC names" (Build.bitcode_cc () = newer);
-        Unix.putenv "ZANE_BITCODE_CC" "";
+        check "the bitcode's own C compiler is the one ZANE_BITCODE_CC names"
+          (Switches.with_values [ ("ZANE_BITCODE_CC", Some newer) ] Build.bitcode_cc = newer);
         check "and the C compiler otherwise" (Build.bitcode_cc () = Build.cc ())
       end;
       let unreadable = Filename.concat directory "unreadable.bc" in

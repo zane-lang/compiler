@@ -38,7 +38,7 @@ let fresh_list (e : Expr.t) =
    gives a call an address -- opens no region: its frame, when it is no
    larger than 4 KiB, is a slot on the machine stack. *)
 let light id body =
-  Sys.getenv_opt "ZANE_LIGHT_SCOPES" <> Some "0"
+  Switches.get Switches.light_scopes
   &&
   let scalar = Cgt.List_pure.scalar in
   let quiet fn = (Cgt.Runtime.facts fn).Cgt.Runtime.quiet in
@@ -223,7 +223,7 @@ let rec members_only (a : Expr.t) =
    and the list's items and count read, before the loop: its checks then compare with a count the loop
    does not change, which IRCE needs. *)
 let invariant_lists ~(list_facts : Cgt.List_pure.t) ?(own = fun _ -> false) body =
-  if Sys.getenv_opt "ZANE_HOIST_HANDLES" = Some "0" then ([], Hashtbl.create 1)
+  if not (Switches.get Switches.hoist_handles) then ([], Hashtbl.create 1)
   else
     let bound = Hashtbl.create 16 in
     Cgt.Traverse.walk_stats
@@ -561,7 +561,7 @@ let ranged_accesses body lists names =
   | _ -> []
 
 let ranged body lists names =
-  if Sys.getenv_opt "ZANE_LOOP_RANGES" <> Some "1" || lists = [] then [] else ranged_accesses body lists names
+  if (not (Switches.get Switches.loop_ranges)) || lists = [] then [] else ranged_accesses body lists names
 
 (* Whether a loop's [body] reads or writes an element at an index it steps
    itself, apart from the loop's counter: a local the body assigns once, to
@@ -764,7 +764,7 @@ let around id (s : Stat.t) =
   | _ -> []
 
 let looped_pushes ~(list_facts : Cgt.List_pure.t) body =
-  if Sys.getenv_opt "ZANE_LOOP_PUSHES" = Some "0" then []
+  if not (Switches.get Switches.loop_pushes) then []
   else
     let lists =
       List.sort_uniq compare

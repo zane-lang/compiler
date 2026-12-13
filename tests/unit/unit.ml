@@ -1412,7 +1412,7 @@ let light_references () =
   let e node ty = { C.Expr.node; ty } in
   let stored = C.Stat.Let { id = 3; value = e (C.Expr.Convert (e (C.Expr.Address 2) C.Ty.Ptr)) C.Ty.Ref } in
   let scalar = C.Stat.Let { id = 3; value = e (C.Expr.Int 1L) C.Ty.I64 } in
-  let on = Sys.getenv_opt "ZANE_LIGHT_SCOPES" <> Some "0" in
+  let on = Switches.get Switches.light_scopes in
   check "a scope of scalars is light, unless switched off" (Codegen__Loop_shapes.light 1 [ scalar ] = on);
   check "not when it stores a reference" (Codegen__Loop_shapes.light 1 [ stored ] = (on && not (Cgt.Ref32.frames ())))
 
@@ -1517,6 +1517,7 @@ let () =
   Traversals.run check;
   Type_children.run check;
   Supplier.run check;
+  Switch_readings.run check;
   Provenance.run check;
   Type_members.run check;
   Layout_predicates.run check;

@@ -36,7 +36,7 @@ let image b =
 
 (* With `ZANE_FRAME_REFS_CHECK=1` when compiling, an encoded frame
    reference is checked to fit 32 bits, and the program traps if not. *)
-let checked () = Sys.getenv_opt "ZANE_FRAME_REFS_CHECK" = Some "1"
+let checked () = Switches.get Switches.frame_refs_check
 
 (* A reference from its 32-bit form, and the 32-bit form of a reference:
    its distance from the image. *)

@@ -20,7 +20,7 @@
    (:include lld_cxx.sexp)))
  (c_library_flags
   (:include lld_libs.sexp))
- (libraries cache cgt diagnostic rewrite runtime_source unix llvm llvm_analysis llvm_irreader llvm_bitreader llvm_linker llvm_target llvm_passbuilder llvm_all_backends))
+ (libraries cache cgt diagnostic rewrite runtime_source unix switches llvm llvm_analysis llvm_irreader llvm_bitreader llvm_linker llvm_target llvm_passbuilder llvm_all_backends))
 
 (rule
  (target abi.ml)

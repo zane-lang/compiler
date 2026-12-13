@@ -308,7 +308,7 @@ let place env b t p v l =
      touch a list's handle and can keep its count in a register through a
      loop of pushes. *)
   | (Ty.Struct ts | Ty.Packed (Ty.Struct ts))
-    when Sys.getenv_opt "ZANE_LOOP_PUSHES" <> Some "0"
+    when Switches.get Switches.loop_pushes
          (* Default: only a scalar member is stored on its own; a struct with a member of any other
             type, a new one included, is stored whole, which is always correct. *)
          && List.for_all (function Ty.I1 | Ty.I8 | Ty.I32 | Ty.I64 | Ty.F32 | Ty.F64 -> true | _ -> false) ts ->

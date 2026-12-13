@@ -57,10 +57,7 @@ open Cgt.Nodes
 (* The slots a loop runs at once: 32, or ZANE_INTERLEAVE_WAYS from 2 to 128,
    the widest the model measured; each slot is a copy of the body, so a
    wider setting is ignored rather than allowed to blow the build up. *)
-let ways () =
-  match Option.bind (Sys.getenv_opt "ZANE_INTERLEAVE_WAYS") int_of_string_opt with
-  | Some w when w >= 2 && w <= 128 -> w
-  | _ -> 32
+let ways () = Switches.get Switches.interleave_ways
 
 (* The bytes of the lists a walk reads below which the loop runs plain:
    the I5 sweep's crossing for `chains` (docs/experiments/prefetch-reorder,
@@ -755,14 +752,12 @@ let plan ~symbol ~params ~fresh ~counter:(x, step) ~x_ty ~count original =
         Stat.Leave gate;
       ]
   in
-  if Sys.getenv_opt "ZANE_INTERLEAVE_REPORT" = Some "1" then
+  if Switches.get Switches.interleave_report then
     prerr_endline (Printf.sprintf "interleaved %s, retired %s" symbol (if order_free then "in any order" else "in order"));
   [
     eval_expand gate
       [ Stat.Let { id = total; value = count }; Stat.If { cond; body = interleaved }; Stat.Repeat { count = g total; pass = None; body = original } ];
   ]
-
-let reporting () = Sys.getenv_opt "ZANE_INTERLEAVE_REPORT" = Some "1"
 
 (* The interleaved form of the loop [Repeat { count; body }] in [f], when
    it qualifies. ZANE_INTERLEAVE_REPORT=1 reports which loops holding a walk
@@ -772,7 +767,7 @@ let attempt (f : Func.t) ~fresh count body =
   | Some counter, Stat.Assign { value; _ } :: _ when value.Expr.ty = Ty.I64 -> (
       try Some (plan ~symbol:f.Func.symbol ~params:f.Func.params ~fresh ~counter ~x_ty:value.Expr.ty ~count body)
       with Refused at ->
-        if reporting () && holds_walk body then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
+        if Switches.get Switches.interleave_report && holds_walk body then prerr_endline (Printf.sprintf "left alone %s (%s)" f.Func.symbol at);
         None)
   (* Default: only a loop whose last statement steps a counter of [I64] is interleaved. *)
   | _ -> None
@@ -780,7 +775,7 @@ let attempt (f : Func.t) ~fresh count body =
 (* [f] with each counted loop that qualifies made to interleave, unless
    ZANE_INTERLEAVE=0. *)
 let func (f : Func.t) =
-  if Sys.getenv_opt "ZANE_INTERLEAVE" = Some "0" then f
+  if not (Switches.get Switches.interleave) then f
   else
     let next = ref (Cgt.Traverse.largest_id f.Func.body) in
     let fresh () =

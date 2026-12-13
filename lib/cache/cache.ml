@@ -10,7 +10,7 @@
    none. *)
 let dir () =
   let set name = match Sys.getenv_opt name with Some "" | None -> None | Some dir -> Some dir in
-  match set "ZANE_CACHE_DIR" with
+  match Switches.get Switches.cache_dir with
   | Some dir -> Some dir
   | None -> (
       let zane base = Some (Filename.concat base "zane") in

@@ -351,7 +351,7 @@ and layout ?path st span (t : Tty.t) : Layout.t =
 
 (* Experimental packed nodes (`ZANE_PACKED_NODES=1`): a node's sum and the
    payload struct inside it with no padding, the tag one byte. *)
-let packed_nodes () = Sys.getenv_opt "ZANE_PACKED_NODES" = Some "1"
+let packed_nodes () = Switches.get Switches.packed_nodes
 
 let packing t = if packed_nodes () then Nodes.Ty.Packed t else t
 

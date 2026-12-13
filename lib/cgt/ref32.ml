@@ -4,9 +4,6 @@
    package's dynamic library takes none of the parts that place memory near
    the image, whatever the variables are ([library]). *)
 
-(* A switch that is on unless set to `0`. *)
-let switch name = Sys.getenv_opt name <> Some "0"
-
 (* The target's triple, when the build names one; the host's otherwise. *)
 let target : string option ref = ref None
 
@@ -64,7 +61,7 @@ let image_symbol () =
    image's start; and a list's handle is 16 bytes, its count and room 32
    bits each, the room counted in elements. A dynamic library's build
    leaves it off ([library]). *)
-let frames () = switch "ZANE_FRAME_REFS" && not !library
+let frames () = Switches.get Switches.frame_refs && not !library
 
 (* `ZANE_CHUNK_BOXES`: a boxed member's block is stored in 32 bits as its
    MiB's number, which the runtime gives each MiB of a context's frames and
@@ -83,10 +80,9 @@ let frames () = switch "ZANE_FRAME_REFS" && not !library
 let chunk_boxes () =
   frames ()
   &&
-  match Sys.getenv_opt "ZANE_CHUNK_BOXES" with
-  | Some "1" -> true
-  | Some "0" -> false
-  | Some _ | None -> image () = Mach_o && switch "ZANE_IMAGE_BOXES"
+  match Switches.get Switches.chunk_boxes with
+  | Some chosen -> chosen
+  | None -> image () = Mach_o && Switches.get Switches.image_boxes
 
 (* `ZANE_IMAGE_BOXES`, with frame references: the runtime takes its chunks
    from a window within 16 GiB of the program's image (runtime/region.c),
@@ -94,18 +90,18 @@ let chunk_boxes () =
    image in 8-byte units, in 32 bits ([Nodes.Ty.Box32]). Chunk boxes also
    store 32 bits, with their own encoding, and take the place of image
    boxes when they are on. *)
-let image_boxes () = frames () && (switch "ZANE_IMAGE_BOXES" || chunk_boxes ())
+let image_boxes () = frames () && (Switches.get Switches.image_boxes || chunk_boxes ())
 
 (* `ZANE_NICHE_SUMS`, with 32-bit boxes: a sum whose first case carries
    nothing and whose second case is a box or a reference is laid out as that
    word alone, with 0 for the first case: a box never names the image's first
    byte, nor MiB number 0, and a reference never names the image's first
    byte. *)
-let niche () = image_boxes () && switch "ZANE_NICHE_SUMS"
+let niche () = image_boxes () && Switches.get Switches.niche_sums
 
 (* Experimental: with `ZANE_BUMP_REGIONS=1`, emitted code takes a box's
    block, or an empty list's first block, only at the innermost region's
    frontier: it never pops a block that a value returned early, and keeps no
    count of the blocks handed out, so a block's only cost is the frontier's
    load and store. A returned block waits for its scope to drain. *)
-let bump () = Sys.getenv_opt "ZANE_BUMP_REGIONS" = Some "1"
+let bump () = Switches.get Switches.bump_regions
