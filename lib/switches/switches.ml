@@ -36,10 +36,12 @@ let declare name ~about ~home ~default decode =
   { variable; decode }
 
 (* On unless set to `0`. *)
-let on_unless_zero name ~about ~home = declare name ~about ~home ~default:"on; `0` turns it off" (fun v -> v <> Some "0")
+let on_unless_zero name ~about ~home =
+  declare name ~about ~home ~default:"on; `0` turns it off" (fun v -> v <> Some "0")
 
 (* Off unless set to `1`. *)
-let off_unless_one name ~about ~home = declare name ~about ~home ~default:"off; `1` turns it on" (fun v -> v = Some "1")
+let off_unless_one name ~about ~home =
+  declare name ~about ~home ~default:"off; `1` turns it on" (fun v -> v = Some "1")
 
 (* A non-empty value, or [None]. *)
 let text name ~about ~home ~default =
@@ -53,7 +55,8 @@ let goose = Experiment "goose-comparison"
 
 let frame_refs =
   on_unless_zero "ZANE_FRAME_REFS" ~home:goose
-    ~about:"a stored reference is its 32-bit distance from the program image's start (Cgt.Ref32.frames)"
+    ~about:
+      "a stored reference is its 32-bit distance from the program image's start (Cgt.Ref32.frames)"
 
 let frame_refs_check =
   off_unless_one "ZANE_FRAME_REFS_CHECK" ~home:goose
@@ -61,7 +64,8 @@ let frame_refs_check =
 
 let image_boxes =
   on_unless_zero "ZANE_IMAGE_BOXES" ~home:goose
-    ~about:"a boxed member is stored in 32 bits as its distance from the image (Cgt.Ref32.image_boxes)"
+    ~about:
+      "a boxed member is stored in 32 bits as its distance from the image (Cgt.Ref32.image_boxes)"
 
 (* [Some true] with `1`, [Some false] with `0`, and [None] otherwise, which
    leaves the choice to the target (Cgt.Ref32.chunk_boxes). *)
@@ -75,7 +79,8 @@ let chunk_boxes =
 
 let niche_sums =
   on_unless_zero "ZANE_NICHE_SUMS" ~home:goose
-    ~about:"a sum whose first case carries nothing and whose other cases carry a 32-bit box is one word"
+    ~about:
+      "a sum whose first case carries nothing and whose other cases carry a 32-bit box is one word"
 
 let bump_regions =
   off_unless_one "ZANE_BUMP_REGIONS" ~home:goose
@@ -103,7 +108,9 @@ let pool_unchecked =
 
 let loop_pushes =
   on_unless_zero "ZANE_LOOP_PUSHES" ~home:goose
-    ~about:"a loop's calls of a function that is one push are written out as the push, and room is made before the loop"
+    ~about:
+      "a loop's calls of a function that is one push are written out as the push, and room is made \
+       before the loop"
 
 let light_scopes =
   on_unless_zero "ZANE_LIGHT_SCOPES" ~home:goose
@@ -147,7 +154,9 @@ let interleave_ways =
 
 let interleave_report =
   off_unless_one "ZANE_INTERLEAVE_REPORT" ~home:(Design "interleaving.md")
-    ~about:"names each loop holding a walk that was interleaved and, for the rest, the check that refused it"
+    ~about:
+      "names each loop holding a walk that was interleaved and, for the rest, the check that \
+       refused it"
 
 let frame_scopes =
   off_unless_one "ZANE_FRAME_SCOPES" ~home:(Experiment "langarena-vs-goose")
@@ -179,12 +188,15 @@ let runtime_objects =
     ~default:"a release's own; none otherwise"
 
 let cache_dir =
-  text "ZANE_CACHE_DIR" ~home:Tooling ~about:"the directory that keeps compiled files between builds"
+  text "ZANE_CACHE_DIR" ~home:Tooling
+    ~about:"the directory that keeps compiled files between builds"
     ~default:"the system's cache directory"
 
 let verbose =
-  declare "ZANE_VERBOSE" ~home:Tooling ~about:"reports how a build links" ~default:"off; any value turns it on"
-    (function Some "" | None -> false | Some _ -> true)
+  declare "ZANE_VERBOSE" ~home:Tooling ~about:"reports how a build links"
+    ~default:"off; any value turns it on" (function
+    | Some "" | None -> false
+    | Some _ -> true)
 
 let dump_opt =
   text "ZANE_DUMP_OPT" ~home:Tooling ~about:"the path the optimized module is printed to as LLVM IR"
@@ -203,7 +215,9 @@ let environment = lazy (List.map (fun v -> (v.name, Sys.getenv_opt v.name)) all)
 let given : (string * string option) list ref = ref []
 
 let value name =
-  match List.assoc_opt name !given with Some v -> v | None -> List.assoc name (Lazy.force environment)
+  match List.assoc_opt name !given with
+  | Some v -> v
+  | None -> List.assoc name (Lazy.force environment)
 
 (* The value of [switch]. *)
 let get switch = switch.decode (value switch.variable.name)
