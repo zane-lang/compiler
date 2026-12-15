@@ -1607,7 +1607,10 @@ both branches carry (§3.11). A generic body reaches them through
 `Requirements.carried_requirements`, which keeps a requirement of `A` under
 `or` when `B` carries one alike: of the same form and name, each matching
 the other with the parameter in place of both kinds, apart from parameter
-names (`Requirements.same_requirement`). Passing a parameter on is judged
+names, `mut` included (`Requirements.same_requirement`). Only the place
+where `A` or `B` stands for the satisfying type is replaced; in
+`f(this A, x T A)` the `A` of `T` stays. Requirements alike in this way
+are kept once, whether `K` declares them or carries them. Passing a parameter on is judged
 by declared kind: an `or` carries a kind both branches name. Two requirements of
 one kind with one name are one overload set, checked as any verbs' are
 (`Verb_signatures.run`). Requirements exist only

@@ -163,7 +163,11 @@ alias Synth.Dsp = SynthDsp;         // rejected: a syntax error
 
 Reconciling means adding both declaration forms, their resolution after a
 type (and through an alias), and the program's initialization of the
-constants.
+constants. Under `or`, two alias or constant requirements are then one when
+their right-hand side or type is equal, and a requirement that writes an
+alias of a branch, such as `A.Item`, is carried only when the `or` kind also
+carries that alias (`generics.md` §3.11); `Requirements.same_requirement`
+compares verbs alone until then.
 
 ---
 

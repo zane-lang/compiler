@@ -1698,6 +1698,14 @@ File "fixtures/typing/reject/bad/requirements.zn", line 109, characters 5-13:
 109 |     x:dull();
     |     ^^^^^^^^
 Error: this applies the method `dull` to a veiled value, whose type is the type parameter `T`, and its kind `Dulled` requires no method `dull`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `dulled`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 121, characters 5-14:
+121 |     x!knock();
+    |     ^^^^^^^^^
+Error: this applies the method `knock` to a veiled value, whose type is the type parameter `T`, and its kind `Rapped` requires no method `knock`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `rapped`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 135, characters 5-16:
+135 |     x:fasten(y);
+    |     ^^^^^^^^^^^
+Error: this applies the method `fasten` to a veiled value, whose type is the type parameter `T`, and its kind `Fastened` requires no method `fasten`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `clasped`, which nothing instantiates)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^

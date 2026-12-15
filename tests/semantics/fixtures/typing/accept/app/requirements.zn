@@ -143,6 +143,16 @@ Unit glazed(x T Lacquered) {
     buffedUp(x);
     return Unit();
 }
+/// Requirements equal once each kind's name is `K` are one requirement,
+/// whether `K` carries them or declares them: `Varnished` restates
+/// `burnish` and reaches it again through `Burnished`, and a body applies
+/// it unambiguously (§3.11).
+kind Varnished = Lacquered and Burnished;
+Unit burnish(this Varnished);
+Unit varnished(x T Varnished) {
+    x:burnish();
+    return Unit();
+}
 type Brooch = struct { shine Int; }
 Brooch() => init{ shine = Int(1); }
 Unit burnish(this Brooch) => Unit();
@@ -170,6 +180,7 @@ Unit armed() {
     innCap Int = capOf(Inn);
     slashed(Saber());
     glazed(Brooch());
+    varnished(Brooch());
     rooms Int = Inn.vacancy() ? full {
         resolve full;
     }

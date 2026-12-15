@@ -1346,6 +1346,7 @@ package app
   decl Verb slashed | Unit slashed(b T Bladed) => Unit()
   decl Verb buffedUp | Unit buffedUp(x T Burnished) => Unit()
   decl Verb glazed | Unit glazed(x T Lacquered) … fedUp(x); return Unit(); }
+  decl Verb varnished | Unit varnished(x T Varnish … urnish(); return Unit(); }
   decl Type Brooch | type Brooch = struct { shine Int; }
   decl Verb Brooch | Brooch() => init{ shine = Int(1); }
     block | => init{ shine = Int(1); }
@@ -1422,6 +1423,9 @@ package app
           expr Construct Saber | Saber()
       stat Expr | glazed(Brooch());
         expr Call glazed | glazed(Brooch())
+          expr Construct Brooch | Brooch()
+      stat Expr | varnished(Brooch());
+        expr Call varnished | varnished(Brooch())
           expr Construct Brooch | Brooch()
       stat Let | rooms Int = Inn.vacancy() ? full { resolve full; }
         local rooms | rooms
@@ -2637,6 +2641,14 @@ instances
             expr Integer_lit | 2
       stat Expr | buffedUp(x);
         expr Call buffedUp | buffedUp(x)
+          expr Var x | x
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance varnished with T = app$Brooch | Unit varnished(x T Varnish … urnish(); return Unit(); }
+    param x | x T Varnished
+    block | { x:burnish(); return Unit(); }
+      stat Expr | x:burnish();
+        expr Call burnish | x:burnish()
           expr Var x | x
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
