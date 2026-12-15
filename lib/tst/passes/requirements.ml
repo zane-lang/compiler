@@ -62,13 +62,23 @@ let rec resolved verbs (k : Ty.kind_expr) =
   | Ty.Or_kind (a, b) -> Ty.Or_kind (resolved verbs a, resolved verbs b)
 
 (* Whether two resolved kind expressions are equal: a declared kind by its
-   identity, every other one by its structure. *)
+   identity, and kinds joined by `and`, or by `or`, as the sets of what
+   they join, so `A and B` is `B and A`, and `A and A` is `A`. *)
 let rec same_kind (a : Ty.kind_expr) (b : Ty.kind_expr) =
+  let rec joined ~conj (k : Ty.kind_expr) =
+    match (k, conj) with
+    | Ty.And_kind (x, y), true | Ty.Or_kind (x, y), false -> joined ~conj x @ joined ~conj y
+    (* Default: any other kind, a new one included, is one operand. *)
+    | _ -> [ k ]
+  in
+  let same_set xs ys =
+    List.for_all (fun x -> List.exists (same_kind x) ys) xs && List.for_all (fun y -> List.exists (same_kind y) xs) ys
+  in
   match (a, b) with
+  | Ty.And_kind _, _ | _, Ty.And_kind _ -> same_set (joined ~conj:true a) (joined ~conj:true b)
+  | Ty.Or_kind _, _ | _, Ty.Or_kind _ -> same_set (joined ~conj:false a) (joined ~conj:false b)
   | Ty.Value_kind, Ty.Value_kind | Ty.Reference_kind, Ty.Reference_kind -> true
   | Ty.Declared_kind (x, _), Ty.Declared_kind (y, _) -> x = y
-  | Ty.And_kind (a1, a2), Ty.And_kind (b1, b2) | Ty.Or_kind (a1, a2), Ty.Or_kind (b1, b2) ->
-      same_kind a1 b1 && same_kind a2 b2
   (* Default: two different forms of kind, a new one included, differ. *)
   | _ -> false
 
@@ -180,7 +190,9 @@ let missing env =
   let satisfies t k = Type_decls.satisfies env t k in
   let verbs = Env.verbs env in
   fun (t : Ty.t) (tid : Ty.type_id) ->
-    let key = (Ty.canonical [ t ], tid) in
+    (* Keyed on the type itself: two spellings that differ only in the
+       kinds of their parameters can differ in what they satisfy. *)
+    let key = (t, tid) in
     match Hashtbl.find_opt answers key with
     | Some answer -> answer
     | None when Hashtbl.mem asking key -> None
@@ -211,7 +223,7 @@ let missing env =
 
 let install env =
   let verbs = Env.verbs env in
-  Type_decls.install_requirements ~missing:(missing env)
+  Type_decls.install_requirements env ~missing:(missing env)
     ~has_requirements:(fun tid -> Verbs.requirements verbs tid <> [])
 
 (* ---------------------------------------------------------------------- *)
@@ -219,16 +231,14 @@ let install env =
 (* ---------------------------------------------------------------------- *)
 
 (* Each declared kind with requirements a type parameter of kind [k]
-   carries (generics.md §3.11): those [k] names, and those both branches of
-   an `or` expression name. *)
+   carries (generics.md §3.11): those [k] names, through `and`. A kind
+   declared with `A or B` carries only its own, even where both branches
+   carry the requirements of a third kind. *)
 let rec carried (k : Ty.kind_expr) =
   match k with
   | Ty.Declared_kind (tid, inner) -> tid :: carried inner
   | Ty.And_kind (a, b) -> carried a @ carried b
-  | Ty.Or_kind (a, b) ->
-      let on_b = carried b in
-      List.filter (fun tid -> List.mem tid on_b) (carried a)
-  | Ty.Value_kind | Ty.Reference_kind -> []
+  | Ty.Or_kind _ | Ty.Value_kind | Ty.Reference_kind -> []
 
 (* The requirements of the kind of [p] that [wanted] selects, each with
    [p] itself in place of [r.self], veiled: what a generic body may apply to a

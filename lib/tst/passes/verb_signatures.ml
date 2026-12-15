@@ -536,22 +536,33 @@ let params_key erase (s : S.t) = Ty.canonical (List.map (fun (p : S.param) -> er
    parameters of kinds that no type satisfies both: one within `Type`, the
    other within `#Type`. Every type falls on one side, so at most one of
    them is viable at any call, and they are different overloads
-   (functions.md §4.1). The parameters pair up in order of first
-   occurrence, as [Ty.canonical] numbers them. *)
+   (functions.md §4.1). The two are compared only when their parameter
+   types have the same structure ([params_key]), so walking both together
+   pairs each parameter with the parameter at the same position. *)
 let opposite_sides (a : S.t) (b : S.t) =
-  let order (s : S.t) =
-    List.fold_left
-      (fun seen (p : S.param) ->
-        let found = match p.binds with Some q -> [ q ] | None -> Ty.free_params p.ty in
-        seen @ List.filter (fun (q : Ty.param) -> not (List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) seen)) found)
-      [] s.params
+  let rec paired (x : Ty.t) (y : Ty.t) =
+    match (Ty.strip_mode x, Ty.strip_mode y) with
+    | Ty.Param p, Ty.Param q -> [ (p, q) ]
+    (* Default: any other pair, a new type included, pairs the parameters
+       its components hold, compared without their modes as [params_key]
+       compares them. *)
+    | _ -> (
+        match Ty.zip (Ty.strip_mode x) (Ty.strip_mode y) with
+        | Some (parts, _) -> List.concat_map (fun (x, y) -> paired x y) parts
+        | None -> [])
   in
-  let opposite (p : Ty.param) (q : Ty.param) =
+  let slot (p : S.param) (q : S.param) =
+    match (p.S.binds, q.S.binds) with
+    | Some g, Some h -> [ (g, h) ]
+    (* Default: a value parameter's type pairs what it holds. *)
+    | _ -> paired p.S.ty q.S.ty
+  in
+  let opposite ((p : Ty.param), (q : Ty.param)) =
     (Ty.within_value p.Ty.of_kind && Ty.within_reference q.Ty.of_kind)
     || (Ty.within_reference p.Ty.of_kind && Ty.within_value q.Ty.of_kind)
   in
-  let xs = order a and ys = order b in
-  List.length xs = List.length ys && List.exists2 opposite xs ys
+  List.compare_lengths a.S.params b.S.params = 0
+  && List.exists opposite (List.concat (List.map2 slot a.S.params b.S.params))
 
 let check_overload_set env what (sigs : (decl * S.t) list) =
   let sigs = List.filter (fun (_, (s : S.t)) -> not (List.exists (fun (p : S.param) -> Ty.contains_error p.ty) s.params)) sigs in
@@ -833,7 +844,7 @@ let package_kinds env (d : decl) =
    [Requirements] matches each type against. It names no other kind as a
    type, and may introduce type and number parameters as any verb does,
    which a match introduces too. *)
-let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
+let requirement env (tables : verbs) ~required (d : decl) (v : N.Verb_decl.t) =
   let kinds = package_kinds env d in
   let bound = List.map (fun ((tid : Ty.type_id), self) -> (tid.Ty.name, Ty.Type (Ty.Param self))) kinds in
   let cite = Cite.spec "generics.md" [ "3.11" ] in
@@ -856,7 +867,9 @@ let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
               @ match s.S.kind with S.Constructor { associated = Some t; _ } -> [ t ] | _ -> [])
           in
           match List.filter (fun (_, self) -> mentions self) kinds with
-          | [ (tid, self) ] -> Hashtbl.add tables.requirements tid { self; signature = s; span = d.span }
+          | [ (tid, self) ] ->
+              Hashtbl.add tables.requirements tid { self; signature = s; span = d.span };
+              required := (tid, (d, s)) :: !required
           | [] ->
               error env d.span
                 (cite "a declaration without a body is a kind's requirement, and writes the name of a kind of its \
@@ -885,14 +898,14 @@ type reads =
    environment's view of this pass's group. *)
 let run (env : reads Env.t) (tables : verbs) =
   promote env tables;
-  let built = ref [] in
+  let built = ref [] and required = ref [] in
   List.iter
     (fun pkg_name ->
       let pkg = package env pkg_name in
       List.iter
         (fun (d : decl) ->
           match d.kind with
-          | Verb v when v.N.Verb_decl.required -> requirement env tables d v
+          | Verb v when v.N.Verb_decl.required -> requirement env tables ~required d v
           | Verb v -> (
               match build env tables d v with
               | None -> ()
@@ -920,20 +933,26 @@ let run (env : reads Env.t) (tables : verbs) =
     in
     (d.package, kind)
   in
+  let check_group group =
+    match group with
+    | [] | [ _ ] -> ()
+    | ((_, (s : S.t)) :: _) as group ->
+        let what =
+          match s.kind with
+          | S.Function -> "function"
+          | S.Method -> "method"
+          | S.Operator | S.Flip -> "operator"
+          | S.Subscript -> "subscript"
+          | S.Constructor _ -> "constructor"
+        in
+        check_overload_set env what group
+  in
+  (* Two requirements of one kind with one name follow the overload rules
+     of any two verbs (generics.md §3.11). *)
   List.iter
-    (fun group ->
-      match group with
-      | [] | [ _ ] -> ()
-      | ((_, (s : S.t)) :: _) as group ->
-          let what =
-            match s.kind with
-            | S.Function -> "function"
-            | S.Method -> "method"
-            | S.Operator | S.Flip -> "operator"
-            | S.Subscript -> "subscript"
-            | S.Constructor _ -> "constructor"
-          in
-          check_overload_set env what group)
+    (fun group -> check_group (List.map snd group))
+    (group_by (fun ((tid : Ty.type_id), item) -> (tid, key item)) (List.rev !required));
+  List.iter check_group
     (group_by
        (fun ((d, s) as item) ->
          match s.S.kind with

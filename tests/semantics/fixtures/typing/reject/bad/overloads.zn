@@ -44,3 +44,9 @@ Unit main(argument Int) => Unit();
 Int?Unit main() {
 	abort Unit();
 }
+
+/// Parameters renamed and introduced in another order are paired by
+/// position: here each position takes the same side in both, so the two
+/// take the same parameter types (functions.md §4.1).
+Int resided(x T Type, y U #Type) => Int(1);
+Int resided(x V Type, y W #Type) => Int(2);

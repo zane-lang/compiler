@@ -1030,6 +1030,8 @@ package app
   decl Verb modeNamed | Int modeNamed(T Either) => Int(1)
   decl Verb modeNamed | Int modeNamed(^T #Type) => Int(2)
   decl Verb modeNamed | Int modeNamed(&T #Type) => Int(3)
+  decl Verb sided | Int sided(x T Type, y U #Type) => Int(1)
+  decl Verb sided | Int sided(x U #Type, y T Type) => Int(2)
   decl Verb storedBy | Int storedBy(value T Type) => Int(1)
   decl Verb storedBy | Int storedBy(value ^T #Type) => Int(2)
   decl Verb listed | Int listed(values &@primit … ListRef[T Type]) => Int(1)
@@ -1332,6 +1334,16 @@ package app
         expr Construct @primitives$I64 | Int(9)
           expr Integer_lit | 9
   decl Verb capOf | Int capOf(T Capped) => T.cap()
+  decl Type Saber | type Saber = struct { edge Int; }
+  decl Verb Saber | Saber() => init{ edge = Int(1); }
+    block | => init{ edge = Int(1); }
+      stat Return | => init{ edge = Int(1); }
+        expr Init | init{ edge = Int(1); }
+          field edge | edge = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb cut | Unit cut(this Saber, x U Annealed) => Unit()
+  decl Verb slashed | Unit slashed(b T Bladed) => Unit()
   decl Verb Inn.vacancy | Int?Int Inn.vacancy() { abort Int(0); }
     block | { abort Int(0); }
       stat Abort | abort Int(0);
@@ -1384,6 +1396,9 @@ package app
         local innCap | innCap
         expr Call capOf | capOf(Inn)
           expr Type_arg app$Inn | Inn
+      stat Expr | slashed(Saber());
+        expr Call slashed | slashed(Saber())
+          expr Construct Saber | Saber()
       stat Let | rooms Int = Inn.vacancy() ? full { resolve full; }
         local rooms | rooms
         expr Construct Inn.vacancy | Inn.vacancy()
@@ -2575,6 +2590,11 @@ instances
     block | => T.cap()
       stat Return | => T.cap()
         expr Construct Inn.cap | T.cap()
+  instance slashed with T = app$Saber | Unit slashed(b T Bladed) => Unit()
+    param b | b T Bladed
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
     param step | step [@primitives$Bool|this S] mut

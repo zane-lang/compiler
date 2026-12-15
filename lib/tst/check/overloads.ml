@@ -521,7 +521,9 @@ let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option li
      candidate is a no-match error. Two misses are kept instead, so the
      candidate selected reports them at their origin (generics.md §3.12):
      a bare literal, which the compiler reports at the literal, and a type
-     parameter of the calling body, which the body passes on. *)
+     parameter of the calling body, which the body passes on. Such a call
+     requests its instance, [Instances.unsatisfied] reports the miss there,
+     and the instance is not made. *)
   let viable found =
     match List.filter (fun o -> kind_misses env o = []) found with
     | [] ->
@@ -582,11 +584,6 @@ let conflict_in (s : S.t) slots =
 let marked_conflict (cands : S.t list) (slots_for : S.t -> actual option list option) =
   List.find_map (fun s -> Option.bind (slots_for s) (conflict_in s)) cands
 
-(* An argument as a message names it: a type passed as an argument by the
-   type it names, `type &Enemy`, since its mark selects the overload. *)
-(* A type parameter of a candidate that a call's argument would fill, nested
-   in a type, with a `^` or `&` type, which a verb's `T` never is
-   (generics.md §3.10): the parameter and the marked type. *)
 (* The first candidate, by phase, that matches the call but for a type it
    infers missing the kind of its parameter, with that parameter and type. *)
 let kind_missed env (cands : S.t list) (slots_for : S.t -> actual option list option) =
@@ -600,6 +597,9 @@ let kind_missed env (cands : S.t list) (slots_for : S.t -> actual option list op
         cands)
     [ Direct; Generic ]
 
+(* A type parameter of a candidate that a call's argument would fill, nested
+   in a type, with a `^` or `&` type, which a verb's `T` never is
+   (generics.md §3.10): the parameter and the marked type. *)
 let marked_nested (cands : S.t list) (slots_for : S.t -> actual option list option) =
   let rec find pattern actual =
     match (pattern, actual) with
@@ -627,6 +627,8 @@ let marked_nested (cands : S.t list) (slots_for : S.t -> actual option list opti
   in
   List.find_map in_candidate cands
 
+(* An argument as a message names it: a type passed as an argument by the
+   type it names, `type &Enemy`, since its mark selects the overload. *)
 let describe_args actuals =
   let one a =
     match a.arg with

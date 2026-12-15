@@ -214,6 +214,22 @@ type names = {
   decls : (int, decl) Hashtbl.t;
 }
 
+(* A declared kind's requirements (generics.md §3.11) are signatures, which
+   pass 4 builds after pass 3 has run. Until pass 4 installs the check of
+   them ([Type_decls.install_requirements]), a kind's requirements are taken
+   as met, and each check of a written type's arguments waits in [pending]
+   to be run once more, with them. One compilation's tables hold its own, so
+   no check of one program runs against another's requirements. *)
+type kind_requirements = {
+  (* The first requirement of the kind [tid] that a concrete type declares
+     no match for, in words. *)
+  mutable missing : Ty.t -> Ty.type_id -> string option;
+  (* Whether a declared kind has requirements of its own. *)
+  mutable has_requirements : Ty.type_id -> bool;
+  mutable ready : bool;
+  pending : (unit -> unit) Queue.t;
+}
+
 (* Pass 3 ([Type_decls]): each type and alias declaration, and each type by
    the id it declares. *)
 type types = {
@@ -223,6 +239,12 @@ type types = {
   (* [type_infos_by_id] as [Types] reads it, with what it keeps about each
      type once pass 3 is done. *)
   table : Types.t;
+  (* The check of kinds' requirements, which pass 4 installs. *)
+  requirements : kind_requirements;
+  (* Each kind declaration's expansion, by the declaration's id, with its
+     size, and whether it is the first in its chain past the limit
+     ([Type_decls.kind_expr]). *)
+  kinds : (int, Ty.kind_expr * int * bool) Hashtbl.t;
 }
 
 (* The checks pass 3 holds back while it runs, in the order they were
@@ -352,6 +374,8 @@ module Type_table : sig
   val view : types -> t
   val deferred : t -> deferred option
   val table : t -> Types.t
+  val requirements : t -> kind_requirements
+  val kinds : t -> (int, Ty.kind_expr * int * bool) Hashtbl.t
   val type_info : t -> int -> type_info option
   val type_info_of_id : t -> Ty.type_id -> type_info option
   val alias_info : t -> int -> alias_info option
@@ -365,6 +389,8 @@ end = struct
   let view tables = { tables; deferred = None }
   let deferred t = t.deferred
   let table t = t.tables.table
+  let requirements t = t.tables.requirements
+  let kinds t = t.tables.kinds
   let type_info t id = Hashtbl.find_opt t.tables.type_infos id
   let type_info_of_id t tid = Hashtbl.find_opt t.tables.type_infos_by_id tid
   let alias_info t id = Hashtbl.find_opt t.tables.alias_infos id
@@ -445,7 +471,15 @@ let empty_names () = { packages = Hashtbl.create 16; package_order = ref []; dec
 
 let empty_types () =
   let type_infos_by_id = Hashtbl.create 64 in
-  { type_infos = Hashtbl.create 64; type_infos_by_id; alias_infos = Hashtbl.create 16; table = Types.create type_infos_by_id }
+  {
+    type_infos = Hashtbl.create 64;
+    type_infos_by_id;
+    alias_infos = Hashtbl.create 16;
+    table = Types.create type_infos_by_id;
+    requirements =
+      { missing = (fun _ _ -> None); has_requirements = (fun _ -> false); ready = false; pending = Queue.create () };
+    kinds = Hashtbl.create 16;
+  }
 
 let empty_verbs () =
   let verbs =

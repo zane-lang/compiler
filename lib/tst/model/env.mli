@@ -105,11 +105,29 @@ type names = {
   decls : (int, decl) Hashtbl.t;
 }
 
+(* A declared kind's requirements (generics.md §3.11) are signatures, which
+   pass 4 builds after pass 3 has run. Until pass 4 installs the check of
+   them ([Type_decls.install_requirements]), a kind's requirements are taken
+   as met, and each check of a written type's arguments waits in [pending]
+   to be run once more, with them. One compilation's tables hold its own, so
+   no check of one program runs against another's requirements. *)
+type kind_requirements = {
+  (* The first requirement of the kind [tid] that a concrete type declares
+     no match for, in words. *)
+  mutable missing : Ty.t -> Ty.type_id -> string option;
+  (* Whether a declared kind has requirements of its own. *)
+  mutable has_requirements : Ty.type_id -> bool;
+  mutable ready : bool;
+  pending : (unit -> unit) Queue.t;
+}
+
 type types = {
   type_infos : (int, type_info) Hashtbl.t;
   type_infos_by_id : (Ty.type_id, type_info) Hashtbl.t;
   alias_infos : (int, alias_info) Hashtbl.t;
   table : Types.t;
+  requirements : kind_requirements;
+  kinds : (int, Ty.kind_expr * int * bool) Hashtbl.t;
 }
 
 type deferred = {
@@ -193,6 +211,8 @@ module Type_table : sig
   val view : types -> t
   val deferred : t -> deferred option
   val table : t -> Types.t
+  val requirements : t -> kind_requirements
+  val kinds : t -> (int, Ty.kind_expr * int * bool) Hashtbl.t
   val type_info : t -> int -> type_info option
   val type_info_of_id : t -> Ty.type_id -> type_info option
   val alias_info : t -> int -> alias_info option

@@ -30,8 +30,9 @@ type scope = {
 
 let scope ?(params = []) ?signature ?(generics = []) file = { file; params; signature; generics }
 
-(* The parameter a marked introduction named [name] introduces, which the
-   signature's introductions name ([Introductions.parameter]). *)
+(* The scope of [file] alone, with no parameter in it: where a kind
+   declaration's value is resolved, and where pass 4 resolves the types of
+   a file's declarations. *)
 let scope_of file = scope file
 
 (* Whether [scope] is a verb's signature or body, where a type parameter is
@@ -460,59 +461,42 @@ let describe_wrong_kind { path; bad; slot } =
 let supplier ~holds (candidates : (Span.t * Ty.t list) list) =
   List.find_map (fun (span, filled) -> if List.exists holds filled then Some span else None) candidates
 
-(* A declared kind's requirements (generics.md §3.11) are signatures, which
-   pass 4 builds after this pass has run. Until [install_requirements]
-   hands this pass the check of them, a kind's requirements are taken as
-   met, and each check of a written type's arguments waits in [pending] to
-   be run once more, with them. *)
-type requirements = {
-  (* The first requirement of the kind of [k] that a concrete type declares no
-     match for, in words. *)
-  mutable missing : Ty.t -> Ty.type_id -> string option;
-  (* Whether a declared kind has requirements of its own. *)
-  mutable has_requirements : Ty.type_id -> bool;
-  mutable ready : bool;
-  pending : (unit -> unit) Queue.t;
-}
-
-let requirements =
-  { missing = (fun _ _ -> None); has_requirements = (fun _ -> false); ready = false; pending = Queue.create () }
-
-let reset_requirements () =
-  requirements.missing <- (fun _ _ -> None);
-  requirements.has_requirements <- (fun _ -> false);
-  requirements.ready <- false;
-  Queue.clear requirements.pending
+(* The check of kinds' requirements in this compilation's tables
+   ([Env.kind_requirements]). *)
+let requirements env = Type_table.requirements (Env.types env)
 
 (* Pass 4 calls this once every requirement is built; the checks that
-   waited for them run now. *)
-let install_requirements ~missing ~has_requirements =
-  requirements.missing <- missing;
-  requirements.has_requirements <- has_requirements;
-  requirements.ready <- true;
-  Queue.iter (fun run -> run ()) requirements.pending;
-  Queue.clear requirements.pending
+   waited for them run now. Each reports where its type is written, and
+   [Semantics] orders every diagnostic by position, so reporting them from
+   inside pass 4 changes nothing a reader sees. *)
+let install_requirements env ~missing ~has_requirements =
+  let r = requirements env in
+  if r.Env.ready then Diagnostic.bug "a kind's requirements are installed twice in one compilation";
+  r.Env.missing <- missing;
+  r.Env.has_requirements <- has_requirements;
+  r.Env.ready <- true;
+  Queue.iter (fun run -> run ()) r.Env.pending;
+  Queue.clear r.Env.pending
 
 (* Whether a type parameter of kind [inner] carries the declared kind
-   [tid]'s requirements: [inner] names [tid] itself, or on each of its
-   `or` branches. *)
+   [tid]'s requirements: [inner] names [tid] itself, or through `and`. A
+   kind declared with `A or B` carries only its own (generics.md §3.11). *)
 let rec names_kind (inner : Ty.kind_expr) tid =
   match inner with
   | Ty.Declared_kind (t, i) -> t = tid || names_kind i tid
   | Ty.And_kind (a, b) -> names_kind a tid || names_kind b tid
-  | Ty.Or_kind (a, b) -> names_kind a tid && names_kind b tid
-  | Ty.Value_kind | Ty.Reference_kind -> false
+  | Ty.Or_kind _ | Ty.Value_kind | Ty.Reference_kind -> false
 
 (* Whether every requirement [outer] demands is one a type parameter of
    kind [inner] carries (generics.md §3.12). A requirement is carried by
    a kind that declares it; matching one kind's requirements against
    another's is not done (docs/design/semantics.md). *)
-let rec carries inner (outer : Ty.kind_expr) =
+let rec carries env inner (outer : Ty.kind_expr) =
   match outer with
   | Ty.Value_kind | Ty.Reference_kind -> true
-  | Ty.Declared_kind (tid, o) -> ((not (requirements.has_requirements tid)) || names_kind inner tid) && carries inner o
-  | Ty.And_kind (a, b) -> carries inner a && carries inner b
-  | Ty.Or_kind (a, b) -> carries inner a || carries inner b
+  | Ty.Declared_kind (tid, o) -> ((not ((requirements env).Env.has_requirements tid)) || names_kind inner tid) && carries env inner o
+  | Ty.And_kind (a, b) -> carries env inner a && carries env inner b
+  | Ty.Or_kind (a, b) -> carries env inner a || carries env inner b
 
 let sides_entail inner outer =
   let iv, ir = Ty.kind_sides inner and ov, or_ = Ty.kind_sides outer in
@@ -524,21 +508,21 @@ let sides_entail inner outer =
    satisfies another kind by this rule inside a generic body (generics.md
    §3.12). A type satisfies `A or B` by satisfying one of the two, so each
    branch of an `or` must entail [outer]. *)
-let rec entails inner outer =
+let rec entails env inner outer =
   match inner with
-  | Ty.Or_kind (a, b) when not (sides_entail inner outer && carries inner outer) -> entails a outer && entails b outer
+  | Ty.Or_kind (a, b) when not (sides_entail inner outer && carries env inner outer) -> entails env a outer && entails env b outer
   (* Default: any other kind, a new one included, is judged whole. *)
-  | _ -> sides_entail inner outer && carries inner outer
+  | _ -> sides_entail inner outer && carries env inner outer
 
 (* Whether the concrete type [t] satisfies [k], with [reference] whether
    it is a reference type. *)
-let rec satisfies_kind (t : Ty.t) ~reference (k : Ty.kind_expr) =
+let rec satisfies_kind env (t : Ty.t) ~reference (k : Ty.kind_expr) =
   match k with
   | Ty.Value_kind -> not reference
   | Ty.Reference_kind -> reference
-  | Ty.Declared_kind (tid, inner) -> satisfies_kind t ~reference inner && requirements.missing t tid = None
-  | Ty.And_kind (a, b) -> satisfies_kind t ~reference a && satisfies_kind t ~reference b
-  | Ty.Or_kind (a, b) -> satisfies_kind t ~reference a || satisfies_kind t ~reference b
+  | Ty.Declared_kind (tid, inner) -> satisfies_kind env t ~reference inner && (requirements env).Env.missing t tid = None
+  | Ty.And_kind (a, b) -> satisfies_kind env t ~reference a && satisfies_kind env t ~reference b
+  | Ty.Or_kind (a, b) -> satisfies_kind env t ~reference a || satisfies_kind env t ~reference b
 
 (* Whether [t] satisfies a kind [k] (generics.md §3.12): a value type or
    a concept type satisfies `Type`, a reference type `#Type`, a type a
@@ -550,9 +534,9 @@ let rec satisfies_kind (t : Ty.t) ~reference (k : Ty.kind_expr) =
 let rec satisfies env (t : Ty.t) k =
   match t with
   | Ty.Error -> true
-  | Ty.Param p | Ty.Veiled p -> entails p.Ty.of_kind k
+  | Ty.Param p | Ty.Veiled p -> entails env p.Ty.of_kind k
   | Ty.Reference x | Ty.Roaming x -> satisfies env x k
-  | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> satisfies_kind t ~reference:(is_reference env t) k
+  | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> satisfies_kind env t ~reference:(is_reference env t) k
 
 (* The first requirement of a declared kind in [k] that the concrete type
    [t] has no match for, with a kind declaring it, when [t] is on a side of the axis
@@ -561,7 +545,7 @@ let rec missing_requirement env (t : Ty.t) (k : Ty.kind_expr) =
   match k with
   | Ty.Value_kind | Ty.Reference_kind -> None
   | Ty.Declared_kind (tid, inner) -> (
-      match requirements.missing t tid with
+      match (requirements env).Env.missing t tid with
       | Some m -> Some (tid, m)
       | None -> missing_requirement env t inner)
   | Ty.And_kind (a, b) -> (
@@ -679,7 +663,7 @@ let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
 let check_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
   match Type_table.deferred (Env.types env) with
   | Some deferred -> Queue.push (t, args, span) deferred.kinds
-  | None when not requirements.ready -> Queue.push (fun () -> report_kinds env span t args) requirements.pending
+  | None when not (requirements env).Env.ready -> Queue.push (fun () -> report_kinds env span t args) (requirements env).Env.pending
   | None -> report_kinds env span t args
 
 (* An alias's written arguments against the kinds of its own parameters,
@@ -707,7 +691,7 @@ let check_alias_kinds env span name (params : Ty.param list) (t : Ty.t) (args : 
              (unsatisfied_because env x p.Ty.of_kind))
     | None -> report_kinds env span t args
   in
-  if requirements.ready then report () else Queue.push report requirements.pending
+  if (requirements env).Env.ready then report () else Queue.push report (requirements env).Env.pending
 
 (* ---------------------------------------------------------------------- *)
 (* The marks a type argument is written with                              *)
@@ -855,13 +839,28 @@ let report_marks env ~verb ~reached ~(shown : string) (args : (Ty.arg * Span.t) 
       | Some (Ty.Number _, _) | None -> ())
     reached
 
+(* [t] as its arguments were written, marks included: once applied, a
+   closed `^X` argument is the type itself ([Ty.owner_args]), so the
+   applied type would print an unmarked list of owners as if marked. *)
+let written_spelling (t : Ty.t) (args : (Ty.arg * Span.t) list) =
+  let head =
+    match t with
+    | Ty.Named (tid, _) -> Some (tid.Ty.package ^ "$" ^ tid.Ty.name)
+    | Ty.Intrinsic { namespace; name; _ } -> Some ("@" ^ namespace ^ "$" ^ name)
+    (* Default: only a named or intrinsic type is written with arguments. *)
+    | _ -> None
+  in
+  match (head, args) with
+  | Some h, _ :: _ -> h ^ "[" ^ String.concat ", " (List.map (fun (a, _) -> Ty.arg_to_string a) args) ^ "]"
+  | Some _, [] | None, _ -> Ty.to_string t
+
 (* Marks are checked once every type is defined, as kinds are. [reached]
    gives what each parameter of the type reaches; by default the head of
    [t]'s. *)
 let check_marks ?reached ?shown env ~verb (t : Ty.t) (args : (Ty.arg * Span.t) list) =
   let run () =
     let reached = match reached with Some r -> r () | None -> reached_by env t in
-    report_marks env ~verb ~reached ~shown:(match shown with Some s -> s | None -> Ty.to_string t) args
+    report_marks env ~verb ~reached ~shown:(match shown with Some s -> s | None -> written_spelling t args) args
   in
   match Type_table.deferred (Env.types env) with
   | Some deferred -> Queue.push run deferred.marked_args
@@ -965,6 +964,16 @@ let resolve_head env scope (name : N.Name_type.t) : head =
 (* Kinds                                                                  *)
 (* ---------------------------------------------------------------------- *)
 
+(* The largest number of kind expressions one kind declaration may expand to. A declared kind is
+   expanded where it is written, so `kind K2 = K1 and K1;` doubles what
+   `K1` expands to, and a short chain of such declarations would make every
+   walk over a kind exponential in the chain's length. *)
+let kind_limit = 1024
+
+(* The size of a kind built on one past [kind_limit], which stands for
+   every type and is reported at that one declaration alone. *)
+let past_limit = max_int
+
 (* The kind of [k] as written (generics.md §3.3): `Type`, `#Type`, a declared
    kind's name, or two kinds joined by `and` or `or`. A declared kind is
    expanded where it is written, as an alias is (types.md §5.2), and keeps
@@ -973,26 +982,29 @@ let resolve_head env scope (name : N.Name_type.t) : head =
    reports once at the declaration, so here it stands for every type.
    [on_cycle] hears of each such meeting. *)
 let rec kind_expr ?(visiting = []) ?(on_cycle = fun (_ : int) -> ()) env scope (k : N.Kind.t) : Ty.kind_expr =
-  let go = kind_expr ~visiting ~on_cycle env scope in
+  let e, _, _ = kind_sized ~visiting ~on_cycle env scope k in
+  e
+
+(* [kind_expr] with the number of kinds the result holds, and whether its
+   expansion met a cycle. *)
+and kind_sized ~visiting ~on_cycle env scope (k : N.Kind.t) : Ty.kind_expr * int * bool =
+  let go = kind_sized ~visiting ~on_cycle env scope in
+  let join make a b =
+    let a, m, ca = go a and b, n, cb = go b in
+    (make a b, (if m = past_limit || n = past_limit then past_limit else min (kind_limit + 1) (1 + m + n)), ca || cb)
+  in
   match k.N.Kind.node with
-  | N.Kind.Value -> Ty.Value_kind
-  | N.Kind.Reference -> Ty.Reference_kind
-  | N.Kind.And (a, b) -> Ty.And_kind (go a, go b)
-  | N.Kind.Or (a, b) -> Ty.Or_kind (go a, go b)
+  | N.Kind.Value -> (Ty.Value_kind, 1, false)
+  | N.Kind.Reference -> (Ty.Reference_kind, 1, false)
+  | N.Kind.And (a, b) -> join (fun a b -> Ty.And_kind (a, b)) a b
+  | N.Kind.Or (a, b) -> join (fun a b -> Ty.Or_kind (a, b)) a b
   (* `Either` is the compiler's, as `Type` and `#Type` are; no package
      declares a type, alias or kind of that name ([Collect]). *)
-  | N.Kind.Named { N.Name_type.node = N.Name_type.Ident { N.Name.text = "Either"; _ }; _ } -> Ty.either_kind
+  | N.Kind.Named { N.Name_type.node = N.Name_type.Ident { N.Name.text = "Either"; _ }; _ } -> (Ty.either_kind, 1, false)
   | N.Kind.Named n -> (
       match resolve_head env scope n with
-      | Declared ({ kind = Kind_decl { name; value }; _ } as d) ->
-          if List.mem d.id visiting then begin
-            on_cycle d.id;
-            Ty.either_kind
-          end
-          else
-            let inner = kind_expr ~visiting:(d.id :: visiting) ~on_cycle env (scope_of d.file) value in
-            Ty.Declared_kind ({ Ty.package = d.package; name = name.N.Name.text }, inner)
-      | Unknown -> Ty.either_kind
+      | Declared ({ kind = Kind_decl _; _ } as d) -> kind_decl ~visiting ~on_cycle env d
+      | Unknown -> (Ty.either_kind, 1, false)
       (* Default: a type, an intrinsic, a concept type or a parameter, a new
          head included, is no kind. *)
       | _ ->
@@ -1001,7 +1013,30 @@ let rec kind_expr ?(visiting = []) ?(on_cycle = fun (_ : int) -> ()) env scope (
                "%s is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or \
                 a declared kind"
                (quote (name_type_text n)));
-          Ty.either_kind)
+          (Ty.either_kind, 1, false))
+
+(* A kind declaration [d] expanded, once per compilation unless its
+   expansion meets a cycle. One past [kind_limit] stands for every type, as
+   an unresolved kind does, so the declarations built on it stay small, and
+   [check_kind_decls] reports the first of them. *)
+and kind_decl ~visiting ~on_cycle env (d : decl) =
+  let memo = Type_table.kinds (Env.types env) in
+  match (Hashtbl.find_opt memo d.id, d.kind) with
+  | Some (e, n, _), _ -> (e, n, false)
+  | None, _ when List.mem d.id visiting ->
+      on_cycle d.id;
+      (Ty.either_kind, 1, true)
+  | None, Kind_decl { name; value } ->
+      let inner, n, cyclic = kind_sized ~visiting:(d.id :: visiting) ~on_cycle env (scope_of d.file) value in
+      let e, size, first =
+        if n = past_limit then (Ty.either_kind, past_limit, false)
+        else if 1 + n > kind_limit then (Ty.either_kind, past_limit, true)
+        else (Ty.Declared_kind ({ Ty.package = d.package; name = name.N.Name.text }, inner), 1 + n, false)
+      in
+      if not cyclic then Hashtbl.replace memo d.id (e, size, first);
+      (e, size, cyclic)
+  (* Default: only a kind declaration is expanded here. *)
+  | None, _ -> (Ty.either_kind, 1, false)
 
 (* Whether a kind written as [k] declares nothing that no type satisfies,
    apart from a declared kind it names, which its own declaration reports. *)
@@ -1445,14 +1480,20 @@ let check_kind_decls env () =
           match d.kind with
           | Kind_decl { name; value } ->
               let cycle = ref false in
-              let resolved =
-                kind_expr ~visiting:[ d.id ] ~on_cycle:(fun id -> if id = d.id then cycle := true) env
-                  (scope_of d.file) value
-              in
+              let declared, _, _ = kind_decl ~visiting:[] ~on_cycle:(fun id -> if id = d.id then cycle := true) env d in
+              (* What the declaration's value expands to, without the name it gives it. *)
+              let resolved = match declared with Ty.Declared_kind (_, inner) -> inner | k -> k in
+              let oversized = match Hashtbl.find_opt (Type_table.kinds (Env.types env)) d.id with Some (_, _, o) -> o | None -> false in
               if !cycle then
                 error env name.N.Name.span
                   (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
                      "the kind %s is defined in terms of itself" (quote name.N.Name.text))
+              else if oversized then
+                error env name.N.Name.span
+                  (Printf.sprintf
+                     "the kind %s expands to more than %d kinds, since each declared kind it names is \
+                      written out in full where it is named; name fewer kinds, or the same kind fewer times"
+                     (quote name.N.Name.text) kind_limit)
               else if unsatisfiable_here resolved then
                 error env value.N.Kind.span
                   (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
@@ -1924,7 +1965,7 @@ let run (env : reads Env.t) (tables : types) =
     | Some d -> d
     | None -> Diagnostic.bug "pass 3 runs on a view that defers no check"
   in
-  reset_requirements ();
+  Ty.reference_type := (fun _ -> false);
   register env tables;
   check_kind_decls env ();
   List.iter (define env) (infos_in_order env ());
@@ -1934,9 +1975,10 @@ let run (env : reads Env.t) (tables : types) =
   check_growing_arguments env ();
   (* Every type is defined, so no type's classification changes any more. *)
   Types.freeze tables.table;
+  Ty.reference_type := Types.is_reference tables.table;
   let env = Env.types_defined env in
   Queue.iter (fun (t, span) -> check_marker env span t) deferred.marks;
   (* A kind's requirements are known once pass 4 has built them. *)
-  Queue.iter (fun (t, args, span) -> Queue.push (fun () -> report_kinds env span t args) requirements.pending) deferred.kinds;
+  Queue.iter (fun (t, args, span) -> Queue.push (fun () -> report_kinds env span t args) (requirements env).Env.pending) deferred.kinds;
   Queue.iter (fun run -> run ()) deferred.marked_args;
   check_value_downstream env ()

@@ -143,12 +143,6 @@ let check_result env ?(args = []) (s : S.t) subst at =
       (* Default: any storage type other than the error type, a new one included, is accepted. *)
       | _ -> true)
 
-(* generics.md §3.6: an instance that puts a reference type where a value
-   mould holds only values, or a value type under an `&`, is reported at the
-   type's origin, the argument the type was read from: a type passed as a
-   value, or the value an inferred type was inferred from. A generic verb that
-   only forwards its parameter is never the origin, so the instance is not
-   made, and nothing inside it reports the same mistake again. *)
 (* generics.md §3.6, §3.12: a type that fills one of [s]'s type
    parameters satisfies the kind of the parameter. A concrete type that does not
    is reported at its origin, the argument it was read from, naming the

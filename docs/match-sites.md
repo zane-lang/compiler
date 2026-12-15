@@ -179,7 +179,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (144)
+### With a default arm (146)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -316,12 +316,14 @@ file against the code.
 - `type_argument` in `lib/tst/passes/type_decls.ml`
 - `unsatisfied_argument` in `lib/tst/passes/type_decls.ml`
 - `unsatisfied_because` in `lib/tst/passes/type_decls.ml`
+- `written_spelling` in `lib/tst/passes/type_decls.ml`
 - `wrong_kind` in `lib/tst/passes/type_decls.ml`
 - `build` in `lib/tst/passes/verb_signatures.ml`
 - `check_constructor_target` in `lib/tst/passes/verb_signatures.ml`
 - `check_modes` in `lib/tst/passes/verb_signatures.ml`
 - `check_overload_set` in `lib/tst/passes/verb_signatures.ml`
 - `enum_map` in `lib/tst/passes/verb_signatures.ml`
+- `opposite_sides` in `lib/tst/passes/verb_signatures.ml`
 - `requirement` in `lib/tst/passes/verb_signatures.ml`
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`

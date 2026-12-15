@@ -1014,6 +1014,10 @@ File "fixtures/typing/reject/bad/kinds.zn", line 59, characters 25-28:
 59 | alias Emptied = Holster[Int];
    |                         ^^^
 Error: `@primitives$I64` does not satisfy the kind `Armed` of the parameter `T` of the alias `Holster`: `@primitives$I64` is a value type, and `Armed` takes only reference types (generics.md §3.6, §3.12)
+File "fixtures/typing/reject/bad/kinds.zn", line 73, characters 6-11:
+73 | kind Ply10 = Ply9 and Ply9;
+   |      ^^^^^
+Error: the kind `Ply10` expands to more than 1024 kinds, since each declared kind it names is written out in full where it is named; name fewer kinds, or the same kind fewer times
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
 5 |     reads Int() => outer;
   |                    ^^^^^
@@ -1434,6 +1438,10 @@ File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 1-18:
 44 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^
 Error: `main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts
+File "fixtures/typing/reject/bad/overloads.zn", line 52, characters 1-43:
+52 | Int resided(x V Type, y W #Type) => Int(2);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function takes the same parameter types as the one at fixtures/typing/reject/bad/overloads.zn:51, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
 File "fixtures/typing/reject/bad/owners.zn", line 11, characters 22-26:
 11 | alias Bare = Arsenal[Bolt];
    |                      ^^^^
@@ -1682,6 +1690,14 @@ File "fixtures/typing/reject/bad/requirements.zn", line 90, characters 5-20:
 90 |     Lure():ambush();
    |     ^^^^^^^^^^^^^^^
 Error: no method `ambush` accepts (bad$Lure); the candidate is `@primitives$Unit ambush(this T)`; `bad$Lure` would fill `T` of `ambush`, and does not satisfy its kind `Stalker`: the home package of `bad$Lure` declares no match for `@primitives$Unit stalk(this bad$Lure, T)` that introduces `T Prey` in its place, a requirement of the kind `Stalker` (functions.md §5)
+File "fixtures/typing/reject/bad/requirements.zn", line 98, characters 1-27:
+98 | Int reflect(this Mirrored);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this method takes the same parameter types as the one at fixtures/typing/reject/bad/requirements.zn:97, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
+File "fixtures/typing/reject/bad/requirements.zn", line 109, characters 5-16:
+109 |     x:burnish();
+    |     ^^^^^^^^^^^
+Error: this applies the method `burnish` to a veiled value, whose type is the type parameter `T`, and its kind `Lacquered` requires no method `burnish`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `lacquered`, which nothing instantiates)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^
@@ -2130,6 +2146,14 @@ File "fixtures/typing/reject/bad/types.zn", line 15, characters 1-19:
 15 | type Round = Robin;
    | ^^^^^^^^^^^^^^^^^^
 Error: the type `Round` is defined in terms of itself
+File "fixtures/typing/reject/bad/types.zn", line 22, characters 36-67:
+22 |     shortSet @primitives$ByteSet = @primitives$ByteSet(shortFlags);
+   |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$ByteSet` accepts (@primitives$ArrayRef[@primitives$Bool, 255]); the candidate is `@primitives$ByteSet(@primitives$ArrayRef[@primitives$Bool, 256])`
+File "fixtures/typing/reject/bad/types.zn", line 24, characters 36-67:
+24 |     wrongSet @primitives$ByteSet = @primitives$ByteSet(wrongFlags);
+   |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$ByteSet` accepts (@primitives$ArrayRef[@primitives$U8, 256]); the candidate is `@primitives$ByteSet(@primitives$ArrayRef[@primitives$Bool, 256])`
 File "fixtures/typing/reject/bad/uncalled.zn", line 7, characters 5-10:
 7 |     total Int = @operators$add(Int(1), String("a"));
   |     ^^^^^

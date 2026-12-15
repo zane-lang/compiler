@@ -1595,15 +1595,28 @@ match must introduce one in its place, of the same concept, so a concrete
 type or a wider kind there is no match (`Requirements.introduces_alike`).
 A declared kind with no requirements of its own is compared as its kind
 expression (`Requirements.resolved`), so `kind A = Target;` is `Target`
-there, while a kind with requirements of its own stays distinct. A body
+there, while a kind with requirements of its own stays distinct, and kinds
+joined by `and`, or by `or`, compare as the sets of what they join
+(`Requirements.same_kind`). A body
 that passes its own type parameter on to a parameter of a kind it lacks is
 reported at that call, naming the first requirement of the kind of the callee's parameter that the kind of the passed parameter does not
 carry (`Requirements.uncarried`). A type parameter carries the requirements of each
-kind that the kind of the parameter names
-(`Type_decls.carries`), on each branch of an `or`. Requirements exist only
+kind that the kind of the parameter names through `and`
+(`Type_decls.carries`); a kind declared with `A or B` carries only its own,
+even where both branches carry a third kind's (§3.11). Two requirements of
+one kind with one name are one overload set, checked as any verbs' are
+(`Verb_signatures.run`). Requirements exist only
 once pass 4 has run, so pass 3's kind checks, and pass 4's own, wait until
 `Requirements.install` hands `Type_decls` the check; a wrong-kind argument
-then names the first requirement the type has no match for. A
+then names the first requirement the type has no match for. The check and
+the checks waiting for it live in the compilation's own type tables
+(`Env.kind_requirements`), so no state outlives a compilation, and the
+waiting checks report from inside pass 4 at the positions they check, which
+`Semantics` sorts with every other diagnostic. A declared kind is expanded
+where it is named, once per compilation (`Type_decls.kind_decl`), and one
+that would expand to more than `Type_decls.kind_limit` kinds is reported at
+its declaration and stands for every type, so a chain of declarations that
+each name the declaration before them twice stays linear. A
 compiler-provided type has no home package, so it satisfies no kind with
 requirements.
 
@@ -1644,9 +1657,13 @@ argument may write `^` or `&` on a reference type. A closed `^X` argument is
 kept as the owner form, bare `X`, inside the type (`Ty.owner_args`, applied
 by `Type_decls.apply` and `Ty.subst`), so `ListRef[^Enemy]` and the
 `ListRef[Enemy]` the checker builds are one type, printed with its `^`
-(`Ty.to_string`, through `Ty.reference_type`), and `ArrayRef[^X, n]` is
+(`Ty.to_string`, through `Ty.reference_type`, which pass 3 installs from its
+table once every type is defined), and `ArrayRef[^X, n]` is
 `ArrayRef[X, n]`; a `^` over a parameter stays until an instance fills it.
-The mark is checked once every type is defined, against the storage the
+So the type a later phase reads holds no trace of a written `^X`: every check of a
+mark runs where the type is written, on the arguments as written
+(`Type_decls.check_marks`, whose messages spell the type that way), and
+once. The mark is checked once every type is defined, against the storage the
 argument reaches (`Type_decls.reaches`, `report_marks`): a `ListRef`'s
 element takes no bare reference type, a field takes no `^` type, and a
 parameter its type writes `&` on takes no `&` type. The walk follows the

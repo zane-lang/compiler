@@ -109,6 +109,22 @@ Int Capped.cap();
 Int Inn.cap() => Int(9);
 Int capOf(T Capped) => T.cap();
 
+/// Kinds joined by `and` compare as what they join, in either order: a
+/// requirement introducing a `Whetted` parameter is matched by a verb
+/// introducing an `Annealed` one (§3.12).
+kind Honed = Type;
+Unit hone(this Honed);
+kind Tempered = Type;
+Unit temper(this Tempered);
+kind Whetted = Honed and Tempered;
+kind Annealed = Tempered and Honed;
+kind Bladed = Type;
+Unit cut(this Bladed, x T Whetted);
+type Saber = struct { edge Int; }
+Saber() => init{ edge = Int(1); }
+Unit cut(this Saber, x U Annealed) => Unit();
+Unit slashed(b T Bladed) => Unit();
+
 /// An associated function that aborts owes its call a handler, as a
 /// function does (error-handling.md §6).
 Int?Int Inn.vacancy() {
@@ -129,6 +145,7 @@ Unit armed() {
     zeroCount Counted = fromZero(Counted);
     lodged(Inn());
     innCap Int = capOf(Inn);
+    slashed(Saber());
     rooms Int = Inn.vacancy() ? full {
         resolve full;
     }

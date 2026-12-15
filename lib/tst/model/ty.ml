@@ -376,9 +376,12 @@ let contains_failure = contains ~veiled:false
    position each one has (`this` before the parameters, `?` before an
    abort type, ` and &` inside a mixed literal), which a list of children
    does not carry. Both match every constructor. *)
-(* Whether a type is a reference type, which pass 3 knows once every type
-   is defined and installs here, so that a list of owners is written as its
-   program writes it. *)
+(* Whether a type is a reference type, so that a list of owners is written
+   as its program writes it. Only the type table holds that, so pass 3 installs
+   its table's answer here once every type is defined, and clears it at the
+   start of each compilation (Type_decls.run); until then every list is
+   written without the mark. A flag on the type itself would keep printing
+   pure, at the price of a field every [type_id] would have to agree on. *)
 let reference_type : (t -> bool) ref = ref (fun _ -> false)
 
 (* Whether a list's element is the owner form of a reference type, which

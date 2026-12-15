@@ -17,6 +17,12 @@ Int modeNamed(T Either) => Int(1);
 Int modeNamed(^T #Type) => Int(2);
 Int modeNamed(&T #Type) => Int(3);
 
+/// Overloads that introduce a `Type` and a `#Type` parameter in swapped
+/// positions differ: at each position one takes values and the other
+/// references, so no call is viable for both (functions.md §4.1).
+Int sided(x T Type, y U #Type) => Int(1);
+Int sided(x U #Type, y T Type) => Int(2);
+
 /// Two overloads may differ only by the kind of a parameter when no type
 /// satisfies both kinds (functions.md §4.1).
 Int storedBy(value T Type) => Int(1);

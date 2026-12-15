@@ -96,7 +96,7 @@
     │   │   │       └── args[0]: 0 : @concepts$Int
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: times #204
+    │   │   │   ├── callee: times #218
     │   │   │   ├── args[0]: count #8 : @primitives$I64
     │   │   │   └── args[1] > block:
     │   │   │       ├── binder: pass #10 : @primitives$I64
@@ -109,7 +109,7 @@
     │   │   │               └── args[1]: pass #10 : @primitives$I64
     │   │   ├── body[2] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: times #204
+    │   │   │   ├── callee: times #218
     │   │   │   ├── args[0]: count #8 : @primitives$I64
     │   │   │   └── args[1] > block:
     │   │   │       ├── binder: pass #11 : @primitives$I64
@@ -122,7 +122,7 @@
     │   │   │               └── args[1]: pass #11 : @primitives$I64
     │   │   ├── body[3] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: times #204
+    │   │   │   ├── callee: times #218
     │   │   │   ├── args[0]: count #8 : @primitives$I64
     │   │   │   └── args[1] > block[0] > assign:
     │   │   │       ├── target: tally #9 : @primitives$I64
@@ -160,15 +160,15 @@
     │   │   ├── signature: @primitives$I64 lit() #16
     │   │   ├── params:
     │   │   ├── body[0] > let:
-    │   │   │   ├── local: lamps #13 : @primitives$ListRef[app$Lamp]
+    │   │   │   ├── local: lamps #13 : @primitives$ListRef[^app$Lamp]
     │   │   │   └── value > construct:
-    │   │   │       ├── type: @primitives$ListRef[app$Lamp]
+    │   │   │       ├── type: @primitives$ListRef[^app$Lamp]
     │   │   │       ├── ctor: @primitives$ListRef with T = app$Lamp
     │   │   │       └── args[0]: type ^app$Lamp : Type
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
     │   │   │   ├── callee: @primitives$push with T = app$Lamp
-    │   │   │   ├── args[0]: lamps #13 : @primitives$ListRef[app$Lamp]
+    │   │   │   ├── args[0]: lamps #13 : @primitives$ListRef[^app$Lamp]
     │   │   │   └── args[1] > construct:
     │   │   │       ├── type: app$Lamp
     │   │   │       ├── ctor: Lamp #12
@@ -185,7 +185,7 @@
     │   │   ├── body[3] > do > call:
     │   │   │   ├── type: @primitives$Unit
     │   │   │   ├── callee: each #14 with T = app$Lamp
-    │   │   │   ├── args[0]: lamps #13 : @primitives$ListRef[app$Lamp]
+    │   │   │   ├── args[0]: lamps #13 : @primitives$ListRef[^app$Lamp]
     │   │   │   └── args[1] > block:
     │   │   │       ├── binder: lamp #15 : app$Lamp
     │   │   │       └── body[0] > assign:
@@ -751,19 +751,19 @@
     │   │   │   ├── local: origin #60 : shapes$Vec2
     │   │   │   └── value > construct:
     │   │   │       ├── type: shapes$Vec2
-    │   │   │       ├── ctor: Vec2.zero #226
+    │   │   │       ├── ctor: Vec2.zero #240
     │   │   │       └── args:
     │   │   ├── body[2] > let:
     │   │   │   ├── local: moved #61 : shapes$Vec2
     │   │   │   └── value > op:
     │   │   │       ├── type: shapes$Vec2
     │   │   │       ├── op: +
-    │   │   │       ├── impl: + #230
+    │   │   │       ├── impl: + #244
     │   │   │       ├── left: origin #60 : shapes$Vec2
     │   │   │       └── right: 3.0 : @concepts$Float
     │   │   ├── body[3] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: scale #232
+    │   │   │   ├── callee: scale #246
     │   │   │   ├── args[0]: moved #61 : shapes$Vec2
     │   │   │   └── args[1] > construct:
     │   │   │       ├── type: @primitives$F64
@@ -773,7 +773,7 @@
     │   │   │   ├── local: flat #62 : shapes$Vec2
     │   │   │   └── value > construct_fields:
     │   │   │       ├── type: shapes$Vec2
-    │   │   │       ├── ctor: Vec2 #227
+    │   │   │       ├── ctor: Vec2 #241
     │   │   │       └── fields[0] > field:
     │   │   │           ├── name: x (slot 0)
     │   │   │           └── value > construct:
@@ -784,7 +784,7 @@
     │   │   │   ├── local: size #63 : @primitives$F64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$F64
-    │   │   │       ├── callee: length #231
+    │   │   │       ├── callee: length #245
     │   │   │       └── args[0]: moved #61 : shapes$Vec2
     │   │   ├── body[6] > let:
     │   │   │   ├── local: shape #64 : shapes$Shape
@@ -799,7 +799,7 @@
     │   │   │   ├── local: covered #65 : @primitives$F64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$F64
-    │   │   │       ├── callee: area #242
+    │   │   │       ├── callee: area #256
     │   │   │       └── args[0]: shape #64 : shapes$Shape
     │   │   ├── body[8] > let:
     │   │   │   ├── local: radius #66 : @primitives$F64
@@ -1090,12 +1090,12 @@
     │   │   │   └── value > map_read:
     │   │   │       ├── type: @primitives$String
     │   │   │       ├── target: .topLeft : shapes$Corner
-    │   │   │       └── map: label #236
+    │   │   │       └── map: label #250
     │   │   ├── body[36] > let:
     │   │   │   ├── local: named #96 : @primitives$String
     │   │   │   └── value > construct:
     │   │   │       ├── type: @primitives$String
-    │   │   │       ├── ctor: @primitives$String #244
+    │   │   │       ├── ctor: @primitives$String #258
     │   │   │       └── args[0]: moved #61 : shapes$Vec2
     │   │   ├── body[37] > let:
     │   │   │   ├── local: stopped #97 : @primitives$Bool
@@ -1406,9 +1406,9 @@
     │   │   │       ├── ctor: Rack #87 with T = @primitives$I64
     │   │   │       └── args[0]: type @primitives$I64 : Type
     │   │   ├── body[1] > let:
-    │   │   │   ├── local: duos #121 : @primitives$ListRef[app$Duo[@primitives$F64]]
+    │   │   │   ├── local: duos #121 : @primitives$ListRef[^app$Duo[@primitives$F64]]
     │   │   │   └── value > construct:
-    │   │   │       ├── type: @primitives$ListRef[app$Duo[@primitives$F64]]
+    │   │   │       ├── type: @primitives$ListRef[^app$Duo[@primitives$F64]]
     │   │   │       ├── ctor: @primitives$ListRef with T = app$Duo[@primitives$F64]
     │   │   │       └── args[0]: type ^app$Duo[@primitives$F64] : Type
     │   │   ├── body[2] > let:
@@ -1475,15 +1475,15 @@
     │   │   ├── signature: @primitives$Unit takers() #100
     │   │   ├── params:
     │   │   ├── body[0] > let:
-    │   │   │   ├── local: duos #127 : ^@primitives$ListRef[app$Duo[@primitives$I64]]
+    │   │   │   ├── local: duos #127 : ^@primitives$ListRef[^app$Duo[@primitives$I64]]
     │   │   │   └── value > call:
-    │   │   │       ├── type: @primitives$ListRef[app$Duo[@primitives$I64]]
+    │   │   │       ├── type: @primitives$ListRef[^app$Duo[@primitives$I64]]
     │   │   │       ├── callee: emptyOf #94 with T = app$Duo[@primitives$I64]
     │   │   │       └── args[0]: type ^app$Duo[@primitives$I64] : Type
     │   │   ├── body[1] > let:
-    │   │   │   ├── local: pointed #128 : ^@primitives$ListRef[app$Duo[&shapes$Shape]]
+    │   │   │   ├── local: pointed #128 : ^@primitives$ListRef[^app$Duo[&shapes$Shape]]
     │   │   │   └── value > call:
-    │   │   │       ├── type: @primitives$ListRef[app$Duo[&shapes$Shape]]
+    │   │   │       ├── type: @primitives$ListRef[^app$Duo[&shapes$Shape]]
     │   │   │       ├── callee: emptyOf #94 with T = app$Duo[&shapes$Shape]
     │   │   │       └── args[0]: type ^app$Duo[&shapes$Shape] : Type
     │   │   ├── body[2] > let:
@@ -1559,7 +1559,7 @@
     │   │   │       └── args:
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: drive #243 with S = app$Steps
+    │   │   │   ├── callee: drive #257 with S = app$Steps
     │   │   │   ├── args[0]: s #134 : app$Steps
     │   │   │   └── args[1] > lambda:
     │   │   │       ├── type: [@primitives$Bool|this app$Steps] mut
@@ -1656,22 +1656,28 @@
     │   │   ├── signature: @primitives$I64 modeNamed(&T #Type) #112
     │   │   └── body: checked per instance
     │   ├── decls[105] > verb:
-    │   │   ├── signature: @primitives$I64 storedBy(T) #113
+    │   │   ├── signature: @primitives$I64 sided(T, U) #113
     │   │   └── body: checked per instance
     │   ├── decls[106] > verb:
-    │   │   ├── signature: @primitives$I64 storedBy(^T) #114
+    │   │   ├── signature: @primitives$I64 sided(U, T) #114
     │   │   └── body: checked per instance
     │   ├── decls[107] > verb:
-    │   │   ├── signature: @primitives$I64 listed(&@primitives$ListRef[T]) #115
+    │   │   ├── signature: @primitives$I64 storedBy(T) #115
     │   │   └── body: checked per instance
     │   ├── decls[108] > verb:
-    │   │   ├── signature: @primitives$I64 listed(&@primitives$ListRef[^T]) #116
+    │   │   ├── signature: @primitives$I64 storedBy(^T) #116
     │   │   └── body: checked per instance
     │   ├── decls[109] > verb:
-    │   │   ├── signature: @primitives$I64 listed(&@primitives$ListRef[&T]) #117
+    │   │   ├── signature: @primitives$I64 listed(&@primitives$ListRef[T]) #117
     │   │   └── body: checked per instance
     │   ├── decls[110] > verb:
-    │   │   ├── signature: @primitives$Unit modes() #118
+    │   │   ├── signature: @primitives$I64 listed(&@primitives$ListRef[^T]) #118
+    │   │   └── body: checked per instance
+    │   ├── decls[111] > verb:
+    │   │   ├── signature: @primitives$I64 listed(&@primitives$ListRef[&T]) #119
+    │   │   └── body: checked per instance
+    │   ├── decls[112] > verb:
+    │   │   ├── signature: @primitives$Unit modes() #120
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: mark #139 : app$Mark
@@ -1725,7 +1731,7 @@
     │   │   │   ├── local: value #147 : @primitives$I64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$I64
-    │   │   │       ├── callee: storedBy #113 with T = @primitives$I64
+    │   │   │       ├── callee: storedBy #115 with T = @primitives$I64
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── ctor: @primitives$I64
@@ -1734,7 +1740,7 @@
     │   │   │   ├── local: owner #148 : @primitives$I64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$I64
-    │   │   │       ├── callee: storedBy #114 with T = app$Mark
+    │   │   │       ├── callee: storedBy #116 with T = app$Mark
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Mark
     │   │   │           ├── ctor: Mark #107
@@ -1743,9 +1749,9 @@
     │   │   │               ├── ctor: @primitives$I64
     │   │   │               └── args[0]: 2 : @concepts$Int
     │   │   ├── body[10] > let:
-    │   │   │   ├── local: marks #149 : @primitives$ListRef[app$Mark]
+    │   │   │   ├── local: marks #149 : @primitives$ListRef[^app$Mark]
     │   │   │   └── value > construct:
-    │   │   │       ├── type: @primitives$ListRef[app$Mark]
+    │   │   │       ├── type: @primitives$ListRef[^app$Mark]
     │   │   │       ├── ctor: @primitives$ListRef with T = app$Mark
     │   │   │       └── args[0]: type ^app$Mark : Type
     │   │   ├── body[11] > let:
@@ -1763,13 +1769,13 @@
     │   │   │   ├── local: owners #151 : @primitives$I64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$I64
-    │   │   │       ├── callee: listed #116 with T = app$Mark
-    │   │   │       └── args[0]: marks #149 : @primitives$ListRef[app$Mark]
+    │   │   │       ├── callee: listed #118 with T = app$Mark
+    │   │   │       └── args[0]: marks #149 : @primitives$ListRef[^app$Mark]
     │   │   ├── body[14] > let:
     │   │   │   ├── local: pointers #152 : @primitives$I64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$I64
-    │   │   │       ├── callee: listed #117 with T = app$Mark
+    │   │   │       ├── callee: listed #119 with T = app$Mark
     │   │   │       └── args[0]: refs #150 : @primitives$ListRef[&app$Mark]
     │   │   ├── body[15] > do > call:
     │   │   │   ├── type: @primitives$Unit
@@ -1796,46 +1802,46 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[111] > type:
-    │   │   ├── name: Arrow #119
+    │   ├── decls[113] > type:
+    │   │   ├── name: Arrow #121
     │   │   ├── kind: reference
     │   │   └── struct[0]: tip : @primitives$I64
-    │   ├── decls[112] > verb:
-    │   │   ├── signature: Arrow(@primitives$I64) #120
+    │   ├── decls[114] > verb:
+    │   │   ├── signature: Arrow(@primitives$I64) #122
     │   │   ├── params[0]: tip #157 : @primitives$I64
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Arrow
     │   │       └── fields[0] > field:
     │   │           ├── name: tip (slot 0)
     │   │           └── value: tip #157 : @primitives$I64
-    │   ├── decls[113] > type:
-    │   │   ├── name: Armory #121
+    │   ├── decls[115] > type:
+    │   │   ├── name: Armory #123
     │   │   ├── params: T Type
     │   │   ├── kind: reference
     │   │   └── struct[0]: racks : @primitives$ListRef[T]
-    │   ├── decls[114] > verb:
-    │   │   ├── signature: Armory(^T #Type) #122
+    │   ├── decls[116] > verb:
+    │   │   ├── signature: Armory(^T #Type) #124
     │   │   └── body: checked per instance
-    │   ├── decls[115] > verb:
-    │   │   ├── signature: Armory(&T #Type) #123
+    │   ├── decls[117] > verb:
+    │   │   ├── signature: Armory(&T #Type) #125
     │   │   └── body: checked per instance
-    │   ├── decls[116] > alias:
-    │   │   ├── name: Stocked #124
+    │   ├── decls[118] > alias:
+    │   │   ├── name: Stocked #126
     │   │   └── target: app$Armory[app$Arrow]
-    │   ├── decls[117] > alias:
-    │   │   ├── name: Lent #125
+    │   ├── decls[119] > alias:
+    │   │   ├── name: Lent #127
     │   │   └── target: app$Armory[&app$Arrow]
-    │   ├── decls[118] > type:
-    │   │   ├── name: Vault #126
+    │   ├── decls[120] > type:
+    │   │   ├── name: Vault #128
     │   │   ├── params: T Type
     │   │   ├── kind: reference
     │   │   └── struct[0]: inner : app$Armory[T]
-    │   ├── decls[119] > type:
-    │   │   ├── name: Quiver #127
+    │   ├── decls[121] > type:
+    │   │   ├── name: Quiver #129
     │   │   ├── kind: reference
     │   │   └── struct[0]: arrows : @primitives$ArrayRef[app$Arrow, 2]
-    │   ├── decls[120] > verb:
-    │   │   ├── signature: Quiver() #128
+    │   ├── decls[122] > verb:
+    │   │   ├── signature: Quiver() #130
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Quiver
@@ -1848,59 +1854,59 @@
     │   │                   ├── type: @concepts$Array[app$Arrow, 2]
     │   │                   ├── items[0] > construct:
     │   │                   │   ├── type: app$Arrow
-    │   │                   │   ├── ctor: Arrow #120
+    │   │                   │   ├── ctor: Arrow #122
     │   │                   │   └── args[0] > construct:
     │   │                   │       ├── type: @primitives$I64
     │   │                   │       ├── ctor: @primitives$I64
     │   │                   │       └── args[0]: 1 : @concepts$Int
     │   │                   └── items[1] > construct:
     │   │                       ├── type: app$Arrow
-    │   │                       ├── ctor: Arrow #120
+    │   │                       ├── ctor: Arrow #122
     │   │                       └── args[0] > construct:
     │   │                           ├── type: @primitives$I64
     │   │                           ├── ctor: @primitives$I64
     │   │                           └── args[0]: 2 : @concepts$Int
-    │   ├── decls[121] > type:
-    │   │   ├── name: Sheath #129
+    │   ├── decls[123] > type:
+    │   │   ├── name: Sheath #131
     │   │   ├── params: T Type
     │   │   ├── kind: reference
     │   │   └── struct[0]: held : T
-    │   ├── decls[122] > type:
-    │   │   ├── name: Pin #130
+    │   ├── decls[124] > type:
+    │   │   ├── name: Pin #132
     │   │   ├── params: T Type
     │   │   ├── kind: reference
     │   │   └── struct[0]: at : &T
-    │   ├── decls[123] > alias:
-    │   │   ├── name: Lending #131
+    │   ├── decls[125] > alias:
+    │   │   ├── name: Lending #133
     │   │   └── target: app$Sheath[&app$Arrow]
-    │   ├── decls[124] > verb:
-    │   │   ├── signature: @primitives$I64 tallied(&@primitives$ListRef[T]) #132
-    │   │   └── body: checked per instance
-    │   ├── decls[125] > verb:
-    │   │   ├── signature: @primitives$I64 tallied(&@primitives$ListRef[^T]) #133
-    │   │   └── body: checked per instance
     │   ├── decls[126] > verb:
-    │   │   ├── signature: @primitives$I64 tallied(&@primitives$ListRef[&T]) #134
+    │   │   ├── signature: @primitives$I64 tallied(&@primitives$ListRef[T]) #134
     │   │   └── body: checked per instance
     │   ├── decls[127] > verb:
-    │   │   ├── signature: @primitives$Unit ownerLists() #135
+    │   │   ├── signature: @primitives$I64 tallied(&@primitives$ListRef[^T]) #135
+    │   │   └── body: checked per instance
+    │   ├── decls[128] > verb:
+    │   │   ├── signature: @primitives$I64 tallied(&@primitives$ListRef[&T]) #136
+    │   │   └── body: checked per instance
+    │   ├── decls[129] > verb:
+    │   │   ├── signature: @primitives$Unit ownerLists() #137
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: kept #158 : app$Armory[app$Arrow]
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Armory[app$Arrow]
-    │   │   │       ├── ctor: Armory #122 with T = app$Arrow
+    │   │   │       ├── ctor: Armory #124 with T = app$Arrow
     │   │   │       └── args[0]: type ^app$Arrow : Type
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
     │   │   │   ├── callee: @primitives$push with T = app$Arrow
     │   │   │   ├── args[0] > field:
-    │   │   │   │   ├── type: @primitives$ListRef[app$Arrow]
+    │   │   │   │   ├── type: @primitives$ListRef[^app$Arrow]
     │   │   │   │   ├── target: kept #158 : app$Armory[app$Arrow]
     │   │   │   │   └── field: racks (slot 0)
     │   │   │   └── args[1] > construct:
     │   │   │       ├── type: app$Arrow
-    │   │   │       ├── ctor: Arrow #120
+    │   │   │       ├── ctor: Arrow #122
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── ctor: @primitives$I64
@@ -1909,7 +1915,7 @@
     │   │   │   ├── local: first #159 : app$Arrow
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Arrow
-    │   │   │       ├── ctor: Arrow #120
+    │   │   │       ├── ctor: Arrow #122
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── ctor: @primitives$I64
@@ -1918,7 +1924,7 @@
     │   │   │   ├── local: lent #160 : app$Armory[&app$Arrow]
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Armory[&app$Arrow]
-    │   │   │       ├── ctor: Armory #123 with T = app$Arrow
+    │   │   │       ├── ctor: Armory #125 with T = app$Arrow
     │   │   │       └── args[0]: type &app$Arrow : Type
     │   │   ├── body[4] > do > call:
     │   │   │   ├── type: @primitives$Unit
@@ -1943,18 +1949,18 @@
     │   │   │       ├── ctor: @primitives$I64
     │   │   │       └── args[0]: 4 : @concepts$Int
     │   │   ├── body[7] > let:
-    │   │   │   ├── local: owned #162 : @primitives$ListRef[app$Arrow]
+    │   │   │   ├── local: owned #162 : @primitives$ListRef[^app$Arrow]
     │   │   │   └── value > construct:
-    │   │   │       ├── type: @primitives$ListRef[app$Arrow]
+    │   │   │       ├── type: @primitives$ListRef[^app$Arrow]
     │   │   │       ├── ctor: @primitives$ListRef with T = app$Arrow
     │   │   │       └── args[0]: type ^app$Arrow : Type
     │   │   ├── body[8] > do > call:
     │   │   │   ├── type: @primitives$Unit
     │   │   │   ├── callee: @primitives$push with T = app$Arrow
-    │   │   │   ├── args[0]: owned #162 : @primitives$ListRef[app$Arrow]
+    │   │   │   ├── args[0]: owned #162 : @primitives$ListRef[^app$Arrow]
     │   │   │   └── args[1] > construct:
     │   │   │       ├── type: app$Arrow
-    │   │   │       ├── ctor: Arrow #120
+    │   │   │       ├── ctor: Arrow #122
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── ctor: @primitives$I64
@@ -1964,7 +1970,7 @@
     │   │   │   └── value > call:
     │   │   │       ├── type: app$Arrow
     │   │   │       ├── callee: @primitives$remove with T = app$Arrow
-    │   │   │       ├── args[0]: owned #162 : @primitives$ListRef[app$Arrow]
+    │   │   │       ├── args[0]: owned #162 : @primitives$ListRef[^app$Arrow]
     │   │   │       └── args[1] > construct:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── ctor: @primitives$I64
@@ -1976,21 +1982,21 @@
     │   │   │       ├── callee: @operators$add
     │   │   │       ├── args[0] > call:
     │   │   │       │   ├── type: @primitives$I64
-    │   │   │       │   ├── callee: tallied #132 with T = @primitives$I64
+    │   │   │       │   ├── callee: tallied #134 with T = @primitives$I64
     │   │   │       │   └── args[0]: values #161 : @primitives$ListRef[@primitives$I64]
     │   │   │       └── args[1] > call:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── callee: @operators$add
     │   │   │           ├── args[0] > call:
     │   │   │           │   ├── type: @primitives$I64
-    │   │   │           │   ├── callee: tallied #133 with T = app$Arrow
+    │   │   │           │   ├── callee: tallied #135 with T = app$Arrow
     │   │   │           │   └── args[0] > field:
-    │   │   │           │       ├── type: @primitives$ListRef[app$Arrow]
+    │   │   │           │       ├── type: @primitives$ListRef[^app$Arrow]
     │   │   │           │       ├── target: kept #158 : app$Armory[app$Arrow]
     │   │   │           │       └── field: racks (slot 0)
     │   │   │           └── args[1] > call:
     │   │   │               ├── type: @primitives$I64
-    │   │   │               ├── callee: tallied #134 with T = app$Arrow
+    │   │   │               ├── callee: tallied #136 with T = app$Arrow
     │   │   │               └── args[0] > field:
     │   │   │                   ├── type: @primitives$ListRef[&app$Arrow]
     │   │   │                   ├── target: lent #160 : app$Armory[&app$Arrow]
@@ -1999,18 +2005,18 @@
     │   │   │   ├── local: quiver #165 : app$Quiver
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Quiver
-    │   │   │       ├── ctor: Quiver #128
+    │   │   │       ├── ctor: Quiver #130
     │   │   │       └── args:
     │   │   └── body[12] > return > construct:
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[128] > type:
-    │   │   ├── name: Bow #138
+    │   ├── decls[130] > type:
+    │   │   ├── name: Bow #140
     │   │   ├── kind: reference
     │   │   └── struct[0]: _arrows : @primitives$I64
-    │   ├── decls[129] > verb:
-    │   │   ├── signature: Bow() #139
+    │   ├── decls[131] > verb:
+    │   │   ├── signature: Bow() #141
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Bow
@@ -2020,8 +2026,8 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: 3 : @concepts$Int
-    │   ├── decls[130] > verb:
-    │   │   ├── signature: @primitives$Unit fire(this app$Bow) mut #140
+    │   ├── decls[132] > verb:
+    │   │   ├── signature: @primitives$Unit fire(this app$Bow) mut #142
     │   │   ├── params[0]: this #166 : app$Bow
     │   │   ├── body[0] > assign:
     │   │   │   ├── target > field:
@@ -2036,26 +2042,26 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[131] > verb:
-    │   │   ├── signature: @primitives$Unit volley(this T) mut #141
+    │   ├── decls[133] > verb:
+    │   │   ├── signature: @primitives$Unit volley(this T) mut #143
     │   │   └── body: checked per instance
-    │   ├── decls[132] > type:
-    │   │   ├── name: Gunrack #142
+    │   ├── decls[134] > type:
+    │   │   ├── name: Gunrack #144
     │   │   ├── params: T Type
     │   │   ├── kind: reference
     │   │   └── struct[0]: held : @primitives$ListRef[T]
-    │   ├── decls[133] > alias:
-    │   │   ├── name: Arrayed #143
+    │   ├── decls[135] > alias:
+    │   │   ├── name: Arrayed #145
     │   │   └── target: app$Gunrack[app$Bow]
-    │   ├── decls[134] > alias:
-    │   │   ├── name: Pointed #144
+    │   ├── decls[136] > alias:
+    │   │   ├── name: Pointed #146
     │   │   └── target: app$Gunrack[&app$Bow]
-    │   ├── decls[135] > type:
-    │   │   ├── name: Scoreboard #148
+    │   ├── decls[137] > type:
+    │   │   ├── name: Scoreboard #150
     │   │   ├── kind: value
     │   │   └── struct[0]: count : @primitives$I64
-    │   ├── decls[136] > verb:
-    │   │   ├── signature: Scoreboard() #149
+    │   ├── decls[138] > verb:
+    │   │   ├── signature: Scoreboard() #151
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Scoreboard
@@ -2065,40 +2071,40 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: 0 : @concepts$Int
-    │   ├── decls[137] > verb:
-    │   │   ├── signature: app$Scoreboard +(app$Scoreboard, app$Scoreboard) #150
+    │   ├── decls[139] > verb:
+    │   │   ├── signature: app$Scoreboard +(app$Scoreboard, app$Scoreboard) #152
     │   │   ├── params[0]: left #167 : app$Scoreboard
     │   │   ├── params[1]: right #168 : app$Scoreboard
     │   │   └── body[0] > return > construct:
     │   │       ├── type: app$Scoreboard
-    │   │       ├── ctor: Scoreboard #149
+    │   │       ├── ctor: Scoreboard #151
     │   │       └── args:
-    │   ├── decls[138] > verb:
-    │   │   ├── signature: T merged(T) #151
+    │   ├── decls[140] > verb:
+    │   │   ├── signature: T merged(T) #153
     │   │   └── body: checked per instance
-    │   ├── decls[139] > verb:
-    │   │   ├── signature: @primitives$Unit salvo(this T) mut #153
+    │   ├── decls[141] > verb:
+    │   │   ├── signature: @primitives$Unit salvo(this T) mut #155
     │   │   └── body: checked per instance
-    │   ├── decls[140] > type:
-    │   │   ├── name: Medal #156
+    │   ├── decls[142] > type:
+    │   │   ├── name: Medal #158
     │   │   ├── params: T Type
     │   │   ├── kind: value
     │   │   └── struct[0]: held : T
-    │   ├── decls[141] > verb:
-    │   │   ├── signature: Medal(T) #157
-    │   │   └── body: checked per instance
-    │   ├── decls[142] > verb:
-    │   │   ├── signature: @primitives$Unit shine(this app$Medal[T]) #158
-    │   │   └── body: checked per instance
     │   ├── decls[143] > verb:
-    │   │   ├── signature: @primitives$Unit buffed(T) #159
+    │   │   ├── signature: Medal(T) #159
     │   │   └── body: checked per instance
-    │   ├── decls[144] > type:
-    │   │   ├── name: Stag #164
+    │   ├── decls[144] > verb:
+    │   │   ├── signature: @primitives$Unit shine(this app$Medal[T]) #160
+    │   │   └── body: checked per instance
+    │   ├── decls[145] > verb:
+    │   │   ├── signature: @primitives$Unit buffed(T) #161
+    │   │   └── body: checked per instance
+    │   ├── decls[146] > type:
+    │   │   ├── name: Stag #166
     │   │   ├── kind: reference
     │   │   └── struct[0]: _tines : @primitives$I64
-    │   ├── decls[145] > verb:
-    │   │   ├── signature: Stag() #165
+    │   ├── decls[147] > verb:
+    │   │   ├── signature: Stag() #167
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Stag
@@ -2108,19 +2114,19 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: 8 : @concepts$Int
-    │   ├── decls[146] > verb:
-    │   │   ├── signature: @primitives$Unit spotted(this app$Stag) #166
+    │   ├── decls[148] > verb:
+    │   │   ├── signature: @primitives$Unit spotted(this app$Stag) #168
     │   │   ├── params[0]: this #169 : app$Stag
     │   │   └── body[0] > return > construct:
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[147] > type:
-    │   │   ├── name: Longbow #167
+    │   ├── decls[149] > type:
+    │   │   ├── name: Longbow #169
     │   │   ├── kind: reference
     │   │   └── struct[0]: _draw : @primitives$I64
-    │   ├── decls[148] > verb:
-    │   │   ├── signature: Longbow() #168
+    │   ├── decls[150] > verb:
+    │   │   ├── signature: Longbow() #170
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Longbow
@@ -2130,18 +2136,18 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: 1 : @concepts$Int
-    │   ├── decls[149] > verb:
-    │   │   ├── signature: @primitives$Unit hunt(this app$Longbow, U) #169
+    │   ├── decls[151] > verb:
+    │   │   ├── signature: @primitives$Unit hunt(this app$Longbow, U) #171
     │   │   └── body: checked per instance
-    │   ├── decls[150] > verb:
-    │   │   ├── signature: @primitives$Unit volleyAt(this T, U) #170
+    │   ├── decls[152] > verb:
+    │   │   ├── signature: @primitives$Unit volleyAt(this T, U) #172
     │   │   └── body: checked per instance
-    │   ├── decls[151] > type:
-    │   │   ├── name: Javelin #172
+    │   ├── decls[153] > type:
+    │   │   ├── name: Javelin #174
     │   │   ├── kind: reference
     │   │   └── struct[0]: _tips : @primitives$I64
-    │   ├── decls[152] > verb:
-    │   │   ├── signature: Javelin() #173
+    │   ├── decls[154] > verb:
+    │   │   ├── signature: Javelin() #175
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Javelin
@@ -2151,15 +2157,15 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: 1 : @concepts$Int
-    │   ├── decls[153] > verb:
-    │   │   ├── signature: @primitives$Unit hunt(this app$Javelin, U) #174
+    │   ├── decls[155] > verb:
+    │   │   ├── signature: @primitives$Unit hunt(this app$Javelin, U) #176
     │   │   └── body: checked per instance
-    │   ├── decls[154] > type:
-    │   │   ├── name: Ruler #177
+    │   ├── decls[156] > type:
+    │   │   ├── name: Ruler #179
     │   │   ├── kind: value
     │   │   └── struct[0]: _marks : @primitives$I64
-    │   ├── decls[155] > verb:
-    │   │   ├── signature: Ruler() #178
+    │   ├── decls[157] > verb:
+    │   │   ├── signature: Ruler() #180
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Ruler
@@ -2169,18 +2175,18 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: 1 : @concepts$Int
-    │   ├── decls[156] > verb:
-    │   │   ├── signature: @primitives$I64 gauge(this app$Ruler, @primitives$Array[@primitives$I64, m]) #179
+    │   ├── decls[158] > verb:
+    │   │   ├── signature: @primitives$I64 gauge(this app$Ruler, @primitives$Array[@primitives$I64, m]) #181
     │   │   └── body: checked per instance
-    │   ├── decls[157] > verb:
-    │   │   ├── signature: @primitives$Unit measured(T) #180
+    │   ├── decls[159] > verb:
+    │   │   ├── signature: @primitives$Unit measured(T) #182
     │   │   └── body: checked per instance
-    │   ├── decls[158] > type:
-    │   │   ├── name: Counted #183
+    │   ├── decls[160] > type:
+    │   │   ├── name: Counted #185
     │   │   ├── kind: value
     │   │   └── struct[0]: n : @primitives$I64
-    │   ├── decls[159] > verb:
-    │   │   ├── signature: Counted(@concepts$Int) #184
+    │   ├── decls[161] > verb:
+    │   │   ├── signature: Counted(@concepts$Int) #186
     │   │   ├── params[0]: value #170 : @concepts$Int
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Counted
@@ -2190,15 +2196,15 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: value #170 : @concepts$Int
-    │   ├── decls[160] > verb:
-    │   │   ├── signature: T fromZero(T FromLiteral) #185
+    │   ├── decls[162] > verb:
+    │   │   ├── signature: T fromZero(T FromLiteral) #187
     │   │   └── body: checked per instance
-    │   ├── decls[161] > type:
-    │   │   ├── name: Inn #188
+    │   ├── decls[163] > type:
+    │   │   ├── name: Inn #190
     │   │   ├── kind: value
     │   │   └── struct[0]: rooms : @primitives$I64
-    │   ├── decls[162] > verb:
-    │   │   ├── signature: Inn() #189
+    │   ├── decls[164] > verb:
+    │   │   ├── signature: Inn() #191
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Inn
@@ -2208,59 +2214,80 @@
     │   │               ├── type: @primitives$I64
     │   │               ├── ctor: @primitives$I64
     │   │               └── args[0]: 3 : @concepts$Int
-    │   ├── decls[163] > verb:
-    │   │   ├── signature: @primitives$Unit host(this app$Inn, U Type) #190
-    │   │   └── body: checked per instance
-    │   ├── decls[164] > verb:
-    │   │   ├── signature: @primitives$Unit lodged(T) #191
-    │   │   └── body: checked per instance
     │   ├── decls[165] > verb:
-    │   │   ├── signature: Inn.cap() #194
+    │   │   ├── signature: @primitives$Unit host(this app$Inn, U Type) #192
+    │   │   └── body: checked per instance
+    │   ├── decls[166] > verb:
+    │   │   ├── signature: @primitives$Unit lodged(T) #193
+    │   │   └── body: checked per instance
+    │   ├── decls[167] > verb:
+    │   │   ├── signature: Inn.cap() #196
     │   │   ├── params:
     │   │   └── body[0] > return > construct:
     │   │       ├── type: @primitives$I64
     │   │       ├── ctor: @primitives$I64
     │   │       └── args[0]: 9 : @concepts$Int
-    │   ├── decls[166] > verb:
-    │   │   ├── signature: @primitives$I64 capOf(T Capped) #195
+    │   ├── decls[168] > verb:
+    │   │   ├── signature: @primitives$I64 capOf(T Capped) #197
     │   │   └── body: checked per instance
-    │   ├── decls[167] > verb:
-    │   │   ├── signature: Inn.vacancy() #196
+    │   ├── decls[169] > type:
+    │   │   ├── name: Saber #206
+    │   │   ├── kind: value
+    │   │   └── struct[0]: edge : @primitives$I64
+    │   ├── decls[170] > verb:
+    │   │   ├── signature: Saber() #207
+    │   │   ├── params:
+    │   │   └── body[0] > return > init:
+    │   │       ├── type: app$Saber
+    │   │       └── fields[0] > field:
+    │   │           ├── name: edge (slot 0)
+    │   │           └── value > construct:
+    │   │               ├── type: @primitives$I64
+    │   │               ├── ctor: @primitives$I64
+    │   │               └── args[0]: 1 : @concepts$Int
+    │   ├── decls[171] > verb:
+    │   │   ├── signature: @primitives$Unit cut(this app$Saber, U) #208
+    │   │   └── body: checked per instance
+    │   ├── decls[172] > verb:
+    │   │   ├── signature: @primitives$Unit slashed(T) #209
+    │   │   └── body: checked per instance
+    │   ├── decls[173] > verb:
+    │   │   ├── signature: Inn.vacancy() #210
     │   │   ├── params:
     │   │   └── body[0] > abort > construct:
     │   │       ├── type: @primitives$I64
     │   │       ├── ctor: @primitives$I64
     │   │       └── args[0]: 0 : @concepts$Int
-    │   ├── decls[168] > verb:
-    │   │   ├── signature: @primitives$Unit armed() #197
+    │   ├── decls[174] > verb:
+    │   │   ├── signature: @primitives$Unit armed() #211
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: bow #171 : app$Bow
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Bow
-    │   │   │       ├── ctor: Bow #139
+    │   │   │       ├── ctor: Bow #141
     │   │   │       └── args:
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: volley #141 with T = app$Bow
+    │   │   │   ├── callee: volley #143 with T = app$Bow
     │   │   │   └── args[0]: bow #171 : app$Bow
     │   │   ├── body[2] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: salvo #153 with T = app$Bow
+    │   │   │   ├── callee: salvo #155 with T = app$Bow
     │   │   │   └── args[0]: bow #171 : app$Bow
     │   │   ├── body[3] > do > call:
     │   │   │   ├── type: app$Scoreboard
-    │   │   │   ├── callee: merged #151 with T = app$Scoreboard
+    │   │   │   ├── callee: merged #153 with T = app$Scoreboard
     │   │   │   └── args[0] > construct:
     │   │   │       ├── type: app$Scoreboard
-    │   │   │       ├── ctor: Scoreboard #149
+    │   │   │       ├── ctor: Scoreboard #151
     │   │   │       └── args:
     │   │   ├── body[4] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: buffed #159 with T = app$Medal[@primitives$I64]
+    │   │   │   ├── callee: buffed #161 with T = app$Medal[@primitives$I64]
     │   │   │   └── args[0] > construct:
     │   │   │       ├── type: app$Medal[@primitives$I64]
-    │   │   │       ├── ctor: Medal #157 with T = @primitives$I64
+    │   │   │       ├── ctor: Medal #159 with T = @primitives$I64
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── ctor: @primitives$I64
@@ -2269,92 +2296,99 @@
     │   │   │   ├── local: longbow #172 : app$Longbow
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Longbow
-    │   │   │       ├── ctor: Longbow #168
+    │   │   │       ├── ctor: Longbow #170
     │   │   │       └── args:
     │   │   ├── body[6] > let:
     │   │   │   ├── local: stag #173 : app$Stag
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Stag
-    │   │   │       ├── ctor: Stag #165
+    │   │   │       ├── ctor: Stag #167
     │   │   │       └── args:
     │   │   ├── body[7] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: volleyAt #170 with T = app$Longbow, U = app$Stag
+    │   │   │   ├── callee: volleyAt #172 with T = app$Longbow, U = app$Stag
     │   │   │   ├── args[0]: longbow #172 : app$Longbow
     │   │   │   └── args[1]: stag #173 : app$Stag
     │   │   ├── body[8] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: volleyAt #170 with T = app$Javelin, U = app$Stag
+    │   │   │   ├── callee: volleyAt #172 with T = app$Javelin, U = app$Stag
     │   │   │   ├── args[0] > construct:
     │   │   │   │   ├── type: app$Javelin
-    │   │   │   │   ├── ctor: Javelin #173
+    │   │   │   │   ├── ctor: Javelin #175
     │   │   │   │   └── args:
     │   │   │   └── args[1]: stag #173 : app$Stag
     │   │   ├── body[9] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: measured #180 with T = app$Ruler
+    │   │   │   ├── callee: measured #182 with T = app$Ruler
     │   │   │   └── args[0] > construct:
     │   │   │       ├── type: app$Ruler
-    │   │   │       ├── ctor: Ruler #178
+    │   │   │       ├── ctor: Ruler #180
     │   │   │       └── args:
     │   │   ├── body[10] > let:
     │   │   │   ├── local: zeroCount #174 : app$Counted
     │   │   │   └── value > call:
     │   │   │       ├── type: app$Counted
-    │   │   │       ├── callee: fromZero #185 with T = app$Counted
+    │   │   │       ├── callee: fromZero #187 with T = app$Counted
     │   │   │       └── args[0]: type app$Counted : Type
     │   │   ├── body[11] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: lodged #191 with T = app$Inn
+    │   │   │   ├── callee: lodged #193 with T = app$Inn
     │   │   │   └── args[0] > construct:
     │   │   │       ├── type: app$Inn
-    │   │   │       ├── ctor: Inn #189
+    │   │   │       ├── ctor: Inn #191
     │   │   │       └── args:
     │   │   ├── body[12] > let:
     │   │   │   ├── local: innCap #175 : @primitives$I64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$I64
-    │   │   │       ├── callee: capOf #195 with T = app$Inn
+    │   │   │       ├── callee: capOf #197 with T = app$Inn
     │   │   │       └── args[0]: type app$Inn : Type
-    │   │   ├── body[13] > let:
+    │   │   ├── body[13] > do > call:
+    │   │   │   ├── type: @primitives$Unit
+    │   │   │   ├── callee: slashed #209 with T = app$Saber
+    │   │   │   └── args[0] > construct:
+    │   │   │       ├── type: app$Saber
+    │   │   │       ├── ctor: Saber #207
+    │   │   │       └── args:
+    │   │   ├── body[14] > let:
     │   │   │   ├── local: rooms #177 : @primitives$I64
     │   │   │   └── value > construct:
     │   │   │       ├── type: @primitives$I64
-    │   │   │       ├── ctor: Inn.vacancy #196
+    │   │   │       ├── ctor: Inn.vacancy #210
     │   │   │       ├── args:
     │   │   │       └── handler:
     │   │   │           ├── binder: full #176 : @primitives$I64
     │   │   │           └── body[0] > resolve: full #176 : @primitives$I64
-    │   │   └── body[14] > return > construct:
+    │   │   └── body[15] > return > construct:
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[169] > type:
-    │   │   ├── name: Level #198
+    │   ├── decls[175] > type:
+    │   │   ├── name: Level #212
     │   │   ├── kind: value
     │   │   └── struct[0]: value : @primitives$I64
-    │   ├── decls[170] > verb:
-    │   │   ├── signature: Level(@primitives$I64) #199
+    │   ├── decls[176] > verb:
+    │   │   ├── signature: Level(@primitives$I64) #213
     │   │   ├── params[0]: value #178 : @primitives$I64
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Level
     │   │       └── fields[0] > field:
     │   │           ├── name: value (slot 0)
     │   │           └── value: value #178 : @primitives$I64
-    │   ├── decls[171] > type:
-    │   │   ├── name: Knob #200
+    │   ├── decls[177] > type:
+    │   │   ├── name: Knob #214
     │   │   ├── kind: reference
     │   │   └── struct[0]: level : app$Level
-    │   ├── decls[172] > verb:
-    │   │   ├── signature: Knob(app$Level) #201
+    │   ├── decls[178] > verb:
+    │   │   ├── signature: Knob(app$Level) #215
     │   │   ├── params[0]: level #179 : app$Level
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Knob
     │   │       └── fields[0] > field:
     │   │           ├── name: level (slot 0)
     │   │           └── value: level #179 : app$Level
-    │   ├── decls[173] > verb:
-    │   │   ├── signature: @primitives$I64 sense(&app$Knob) #202
+    │   ├── decls[179] > verb:
+    │   │   ├── signature: @primitives$I64 sense(&app$Knob) #216
     │   │   ├── params[0]: knob #180 : &app$Knob
     │   │   └── body[0] > return > field:
     │   │       ├── type: @primitives$I64
@@ -2363,8 +2397,8 @@
     │   │       │   ├── target: knob #180 : &app$Knob
     │   │       │   └── field: level (slot 0)
     │   │       └── field: value (slot 0)
-    │   ├── decls[174] > verb:
-    │   │   ├── signature: @primitives$Unit turn(this app$Level) mut #203
+    │   ├── decls[180] > verb:
+    │   │   ├── signature: @primitives$Unit turn(this app$Level) mut #217
     │   │   ├── params[0]: this #181 : app$Level
     │   │   ├── body[0] > assign:
     │   │   │   ├── target > field:
@@ -2386,8 +2420,8 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[175] > verb:
-    │   │   ├── signature: @primitives$Unit times(@primitives$I64, @concepts$Block[@primitives$I64]) #204
+    │   ├── decls[181] > verb:
+    │   │   ├── signature: @primitives$Unit times(@primitives$I64, @concepts$Block[@primitives$I64]) #218
     │   │   ├── params[0]: count #182 : @primitives$I64
     │   │   ├── params[1]: body #183 : @concepts$Block[@primitives$I64]
     │   │   ├── body[0] > do > call:
@@ -2399,17 +2433,17 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[176] > verb:
-    │   │   ├── signature: @primitives$Unit branched(@primitives$Bool) #205
+    │   ├── decls[182] > verb:
+    │   │   ├── signature: @primitives$Unit branched(@primitives$Bool) #219
     │   │   ├── params[0]: flag #184 : @primitives$Bool
     │   │   ├── body[0] > let:
     │   │   │   ├── local: knob #185 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2418,10 +2452,10 @@
     │   │   │   ├── local: spare #186 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2430,10 +2464,10 @@
     │   │   │   ├── local: third #187 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2447,7 +2481,7 @@
     │   │   │       ├── type: @primitives$I64
     │   │   │       └── call > call:
     │   │   │           ├── type: @primitives$I64
-    │   │   │           ├── callee: sense #202
+    │   │   │           ├── callee: sense #216
     │   │   │           └── args[0]: view #188 : &app$Knob
     │   │   ├── body[5] > let:
     │   │   │   ├── local: other #190 : &app$Knob
@@ -2461,7 +2495,7 @@
     │   │   │       └── value: third #187 : app$Knob
     │   │   ├── body[7] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: turn #203
+    │   │   │   ├── callee: turn #217
     │   │   │   └── args[0] > field:
     │   │   │       ├── type: app$Level
     │   │   │       ├── target: other #190 : &app$Knob
@@ -2474,7 +2508,7 @@
     │   │   │   └── value: spare #186 : app$Knob
     │   │   ├── body[10] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: turn #203
+    │   │   │   ├── callee: turn #217
     │   │   │   └── args[0] > field:
     │   │   │       ├── type: app$Level
     │   │   │       ├── target: other #190 : &app$Knob
@@ -2483,17 +2517,17 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[177] > verb:
-    │   │   ├── signature: @primitives$Unit looped() #206
+    │   ├── decls[183] > verb:
+    │   │   ├── signature: @primitives$Unit looped() #220
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: knob #191 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2502,10 +2536,10 @@
     │   │   │   ├── local: spare #192 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2514,10 +2548,10 @@
     │   │   │   ├── local: third #193 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2531,21 +2565,21 @@
     │   │   │       ├── type: @primitives$I64
     │   │   │       └── call > call:
     │   │   │           ├── type: @primitives$I64
-    │   │   │           ├── callee: sense #202
+    │   │   │           ├── callee: sense #216
     │   │   │           └── args[0]: view #194 : &app$Knob
     │   │   ├── body[5] > let:
     │   │   │   ├── local: other #196 : &app$Knob
     │   │   │   └── value: spare #192 : app$Knob
     │   │   ├── body[6] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: times #204
+    │   │   │   ├── callee: times #218
     │   │   │   ├── args[0] > construct:
     │   │   │   │   ├── type: @primitives$I64
     │   │   │   │   ├── ctor: @primitives$I64
     │   │   │   │   └── args[0]: 2 : @concepts$Int
     │   │   │   ├── args[1] > block[0] > do > call:
     │   │   │   │   ├── type: @primitives$Unit
-    │   │   │   │   ├── callee: turn #203
+    │   │   │   │   ├── callee: turn #217
     │   │   │   │   └── args[0] > field:
     │   │   │   │       ├── type: app$Level
     │   │   │   │       ├── target: other #196 : &app$Knob
@@ -2557,24 +2591,24 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[178] > type:
-    │   │   ├── name: Grip #207
+    │   ├── decls[184] > type:
+    │   │   ├── name: Grip #221
     │   │   ├── kind: reference
     │   │   └── struct[0]: knob : &app$Knob
-    │   ├── decls[179] > verb:
-    │   │   ├── signature: Grip(&app$Knob) #208
+    │   ├── decls[185] > verb:
+    │   │   ├── signature: Grip(&app$Knob) #222
     │   │   ├── params[0]: knob #197 : &app$Knob
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Grip
     │   │       └── fields[0] > field:
     │   │           ├── name: knob (slot 0)
     │   │           └── value: knob #197 : &app$Knob
-    │   ├── decls[180] > verb:
-    │   │   ├── signature: @primitives$Unit squeeze(this app$Grip) mut #209
+    │   ├── decls[186] > verb:
+    │   │   ├── signature: @primitives$Unit squeeze(this app$Grip) mut #223
     │   │   ├── params[0]: this #198 : app$Grip
     │   │   ├── body[0] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: turn #203
+    │   │   │   ├── callee: turn #217
     │   │   │   └── args[0] > field:
     │   │   │       ├── type: app$Level
     │   │   │       ├── target > field:
@@ -2586,17 +2620,17 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[181] > verb:
-    │   │   ├── signature: @primitives$Unit gripped() #210
+    │   ├── decls[187] > verb:
+    │   │   ├── signature: @primitives$Unit gripped() #224
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: knob #199 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2605,10 +2639,10 @@
     │   │   │   ├── local: spare #200 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2620,7 +2654,7 @@
     │   │   │   ├── local: grip #202 : app$Grip
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Grip
-    │   │   │       ├── ctor: Grip #208
+    │   │   │       ├── ctor: Grip #222
     │   │   │       └── args[0]: spare #200 : app$Knob
     │   │   ├── body[4] > let:
     │   │   │   ├── local: seen #203 : @primitives$I64
@@ -2628,11 +2662,11 @@
     │   │   │       ├── type: @primitives$I64
     │   │   │       └── call > call:
     │   │   │           ├── type: @primitives$I64
-    │   │   │           ├── callee: sense #202
+    │   │   │           ├── callee: sense #216
     │   │   │           └── args[0]: view #201 : &app$Knob
     │   │   ├── body[5] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: turn #203
+    │   │   │   ├── callee: turn #217
     │   │   │   └── args[0] > field:
     │   │   │       ├── type: app$Level
     │   │   │       ├── target > field:
@@ -2642,14 +2676,14 @@
     │   │   │       └── field: level (slot 0)
     │   │   ├── body[6] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: squeeze #209
+    │   │   │   ├── callee: squeeze #223
     │   │   │   └── args[0]: grip #202 : app$Grip
     │   │   └── body[7] > return > construct:
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[182] > verb:
-    │   │   ├── signature: @primitives$I64 feel(app$Grip) #211
+    │   ├── decls[188] > verb:
+    │   │   ├── signature: @primitives$I64 feel(app$Grip) #225
     │   │   ├── params[0]: grip #204 : app$Grip
     │   │   └── body[0] > return > field:
     │   │       ├── type: @primitives$I64
@@ -2661,17 +2695,17 @@
     │   │       │   │   └── field: knob (slot 0)
     │   │       │   └── field: level (slot 0)
     │   │       └── field: value (slot 0)
-    │   ├── decls[183] > verb:
-    │   │   ├── signature: @primitives$Unit felt() #212
+    │   ├── decls[189] > verb:
+    │   │   ├── signature: @primitives$Unit felt() #226
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: knob #205 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2680,10 +2714,10 @@
     │   │   │   ├── local: spare #206 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2692,7 +2726,7 @@
     │   │   │   ├── local: grip #207 : app$Grip
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Grip
-    │   │   │       ├── ctor: Grip #208
+    │   │   │       ├── ctor: Grip #222
     │   │   │       └── args[0]: spare #206 : app$Knob
     │   │   ├── body[3] > let:
     │   │   │   ├── local: seen #208 : @primitives$I64
@@ -2700,7 +2734,7 @@
     │   │   │       ├── type: @primitives$I64
     │   │   │       └── call > call:
     │   │   │           ├── type: @primitives$I64
-    │   │   │           ├── callee: feel #211
+    │   │   │           ├── callee: feel #225
     │   │   │           └── args[0]: grip #207 : app$Grip
     │   │   ├── body[4] > assign:
     │   │   │   ├── target > field:
@@ -2709,7 +2743,7 @@
     │   │   │   │   └── field: level (slot 0)
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Level
-    │   │   │       ├── ctor: Level #199
+    │   │   │       ├── ctor: Level #213
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: @primitives$I64
     │   │   │           ├── ctor: @primitives$I64
@@ -2718,20 +2752,20 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[184] > type:
-    │   │   ├── name: Dock #213
+    │   ├── decls[190] > type:
+    │   │   ├── name: Dock #227
     │   │   ├── kind: reference
     │   │   ├── variant[0]: full : app$Level
     │   │   └── variant[1]: empty : @primitives$I64
-    │   ├── decls[185] > verb:
-    │   │   ├── signature: @primitives$I64 docked(&app$Dock) #214
+    │   ├── decls[191] > verb:
+    │   │   ├── signature: @primitives$I64 docked(&app$Dock) #228
     │   │   ├── params[0]: dock #209 : &app$Dock
     │   │   └── body[0] > return > construct:
     │   │       ├── type: @primitives$I64
     │   │       ├── ctor: @primitives$I64
     │   │       └── args[0]: 1 : @concepts$Int
-    │   ├── decls[186] > verb:
-    │   │   ├── signature: @primitives$Unit bound() #215
+    │   ├── decls[192] > verb:
+    │   │   ├── signature: @primitives$Unit bound() #229
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: dock #210 : app$Dock
@@ -2740,7 +2774,7 @@
     │   │   │       ├── case: full
     │   │   │       └── payload > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2752,7 +2786,7 @@
     │   │   │       ├── case: full
     │   │   │       └── payload > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2766,7 +2800,7 @@
     │   │   │       ├── type: @primitives$I64
     │   │   │       └── call > call:
     │   │   │           ├── type: @primitives$I64
-    │   │   │           ├── callee: docked #214
+    │   │   │           ├── callee: docked #228
     │   │   │           └── args[0]: view #212 : &app$Dock
     │   │   ├── body[4] > let:
     │   │   │   ├── local: n #216 : @primitives$I64
@@ -2777,7 +2811,7 @@
     │   │   │       │   ├── patterns[0]: l #214 : app$Level <- full
     │   │   │       │   ├── body[0] > do > call:
     │   │   │       │   │   ├── type: @primitives$Unit
-    │   │   │       │   │   ├── callee: turn #203
+    │   │   │       │   │   ├── callee: turn #217
     │   │   │       │   │   └── args[0]: l #214 : app$Level
     │   │   │       │   └── body[1] > return > construct:
     │   │   │       │       ├── type: @primitives$I64
@@ -2790,8 +2824,8 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[187] > verb:
-    │   │   ├── signature: @primitives$Unit share(this app$Knob, &app$Knob) mut #216
+    │   ├── decls[193] > verb:
+    │   │   ├── signature: @primitives$Unit share(this app$Knob, &app$Knob) mut #230
     │   │   ├── params[0]: this #217 : app$Knob
     │   │   ├── params[1]: other #218 : &app$Knob
     │   │   ├── body[0] > let:
@@ -2800,11 +2834,11 @@
     │   │   │       ├── type: @primitives$I64
     │   │   │       └── call > call:
     │   │   │           ├── type: @primitives$I64
-    │   │   │           ├── callee: sense #202
+    │   │   │           ├── callee: sense #216
     │   │   │           └── args[0]: other #218 : &app$Knob
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: turn #203
+    │   │   │   ├── callee: turn #217
     │   │   │   └── args[0] > field:
     │   │   │       ├── type: app$Level
     │   │   │       ├── target: this #217 : app$Knob
@@ -2813,17 +2847,17 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[188] > verb:
-    │   │   ├── signature: @primitives$Unit shared() #217
+    │   ├── decls[194] > verb:
+    │   │   ├── signature: @primitives$Unit shared() #231
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: knob #220 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2832,34 +2866,34 @@
     │   │   │   ├── local: spare #221 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
     │   │   │               └── args[0]: 2 : @concepts$Int
     │   │   ├── body[2] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: share #216
+    │   │   │   ├── callee: share #230
     │   │   │   ├── args[0]: knob #220 : app$Knob
     │   │   │   └── args[1]: spare #221 : app$Knob
     │   │   └── body[3] > return > construct:
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[189] > verb:
-    │   │   ├── signature: @primitives$Unit arms() #218
+    │   ├── decls[195] > verb:
+    │   │   ├── signature: @primitives$Unit arms() #232
     │   │   ├── params:
     │   │   ├── body[0] > let:
     │   │   │   ├── local: knob #222 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2868,10 +2902,10 @@
     │   │   │   ├── local: spare #223 : app$Knob
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Knob
-    │   │   │       ├── ctor: Knob #201
+    │   │   │       ├── ctor: Knob #215
     │   │   │       └── args[0] > construct:
     │   │   │           ├── type: app$Level
-    │   │   │           ├── ctor: Level #199
+    │   │   │           ├── ctor: Level #213
     │   │   │           └── args[0] > construct:
     │   │   │               ├── type: @primitives$I64
     │   │   │               ├── ctor: @primitives$I64
@@ -2885,7 +2919,7 @@
     │   │   │       ├── type: @primitives$I64
     │   │   │       └── call > call:
     │   │   │           ├── type: @primitives$I64
-    │   │   │           ├── callee: sense #202
+    │   │   │           ├── callee: sense #216
     │   │   │           └── args[0]: view #224 : &app$Knob
     │   │   ├── body[4] > let:
     │   │   │   ├── local: other #226 : &app$Knob
@@ -2917,7 +2951,7 @@
     │   │   │           ├── patterns[0]: u #229 : @primitives$I64 <- empty
     │   │   │           ├── body[0] > do > call:
     │   │   │           │   ├── type: @primitives$Unit
-    │   │   │           │   ├── callee: turn #203
+    │   │   │           │   ├── callee: turn #217
     │   │   │           │   └── args[0] > field:
     │   │   │           │       ├── type: app$Level
     │   │   │           │       ├── target: other #226 : &app$Knob
@@ -2927,21 +2961,21 @@
     │   │       ├── type: @primitives$Unit
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
-    │   ├── decls[190] > verb:
-    │   │   ├── signature: @primitives$I64?@primitives$String halving(@primitives$I64) #219
+    │   ├── decls[196] > verb:
+    │   │   ├── signature: @primitives$I64?@primitives$String halving(@primitives$I64) #233
     │   │   ├── params[0]: n #231 : @primitives$I64
     │   │   └── body[0] > return: n #231 : @primitives$I64
-    │   └── decls[191] > verb:
-    │       ├── signature: @primitives$Unit settledFirst() #220
+    │   └── decls[197] > verb:
+    │       ├── signature: @primitives$Unit settledFirst() #234
     │       ├── params:
     │       ├── body[0] > let:
     │       │   ├── local: knob #232 : app$Knob
     │       │   └── value > construct:
     │       │       ├── type: app$Knob
-    │       │       ├── ctor: Knob #201
+    │       │       ├── ctor: Knob #215
     │       │       └── args[0] > construct:
     │       │           ├── type: app$Level
-    │       │           ├── ctor: Level #199
+    │       │           ├── ctor: Level #213
     │       │           └── args[0] > construct:
     │       │               ├── type: @primitives$I64
     │       │               ├── ctor: @primitives$I64
@@ -2955,7 +2989,7 @@
     │       │       ├── type: @primitives$I64
     │       │       └── call > call:
     │       │           ├── type: @primitives$I64
-    │       │           ├── callee: halving #219
+    │       │           ├── callee: halving #233
     │       │           ├── args[0] > construct:
     │       │           │   ├── type: @primitives$I64
     │       │           │   ├── ctor: @primitives$I64
@@ -2969,7 +3003,7 @@
     │       │               │   │   └── field: level (slot 0)
     │       │               │   └── value > construct:
     │       │               │       ├── type: app$Level
-    │       │               │       ├── ctor: Level #199
+    │       │               │       ├── ctor: Level #213
     │       │               │       └── args[0] > construct:
     │       │               │           ├── type: @primitives$I64
     │       │               │           ├── ctor: @primitives$I64
@@ -2987,7 +3021,7 @@
     │       │       ├── type: @primitives$I64
     │       │       └── call > call:
     │       │           ├── type: @primitives$I64
-    │       │           ├── callee: sense #202
+    │       │           ├── callee: sense #216
     │       │           └── args[0]: view #233 : &app$Knob
     │       └── body[5] > return > construct:
     │           ├── type: @primitives$Unit
@@ -2996,21 +3030,21 @@
     ├── packages[1] > package:
     │   ├── name: shapes
     │   ├── decls[0] > alias:
-    │   │   ├── name: Float #221
+    │   │   ├── name: Float #235
     │   │   └── target: @primitives$F64
     │   ├── decls[1] > alias:
-    │   │   ├── name: Unit #222
+    │   │   ├── name: Unit #236
     │   │   └── target: @primitives$Unit
     │   ├── decls[2] > alias:
-    │   │   ├── name: String #223
+    │   │   ├── name: String #237
     │   │   └── target: @primitives$String
     │   ├── decls[3] > type:
-    │   │   ├── name: Vec2 #224
+    │   │   ├── name: Vec2 #238
     │   │   ├── kind: value
     │   │   ├── struct[0]: x : @primitives$F64
     │   │   └── struct[1]: y : @primitives$F64
     │   ├── decls[4] > verb:
-    │   │   ├── signature: Vec2(@primitives$F64, @primitives$F64) #225
+    │   │   ├── signature: Vec2(@primitives$F64, @primitives$F64) #239
     │   │   ├── params[0]: x #238 : @primitives$F64
     │   │   ├── params[1]: y #239 : @primitives$F64
     │   │   └── body[0] > return > init:
@@ -3022,7 +3056,7 @@
     │   │           ├── name: y (slot 1)
     │   │           └── value: y #239 : @primitives$F64
     │   ├── decls[5] > verb:
-    │   │   ├── signature: Vec2.zero() #226
+    │   │   ├── signature: Vec2.zero() #240
     │   │   ├── params:
     │   │   └── body[0] > return > init:
     │   │       ├── type: shapes$Vec2
@@ -3039,7 +3073,7 @@
     │   │               ├── ctor: @primitives$F64
     │   │               └── args[0]: 0.0 : @concepts$Float
     │   ├── decls[6] > verb:
-    │   │   ├── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #227
+    │   │   ├── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #241
     │   │   ├── params[0]: x #242 : @primitives$F64
     │   │   ├── params[1]: y #243 : @primitives$F64
     │   │   └── body[0] > return > init:
@@ -3051,12 +3085,12 @@
     │   │           ├── name: y (slot 1)
     │   │           └── value: y #243 : @primitives$F64
     │   ├── decls[7] > verb:
-    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #228
+    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #242
     │   │   ├── params[0]: left #244 : shapes$Vec2
     │   │   ├── params[1]: right #245 : shapes$Vec2
     │   │   └── body[0] > return > construct:
     │   │       ├── type: shapes$Vec2
-    │   │       ├── ctor: Vec2 #225
+    │   │       ├── ctor: Vec2 #239
     │   │       ├── args[0] > call:
     │   │       │   ├── type: @primitives$F64
     │   │       │   ├── callee: @operators$add
@@ -3080,11 +3114,11 @@
     │   │               ├── target: right #245 : shapes$Vec2
     │   │               └── field: y (slot 1)
     │   ├── decls[8] > verb:
-    │   │   ├── signature: shapes$Vec2 ~(shapes$Vec2) #229
+    │   │   ├── signature: shapes$Vec2 ~(shapes$Vec2) #243
     │   │   ├── params[0]: value #246 : shapes$Vec2
     │   │   └── body[0] > return > construct:
     │   │       ├── type: shapes$Vec2
-    │   │       ├── ctor: Vec2 #225
+    │   │       ├── ctor: Vec2 #239
     │   │       ├── args[0] > call:
     │   │       │   ├── type: @primitives$F64
     │   │       │   ├── callee: @operators$negate
@@ -3100,20 +3134,20 @@
     │   │               ├── target: value #246 : shapes$Vec2
     │   │               └── field: y (slot 1)
     │   ├── decls[9] > verb:
-    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #230
+    │   │   ├── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #244
     │   │   ├── params[0]: left #247 : shapes$Vec2
     │   │   ├── params[1]: right #248 : @concepts$Float
     │   │   └── body[0] > return > op:
     │   │       ├── type: shapes$Vec2
     │   │       ├── op: +
-    │   │       ├── impl: + #228
+    │   │       ├── impl: + #242
     │   │       ├── left: left #247 : shapes$Vec2
     │   │       └── right > construct:
     │   │           ├── type: shapes$Vec2
-    │   │           ├── ctor: Vec2 #233
+    │   │           ├── ctor: Vec2 #247
     │   │           └── args[0]: right #248 : @concepts$Float
     │   ├── decls[10] > verb:
-    │   │   ├── signature: @primitives$F64 length(this shapes$Vec2) #231
+    │   │   ├── signature: @primitives$F64 length(this shapes$Vec2) #245
     │   │   ├── params[0]: this #249 : shapes$Vec2
     │   │   └── body[0] > return > call:
     │   │       ├── type: @primitives$F64
@@ -3141,7 +3175,7 @@
     │   │               ├── target: this #249 : shapes$Vec2
     │   │               └── field: y (slot 1)
     │   ├── decls[11] > verb:
-    │   │   ├── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #232
+    │   │   ├── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #246
     │   │   ├── params[0]: this #250 : shapes$Vec2
     │   │   ├── params[1]: by #251 : @primitives$F64
     │   │   ├── body[0] > assign:
@@ -3175,7 +3209,7 @@
     │   │       ├── ctor: @primitives$Unit
     │   │       └── args:
     │   ├── decls[12] > verb:
-    │   │   ├── signature: implicit Vec2(@concepts$Float) #233
+    │   │   ├── signature: implicit Vec2(@concepts$Float) #247
     │   │   ├── params[0]: value #252 : @concepts$Float
     │   │   └── body[0] > return > init:
     │   │       ├── type: shapes$Vec2
@@ -3192,20 +3226,20 @@
     │   │               ├── ctor: @primitives$F64
     │   │               └── args[0]: value #252 : @concepts$Float
     │   ├── decls[13] > type:
-    │   │   ├── name: Shape #234
+    │   │   ├── name: Shape #248
     │   │   ├── kind: reference
     │   │   ├── variant[0]: circle : @primitives$F64
     │   │   ├── variant[1]: square : @primitives$F64
     │   │   └── variant[2]: point : shapes$Vec2
     │   ├── decls[14] > type:
-    │   │   ├── name: Corner #235
+    │   │   ├── name: Corner #249
     │   │   ├── kind: value
     │   │   ├── enum[0]: topLeft
     │   │   ├── enum[1]: topRight
     │   │   ├── enum[2]: bottomLeft
     │   │   └── enum[3]: bottomRight
     │   ├── decls[15] > enum_map:
-    │   │   ├── map: shapes$Corner.label #236
+    │   │   ├── map: shapes$Corner.label #250
     │   │   ├── type: @primitives$String
     │   │   ├── entries[0]:
     │   │   │   ├── member: topLeft
@@ -3232,11 +3266,11 @@
     │   │           ├── ctor: @primitives$String
     │   │           └── args[0]: "bottom right" : @concepts$String
     │   ├── decls[16] > type:
-    │   │   ├── name: Meters #237
+    │   │   ├── name: Meters #251
     │   │   ├── kind: value
     │   │   └── struct[0]: _value : @primitives$F64
     │   ├── decls[17] > verb:
-    │   │   ├── signature: Meters(@primitives$F64) #238
+    │   │   ├── signature: Meters(@primitives$F64) #252
     │   │   ├── params[0]: value #253 : @primitives$F64
     │   │   └── body[0] > return > init:
     │   │       ├── type: shapes$Meters
@@ -3244,12 +3278,12 @@
     │   │           ├── name: _value (slot 0)
     │   │           └── value: value #253 : @primitives$F64
     │   ├── decls[18] > verb:
-    │   │   ├── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #239
+    │   │   ├── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #253
     │   │   ├── params[0]: left #254 : shapes$Meters
     │   │   ├── params[1]: right #255 : shapes$Meters
     │   │   └── body[0] > return > construct:
     │   │       ├── type: shapes$Meters
-    │   │       ├── ctor: Meters #238
+    │   │       ├── ctor: Meters #252
     │   │       └── args[0] > call:
     │   │           ├── type: @primitives$F64
     │   │           ├── callee: @operators$add
@@ -3262,7 +3296,7 @@
     │   │               ├── target: right #255 : shapes$Meters
     │   │               └── field: _value (slot 0)
     │   ├── decls[19] > verb:
-    │   │   ├── signature: @primitives$F64 inFeet(shapes$Meters) #240
+    │   │   ├── signature: @primitives$F64 inFeet(shapes$Meters) #254
     │   │   ├── params[0]: distance #256 : shapes$Meters
     │   │   └── body[0] > return > call:
     │   │       ├── type: @primitives$F64
@@ -3276,7 +3310,7 @@
     │   │           ├── ctor: @primitives$F64
     │   │           └── args[0]: 3.28 : @concepts$Float
     │   ├── decls[20] > verb:
-    │   │   ├── signature: @primitives$F64 _half(@primitives$F64) #241
+    │   │   ├── signature: @primitives$F64 _half(@primitives$F64) #255
     │   │   ├── params[0]: value #257 : @primitives$F64
     │   │   └── body[0] > return > call:
     │   │       ├── type: @primitives$F64
@@ -3287,7 +3321,7 @@
     │   │           ├── ctor: @primitives$F64
     │   │           └── args[0]: 2.0 : @concepts$Float
     │   ├── decls[21] > verb:
-    │   │   ├── signature: @primitives$F64 area(&shapes$Shape) #242
+    │   │   ├── signature: @primitives$F64 area(&shapes$Shape) #256
     │   │   ├── params[0]: shape #258 : &shapes$Shape
     │   │   └── body[0] > return > match:
     │   │       ├── type: @primitives$F64
@@ -3303,7 +3337,7 @@
     │   │       │   ├── patterns[0]: s #260 : @primitives$F64 <- square
     │   │       │   └── body[0] > return > call:
     │   │       │       ├── type: @primitives$F64
-    │   │       │       ├── callee: _half #241
+    │   │       │       ├── callee: _half #255
     │   │       │       └── args[0] > call:
     │   │       │           ├── type: @primitives$F64
     │   │       │           ├── callee: @operators$add
@@ -3316,10 +3350,10 @@
     │   │               ├── ctor: @primitives$F64
     │   │               └── args[0]: 0.0 : @concepts$Float
     │   ├── decls[22] > verb:
-    │   │   ├── signature: @primitives$Unit drive(this S, [@primitives$Bool|this S] mut) mut #243
+    │   │   ├── signature: @primitives$Unit drive(this S, [@primitives$Bool|this S] mut) mut #257
     │   │   └── body: checked per instance
     │   └── decls[23] > verb:
-    │       ├── signature: implicit @primitives$String(shapes$Vec2) #244
+    │       ├── signature: implicit @primitives$String(shapes$Vec2) #258
     │       ├── params[0]: v #261 : shapes$Vec2
     │       └── body[0] > return > construct:
     │           ├── type: @primitives$String
@@ -3327,324 +3361,324 @@
     │           └── args[0]: "vec2" : @concepts$String
     ├── instances[0] > instance:
     │   ├── of: each #14 with T = app$Lamp
-    │   ├── params[0]: values #341 : &@primitives$ListRef[app$Lamp]
-    │   ├── params[1]: body #342 : @concepts$Block[app$Lamp]
+    │   ├── params[0]: values #342 : &@primitives$ListRef[^app$Lamp]
+    │   ├── params[1]: body #343 : @concepts$Block[app$Lamp]
     │   ├── body[0] > do > call:
     │   │   ├── type: @primitives$Unit
     │   │   ├── callee: @controlflow$repeat
     │   │   ├── args[0] > call:
     │   │   │   ├── type: @primitives$I64
     │   │   │   ├── callee: @primitives$size with T = app$Lamp
-    │   │   │   └── args[0]: values #341 : &@primitives$ListRef[app$Lamp]
+    │   │   │   └── args[0]: values #342 : &@primitives$ListRef[^app$Lamp]
     │   │   └── args[1] > block:
-    │   │       ├── binder: position #343 : @primitives$I64
+    │   │       ├── binder: position #344 : @primitives$I64
     │   │       └── body[0] > do > call:
     │   │           ├── type: @primitives$Unit
     │   │           ├── callee: @controlflow$run with T = app$Lamp
     │   │           ├── args[0] > subscript:
     │   │           │   ├── type: app$Lamp
     │   │           │   ├── impl: @primitives$[] with T = app$Lamp
-    │   │           │   ├── target: values #341 : &@primitives$ListRef[app$Lamp]
-    │   │           │   └── args[0]: position #343 : @primitives$I64
-    │   │           └── args[1]: body #342 : @concepts$Block[app$Lamp]
+    │   │           │   ├── target: values #342 : &@primitives$ListRef[^app$Lamp]
+    │   │           │   └── args[0]: position #344 : @primitives$I64
+    │   │           └── args[1]: body #343 : @concepts$Block[app$Lamp]
     │   └── body[1] > return > construct:
     │       ├── type: @primitives$Unit
     │       ├── ctor: @primitives$Unit
     │       └── args:
     ├── instances[1] > instance:
     │   ├── of: each #15 with T = app$Lamp
-    │   ├── params[0]: values #338 : &@primitives$ListRef[&app$Lamp]
-    │   ├── params[1]: body #339 : @concepts$Block[&app$Lamp]
+    │   ├── params[0]: values #339 : &@primitives$ListRef[&app$Lamp]
+    │   ├── params[1]: body #340 : @concepts$Block[&app$Lamp]
     │   ├── body[0] > do > call:
     │   │   ├── type: @primitives$Unit
     │   │   ├── callee: @controlflow$repeat
     │   │   ├── args[0] > call:
     │   │   │   ├── type: @primitives$I64
     │   │   │   ├── callee: @primitives$size with T = app$Lamp
-    │   │   │   └── args[0]: values #338 : &@primitives$ListRef[&app$Lamp]
+    │   │   │   └── args[0]: values #339 : &@primitives$ListRef[&app$Lamp]
     │   │   └── args[1] > block:
-    │   │       ├── binder: position #340 : @primitives$I64
+    │   │       ├── binder: position #341 : @primitives$I64
     │   │       └── body[0] > do > call:
     │   │           ├── type: @primitives$Unit
     │   │           ├── callee: @controlflow$run with T = app$Lamp
     │   │           ├── args[0] > subscript:
     │   │           │   ├── type: &app$Lamp
     │   │           │   ├── impl: @primitives$[] with T = app$Lamp
-    │   │           │   ├── target: values #338 : &@primitives$ListRef[&app$Lamp]
-    │   │           │   └── args[0]: position #340 : @primitives$I64
-    │   │           └── args[1]: body #339 : @concepts$Block[&app$Lamp]
+    │   │           │   ├── target: values #339 : &@primitives$ListRef[&app$Lamp]
+    │   │           │   └── args[0]: position #341 : @primitives$I64
+    │   │           └── args[1]: body #340 : @concepts$Block[&app$Lamp]
     │   └── body[1] > return > construct:
     │       ├── type: @primitives$Unit
     │       ├── ctor: @primitives$Unit
     │       └── args:
     ├── instances[2] > instance:
     │   ├── of: Crate #26 with T = @primitives$I64
-    │   ├── params[0]: held #330 : ^@primitives$I64
+    │   ├── params[0]: held #331 : ^@primitives$I64
     │   └── body[0] > return > init:
     │       ├── type: app$Crate[@primitives$I64]
     │       └── fields[0] > field:
     │           ├── name: held (slot 0)
-    │           └── value: held #330 : @primitives$I64
+    │           └── value: held #331 : @primitives$I64
     ├── instances[3] > instance:
     │   ├── of: Crate #26 with T = app$Gauge
-    │   ├── params[0]: held #337 : ^app$Gauge
+    │   ├── params[0]: held #338 : ^app$Gauge
     │   └── body[0] > return > init:
     │       ├── type: app$Crate[app$Gauge]
     │       └── fields[0] > field:
     │           ├── name: held (slot 0)
-    │           └── value: held #337 : app$Gauge
+    │           └── value: held #338 : app$Gauge
     ├── instances[4] > instance:
     │   ├── of: Slot #28 with T = @primitives$I64
-    │   ├── params[0]: held #334 : @primitives$I64
+    │   ├── params[0]: held #335 : @primitives$I64
     │   └── body[0] > return > init:
     │       ├── type: app$Slot[@primitives$I64]
     │       └── fields[0] > field:
     │           ├── name: held (slot 0)
-    │           └── value: held #334 : @primitives$I64
+    │           └── value: held #335 : @primitives$I64
     ├── instances[5] > instance:
     │   ├── of: Pointer #30 with T = app$Gauge
-    │   ├── params[0]: at #332 : &app$Gauge
+    │   ├── params[0]: at #333 : &app$Gauge
     │   └── body[0] > return > init:
     │       ├── type: app$Pointer[app$Gauge]
     │       └── fields[0] > field:
     │           ├── name: at (slot 0)
-    │           └── value: at #332 : &app$Gauge
+    │           └── value: at #333 : &app$Gauge
     ├── instances[6] > instance:
     │   ├── of: packed #31 with T = @primitives$I64
-    │   ├── params[0]: held #335 : ^@primitives$I64
+    │   ├── params[0]: held #336 : ^@primitives$I64
     │   └── body[0] > return > construct:
     │       ├── type: app$Crate[@primitives$I64]
     │       ├── ctor: Crate #26 with T = @primitives$I64
-    │       └── args[0]: held #335 : @primitives$I64
+    │       └── args[0]: held #336 : @primitives$I64
     ├── instances[7] > instance:
     │   ├── of: packed #31 with T = app$Gauge
-    │   ├── params[0]: held #336 : ^app$Gauge
+    │   ├── params[0]: held #337 : ^app$Gauge
     │   └── body[0] > return > construct:
     │       ├── type: app$Crate[app$Gauge]
     │       ├── ctor: Crate #26 with T = app$Gauge
-    │       └── args[0]: held #336 : app$Gauge
+    │       └── args[0]: held #337 : app$Gauge
     ├── instances[8] > instance:
     │   ├── of: slotted #32 with T = @primitives$I64
-    │   ├── params[0]: held #333 : @primitives$I64
+    │   ├── params[0]: held #334 : @primitives$I64
     │   └── body[0] > return > construct:
     │       ├── type: app$Slot[@primitives$I64]
     │       ├── ctor: Slot #28 with T = @primitives$I64
-    │       └── args[0]: held #333 : @primitives$I64
+    │       └── args[0]: held #334 : @primitives$I64
     ├── instances[9] > instance:
     │   ├── of: touched #33 with T = app$Gauge
-    │   ├── params[0]: at #331 : &app$Gauge
+    │   ├── params[0]: at #332 : &app$Gauge
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 1 : @concepts$Int
     ├── instances[10] > instance:
     │   ├── of: widened #34 with T = @primitives$I64
-    │   ├── params[0]: held #329 : @primitives$I64
+    │   ├── params[0]: held #330 : @primitives$I64
     │   └── body[0] > return > construct:
     │       ├── type: app$Crate[@primitives$I64]
     │       ├── ctor: Crate #26 with T = @primitives$I64
-    │       └── args[0]: held #329 : @primitives$I64
+    │       └── args[0]: held #330 : @primitives$I64
     ├── instances[11] > instance:
     │   ├── of: forwarded #35 with T = app$Gauge
-    │   ├── params[0]: at #328 : &app$Gauge
+    │   ├── params[0]: at #329 : &app$Gauge
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: touched #33 with T = app$Gauge
-    │       └── args[0]: at #328 : &app$Gauge
+    │       └── args[0]: at #329 : &app$Gauge
     ├── instances[12] > instance:
     │   ├── of: anywhere #36 with T = app$Gauge
-    │   ├── params[0]: at #326 : &app$Gauge
+    │   ├── params[0]: at #327 : &app$Gauge
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: counted #37 with T = app$Gauge
-    │       └── args[0]: at #326 : &app$Gauge
+    │       └── args[0]: at #327 : &app$Gauge
     ├── instances[13] > instance:
     │   ├── of: counted #37 with T = app$Gauge
-    │   ├── params[0]: x #327 : app$Gauge
+    │   ├── params[0]: x #328 : app$Gauge
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 1 : @concepts$Int
     ├── instances[14] > instance:
     │   ├── of: weighed #38 with S = @primitives$I64
-    │   ├── params[0]: this #324 : @primitives$I64
+    │   ├── params[0]: this #325 : @primitives$I64
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 1 : @concepts$Int
     ├── instances[15] > instance:
     │   ├── of: weighed #38 with S = app$Gauge
-    │   ├── params[0]: this #325 : app$Gauge
+    │   ├── params[0]: this #326 : app$Gauge
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 1 : @concepts$Int
     ├── instances[16] > instance:
     │   ├── of: pick #51 with T = @primitives$F64
-    │   ├── params[0]: first #310 : @primitives$F64
-    │   ├── params[1]: second #311 : @primitives$F64
-    │   ├── params[2]: takeFirst #312 : @primitives$Bool
+    │   ├── params[0]: first #311 : @primitives$F64
+    │   ├── params[1]: second #312 : @primitives$F64
+    │   ├── params[2]: takeFirst #313 : @primitives$Bool
     │   ├── body[0] > let:
-    │   │   ├── local: chosen #313 : @primitives$F64
-    │   │   └── value: second #311 : @primitives$F64
+    │   │   ├── local: chosen #314 : @primitives$F64
+    │   │   └── value: second #312 : @primitives$F64
     │   ├── body[1] > let:
-    │   │   ├── local: ran #314 : @primitives$Bool
+    │   │   ├── local: ran #315 : @primitives$Bool
     │   │   └── value > call:
     │   │       ├── type: @primitives$Bool
     │   │       ├── callee: if #46
-    │   │       ├── args[0]: takeFirst #312 : @primitives$Bool
+    │   │       ├── args[0]: takeFirst #313 : @primitives$Bool
     │   │       └── args[1] > block[0] > assign:
-    │   │           ├── target: chosen #313 : @primitives$F64
-    │   │           └── value: first #310 : @primitives$F64
-    │   └── body[2] > return: chosen #313 : @primitives$F64
+    │   │           ├── target: chosen #314 : @primitives$F64
+    │   │           └── value: first #311 : @primitives$F64
+    │   └── body[2] > return: chosen #314 : @primitives$F64
     ├── instances[17] > instance:
     │   ├── of: pick #51 with T = @primitives$I64
-    │   ├── params[0]: first #315 : @primitives$I64
-    │   ├── params[1]: second #316 : @primitives$I64
-    │   ├── params[2]: takeFirst #317 : @primitives$Bool
+    │   ├── params[0]: first #316 : @primitives$I64
+    │   ├── params[1]: second #317 : @primitives$I64
+    │   ├── params[2]: takeFirst #318 : @primitives$Bool
     │   ├── body[0] > let:
-    │   │   ├── local: chosen #318 : @primitives$I64
-    │   │   └── value: second #316 : @primitives$I64
+    │   │   ├── local: chosen #319 : @primitives$I64
+    │   │   └── value: second #317 : @primitives$I64
     │   ├── body[1] > let:
-    │   │   ├── local: ran #319 : @primitives$Bool
+    │   │   ├── local: ran #320 : @primitives$Bool
     │   │   └── value > call:
     │   │       ├── type: @primitives$Bool
     │   │       ├── callee: if #46
-    │   │       ├── args[0]: takeFirst #317 : @primitives$Bool
+    │   │       ├── args[0]: takeFirst #318 : @primitives$Bool
     │   │       └── args[1] > block[0] > assign:
-    │   │           ├── target: chosen #318 : @primitives$I64
-    │   │           └── value: first #315 : @primitives$I64
-    │   └── body[2] > return: chosen #318 : @primitives$I64
+    │   │           ├── target: chosen #319 : @primitives$I64
+    │   │           └── value: first #316 : @primitives$I64
+    │   └── body[2] > return: chosen #319 : @primitives$I64
     ├── instances[18] > instance:
     │   ├── of: Pair #53 with T = @primitives$F64
-    │   ├── params[0]: left #320 : @primitives$F64
-    │   ├── params[1]: right #321 : @primitives$F64
+    │   ├── params[0]: left #321 : @primitives$F64
+    │   ├── params[1]: right #322 : @primitives$F64
     │   └── body[0] > return > init:
     │       ├── type: app$Pair[@primitives$F64]
     │       ├── fields[0] > field:
     │       │   ├── name: left (slot 0)
-    │       │   └── value: left #320 : @primitives$F64
+    │       │   └── value: left #321 : @primitives$F64
     │       └── fields[1] > field:
     │           ├── name: right (slot 1)
-    │           └── value: right #321 : @primitives$F64
+    │           └── value: right #322 : @primitives$F64
     ├── instances[19] > instance:
     │   ├── of: Pair #53 with T = @primitives$I64
-    │   ├── params[0]: left #322 : @primitives$I64
-    │   ├── params[1]: right #323 : @primitives$I64
+    │   ├── params[0]: left #323 : @primitives$I64
+    │   ├── params[1]: right #324 : @primitives$I64
     │   └── body[0] > return > init:
     │       ├── type: app$Pair[@primitives$I64]
     │       ├── fields[0] > field:
     │       │   ├── name: left (slot 0)
-    │       │   └── value: left #322 : @primitives$I64
+    │       │   └── value: left #323 : @primitives$I64
     │       └── fields[1] > field:
     │           ├── name: right (slot 1)
-    │           └── value: right #323 : @primitives$I64
+    │           └── value: right #324 : @primitives$I64
     ├── instances[20] > instance:
     │   ├── of: sum #54 with T = @primitives$F64
-    │   ├── params[0]: pair #308 : app$Pair[@primitives$F64]
+    │   ├── params[0]: pair #309 : app$Pair[@primitives$F64]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$F64
     │       ├── callee: @operators$add
     │       ├── args[0] > field:
     │       │   ├── type: @primitives$F64
-    │       │   ├── target: pair #308 : app$Pair[@primitives$F64]
+    │       │   ├── target: pair #309 : app$Pair[@primitives$F64]
     │       │   └── field: left (slot 0)
     │       └── args[1] > field:
     │           ├── type: @primitives$F64
-    │           ├── target: pair #308 : app$Pair[@primitives$F64]
+    │           ├── target: pair #309 : app$Pair[@primitives$F64]
     │           └── field: right (slot 1)
     ├── instances[21] > instance:
     │   ├── of: sum #54 with T = @primitives$I64
-    │   ├── params[0]: pair #309 : app$Pair[@primitives$I64]
+    │   ├── params[0]: pair #310 : app$Pair[@primitives$I64]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: @operators$add
     │       ├── args[0] > field:
     │       │   ├── type: @primitives$I64
-    │       │   ├── target: pair #309 : app$Pair[@primitives$I64]
+    │       │   ├── target: pair #310 : app$Pair[@primitives$I64]
     │       │   └── field: left (slot 0)
     │       └── args[1] > field:
     │           ├── type: @primitives$I64
-    │           ├── target: pair #309 : app$Pair[@primitives$I64]
+    │           ├── target: pair #310 : app$Pair[@primitives$I64]
     │           └── field: right (slot 1)
     ├── instances[22] > instance:
     │   ├── of: elementCount #55 with T = @primitives$I64, n = 3
-    │   ├── params[0]: values #307 : @primitives$Array[@primitives$I64, 3]
+    │   ├── params[0]: values #308 : @primitives$Array[@primitives$I64, 3]
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: n = 3 : @concepts$Int
     ├── instances[23] > instance:
     │   ├── of: measured #56 with n = 3
-    │   ├── params[0]: values #306 : @primitives$Array[@primitives$I64, 3]
+    │   ├── params[0]: values #307 : @primitives$Array[@primitives$I64, 3]
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: n = 3 : @concepts$Int
     ├── instances[24] > instance:
     │   ├── of: relayed #57 with n = 3
-    │   ├── params[0]: values #302 : @primitives$Array[@primitives$I64, 3]
+    │   ├── params[0]: values #303 : @primitives$Array[@primitives$I64, 3]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: measured #56 with n = 3
-    │       ├── args[0]: values #302 : @primitives$Array[@primitives$I64, 3]
+    │       ├── args[0]: values #303 : @primitives$Array[@primitives$I64, 3]
     │       └── args[1]: n = 3 : @concepts$Int
     ├── instances[25] > instance:
     │   ├── of: forwarded #58 with count = 3
-    │   ├── params[0]: values #301 : @primitives$Array[@primitives$I64, 3]
+    │   ├── params[0]: values #302 : @primitives$Array[@primitives$I64, 3]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: relayed #57 with n = 3
-    │       ├── args[0]: values #301 : @primitives$Array[@primitives$I64, 3]
+    │       ├── args[0]: values #302 : @primitives$Array[@primitives$I64, 3]
     │       └── args[1]: count = 3 : @concepts$Int
     ├── instances[26] > instance:
     │   ├── of: sizedLike #59 with n = 3
-    │   ├── params[0]: values #303 : @primitives$Array[@primitives$I64, 3]
+    │   ├── params[0]: values #304 : @primitives$Array[@primitives$I64, 3]
     │   ├── body[0] > let:
-    │   │   ├── local: measure #305 : [@primitives$I64|@primitives$Array[@primitives$I64, 3]]
+    │   │   ├── local: measure #306 : [@primitives$I64|@primitives$Array[@primitives$I64, 3]]
     │   │   └── value > lambda:
     │   │       ├── type: [@primitives$I64|@primitives$Array[@primitives$I64, 3]]
-    │   │       ├── params[0]: held #304 : @primitives$Array[@primitives$I64, 3]
+    │   │       ├── params[0]: held #305 : @primitives$Array[@primitives$I64, 3]
     │   │       └── body[0] > return > construct:
     │   │           ├── type: @primitives$I64
     │   │           ├── ctor: @primitives$I64
     │   │           └── args[0]: n = 3 : @concepts$Int
     │   └── body[1] > return > call_value:
     │       ├── type: @primitives$I64
-    │       ├── callee: measure #305 : [@primitives$I64|@primitives$Array[@primitives$I64, 3]]
-    │       └── args[0]: values #303 : @primitives$Array[@primitives$I64, 3]
+    │       ├── callee: measure #306 : [@primitives$I64|@primitives$Array[@primitives$I64, 3]]
+    │       └── args[0]: values #304 : @primitives$Array[@primitives$I64, 3]
     ├── instances[27] > instance:
     │   ├── of: Holder #68 with T = @primitives$I64
-    │   ├── params[0]: item #300 : @primitives$I64
+    │   ├── params[0]: item #301 : @primitives$I64
     │   └── body[0] > return > init:
     │       ├── type: app$Holder[@primitives$I64]
     │       └── fields[0] > field:
     │           ├── name: item (slot 0)
-    │           └── value: item #300 : @primitives$I64
+    │           └── value: item #301 : @primitives$I64
     ├── instances[28] > instance:
     │   ├── of: relayed #69 with T = @primitives$I64
-    │   ├── params[0]: seed #298 : ^@primitives$I64
+    │   ├── params[0]: seed #299 : ^@primitives$I64
     │   ├── body[0] > let:
-    │   │   ├── local: kept #299 : @primitives$I64
-    │   │   └── value: seed #298 : @primitives$I64
-    │   └── body[1] > return: kept #299 : @primitives$I64
+    │   │   ├── local: kept #300 : @primitives$I64
+    │   │   └── value: seed #299 : @primitives$I64
+    │   └── body[1] > return: kept #300 : @primitives$I64
     ├── instances[29] > instance:
     │   ├── of: relayed #69 with T = shapes$Shape
-    │   ├── params[0]: seed #296 : ^shapes$Shape
+    │   ├── params[0]: seed #297 : ^shapes$Shape
     │   ├── body[0] > let:
-    │   │   ├── local: kept #297 : ^shapes$Shape
-    │   │   └── value: seed #296 : shapes$Shape
-    │   └── body[1] > return: kept #297 : shapes$Shape
+    │   │   ├── local: kept #298 : ^shapes$Shape
+    │   │   └── value: seed #297 : shapes$Shape
+    │   └── body[1] > return: kept #298 : shapes$Shape
     ├── instances[30] > instance:
     │   ├── of: zeroed #70 with T = app$Grain
-    │   ├── params[0]: like #294 : app$Grain
+    │   ├── params[0]: like #295 : app$Grain
     │   ├── body[0] > let:
-    │   │   ├── local: made #295 : app$Grain
+    │   │   ├── local: made #296 : app$Grain
     │   │   └── value > construct:
     │   │       ├── type: app$Grain
     │   │       ├── ctor: Grain #82
     │   │       └── args[0]: 0 : @concepts$Int
-    │   └── body[1] > return: made #295 : app$Grain
+    │   └── body[1] > return: made #296 : app$Grain
     ├── instances[31] > instance:
     │   ├── of: Pair.zeros #83 with T = app$Grain
     │   ├── params:
@@ -3670,7 +3704,7 @@
     │       └── fields[0] > field:
     │           ├── name: duos (slot 0)
     │           └── value > construct:
-    │               ├── type: @primitives$ListRef[app$Duo[@primitives$I64]]
+    │               ├── type: @primitives$ListRef[^app$Duo[@primitives$I64]]
     │               ├── ctor: @primitives$ListRef with T = app$Duo[@primitives$I64]
     │               └── args[0]: type ^app$Duo[@primitives$I64] : Type
     ├── instances[33] > instance:
@@ -3751,14 +3785,14 @@
     │   ├── of: emptyOf #94 with T = app$Duo[&shapes$Shape]
     │   ├── params:
     │   └── body[0] > return > construct:
-    │       ├── type: @primitives$ListRef[app$Duo[&shapes$Shape]]
+    │       ├── type: @primitives$ListRef[^app$Duo[&shapes$Shape]]
     │       ├── ctor: @primitives$ListRef with T = app$Duo[&shapes$Shape]
     │       └── args[0]: type ^app$Duo[&shapes$Shape] : Type
     ├── instances[41] > instance:
     │   ├── of: emptyOf #94 with T = app$Duo[@primitives$I64]
     │   ├── params:
     │   └── body[0] > return > construct:
-    │       ├── type: @primitives$ListRef[app$Duo[@primitives$I64]]
+    │       ├── type: @primitives$ListRef[^app$Duo[@primitives$I64]]
     │       ├── ctor: @primitives$ListRef with T = app$Duo[@primitives$I64]
     │       └── args[0]: type ^app$Duo[@primitives$I64] : Type
     ├── instances[42] > instance:
@@ -3770,21 +3804,21 @@
     │       └── args[0]: 0 : @concepts$Int
     ├── instances[43] > instance:
     │   ├── of: sized #96 with T = app$Duo[@primitives$F64]
-    │   ├── params[0]: this #291 : @primitives$I64
-    │   └── body[0] > return: this #291 : @primitives$I64
+    │   ├── params[0]: this #292 : @primitives$I64
+    │   └── body[0] > return: this #292 : @primitives$I64
     ├── instances[44] > instance:
     │   ├── of: sized #97 with T = shapes$Shape
-    │   ├── params[0]: this #293 : @primitives$I64
-    │   └── body[0] > return: this #293 : @primitives$I64
+    │   ├── params[0]: this #294 : @primitives$I64
+    │   └── body[0] > return: this #294 : @primitives$I64
     ├── instances[45] > instance:
     │   ├── of: bump #98 with T = app$Duo[@primitives$I64]
-    │   ├── params[0]: this #292 : @primitives$I64
+    │   ├── params[0]: this #293 : @primitives$I64
     │   ├── body[0] > assign:
-    │   │   ├── target: this #292 : @primitives$I64
+    │   │   ├── target: this #293 : @primitives$I64
     │   │   └── value > call:
     │   │       ├── type: @primitives$I64
     │   │       ├── callee: @operators$add
-    │   │       ├── args[0]: this #292 : @primitives$I64
+    │   │       ├── args[0]: this #293 : @primitives$I64
     │   │       └── args[1] > construct:
     │   │           ├── type: @primitives$I64
     │   │           ├── ctor: @primitives$I64
@@ -3795,22 +3829,22 @@
     │       └── args:
     ├── instances[46] > instance:
     │   ├── of: spin #104 with T = @primitives$I64
-    │   ├── params[0]: n #287 : @primitives$I64
+    │   ├── params[0]: n #288 : @primitives$I64
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: spin #104 with T = @primitives$I64
     │       ├── args[0]: type @primitives$I64 : Type
-    │       └── args[1]: n #287 : @primitives$I64
+    │       └── args[1]: n #288 : @primitives$I64
     ├── instances[47] > instance:
     │   ├── of: markOf #108 with T = app$Mark
-    │   ├── params[0]: value #286 : app$Mark
+    │   ├── params[0]: value #287 : app$Mark
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 1 : @concepts$Int
     ├── instances[48] > instance:
     │   ├── of: keptOf #109 with T = app$Mark
-    │   ├── params[0]: value #285 : &app$Mark
+    │   ├── params[0]: value #286 : &app$Mark
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
@@ -3837,46 +3871,46 @@
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 3 : @concepts$Int
     ├── instances[52] > instance:
-    │   ├── of: storedBy #113 with T = @primitives$I64
-    │   ├── params[0]: value #284 : @primitives$I64
+    │   ├── of: storedBy #115 with T = @primitives$I64
+    │   ├── params[0]: value #285 : @primitives$I64
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 1 : @concepts$Int
     ├── instances[53] > instance:
-    │   ├── of: storedBy #114 with T = app$Mark
-    │   ├── params[0]: value #283 : ^app$Mark
+    │   ├── of: storedBy #116 with T = app$Mark
+    │   ├── params[0]: value #284 : ^app$Mark
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 2 : @concepts$Int
     ├── instances[54] > instance:
-    │   ├── of: listed #116 with T = app$Mark
-    │   ├── params[0]: values #282 : &@primitives$ListRef[app$Mark]
+    │   ├── of: listed #118 with T = app$Mark
+    │   ├── params[0]: values #283 : &@primitives$ListRef[^app$Mark]
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 3 : @concepts$Int
     ├── instances[55] > instance:
-    │   ├── of: listed #117 with T = app$Mark
-    │   ├── params[0]: values #281 : &@primitives$ListRef[&app$Mark]
+    │   ├── of: listed #119 with T = app$Mark
+    │   ├── params[0]: values #282 : &@primitives$ListRef[&app$Mark]
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
     │       ├── ctor: @primitives$I64
     │       └── args[0]: 2 : @concepts$Int
     ├── instances[56] > instance:
-    │   ├── of: Armory #122 with T = app$Arrow
+    │   ├── of: Armory #124 with T = app$Arrow
     │   ├── params:
     │   └── body[0] > return > init:
     │       ├── type: app$Armory[app$Arrow]
     │       └── fields[0] > field:
     │           ├── name: racks (slot 0)
     │           └── value > construct:
-    │               ├── type: @primitives$ListRef[app$Arrow]
+    │               ├── type: @primitives$ListRef[^app$Arrow]
     │               ├── ctor: @primitives$ListRef with T = app$Arrow
     │               └── args[0]: type ^app$Arrow : Type
     ├── instances[57] > instance:
-    │   ├── of: Armory #123 with T = app$Arrow
+    │   ├── of: Armory #125 with T = app$Arrow
     │   ├── params:
     │   └── body[0] > return > init:
     │       ├── type: app$Armory[&app$Arrow]
@@ -3887,158 +3921,165 @@
     │               ├── ctor: @primitives$ListRef with T = app$Arrow
     │               └── args[0]: type &app$Arrow : Type
     ├── instances[58] > instance:
-    │   ├── of: tallied #132 with T = @primitives$I64
-    │   ├── params[0]: values #280 : &@primitives$ListRef[@primitives$I64]
+    │   ├── of: tallied #134 with T = @primitives$I64
+    │   ├── params[0]: values #281 : &@primitives$ListRef[@primitives$I64]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: @primitives$size with T = @primitives$I64
-    │       └── args[0]: values #280 : &@primitives$ListRef[@primitives$I64]
+    │       └── args[0]: values #281 : &@primitives$ListRef[@primitives$I64]
     ├── instances[59] > instance:
-    │   ├── of: tallied #133 with T = app$Arrow
-    │   ├── params[0]: values #279 : &@primitives$ListRef[app$Arrow]
+    │   ├── of: tallied #135 with T = app$Arrow
+    │   ├── params[0]: values #280 : &@primitives$ListRef[^app$Arrow]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: @primitives$size with T = app$Arrow
-    │       └── args[0]: values #279 : &@primitives$ListRef[app$Arrow]
+    │       └── args[0]: values #280 : &@primitives$ListRef[^app$Arrow]
     ├── instances[60] > instance:
-    │   ├── of: tallied #134 with T = app$Arrow
-    │   ├── params[0]: values #278 : &@primitives$ListRef[&app$Arrow]
+    │   ├── of: tallied #136 with T = app$Arrow
+    │   ├── params[0]: values #279 : &@primitives$ListRef[&app$Arrow]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$I64
     │       ├── callee: @primitives$size with T = app$Arrow
-    │       └── args[0]: values #278 : &@primitives$ListRef[&app$Arrow]
+    │       └── args[0]: values #279 : &@primitives$ListRef[&app$Arrow]
     ├── instances[61] > instance:
-    │   ├── of: volley #141 with T = app$Bow
-    │   ├── params[0]: this #277 : app$Bow
+    │   ├── of: volley #143 with T = app$Bow
+    │   ├── params[0]: this #278 : app$Bow
     │   ├── body[0] > do > call:
     │   │   ├── type: @primitives$Unit
-    │   │   ├── callee: fire #140
-    │   │   └── args[0]: this #277 : app$Bow
+    │   │   ├── callee: fire #142
+    │   │   └── args[0]: this #278 : app$Bow
     │   ├── body[1] > do > call:
     │   │   ├── type: @primitives$Unit
-    │   │   ├── callee: fire #140
-    │   │   └── args[0]: this #277 : app$Bow
+    │   │   ├── callee: fire #142
+    │   │   └── args[0]: this #278 : app$Bow
     │   └── body[2] > return > construct:
     │       ├── type: @primitives$Unit
     │       ├── ctor: @primitives$Unit
     │       └── args:
     ├── instances[62] > instance:
-    │   ├── of: merged #151 with T = app$Scoreboard
-    │   ├── params[0]: x #275 : app$Scoreboard
+    │   ├── of: merged #153 with T = app$Scoreboard
+    │   ├── params[0]: x #276 : app$Scoreboard
     │   └── body[0] > return > op:
     │       ├── type: app$Scoreboard
     │       ├── op: +
-    │       ├── impl: + #150
-    │       ├── left: x #275 : app$Scoreboard
-    │       └── right: x #275 : app$Scoreboard
+    │       ├── impl: + #152
+    │       ├── left: x #276 : app$Scoreboard
+    │       └── right: x #276 : app$Scoreboard
     ├── instances[63] > instance:
-    │   ├── of: salvo #153 with T = app$Bow
-    │   ├── params[0]: this #276 : app$Bow
+    │   ├── of: salvo #155 with T = app$Bow
+    │   ├── params[0]: this #277 : app$Bow
     │   ├── body[0] > do > call:
     │   │   ├── type: @primitives$Unit
-    │   │   ├── callee: volley #141 with T = app$Bow
-    │   │   └── args[0]: this #276 : app$Bow
+    │   │   ├── callee: volley #143 with T = app$Bow
+    │   │   └── args[0]: this #277 : app$Bow
     │   └── body[1] > return > construct:
     │       ├── type: @primitives$Unit
     │       ├── ctor: @primitives$Unit
     │       └── args:
     ├── instances[64] > instance:
-    │   ├── of: Medal #157 with T = @primitives$I64
-    │   ├── params[0]: held #274 : @primitives$I64
+    │   ├── of: Medal #159 with T = @primitives$I64
+    │   ├── params[0]: held #275 : @primitives$I64
     │   └── body[0] > return > init:
     │       ├── type: app$Medal[@primitives$I64]
     │       └── fields[0] > field:
     │           ├── name: held (slot 0)
-    │           └── value: held #274 : @primitives$I64
+    │           └── value: held #275 : @primitives$I64
     ├── instances[65] > instance:
-    │   ├── of: shine #158 with T = @primitives$I64
-    │   ├── params[0]: this #273 : app$Medal[@primitives$I64]
+    │   ├── of: shine #160 with T = @primitives$I64
+    │   ├── params[0]: this #274 : app$Medal[@primitives$I64]
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$Unit
     │       ├── ctor: @primitives$Unit
     │       └── args:
     ├── instances[66] > instance:
-    │   ├── of: buffed #159 with T = app$Medal[@primitives$I64]
-    │   ├── params[0]: x #272 : app$Medal[@primitives$I64]
+    │   ├── of: buffed #161 with T = app$Medal[@primitives$I64]
+    │   ├── params[0]: x #273 : app$Medal[@primitives$I64]
     │   └── body[0] > return > call:
     │       ├── type: @primitives$Unit
-    │       ├── callee: shine #158 with T = @primitives$I64
-    │       └── args[0]: x #272 : app$Medal[@primitives$I64]
+    │       ├── callee: shine #160 with T = @primitives$I64
+    │       └── args[0]: x #273 : app$Medal[@primitives$I64]
     ├── instances[67] > instance:
-    │   ├── of: hunt #169 with U = app$Stag
-    │   ├── params[0]: this #270 : app$Longbow
-    │   ├── params[1]: target #271 : app$Stag
+    │   ├── of: hunt #171 with U = app$Stag
+    │   ├── params[0]: this #271 : app$Longbow
+    │   ├── params[1]: target #272 : app$Stag
     │   └── body[0] > return > call:
     │       ├── type: @primitives$Unit
-    │       ├── callee: spotted #166
-    │       └── args[0]: target #271 : app$Stag
+    │       ├── callee: spotted #168
+    │       └── args[0]: target #272 : app$Stag
     ├── instances[68] > instance:
-    │   ├── of: volleyAt #170 with T = app$Javelin, U = app$Stag
-    │   ├── params[0]: this #264 : app$Javelin
-    │   ├── params[1]: at #265 : app$Stag
+    │   ├── of: volleyAt #172 with T = app$Javelin, U = app$Stag
+    │   ├── params[0]: this #265 : app$Javelin
+    │   ├── params[1]: at #266 : app$Stag
     │   └── body[0] > return > call:
     │       ├── type: @primitives$Unit
-    │       ├── callee: hunt #174 with U = app$Stag
-    │       ├── args[0]: this #264 : app$Javelin
-    │       └── args[1]: at #265 : app$Stag
+    │       ├── callee: hunt #176 with U = app$Stag
+    │       ├── args[0]: this #265 : app$Javelin
+    │       └── args[1]: at #266 : app$Stag
     ├── instances[69] > instance:
-    │   ├── of: volleyAt #170 with T = app$Longbow, U = app$Stag
-    │   ├── params[0]: this #268 : app$Longbow
-    │   ├── params[1]: at #269 : app$Stag
+    │   ├── of: volleyAt #172 with T = app$Longbow, U = app$Stag
+    │   ├── params[0]: this #269 : app$Longbow
+    │   ├── params[1]: at #270 : app$Stag
     │   └── body[0] > return > call:
     │       ├── type: @primitives$Unit
-    │       ├── callee: hunt #169 with U = app$Stag
-    │       ├── args[0]: this #268 : app$Longbow
-    │       └── args[1]: at #269 : app$Stag
+    │       ├── callee: hunt #171 with U = app$Stag
+    │       ├── args[0]: this #269 : app$Longbow
+    │       └── args[1]: at #270 : app$Stag
     ├── instances[70] > instance:
-    │   ├── of: hunt #174 with U = app$Stag
-    │   ├── params[0]: this #266 : app$Javelin
-    │   ├── params[1]: target #267 : app$Stag
+    │   ├── of: hunt #176 with U = app$Stag
+    │   ├── params[0]: this #267 : app$Javelin
+    │   ├── params[1]: target #268 : app$Stag
     │   └── body[0] > return > call:
     │       ├── type: @primitives$Unit
-    │       ├── callee: spotted #166
-    │       └── args[0]: target #267 : app$Stag
+    │       ├── callee: spotted #168
+    │       └── args[0]: target #268 : app$Stag
     ├── instances[71] > instance:
-    │   ├── of: measured #180 with T = app$Ruler
-    │   ├── params[0]: x #263 : app$Ruler
+    │   ├── of: measured #182 with T = app$Ruler
+    │   ├── params[0]: x #264 : app$Ruler
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$Unit
     │       ├── ctor: @primitives$Unit
     │       └── args:
     ├── instances[72] > instance:
-    │   ├── of: fromZero #185 with T = app$Counted
+    │   ├── of: fromZero #187 with T = app$Counted
     │   ├── params:
     │   └── body[0] > return > construct:
     │       ├── type: app$Counted
-    │       ├── ctor: Counted #184
+    │       ├── ctor: Counted #186
     │       └── args[0]: 0 : @concepts$Int
     ├── instances[73] > instance:
-    │   ├── of: lodged #191 with T = app$Inn
-    │   ├── params[0]: x #262 : app$Inn
+    │   ├── of: lodged #193 with T = app$Inn
+    │   ├── params[0]: x #263 : app$Inn
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$Unit
     │       ├── ctor: @primitives$Unit
     │       └── args:
     ├── instances[74] > instance:
-    │   ├── of: capOf #195 with T = app$Inn
+    │   ├── of: capOf #197 with T = app$Inn
     │   ├── params:
     │   └── body[0] > return > construct:
     │       ├── type: @primitives$I64
-    │       ├── ctor: Inn.cap #194
+    │       ├── ctor: Inn.cap #196
     │       └── args:
-    └── instances[75] > instance:
-        ├── of: drive #243 with S = app$Steps
-        ├── params[0]: this #288 : app$Steps
-        ├── params[1]: step #289 : [@primitives$Bool|this app$Steps] mut
+    ├── instances[75] > instance:
+    │   ├── of: slashed #209 with T = app$Saber
+    │   ├── params[0]: b #262 : app$Saber
+    │   └── body[0] > return > construct:
+    │       ├── type: @primitives$Unit
+    │       ├── ctor: @primitives$Unit
+    │       └── args:
+    └── instances[76] > instance:
+        ├── of: drive #257 with S = app$Steps
+        ├── params[0]: this #289 : app$Steps
+        ├── params[1]: step #290 : [@primitives$Bool|this app$Steps] mut
         ├── body[0] > do > call:
         │   ├── type: @primitives$Unit
         │   ├── callee: @controlflow$work with S = app$Steps, R = @primitives$Bool
-        │   ├── args[0]: this #288 : app$Steps
-        │   ├── args[1]: step #289 : [@primitives$Bool|this app$Steps] mut
+        │   ├── args[0]: this #289 : app$Steps
+        │   ├── args[1]: step #290 : [@primitives$Bool|this app$Steps] mut
         │   └── args[2] > lambda:
         │       ├── type: [@primitives$Bool|@primitives$Bool]
-        │       ├── params[0]: result #290 : @primitives$Bool
-        │       └── body[0] > return: result #290 : @primitives$Bool
+        │       ├── params[0]: result #291 : @primitives$Bool
+        │       └── body[0] > return: result #291 : @primitives$Bool
         └── body[1] > return > construct:
             ├── type: @primitives$Unit
             ├── ctor: @primitives$Unit

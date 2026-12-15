@@ -90,3 +90,22 @@ Unit trapped() {
     Lure():ambush();
     return Unit();
 }
+
+/// Two requirements of one kind with one name follow the overload rules
+/// of any two verbs (§3.11): these take the same parameter types.
+kind Mirrored = Type;
+Int reflect(this Mirrored);
+Int reflect(this Mirrored);
+
+/// A kind declared with `A or B` carries only its own requirements, even
+/// where both branches carry another kind's (§3.11): `Lacquered` carries
+/// none of `Burnished`'s.
+kind Burnished = Type;
+Unit burnish(this Burnished);
+kind Glossy = Burnished and Type;
+kind Sheened = Burnished and Type;
+kind Lacquered = Glossy or Sheened;
+Unit lacquered(x T Lacquered) {
+    x:burnish();
+    return Unit();
+}
