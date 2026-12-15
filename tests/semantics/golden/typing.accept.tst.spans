@@ -776,7 +776,7 @@ package app
               expr Var who | who
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
-  decl Verb twice | T twice(value T Type) => value + value
+  decl Verb twice | T twice(value T Doubling) => value + value
   decl Verb lowByte | Int lowByte(value Int) =>  … (value, Int(8)), Int(255))
     param value | value Int
     block | => @math$bitAnd(@math$shif … (value, Int(8)), Int(255))
@@ -1167,6 +1167,69 @@ package app
       stat Let | quiver Quiver();
         local quiver | quiver
         expr Construct Quiver | Quiver()
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Type Bow | type Bow = #struct { _arrows Int; }
+  decl Verb Bow | Bow() => init{ _arrows = Int(3); }
+    block | => init{ _arrows = Int(3); }
+      stat Return | => init{ _arrows = Int(3); }
+        expr Init | init{ _arrows = Int(3); }
+          field _arrows | _arrows = Int(3)
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+  decl Verb fire | Unit fire(this Bow) mut {  … = Int(2); return Unit(); }
+    param this | Bow
+    block | { this._arrows = Int(2); return Unit(); }
+      stat Assign | this._arrows = Int(2);
+        expr Field _arrows | this._arrows
+          expr Var this | this
+        expr Construct @primitives$I64 | Int(2)
+          expr Integer_lit | 2
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb volley | Unit volley(this T Weapon) … s!fire(); return Unit(); }
+  decl Type Gunrack | type Gunrack[T Weapon] = # …  @primitives$ListRef[T]; }
+  decl Alias Arrayed | alias Arrayed = Gunrack[^Bow]
+  decl Alias Pointed | alias Pointed = Gunrack[&Bow]
+  decl Type Scoreboard | type Scoreboard = struct { count Int; }
+  decl Verb Scoreboard | Scoreboard() => init{ count = Int(0); }
+    block | => init{ count = Int(0); }
+      stat Return | => init{ count = Int(0); }
+        expr Init | init{ count = Int(0); }
+          field count | count = Int(0)
+            expr Construct @primitives$I64 | Int(0)
+              expr Integer_lit | 0
+  decl Verb + | Scoreboard +(left Scoreboa … coreboard) => Scoreboard()
+    param left | left Scoreboard
+    param right | right Scoreboard
+    block | => Scoreboard()
+      stat Return | => Scoreboard()
+        expr Construct Scoreboard | Scoreboard()
+  decl Verb merged | T merged(x T Mergeable) => x + x
+  decl Verb salvo | Unit salvo(this T Armed) m … volley(); return Unit(); }
+  decl Type Medal | type Medal[T Type] = struct { held T; }
+  decl Verb Medal | Medal[T](held T Type) => init{ held; }
+  decl Verb shine | Unit shine(this Medal[T Type]) => Unit()
+  decl Verb buffed | Unit buffed(x T Polished) => x:shine()
+  decl Verb armed | Unit armed() { bow Bow();  … Int(1))); return Unit(); }
+    block | { bow Bow(); bow!volley(); … Int(1))); return Unit(); }
+      stat Let | bow Bow();
+        local bow | bow
+        expr Construct Bow | Bow()
+      stat Expr | bow!volley();
+        expr Call volley | bow!volley()
+          expr Var bow | bow
+      stat Expr | bow!salvo();
+        expr Call salvo | bow!salvo()
+          expr Var bow | bow
+      stat Expr | merged(Scoreboard());
+        expr Call merged | merged(Scoreboard())
+          expr Construct Scoreboard | Scoreboard()
+      stat Expr | buffed(Medal(Int(1)));
+        expr Call buffed | buffed(Medal(Int(1)))
+          expr Construct Medal | Medal(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Type Level | type Level = struct { value Int; }
@@ -2272,6 +2335,50 @@ instances
       stat Return | => values:size()
         expr Call size | values:size()
           expr Var values | values
+  instance volley with T = app$Bow | Unit volley(this T Weapon) … s!fire(); return Unit(); }
+    param this | T
+    block | { this!fire(); this!fire(); return Unit(); }
+      stat Expr | this!fire();
+        expr Call fire | this!fire()
+          expr Var this | this
+      stat Expr | this!fire();
+        expr Call fire | this!fire()
+          expr Var this | this
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance merged with T = app$Scoreboard | T merged(x T Mergeable) => x + x
+    param x | x T Mergeable
+    block | => x + x
+      stat Return | => x + x
+        expr Op + | x + x
+          expr Var x | x
+          expr Var x | x
+  instance salvo with T = app$Bow | Unit salvo(this T Armed) m … volley(); return Unit(); }
+    param this | T
+    block | { this!volley(); return Unit(); }
+      stat Expr | this!volley();
+        expr Call volley | this!volley()
+          expr Var this | this
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance Medal with T = @primitives$I64 | Medal[T](held T Type) => init{ held; }
+    param held | held T Type
+    block | => init{ held; }
+      stat Return | => init{ held; }
+        expr Init | init{ held; }
+          field held | held
+            expr Var held | held
+  instance shine with T = @primitives$I64 | Unit shine(this Medal[T Type]) => Unit()
+    param this | Medal[T Type]
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance buffed with T = app$Medal[@primitives$I64] | Unit buffed(x T Polished) => x:shine()
+    param x | x T Polished
+    block | => x:shine()
+      stat Return | => x:shine()
+        expr Call shine | x:shine()
+          expr Var x | x
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
     param step | step [@primitives$Bool|this S] mut

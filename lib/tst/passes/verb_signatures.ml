@@ -100,9 +100,11 @@ and ret_number_refs (r : N.Ret_type.t) =
 (* Building a signature                                                   *)
 (* ---------------------------------------------------------------------- *)
 
-let signature_scope (d : decl) (intro : Introductions.bound) =
+(* [kinds] binds, in a requirement, each kind of the package to the type
+   parameter that stands for the type satisfying it (generics.md §3.11). *)
+let signature_scope ?(kinds = []) (d : decl) (intro : Introductions.bound) =
   Type_decls.scope ~signature:intro
-    ~params:(List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.params)
+    ~params:(kinds @ List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.params)
     d.file
 
 (* A value parameter of type [ty], written at [span], which marks the type
@@ -392,7 +394,8 @@ let promote env tables =
     List.iter promote_verb verbs
   done
 
-let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
+let build ?(kinds = []) env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
+  let signature_scope = signature_scope ~kinds in
   let scope = Scope.create d.file in
   let intro = introduce env scope (Introductions.of_verb ~numbers:(numbers_of tables d v) v) in
   (* A result and an abort type are storage (syntax.md §2.8), and the
@@ -482,6 +485,11 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
           in
           make ~kind:(S.Constructor { implicit = is_implicit; member; fields }) ~name ps built
       | Ty.Error -> None
+      (* A requirement's constructor builds the type that satisfies its kind
+         (generics.md §3.11). *)
+      | Ty.Param p when kinds <> [] ->
+          let name = p.Ty.name ^ match member with Some m -> "." ^ m | None -> "" in
+          make ~kind:(S.Constructor { implicit = is_implicit; member; fields }) ~name ps built
       (* Default: any other built type, a new one included, is not a type a constructor can build,
          and is reported. *)
       | other ->
@@ -782,6 +790,68 @@ let register (tables : verbs) v (s : S.t) =
       match type_key s.ret with Some key -> Hashtbl.add tables.constructors key s | None -> ())
   | S.Function -> ()
 
+(* ---------------------------------------------------------------------- *)
+(* Requirements                                                           *)
+(* ---------------------------------------------------------------------- *)
+
+(* The kinds [d]'s package declares, each with the type parameter that
+   stands, in a requirement, for the type satisfying it. *)
+let package_kinds env (d : decl) =
+  List.filter_map
+    (fun (k : decl) ->
+      match k.kind with
+      | Kind_decl { name; value } ->
+          let inner =
+            Env.quietly env (fun env ->
+                Type_decls.kind_expr ~visiting:[ k.id ] env (Type_decls.scope_of k.file) value)
+          in
+          let tid = { Ty.package = k.package; name = name.N.Name.text } in
+          let self = Env.fresh_param env ~name:name.N.Name.text ~kind:Ty.Type_kind ~of_kind:(Ty.Declared_kind (tid, inner)) in
+          Some (tid, self)
+      (* Default: every other declaration declares no kind. *)
+      | Type_decl _ | Constant _ | Verb _ | Enum_map _ -> None)
+    (package env d.package).decls
+
+(* A declaration without a body is a requirement of the one kind of its
+   package that it writes where a type stands (generics.md §3.11), which
+   [Requirements] matches each type against. It introduces no parameter
+   and names no other kind as a type. *)
+let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
+  let kinds = package_kinds env d in
+  let bound = List.map (fun ((tid : Ty.type_id), self) -> (tid.Ty.name, Ty.Type (Ty.Param self))) kinds in
+  let cite = Cite.spec "generics.md" [ "3.11" ] in
+  match v.N.Verb_decl.node with
+  | N.Verb_decl.Subscript _ ->
+      error env d.span (cite "a subscript has no requirement form: its result is the place its body projects, and a requirement has no body")
+  (* Default: every other verb, a new form included, may be a requirement. *)
+  | _ -> (
+      match build ~kinds:bound env tables d v with
+      | None -> ()
+      | Some s -> (
+          let mentions (self : Ty.param) =
+            List.exists
+              (Ty.exists (function
+                 | Ty.Param p -> p.Ty.id = self.Ty.id
+                 (* Default: any other type, a new one included, is not the kind's parameter. *)
+                 | _ -> false))
+              (s.S.ret :: Option.to_list s.S.abort @ List.map (fun (p : S.param) -> p.S.ty) s.S.params)
+          in
+          if s.S.generics <> [] then
+            error env d.span
+              (cite "a requirement introduces no type or number parameter: the kind's name stands for the one type that satisfies it");
+          match List.filter (fun (_, self) -> mentions self) kinds with
+          | [ (tid, self) ] -> Hashtbl.add tables.requirements tid { self; signature = s; span = d.span }
+          | [] ->
+              error env d.span
+                (cite "a declaration without a body is a kind's requirement, and writes the name of a kind of its \
+                       package where a type stands; this one names none, so it needs a body")
+          | several ->
+              error env d.span
+                (cite @@ Printf.sprintf
+                   "a requirement names one kind as a type, and this one names %s; another kind enters only \
+                    on the right-hand side of an associated alias"
+                   (String.concat " and " (List.map (fun ((tid : Ty.type_id), _) -> quote tid.Ty.name) several)))))
+
 (* What pass 4 reads and writes of the environment (docs/design/semantics.md §3):
    the names and types of passes 1 to 3, its own verbs group through its
    view, and the packages' C interfaces, which [Foreign_decls] checks foreign
@@ -806,6 +876,7 @@ let run (env : reads Env.t) (tables : verbs) =
       List.iter
         (fun (d : decl) ->
           match d.kind with
+          | Verb v when v.N.Verb_decl.required -> requirement env tables d v
           | Verb v -> (
               match build env tables d v with
               | None -> ()
@@ -890,4 +961,5 @@ let run (env : reads Env.t) (tables : verbs) =
   List.iter
     (fun pkg_name -> List.iter (Collect.check_import_overloads env) (package env pkg_name).files)
     (Names.package_order (Env.names env));
-  Foreign_decls.run (env :> Foreign_decls.reads Env.t) tables
+  Foreign_decls.run (env :> Foreign_decls.reads Env.t) tables;
+  Requirements.install env

@@ -167,9 +167,13 @@ let unsatisfied env (s : S.t) subst args at =
               veiled_error env at
                 (Cite.spec "generics.md" [ "3.6"; "3.12" ] @@ Printf.sprintf
                    "this passes the type parameter %s, of kind %s, on to the type parameter %s of \
-                    %s, of kind %s, which %s does not satisfy: a type outside %s satisfies %s"
+                    %s, of kind %s, which %s does not satisfy: %s"
                    (quote q.Ty.name) (quote (Ty.kind_to_string q.Ty.of_kind)) (quote p.Ty.name)
-                   (quote s.S.name) kind (quote q.Ty.name) kind (quote (Ty.kind_to_string q.Ty.of_kind)));
+                   (quote s.S.name) kind (quote q.Ty.name)
+                   (if Type_decls.sides_entail q.Ty.of_kind p.Ty.of_kind then
+                      Printf.sprintf "%s does not carry the requirements of %s"
+                        (quote (Ty.kind_to_string q.Ty.of_kind)) kind
+                    else Printf.sprintf "a type outside %s satisfies %s" kind (quote (Ty.kind_to_string q.Ty.of_kind))));
               Some ()
           (* Default: a concrete type, a new one included, is reported at its origin. *)
           | _ ->
@@ -183,7 +187,7 @@ let unsatisfied env (s : S.t) subst args at =
                   s.S.params
               in
               error env (Option.value ~default:at origin)
-                (Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
+                (Cite.spec "generics.md" [ "3.6"; "3.12" ] @@ Printf.sprintf
                    "%s fills the type parameter %s of %s%s, and does not satisfy its kind %s: %s"
                    (quote (Ty.to_string t)) (quote p.Ty.name) (quote s.S.name)
                    (Option.value ~default:"" through) kind

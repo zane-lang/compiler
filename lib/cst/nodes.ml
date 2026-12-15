@@ -540,6 +540,9 @@ and Body : sig
     | Longhand of Statement.t list
     (* A foreign verb's C symbol, as the string literal wrote it. *)
     | Foreign of Name.t
+    (* No body: a kind's requirement (generics.md §3.11), a declaration at
+       package scope that ends with `;` where a body would follow. *)
+    | Required
 end = Body
 
 and Ret_type : sig

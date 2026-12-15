@@ -1,0 +1,66 @@
+package app;
+
+/// A kind's requirements (generics.md §3.11): declarations without a body
+/// that write the kind's name where a type stands. A type satisfies the
+/// kind when its home package declares a match for each (§3.12), and a
+/// generic body applies to a veiled value what the kind requires (§3.8).
+kind Weapon = #Type;
+Unit fire(this Weapon) mut;
+
+type Bow = #struct { _arrows Int; }
+Bow() => init{ _arrows = Int(3); }
+Unit fire(this Bow) mut {
+    this._arrows = Int(2);
+    return Unit();
+}
+
+/// A generic verb over the kind calls the required method.
+Unit volley(this T Weapon) mut {
+    this!fire();
+    this!fire();
+    return Unit();
+}
+
+/// A type's argument is checked the same way, through `^` and `&`
+/// (§3.10).
+type Gunrack[T Weapon] = #struct { held @primitives$ListRef[T]; }
+alias Arrayed = Gunrack[^Bow];
+alias Pointed = Gunrack[&Bow];
+
+/// An operator and a constructor requirement; inside each, the kind's name
+/// stands for one type at every occurrence.
+kind Mergeable = Type;
+Mergeable +(left Mergeable, right Mergeable);
+Mergeable();
+
+type Scoreboard = struct { count Int; }
+Scoreboard() => init{ count = Int(0); }
+Scoreboard +(left Scoreboard, right Scoreboard) => Scoreboard();
+
+T merged(x T Mergeable) => x + x;
+
+/// A kind declared with `and` carries the requirements of each side, and a
+/// type parameter of it satisfies each (§3.11, §3.12).
+kind Armed = Weapon and #Type;
+Unit salvo(this T Armed) mut {
+    this!volley();
+    return Unit();
+}
+
+/// A generic verb matches a requirement with its own parameters inferred
+/// from the type.
+kind Polished = Type;
+Unit shine(this Polished);
+type Medal[T Type] = struct { held T; }
+Medal[T](held T Type) => init{ held; }
+Unit shine(this Medal[T Type]) => Unit();
+Unit buffed(x T Polished) => x:shine();
+
+Unit armed() {
+    bow Bow();
+    bow!volley();
+    bow!salvo();
+    merged(Scoreboard());
+    buffed(Medal(Int(1)));
+    return Unit();
+}

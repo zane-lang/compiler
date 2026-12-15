@@ -76,7 +76,7 @@ and body_ends_in_brace (value : Nodes.Body.t) =
   match value.Nodes.Body.node with
   | Nodes.Body.Longhand _ -> true
   | Nodes.Body.Shorthand value -> expr_ends_in_brace value
-  | Nodes.Body.Foreign _ -> false
+  | Nodes.Body.Foreign _ | Nodes.Body.Required -> false
 
 (* A mould's contents determine its delimiter: named typed members take
    `{ }`, and a flat list of names takes `[ ]`. Only `{ }` closes a statement,
@@ -254,7 +254,7 @@ and handler_continues_past_trailing (handle : Nodes.Abort_handle.t option) =
    only a `=> expr` body is part of this statement's own expression. *)
 and body_continues_past_trailing (value : Nodes.Body.t) =
   match value.Nodes.Body.node with
-  | Nodes.Body.Longhand _ | Nodes.Body.Foreign _ -> false
+  | Nodes.Body.Longhand _ | Nodes.Body.Foreign _ | Nodes.Body.Required -> false
   | Nodes.Body.Shorthand value -> continues_past_trailing value
 
 let verb_decl_continues_past_trailing (value : Nodes.Verb_decl.t) =

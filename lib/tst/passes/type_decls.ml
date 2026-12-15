@@ -460,41 +460,139 @@ let describe_wrong_kind { path; bad; slot } =
 let supplier ~holds (candidates : (Span.t * Ty.t list) list) =
   List.find_map (fun (span, filled) -> if List.exists holds filled then Some span else None) candidates
 
-(* Whether the kind [inner] entails [outer]: every side of the axis on
-   which a type may satisfy [inner] is one on which [outer] admits it. A
-   type parameter satisfies another kind by this rule inside a generic body
-   (generics.md §3.12). *)
-let entails inner outer =
+(* A declared kind's requirements (generics.md §3.11) are signatures, which
+   pass 4 builds after this pass has run. Until [install_requirements]
+   hands this pass the check of them, a kind's requirements are taken as
+   met, and each check of a written type's arguments waits in [pending] to
+   be run once more, with them. *)
+type requirements = {
+  (* The first requirement of the kind that a concrete type declares no
+     match for, in words. *)
+  mutable missing : Ty.t -> Ty.type_id -> string option;
+  (* Whether a declared kind has requirements of its own. *)
+  mutable has_requirements : Ty.type_id -> bool;
+  mutable ready : bool;
+  pending : (unit -> unit) Queue.t;
+}
+
+let requirements =
+  { missing = (fun _ _ -> None); has_requirements = (fun _ -> false); ready = false; pending = Queue.create () }
+
+let reset_requirements () =
+  requirements.missing <- (fun _ _ -> None);
+  requirements.has_requirements <- (fun _ -> false);
+  requirements.ready <- false;
+  Queue.clear requirements.pending
+
+(* Pass 4 calls this once every requirement is built; the checks that
+   waited for them run now. *)
+let install_requirements ~missing ~has_requirements =
+  requirements.missing <- missing;
+  requirements.has_requirements <- has_requirements;
+  requirements.ready <- true;
+  Queue.iter (fun run -> run ()) requirements.pending;
+  Queue.clear requirements.pending
+
+(* Whether a type parameter of kind [inner] carries the declared kind
+   [tid]'s requirements: [inner] names [tid] itself, or on each of its
+   `or` branches. *)
+let rec names_kind (inner : Ty.kind_expr) tid =
+  match inner with
+  | Ty.Declared_kind (t, i) -> t = tid || names_kind i tid
+  | Ty.And_kind (a, b) -> names_kind a tid || names_kind b tid
+  | Ty.Or_kind (a, b) -> names_kind a tid && names_kind b tid
+  | Ty.Value_kind | Ty.Reference_kind -> false
+
+(* Whether every requirement [outer] demands is one a type parameter of
+   kind [inner] carries (generics.md §3.12). A requirement is carried by
+   the kind that declares it; matching one kind's requirements against
+   another's is not done (docs/design/semantics.md). *)
+let rec carries inner (outer : Ty.kind_expr) =
+  match outer with
+  | Ty.Value_kind | Ty.Reference_kind -> true
+  | Ty.Declared_kind (tid, o) -> ((not (requirements.has_requirements tid)) || names_kind inner tid) && carries inner o
+  | Ty.And_kind (a, b) -> carries inner a && carries inner b
+  | Ty.Or_kind (a, b) -> carries inner a || carries inner b
+
+let sides_entail inner outer =
   let iv, ir = Ty.kind_sides inner and ov, or_ = Ty.kind_sides outer in
   ((not iv) || ov) && ((not ir) || or_)
 
+(* Whether the kind [inner] entails [outer]: every side of the axis on
+   which a type may satisfy [inner] is one on which [outer] admits it, and
+   [inner] carries every requirement [outer] demands. A type parameter
+   satisfies another kind by this rule inside a generic body (generics.md
+   §3.12). A type satisfies `A or B` by satisfying one of the two, so each
+   branch of an `or` must entail [outer]. *)
+let rec entails inner outer =
+  match inner with
+  | Ty.Or_kind (a, b) when not (sides_entail inner outer && carries inner outer) -> entails a outer && entails b outer
+  (* Default: any other kind, a new one included, is judged whole. *)
+  | _ -> sides_entail inner outer && carries inner outer
+
+(* Whether the concrete type [t] satisfies [k], with [reference] whether
+   it is a reference type. *)
+let rec satisfies_kind (t : Ty.t) ~reference (k : Ty.kind_expr) =
+  match k with
+  | Ty.Value_kind -> not reference
+  | Ty.Reference_kind -> reference
+  | Ty.Declared_kind (tid, inner) -> satisfies_kind t ~reference inner && requirements.missing t tid = None
+  | Ty.And_kind (a, b) -> satisfies_kind t ~reference a && satisfies_kind t ~reference b
+  | Ty.Or_kind (a, b) -> satisfies_kind t ~reference a || satisfies_kind t ~reference b
+
 (* Whether [t] satisfies the kind [k] (generics.md §3.12): a value type or
-   a concept type satisfies `Type`, a reference type `#Type`, and a type
-   parameter a kind that its own kind entails. An `&X` or `^X` filling a
-   header parameter is checked by [X], the type of its objects (§3.10). A
-   type that failed to resolve satisfies every kind. *)
+   a concept type satisfies `Type`, a reference type `#Type`, a type a
+   declared kind when it also declares a match for each of the kind's
+   requirements, and a type parameter a kind that its own kind entails. An
+   `&X` or `^X` filling a header parameter is checked by [X], the type of
+   its objects (§3.10). A type that failed to resolve satisfies every
+   kind. *)
 let rec satisfies env (t : Ty.t) k =
   match t with
   | Ty.Error -> true
   | Ty.Param p | Ty.Veiled p -> entails p.Ty.of_kind k
   | Ty.Reference x | Ty.Roaming x -> satisfies env x k
-  | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ ->
-      let v, r = Ty.kind_sides k in
-      if is_reference env t then r else v
+  | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> satisfies_kind t ~reference:(is_reference env t) k
+
+(* The first requirement of a declared kind in [k] that the concrete type
+   [t] has no match for, with that kind, when [t] is on a side of the axis
+   [k] admits. *)
+let rec missing_requirement env (t : Ty.t) (k : Ty.kind_expr) =
+  match k with
+  | Ty.Value_kind | Ty.Reference_kind -> None
+  | Ty.Declared_kind (tid, inner) -> (
+      match requirements.missing t tid with
+      | Some m -> Some (tid, m)
+      | None -> missing_requirement env t inner)
+  | Ty.And_kind (a, b) -> (
+      match missing_requirement env t a with Some _ as found -> found | None -> missing_requirement env t b)
+  | Ty.Or_kind (a, b) -> if satisfies env t a || satisfies env t b then None else missing_requirement env t a
 
 (* Why [t] does not satisfy [k], which a message about a wrong-kind
    argument gives after naming the slot. *)
 let unsatisfied_because env (t : Ty.t) k =
   match Ty.strip_mode t with
   | Ty.Param p | Ty.Veiled p ->
-      Printf.sprintf "the type parameter %s has the kind %s, which a type outside %s satisfies"
-        (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote (Ty.kind_to_string k))
-  (* Default: a concrete type, the error type included, is named by its side of the axis. *)
-  | o ->
-      Printf.sprintf "%s is %s, and %s takes only %s" (quote (Ty.to_string o))
-        (if is_reference env o then "a reference type" else "a value type")
-        (quote (Ty.kind_to_string k))
-        (if fst (Ty.kind_sides k) then "value types and concept types" else "reference types")
+      if sides_entail p.Ty.of_kind k then
+        Printf.sprintf "the type parameter %s has the kind %s, which does not carry the requirements of %s"
+          (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote (Ty.kind_to_string k))
+      else
+        Printf.sprintf "the type parameter %s has the kind %s, which a type outside %s satisfies"
+          (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote (Ty.kind_to_string k))
+  (* Default: a concrete type, the error type included, is named by its side of the axis, or by
+     the requirement it declares no match for. *)
+  | o -> (
+      let v, r = Ty.kind_sides k in
+      match ((if is_reference env o then r else v), missing_requirement env o k) with
+      | true, Some (tid, m) ->
+          Printf.sprintf
+            "the home package of %s declares no match for %s, a requirement of the kind %s"
+            (quote (Ty.to_string o)) m (quote tid.Ty.name)
+      | _ ->
+          Printf.sprintf "%s is %s, and %s takes only %s" (quote (Ty.to_string o))
+            (if is_reference env o then "a reference type" else "a value type")
+            (quote (Ty.kind_to_string k))
+            (if fst (Ty.kind_sides k) then "value types and concept types" else "reference types"))
 
 (* The first type argument of [t] that does not satisfy the kind of the
    parameter it fills, with that parameter's name and kind, among [t]'s
@@ -536,7 +634,7 @@ let describe_unsatisfied env (t : Ty.t) (pname, of_kind, x) =
     if String.length pname > 0 && pname.[0] = '#' then "type parameter " ^ String.sub pname 1 (String.length pname - 1)
     else "parameter " ^ quote pname
   in
-  Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
+  Cite.spec "generics.md" [ "3.6"; "3.12" ] @@ Printf.sprintf
     "%s does not satisfy the kind %s of the %s of %s: %s"
     (quote (Ty.to_string x)) (quote (Ty.kind_to_string of_kind)) param holder (unsatisfied_because env x of_kind)
 
@@ -557,10 +655,13 @@ let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
       error env (Option.value ~default:span (supplier ~holds:(Ty.mentions bad) candidates)) (describe_wrong_kind found)
 
 (* Kinds are known only once every type is defined, so a type found before
-   then is checked afterwards. *)
+   then is checked afterwards, and a kind's requirements once pass 4 has
+   built every signature, so a type found before then is checked when
+   [install_requirements] runs. *)
 let check_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
   match Type_table.deferred (Env.types env) with
   | Some deferred -> Queue.push (t, args, span) deferred.kinds
+  | None when not requirements.ready -> Queue.push (fun () -> report_kinds env span t args) requirements.pending
   | None -> report_kinds env span t args
 
 (* ---------------------------------------------------------------------- *)
@@ -1758,6 +1859,7 @@ let run (env : reads Env.t) (tables : types) =
     | Some d -> d
     | None -> Diagnostic.bug "pass 3 runs on a view that defers no check"
   in
+  reset_requirements ();
   register env tables;
   check_kind_decls env ();
   List.iter (define env) (infos_in_order env ());
@@ -1769,6 +1871,7 @@ let run (env : reads Env.t) (tables : types) =
   Types.freeze tables.table;
   let env = Env.types_defined env in
   Queue.iter (fun (t, span) -> check_marker env span t) deferred.marks;
-  Queue.iter (fun (t, args, span) -> report_kinds env span t args) deferred.kinds;
+  (* A kind's requirements are known once pass 4 has built them. *)
+  Queue.iter (fun (t, args, span) -> Queue.push (fun () -> report_kinds env span t args) requirements.pending) deferred.kinds;
   Queue.iter (fun run -> run ()) deferred.marked_args;
   check_value_downstream env ()

@@ -491,6 +491,9 @@ and Verb_decl : sig
   type t = {
     node : node;
     span : Span.t;
+    (* A kind's requirement (generics.md §3.11): written with no body, and
+       its [body] is empty. *)
+    required : bool;
   }
 
   and node =

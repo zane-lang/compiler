@@ -300,6 +300,7 @@ and body d (x : Body.t) =
   | Body.Shorthand e -> expr d e
   | Body.Longhand stats -> each d statement stats
   | Body.Foreign symbol -> name d "symbol" symbol
+  | Body.Required -> ()
 
 and statement d (x : Statement.t) =
   line d "statement" x.Statement.span;

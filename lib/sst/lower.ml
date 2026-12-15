@@ -437,6 +437,9 @@ and block (x : C.Body.t) : S.Block.t =
   (* The grammar writes `foreign` only on a function or a method, which
      [verb_decl] reads before it calls for a block. *)
   | C.Body.Foreign _ -> Diagnostic.bug ~span "a foreign body where a block is needed"
+  (* A requirement has no body (generics.md §3.11): its block is empty, and
+     [verb_decl] marks the declaration [required]. *)
+  | C.Body.Required -> { S.Block.binder = None; stats = []; span }
 
 (* §2.10: the [Statement.t] wrapper is dropped. It paired a statement with any
    defect in how the statement ends, and [Cst.parse] refuses a package with any
@@ -551,7 +554,7 @@ and constructor_params (x : C.Constructor_params.t) : S.Constructor_params.t =
 and verb_body (b : C.Body.t) =
   match b.C.Body.node with
   | C.Body.Foreign symbol -> ({ S.Block.binder = None; stats = []; span = b.C.Body.span }, Some (name symbol))
-  | C.Body.Shorthand _ | C.Body.Longhand _ -> (block b, None)
+  | C.Body.Shorthand _ | C.Body.Longhand _ | C.Body.Required -> (block b, None)
 
 and verb_decl (x : C.Verb_decl.t) : S.Verb_decl.t =
   let span = x.C.Verb_decl.span in
@@ -617,7 +620,19 @@ and verb_decl (x : C.Verb_decl.t) : S.Verb_decl.t =
             body = block b;
           }
   in
-  { S.Verb_decl.node; span }
+  { S.Verb_decl.node; span; required = required_verb x }
+
+(* Whether a verb is a kind's requirement, written with no body. *)
+and required_verb (x : C.Verb_decl.t) =
+  let required (b : C.Body.t) = match b.C.Body.node with C.Body.Required -> true | _ -> false in
+  match x.C.Verb_decl.node with
+  | C.Verb_decl.Func { body; _ }
+  | C.Verb_decl.Meth { body; _ }
+  | C.Verb_decl.Op { body; _ }
+  | C.Verb_decl.Constructor { body; _ }
+  | C.Verb_decl.Flip { body; _ } ->
+      required body
+  | C.Verb_decl.Subscript _ -> false
 
 (* An operator in declaration position. The grammar accepts only the five
    binary primitives there (docs/design/desugaring.md §3), so the derived cases cannot

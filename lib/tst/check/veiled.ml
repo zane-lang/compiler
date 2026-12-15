@@ -41,3 +41,14 @@ let call env span (p : Ty.param) =
         generic body calls methods, functions, operators and constructors on such a value, never \
         the value itself"
        (quote p.Ty.name))
+
+(* `x:level()` or `x + y` on a veiled value, where the kind of its type
+   requires no such verb, and no verb generic over a type parameter takes
+   it. *)
+let unrequired env span ~form ~name (p : Ty.param) =
+  veiled_error env span
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "this applies the %s %s to a veiled value, whose type is the type parameter %s, and its kind \
+        %s requires no %s %s; a generic body applies to such a value only what the kind of its type \
+        requires, never a verb the type that fills it declares"
+       form name (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) form name)

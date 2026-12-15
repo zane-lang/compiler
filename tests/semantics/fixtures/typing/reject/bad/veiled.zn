@@ -15,9 +15,13 @@ Tint.label Int {
 Vane(level Int) => init{ level; }
 Int read(this Vane) => this.level;
 
-// Legal: hold it, call a method, a function, an operator and a
-// constructor on it, and pass it on.
-Int dialed(x T Type) => x:read();
+// A kind whose requirement a generic body calls (generics.md §3.11).
+kind Reading = Type;
+Int read(this Reading);
+
+// Legal: hold it, call a method its kind requires, a function, an operator
+// and a constructor on it, and pass it on.
+Int dialed(x T Reading) => x:read();
 T rebuilt(x T Type) {
     fresh T = T(Int(1));
     named T = T.from(Int(2));
@@ -51,6 +55,14 @@ Int called(x T Type) => x(Int(1));
 // Reported though every instance would have the field.
 Int instantiated(x T Type) => x.level;
 
+// Reported though every instance would declare the method: `Type`
+// requires no `read`.
+Int skimmed(x T Type) => x:read();
+Unit skimmedCalls() {
+    n Int = skimmed(Vane(Int(5)));
+    return Unit();
+}
+
 // `T.name(...)` is always a named-constructor call. A type that declares
 // none of that name makes the instance ill-formed, which is reported at
 // the type's origin, with the path from there to the call.
@@ -72,8 +84,8 @@ Int heldLevel(this Keeper[T Type]) => this.held.level;
 // where the body writes it, and an error only an instance exposes at the
 // origin of that instance's type arguments.
 (this Keeper[T Type])[n Int] => this.held.level;
-type Pannier[T Type] = struct { held T; }
-(this Pannier[T Type])[n Int] => this.held:read();
+type Pannier[T Reading] = struct { held T; }
+(this Pannier[T Reading])[n Int] => this.held:read();
 Int keptLevel(k Keeper[Tint]) => k[Int(1)];
 Int keptRead(s Pannier[Tint]) => s[Int(1)];
 

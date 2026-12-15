@@ -1,0 +1,53 @@
+package bad;
+
+/// A kind's requirements (generics.md §3.11, §3.12). A type that declares
+/// no match for one does not satisfy the kind, and is reported where it
+/// fills the parameter, with the requirement it misses.
+kind Launcher = #Type;
+Unit launch(this Launcher) mut;
+
+type Sling = #struct { _stones Int; }
+Sling() => init{ _stones = Int(1); }
+Unit launch(this Sling) mut => Unit();
+
+type Amphora = #struct { _height Int; }
+Amphora() => init{ _height = Int(1); }
+
+/// A match must have the requirement's signature: this one is not `mut`.
+type Catapult = #struct { _arms Int; }
+Catapult() => init{ _arms = Int(1); }
+Unit launch(this Catapult) => Unit();
+
+Unit barrage(this T Launcher) mut {
+    this!launch();
+    return Unit();
+}
+
+type Battery[T Launcher] = #struct { pieces @primitives$ListRef[T]; }
+alias Kept = Battery[^Sling];
+alias Odd = Battery[&Amphora];
+
+/// A type parameter satisfies a kind its own kind carries the
+/// requirements of; `#Type` carries none.
+Unit relay(this T #Type) mut {
+    this!barrage();
+    return Unit();
+}
+
+Unit launches() {
+    amphora Amphora();
+    amphora!barrage();
+    catapult Catapult();
+    catapult!barrage();
+    return Unit();
+}
+
+/// A requirement names one kind of its package as a type, and only one;
+/// a declaration without a body that names none needs a body.
+kind Aimer = #Type;
+kind Bullseye = #Type;
+Unit aim(this Aimer, at Bullseye);
+Unit idle(x Int);
+
+/// A requirement introduces no parameter.
+Unit tagged(this Aimer, x T Type);

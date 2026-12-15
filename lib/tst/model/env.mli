@@ -121,6 +121,11 @@ type deferred = {
   marked_args : (unit -> unit) Queue.t;
 }
 
+(* A kind's requirement (generics.md §3.11): a declaration without a body
+   in the kind's home package, whose [signature] writes [self], a type
+   parameter of the kind, wherever it writes the kind's name. *)
+type requirement = { self : Ty.param; signature : Signature.t; span : Span.t }
+
 type verbs = {
   signatures : (int, Signature.t) Hashtbl.t;
   constant_types : (int, Ty.t) Hashtbl.t;
@@ -134,6 +139,9 @@ type verbs = {
   own_numbers : (int, string list) Hashtbl.t;
   handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
   foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
+  (* Each declared kind's requirements, by the kind; kept apart from
+     [signatures], so lookup on a concrete type never finds one. *)
+  requirements : (Ty.type_id, requirement) Hashtbl.t;
 }
 
 type requests = {
@@ -207,6 +215,8 @@ module Verbs : sig
   val enum_maps : t -> Ty.type_id * string -> enum_map list option
   val handle_kind : t -> Ty.type_id -> Nodes.Decl.handle_kind option
   val foreign_verb : t -> int -> Nodes.Foreign.t option
+  val requirements : t -> Ty.type_id -> requirement list
+  val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
 end
 
 type report = { diagnostic : Diagnostic.t; about : Span.t option; veiled : bool }

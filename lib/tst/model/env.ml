@@ -239,6 +239,11 @@ type deferred = {
   marked_args : (unit -> unit) Queue.t;
 }
 
+(* A kind's requirement (generics.md §3.11): a declaration without a body
+   in the kind's home package, whose [signature] writes [self], a type
+   parameter of the kind, wherever it writes the kind's name. *)
+type requirement = { self : Ty.param; signature : Signature.t; span : Span.t }
+
 (* Pass 4 ([Verb_signatures]): every verb's signature, each enum map's type
    (pass 5 records each constant's type in the same table, [Constants]),
    every verb where a call site finds it -- constructors under the type they
@@ -262,6 +267,9 @@ type verbs = {
      function, by declaration ([Foreign_decls]). *)
   handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
   foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
+  (* Each declared kind's requirements, by the kind; kept apart from
+     [signatures], so lookup on a concrete type never finds one. *)
+  requirements : (Ty.type_id, requirement) Hashtbl.t;
 }
 
 (* Pass 5 ([Program]) requests generic instances while it checks bodies: the
@@ -380,6 +388,8 @@ module Verbs : sig
   val enum_maps : t -> Ty.type_id * string -> enum_map list option
   val handle_kind : t -> Ty.type_id -> Nodes.Decl.handle_kind option
   val foreign_verb : t -> int -> Nodes.Foreign.t option
+  val requirements : t -> Ty.type_id -> requirement list
+  val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
 end = struct
   type t = verbs
 
@@ -395,6 +405,8 @@ end = struct
   let enum_maps t key = Hashtbl.find_opt t.enum_maps key
   let handle_kind t tid = Hashtbl.find_opt t.handle_kinds tid
   let foreign_verb t id = Hashtbl.find_opt t.foreign_verbs id
+  let requirements t tid = List.rev (Hashtbl.find_all t.requirements tid)
+  let fold_signatures f t acc = Hashtbl.fold f t.signatures acc
 end
 
 (* One diagnostic a check reported. [about] is the place the error is about
@@ -450,6 +462,7 @@ let empty_verbs () =
       own_numbers = Hashtbl.create 64;
       handle_kinds = Hashtbl.create 8;
       foreign_verbs = Hashtbl.create 16;
+      requirements = Hashtbl.create 16;
     }
   in
   List.iter

@@ -1181,8 +1181,16 @@ forbids: reading or writing a field, reading an enum map, naming an enum
 member through the parameter (`T.red`), a `match`, and calling the value as a
 function value. Each of those is reported where the body writes it, whether
 or not anything instantiates the body. `T(...)` and `T.name(...)` build a
-veiled value there and resolve in each instance. A method, function, operator
-or subscript on a veiled value resolves in each instance as well. A call
+veiled value there and resolve in each instance. A method on a veiled
+subject, and an operator or `~` on a veiled operand, resolves here against
+the requirements of the kind of its type (`Requirements.through`) and the
+verbs generic over a parameter; one the kind does not require is reported
+where the body writes it (`Veiled.unrequired`), even when every instance
+would find a verb of the type that fills it. In each instance it resolves
+again, against the type that fills the parameter, which declares a match
+for each requirement in its home package. A function or subscript on a
+veiled value, and a constructor through the parameter, resolve in each
+instance without that check. A call
 with a veiled argument, whether of a method, a function, a constructor of
 either form, a case form, an operator, a subscript or a worker intrinsic, still resolves here when one
 overload takes it, and reports nothing when none does or several do. The
@@ -1530,6 +1538,27 @@ generic body that passes its own parameter on to one whose kind it does not
 satisfy is reported where it does so, through `veiled_error`. A value
 mould's field whose type is a bare parameter, and an `&` over a parameter,
 are checked at the declaration (`Type_decls.define`, `check_marker`).
+
+**A kind's requirements** (`generics.md` §3.11, §3.12). A package-scope
+verb written without a body (`Body.Required` in the grammar, `required` on
+`Sst.Nodes.Verb_decl`) is a requirement. Pass 4 builds its signature with
+each kind of its package bound to a type parameter of that kind
+(`Verb_signatures.requirement`), so the one kind it writes stands for one
+type at every occurrence; one that writes no kind, two kinds, introduces a
+parameter, or is a subscript is reported at the declaration. A requirement
+is filed under its kind (`Env.verbs.requirements`), never among the
+signatures that lookup on a concrete type reads. A concrete type satisfies a
+declared kind when it satisfies the kind's expression and its home package
+declares a verb of the same form, name and signature, the kind replaced by
+the type, apart from parameter names; a generic verb matches with its own
+parameters inferred, each satisfying its kind (`Requirements.missing`). A
+type parameter carries the requirements of the kinds its own kind names
+(`Type_decls.carries`), on each branch of an `or`. Requirements exist only
+once pass 4 has run, so pass 3's kind checks, and pass 4's own, wait until
+`Requirements.install` hands `Type_decls` the check; a wrong-kind argument
+then names the first requirement the type has no match for. A
+compiler-provided type has no home package, so it satisfies no kind with
+requirements.
 
 **A verb's `T` is an object type** (`generics.md` §3.10, `functions.md`
 §4.1). Overload resolution holds every value argument without its mode

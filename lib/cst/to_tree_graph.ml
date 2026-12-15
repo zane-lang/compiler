@@ -300,6 +300,7 @@ and body_to_node (x: Nodes.Body.t) = match x.Nodes.Body.node with
   | Shorthand x ->
       group "ret_shorthand" (expr_to_node x)
   | Foreign x -> group "foreign" (Leaf (text x))
+  | Required -> group "required" (fields [])
 
 and ret_to_node (x: Nodes.Ret_type.t) = match x.Nodes.Ret_type.node with
   | Safe ret -> type_to_node ret

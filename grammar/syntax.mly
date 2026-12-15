@@ -62,6 +62,9 @@ top_decl:
           ~continued:(decl_continues_past_trailing decl) )
     }
   | decl=header_decl SEMICOLON { (decl, None) }
+  (* A kind's requirement (generics.md §3.11): a verb with no body, closed
+     by its `;`. Only package scope declares one. *)
+  | decl=body_decl(required_body) SEMICOLON { (decl, None) }
   | decl=simple_decl SEMICOLON {
       ( decl,
         defect
@@ -939,6 +942,11 @@ enum_map_decl:
 block_body:
   | LCURLY stats=list(stat) RCURLY {
       body $loc (Nodes.Body.Longhand stats)
+    }
+
+required_body:
+  | {
+      body $loc Nodes.Body.Required
     }
 
 shorthand_body:
