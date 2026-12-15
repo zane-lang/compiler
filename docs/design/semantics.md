@@ -1540,8 +1540,10 @@ a type that holds it.
 **Kinds** (`generics.md` §3.3, §3.6, §3.12). A type parameter carries a
 kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either` or a
 declared kind. `Either` is the compiler's, `Ty.either_kind`, a declared kind
-of no package whose expression is `Type or #Type`; an unqualified `Either`
-reaches it unless the program declares a kind of that name. Only a `kind`
+of no package whose expression is `Type or #Type`. No declaration reuses
+`Either` or `Type` (`lexical.md` §4.5): a type, alias or kind named
+`Either` is reported and never filed (`Collect.provided_kind`), and one
+named `Type` is rejected by the grammar (`Parser_nodes.reused_concept`). Only a `kind`
 declaration's right-hand side combines kinds with `and` and `or`: the
 grammar reads an expression after a parameter's name only to reject it
 (`Parser_nodes.kind_concept`), with a message naming `kind` and `Either`. A `kind` declaration is filed among the
@@ -1578,7 +1580,13 @@ generic verb matches with its own parameters inferred, each satisfying a
 kind as introduced
 (`Requirements.missing`). Where the requirement introduces a parameter, the
 match must introduce one in its place, of the same concept, so a concrete
-type or a wider kind there is no match (`Requirements.introduces_alike`). A type parameter carries the requirements of each
+type or a wider kind there is no match (`Requirements.introduces_alike`).
+A declared kind with no requirements of its own is compared as its kind
+expression (`Requirements.resolved`), so `kind A = Target;` is `Target`
+there, while a kind with requirements of its own stays distinct. A body
+that passes its own type parameter on to a parameter of a kind it lacks is
+reported at that call, naming the first requirement of the kind of the callee's parameter that the kind of the passed parameter does not
+carry (`Requirements.uncarried`). A type parameter carries the requirements of each
 kind that the kind of the parameter names
 (`Type_decls.carries`), on each branch of an `or`. Requirements exist only
 once pass 4 has run, so pass 3's kind checks, and pass 4's own, wait until

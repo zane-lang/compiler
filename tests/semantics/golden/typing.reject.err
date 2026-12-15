@@ -938,56 +938,64 @@ File "fixtures/typing/reject/bad/kinds.zn", line 13, characters 13-20:
 13 | kind Lamp = Lantern;
    |             ^^^^^^^
 Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or a declared kind (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 19, characters 15-21:
-19 | Unit stored(x Either) => Unit();
+File "fixtures/typing/reject/bad/kinds.zn", line 17, characters 6-12:
+17 | kind Either = #Type;
+   |      ^^^^^^
+Error: `Either` names a kind the compiler provides beside `Type` and `#Type`, and a kind may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/kinds.zn", line 18, characters 7-13:
+18 | alias Either = Lantern;
+   |       ^^^^^^
+Error: `Either` names a kind the compiler provides beside `Type` and `#Type`, and an alias may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/kinds.zn", line 24, characters 15-21:
+24 | Unit stored(x Either) => Unit();
    |               ^^^^^^
 Error: `Either` is a kind, a concept type whose values are types, and a kind is never storage; a verb introduces a parameter of it, as in `x T Either` (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 20, characters 16-23:
-20 | Unit typed(x T Lantern) => Unit();
+File "fixtures/typing/reject/bad/kinds.zn", line 25, characters 16-23:
+25 | Unit typed(x T Lantern) => Unit();
    |                ^^^^^^^
 Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or a declared kind (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 23, characters 39-40:
-23 | type Slack[T Either] = struct { first T; }
+File "fixtures/typing/reject/bad/kinds.zn", line 28, characters 39-40:
+28 | type Slack[T Either] = struct { first T; }
    |                                       ^
 Error: the field `first` of the value type `Slack` has the type parameter `T`, whose kind `Either` a reference type satisfies; a value type holds only values, so a parameter that reaches its field has a kind within `Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/kinds.zn", line 24, characters 39-40:
-24 | type Maybe[T Either] = variant { some T; none Unit; }
+File "fixtures/typing/reject/bad/kinds.zn", line 29, characters 39-40:
+29 | type Maybe[T Either] = variant { some T; none Unit; }
    |                                       ^
 Error: the field `some` of the value type `Maybe` has the type parameter `T`, whose kind `Either` a reference type satisfies; a value type holds only values, so a parameter that reaches its field has a kind within `Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/kinds.zn", line 26, characters 35-37:
-26 | type Aimed[T Type] = #struct { at &T; }
+File "fixtures/typing/reject/bad/kinds.zn", line 31, characters 35-37:
+31 | type Aimed[T Type] = #struct { at &T; }
    |                                   ^^
 Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/kinds.zn", line 31, characters 46-47:
-31 | type Passed[T Either] = #struct { pair Brace[T]; }
+File "fixtures/typing/reject/bad/kinds.zn", line 36, characters 46-47:
+36 | type Passed[T Either] = #struct { pair Brace[T]; }
    |                                              ^
 Error: `T` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[T]`: the type parameter `T` has the kind `Either`, which a type outside `Type` satisfies (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 32, characters 7-8:
-32 | Brace[T] bracedUp(x T Either) => Brace(x);
+File "fixtures/typing/reject/bad/kinds.zn", line 37, characters 7-8:
+37 | Brace[T] bracedUp(x T Either) => Brace(x);
    |       ^
 Error: `T` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[T]`: the type parameter `T` has the kind `Either`, which a type outside `Type` satisfies (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 32, characters 34-42:
-32 | Brace[T] bracedUp(x T Either) => Brace(x);
+File "fixtures/typing/reject/bad/kinds.zn", line 37, characters 34-42:
+37 | Brace[T] bracedUp(x T Either) => Brace(x);
    |                                  ^^^^^^^^
 Error: this passes the type parameter `T`, of kind `Either`, on to the type parameter `T` of `Brace`, of kind `Type`, which `T` does not satisfy: a type outside `Type` satisfies `Either` (generics.md §3.6, §3.12) (in `bracedUp`, which nothing instantiates)
-File "fixtures/typing/reject/bad/kinds.zn", line 39, characters 20-27:
-39 | alias Crew = Brace[Lantern];
+File "fixtures/typing/reject/bad/kinds.zn", line 44, characters 20-27:
+44 | alias Crew = Brace[Lantern];
    |                    ^^^^^^^
 Error: `bad$Lantern` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[bad$Lantern]`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 42, characters 7-29:
-42 |     q Brace(Lantern(Int(2)));
+File "fixtures/typing/reject/bad/kinds.zn", line 47, characters 7-29:
+47 |     q Brace(Lantern(Int(2)));
    |       ^^^^^^^^^^^^^^^^^^^^^^
 Error: no `Brace` accepts (bad$Lantern); the candidate is `Brace(T)`; `bad$Lantern` would fill `T` of `Brace`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
-File "fixtures/typing/reject/bad/kinds.zn", line 43, characters 13-20:
-43 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+File "fixtures/typing/reject/bad/kinds.zn", line 48, characters 13-20:
+48 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
    |             ^^^^^^^
 Error: `bad$Lantern` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[bad$Lantern]`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 43, characters 24-47:
-43 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+File "fixtures/typing/reject/bad/kinds.zn", line 48, characters 24-47:
+48 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
    |                        ^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `wrapUp` accepts (bad$Lantern); the candidate is `bad$Brace[T] wrapUp(T)`; `bad$Lantern` would fill `T` of `wrapUp`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
-File "fixtures/typing/reject/bad/kinds.zn", line 45, characters 13-23:
-45 |     s Int = lit(count);
+File "fixtures/typing/reject/bad/kinds.zn", line 50, characters 13-23:
+50 |     s Int = lit(count);
    |             ^^^^^^^^^^
 Error: no `lit` accepts (@primitives$I64); the candidate is `@primitives$I64 lit(&T)`; `@primitives$I64` would fill `T` of `lit`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (functions.md §5)
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
@@ -1621,7 +1629,7 @@ Error: `&bad$Amphora` does not satisfy the kind `Launcher` of the parameter `T` 
 File "fixtures/typing/reject/bad/requirements.zn", line 33, characters 5-19:
 33 |     this!barrage();
    |     ^^^^^^^^^^^^^^
-Error: this passes the type parameter `T`, of kind `#Type`, on to the type parameter `T` of `barrage`, of kind `Launcher`, which `T` does not satisfy: `#Type` does not carry the requirements of `Launcher` (generics.md §3.6, §3.12) (in `relay`, which nothing instantiates)
+Error: this passes the type parameter `T`, of kind `#Type`, on to the type parameter `T` of `barrage`, of kind `Launcher`, which `T` does not satisfy: `#Type` requires no `@primitives$Unit launch(this T) mut`, a requirement of the kind `Launcher` (generics.md §3.6, §3.12) (in `relay`, which nothing instantiates)
 File "fixtures/typing/reject/bad/requirements.zn", line 39, characters 5-22:
 39 |     amphora!barrage();
    |     ^^^^^^^^^^^^^^^^^
@@ -1646,14 +1654,18 @@ File "fixtures/typing/reject/bad/requirements.zn", line 62, characters 1-17:
 62 | Unit idle(x Int);
    | ^^^^^^^^^^^^^^^^
 Error: a declaration without a body is a kind's requirement, and writes the name of a kind of its package where a type stands; this one names none, so it needs a body (generics.md §3.11)
-File "fixtures/typing/reject/bad/requirements.zn", line 80, characters 5-21:
-80 |     Snare():ambush();
+File "fixtures/typing/reject/bad/requirements.zn", line 88, characters 5-21:
+88 |     Snare():ambush();
    |     ^^^^^^^^^^^^^^^^
 Error: no method `ambush` accepts (bad$Snare); the candidate is `@primitives$Unit ambush(this T)`; `bad$Snare` would fill `T` of `ambush`, and does not satisfy its kind `Stalker`: the home package of `bad$Snare` declares no match for `@primitives$Unit stalk(this bad$Snare, T)` that introduces `T Prey` in its place, a requirement of the kind `Stalker` (functions.md §5)
-File "fixtures/typing/reject/bad/requirements.zn", line 81, characters 5-19:
-81 |     Net():ambush();
+File "fixtures/typing/reject/bad/requirements.zn", line 89, characters 5-19:
+89 |     Net():ambush();
    |     ^^^^^^^^^^^^^^
 Error: no method `ambush` accepts (bad$Net); the candidate is `@primitives$Unit ambush(this T)`; `bad$Net` would fill `T` of `ambush`, and does not satisfy its kind `Stalker`: the home package of `bad$Net` declares no match for `@primitives$Unit stalk(this bad$Net, T)` that introduces `T Prey` in its place, a requirement of the kind `Stalker` (functions.md §5)
+File "fixtures/typing/reject/bad/requirements.zn", line 90, characters 5-20:
+90 |     Lure():ambush();
+   |     ^^^^^^^^^^^^^^^
+Error: no method `ambush` accepts (bad$Lure); the candidate is `@primitives$Unit ambush(this T)`; `bad$Lure` would fill `T` of `ambush`, and does not satisfy its kind `Stalker`: the home package of `bad$Lure` declares no match for `@primitives$Unit stalk(this bad$Lure, T)` that introduces `T Prey` in its place, a requirement of the kind `Stalker` (functions.md §5)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^

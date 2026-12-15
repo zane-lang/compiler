@@ -65,6 +65,7 @@ Unit idle(x Int);
 /// that introduces one in its place, of the same concept: not by a
 /// concrete type, and not by a wider kind.
 kind Prey = #Type;
+Unit flee(this Prey);
 kind Stalker = #Type;
 Unit stalk(this Stalker, prey T Prey);
 type Hare = #struct { _ears Int; }
@@ -75,9 +76,17 @@ Unit stalk(this Snare, prey Hare) => Unit();
 type Net = #struct { _knots Int; }
 Net() => init{ _knots = Int(1); }
 Unit stalk(this Net, prey U #Type) => Unit();
+/// A kind with requirements of its own differs from a kind it names, so a
+/// parameter of it accepts less than the requirement's.
+kind Trophy = Prey;
+Unit mounted(this Trophy);
+type Lure = #struct { _hooks Int; }
+Lure() => init{ _hooks = Int(1); }
+Unit stalk(this Lure, prey U Trophy) => Unit();
 Unit ambush(this T Stalker) => Unit();
 Unit trapped() {
     Snare():ambush();
     Net():ambush();
+    Lure():ambush();
     return Unit();
 }

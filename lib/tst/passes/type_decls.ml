@@ -952,11 +952,9 @@ let rec kind_expr ?(visiting = []) ?(on_cycle = fun (_ : int) -> ()) env scope (
   | N.Kind.Reference -> Ty.Reference_kind
   | N.Kind.And (a, b) -> Ty.And_kind (go a, go b)
   | N.Kind.Or (a, b) -> Ty.Or_kind (go a, go b)
-  (* `Either` is the compiler's, as `Type` and `#Type` are; a program that
-     declares a kind of that name reaches its own instead. *)
-  | N.Kind.Named ({ N.Name_type.node = N.Name_type.Ident { N.Name.text = "Either"; _ }; _ } as n)
-    when Env.quietly env (fun quiet -> resolve_head quiet scope n) = Unknown ->
-      Ty.either_kind
+  (* `Either` is the compiler's, as `Type` and `#Type` are; no package
+     declares a type, alias or kind of that name ([Collect]). *)
+  | N.Kind.Named { N.Name_type.node = N.Name_type.Ident { N.Name.text = "Either"; _ }; _ } -> Ty.either_kind
   | N.Kind.Named n -> (
       match resolve_head env scope n with
       | Declared ({ kind = Kind_decl { name; value }; _ } as d) ->

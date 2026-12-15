@@ -296,6 +296,11 @@ class DeclarationTests(ParserSyntaxTestCase):
         self.assert_rejects("Unit use() { alias Int(1); }")
         self.assert_rejects("Unit use() { x Int = p$kind; }")
         self.assert_rejects("kind Bare;")
+        # lexical.md §4.5: `Type` names a kind the compiler provides, and
+        # no declaration reuses it.
+        self.assert_rejects("kind Type = #Type;")
+        self.assert_rejects("type Type = struct { n Int; }")
+        self.assert_rejects("alias Type = Int;")
 
     def test_an_explicit_type_parameter_may_write_a_mark(self) -> None:
         # generics.md §3.10: an explicit type parameter is written `T Kind`,

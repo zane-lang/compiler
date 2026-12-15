@@ -1287,6 +1287,15 @@ package app
               expr Integer_lit | 1
   decl Verb hunt | Unit hunt(this Longbow, ta … uarry) => target:spotted()
   decl Verb volleyAt | Unit volleyAt(this T Hunte … U Quarry) => this:hunt(at)
+  decl Type Javelin | type Javelin = #struct { _tips Int; }
+  decl Verb Javelin | Javelin() => init{ _tips = Int(1); }
+    block | => init{ _tips = Int(1); }
+      stat Return | => init{ _tips = Int(1); }
+        expr Init | init{ _tips = Int(1); }
+          field _tips | _tips = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb hunt | Unit hunt(this Javelin, ta … ghted) => target:spotted()
   decl Type Ruler | type Ruler = struct { _marks Int; }
   decl Verb Ruler | Ruler() => init{ _marks = Int(1); }
     block | => init{ _marks = Int(1); }
@@ -1335,6 +1344,10 @@ package app
       stat Expr | longbow:volleyAt(stag);
         expr Call volleyAt | longbow:volleyAt(stag)
           expr Var longbow | longbow
+          expr Var stag | stag
+      stat Expr | Javelin():volleyAt(stag);
+        expr Call volleyAt | Javelin():volleyAt(stag)
+          expr Construct Javelin | Javelin()
           expr Var stag | stag
       stat Expr | measured(Ruler());
         expr Call measured | measured(Ruler())
@@ -2484,6 +2497,14 @@ instances
       stat Return | => target:spotted()
         expr Call spotted | target:spotted()
           expr Var target | target
+  instance volleyAt with T = app$Javelin, U = app$Stag | Unit volleyAt(this T Hunte … U Quarry) => this:hunt(at)
+    param this | T
+    param at | at U Quarry
+    block | => this:hunt(at)
+      stat Return | => this:hunt(at)
+        expr Call hunt | this:hunt(at)
+          expr Var this | this
+          expr Var at | at
   instance volleyAt with T = app$Longbow, U = app$Stag | Unit volleyAt(this T Hunte … U Quarry) => this:hunt(at)
     param this | T
     param at | at U Quarry
@@ -2492,6 +2513,13 @@ instances
         expr Call hunt | this:hunt(at)
           expr Var this | this
           expr Var at | at
+  instance hunt with U = app$Stag | Unit hunt(this Javelin, ta … ghted) => target:spotted()
+    param this | Javelin
+    param target | target U Sighted
+    block | => target:spotted()
+      stat Return | => target:spotted()
+        expr Call spotted | target:spotted()
+          expr Var target | target
   instance measured with T = app$Ruler | Unit measured(x T Gauged) => Unit()
     param x | x T Gauged
     block | => Unit()

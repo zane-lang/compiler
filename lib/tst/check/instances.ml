@@ -171,8 +171,13 @@ let unsatisfied env (s : S.t) subst args at =
                    (quote q.Ty.name) (quote (Ty.kind_to_string q.Ty.of_kind)) (quote p.Ty.name)
                    (quote s.S.name) kind (quote q.Ty.name)
                    (if Type_decls.sides_entail q.Ty.of_kind p.Ty.of_kind then
-                      Printf.sprintf "%s does not carry the requirements of %s"
-                        (quote (Ty.kind_to_string q.Ty.of_kind)) kind
+                      match Requirements.uncarried env q p.Ty.of_kind with
+                      | Some ((tid : Ty.type_id), r) ->
+                          Printf.sprintf "%s requires no %s, a requirement of the kind %s"
+                            (quote (Ty.kind_to_string q.Ty.of_kind)) (quote r) (quote tid.Ty.name)
+                      | None ->
+                          Printf.sprintf "%s does not carry the requirements of %s"
+                            (quote (Ty.kind_to_string q.Ty.of_kind)) kind
                     else Printf.sprintf "a type outside %s satisfies %s" kind (quote (Ty.kind_to_string q.Ty.of_kind))));
               Some ()
           (* Default: a concrete type, a new one included, is reported at its origin. *)

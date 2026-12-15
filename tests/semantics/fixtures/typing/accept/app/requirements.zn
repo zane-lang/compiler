@@ -71,6 +71,13 @@ Longbow() => init{ _draw = Int(1); }
 Unit hunt(this Longbow, target U Quarry) => target:spotted();
 Unit volleyAt(this T Hunter, at U Quarry) => this:hunt(at);
 
+/// A declared kind with no requirements of its own is interchangeable with
+/// its kind expression (§3.3), so a parameter of it matches one of `Quarry`.
+kind Sighted = Quarry;
+type Javelin = #struct { _tips Int; }
+Javelin() => init{ _tips = Int(1); }
+Unit hunt(this Javelin, target U Sighted) => target:spotted();
+
 kind Gauged = Type;
 Int gauge(this Gauged, cells @primitives$Array[Int, n @concepts$Int]);
 type Ruler = struct { _marks Int; }
@@ -96,6 +103,7 @@ Unit armed() {
     longbow Longbow();
     stag Stag();
     longbow:volleyAt(stag);
+    Javelin():volleyAt(stag);
     measured(Ruler());
     zeroCount Counted = fromZero(Counted);
     return Unit();

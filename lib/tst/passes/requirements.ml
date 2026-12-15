@@ -45,8 +45,19 @@ let same_form (r : S.kind) (c : S.kind) =
 let same_name (wanted : S.t) (c : S.t) =
   match wanted.S.kind with S.Constructor _ -> true | _ -> c.S.name = wanted.S.name
 
-(* Whether two kind expressions are equal: a declared kind by its identity,
-   every other one by its structure. *)
+(* [k] with each declared kind that has no requirements of its own
+   replaced by its kind expression: such a kind is interchangeable with
+   its expression, as an alias is with its type (generics.md §3.3). A kind
+   with requirements of its own stays itself. *)
+let rec resolved verbs (k : Ty.kind_expr) =
+  match k with
+  | Ty.Declared_kind (tid, inner) when Verbs.requirements verbs tid = [] -> resolved verbs inner
+  | Ty.Declared_kind _ | Ty.Value_kind | Ty.Reference_kind -> k
+  | Ty.And_kind (a, b) -> Ty.And_kind (resolved verbs a, resolved verbs b)
+  | Ty.Or_kind (a, b) -> Ty.Or_kind (resolved verbs a, resolved verbs b)
+
+(* Whether two resolved kind expressions are equal: a declared kind by its
+   identity, every other one by its structure. *)
 let rec same_kind (a : Ty.kind_expr) (b : Ty.kind_expr) =
   match (a, b) with
   | Ty.Value_kind, Ty.Value_kind | Ty.Reference_kind, Ty.Reference_kind -> true
@@ -61,7 +72,7 @@ let rec same_kind (a : Ty.kind_expr) (b : Ty.kind_expr) =
    match introduces a parameter where the requirement does (generics.md
    §3.12), and a parameter of a wider kind accepts more than the
    requirement demands, which is not its signature. *)
-let introduces_alike (wanted : S.t) (c : S.t) subst =
+let introduces_alike ~verbs (wanted : S.t) (c : S.t) subst =
   let image (g : Ty.param) (p : Ty.param) =
     match List.assoc_opt p.Ty.id subst with
     | Some (Ty.Type (Ty.Param q)) | Some (Ty.Number (Ty.Number_param q)) -> q.Ty.id = g.Ty.id
@@ -71,7 +82,9 @@ let introduces_alike (wanted : S.t) (c : S.t) subst =
   List.for_all
     (fun (g : Ty.param) ->
       match List.filter (image g) c.S.generics with
-      | [ p ] -> p.Ty.kind = g.Ty.kind && (g.Ty.kind = Ty.Number_kind || same_kind p.Ty.of_kind g.Ty.of_kind)
+      | [ p ] ->
+          p.Ty.kind = g.Ty.kind
+          && (g.Ty.kind = Ty.Number_kind || same_kind (resolved verbs p.Ty.of_kind) (resolved verbs g.Ty.of_kind))
       (* Default: none, or several of [c]'s parameters for one, is no match. *)
       | _ -> false)
     wanted.S.generics
@@ -80,7 +93,7 @@ let introduces_alike (wanted : S.t) (c : S.t) subst =
    the same passing mode and type at each parameter, the same result and
    abort type, with [c]'s own type parameters inferred, each satisfying the
    kind of that parameter. [satisfies] judges those kinds. *)
-let matches ~satisfies (wanted : S.t) (c : S.t) =
+let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
   let open_ = c.S.generics in
   let unify subst pattern actual = Option.bind subst (fun s -> Ty.unify ~open_ s pattern actual) in
   let pairs =
@@ -99,7 +112,7 @@ let matches ~satisfies (wanted : S.t) (c : S.t) =
   match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) (Some []) pairs with
   | None -> false
   | Some subst ->
-      introduces_alike wanted c subst
+      introduces_alike ~verbs wanted c subst
       && List.for_all
         (fun (p : Ty.param) ->
           match List.assoc_opt p.Ty.id subst with
@@ -154,7 +167,7 @@ let missing env =
               found
               || c.S.home = pkg && same_form wanted.S.kind c.S.kind && same_name wanted c
                  && List.length c.S.params = List.length wanted.S.params
-                 && matches ~satisfies wanted c)
+                 && matches ~verbs ~satisfies wanted c)
             verbs false
         in
         let answer =
@@ -203,6 +216,21 @@ let through env (p : Ty.param) ~(wanted : S.t -> bool) =
       |> List.filter (fun (r : requirement) -> wanted r.signature)
       |> List.map (fun r -> instantiated r (Ty.Veiled p)))
     (List.sort_uniq compare (carried p.Ty.of_kind))
+
+(* The first requirement of a kind [k] carries that the kind of [p] does
+   not, as it reads for [p]: what a body that passes [p] on to a parameter
+   of [k] cannot apply to a value of it (generics.md §3.6, §3.12). *)
+let uncarried env (p : Ty.param) (k : Ty.kind_expr) =
+  let verbs = Env.verbs env in
+  let have = carried p.Ty.of_kind in
+  List.find_map
+    (fun tid ->
+      if List.mem tid have then None
+      else
+        match Verbs.requirements verbs tid with
+        | r :: _ -> Some (tid, S.to_string (instantiated r (Ty.Veiled p)))
+        | [] -> None)
+    (carried k)
 
 (* The type parameter a value's type is, through any `&` or `^`. *)
 let veiled_param (t : Ty.t) =

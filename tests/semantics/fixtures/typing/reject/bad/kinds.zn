@@ -12,6 +12,11 @@ kind Ping = Pong;
 kind Pong = Ping;
 kind Lamp = Lantern;
 
+/// `Either` names a kind the compiler provides beside `Type` and `#Type`,
+/// and no declaration reuses it (lexical.md §4.5).
+kind Either = #Type;
+alias Either = Lantern;
+
 /// No type satisfies a kind that needs both sides of the axis.
 Unit nothingNamed(x T Never) => Unit();
 
