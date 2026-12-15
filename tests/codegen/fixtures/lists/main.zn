@@ -11,7 +11,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Type or #Type] = @primitives$ListRef[T];
 alias Row = @primitives$ListRef[Int];
 
 /// Advances the counter through the inclusive range, running the block once
@@ -93,7 +93,7 @@ Unit main() {
 
 	// Owners: a roaming one moves into the list, which keeps its elements
 	// through every block it grows into.
-	people ListRef[Person] = @primitives$ListRef(Person);
+	people ListRef[^Person] = @primitives$ListRef(^Person);
 	ada ^Person = Person(String("ada"), Int(36));
 	people!push(ada);
 	j Int(1);
@@ -109,7 +109,7 @@ Unit main() {
 	check(@operators$equal(people:size(), Int(1001)));
 
 	// A list of lists.
-	rows ListRef[Row] = @primitives$ListRef(Row);
+	rows ListRef[^Row] = @primitives$ListRef(^Row);
 	k Int(1);
 	k!to(Int(3)) {
 		row ^Row = @primitives$ListRef(Int);

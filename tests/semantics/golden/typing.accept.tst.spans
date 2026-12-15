@@ -48,12 +48,13 @@ package app
             expr Var watts | watts
   decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
   decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
+  decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
   decl Verb lit | Int lit() { lamps @primiti … .watts); } return total; }
     block | { lamps @primitives$ListRe … .watts); } return total; }
-      stat Let | lamps @primitives$ListRef[ … @primitives$ListRef(Lamp);
+      stat Let | lamps @primitives$ListRef[ … primitives$ListRef(^Lamp);
         local lamps | lamps
-        expr Construct @primitives$ListRef | @primitives$ListRef(Lamp)
-          expr Type_arg app$Lamp | Lamp
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Lamp)
+          expr Type_arg ^app$Lamp | ^Lamp
       stat Expr | lamps!push(Lamp(Int(40)));
         expr Call push | lamps!push(Lamp(Int(40)))
           expr Var lamps | lamps
@@ -809,9 +810,9 @@ package app
           expr Var x | x
   decl Verb Pair.zeros | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
   decl Type Duo | type Duo[T Type or #Type] = #struct { left T; right T; }
-  decl Type Rack | type Rack[T Type] = #struc … mitives$ListRef[Duo[T]]; }
+  decl Type Rack | type Rack[T Type] = #struc … itives$ListRef[^Duo[T]]; }
   decl Type Tally | type Tally[T Type or #Type … ] = #struct { count Int; }
-  decl Verb Rack | Rack[T](T Type) => init{ d … mitives$ListRef(Duo[T]); }
+  decl Verb Rack | Rack[T](T Type) => init{ d … itives$ListRef(^Duo[T]); }
   decl Verb Tally | Tally[T, n](T Type or #Typ … => init{ count = Int(0); }
   decl Verb Tally | Tally[&T, n](&T #Type, n @ … => init{ count = Int(0); }
   decl Type Grid | type Grid[T Type, n @conce … s Tally[Array[T, n], n]; }
@@ -822,10 +823,10 @@ package app
         local ints | ints
         expr Construct Rack | Rack(Int)
           expr Type_arg @primitives$I64 | Int
-      stat Let | duos @primitives$ListRef[D … tives$ListRef(Duo[Float]);
+      stat Let | duos @primitives$ListRef[^ … ives$ListRef(^Duo[Float]);
         local duos | duos
-        expr Construct @primitives$ListRef | @primitives$ListRef(Duo[Float])
-          expr Type_arg app$Duo[@primitives$F64] | Duo[Float]
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Duo[Float])
+          expr Type_arg ^app$Duo[@primitives$F64] | ^Duo[Float]
       stat Let | pointed Tally(&Shape, 2);
         local pointed | pointed
         expr Construct Tally | Tally(&Shape, 2)
@@ -854,6 +855,7 @@ package app
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Verb emptyOf | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
+  decl Verb emptyOf | ^@primitives$ListRef[^T] e … => @primitives$ListRef(^T)
   decl Verb zeroOf | T zeroOf(T Type) => T(0)
   decl Verb sized | Int sized(this Int, T Type or #Type) => this
   decl Verb sized | Int sized(this Int, &T #Type) => this
@@ -861,14 +863,14 @@ package app
   decl Verb unusedZero | T unusedZero(T Type) => T(0)
   decl Verb takers | Unit takers() { duos ^@pri … [Float]); return Unit(); }
     block | { duos ^@primitives$ListRe … [Float]); return Unit(); }
-      stat Let | duos ^@primitives$ListRef[Duo[Int]] = emptyOf(Duo[Int]);
+      stat Let | duos ^@primitives$ListRef[ … nt]] = emptyOf(^Duo[Int]);
         local duos | duos
-        expr Call emptyOf | emptyOf(Duo[Int])
-          expr Type_arg app$Duo[@primitives$I64] | Duo[Int]
-      stat Let | pointed ^@primitives$ListR … ]] = emptyOf(Duo[&Shape]);
+        expr Call emptyOf | emptyOf(^Duo[Int])
+          expr Type_arg ^app$Duo[@primitives$I64] | ^Duo[Int]
+      stat Let | pointed ^@primitives$ListR … ] = emptyOf(^Duo[&Shape]);
         local pointed | pointed
-        expr Call emptyOf | emptyOf(Duo[&Shape])
-          expr Type_arg app$Duo[&shapes$Shape] | Duo[&Shape]
+        expr Call emptyOf | emptyOf(^Duo[&Shape])
+          expr Type_arg ^app$Duo[&shapes$Shape] | ^Duo[&Shape]
       stat Let | shapes Int = Int(2):sized(&Shape);
         local shapes | shapes
         expr Call sized | Int(2):sized(&Shape)
@@ -977,7 +979,8 @@ package app
   decl Verb modeNamed | Int modeNamed(&T #Type) => Int(3)
   decl Verb storedBy | Int storedBy(value T Type) => Int(1)
   decl Verb storedBy | Int storedBy(value ^T #Type) => Int(2)
-  decl Verb listed | Int listed(values &@primit …  Type or #Type]) => Int(1)
+  decl Verb listed | Int listed(values &@primit … ListRef[T Type]) => Int(1)
+  decl Verb listed | Int listed(values &@primit … stRef[^T #Type]) => Int(3)
   decl Verb listed | Int listed(values &@primit … stRef[&T #Type]) => Int(2)
   decl Verb modes | Unit modes() { mark Mark(I … gain; }); return Unit(); }
     block | { mark Mark(Int(1)); held  … gain; }); return Unit(); }
@@ -1024,10 +1027,10 @@ package app
           expr Construct Mark | Mark(Int(2))
             expr Construct @primitives$I64 | Int(2)
               expr Integer_lit | 2
-      stat Let | marks @primitives$ListRef[ … @primitives$ListRef(Mark);
+      stat Let | marks @primitives$ListRef[ … primitives$ListRef(^Mark);
         local marks | marks
-        expr Construct @primitives$ListRef | @primitives$ListRef(Mark)
-          expr Type_arg app$Mark | Mark
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Mark)
+          expr Type_arg ^app$Mark | ^Mark
       stat Let | refs @primitives$ListRef[& … primitives$ListRef(&Mark);
         local refs | refs
         expr Construct @primitives$ListRef | @primitives$ListRef(&Mark)
@@ -1061,6 +1064,109 @@ package app
             stat Let | stays &Mark = again;
               local stays | stays
               expr Var again | again
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Type Arrow | type Arrow = #struct { tip Int; }
+  decl Verb Arrow | Arrow(tip Int) => init{ tip; }
+    param tip | tip Int
+    block | => init{ tip; }
+      stat Return | => init{ tip; }
+        expr Init | init{ tip; }
+          field tip | tip
+            expr Var tip | tip
+  decl Type Armory | type Armory[T #Type] = #st …  @primitives$ListRef[T]; }
+  decl Verb Armory | Armory[^T](^T #Type) => in … @primitives$ListRef(^T); }
+  decl Verb Armory | Armory[&T](&T #Type) => in … @primitives$ListRef(&T); }
+  decl Alias Stocked | alias Stocked = Armory[^Arrow]
+  decl Alias Lent | alias Lent = Armory[&Arrow]
+  decl Type Vault | type Vault[T #Type] = #struct { inner Armory[T]; }
+  decl Type Quiver | type Quiver = #struct { ar … ves$ArrayRef[^Arrow, 2]; }
+  decl Verb Quiver | Quiver() => init{ arrows = … nt(1)), Arrow(Int(2))]); }
+    block | => init{ arrows = @primiti … nt(1)), Arrow(Int(2))]); }
+      stat Return | => init{ arrows = @primiti … nt(1)), Arrow(Int(2))]); }
+        expr Init | init{ arrows = @primitives … nt(1)), Arrow(Int(2))]); }
+          field arrows | arrows = @primitives$Array … w(Int(1)), Arrow(Int(2))])
+            expr Construct @primitives$ArrayRef.roaming | @primitives$ArrayRef.roami … w(Int(1)), Arrow(Int(2))])
+              expr Array_lit | [Arrow(Int(1)), Arrow(Int(2))]
+                expr Construct Arrow | Arrow(Int(1))
+                  expr Construct @primitives$I64 | Int(1)
+                    expr Integer_lit | 1
+                expr Construct Arrow | Arrow(Int(2))
+                  expr Construct @primitives$I64 | Int(2)
+                    expr Integer_lit | 2
+  decl Type Sheath | type Sheath[T #Type] = #struct { held T; }
+  decl Type Pin | type Pin[T #Type] = #struct { at &T; }
+  decl Alias Lending | alias Lending = Sheath[&Arrow]
+  decl Verb tallied | Int tallied(values &@primi … [T Type]) => values:size()
+  decl Verb tallied | Int tallied(values &@primi … T #Type]) => values:size()
+  decl Verb tallied | Int tallied(values &@primi … T #Type]) => values:size()
+  decl Verb ownerLists | Unit ownerLists() { kept S … Quiver(); return Unit(); }
+    block | { kept Stocked = Armory(^A … Quiver(); return Unit(); }
+      stat Let | kept Stocked = Armory(^Arrow);
+        local kept | kept
+        expr Construct Armory | Armory(^Arrow)
+          expr Type_arg ^app$Arrow | ^Arrow
+      stat Expr | kept.racks!push(Arrow(Int(3)));
+        expr Call push | kept.racks!push(Arrow(Int(3)))
+          expr Field racks | kept.racks
+            expr Var kept | kept
+          expr Construct Arrow | Arrow(Int(3))
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+      stat Let | first Arrow(Int(6));
+        local first | first
+        expr Construct Arrow | Arrow(Int(6))
+          expr Construct @primitives$I64 | Int(6)
+            expr Integer_lit | 6
+      stat Let | lent Lent = Armory(&Arrow);
+        local lent | lent
+        expr Construct Armory | Armory(&Arrow)
+          expr Type_arg &app$Arrow | &Arrow
+      stat Expr | lent.racks!push(first);
+        expr Call push | lent.racks!push(first)
+          expr Field racks | lent.racks
+            expr Var lent | lent
+          expr Var first | first
+      stat Let | values @primitives$ListRef …  @primitives$ListRef(Int);
+        local values | values
+        expr Construct @primitives$ListRef | @primitives$ListRef(Int)
+          expr Type_arg @primitives$I64 | Int
+      stat Expr | values!push(Int(4));
+        expr Call push | values!push(Int(4))
+          expr Var values | values
+          expr Construct @primitives$I64 | Int(4)
+            expr Integer_lit | 4
+      stat Let | owned @primitives$ListRef[ … rimitives$ListRef(^Arrow);
+        local owned | owned
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Arrow)
+          expr Type_arg ^app$Arrow | ^Arrow
+      stat Expr | owned!push(Arrow(Int(5)));
+        expr Call push | owned!push(Arrow(Int(5)))
+          expr Var owned | owned
+          expr Construct Arrow | Arrow(Int(5))
+            expr Construct @primitives$I64 | Int(5)
+              expr Integer_lit | 5
+      stat Let | taken ^Arrow = owned!remove(Int(1));
+        local taken | taken
+        expr Call remove | owned!remove(Int(1))
+          expr Var owned | owned
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+      stat Let | total Int = @operators$add … s), tallied(lent.racks)));
+        local total | total
+        expr Call @operators$add | @operators$add(tallied(val … ks), tallied(lent.racks)))
+          expr Call tallied | tallied(values)
+            expr Var values | values
+          expr Call @operators$add | @operators$add(tallied(kept.racks), tallied(lent.racks))
+            expr Call tallied | tallied(kept.racks)
+              expr Field racks | kept.racks
+                expr Var kept | kept
+            expr Call tallied | tallied(lent.racks)
+              expr Field racks | lent.racks
+                expr Var lent | lent
+      stat Let | quiver Quiver();
+        local quiver | quiver
+        expr Construct Quiver | Quiver()
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Type Level | type Level = struct { value Int; }
@@ -1690,7 +1796,7 @@ package shapes
           expr Text_lit | "vec2"
 instances
   instance each with T = app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
-    param values | values &@primitives$ListRef[T Type or #Type]
+    param values | values &@primitives$ListRef[^T #Type]
     param body | body @concepts$Block[T]
     block | { @controlflow$repeat(valu … ody); }); return Unit(); }
       stat Expr | @controlflow$repeat(values … lues[position], body); });
@@ -1980,13 +2086,13 @@ instances
           field right | right = T(0)
             expr Construct @primitives$I64 | T(0)
               expr Integer_lit | 0
-  instance Rack with T = @primitives$I64 | Rack[T](T Type) => init{ d … mitives$ListRef(Duo[T]); }
-    block | => init{ duos = @primitives$ListRef(Duo[T]); }
-      stat Return | => init{ duos = @primitives$ListRef(Duo[T]); }
-        expr Init | init{ duos = @primitives$ListRef(Duo[T]); }
-          field duos | duos = @primitives$ListRef(Duo[T])
-            expr Construct @primitives$ListRef | @primitives$ListRef(Duo[T])
-              expr Type_arg app$Duo[@primitives$I64] | Duo[T]
+  instance Rack with T = @primitives$I64 | Rack[T](T Type) => init{ d … itives$ListRef(^Duo[T]); }
+    block | => init{ duos = @primitives$ListRef(^Duo[T]); }
+      stat Return | => init{ duos = @primitives$ListRef(^Duo[T]); }
+        expr Init | init{ duos = @primitives$ListRef(^Duo[T]); }
+          field duos | duos = @primitives$ListRef(^Duo[T])
+            expr Construct @primitives$ListRef | @primitives$ListRef(^Duo[T])
+              expr Type_arg ^app$Duo[@primitives$I64] | ^Duo[T]
   instance Tally with T = @primitives$Array[@primitives$I64, 4], n = 4 | Tally[T, n](T Type or #Typ … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
@@ -2035,16 +2141,16 @@ instances
       stat Return | => @primitives$ListRef(T)
         expr Construct @primitives$ListRef | @primitives$ListRef(T)
           expr Type_arg [@primitives$I64|@primitives$F64] | T
-  instance emptyOf with T = app$Duo[&shapes$Shape] | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
-    block | => @primitives$ListRef(T)
-      stat Return | => @primitives$ListRef(T)
-        expr Construct @primitives$ListRef | @primitives$ListRef(T)
-          expr Type_arg app$Duo[&shapes$Shape] | T
-  instance emptyOf with T = app$Duo[@primitives$I64] | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
-    block | => @primitives$ListRef(T)
-      stat Return | => @primitives$ListRef(T)
-        expr Construct @primitives$ListRef | @primitives$ListRef(T)
-          expr Type_arg app$Duo[@primitives$I64] | T
+  instance emptyOf with T = app$Duo[&shapes$Shape] | ^@primitives$ListRef[^T] e … => @primitives$ListRef(^T)
+    block | => @primitives$ListRef(^T)
+      stat Return | => @primitives$ListRef(^T)
+        expr Construct @primitives$ListRef | @primitives$ListRef(^T)
+          expr Type_arg ^app$Duo[&shapes$Shape] | ^T
+  instance emptyOf with T = app$Duo[@primitives$I64] | ^@primitives$ListRef[^T] e … => @primitives$ListRef(^T)
+    block | => @primitives$ListRef(^T)
+      stat Return | => @primitives$ListRef(^T)
+        expr Construct @primitives$ListRef | @primitives$ListRef(^T)
+          expr Type_arg ^app$Duo[@primitives$I64] | ^T
   instance zeroOf with T = @primitives$I32 | T zeroOf(T Type) => T(0)
     block | => T(0)
       stat Return | => T(0)
@@ -2122,18 +2228,50 @@ instances
       stat Return | => Int(2)
         expr Construct @primitives$I64 | Int(2)
           expr Integer_lit | 2
-  instance listed with T = app$Mark | Int listed(values &@primit …  Type or #Type]) => Int(1)
-    param values | values &@primitives$ListRef[T Type or #Type]
-    block | => Int(1)
-      stat Return | => Int(1)
-        expr Construct @primitives$I64 | Int(1)
-          expr Integer_lit | 1
+  instance listed with T = app$Mark | Int listed(values &@primit … stRef[^T #Type]) => Int(3)
+    param values | values &@primitives$ListRef[^T #Type]
+    block | => Int(3)
+      stat Return | => Int(3)
+        expr Construct @primitives$I64 | Int(3)
+          expr Integer_lit | 3
   instance listed with T = app$Mark | Int listed(values &@primit … stRef[&T #Type]) => Int(2)
     param values | values &@primitives$ListRef[&T #Type]
     block | => Int(2)
       stat Return | => Int(2)
         expr Construct @primitives$I64 | Int(2)
           expr Integer_lit | 2
+  instance Armory with T = app$Arrow | Armory[^T](^T #Type) => in … @primitives$ListRef(^T); }
+    block | => init{ racks = @primitives$ListRef(^T); }
+      stat Return | => init{ racks = @primitives$ListRef(^T); }
+        expr Init | init{ racks = @primitives$ListRef(^T); }
+          field racks | racks = @primitives$ListRef(^T)
+            expr Construct @primitives$ListRef | @primitives$ListRef(^T)
+              expr Type_arg ^app$Arrow | ^T
+  instance Armory with T = app$Arrow | Armory[&T](&T #Type) => in … @primitives$ListRef(&T); }
+    block | => init{ racks = @primitives$ListRef(&T); }
+      stat Return | => init{ racks = @primitives$ListRef(&T); }
+        expr Init | init{ racks = @primitives$ListRef(&T); }
+          field racks | racks = @primitives$ListRef(&T)
+            expr Construct @primitives$ListRef | @primitives$ListRef(&T)
+              expr Type_arg &app$Arrow | &T
+  instance tallied with T = @primitives$I64 | Int tallied(values &@primi … [T Type]) => values:size()
+    param values | values &@primitives$ListRef[T Type]
+    block | => values:size()
+      stat Return | => values:size()
+        expr Call size | values:size()
+          expr Var values | values
+  instance tallied with T = app$Arrow | Int tallied(values &@primi … T #Type]) => values:size()
+    param values | values &@primitives$ListRef[^T #Type]
+    block | => values:size()
+      stat Return | => values:size()
+        expr Call size | values:size()
+          expr Var values | values
+  instance tallied with T = app$Arrow | Int tallied(values &@primi … T #Type]) => values:size()
+    param values | values &@primitives$ListRef[&T #Type]
+    block | => values:size()
+      stat Return | => values:size()
+        expr Call size | values:size()
+          expr Var values | values
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
     param step | step [@primitives$Bool|this S] mut

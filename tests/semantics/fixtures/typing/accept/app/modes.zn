@@ -24,7 +24,8 @@ Int storedBy(value ^T #Type) => Int(2);
 
 /// A nested type that writes `&` takes a list of references, and its `T`
 /// stays the object type.
-Int listed(values &@primitives$ListRef[T Type or #Type]) => Int(1);
+Int listed(values &@primitives$ListRef[T Type]) => Int(1);
+Int listed(values &@primitives$ListRef[^T #Type]) => Int(3);
 Int listed(values &@primitives$ListRef[&T #Type]) => Int(2);
 
 Unit modes() {
@@ -38,7 +39,7 @@ Unit modes() {
 	lent Int = modeNamed(&Mark);
 	value Int = storedBy(Int(4));
 	owner Int = storedBy(Mark(Int(2)));
-	marks @primitives$ListRef[Mark] = @primitives$ListRef(Mark);
+	marks @primitives$ListRef[^Mark] = @primitives$ListRef(^Mark);
 	refs @primitives$ListRef[&Mark] = @primitives$ListRef(&Mark);
 	refs!push(mark);
 	owners Int = listed(marks);

@@ -26,8 +26,8 @@ T zeroOf(T Type) => T(0);
 type Carillon = struct { tone Int; }
 Carillon{tone Int;} => init{ tone; }
 /// A type argument in `[ ]` and a passed type are held to one rule: `^` on a
-/// value type reports both the marker and the roaming owner, in either form,
-/// and `^` on a type that does not resolve reports only the missing type.
+/// value type reports the marker, in either form, and `^` on a type that
+/// does not resolve reports only the missing type.
 Unit shelve(list @primitives$ListRef[^Knell]) => Unit();
 Unit pile(list @primitives$ListRef[^Absent]) => Unit();
 
@@ -42,7 +42,7 @@ Unit typeValues() {
 	roamingValue Hopper(^Knell);
 	roamingMissing Hopper(^Absent);
 	bareResult Hopper([Gong|Int]);
-	fnTooMany ^@primitives$ListRef[Couple[Int]] = emptyOf(Couple[Int, Int]);
+	fnTooMany ^@primitives$ListRef[^Couple[Int]] = emptyOf(Couple[Int, Int]);
 	fnRoaming Int = Int(1):sized(^Gong);
 	typeForValue Int = counted(Int);
 	valueForType ^@primitives$ListRef[Int] = emptyOf(Int(1));

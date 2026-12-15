@@ -1553,7 +1553,28 @@ wrong-kind argument is reported at its origin rather than as no match.
 type alone selects one (`Overloads.try_candidate`). The container primitives
 add an `&T` overload of each verb over references: `ArrayRef[&T, n]`'s and
 `ListRef[&T]`'s subscripts, `ListRef[&T]`'s `push`, `size`, `remove` and
-`swapRemove`, and the constructor `@primitives$ListRef(&T #Type)`.
+`swapRemove`, and the constructor `@primitives$ListRef(&T #Type)`. A
+`ListRef` also has an overload of each over owners, `ListRef[^T #Type]`,
+beside the one over values, `ListRef[T Type]`, and the constructor
+`@primitives$ListRef(^T #Type)`; `List`'s and `ListRef`'s value overloads
+take `T Type`.
+
+**A header's `^` or `&` argument** (`generics.md` §3.10, §8.5). A type
+argument may write `^` or `&` on a reference type. A closed `^X` argument is
+kept as the owner form, bare `X`, inside the type (`Ty.owner_args`, applied
+by `Type_decls.apply` and `Ty.subst`), so `ListRef[^Enemy]` and the
+`ListRef[Enemy]` the checker builds are one type, printed with its `^`
+(`Ty.to_string`, through `Ty.reference_type`), and `ArrayRef[^X, n]` is
+`ArrayRef[X, n]`; a `^` over a parameter stays until an instance fills it.
+The mark is checked once every type is defined, against the storage the
+argument reaches (`Type_decls.reaches`, `report_marks`): a `ListRef`'s
+element takes no bare reference type, a field takes no `^` type, and a
+parameter its type writes `&` on takes no `&` type. The walk follows the
+fields of every header the argument is passed on through, and an alias's
+target, and the report names that path from the type written down to the
+storage. In a verb, a type parameter that may be a reference type is a bare
+owner at a `ListRef` element. A list of owners is written `ListRef[^X]`
+throughout the fixtures, and `ListRef(^X)` builds an empty one.
 
 **Where `^` is written, beyond what the spec shows.**
 - A function type's `^T` result over a type parameter is filled by a value

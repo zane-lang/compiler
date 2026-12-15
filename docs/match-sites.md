@@ -179,7 +179,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (130)
+### With a default arm (138)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -268,10 +268,14 @@ file against the code.
 - `explicit_text` in `lib/tst/model/signature.ml`
 - `to_string` in `lib/tst/model/signature.ml`
 - `Growth.step` in `lib/tst/model/ty.ml`
+- `free_params_of` in `lib/tst/model/ty.ml`
+- `has_veiled` in `lib/tst/model/ty.ml`
 - `held_as` in `lib/tst/model/ty.ml`
 - `is_bare_literal` in `lib/tst/model/ty.ml`
 - `is_ref` in `lib/tst/model/ty.ml`
 - `is_roaming` in `lib/tst/model/ty.ml`
+- `owner_args` in `lib/tst/model/ty.ml`
+- `owners_element` in `lib/tst/model/ty.ml`
 - `prim` in `lib/tst/model/ty.ml`
 - `strip_mode` in `lib/tst/model/ty.ml`
 - `unify` in `lib/tst/model/ty.ml`
@@ -298,7 +302,11 @@ file against the code.
 - `describe_wrong_kind` in `lib/tst/passes/type_decls.ml`
 - `filled_references` in `lib/tst/passes/type_decls.ml`
 - `generic_arg` in `lib/tst/passes/type_decls.ml`
+- `list_element_reaches` in `lib/tst/passes/type_decls.ml`
 - `modes_agree` in `lib/tst/passes/type_decls.ml`
+- `reached_by` in `lib/tst/passes/type_decls.ml`
+- `reaches_in` in `lib/tst/passes/type_decls.ml`
+- `report_marks` in `lib/tst/passes/type_decls.ml`
 - `resolve_head` in `lib/tst/passes/type_decls.ml`
 - `type_argument` in `lib/tst/passes/type_decls.ml`
 - `unsatisfied_argument` in `lib/tst/passes/type_decls.ml`

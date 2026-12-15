@@ -211,7 +211,7 @@ File "fixtures/typing/reject/bad/borrows.zn", line 30, characters 15-26:
    |               ^^^^^^^^^^^
 Error: `own[]` is borrowed by this call, and its `mut` subject `own` overlaps it: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/borrows.zn", line 32, characters 9-12:
-32 |         own = @primitives$ListRef(Cargo);
+32 |         own = @primitives$ListRef(^Cargo);
    |         ^^^
 Error: this writes `own`, which overlaps `own[]`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/borrows.zn", line 34, characters 26-29:
@@ -1050,100 +1050,96 @@ File "fixtures/typing/reject/bad/literals.zn", line 61, characters 16-36:
 61 | Bin{ count Int(99999999999999999999); } => init{ count; }
    |                ^^^^^^^^^^^^^^^^^^^^
 Error: `99999999999999999999` is out of range for `@primitives$I64`
-File "fixtures/typing/reject/bad/marks.zn", line 8, characters 30-35:
-8 | type Tether = #struct { kite ^Kite; }
+File "fixtures/typing/reject/bad/marks.zn", line 9, characters 30-35:
+9 | type Tether = #struct { kite ^Kite; }
   |                              ^^^^^
 Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a field
-File "fixtures/typing/reject/bad/marks.zn", line 10, characters 23-28:
-10 | alias Kites = ListRef[^Kite];
-   |                       ^^^^^
-Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
-File "fixtures/typing/reject/bad/marks.zn", line 12, characters 15-19:
-12 | Unit fly(span ^Int) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 13, characters 15-19:
+13 | Unit fly(span ^Int) => Unit();
    |               ^^^^
 Error: `@primitives$I64` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
-File "fixtures/typing/reject/bad/marks.zn", line 14, characters 1-31:
-14 | Unit tug(this ^Kite) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 15, characters 1-31:
+15 | Unit tug(this ^Kite) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the subject is written `^bad$Kite`, and it is always a borrow of the object the method is called on, so neither `^` nor `&` is written on `this`
-File "fixtures/typing/reject/bad/marks.zn", line 19, characters 1-29:
-19 | Kite build() => Kite(Int(1));
+File "fixtures/typing/reject/bad/marks.zn", line 20, characters 1-29:
+20 | Kite build() => Kite(Int(1));
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `build` returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 20, characters 1-28:
-20 | Int?Kite refuse() => Int(0);
+File "fixtures/typing/reject/bad/marks.zn", line 21, characters 1-28:
+21 | Int?Kite refuse() => Int(0);
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `refuse` aborts with `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 21, characters 1-39:
-21 | Unit launch(make [Kite|Int]) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 22, characters 1-39:
+22 | Unit launch(make [Kite|Int]) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 25, characters 1-32:
-25 | Unit hold(kite ^Kite) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 26, characters 1-32:
+26 | Unit hold(kite ^Kite) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: illegal overload set: this function differs from the one at fixtures/typing/reject/bad/marks.zn:24 only by the passing mode on a parameter; rename one declaration or choose a single signature
-File "fixtures/typing/reject/bad/marks.zn", line 35, characters 22-26:
-35 | alias Kited = Hamper[Kite];
+Error: illegal overload set: this function differs from the one at fixtures/typing/reject/bad/marks.zn:25 only by the passing mode on a parameter; rename one declaration or choose a single signature
+File "fixtures/typing/reject/bad/marks.zn", line 36, characters 22-26:
+36 | alias Kited = Hamper[Kite];
    |                      ^^^^
 Error: `bad$Kite` does not satisfy the kind `Type` of the parameter `T` of `bad$Hamper[bad$Kite]`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6)
-File "fixtures/typing/reject/bad/marks.zn", line 38, characters 14-26:
-38 |     a Hamper(Kite(Int(2)));
+File "fixtures/typing/reject/bad/marks.zn", line 39, characters 14-26:
+39 |     a Hamper(Kite(Int(2)));
    |              ^^^^^^^^^^^^
 Error: `bad$Kite` fills the type parameter `T` of `Hamper`, read from the argument for the parameter `item`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6)
-File "fixtures/typing/reject/bad/marks.zn", line 40, characters 21-33:
-40 |     c Hamper = pack(Kite(Int(4)));
+File "fixtures/typing/reject/bad/marks.zn", line 41, characters 21-33:
+41 |     c Hamper = pack(Kite(Int(4)));
    |                     ^^^^^^^^^^^^
 Error: `bad$Kite` fills the type parameter `T` of `pack`, read from the argument for the parameter `item`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6)
-File "fixtures/typing/reject/bad/marks.zn", line 41, characters 25-53:
-41 |     d @primitives$Array([Kite(Int(5)), Kite(Int(6))]);
+File "fixtures/typing/reject/bad/marks.zn", line 42, characters 25-53:
+42 |     d @primitives$Array([Kite(Int(5)), Kite(Int(6))]);
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `bad$Kite` is a reference type, and it reaches the elements of `@primitives$Array[bad$Kite, 2]`, a value type's slot; a value type holds only values, all the way down
-File "fixtures/typing/reject/bad/marks.zn", line 53, characters 20-23:
-53 | alias Pegged = Peg[Int];
+File "fixtures/typing/reject/bad/marks.zn", line 54, characters 20-23:
+54 | alias Pegged = Peg[Int];
    |                    ^^^
 Error: `@primitives$I64` does not satisfy the kind `#Type` of the parameter `T` of `bad$Peg[@primitives$I64]`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6)
-File "fixtures/typing/reject/bad/marks.zn", line 57, characters 11-16:
-57 |     e Peg(count);
+File "fixtures/typing/reject/bad/marks.zn", line 58, characters 11-16:
+58 |     e Peg(count);
    |           ^^^^^
 Error: `@primitives$I64` fills the type parameter `T` of `Peg`, read from the argument for the parameter `at`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6)
-File "fixtures/typing/reject/bad/marks.zn", line 58, characters 9-14:
-58 |     tap(count);
+File "fixtures/typing/reject/bad/marks.zn", line 59, characters 9-14:
+59 |     tap(count);
    |         ^^^^^
 Error: `@primitives$I64` fills the type parameter `T` of `tap`, read from the argument for the parameter `at`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6)
-File "fixtures/typing/reject/bad/marks.zn", line 70, characters 11-15:
-70 |     count ^Int(9);
+File "fixtures/typing/reject/bad/marks.zn", line 71, characters 11-15:
+71 |     count ^Int(9);
    |           ^^^^
 Error: `@primitives$I64` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
-File "fixtures/typing/reject/bad/marks.zn", line 71, characters 12-19:
-71 |     hamper ^Hamper(Int(10));
+File "fixtures/typing/reject/bad/marks.zn", line 72, characters 12-19:
+72 |     hamper ^Hamper(Int(10));
    |            ^^^^^^^
 Error: `bad$Hamper[@primitives$I64]` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
-File "fixtures/typing/reject/bad/marks.zn", line 79, characters 1-50:
-79 | Unit launchOr(make [Int?KiteMaker|Int]) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 80, characters 1-50:
+80 | Unit launchOr(make [Int?KiteMaker|Int]) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 80, characters 1-39:
-80 | Unit?KiteMaker refuseMaker() => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 81, characters 1-39:
+81 | Unit?KiteMaker refuseMaker() => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 81, characters 1-63:
-81 | Unit launchAll(makes @concepts$Array[[Kite|Int], 2]) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 82, characters 1-63:
+82 | Unit launchAll(makes @concepts$Array[[Kite|Int], 2]) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 82, characters 1-65:
-82 | Unit launchKeyed(makes @concepts$Map[Int, [Kite|Int]]) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 83, characters 1-65:
+83 | Unit launchKeyed(makes @concepts$Map[Int, [Kite|Int]]) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 83, characters 1-60:
-83 | Unit launchEach(body @concepts$Block[[Kite|Int]]) => Unit();
+File "fixtures/typing/reject/bad/marks.zn", line 84, characters 1-60:
+84 | Unit launchEach(body @concepts$Block[[Kite|Int]]) => Unit();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this function type returns `bad$Kite`, a reference type, bare; a borrow is never returned, so write `^bad$Kite` to hand back an owner or `&bad$Kite` to hand back a reference
-File "fixtures/typing/reject/bad/marks.zn", line 87, characters 14-19:
-87 | kiteConstant ^Kite = Kite(Int(1));
+File "fixtures/typing/reject/bad/marks.zn", line 88, characters 14-19:
+88 | kiteConstant ^Kite = Kite(Int(1));
    |              ^^^^^
 Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a constant
-File "fixtures/typing/reject/bad/marks.zn", line 88, characters 14-19:
-88 | type Loose = ^Kite;
+File "fixtures/typing/reject/bad/marks.zn", line 89, characters 14-19:
+89 | type Loose = ^Kite;
    |              ^^^^^
 Error: `^bad$Kite` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be the definition of a type
 File "fixtures/typing/reject/bad/matches.zn", line 6, characters 29-44:
@@ -1402,6 +1398,34 @@ File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 1-18:
 44 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^
 Error: `main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts
+File "fixtures/typing/reject/bad/owners.zn", line 11, characters 22-26:
+11 | alias Bare = Arsenal[Bolt];
+   |                      ^^^^
+Error: `bad$Bolt` fills `bad$Arsenal[bad$Bolt]`, which reaches `Arsenal`'s field `racks`, then the elements of `@primitives$ListRef`; `bad$Bolt` is a reference type, and a list never holds a settled owner, so it is written `^bad$Bolt` for a list of owners or `&bad$Bolt` for a list of references (generics.md §8.5)
+File "fixtures/typing/reject/bad/owners.zn", line 12, characters 21-25:
+12 | alias Nested = Keep[Bolt];
+   |                     ^^^^
+Error: `bad$Bolt` fills `bad$Keep[bad$Bolt]`, which reaches `Keep`'s field `inner`, then `Arsenal`'s field `racks`, then the elements of `@primitives$ListRef`; `bad$Bolt` is a reference type, and a list never holds a settled owner, so it is written `^bad$Bolt` for a list of owners or `&bad$Bolt` for a list of references (generics.md §8.5)
+File "fixtures/typing/reject/bad/owners.zn", line 16, characters 21-26:
+16 | alias Roamer = Cask[^Bolt];
+   |                     ^^^^^
+Error: `^bad$Bolt` fills `bad$Cask[^bad$Bolt]`, which reaches `Cask`'s field `held`; a field is never declared roaming (memory.md §2.8.1), so it never takes a `^` type: write `bad$Bolt` (generics.md §3.10)
+File "fixtures/typing/reject/bad/owners.zn", line 20, characters 22-27:
+20 | alias Doubled = Tack[&Bolt];
+   |                      ^^^^^
+Error: `&bad$Bolt` fills `bad$Tack[&bad$Bolt]`, which reaches `Tack`'s field `at`; the type writes `&` on that parameter, and an `&` of an `&` is no type (generics.md §3.10)
+File "fixtures/typing/reject/bad/owners.zn", line 23, characters 40-55:
+23 | Int heaped(values &@primitives$ListRef[T Type or #Type]) => Int(1);
+   |                                        ^^^^^^^^^^^^^^^
+Error: `T` fills `@primitives$ListRef[T]`; the type parameter `T` has the kind `Type or #Type`, so it may be a reference type, and a list never holds a settled owner: a verb writes `[T Type]` for values, `[^T #Type]` for owners and `[&T #Type]` for references (generics.md §3.10, §8.5)
+File "fixtures/typing/reject/bad/owners.zn", line 26, characters 30-34:
+26 |     bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
+   |                              ^^^^
+Error: `bad$Bolt` fills `@primitives$ListRef[bad$Bolt]`; `bad$Bolt` is a reference type, and a list never holds a settled owner, so it is written `^bad$Bolt` for a list of owners or `&bad$Bolt` for a list of references (generics.md §8.5)
+File "fixtures/typing/reject/bad/owners.zn", line 26, characters 58-62:
+26 |     bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
+   |                                                          ^^^^
+Error: `bad$Bolt` fills the type parameter `T` of `@primitives$ListRef`, read from the argument for the parameter `T`, and does not satisfy its kind `Type`: `bad$Bolt` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6)
 File "fixtures/typing/reject/bad/pairing.zn", line 43, characters 5-8:
 43 |     peg!wipe();
    |     ^^^
@@ -1427,7 +1451,7 @@ File "fixtures/typing/reject/bad/pairing.zn", line 69, characters 5-8:
    |     ^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `mug`, a read-only parameter
 File "fixtures/typing/reject/bad/pairing.zn", line 78, characters 9-12:
-78 |         own = @primitives$ListRef(Mug);
+78 |         own = @primitives$ListRef(^Mug);
    |         ^^^
 Error: this writes `own`, which overlaps `own[]`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
 File "fixtures/typing/reject/bad/pools.zn", line 37, characters 21-28:
@@ -1558,20 +1582,20 @@ File "fixtures/typing/reject/bad/readonly.zn", line 142, characters 5-6:
 142 |     b!fill();
     |     ^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 246, characters 5-9:
-246 |     rack!use();
+File "fixtures/typing/reject/bad/readonly.zn", line 252, characters 5-9:
+252 |     rack!use();
     |     ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 254, characters 5-9:
-254 |     rack!use();
+File "fixtures/typing/reject/bad/readonly.zn", line 260, characters 5-9:
+260 |     rack!use();
     |     ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 265, characters 12-13:
-265 |     counts[k!scribble()] = Int(1);
+File "fixtures/typing/reject/bad/readonly.zn", line 271, characters 12-13:
+271 |     counts[k!scribble()] = Int(1);
     |            ^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 282, characters 49-53:
-282 |     @controlflow$branch(true, { this!hold(pen); this!hold(pen); });
+File "fixtures/typing/reject/bad/readonly.zn", line 288, characters 49-53:
+288 |     @controlflow$branch(true, { this!hold(pen); this!hold(pen); });
     |                                                 ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
@@ -1897,10 +1921,6 @@ Error: a new reference names a place, and this is a temporary value
 File "fixtures/typing/reject/bad/typeValues.zn", line 31, characters 38-44:
 31 | Unit shelve(list @primitives$ListRef[^Knell]) => Unit();
    |                                      ^^^^^^
-Error: `^bad$Knell` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
-File "fixtures/typing/reject/bad/typeValues.zn", line 31, characters 38-44:
-31 | Unit shelve(list @primitives$ListRef[^Knell]) => Unit();
-   |                                      ^^^^^^
 Error: `bad$Knell` is a value type, and `^` marks only a roaming owner of a reference type; a value is never owned, only copied
 File "fixtures/typing/reject/bad/typeValues.zn", line 32, characters 37-43:
 32 | Unit pile(list @primitives$ListRef[^Absent]) => Unit();
@@ -1946,9 +1966,9 @@ File "fixtures/typing/reject/bad/typeValues.zn", line 44, characters 23-33:
 44 |     bareResult Hopper([Gong|Int]);
    |                       ^^^^^^^^^^
 Error: this function type returns `bad$Gong`, a reference type, bare; a borrow is never returned, so write `^bad$Gong` to hand back an owner or `&bad$Gong` to hand back a reference
-File "fixtures/typing/reject/bad/typeValues.zn", line 45, characters 59-75:
-45 |     fnTooMany ^@primitives$ListRef[Couple[Int]] = emptyOf(Couple[Int, Int]);
-   |                                                           ^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/typeValues.zn", line 45, characters 60-76:
+45 |     fnTooMany ^@primitives$ListRef[^Couple[Int]] = emptyOf(Couple[Int, Int]);
+   |                                                            ^^^^^^^^^^^^^^^^
 Error: `Couple` takes 1 type argument, and 2 were written
 File "fixtures/typing/reject/bad/typeValues.zn", line 46, characters 21-40:
 46 |     fnRoaming Int = Int(1):sized(^Gong);

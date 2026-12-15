@@ -13,7 +13,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Type or #Type] = @primitives$ListRef[T];
 alias Ints = @primitives$List[@primitives$I64];
 
 /// Advances the counter through the inclusive range, running the block once

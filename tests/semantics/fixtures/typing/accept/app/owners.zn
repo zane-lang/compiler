@@ -1,0 +1,51 @@
+package app;
+
+/// A header's `^` or `&` argument (generics.md §3.10, §8.5): a type passes
+/// its argument on, and the storage that receives it checks the mark. A
+/// list of owners writes `^` on its element type, a list of references `&`,
+/// and a list of values neither.
+type Arrow = #struct { tip Int; }
+Arrow(tip Int) => init{ tip; }
+
+type Armory[T #Type] = #struct { racks @primitives$ListRef[T]; }
+Armory[^T](^T #Type) => init{ racks = @primitives$ListRef(^T); }
+Armory[&T](&T #Type) => init{ racks = @primitives$ListRef(&T); }
+
+alias Stocked = Armory[^Arrow];
+alias Lent = Armory[&Arrow];
+
+/// A header that passes its parameter on through a second header.
+type Vault[T #Type] = #struct { inner Armory[T]; }
+
+/// `ArrayRef[^X, n]` is `ArrayRef[X, n]`: an array's elements are settled
+/// owners either way.
+type Quiver = #struct { arrows @primitives$ArrayRef[^Arrow, 2]; }
+Quiver() => init{ arrows = @primitives$ArrayRef.roaming([Arrow(Int(1)), Arrow(Int(2))]); }
+
+/// A field takes a `&` argument, and a type whose body writes `&` takes a
+/// `^` one: neither mark reaches what it may not.
+type Sheath[T #Type] = #struct { held T; }
+type Pin[T #Type] = #struct { at &T; }
+alias Lending = Sheath[&Arrow];
+
+/// A verb writes one overload per mode over the list of values, owners and
+/// references (§3.10).
+Int tallied(values &@primitives$ListRef[T Type]) => values:size();
+Int tallied(values &@primitives$ListRef[^T #Type]) => values:size();
+Int tallied(values &@primitives$ListRef[&T #Type]) => values:size();
+
+Unit ownerLists() {
+	kept Stocked = Armory(^Arrow);
+	kept.racks!push(Arrow(Int(3)));
+	first Arrow(Int(6));
+	lent Lent = Armory(&Arrow);
+	lent.racks!push(first);
+	values @primitives$ListRef[Int] = @primitives$ListRef(Int);
+	values!push(Int(4));
+	owned @primitives$ListRef[^Arrow] = @primitives$ListRef(^Arrow);
+	owned!push(Arrow(Int(5)));
+	taken ^Arrow = owned!remove(Int(1));
+	total Int = @operators$add(tallied(values), @operators$add(tallied(kept.racks), tallied(lent.racks)));
+	quiver Quiver();
+	return Unit();
+}

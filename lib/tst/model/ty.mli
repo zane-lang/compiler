@@ -89,6 +89,8 @@ val wildcard : param list -> t -> t
 val bindings : param list -> arg list -> subst
 val instantiate : param list -> arg list -> t -> t
 val free_params : t -> param list
+val owner_args : t -> t
+val reference_type : (t -> bool) ref
 val size : t -> int
 
 module Growth : sig

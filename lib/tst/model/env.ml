@@ -233,6 +233,10 @@ type types = {
 type deferred = {
   marks : (Ty.t * Span.t) Queue.t;
   kinds : (Ty.t * (Ty.arg * Span.t) list * Span.t) Queue.t;
+  (* Checks of type arguments as written, `^` included, against the
+     storage they reach (generics.md §3.10), run once every type is
+     defined. *)
+  marked_args : (unit -> unit) Queue.t;
 }
 
 (* Pass 4 ([Verb_signatures]): every verb's signature, each enum map's type
@@ -348,7 +352,7 @@ module Type_table : sig
 end = struct
   type t = { tables : types; deferred : deferred option }
 
-  let defining tables = { tables; deferred = Some { marks = Queue.create (); kinds = Queue.create () } }
+  let defining tables = { tables; deferred = Some { marks = Queue.create (); kinds = Queue.create (); marked_args = Queue.create () } }
   let defined t = { t with deferred = None }
   let view tables = { tables; deferred = None }
   let deferred t = t.deferred

@@ -115,6 +115,10 @@ type types = {
 type deferred = {
   marks : (Ty.t * Span.t) Queue.t;
   kinds : (Ty.t * (Ty.arg * Span.t) list * Span.t) Queue.t;
+  (* Checks of type arguments as written, `^` included, against the
+     storage they reach (generics.md §3.10), run once every type is
+     defined. *)
+  marked_args : (unit -> unit) Queue.t;
 }
 
 type verbs = {

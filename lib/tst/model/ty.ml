@@ -373,8 +373,26 @@ let contains_failure = contains ~veiled:false
    position each one has (`this` before the parameters, `?` before an
    abort type, ` and &` inside a mixed literal), which a list of children
    does not carry. Both match every constructor. *)
+(* Whether a type is a reference type, which pass 3 knows once every type
+   is defined and installs here, so that a list of owners is written as its
+   program writes it. *)
+let reference_type : (t -> bool) ref = ref (fun _ -> false)
+
+(* Whether a list's element is the owner form of a reference type, which
+   is written with its `^`. *)
+let owners_element e =
+  match e with
+  | Named _ | Intrinsic _ -> !reference_type e
+  (* Default: a parameter, a mode, a concept or a new form is written as it is. *)
+  | _ -> false
+
 let rec to_string = function
   | Named ({ package; name }, args) -> package ^ "$" ^ name ^ args_to_string args
+  (* A list of owners holds its owners under the type of its objects, and
+     is written `ListRef[^X]` (generics.md §8.5). *)
+  | Intrinsic { namespace = "primitives"; name = "ListRef"; args = [ Type e ] }
+    when owners_element e ->
+      "@primitives$ListRef[^" ^ to_string e ^ "]"
   | Intrinsic { namespace; name; args } ->
       "@" ^ namespace ^ "$" ^ name ^ args_to_string args
   | Reference t -> "&" ^ to_string t
@@ -449,8 +467,39 @@ let rec subst (s : subst) t =
     | Roaming x ->
         let x = subst s x in
         if is_ref_type x then x else Roaming x
-    | Named _ | Intrinsic _ | Reference _ | Concept _ | Verb _ | Veiled _ | Error ->
-        map_parts ~ty:(subst s) ~number:(subst_number s) t
+    | Named _ | Intrinsic _ ->
+        owner_args (map_parts ~ty:(subst s) ~number:(subst_number s) t)
+    | Reference _ | Concept _ | Verb _ | Veiled _ | Error -> map_parts ~ty:(subst s) ~number:(subst_number s) t
+
+(* A type argument written `^X` marks the objects a type holds as roaming
+   owners (generics.md §3.10), which is how a reference type's objects are
+   held wherever a type keeps them: `ListRef[^Enemy]` holds what the
+   compiler writes `ListRef[Enemy]`, and `ArrayRef[^X, n]` is `ArrayRef[X,
+   n]` (§8.4). The mark stays only over a parameter, `ListRef[^T]`, whose
+   instances it then leaves. *)
+and owner_args t =
+  let arg = function
+    | Type (Roaming x) when free_params_of x = [] && not (has_veiled x) -> Type x
+    (* Default: any other argument, a new type included, stands as written. *)
+    | a -> a
+  in
+  match t with
+  | Named (tid, args) -> Named (tid, List.map arg args)
+  | Intrinsic i -> Intrinsic { i with args = List.map arg i.args }
+  (* Default: only a named or intrinsic type has type arguments. *)
+  | t -> t
+
+and free_params_of t =
+  match t with
+  | Param p -> [ p ]
+  (* Default: any other type, a new one included, mentions what its parts mention. *)
+  | _ -> List.concat_map (function Type t -> free_params_of t | Number (Number_param p) -> [ p ] | Number (Known _) -> []) (components t)
+
+and has_veiled t =
+  match t with
+  | Veiled _ -> true
+  (* Default: any other type, a new one included, is veiled where a part is. *)
+  | _ -> List.exists (function Type t -> has_veiled t | Number _ -> false) (components t)
 
 and subst_arg s = function
   | Type t -> Type (subst s t)

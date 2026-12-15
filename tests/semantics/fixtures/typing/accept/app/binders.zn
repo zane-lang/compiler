@@ -26,7 +26,17 @@ type Lamp = #struct { watts Int; }
 
 Lamp(watts Int) => init{ watts; }
 
-Unit each(values &@primitives$ListRef[T Type or #Type], body @concepts$Block[T]) {
+Unit each(values &@primitives$ListRef[T Type], body @concepts$Block[T]) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+/// A list of owners, `ListRef[^T]`, takes an overload of its own, since a
+/// verb's `T` is never a `^` type; its binder borrows each owner.
+Unit each(values &@primitives$ListRef[^T #Type], body @concepts$Block[T]) {
 	@controlflow$repeat(values:size(), {
 		(position);
 		@controlflow$run(values[position], body);
@@ -46,7 +56,7 @@ Unit each(values &@primitives$ListRef[&T #Type], body @concepts$Block[&T]) {
 }
 
 Int lit() {
-	lamps @primitives$ListRef[Lamp] = @primitives$ListRef(Lamp);
+	lamps @primitives$ListRef[^Lamp] = @primitives$ListRef(^Lamp);
 	lamps!push(Lamp(Int(40)));
 	total Int(0);
 	each(lamps) {

@@ -23,7 +23,7 @@ Int lentOnly(&T #Type) => Int(1);
 
 /// A nested `T` never matches an `&` type: only `[&T]` takes a list of
 /// references.
-Int ownersOnly(values &@primitives$ListRef[T Type or #Type]) => Int(1);
+Int ownersOnly(values &@primitives$ListRef[T Type]) => Int(1);
 
 /// Outside a verb's signature a marked introduction is not written.
 type Pinned[T #Type] = #struct { at @primitives$ListRef[&U #Type]; }

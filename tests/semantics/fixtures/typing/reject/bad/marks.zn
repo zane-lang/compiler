@@ -4,7 +4,8 @@ type Kite = #struct { span Int; }
 Kite(span Int) => init{ span; }
 
 /// `^` marks a roaming owner of a reference type, written on a local, a
-/// parameter or a return type, and nowhere else (syntax.md §2.3).
+/// parameter or a return type, and in a type argument, where a list of
+/// owners writes it (syntax.md §2.3, generics.md §8.5), and nowhere else.
 type Tether = #struct { kite ^Kite; }
 
 alias Kites = ListRef[^Kite];

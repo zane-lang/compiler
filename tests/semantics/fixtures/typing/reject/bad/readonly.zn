@@ -192,14 +192,20 @@ Unit addThrough(this Bag, h Int) mut {
 }
 
 /// Every instance of a generic shares one summary, so `keep` on a
-/// `Crib[&Pen]` makes the summary store `v` in `this`. On a `Crib[Pen]` the
+/// `Crib[&Pen]` makes the summary store `v` in `this`. On a `Crib[^Pen]` the
 /// argument is an owner of a type that holds no reference, so `stack` may
 /// still call `this!shake()` after it, though `hang` stores a reference.
 type Crib[T Type or #Type] = #struct { items ListRef[T]; }
 
-Crib[T](T Type or #Type) => init{ items = @primitives$ListRef(T); }
+Crib[T](T Type) => init{ items = @primitives$ListRef(T); }
+Crib[^T](^T #Type) => init{ items = @primitives$ListRef(^T); }
 
-Unit keep(this Crib[T Type or #Type], v ^T) mut {
+Unit keep(this Crib[T Type], v ^T) mut {
+	this.items!push(v);
+	return Unit();
+}
+
+Unit keep(this Crib[^T #Type], v ^T) mut {
 	this.items!push(v);
 	return Unit();
 }
@@ -211,9 +217,9 @@ Unit keep(this Crib[&T #Type], v &T) mut {
 	return Unit();
 }
 
-type Easel = #struct { pens Crib[Pen]; refs Crib[&Pen]; }
+type Easel = #struct { pens Crib[^Pen]; refs Crib[&Pen]; }
 
-Easel() => init{ pens = Crib(Pen); refs = Crib(&Pen); }
+Easel() => init{ pens = Crib(^Pen); refs = Crib(&Pen); }
 
 Unit shake(this Easel) mut => Unit();
 

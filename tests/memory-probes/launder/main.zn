@@ -23,8 +23,8 @@ Plug(port &Port) => init{ port; }
 type Frame = #struct { plug Plug; }
 Frame(plug ^Plug) => init{ plug; }
 
-type Rack = #struct { plugs ListRef[Plug]; slot &Port; }
-Rack(slot &Port) => init{ plugs = @primitives$ListRef(Plug); slot; }
+type Rack = #struct { plugs ListRef[^Plug]; slot &Port; }
+Rack(slot &Port) => init{ plugs = @primitives$ListRef(^Plug); slot; }
 
 type Pin[T #Type] = #struct { at &T; }
 Pin[T](at &T #Type) => init{ at; }
@@ -66,7 +66,7 @@ Unit main() {
 	rack Rack(far);
 	pin Pin[Port] = Pin(far);
 	arr @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([r, r]);
-	plugs ListRef[Plug] = @primitives$ListRef(Plug);
+	plugs ListRef[^Plug] = @primitives$ListRef(^Plug);
 	plugs!push(Plug(far));
 	passer &Port(p &Port) => p;
 	inner({

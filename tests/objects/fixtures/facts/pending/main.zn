@@ -9,7 +9,7 @@ alias Unit = @primitives$Unit;
 alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias List[T Type] = @primitives$List[T];
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Type or #Type] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.

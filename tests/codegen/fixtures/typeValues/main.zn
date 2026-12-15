@@ -30,8 +30,8 @@ type Tally[T Type or #Type] = #struct { count Int; }
 Tally[T](T Type or #Type, count Int) => init{ count; }
 Tally[&T](&T #Type, count Int) => init{ count; }
 
-type Bag[T Type or #Type] = #struct { items ListRef[Pair[T]]; }
-Bag[T](T Type or #Type) => init{ items = @primitives$ListRef(Pair[T]); }
+type Bag[T Type or #Type] = #struct { items ListRef[^Pair[T]]; }
+Bag[T](T Type or #Type) => init{ items = @primitives$ListRef(^Pair[T]); }
 
 Unit add(this Bag[T Type or #Type], a T, b T) mut {
 	this.items!push(Pair(a, b));
@@ -61,10 +61,11 @@ Unit sized(n @concepts$Int) {
 }
 
 /// A list of a type the package does not own, made from the type alone.
-^ListRef[T] emptyOf(T Type or #Type) => @primitives$ListRef(T);
+^ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
+^ListRef[^T] emptyOf(^T #Type) => @primitives$ListRef(^T);
 
 /// The generic's own parameter, passed on applied.
-^ListRef[Pair[T]] pairsOf(T Type or #Type) => emptyOf(Pair[T]);
+^ListRef[^Pair[T]] pairsOf(T Type or #Type) => emptyOf(^Pair[T]);
 
 /// A value of the type given, converted from a literal through it.
 T zeroOf(T Type or #Type) => T(0);
@@ -100,7 +101,7 @@ Unit main() {
 	check(@operators$equal(bag.items:size(), Int(2)));
 	check(@operators$equal(bag.items[Int(2)].b, Int(4)));
 	// The same list over a concrete applied type.
-	pairs ListRef[Pair[Int]] = @primitives$ListRef(Pair[Int]);
+	pairs ListRef[^Pair[Int]] = @primitives$ListRef(^Pair[Int]);
 	pairs!push(Pair(Int(5), Int(6)));
 	check(@operators$equal(pairs[Int(1)].a, Int(5)));
 	// A reference type, and an applied type over one.
@@ -124,10 +125,10 @@ Unit main() {
 	// A function given a type: a list of a type it does not own, the same
 	// list made over a generic's own parameter, a list of a verb type, and a
 	// value of the type it is given.
-	made ListRef[Pair[Int]] = emptyOf(Pair[Int]);
+	made ListRef[^Pair[Int]] = emptyOf(^Pair[Int]);
 	made!push(Pair(Int(7), Int(8)));
 	check(@operators$equal(made[Int(1)].b, Int(8)));
-	generic ListRef[Pair[Int]] = pairsOf(Int);
+	generic ListRef[^Pair[Int]] = pairsOf(Int);
 	generic!push(Pair(Int(9), Int(10)));
 	check(@operators$equal(generic[Int(1)].a, Int(9)));
 	steps ListRef[[Int|Int]] = emptyOf([Int|Int]);

@@ -73,9 +73,9 @@ Unit pairedFields(mug &Mug) {
 /// A block argument after a type: the block writes what the call borrows
 /// (memory.md §2.9.1).
 Unit pairedBlock() {
-	own ListRef[Mug] = @primitives$ListRef(Mug);
+	own ListRef[^Mug] = @primitives$ListRef(^Mug);
 	n Int = weighWith(Mug, own[Int(1)], {
-		own = @primitives$ListRef(Mug);
+		own = @primitives$ListRef(^Mug);
 	});
 	return Unit();
 }

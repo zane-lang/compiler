@@ -294,8 +294,8 @@ let constructors =
   in
   let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
-  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
   let fixed p e n = prim p ~args:[ Ty.Type (Ty.Param e); Ty.Number (Ty.Number_param n) ] in
   let elements e n = Ty.Concept (Ty.Array_lit (Ty.Param e, Ty.Number_param n)) in
   let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
@@ -308,18 +308,18 @@ let constructors =
   let fill_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let literal_list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let literal_list_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
-  let literal_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let literal_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
   let literal_ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
   let literal_refs_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let literal_refs_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
-  let literal_roaming_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let literal_roaming_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
   let literal_roaming_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
   let keys_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let keys_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let values_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let values_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let owners_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-  let owners_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let owners_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
   let entries k v = Ty.Concept (Ty.Map_lit (Ty.Param k, Ty.Param v)) in
   let fill_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
   let fill_index = Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
@@ -365,11 +365,17 @@ let constructors =
       ctor ~generics:[ values_key; values_value ] ~member:"values" I.List I.Values
         [ param "values" (entries values_key values_value) ]
         (prim I.List ~args:[ Ty.Type (Ty.Param values_value) ]);
-      (* The values as a `ListRef`, for a literal whose values are owners,
-         which move in. *)
+      (* The values as a `ListRef[V]` for a value type `V`, copied in, and
+         as a `ListRef[^V]` for a reference type, whose owners move in
+         (generics.md §8.7). *)
+      (let k = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind
+       and v = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+       ctor ~generics:[ k; v ] ~member:"values" I.List_ref I.Values
+         [ param "values" (entries k v) ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Param v) ]));
       ctor ~generics:[ owners_key; owners_value ] ~member:"values" I.List_ref I.Values
         [ param "values" (entries owners_key owners_value) ]
-        (prim I.List_ref ~args:[ Ty.Type (Ty.Param owners_value) ]);
+        (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param owners_value)) ]);
       ctor ~generics:[ roaming_element; roaming_length ] ~member:"roaming" I.Array_ref I.Array_literal
         [ param "values" (moded (fun t -> Ty.Roaming t) roaming_element roaming_length) ]
         (fixed I.Array_ref roaming_element roaming_length);
@@ -425,7 +431,7 @@ let constructors =
         (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param literal_refs_element)) ]);
       ctor ~generics:[ literal_roaming_element; literal_roaming_length ] ~member:"roaming" I.List_ref I.List_literal
         [ param "values" (moded (fun t -> Ty.Roaming t) literal_roaming_element literal_roaming_length) ]
-        (prim I.List_ref ~args:[ Ty.Type (Ty.Param literal_roaming_element) ]);
+        (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param literal_roaming_element)) ]);
       (* A worker pool (concurrency.md §6.1), with shared state and the
          funnel that writes it, or with none. `E` is read off the funnel's
          parameter. The funnel's result is any `F`, so that `core` can pass
@@ -454,6 +460,13 @@ let constructors =
       ctor ~generics:[ list_ref_element ] I.List_ref I.New_list
         [ param ~binds:list_ref_element "T" (Ty.Concept Ty.Type_value) ]
         (prim I.List_ref ~args:[ Ty.Type (Ty.Param list_ref_element) ]);
+      (* An empty list of owners, `@primitives$ListRef(^Enemy)`: the explicit
+         `^T #Type` parameter takes a `^` type and fills `T` with its object
+         type (generics.md §3.10, §8.6). *)
+      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+       ctor ~generics:[ t ] I.List_ref I.New_list
+         [ param ~binds:t "T" (Ty.Roaming (Ty.Concept Ty.Type_value)) ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param t)) ]));
       (* An empty list of references, `@primitives$ListRef(&Enemy)`: the
          explicit `&T #Type` parameter takes an `&` type and fills `T` with
          its object type (generics.md §3.10, §8.6). *)
@@ -468,8 +481,9 @@ let subscripts =
   let length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
   let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
-  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let owners_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
   let subscript generics subject element =
     verb ~generics ~namespace:"primitives" ~kind:S.Subscript ~name:"[]"
       ~row:(I.make "@primitives$[]" I.Subscript)
@@ -490,6 +504,11 @@ let subscripts =
     subscript [ list_ref_element ]
       (prim I.List_ref ~args:[ Ty.Type (Ty.Param list_ref_element) ])
       (Ty.Param list_ref_element);
+    (* A list of owners, `ListRef[^T #Type]`: the element is the owner the
+       list holds (generics.md §8.6). *)
+    subscript [ owners_element ]
+      (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param owners_element)) ])
+      (Ty.Param owners_element);
   ]
   (* A container of references has a subscript of its own, since a verb's
      `T` is never an `&` type (generics.md §3.10, §8.6): its element is the
@@ -667,12 +686,15 @@ let methods =
          [ param "this" hashes; param "start" (prim I.I64); param "count" (prim I.I64) ]
          (prim I.I64);
      ])
-  (* A list's own methods, the same on `List` and `ListRef`, one overload
-     per subject. *)
+  (* A list's own methods, the same on a `List` of values, a `ListRef` of
+     values and a `ListRef` of owners, one overload per subject: a verb's
+     `T` is never a `^` type, so a list of owners is written
+     `ListRef[^T #Type]` (generics.md §3.10, §8.6). A value is copied in and
+     an owner moves in, each through the `^T` parameter. *)
   @ List.concat_map
-      (fun name ->
-        let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-        let list = prim name ~args:[ Ty.Type (Ty.Param list_element) ] in
+      (fun (name, of_kind, held) ->
+        let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind in
+        let list = prim name ~args:[ Ty.Type (held (Ty.Param list_element)) ] in
         [
           meth ~generics:[ list_element ] ~is_mut:true ~rests:[ (1, 0) ] "primitives" "push" I.Push
             [ param "this" list; param "value" (Ty.Roaming (Ty.Param list_element)) ]
@@ -689,7 +711,11 @@ let methods =
             [ param "this" list; param "index" (prim I.I64) ]
             (Ty.Roaming (Ty.Param list_element));
         ])
-      [ I.List; I.List_ref ]
+      [
+        (I.List, Ty.Value_kind, Fun.id);
+        (I.List_ref, Ty.Value_kind, Fun.id);
+        (I.List_ref, Ty.Reference_kind, fun t -> Ty.Roaming t);
+      ]
   (* A `ListRef` of references takes each new element as an `&T` and gives
      one back, since a verb's `T` is never an `&` type (generics.md §3.10,
      §8.6). *)
