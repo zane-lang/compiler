@@ -15,9 +15,11 @@ alias Nested = Keep[Bolt];
 type Cask[T #Type] = #struct { held T; }
 alias Roamer = Cask[^Bolt];
 
-/// A parameter its type's body writes `&` on never takes an `&` type.
+/// A parameter its type's body writes `&` on takes neither an `&` type nor
+/// a `^` type: each is a wrong-kind argument, reported at the argument.
 type Tack[T #Type] = #struct { at &T; }
 alias Doubled = Tack[&Bolt];
+alias Owned = Tack[^Bolt];
 
 /// A verb's `T` may be a reference type, so a list over it is a bare owner.
 Int heaped(values &@primitives$ListRef[T Either]) => Int(1);

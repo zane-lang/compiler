@@ -42,6 +42,18 @@ Unit launches() {
     return Unit();
 }
 
+/// A type with no home package satisfies no kind that carries a
+/// requirement (generics.md §3.12): a bare literal is reported at the
+/// literal, and a compiler-provided type leaves the call no match.
+kind Tallying = Type;
+Int tallies(this Tallying);
+Unit tallied(this T Tallying) => Unit();
+Unit primitives() {
+    0:tallied();
+    Int(0):tallied();
+    return Unit();
+}
+
 /// A requirement names one kind of its package as a type, and only one;
 /// a declaration without a body that names none needs a body.
 kind Aimer = #Type;

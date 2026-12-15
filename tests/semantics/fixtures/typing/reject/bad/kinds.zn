@@ -31,9 +31,10 @@ Brace[T](first T Type) => init{ first; }
 type Passed[T Either] = #struct { pair Brace[T]; }
 Brace[T] bracedUp(x T Either) => Brace(x);
 
-/// A wrong-kind argument is reported at its origin: an explicit argument
-/// where it is written, an inferred one at the value it is read from,
-/// never inside a verb that passes `T` on.
+/// An explicit wrong-kind argument is reported where it is written. An
+/// inferred one leaves the call no viable candidate, so the call is a
+/// no-match error (functions.md §5), never reported inside a verb that
+/// passes `T` on.
 Brace[T] wrapUp(x T Type) => Brace(x);
 alias Crew = Brace[Lantern];
 Unit origins() {

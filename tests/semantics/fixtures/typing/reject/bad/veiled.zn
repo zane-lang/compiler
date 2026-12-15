@@ -85,9 +85,9 @@ Int heldLevel(this Keeper[T Type]) => this.held.level;
 // origin of that instance's type arguments.
 (this Keeper[T Type])[n Int] => this.held.level;
 type Pannier[T Reading] = struct { held T; }
-(this Pannier[T Reading])[n Int] => this.held:read();
+(this Pannier[T Reading])[n Int] => this.held;
 Int keptLevel(k Keeper[Tint]) => k[Int(1)];
-Int keptRead(s Pannier[Tint]) => s[Int(1)];
+Tint keptRead(s Pannier[Tint]) => s[Int(1)];
 
 // A call with a veiled argument keeps its veiled result, so a field of
 // that result is reported as a field of the argument would be.

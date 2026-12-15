@@ -179,7 +179,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (141)
+### With a default arm (143)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -259,6 +259,7 @@ file against the code.
 - `literal_length` in `lib/tst/check/overloads.ml`
 - `marked_nested` in `lib/tst/check/overloads.ml`
 - `report_resolution` in `lib/tst/check/overloads.ml`
+- `reported_at_origin` in `lib/tst/check/overloads.ml`
 - `escapes` in `lib/tst/check/statements.ml`
 - `pool_method` in `lib/tst/check/supplied.ml`
 - `build` in `lib/tst/index.ml`
@@ -299,6 +300,7 @@ file against the code.
 - `check_marker` in `lib/tst/passes/type_decls.ml`
 - `check_value_downstream` in `lib/tst/passes/type_decls.ml`
 - `concepts_in` in `lib/tst/passes/type_decls.ml`
+- `declared` in `lib/tst/passes/type_decls.ml`
 - `define` in `lib/tst/passes/type_decls.ml`
 - `describe_unsatisfied` in `lib/tst/passes/type_decls.ml`
 - `describe_wrong_kind` in `lib/tst/passes/type_decls.ml`

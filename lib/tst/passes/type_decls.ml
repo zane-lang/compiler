@@ -568,6 +568,13 @@ let rec missing_requirement env (t : Ty.t) (k : Ty.kind_expr) =
       match missing_requirement env t a with Some _ as found -> found | None -> missing_requirement env t b)
   | Ty.Or_kind (a, b) -> if satisfies env t a || satisfies env t b then None else missing_requirement env t a
 
+(* Whether [t] is a declared type, which has a home package. *)
+let declared (t : Ty.t) =
+  match t with
+  | Ty.Named _ -> true
+  (* Default: an intrinsic, a concept or a function type, a new one included, has no package. *)
+  | _ -> false
+
 (* Why [t] does not satisfy [k], which a message about a wrong-kind
    argument gives after naming the slot. *)
 let unsatisfied_because env (t : Ty.t) k =
@@ -584,6 +591,17 @@ let unsatisfied_because env (t : Ty.t) k =
   | o -> (
       let v, r = Ty.kind_sides k in
       match ((if is_reference env o then r else v), missing_requirement env o k) with
+      | true, Some (tid, _) when Ty.is_bare_literal o ->
+          Printf.sprintf
+            "a bare literal fixes the parameter to its concept type, which has no home package, \
+             so it satisfies no kind that carries a requirement, as %s does; wrap the literal in \
+             a type that satisfies it, as `Int(0)` wraps `0`"
+            (quote tid.Ty.name)
+      | true, Some (tid, _) when not (declared o) ->
+          Printf.sprintf
+            "%s has no home package, so it satisfies no kind that carries a requirement, as %s \
+             does, and the compiler's own verbs on it are no matches; declare a type around it"
+            (quote (Ty.to_string o)) (quote tid.Ty.name)
       | true, Some (tid, m) ->
           Printf.sprintf
             "the home package of %s declares no match for %s, a requirement of the kind %s"
@@ -790,11 +808,21 @@ let report_marks env ~verb ~reached ~(shown : string) (args : (Ty.arg * Span.t) 
                    "%s; a field is never declared roaming (memory.md §2.8.1), so it never takes a \
                     `^` type: write %s"
                    fills (quote (Ty.to_string (Ty.strip_mode x))))
+          (* A parameter the type writes `&` on takes neither mark: an `&`
+             of an `&` is no type, and no type carries `^` and `&` together
+             (syntax.md §2.3), so either is a wrong-kind argument. *)
           | Under_reference, Ty.Reference _ ->
               report i at
                 (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
-                   "%s; the type writes `&` on that parameter, and an `&` of an `&` is no type"
-                   fills)
+                   "%s, which makes it a wrong-kind argument: the type writes `&` on that \
+                    parameter, and an `&` of an `&` is no type; write %s"
+                   fills (quote (Ty.to_string (Ty.strip_mode x))))
+          | Under_reference, Ty.Roaming _ ->
+              report i at
+                (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
+                   "%s, which makes it a wrong-kind argument: the type writes `&` on that \
+                    parameter, and no type carries `^` and `&` together; write %s"
+                   fills (quote (Ty.to_string (Ty.strip_mode x))))
           (* Default: every other argument, a new type included, takes the mark it is written with. *)
           | _ -> ())
       | Some (Ty.Number _, _) | None -> ())

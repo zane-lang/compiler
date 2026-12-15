@@ -74,8 +74,8 @@ File "downstream/main.zn", line 47, characters 11-17:
 47 |     g Gen[Engine] = Gen(Engine(Int(1)));                     // ILLEGAL
    |           ^^^^^^
 Error: `downstream$Engine` does not satisfy the kind `Type` of the parameter `T` of `downstream$Gen[downstream$Engine]`: `downstream$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "downstream/main.zn", line 47, characters 25-39:
+File "downstream/main.zn", line 47, characters 21-40:
 47 |     g Gen[Engine] = Gen(Engine(Int(1)));                     // ILLEGAL
-   |                         ^^^^^^^^^^^^^^
-Error: `downstream$Engine` fills the type parameter `T` of `Gen`, read from the argument for the parameter `item`, and does not satisfy its kind `Type`: `downstream$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+   |                     ^^^^^^^^^^^^^^^^^^^
+Error: no `Gen` accepts (downstream$Engine); the candidate is `Gen(T)`; `downstream$Engine` would fill `T` of `Gen`, and does not satisfy its kind `Type`: `downstream$Engine` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
 == rejected

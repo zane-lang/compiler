@@ -1596,9 +1596,13 @@ it takes only a type argument written with the same mark, filling `T` with the
 object type (`Overloads.bind_explicit`). Two generic overloads that differ only
 by kinds on opposite sides of the axis are distinct
 (`Verb_signatures.opposite_sides`). A candidate with an inferred type that does
-not satisfy the kind of its parameter is not viable when another candidate of the same phase
-is; when none is, the phase keeps them all, so the call resolves and the
-wrong-kind argument is reported at its origin rather than as no match.
+not satisfy the kind of its parameter is not viable (`Overloads.kind_misses`).
+When no candidate of a phase is viable, the call is a no-match type error
+(functions.md §5) whose hint names the kind of the parameter missed (`Overloads.kind_missed`),
+unless every miss is a bare literal or a type parameter of the calling body:
+those are reported at their origin, the literal with the advice to wrap it
+(generics.md §3.12), since a type with no home package satisfies no kind
+that carries a requirement (`Type_decls.unsatisfied_because`).
 `@controlflow$run` has a bare-`T` and an `&T` overload, and the argument's
 type alone selects one (`Overloads.try_candidate`). The container primitives
 add an `&T` overload of each verb over references: `ArrayRef[&T, n]`'s and

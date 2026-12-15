@@ -485,6 +485,29 @@ let with_call_blocks env f =
       settle ~report:false;
       raise e
 
+(* The type parameters of [o]'s verb whose inferred type does not satisfy
+   the kind of the parameter, each with that type. *)
+let kind_misses env (o : candidate) =
+  List.filter_map
+    (fun (q : Ty.param) ->
+      match List.assoc_opt q.Ty.id o.subst with
+      | Some (Ty.Type t) when not (Type_decls.satisfies env t q.Ty.of_kind) -> Some (q, t)
+      (* Default: a number, a type that satisfies the kind of its parameter, or a parameter left open misses
+         nothing. *)
+      | _ -> None)
+    o.sig_.generics
+
+(* Whether a type that misses a kind is reported where it came from rather
+   than as no match: a bare literal's concept type, or a type parameter of
+   the calling body. *)
+let reported_at_origin t =
+  Ty.is_bare_literal t
+  ||
+  match t with
+  | Ty.Param _ | Ty.Veiled _ -> true
+  (* Default: a concrete type, a new one included, makes the candidate no match. *)
+  | _ -> false
+
 (* An operator call stops before the implicit phase: its operands are passed
    as written (operators.md §2.7). *)
 let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option list option) =
@@ -494,18 +517,19 @@ let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option li
       candidates
   in
   (* A candidate is viable only if each type it infers satisfies the kind
-     of its parameter (functions.md §5). When none of a phase's candidates
-     does, they are all kept, so the candidate selected reports the wrong-kind
-     argument at its origin (generics.md §3.12) rather than as no match. *)
-  let kinds_hold (o : candidate) =
-    List.for_all
-      (fun (q : Ty.param) ->
-        match List.assoc_opt q.Ty.id o.subst with
-        | Some (Ty.Type t) -> Type_decls.satisfies env t q.Ty.of_kind
-        | Some (Ty.Number _) | None -> true)
-      o.sig_.generics
+     of its parameter (functions.md §5), and a call with no viable
+     candidate is a no-match error. Two misses are kept instead, so the
+     candidate selected reports them at their origin (generics.md §3.12):
+     a bare literal, which the compiler reports at the literal, and a type
+     parameter of the calling body, which the body passes on. *)
+  let viable found =
+    match List.filter (fun o -> kind_misses env o = []) found with
+    | [] ->
+        List.filter
+          (fun o -> List.for_all (fun (_, t) -> reported_at_origin t) (kind_misses env o))
+          found
+    | kept -> kept
   in
-  let viable found = match List.filter kinds_hold found with [] -> found | kept -> kept in
   let rec phases = function
     | [] -> No_match
     | phase :: rest -> (
@@ -563,6 +587,19 @@ let marked_conflict (cands : S.t list) (slots_for : S.t -> actual option list op
 (* A type parameter of a candidate that a call's argument would fill, nested
    in a type, with a `^` or `&` type, which a verb's `T` never is
    (generics.md §3.10): the parameter and the marked type. *)
+(* The first candidate, by phase, that matches the call but for a type it
+   infers missing the kind of its parameter, with that parameter and type. *)
+let kind_missed env (cands : S.t list) (slots_for : S.t -> actual option list option) =
+  List.find_map
+    (fun phase ->
+      List.find_map
+        (fun (s : S.t) ->
+          Option.bind (slots_for s) (fun slots ->
+              Option.bind (try_candidate env ~phase s slots) (fun o ->
+                  match kind_misses env o with (q, t) :: _ -> Some (s, q, t) | [] -> None)))
+        cands)
+    [ Direct; Generic ]
+
 let marked_nested (cands : S.t list) (slots_for : S.t -> actual option list option) =
   let rec find pattern actual =
     match (pattern, actual) with
@@ -683,6 +720,16 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
                a type parameter must fix the same type%s"
               (quote q.Ty.name) (quote (Ty.to_string t)) (quote (Ty.to_string u)) literal
         | None -> (
+            match kind_missed env cands slots_for with
+            | Some (s, q, t) ->
+                "; "
+                ^ Cite.spec "functions.md" [ "5" ]
+                    (Printf.sprintf
+                       "%s would fill %s of %s, and does not satisfy its kind %s: %s"
+                       (quote (Ty.to_string t)) (quote q.Ty.name) (quote s.S.name)
+                       (quote (Ty.kind_to_string q.Ty.of_kind))
+                       (Type_decls.unsatisfied_because env t q.Ty.of_kind))
+            | None -> (
             match marked_nested cands slots_for with
             | Some (q, t) ->
                 "; "
@@ -692,7 +739,7 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
                         or `&` type: a verb reaches a type that holds references through a nested \
                         `[&%s #Type]`, or owners through `[^%s #Type]`"
                        (quote (Ty.to_string t)) (quote q.Ty.name) q.Ty.name q.Ty.name)
-            | None -> "")
+            | None -> ""))
       in
       error env span
         (Printf.sprintf "no %s accepts %s; the %s %s%s" what args

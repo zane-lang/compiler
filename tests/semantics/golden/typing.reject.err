@@ -970,26 +970,26 @@ File "fixtures/typing/reject/bad/kinds.zn", line 32, characters 34-42:
 32 | Brace[T] bracedUp(x T Either) => Brace(x);
    |                                  ^^^^^^^^
 Error: this passes the type parameter `T`, of kind `Either`, on to the type parameter `T` of `Brace`, of kind `Type`, which `T` does not satisfy: a type outside `Type` satisfies `Either` (generics.md §3.6, §3.12) (in `bracedUp`, which nothing instantiates)
-File "fixtures/typing/reject/bad/kinds.zn", line 38, characters 20-27:
-38 | alias Crew = Brace[Lantern];
+File "fixtures/typing/reject/bad/kinds.zn", line 39, characters 20-27:
+39 | alias Crew = Brace[Lantern];
    |                    ^^^^^^^
 Error: `bad$Lantern` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[bad$Lantern]`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 41, characters 13-28:
-41 |     q Brace(Lantern(Int(2)));
-   |             ^^^^^^^^^^^^^^^
-Error: `bad$Lantern` fills the type parameter `T` of `Brace`, read from the argument for the parameter `first`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 42, characters 13-20:
-42 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+File "fixtures/typing/reject/bad/kinds.zn", line 42, characters 7-29:
+42 |     q Brace(Lantern(Int(2)));
+   |       ^^^^^^^^^^^^^^^^^^^^^^
+Error: no `Brace` accepts (bad$Lantern); the candidate is `Brace(T)`; `bad$Lantern` would fill `T` of `Brace`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 43, characters 13-20:
+43 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
    |             ^^^^^^^
 Error: `bad$Lantern` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[bad$Lantern]`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 42, characters 31-46:
-42 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
-   |                               ^^^^^^^^^^^^^^^
-Error: `bad$Lantern` fills the type parameter `T` of `wrapUp`, read from the argument for the parameter `x`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 44, characters 17-22:
-44 |     s Int = lit(count);
-   |                 ^^^^^
-Error: `@primitives$I64` fills the type parameter `T` of `lit`, read from the argument for the parameter `at`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6, §3.12)
+File "fixtures/typing/reject/bad/kinds.zn", line 43, characters 24-47:
+43 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `wrapUp` accepts (bad$Lantern); the candidate is `bad$Brace[T] wrapUp(T)`; `bad$Lantern` would fill `T` of `wrapUp`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 45, characters 13-23:
+45 |     s Int = lit(count);
+   |             ^^^^^^^^^^
+Error: no `lit` accepts (@primitives$I64); the candidate is `@primitives$I64 lit(&T)`; `@primitives$I64` would fill `T` of `lit`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (functions.md §5)
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
 5 |     reads Int() => outer;
   |                    ^^^^^
@@ -1094,14 +1094,14 @@ File "fixtures/typing/reject/bad/marks.zn", line 36, characters 22-26:
 36 | alias Kited = Hamper[Kite];
    |                      ^^^^
 Error: `bad$Kite` does not satisfy the kind `Type` of the parameter `T` of `bad$Hamper[bad$Kite]`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/marks.zn", line 39, characters 14-26:
+File "fixtures/typing/reject/bad/marks.zn", line 39, characters 7-27:
 39 |     a Hamper(Kite(Int(2)));
-   |              ^^^^^^^^^^^^
-Error: `bad$Kite` fills the type parameter `T` of `Hamper`, read from the argument for the parameter `item`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/marks.zn", line 41, characters 21-33:
+   |       ^^^^^^^^^^^^^^^^^^^^
+Error: no `Hamper` accepts (bad$Kite); the candidate is `Hamper(^T)`; `bad$Kite` would fill `T` of `Hamper`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
+File "fixtures/typing/reject/bad/marks.zn", line 41, characters 16-34:
 41 |     c Hamper = pack(Kite(Int(4)));
-   |                     ^^^^^^^^^^^^
-Error: `bad$Kite` fills the type parameter `T` of `pack`, read from the argument for the parameter `item`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+   |                ^^^^^^^^^^^^^^^^^^
+Error: no `pack` accepts (bad$Kite); the candidate is `bad$Hamper[T] pack(^T)`; `bad$Kite` would fill `T` of `pack`, and does not satisfy its kind `Type`: `bad$Kite` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
 File "fixtures/typing/reject/bad/marks.zn", line 42, characters 25-53:
 42 |     d @primitives$Array([Kite(Int(5)), Kite(Int(6))]);
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1110,14 +1110,14 @@ File "fixtures/typing/reject/bad/marks.zn", line 54, characters 20-23:
 54 | alias Pegged = Peg[Int];
    |                    ^^^
 Error: `@primitives$I64` does not satisfy the kind `#Type` of the parameter `T` of `bad$Peg[@primitives$I64]`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/marks.zn", line 58, characters 11-16:
+File "fixtures/typing/reject/bad/marks.zn", line 58, characters 7-17:
 58 |     e Peg(count);
-   |           ^^^^^
-Error: `@primitives$I64` fills the type parameter `T` of `Peg`, read from the argument for the parameter `at`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/marks.zn", line 59, characters 9-14:
+   |       ^^^^^^^^^^
+Error: no `Peg` accepts (@primitives$I64); the candidate is `Peg(&T)`; `@primitives$I64` would fill `T` of `Peg`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (functions.md §5)
+File "fixtures/typing/reject/bad/marks.zn", line 59, characters 5-15:
 59 |     tap(count);
-   |         ^^^^^
-Error: `@primitives$I64` fills the type parameter `T` of `tap`, read from the argument for the parameter `at`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6, §3.12)
+   |     ^^^^^^^^^^
+Error: no `tap` accepts (@primitives$I64); the candidate is `@primitives$Unit tap(&T)`; `@primitives$I64` would fill `T` of `tap`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (functions.md §5)
 File "fixtures/typing/reject/bad/marks.zn", line 71, characters 11-15:
 71 |     count ^Int(9);
    |           ^^^^
@@ -1422,22 +1422,26 @@ File "fixtures/typing/reject/bad/owners.zn", line 16, characters 21-26:
 16 | alias Roamer = Cask[^Bolt];
    |                     ^^^^^
 Error: `^bad$Bolt` fills `bad$Cask[^bad$Bolt]`, which reaches `Cask`'s field `held`; a field is never declared roaming (memory.md §2.8.1), so it never takes a `^` type: write `bad$Bolt` (generics.md §3.10)
-File "fixtures/typing/reject/bad/owners.zn", line 20, characters 22-27:
-20 | alias Doubled = Tack[&Bolt];
+File "fixtures/typing/reject/bad/owners.zn", line 21, characters 22-27:
+21 | alias Doubled = Tack[&Bolt];
    |                      ^^^^^
-Error: `&bad$Bolt` fills `bad$Tack[&bad$Bolt]`, which reaches `Tack`'s field `at`; the type writes `&` on that parameter, and an `&` of an `&` is no type (generics.md §3.10)
-File "fixtures/typing/reject/bad/owners.zn", line 23, characters 40-48:
-23 | Int heaped(values &@primitives$ListRef[T Either]) => Int(1);
+Error: `&bad$Bolt` fills `bad$Tack[&bad$Bolt]`, which reaches `Tack`'s field `at`, which makes it a wrong-kind argument: the type writes `&` on that parameter, and an `&` of an `&` is no type; write `bad$Bolt` (generics.md §3.10)
+File "fixtures/typing/reject/bad/owners.zn", line 22, characters 20-25:
+22 | alias Owned = Tack[^Bolt];
+   |                    ^^^^^
+Error: `^bad$Bolt` fills `bad$Tack[^bad$Bolt]`, which reaches `Tack`'s field `at`, which makes it a wrong-kind argument: the type writes `&` on that parameter, and no type carries `^` and `&` together; write `bad$Bolt` (generics.md §3.10)
+File "fixtures/typing/reject/bad/owners.zn", line 25, characters 40-48:
+25 | Int heaped(values &@primitives$ListRef[T Either]) => Int(1);
    |                                        ^^^^^^^^
 Error: `T` fills `@primitives$ListRef[T]`; the type parameter `T` has the kind `Either`, so it may be a reference type, and a list never holds a settled owner: a verb writes `[T Type]` for values, `[^T #Type]` for owners and `[&T #Type]` for references (generics.md §3.10, §8.5)
-File "fixtures/typing/reject/bad/owners.zn", line 26, characters 30-34:
-26 |     bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
+File "fixtures/typing/reject/bad/owners.zn", line 28, characters 30-34:
+28 |     bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
    |                              ^^^^
 Error: `bad$Bolt` fills `@primitives$ListRef[bad$Bolt]`; `bad$Bolt` is a reference type, and a list never holds a settled owner, so it is written `^bad$Bolt` for a list of owners or `&bad$Bolt` for a list of references (generics.md §8.5)
-File "fixtures/typing/reject/bad/owners.zn", line 26, characters 58-62:
-26 |     bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
-   |                                                          ^^^^
-Error: `bad$Bolt` fills the type parameter `T` of `@primitives$ListRef`, read from the argument for the parameter `T`, and does not satisfy its kind `Type`: `bad$Bolt` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+File "fixtures/typing/reject/bad/owners.zn", line 28, characters 38-63:
+28 |     bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
+   |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$ListRef[_]` accepts (type bad$Bolt); the candidates are `@primitives$ListRef(@concepts$Array[T, n])`; `@primitives$ListRef(T Type)`; `@primitives$ListRef(^T #Type)`; `@primitives$ListRef(&T #Type)`; `bad$Bolt` would fill `T` of `@primitives$ListRef`, and does not satisfy its kind `Type`: `bad$Bolt` is a reference type, and `Type` takes only value types and concept types (functions.md §5)
 File "fixtures/typing/reject/bad/pairing.zn", line 43, characters 5-8:
 43 |     peg!wipe();
    |     ^^^
@@ -1618,24 +1622,32 @@ File "fixtures/typing/reject/bad/requirements.zn", line 33, characters 5-19:
 33 |     this!barrage();
    |     ^^^^^^^^^^^^^^
 Error: this passes the type parameter `T`, of kind `#Type`, on to the type parameter `T` of `barrage`, of kind `Launcher`, which `T` does not satisfy: `#Type` does not carry the requirements of `Launcher` (generics.md §3.6, §3.12) (in `relay`, which nothing instantiates)
-File "fixtures/typing/reject/bad/requirements.zn", line 39, characters 5-12:
+File "fixtures/typing/reject/bad/requirements.zn", line 39, characters 5-22:
 39 |     amphora!barrage();
-   |     ^^^^^^^
-Error: `bad$Amphora` fills the type parameter `T` of `barrage`, read from the argument for the parameter `this`, and does not satisfy its kind `Launcher`: the home package of `bad$Amphora` declares no match for `@primitives$Unit launch(this bad$Amphora) mut`, a requirement of the kind `Launcher` (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/requirements.zn", line 41, characters 5-13:
+   |     ^^^^^^^^^^^^^^^^^
+Error: no method `barrage` accepts (bad$Amphora); the candidate is `@primitives$Unit barrage(this T) mut`; `bad$Amphora` would fill `T` of `barrage`, and does not satisfy its kind `Launcher`: the home package of `bad$Amphora` declares no match for `@primitives$Unit launch(this bad$Amphora) mut`, a requirement of the kind `Launcher` (functions.md §5)
+File "fixtures/typing/reject/bad/requirements.zn", line 41, characters 5-23:
 41 |     catapult!barrage();
-   |     ^^^^^^^^
-Error: `bad$Catapult` fills the type parameter `T` of `barrage`, read from the argument for the parameter `this`, and does not satisfy its kind `Launcher`: the home package of `bad$Catapult` declares no match for `@primitives$Unit launch(this bad$Catapult) mut`, a requirement of the kind `Launcher` (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/requirements.zn", line 49, characters 1-34:
-49 | Unit aim(this Aimer, at Bullseye);
+   |     ^^^^^^^^^^^^^^^^^^
+Error: no method `barrage` accepts (bad$Catapult); the candidate is `@primitives$Unit barrage(this T) mut`; `bad$Catapult` would fill `T` of `barrage`, and does not satisfy its kind `Launcher`: the home package of `bad$Catapult` declares no match for `@primitives$Unit launch(this bad$Catapult) mut`, a requirement of the kind `Launcher` (functions.md §5)
+File "fixtures/typing/reject/bad/requirements.zn", line 52, characters 5-6:
+52 |     0:tallied();
+   |     ^
+Error: `@concepts$Int` fills the type parameter `T` of `tallied`, read from the argument for the parameter `this`, and does not satisfy its kind `Tallying`: a bare literal fixes the parameter to its concept type, which has no home package, so it satisfies no kind that carries a requirement, as `Tallying` does; wrap the literal in a type that satisfies it, as `Int(0)` wraps `0` (generics.md §3.6, §3.12)
+File "fixtures/typing/reject/bad/requirements.zn", line 53, characters 5-21:
+53 |     Int(0):tallied();
+   |     ^^^^^^^^^^^^^^^^
+Error: no method `tallied` accepts (@primitives$I64); the candidate is `@primitives$Unit tallied(this T)`; `@primitives$I64` would fill `T` of `tallied`, and does not satisfy its kind `Tallying`: `@primitives$I64` has no home package, so it satisfies no kind that carries a requirement, as `Tallying` does, and the compiler's own verbs on it are no matches; declare a type around it (functions.md §5)
+File "fixtures/typing/reject/bad/requirements.zn", line 61, characters 1-34:
+61 | Unit aim(this Aimer, at Bullseye);
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a requirement names one kind as a type, and this one names `Aimer` and `Bullseye`; another kind enters only on the right-hand side of an associated alias (generics.md §3.11)
-File "fixtures/typing/reject/bad/requirements.zn", line 50, characters 1-17:
-50 | Unit idle(x Int);
+File "fixtures/typing/reject/bad/requirements.zn", line 62, characters 1-17:
+62 | Unit idle(x Int);
    | ^^^^^^^^^^^^^^^^
 Error: a declaration without a body is a kind's requirement, and writes the name of a kind of its package where a type stands; this one names none, so it needs a body (generics.md §3.11)
-File "fixtures/typing/reject/bad/requirements.zn", line 53, characters 1-34:
-53 | Unit tagged(this Aimer, x T Type);
+File "fixtures/typing/reject/bad/requirements.zn", line 65, characters 1-34:
+65 | Unit tagged(this Aimer, x T Type);
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a requirement introduces no type or number parameter: the kind's name stands for the one type that satisfies it (generics.md §3.11)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
@@ -2178,14 +2190,14 @@ File "fixtures/typing/reject/bad/veiled.zn", line 86, characters 43-48:
 86 | (this Keeper[T Type])[n Int] => this.held.level;
    |                                           ^^^^^
 Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `[]`)
-File "fixtures/typing/reject/bad/veiled.zn", line 90, characters 24-28:
-90 | Int keptRead(s Pannier[Tint]) => s[Int(1)];
-   |                        ^^^^
+File "fixtures/typing/reject/bad/veiled.zn", line 90, characters 25-29:
+90 | Tint keptRead(s Pannier[Tint]) => s[Int(1)];
+   |                         ^^^^
 Error: `bad$Tint` does not satisfy the kind `Reading` of the parameter `T` of `bad$Pannier[bad$Tint]`: the home package of `bad$Tint` declares no match for `@primitives$I64 read(this bad$Tint)`, a requirement of the kind `Reading` (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/veiled.zn", line 90, characters 34-43:
-90 | Int keptRead(s Pannier[Tint]) => s[Int(1)];
-   |                                  ^^^^^^^^^
-Error: no method `read` accepts (bad$Tint); the candidate is `@primitives$I64 read(this bad$Vane)` (in `[]` with T = bad$Tint, at fixtures/typing/reject/bad/veiled.zn:88)
+File "fixtures/typing/reject/bad/veiled.zn", line 90, characters 35-44:
+90 | Tint keptRead(s Pannier[Tint]) => s[Int(1)];
+   |                                   ^^^^^^^^^
+Error: no subscript accepts (bad$Pannier[bad$Tint], @primitives$I64); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Dresser)[^bad$Cup]`; `(this bad$Dresser)[^bad$Cup, @primitives$I64]`; ...; `bad$Tint` would fill `T` of `[]`, and does not satisfy its kind `Reading`: the home package of `bad$Tint` declares no match for `@primitives$I64 read(this bad$Tint)`, a requirement of the kind `Reading` (functions.md §5)
 File "fixtures/typing/reject/bad/veiled.zn", line 95, characters 38-43:
 95 | Int sameLevel(x T Type) => echoed(x).level;
    |                                      ^^^^^
