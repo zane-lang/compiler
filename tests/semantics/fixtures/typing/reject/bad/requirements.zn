@@ -146,3 +146,12 @@ kind Twined = Type;
 Unit wind(this Twined, x T Twined);
 Unit wound(x T Twined) => Unit();
 Unit twined(x T Spun) => wound(x);
+
+/// A kind that lacks a requirement of another does not fill it (§3.12):
+/// `Lookout` requires `glance` but not `peer`, which `Peering` requires.
+kind Peering = Type;
+Int peer(this Peering);
+Int peering(x T Peering) => x:peer();
+kind Lookout = Type;
+Int glance(this Lookout);
+Int lookedOut(x T Lookout) => peering(x);

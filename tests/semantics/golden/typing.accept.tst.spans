@@ -1456,6 +1456,8 @@ package app
         expr Construct @primitives$Unit | Unit()
   decl Verb combed | Unit combed(x T Combed) {  … Int(80)); return Unit(); }
   decl Verb grained | Unit grained(x T Grained) => combed(x)
+  decl Verb tracking | Int tracking(x T Aiming) => x:sight()
+  decl Verb volleying | Int volleying(x T Volleying) => tracking(x)
   decl Type Plank | type Plank = struct { length Int; }
   decl Verb Plank | Plank() => init{ length = Int(1); }
     block | => init{ length = Int(1); }

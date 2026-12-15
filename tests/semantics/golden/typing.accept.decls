@@ -525,138 +525,142 @@
     │   │   └── signature: @primitives$Unit combed(T) #268
     │   ├── decls[202] > verb:
     │   │   └── signature: @primitives$Unit grained(T) #269
-    │   ├── decls[203] > type:
-    │   │   ├── name: Plank #270
+    │   ├── decls[203] > verb:
+    │   │   └── signature: @primitives$I64 tracking(T) #275
+    │   ├── decls[204] > verb:
+    │   │   └── signature: @primitives$I64 volleying(T) #276
+    │   ├── decls[205] > type:
+    │   │   ├── name: Plank #277
     │   │   ├── kind: value
     │   │   └── struct[0]: length : @primitives$I64
-    │   ├── decls[204] > verb:
-    │   │   └── signature: Plank() #271
-    │   ├── decls[205] > verb:
-    │   │   └── signature: @primitives$Unit sand(this app$Plank, @primitives$I64) #272
     │   ├── decls[206] > verb:
-    │   │   └── signature: Inn.vacancy() #273
+    │   │   └── signature: Plank() #278
     │   ├── decls[207] > verb:
-    │   │   └── signature: @primitives$Unit armed() #274
-    │   ├── decls[208] > type:
-    │   │   ├── name: Level #275
+    │   │   └── signature: @primitives$Unit sand(this app$Plank, @primitives$I64) #279
+    │   ├── decls[208] > verb:
+    │   │   └── signature: Inn.vacancy() #280
+    │   ├── decls[209] > verb:
+    │   │   └── signature: @primitives$Unit armed() #281
+    │   ├── decls[210] > type:
+    │   │   ├── name: Level #282
     │   │   ├── kind: value
     │   │   └── struct[0]: value : @primitives$I64
-    │   ├── decls[209] > verb:
-    │   │   └── signature: Level(@primitives$I64) #276
-    │   ├── decls[210] > type:
-    │   │   ├── name: Knob #277
+    │   ├── decls[211] > verb:
+    │   │   └── signature: Level(@primitives$I64) #283
+    │   ├── decls[212] > type:
+    │   │   ├── name: Knob #284
     │   │   ├── kind: reference
     │   │   └── struct[0]: level : app$Level
-    │   ├── decls[211] > verb:
-    │   │   └── signature: Knob(app$Level) #278
-    │   ├── decls[212] > verb:
-    │   │   └── signature: @primitives$I64 sense(&app$Knob) #279
     │   ├── decls[213] > verb:
-    │   │   └── signature: @primitives$Unit turn(this app$Level) mut #280
+    │   │   └── signature: Knob(app$Level) #285
     │   ├── decls[214] > verb:
-    │   │   └── signature: @primitives$Unit times(@primitives$I64, @concepts$Block[@primitives$I64]) #281
+    │   │   └── signature: @primitives$I64 sense(&app$Knob) #286
     │   ├── decls[215] > verb:
-    │   │   └── signature: @primitives$Unit branched(@primitives$Bool) #282
+    │   │   └── signature: @primitives$Unit turn(this app$Level) mut #287
     │   ├── decls[216] > verb:
-    │   │   └── signature: @primitives$Unit looped() #283
-    │   ├── decls[217] > type:
-    │   │   ├── name: Grip #284
+    │   │   └── signature: @primitives$Unit times(@primitives$I64, @concepts$Block[@primitives$I64]) #288
+    │   ├── decls[217] > verb:
+    │   │   └── signature: @primitives$Unit branched(@primitives$Bool) #289
+    │   ├── decls[218] > verb:
+    │   │   └── signature: @primitives$Unit looped() #290
+    │   ├── decls[219] > type:
+    │   │   ├── name: Grip #291
     │   │   ├── kind: reference
     │   │   └── struct[0]: knob : &app$Knob
-    │   ├── decls[218] > verb:
-    │   │   └── signature: Grip(&app$Knob) #285
-    │   ├── decls[219] > verb:
-    │   │   └── signature: @primitives$Unit squeeze(this app$Grip) mut #286
     │   ├── decls[220] > verb:
-    │   │   └── signature: @primitives$Unit gripped() #287
+    │   │   └── signature: Grip(&app$Knob) #292
     │   ├── decls[221] > verb:
-    │   │   └── signature: @primitives$I64 feel(app$Grip) #288
+    │   │   └── signature: @primitives$Unit squeeze(this app$Grip) mut #293
     │   ├── decls[222] > verb:
-    │   │   └── signature: @primitives$Unit felt() #289
-    │   ├── decls[223] > type:
-    │   │   ├── name: Dock #290
+    │   │   └── signature: @primitives$Unit gripped() #294
+    │   ├── decls[223] > verb:
+    │   │   └── signature: @primitives$I64 feel(app$Grip) #295
+    │   ├── decls[224] > verb:
+    │   │   └── signature: @primitives$Unit felt() #296
+    │   ├── decls[225] > type:
+    │   │   ├── name: Dock #297
     │   │   ├── kind: reference
     │   │   ├── variant[0]: full : app$Level
     │   │   └── variant[1]: empty : @primitives$I64
-    │   ├── decls[224] > verb:
-    │   │   └── signature: @primitives$I64 docked(&app$Dock) #291
-    │   ├── decls[225] > verb:
-    │   │   └── signature: @primitives$Unit bound() #292
     │   ├── decls[226] > verb:
-    │   │   └── signature: @primitives$Unit share(this app$Knob, &app$Knob) mut #293
+    │   │   └── signature: @primitives$I64 docked(&app$Dock) #298
     │   ├── decls[227] > verb:
-    │   │   └── signature: @primitives$Unit shared() #294
+    │   │   └── signature: @primitives$Unit bound() #299
     │   ├── decls[228] > verb:
-    │   │   └── signature: @primitives$Unit arms() #295
+    │   │   └── signature: @primitives$Unit share(this app$Knob, &app$Knob) mut #300
     │   ├── decls[229] > verb:
-    │   │   └── signature: @primitives$I64?@primitives$String halving(@primitives$I64) #296
-    │   └── decls[230] > verb:
-    │       └── signature: @primitives$Unit settledFirst() #297
+    │   │   └── signature: @primitives$Unit shared() #301
+    │   ├── decls[230] > verb:
+    │   │   └── signature: @primitives$Unit arms() #302
+    │   ├── decls[231] > verb:
+    │   │   └── signature: @primitives$I64?@primitives$String halving(@primitives$I64) #303
+    │   └── decls[232] > verb:
+    │       └── signature: @primitives$Unit settledFirst() #304
     └── packages[1] > package:
         ├── name: shapes
         ├── decls[0] > alias:
-        │   ├── name: Float #298
+        │   ├── name: Float #305
         │   └── target: @primitives$F64
         ├── decls[1] > alias:
-        │   ├── name: Unit #299
+        │   ├── name: Unit #306
         │   └── target: @primitives$Unit
         ├── decls[2] > alias:
-        │   ├── name: String #300
+        │   ├── name: String #307
         │   └── target: @primitives$String
         ├── decls[3] > type:
-        │   ├── name: Vec2 #301
+        │   ├── name: Vec2 #308
         │   ├── kind: value
         │   ├── struct[0]: x : @primitives$F64
         │   └── struct[1]: y : @primitives$F64
         ├── decls[4] > verb:
-        │   └── signature: Vec2(@primitives$F64, @primitives$F64) #302
+        │   └── signature: Vec2(@primitives$F64, @primitives$F64) #309
         ├── decls[5] > verb:
-        │   └── signature: Vec2.zero() #303
+        │   └── signature: Vec2.zero() #310
         ├── decls[6] > verb:
-        │   └── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #304
+        │   └── signature: Vec2{x @primitives$F64; y @primitives$F64 = ...} #311
         ├── decls[7] > verb:
-        │   └── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #305
+        │   └── signature: shapes$Vec2 +(shapes$Vec2, shapes$Vec2) #312
         ├── decls[8] > verb:
-        │   └── signature: shapes$Vec2 ~(shapes$Vec2) #306
+        │   └── signature: shapes$Vec2 ~(shapes$Vec2) #313
         ├── decls[9] > verb:
-        │   └── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #307
+        │   └── signature: shapes$Vec2 +(shapes$Vec2, @concepts$Float) #314
         ├── decls[10] > verb:
-        │   └── signature: @primitives$F64 length(this shapes$Vec2) #308
+        │   └── signature: @primitives$F64 length(this shapes$Vec2) #315
         ├── decls[11] > verb:
-        │   └── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #309
+        │   └── signature: @primitives$Unit scale(this shapes$Vec2, @primitives$F64) mut #316
         ├── decls[12] > verb:
-        │   └── signature: implicit Vec2(@concepts$Float) #310
+        │   └── signature: implicit Vec2(@concepts$Float) #317
         ├── decls[13] > type:
-        │   ├── name: Shape #311
+        │   ├── name: Shape #318
         │   ├── kind: reference
         │   ├── variant[0]: circle : @primitives$F64
         │   ├── variant[1]: square : @primitives$F64
         │   └── variant[2]: point : shapes$Vec2
         ├── decls[14] > type:
-        │   ├── name: Corner #312
+        │   ├── name: Corner #319
         │   ├── kind: value
         │   ├── enum[0]: topLeft
         │   ├── enum[1]: topRight
         │   ├── enum[2]: bottomLeft
         │   └── enum[3]: bottomRight
         ├── decls[15] > enum_map:
-        │   ├── map: shapes$Corner.label #313
+        │   ├── map: shapes$Corner.label #320
         │   └── type: @primitives$String
         ├── decls[16] > type:
-        │   ├── name: Meters #314
+        │   ├── name: Meters #321
         │   ├── kind: value
         │   └── struct[0]: _value : @primitives$F64
         ├── decls[17] > verb:
-        │   └── signature: Meters(@primitives$F64) #315
+        │   └── signature: Meters(@primitives$F64) #322
         ├── decls[18] > verb:
-        │   └── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #316
+        │   └── signature: shapes$Meters +(shapes$Meters, shapes$Meters) #323
         ├── decls[19] > verb:
-        │   └── signature: @primitives$F64 inFeet(shapes$Meters) #317
+        │   └── signature: @primitives$F64 inFeet(shapes$Meters) #324
         ├── decls[20] > verb:
-        │   └── signature: @primitives$F64 _half(@primitives$F64) #318
+        │   └── signature: @primitives$F64 _half(@primitives$F64) #325
         ├── decls[21] > verb:
-        │   └── signature: @primitives$F64 area(&shapes$Shape) #319
+        │   └── signature: @primitives$F64 area(&shapes$Shape) #326
         ├── decls[22] > verb:
-        │   └── signature: @primitives$Unit drive(this S, [@primitives$Bool|this S] mut) mut #320
+        │   └── signature: @primitives$Unit drive(this S, [@primitives$Bool|this S] mut) mut #327
         └── decls[23] > verb:
-            └── signature: implicit @primitives$String(shapes$Vec2) #321
+            └── signature: implicit @primitives$String(shapes$Vec2) #328
