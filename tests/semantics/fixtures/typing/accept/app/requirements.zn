@@ -56,11 +56,47 @@ Medal[T](held T Type) => init{ held; }
 Unit shine(this Medal[T Type]) => Unit();
 Unit buffed(x T Polished) => x:shine();
 
+/// A requirement may introduce type and number parameters (§3.11), and
+/// demands a verb generic over them: a match introduces a parameter in
+/// the same place, of the same concept, under any identifier (§3.12).
+kind Quarry = #Type;
+Unit spotted(this Quarry);
+kind Hunter = #Type;
+Unit hunt(this Hunter, target T Quarry);
+type Stag = #struct { _tines Int; }
+Stag() => init{ _tines = Int(8); }
+Unit spotted(this Stag) => Unit();
+type Longbow = #struct { _draw Int; }
+Longbow() => init{ _draw = Int(1); }
+Unit hunt(this Longbow, target U Quarry) => target:spotted();
+Unit volleyAt(this T Hunter, at U Quarry) => this:hunt(at);
+
+kind Gauged = Type;
+Int gauge(this Gauged, cells @primitives$Array[Int, n @concepts$Int]);
+type Ruler = struct { _marks Int; }
+Ruler() => init{ _marks = Int(1); }
+Int gauge(this Ruler, cells @primitives$Array[Int, m @concepts$Int]) => Int(0);
+Unit measured(x T Gauged) => Unit();
+
+/// A constructor from every integer literal, which `T(0)` calls through
+/// a type value parameter (§5.3). `Counted` wraps `Int`, whose alias of
+/// `@primitives$I64` has no home package to declare one.
+kind FromLiteral = Type;
+FromLiteral(value @concepts$Int);
+type Counted = struct { n Int; }
+Counted(value @concepts$Int) => init{ n = Int(value); }
+T fromZero(T FromLiteral) => T(0);
+
 Unit armed() {
     bow Bow();
     bow!volley();
     bow!salvo();
     merged(Scoreboard());
     buffed(Medal(Int(1)));
+    longbow Longbow();
+    stag Stag();
+    longbow:volleyAt(stag);
+    measured(Ruler());
+    zeroCount Counted = fromZero(Counted);
     return Unit();
 }

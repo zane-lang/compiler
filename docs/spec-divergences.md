@@ -126,23 +126,20 @@ the call when it fixes the value on every run before the call.
 
 ---
 
-## 18. A generic body's calls are held to its requirements only through methods and operators
+## 18. A generic body's function calls and subscripts are held to its requirements only per instance
 
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/generics.md#38-a-generic-body-reaches-a-veiled-value-only-through-the-requirements-of-the-kind-of-its-type)
+**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#38-a-generic-body-reaches-a-veiled-value-only-through-the-requirements-of-the-kind-of-its-type)
 §3.8: a generic body reaches a veiled value only through the requirements of
 the kind of its type, and every call on one resolves against those requirements.
 
 **Compiler** — a method call, an operator (and so a derived operator's
-desugared operators) and `~` on a veiled value resolve against the requirements of the
-requirements, and a call the requirements do not declare is reported where it
-is written. A function call that passes a veiled value, a subscript, and
-`T(...)` or `T.name(...)` on a type parameter are still checked per instance:
-a concrete parameter accepts a veiled argument, since the checker treats a
-veiled type as not yet known when it unifies. Restricting `T(...)` to a
-required constructor also rejects `T(0)` on the compiler's own scalar types,
-which have no home package to declare a match, so that is left until the
-spec states where such a type's matches live. Reconciling needs every every call with a veiled argument resolved against
-the requirements.
+desugared operators), `~`, and `T(...)` or `T.name(...)` on a type parameter
+resolve against the requirements of the kind of the parameter, and a call
+the requirements do not declare is reported where it is written. A function
+call that passes a veiled value and a subscript are still checked per
+instance: a concrete parameter accepts a veiled argument, since the checker
+treats a veiled type as not yet known when it unifies. Reconciling needs
+every call with a veiled argument resolved against the requirements.
 
 ---
 
@@ -185,7 +182,7 @@ arguments.
 
 ## 21. A requirement is carried only by naming the kind of the parameter
 
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/generics.md#312-a-type-satisfies-a-kind-by-declaring-a-match-for-each-requirement)
+**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#312-a-type-satisfies-a-kind-by-declaring-a-match-for-each-requirement)
 §3.12: a type satisfies a kind by declaring a match for each requirement in
 the home package of the kind of the requirement.
 

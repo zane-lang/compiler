@@ -830,8 +830,9 @@ let package_kinds env (d : decl) =
 
 (* A declaration without a body is a requirement of the one kind of its
    package that it writes where a type stands (generics.md §3.11), which
-   [Requirements] matches each type against. It introduces no parameter
-   and names no other kind as a type. *)
+   [Requirements] matches each type against. It names no other kind as a
+   type, and may introduce type and number parameters as any verb does,
+   which a match introduces too. *)
 let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
   let kinds = package_kinds env d in
   let bound = List.map (fun ((tid : Ty.type_id), self) -> (tid.Ty.name, Ty.Type (Ty.Param self))) kinds in
@@ -852,9 +853,6 @@ let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
                  | _ -> false))
               (s.S.ret :: Option.to_list s.S.abort @ List.map (fun (p : S.param) -> p.S.ty) s.S.params)
           in
-          if s.S.generics <> [] then
-            error env d.span
-              (cite "a requirement introduces no type or number parameter: the kind's name stands for the one type that satisfies it");
           match List.filter (fun (_, self) -> mentions self) kinds with
           | [ (tid, self) ] -> Hashtbl.add tables.requirements tid { self; signature = s; span = d.span }
           | [] ->
@@ -864,8 +862,8 @@ let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
           | several ->
               error env d.span
                 (cite @@ Printf.sprintf
-                   "a requirement names one kind as a type, and this one names %s; another kind enters only \
-                    on the right-hand side of an associated alias"
+                   "a requirement names one kind as a type, and this one names %s; it introduces a parameter \
+                    of another kind, as `x T Other` does, or reaches one type of it through an associated alias"
                    (String.concat " and " (List.map (fun ((tid : Ty.type_id), _) -> quote tid.Ty.name) several)))))
 
 (* What pass 4 reads and writes of the environment (docs/design/semantics.md §3):

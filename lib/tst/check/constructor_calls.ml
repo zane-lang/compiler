@@ -301,13 +301,37 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
       type_args ();
       skip_handler env ctx handle;
       invalid span
-  (* `T(...)` and `T.name(...)` on a type parameter resolve per instance,
-     against the constructors of the type that fills it (generics.md §3.8,
-     §5): where the body is declared, the value they build is veiled. *)
-  | `Veiled t ->
-      type_args ();
+  (* `T(...)` and `T.name(...)` on a type parameter resolve, where the
+     body is declared, against the constructors the kind of the parameter
+     requires (generics.md §3.8, §3.11), and build a veiled value; each
+     instance resolves them against the type that fills it. *)
+  | `Veiled t -> (
+      let veiled = Requirements.veiled_param t in
+      let required =
+        match veiled with
+        | Some p ->
+            Requirements.through env p ~wanted:(fun (s : S.t) ->
+                match s.S.kind with
+                | S.Constructor c -> c.member = member
+                (* Default: any other form of requirement, a new one included, builds nothing. *)
+                | _ -> false)
+        | None -> []
+      in
       no_handler ();
-      mk T.Expr.Invalid t span
+      match (veiled, required) with
+      | Some p, [] ->
+          type_args ();
+          Veiled.unrequired_constructor env span p member;
+          mk T.Expr.Invalid t span
+      | None, [] ->
+          type_args ();
+          mk T.Expr.Invalid t span
+      | (Some _ | None), (_ :: _ as cands) -> (
+          let what = constructor_named t member in
+          let at = Option.map (fun (n : N.Name.t) -> n.N.Name.span) name.N.Constructor_name.member in
+          match args.N.Constructor_args.node with
+          | N.Constructor_args.Positional ps -> positional_constructor_call env ctx ?at span what cands ps
+          | N.Constructor_args.Fields fs -> field_constructor_call env ctx ?at span what cands fs))
   | `Type (built, open_) -> (
       match (definition env built, member) with
       | Some (tid, Variant cases), Some m when List.mem_assoc m cases ->

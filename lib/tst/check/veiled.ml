@@ -42,6 +42,17 @@ let call env span (p : Ty.param) =
         the value itself"
        (quote p.Ty.name))
 
+(* `T(...)` or `T.name(...)` on a type parameter, where the kind of the
+   parameter requires no such constructor. *)
+let unrequired_constructor env span (p : Ty.param) member =
+  let written = p.Ty.name ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member in
+  veiled_error env span
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "this calls %s on the type parameter %s, and its kind %s requires no such constructor; a \
+        generic body builds a value of a type parameter only through a constructor the kind of \
+        the parameter requires, never one the type that fills it declares"
+       (quote (written ^ "(...)")) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)))
+
 (* `x:level()` or `x + y` on a veiled value, where the kind of its type
    requires no such verb, and no verb generic over a type parameter takes
    it. *)

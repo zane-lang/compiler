@@ -507,7 +507,7 @@
     │       │       │   └── args[0]: 3 : i64
     │       │       └── right: 6 : i64
     │       ├── body[31] > let:
-    │       │   ├── local: #45
+    │       │   ├── local: #47
     │       │   └── value: 0 : i64
     │       ├── body[32] > eval > call:
     │       │   ├── type: void
@@ -515,10 +515,10 @@
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #45 : i64
+    │       │       ├── left: local #47 : i64
     │       │       └── right: 0 : i64
     │       ├── body[33] > let:
-    │       │   ├── local: #48
+    │       │   ├── local: #52
     │       │   └── value: 0 : i32
     │       ├── body[34] > eval > call:
     │       │   ├── type: void
@@ -526,62 +526,62 @@
     │       │   └── args[0] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #48 : i32
+    │       │       ├── left: local #52 : i32
     │       │       └── right: 0 : i32
     │       ├── body[35] > hold:
-    │       │   ├── local: #52
+    │       │   ├── local: #56
     │       │   ├── scope: %4
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @50
-    │       │   │   ├── result: #51
+    │       │   │   ├── label: @54
+    │       │   │   ├── result: #55
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #49
+    │       │   │   │   ├── local: #53
     │       │   │   │   └── value: 12 : i64
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #51
+    │       │   │   │   ├── place: #55
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @50
+    │       │   │   │       ├── exit: @54
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #49 : i64
+    │       │   │   │       │   └── members[0] > member 0: local #53 : i64
     │       │   │   │       └── layout: typeValues$Port
-    │       │   │   └── body[2]: leave @50
+    │       │   │   └── body[2]: leave @54
     │       │   └── layout: typeValues$Port
     │       ├── body[36] > hold:
-    │       │   ├── local: #58
+    │       │   ├── local: #62
     │       │   ├── scope: %4
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @53
-    │       │   │   ├── result: #54
+    │       │   │   ├── label: @57
+    │       │   │   ├── result: #58
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #54
+    │       │   │   │   ├── place: #58
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @53
+    │       │   │   │       ├── exit: @57
     │       │   │   │       ├── value > expand:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   ├── label: @56
-    │       │   │   │       │   ├── result: #57
+    │       │   │   │       │   ├── label: @60
+    │       │   │   │       │   ├── result: #61
     │       │   │   │       │   ├── body[0] > let:
-    │       │   │   │       │   │   ├── local: #55
+    │       │   │   │       │   │   ├── local: #59
     │       │   │   │       │   │   └── value > deref:
     │       │   │   │       │   │       ├── type: i64
     │       │   │   │       │   │       └── ptr > offset:
     │       │   │   │       │   │           ├── within: {i64}
     │       │   │   │       │   │           ├── path: 0
-    │       │   │   │       │   │           └── base: address of #52 : ptr
+    │       │   │   │       │   │           └── base: address of #56 : ptr
     │       │   │   │       │   ├── body[1] > assign:
-    │       │   │   │       │   │   ├── place: #57
+    │       │   │   │       │   │   ├── place: #61
     │       │   │   │       │   │   └── value > escape:
-    │       │   │   │       │   │       ├── exit: @56
+    │       │   │   │       │   │       ├── exit: @60
     │       │   │   │       │   │       ├── value > record:
     │       │   │   │       │   │       │   ├── type: {i64}
-    │       │   │   │       │   │       │   └── members[0] > member 0: local #55 : i64
+    │       │   │   │       │   │       │   └── members[0] > member 0: local #59 : i64
     │       │   │   │       │   │       └── layout: typeValues$Tally[typeValues$Pair[%primitives$I64]]
-    │       │   │   │       │   └── body[2]: leave @56
+    │       │   │   │       │   └── body[2]: leave @60
     │       │   │   │       └── layout: typeValues$Tally[typeValues$Pair[%primitives$I64]]
-    │       │   │   └── body[1]: leave @53
+    │       │   │   └── body[1]: leave @57
     │       │   └── layout: typeValues$Tally[typeValues$Pair[%primitives$I64]]
     │       ├── body[37] > eval > call:
     │       │   ├── type: void
@@ -594,7 +594,7 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #58 : ptr
+    │       │       │       └── base: address of #62 : ptr
     │       │       └── right: 12 : i64
     │       ├── body[38] > eval > call:
     │       │   ├── type: void

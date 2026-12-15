@@ -9,7 +9,9 @@
    or constructor) and name, and of the requirement's signature with `K`
    replaced by the type, apart from parameter names. A generic verb
    matches when it does so with its own parameters inferred from the
-   type, each satisfying the kind of that parameter. *)
+   type, each satisfying the kind of that parameter. A requirement that
+   introduces a parameter is matched only by a verb that introduces one
+   in its place, of the same concept. *)
 
 open Env
 module S = Signature
@@ -43,6 +45,37 @@ let same_form (r : S.kind) (c : S.kind) =
 let same_name (wanted : S.t) (c : S.t) =
   match wanted.S.kind with S.Constructor _ -> true | _ -> c.S.name = wanted.S.name
 
+(* Whether two kind expressions are equal: a declared kind by its identity,
+   every other one by its structure. *)
+let rec same_kind (a : Ty.kind_expr) (b : Ty.kind_expr) =
+  match (a, b) with
+  | Ty.Value_kind, Ty.Value_kind | Ty.Reference_kind, Ty.Reference_kind -> true
+  | Ty.Declared_kind (x, _), Ty.Declared_kind (y, _) -> x = y
+  | Ty.And_kind (a1, a2), Ty.And_kind (b1, b2) | Ty.Or_kind (a1, a2), Ty.Or_kind (b1, b2) ->
+      same_kind a1 b1 && same_kind a2 b2
+  (* Default: two different forms of kind, a new one included, differ. *)
+  | _ -> false
+
+(* Whether the inferred [subst] maps exactly one of [c]'s own parameters,
+   of the same concept, to each parameter the requirement introduces: a
+   match introduces a parameter where the requirement does (generics.md
+   §3.12), and a parameter of a wider kind accepts more than the
+   requirement demands, which is not its signature. *)
+let introduces_alike (wanted : S.t) (c : S.t) subst =
+  let image (g : Ty.param) (p : Ty.param) =
+    match List.assoc_opt p.Ty.id subst with
+    | Some (Ty.Type (Ty.Param q)) | Some (Ty.Number (Ty.Number_param q)) -> q.Ty.id = g.Ty.id
+    (* Default: a parameter fixed to anything else stands for no introduced one. *)
+    | _ -> false
+  in
+  List.for_all
+    (fun (g : Ty.param) ->
+      match List.filter (image g) c.S.generics with
+      | [ p ] -> p.Ty.kind = g.Ty.kind && (g.Ty.kind = Ty.Number_kind || same_kind p.Ty.of_kind g.Ty.of_kind)
+      (* Default: none, or several of [c]'s parameters for one, is no match. *)
+      | _ -> false)
+    wanted.S.generics
+
 (* Whether [c] matches [wanted], the requirement with a type in place of [r.self]:
    the same passing mode and type at each parameter, the same result and
    abort type, with [c]'s own type parameters inferred, each satisfying the
@@ -66,7 +99,8 @@ let matches ~satisfies (wanted : S.t) (c : S.t) =
   match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) (Some []) pairs with
   | None -> false
   | Some subst ->
-      List.for_all
+      introduces_alike wanted c subst
+      && List.for_all
         (fun (p : Ty.param) ->
           match List.assoc_opt p.Ty.id subst with
           | Some (Ty.Type x) -> satisfies x p.Ty.of_kind
@@ -83,6 +117,20 @@ let home (t : Ty.t) =
   | Ty.Named (tid, _) -> Some (S.Package tid.Ty.package)
   (* Default: an intrinsic, a concept or a function type, a new one included, has no package. *)
   | _ -> None
+
+(* What a match of [wanted] introduces, when the requirement introduces a
+   parameter: one in its place, of the same concept (generics.md §3.12). *)
+let introducing (wanted : S.t) =
+  match wanted.S.generics with
+  | [] -> ""
+  | generics ->
+      let concept (g : Ty.param) =
+        match g.Ty.kind with
+        | Ty.Number_kind -> Intrinsic.concept_spelling Intrinsic.Int_concept
+        | Ty.Type_kind -> Ty.kind_to_string g.Ty.of_kind
+      in
+      Printf.sprintf " that introduces %s in its place"
+        (String.concat " and " (List.map (fun (g : Ty.param) -> quote (g.Ty.name ^ " " ^ concept g)) generics))
 
 (* The check [install] hands [Type_decls]: the first requirement of [tid]
    that [t] declares no match for, as its signature reads for [t]. A type
@@ -116,7 +164,7 @@ let missing env =
               match home t with
               | Some pkg when found_in pkg wanted -> None
               (* Default: no match, or no home package to declare one. *)
-              | _ -> Some (quote (S.to_string wanted)))
+              | _ -> Some (quote (S.to_string wanted) ^ introducing wanted))
             (Verbs.requirements verbs tid)
         in
         Hashtbl.remove asking key;

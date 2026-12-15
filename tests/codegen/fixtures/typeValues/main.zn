@@ -67,8 +67,16 @@ Unit sized(n @concepts$Int) {
 /// The generic's own parameter, passed on applied.
 ^ListRef[^Pair[T]] pairsOf(T Either) => emptyOf(^Pair[T]);
 
-/// A value of the type given, converted from a literal through it.
-T zeroOf(T Either) => T(0);
+/// A value of the type given, converted from a literal through the
+/// constructor the kind of `T` requires (generics.md §3.11). A primitive declares
+/// no match for one (§3.12), so `Whole` and `Little` wrap them.
+kind FromLiteral = Type;
+FromLiteral(value @concepts$Int);
+type Whole = struct { n Int; }
+Whole(value @concepts$Int) => init{ n = Int(value); }
+type Little = struct { n @primitives$I32; }
+Little(value @concepts$Int) => init{ n = @primitives$I32(value); }
+T zeroOf(T FromLiteral) => T(0);
 
 /// A method that passes the type it is given to a constructor.
 ^Tally[T] tallied(this Port, T Either) => Tally(T, this.n);
@@ -134,10 +142,10 @@ Unit main() {
 	steps ListRef[[Int|Int]] = emptyOf([Int|Int]);
 	steps!push(twice);
 	check(@operators$equal(steps[Int(1)](Int(3)), Int(6)));
-	zero Int = zeroOf(Int);
-	check(@operators$equal(zero, Int(0)));
-	small @primitives$I32 = zeroOf(@primitives$I32);
-	check(@operators$equal(small, @primitives$I32(0)));
+	zero Whole = zeroOf(Whole);
+	check(@operators$equal(zero.n, Int(0)));
+	small Little = zeroOf(Little);
+	check(@operators$equal(small.n, @primitives$I32(0)));
 	// A method given a type.
 	port Port(Int(12));
 	counted Tally[Pair[Int]] = port:tallied(Pair[Int]);

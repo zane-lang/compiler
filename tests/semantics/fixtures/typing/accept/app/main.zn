@@ -127,7 +127,7 @@ Holder[T](item T Type) => init{ item; }
 	return kept;
 }
 
-^T zeroed(like T Type) {
+^T zeroed(like T Zeroable) {
 	made ^T(0);
 	return made;
 }
@@ -164,8 +164,7 @@ Unit?String main() {
 	total Int = sum(pair);
 	floats Pair(Float(1.0), Float(2.0));
 	both Float = sum(floats);
-	intZeros Pair.zeros(Int);
-	smallZeros Pair.zeros(@primitives$I32);
+	grainZeros Pair.zeros(Grain);
 
 	spare ^Shape = Shape.circle(Float(1.0));
 	spare = grown(spare);
@@ -223,7 +222,7 @@ Unit?String main() {
 	shelf Holder = boxed;
 	relayedInt Int = relayed(Int(5));
 	relayedShape Shape = relayed(Shape.circle(Float(6.0)));
-	nothing Int = zeroed(Int(7));
+	nothing Grain = zeroed(Grain(7));
 
 	who String("world");
 	say(String.escaped("hello \%who\n"));
@@ -243,8 +242,15 @@ Float hypotenuse(a Float, b Float) => @math$sqrt(@math$fma(a, a, @operators$mult
 Float heading(y Float, x Float) => @math$atan2(y, x);
 
 /// A named constructor on a generic type (types.md §3.4), given its type as
-/// an argument (generics.md §5.3), converting a literal through it.
-Pair[T].zeros(T Type) => init{ left = T(0); right = T(0); }
+/// an argument (generics.md §5.3), converting a literal through the
+/// constructor the kind of `T` requires (§3.8, §3.11). `Int` aliases
+/// `@primitives$I64`, which has no home package to declare one (§3.12), so
+/// `Grain` wraps it.
+kind Zeroable = Type;
+Zeroable(value @concepts$Int);
+type Grain = struct { count Int; }
+Grain(value @concepts$Int) => init{ count = Int(value); }
+Pair[T].zeros(T Zeroable) => init{ left = T(0); right = T(0); }
 
 /// A type passed to a constructor may be applied, a reference or a verb type
 /// (generics.md §5.3): over a concrete type, over the constructor's own
@@ -277,7 +283,7 @@ Unit racks() {
 /// type it is given, a method that only reads one, and a `mut` one.
 ^@primitives$ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
 ^@primitives$ListRef[^T] emptyOf(^T #Type) => @primitives$ListRef(^T);
-T zeroOf(T Type) => T(0);
+T zeroOf(T Zeroable) => T(0);
 Int sized(this Int, T Either) => this;
 Int sized(this Int, &T #Type) => this;
 Unit bump(this Int, T Either) mut {
@@ -285,9 +291,9 @@ Unit bump(this Int, T Either) mut {
 	return Unit();
 }
 
-/// Nothing calls this. Its body converts through `T`, which is unknown
-/// until an instance fixes it, so there is nothing to report.
-T unusedZero(T Type) => T(0);
+/// Nothing calls this. Its body converts through the constructor the kind
+/// of `T` requires, which is checked where the body is declared.
+T unusedZero(T Zeroable) => T(0);
 
 Unit takers() {
 	duos ^@primitives$ListRef[^Duo[Int]] = emptyOf(^Duo[Int]);
@@ -296,8 +302,7 @@ Unit takers() {
 	bumped Int = Int(0);
 	bumped!bump(Duo[Int]);
 	calls ^@primitives$ListRef[[Int|Float]] = emptyOf([Int|Float]);
-	zero Int = zeroOf(Int);
-	small @primitives$I32 = zeroOf(@primitives$I32);
+	zero Grain = zeroOf(Grain);
 	read Int = Int(3):sized(Duo[Float]);
 	return Unit();
 }

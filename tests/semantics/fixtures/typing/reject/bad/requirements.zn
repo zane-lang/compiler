@@ -61,5 +61,23 @@ kind Bullseye = #Type;
 Unit aim(this Aimer, at Bullseye);
 Unit idle(x Int);
 
-/// A requirement introduces no parameter.
-Unit tagged(this Aimer, x T Type);
+/// A requirement that introduces a parameter is matched only by a verb
+/// that introduces one in its place, of the same concept: not by a
+/// concrete type, and not by a wider kind.
+kind Prey = #Type;
+kind Stalker = #Type;
+Unit stalk(this Stalker, prey T Prey);
+type Hare = #struct { _ears Int; }
+Hare() => init{ _ears = Int(2); }
+type Snare = #struct { _loops Int; }
+Snare() => init{ _loops = Int(1); }
+Unit stalk(this Snare, prey Hare) => Unit();
+type Net = #struct { _knots Int; }
+Net() => init{ _knots = Int(1); }
+Unit stalk(this Net, prey U #Type) => Unit();
+Unit ambush(this T Stalker) => Unit();
+Unit trapped() {
+    Snare():ambush();
+    Net():ambush();
+    return Unit();
+}

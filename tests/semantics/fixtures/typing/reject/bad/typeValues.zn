@@ -22,6 +22,8 @@ Hopper[T](T Type) => init{ items = @primitives$ListRef(T); }
 Int counted(value Int) => value;
 Int sized(this Int, T Type) => this;
 type Knell = struct { tone Int; }
+/// `T(0)` needs a kind that requires a constructor from `@concepts$Int`
+/// (generics.md §3.8, §5.3); `Type` requires none.
 T zeroOf(T Type) => T(0);
 type Carillon = struct { tone Int; }
 Carillon{tone Int;} => init{ tone; }

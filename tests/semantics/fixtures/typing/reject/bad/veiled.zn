@@ -22,7 +22,10 @@ Int read(this Reading);
 // Legal: hold it, call a method the kind of it requires, a function, an operator
 // and a constructor on it, and pass it on.
 Int dialed(x T Reading) => x:read();
-T rebuilt(x T Type) {
+kind Remade = Type;
+Remade(level Int);
+Remade.from(level Int);
+T rebuilt(x T Remade) {
     fresh T = T(Int(1));
     named T = T.from(Int(2));
     return x;
@@ -63,9 +66,10 @@ Unit skimmedCalls() {
     return Unit();
 }
 
-// `T.name(...)` is always a named-constructor call. A type that declares
-// none of that name makes the instance ill-formed, which is reported at
-// the type's origin, with the path from there to the call.
+// `T.name(...)` is always a named-constructor call, and `T(...)` a
+// constructor call: each resolves against the constructors the kind of `T`
+// requires (generics.md §3.8, §3.11). `Type` requires none, so the call is
+// reported where it is written, never at an instance.
 T freshened(x T Type) => T.fresh();
 T relayed(x T Type) => freshened(x);
 

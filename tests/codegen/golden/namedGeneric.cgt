@@ -16,7 +16,7 @@
     │   ├── params:
     │   ├── ret: void
     │   ├── body[0] > let:
-    │   │   ├── local: #3
+    │   │   ├── local: #7
     │   │   └── value > record:
     │   │       ├── type: {i64, i64}
     │   │       ├── members[0] > member 0: 0 : i64
@@ -33,7 +33,7 @@
     │   │       │   ├── left > member:
     │   │       │   │   ├── type: i64
     │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #3 : {i64, i64}
+    │   │       │   │   └── value: local #7 : {i64, i64}
     │   │       │   └── right: 7 : i64
     │   │       └── right: 7 : i64
     │   ├── body[2] > eval > call:
@@ -45,10 +45,10 @@
     │   │       ├── left > member:
     │   │       │   ├── type: i64
     │   │       │   ├── index: 1
-    │   │       │   └── value: local #3 : {i64, i64}
+    │   │       │   └── value: local #7 : {i64, i64}
     │   │       └── right: 0 : i64
     │   ├── body[3] > let:
-    │   │   ├── local: #6
+    │   │   ├── local: #14
     │   │   └── value > record:
     │   │       ├── type: {i32, i32}
     │   │       ├── members[0] > member 0: 0 : i32
@@ -65,7 +65,7 @@
     │   │       │   ├── left > member:
     │   │       │   │   ├── type: i32
     │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #6 : {i32, i32}
+    │   │       │   │   └── value: local #14 : {i32, i32}
     │   │       │   └── right: 3 : i32
     │   │       └── right: 3 : i32
     │   ├── body[5] > eval > call:
@@ -77,10 +77,10 @@
     │   │       ├── left > member:
     │   │       │   ├── type: i32
     │   │       │   ├── index: 1
-    │   │       │   └── value: local #6 : {i32, i32}
+    │   │       │   └── value: local #14 : {i32, i32}
     │   │       └── right: 0 : i32
     │   ├── body[6] > let:
-    │   │   ├── local: #9
+    │   │   ├── local: #21
     │   │   └── value > record:
     │   │       ├── type: {i64, i64}
     │   │       ├── members[0] > member 0: 0 : i64
@@ -94,27 +94,27 @@
     │   │       ├── left > member:
     │   │       │   ├── type: i64
     │   │       │   ├── index: 0
-    │   │       │   └── value: local #9 : {i64, i64}
+    │   │       │   └── value: local #21 : {i64, i64}
     │   │       └── right > member:
     │   │           ├── type: i64
     │   │           ├── index: 0
-    │   │           └── value: local #3 : {i64, i64}
+    │   │           └── value: local #7 : {i64, i64}
     │   ├── body[8] > let:
-    │   │   ├── local: #13
+    │   │   ├── local: #25
     │   │   └── value > expand:
     │   │       ├── type: {i64, i64}
-    │   │       ├── label: @11
-    │   │       ├── result: #12
+    │   │       ├── label: @23
+    │   │       ├── result: #24
     │   │       ├── body[0] > let:
-    │   │       │   ├── local: #10
+    │   │       │   ├── local: #22
     │   │       │   └── value: 2 : i64
     │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #12
+    │   │       │   ├── place: #24
     │   │       │   └── value > record:
     │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── members[0] > member 0: local #10 : i64
-    │   │       │       └── members[1] > member 1: local #10 : i64
-    │   │       └── body[2]: leave @11
+    │   │       │       ├── members[0] > member 0: local #22 : i64
+    │   │       │       └── members[1] > member 1: local #22 : i64
+    │   │       └── body[2]: leave @23
     │   ├── body[9] > eval > call:
     │   │   ├── type: void
     │   │   ├── fn: namedGeneric$check(%primitives$Bool)
@@ -127,28 +127,28 @@
     │   │       │   ├── left > member:
     │   │       │   │   ├── type: i64
     │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #13 : {i64, i64}
+    │   │       │   │   └── value: local #25 : {i64, i64}
     │   │       │   └── right > member:
     │   │       │       ├── type: i64
     │   │       │       ├── index: 1
-    │   │       │       └── value: local #13 : {i64, i64}
+    │   │       │       └── value: local #25 : {i64, i64}
     │   │       └── right: 4 : i64
     │   ├── body[10] > let:
-    │   │   ├── local: #17
+    │   │   ├── local: #29
     │   │   └── value > expand:
     │   │       ├── type: {f64, f64}
-    │   │       ├── label: @15
-    │   │       ├── result: #16
+    │   │       ├── label: @27
+    │   │       ├── result: #28
     │   │       ├── body[0] > let:
-    │   │       │   ├── local: #14
+    │   │       │   ├── local: #26
     │   │       │   └── value: 0x1p-1 : f64
     │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #16
+    │   │       │   ├── place: #28
     │   │       │   └── value > record:
     │   │       │       ├── type: {f64, f64}
-    │   │       │       ├── members[0] > member 0: local #14 : f64
-    │   │       │       └── members[1] > member 1: local #14 : f64
-    │   │       └── body[2]: leave @15
+    │   │       │       ├── members[0] > member 0: local #26 : f64
+    │   │       │       └── members[1] > member 1: local #26 : f64
+    │   │       └── body[2]: leave @27
     │   ├── body[11] > eval > call:
     │   │   ├── type: void
     │   │   ├── fn: namedGeneric$check(%primitives$Bool)
@@ -161,11 +161,11 @@
     │   │       │   ├── left > member:
     │   │       │   │   ├── type: f64
     │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #17 : {f64, f64}
+    │   │       │   │   └── value: local #29 : {f64, f64}
     │   │       │   └── right > member:
     │   │       │       ├── type: f64
     │   │       │       ├── index: 1
-    │   │       │       └── value: local #17 : {f64, f64}
+    │   │       │       └── value: local #29 : {f64, f64}
     │   │       └── right: 0x1p+0 : f64
     │   └── body[12] > return: unit : void
     └── funcs[2] > func:
