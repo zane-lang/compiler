@@ -65,7 +65,7 @@ Unit main() {
 	frame Frame(Plug(far));
 	rack Rack(far);
 	pin Pin[Port] = Pin(far);
-	arr @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef([r, r]);
+	arr @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([r, r]);
 	plugs ListRef[Plug] = @primitives$ListRef(Plug);
 	plugs!push(Plug(far));
 	passer &Port(p &Port) => p;

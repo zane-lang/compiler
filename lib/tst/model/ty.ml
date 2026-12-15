@@ -684,6 +684,11 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      resolve -- or a generic body checked with its parameters unknown -- still
      fixes the parameter, and code that depends on the parameter is accepted
      rather than left unbound. *)
+  (* A verb's type parameter is never filled with an `&` or `^` type
+     (generics.md §3.10): nested in a type, `ListRef[T]` does not match a
+     `ListRef[&Enemy]`, which only `ListRef[&T]` matches. A value argument
+     reaches here without its own mode ([held_as]). *)
+  | Param p, (Reference _ | Roaming _) when is_open p -> None
   | Param p, _ when is_open p -> (
       match List.assoc_opt p.id s with
       | Some (Type bound) -> if agrees bound actual then Some s else None

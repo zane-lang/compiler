@@ -88,11 +88,25 @@ let is_method s = match s.kind with Method | Subscript -> true | _ -> false
 let is_implicit s =
   match s.kind with Constructor { implicit; _ } -> implicit | _ -> false
 
+(* An explicit type or number parameter as its declaration writes it: its
+   mark, its name and its kind, `&T #Type` (generics.md §3.10). *)
+let explicit_text (p : param) (b : Ty.param) =
+  match b.Ty.kind with
+  | Ty.Number_kind -> p.name ^ " @concepts$Int"
+  | Ty.Type_kind ->
+      let mark =
+        match p.ty with
+        | Ty.Reference _ -> "&"
+        | Ty.Roaming _ -> "^"
+        (* Default: a plain parameter, a new type included, writes no mark. *)
+        | _ -> ""
+      in
+      mark ^ p.name ^ " " ^ Ty.kind_to_string b.Ty.of_kind
+
 let to_string s =
   let param (p : param) =
     match p.binds with
-    | Some b -> (
-        p.name ^ match b.Ty.kind with Ty.Type_kind -> " Type" | Ty.Number_kind -> " @concepts$Int")
+    | Some b -> explicit_text p b
     | None ->
         let this_ = if is_method s && p.name = "this" then "this " else "" in
         this_ ^ Ty.to_string p.ty

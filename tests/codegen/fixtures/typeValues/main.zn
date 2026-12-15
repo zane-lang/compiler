@@ -28,6 +28,7 @@ Port(n Int) => init{ n; }
 /// Records only how many of its type it was built for.
 type Tally[T Type or #Type] = #struct { count Int; }
 Tally[T](T Type or #Type, count Int) => init{ count; }
+Tally[&T](&T #Type, count Int) => init{ count; }
 
 type Bag[T Type or #Type] = #struct { items ListRef[Pair[T]]; }
 Bag[T](T Type or #Type) => init{ items = @primitives$ListRef(Pair[T]); }
@@ -73,6 +74,12 @@ T zeroOf(T Type or #Type) => T(0);
 
 /// A `mut` method given a type, which counts one more of it.
 Unit grow(this Tally[T Type or #Type], U Type or #Type) mut {
+	this.count = @operators$add(this.count, Int(1));
+	return Unit();
+}
+
+/// The same on a tally of references, which a verb reaches through `[&T]`.
+Unit grow(this Tally[&T #Type], U Type or #Type) mut {
 	this.count = @operators$add(this.count, Int(1));
 	return Unit();
 }

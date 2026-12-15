@@ -1,0 +1,39 @@
+package bad;
+
+/// A verb never binds a type parameter to a `^` or `&` type (generics.md
+/// §3.10).
+type Badge = #struct { n Int; }
+
+Badge(n Int) => init{ n; }
+
+/// An explicit `^T` or `&T` parameter marks a reference type, so its kind
+/// is within `#Type`.
+Int lentValue(&T Type) => Int(1);
+Int ownedValue(^T Type or #Type) => Int(1);
+
+/// Two overloads on one side of the value/reference axis are one overload,
+/// whatever their kinds (functions.md §4.1).
+Int heldBy(value ^T Type or #Type) => Int(1);
+Int heldBy(value ^T #Type) => Int(2);
+
+/// A plain explicit `T` takes no `&` or `^` type, and an `&T` one no bare
+/// type.
+Int plainOnly(T Type or #Type) => Int(1);
+Int lentOnly(&T #Type) => Int(1);
+
+/// A nested `T` never matches an `&` type: only `[&T]` takes a list of
+/// references.
+Int ownersOnly(values &@primitives$ListRef[T Type or #Type]) => Int(1);
+
+/// Outside a verb's signature a marked introduction is not written.
+type Pinned[T #Type] = #struct { at @primitives$ListRef[&U #Type]; }
+
+Unit marked() {
+	badge Badge(Int(1));
+	plainCall Int = plainOnly(&Badge);
+	roaming Int = plainOnly(^Badge);
+	lentCall Int = lentOnly(Badge);
+	refs @primitives$ListRef[&Badge] = @primitives$ListRef(&Badge);
+	owners Int = ownersOnly(refs);
+	return Unit();
+}

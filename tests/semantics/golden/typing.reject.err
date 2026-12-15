@@ -65,7 +65,7 @@ Error: this stores a reference to `tokens` in the caller's result, which outlive
 File "fixtures/typing/reject/bad/binders.zn", line 105, characters 5-42:
 105 |     @controlflow$run(Token(Int(1)), body);
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: no `@controlflow$run` accepts (bad$Token, @concepts$Block[&bad$Token]); the candidate is `@primitives$Unit @controlflow$run(T, @concepts$Block[T])`; one argument fixes `T` to `bad$Token` and another to `&bad$Token`, and every marked occurrence of a type parameter must fix the same type
+Error: no `@controlflow$run` accepts (bad$Token, @concepts$Block[&bad$Token]); the candidates are `@primitives$Unit @controlflow$run(T, @concepts$Block[T])`; `@primitives$Unit @controlflow$run(&T, @concepts$Block[&T])`; `&bad$Token` would fill `T`, and a verb's type parameter is never filled with a `^` or `&` type: a verb reaches a type that holds references through a nested `[&T #Type]`, or owners through `[^T #Type]` (generics.md §3.10)
 File "fixtures/typing/reject/bad/binders.zn", line 110, characters 5-18:
 110 |     handsOn(body);
     |     ^^^^^^^^^^^^^
@@ -617,7 +617,7 @@ Error: `[@primitives$Unit|this @primitives$List[@concepts$Int]]` holds `@concept
 File "fixtures/typing/reject/bad/concepts.zn", line 94, characters 5-17:
 94 |     pick(Int, 1);
    |     ^^^^^^^^^^^^
-Error: no `pick` accepts (Type, @concepts$Int); the candidate is `@primitives$Unit pick(T Type, T)`; one argument fixes `T` to `@primitives$I64` and another to `@concepts$Int`, and every marked occurrence of a type parameter must fix the same type: wrap the literal in the type the other argument fixes, as `@primitives$I64(...)`, or declare the parameter the literal is passed to with a bare `T`, so the literal converts
+Error: no `pick` accepts (type @primitives$I64, @concepts$Int); the candidate is `@primitives$Unit pick(T Type, T)`; one argument fixes `T` to `@primitives$I64` and another to `@concepts$Int`, and every marked occurrence of a type parameter must fix the same type: wrap the literal in the type the other argument fixes, as `@primitives$I64(...)`, or declare the parameter the literal is passed to with a bare `T`, so the literal converts
 File "fixtures/typing/reject/bad/concepts.zn", line 95, characters 5-26:
 95 |     trailing(Count(1), 1);
    |     ^^^^^^^^^^^^^^^^^^^^^
@@ -1198,6 +1198,38 @@ File "fixtures/typing/reject/bad/math.zn", line 18, characters 37-47:
 18 | F64 tangentHyperbolic(value F64) => @math$tanh(value);
    |                                     ^^^^^^^^^^
 Error: no intrinsic operation named `@math$tanh`
+File "fixtures/typing/reject/bad/modes.zn", line 11, characters 15-22:
+11 | Int lentValue(&T Type) => Int(1);
+   |               ^^^^^^^
+Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; an explicit `^` or `&` type parameter takes only a reference type, so its kind is within `#Type` (generics.md §3.10)
+File "fixtures/typing/reject/bad/modes.zn", line 12, characters 16-32:
+12 | Int ownedValue(^T Type or #Type) => Int(1);
+   |                ^^^^^^^^^^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Type or #Type` a value type satisfies; an explicit `^` or `&` type parameter takes only a reference type, so its kind is within `#Type` (generics.md §3.10)
+File "fixtures/typing/reject/bad/modes.zn", line 17, characters 1-37:
+17 | Int heldBy(value ^T #Type) => Int(2);
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: this function takes the same parameter types as the one at fixtures/typing/reject/bad/modes.zn:16, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
+File "fixtures/typing/reject/bad/modes.zn", line 29, characters 57-65:
+29 | type Pinned[T #Type] = #struct { at @primitives$ListRef[&U #Type]; }
+   |                                                         ^^^^^^^^
+Error: a marked introduction is written only in a verb's signature, where `[&T #Type]` introduces `T` as the object type of the references a type holds
+File "fixtures/typing/reject/bad/modes.zn", line 33, characters 21-38:
+33 |     plainCall Int = plainOnly(&Badge);
+   |                     ^^^^^^^^^^^^^^^^^
+Error: no `plainOnly` accepts (type &bad$Badge); the candidate is `@primitives$I64 plainOnly(T Type or #Type)`
+File "fixtures/typing/reject/bad/modes.zn", line 34, characters 19-36:
+34 |     roaming Int = plainOnly(^Badge);
+   |                   ^^^^^^^^^^^^^^^^^
+Error: no `plainOnly` accepts (type ^bad$Badge); the candidate is `@primitives$I64 plainOnly(T Type or #Type)`
+File "fixtures/typing/reject/bad/modes.zn", line 35, characters 20-35:
+35 |     lentCall Int = lentOnly(Badge);
+   |                    ^^^^^^^^^^^^^^^
+Error: no `lentOnly` accepts (type bad$Badge); the candidate is `@primitives$I64 lentOnly(&T #Type)`
+File "fixtures/typing/reject/bad/modes.zn", line 37, characters 18-34:
+37 |     owners Int = ownersOnly(refs);
+   |                  ^^^^^^^^^^^^^^^^
+Error: no `ownersOnly` accepts (@primitives$ListRef[&bad$Badge]); the candidate is `@primitives$I64 ownersOnly(&@primitives$ListRef[T])`; `&bad$Badge` would fill `T`, and a verb's type parameter is never filled with a `^` or `&` type: a verb reaches a type that holds references through a nested `[&T #Type]`, or owners through `[^T #Type]` (generics.md §3.10)
 File "fixtures/typing/reject/bad/moves.zn", line 21, characters 13-23:
 21 |     b Cup = saucer.cup;
    |             ^^^^^^^^^^
@@ -1526,20 +1558,20 @@ File "fixtures/typing/reject/bad/readonly.zn", line 142, characters 5-6:
 142 |     b!fill();
     |     ^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 239, characters 5-9:
-239 |     rack!use();
+File "fixtures/typing/reject/bad/readonly.zn", line 246, characters 5-9:
+246 |     rack!use();
     |     ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 247, characters 5-9:
-247 |     rack!use();
+File "fixtures/typing/reject/bad/readonly.zn", line 254, characters 5-9:
+254 |     rack!use();
     |     ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 258, characters 12-13:
-258 |     counts[k!scribble()] = Int(1);
+File "fixtures/typing/reject/bad/readonly.zn", line 265, characters 12-13:
+265 |     counts[k!scribble()] = Int(1);
     |            ^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
-File "fixtures/typing/reject/bad/readonly.zn", line 275, characters 49-53:
-275 |     @controlflow$branch(true, { this!hold(pen); this!hold(pen); });
+File "fixtures/typing/reject/bad/readonly.zn", line 282, characters 49-53:
+282 |     @controlflow$branch(true, { this!hold(pen); this!hold(pen); });
     |                                                 ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
@@ -1602,9 +1634,9 @@ File "fixtures/typing/reject/bad/scopes.zn", line 73, characters 13-24:
 73 |         r = match (t) {
    |             ^^^^^^^^^^^
 Error: this stores a reference to `near`, whose block ends before `r`'s does
-File "fixtures/typing/reject/bad/scopes.zn", line 91, characters 15-40:
-91 |         row = @primitives$ArrayRef([r]);
-   |               ^^^^^^^^^^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/scopes.zn", line 91, characters 15-45:
+91 |         row = @primitives$ArrayRef.refs([r]);
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this stores a reference to `near`, whose block ends before `row`'s does
 File "fixtures/typing/reject/bad/scopes.zn", line 92, characters 15-48:
 92 |         row = @primitives$ArrayRef.refs([near]);
@@ -1718,24 +1750,24 @@ File "fixtures/typing/reject/bad/sources.zn", line 114, characters 38-45:
 114 |     counts @primitives$ArrayRef.refs([count]);
     |                                      ^^^^^^^
 Error: `@primitives$I64` is a value type, and it fills an `&` at the result of `@primitives$ArrayRef.refs`; `&` marks only a reference type, since a value is never referenced, only copied
-File "fixtures/typing/reject/bad/sources.zn", line 129, characters 39-46:
-129 | Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
+File "fixtures/typing/reject/bad/sources.zn", line 130, characters 39-46:
+130 | Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
     |                                       ^^^^^^^
-Error: a marked introduction is written only on a parameter's own type, or as the element of a parameter's `@concepts$Array`, where it is the mode each element is passed in
-File "fixtures/typing/reject/bad/sources.zn", line 133, characters 14-84:
-133 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
+Error: `^T` marks the type parameter `T`, whose kind `Type` a value type satisfies; a `^` or `&` in a type argument marks only a reference type, so the parameter's kind is within `#Type` (generics.md §3.10)
+File "fixtures/typing/reject/bad/sources.zn", line 134, characters 14-84:
+134 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `@primitives$ArrayRef[@concepts$Array[T, n], 1]` holds `@concepts$Array[T, n]`, a concept type, which is never storage, so it cannot be in the type of the parameter `row`
-File "fixtures/typing/reject/bad/sources.zn", line 133, characters 55-62:
-133 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
+Error: `@primitives$ArrayRef[@concepts$Array[&T, n], 1]` holds `@concepts$Array[&T, n]`, a concept type, which is never storage, so it cannot be in the type of the parameter `row`
+File "fixtures/typing/reject/bad/sources.zn", line 134, characters 55-62:
+134 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
     |                                                       ^^^^^^^
-Error: a marked introduction is written only on a parameter's own type, or as the element of a parameter's `@concepts$Array`, where it is the mode each element is passed in
-File "fixtures/typing/reject/bad/sources.zn", line 140, characters 19-23:
-140 |     settled Peal([bell]);
+Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; a `^` or `&` in a type argument marks only a reference type, so the parameter's kind is within `#Type` (generics.md §3.10)
+File "fixtures/typing/reject/bad/sources.zn", line 141, characters 19-23:
+141 |     settled Peal([bell]);
     |                   ^^^^
 Error: `bell` is a settled owner, which may be referenced and so never moves; an owner that is to move is declared `^T`
-File "fixtures/typing/reject/bad/sources.zn", line 141, characters 18-30:
-141 |     fresh Chime([Bell(Int(9))]);
+File "fixtures/typing/reject/bad/sources.zn", line 142, characters 18-30:
+142 |     fresh Chime([Bell(Int(9))]);
     |                  ^^^^^^^^^^^^
 Error: a new reference names a place, and this is a temporary value
 File "fixtures/typing/reject/bad/spawns.zn", line 44, characters 11-15:
@@ -1857,7 +1889,7 @@ Error: no method `pin` accepts (bad$Pins, @primitives$I64); the candidate is `@p
 File "fixtures/typing/reject/bad/subjects.zn", line 19, characters 5-15:
 19 |     s!tag(Int);
    |     ^^^^^^^^^^
-Error: no method `tag` accepts (bad$Pins, Type); the candidate is `@primitives$Unit tag(this T, T Type) mut`
+Error: no method `tag` accepts (bad$Pins, type @primitives$I64); the candidate is `@primitives$Unit tag(this T, T Type) mut`
 File "fixtures/typing/reject/bad/temporary.zn", line 12, characters 10-34:
 12 |     hear(Note(@primitives$I64(1)));
    |          ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1898,14 +1930,10 @@ File "fixtures/typing/reject/bad/typeValues.zn", line 40, characters 30-36:
 40 |     introduced Hopper(Couple[U Type]);
    |                              ^^^^^^
 Error: `U` introduces a parameter, which only a verb signature may do; a type lists its parameters in its `[ ]` header
-File "fixtures/typing/reject/bad/typeValues.zn", line 41, characters 20-25:
+File "fixtures/typing/reject/bad/typeValues.zn", line 41, characters 13-26:
 41 |     roaming Hopper(^Gong);
-   |                    ^^^^^
-Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
-File "fixtures/typing/reject/bad/typeValues.zn", line 42, characters 25-31:
-42 |     roamingValue Hopper(^Knell);
-   |                         ^^^^^^
-Error: `^bad$Knell` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
+   |             ^^^^^^^^^^^^^
+Error: no `Hopper` accepts (type ^bad$Gong); the candidate is `Hopper(T Type)`
 File "fixtures/typing/reject/bad/typeValues.zn", line 42, characters 25-31:
 42 |     roamingValue Hopper(^Knell);
    |                         ^^^^^^
@@ -1922,14 +1950,14 @@ File "fixtures/typing/reject/bad/typeValues.zn", line 45, characters 59-75:
 45 |     fnTooMany ^@primitives$ListRef[Couple[Int]] = emptyOf(Couple[Int, Int]);
    |                                                           ^^^^^^^^^^^^^^^^
 Error: `Couple` takes 1 type argument, and 2 were written
-File "fixtures/typing/reject/bad/typeValues.zn", line 46, characters 34-39:
+File "fixtures/typing/reject/bad/typeValues.zn", line 46, characters 21-40:
 46 |     fnRoaming Int = Int(1):sized(^Gong);
-   |                                  ^^^^^
-Error: `^bad$Gong` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a type argument
+   |                     ^^^^^^^^^^^^^^^^^^^
+Error: no method `sized` accepts (@primitives$I64, type ^bad$Gong); the candidate is `@primitives$I64 sized(this @primitives$I64, T Type)`
 File "fixtures/typing/reject/bad/typeValues.zn", line 47, characters 24-36:
 47 |     typeForValue Int = counted(Int);
    |                        ^^^^^^^^^^^^
-Error: no `counted` accepts (Type); the candidates are `@primitives$Unit counted(n @concepts$Int, @concepts$Block[@primitives$I64])`; `@primitives$I64 counted(@primitives$I64)`
+Error: no `counted` accepts (type @primitives$I64); the candidates are `@primitives$Unit counted(n @concepts$Int, @concepts$Block[@primitives$I64])`; `@primitives$I64 counted(@primitives$I64)`
 File "fixtures/typing/reject/bad/typeValues.zn", line 48, characters 46-61:
 48 |     valueForType ^@primitives$ListRef[Int] = emptyOf(Int(1));
    |                                              ^^^^^^^^^^^^^^^
@@ -1949,11 +1977,11 @@ Error: `@concepts$Int` is a concept type, and only a named verb's parameter may 
 File "fixtures/typing/reject/bad/typeValues.zn", line 53, characters 21-31:
 53 |     bothTypes Int = Int * Gong;
    |                     ^^^^^^^^^^
-Error: no operator `*` is declared for (Type, Type) in the home package of either operand
+Error: no operator `*` is declared for (type @primitives$I64, type bad$Gong) in the home package of either operand
 File "fixtures/typing/reject/bad/typeValues.zn", line 54, characters 22-35:
 54 |     noOperator Int = Int(1) * Gong;
    |                      ^^^^^^^^^^^^^
-Error: no operator `*` is declared for (@primitives$I64, Type) in the home package of either operand
+Error: no operator `*` is declared for (@primitives$I64, type bad$Gong) in the home package of either operand
 File "fixtures/typing/reject/bad/typeValues.zn", line 55, characters 16-19:
 55 |     kept Int = Int;
    |                ^^^

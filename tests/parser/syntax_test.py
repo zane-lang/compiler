@@ -287,6 +287,15 @@ class DeclarationTests(ParserSyntaxTestCase):
         self.assert_rejects("Unit use() { kind Int(1); }")
         self.assert_rejects("kind Bare;")
 
+    def test_an_explicit_type_parameter_may_write_a_mark(self) -> None:
+        # generics.md §3.10: an explicit type parameter is written `T Kind`,
+        # `^T Kind` or `&T Kind`, and a nested type in a verb's parameter
+        # writes `[&T #Type]` or `[^T #Type]`.
+        self.assert_parses("ListRef[&T](&T #Type) => init{ items = @primitives$ListRef(&T); }")
+        self.assert_parses("Int named(^T #Type) => Int(2);")
+        self.assert_parses("Int counted(values &ListRef[&T #Type]) => Int(1);")
+        self.assert_parses("Unit use() { squad ListRef(^Enemy); refs ListRef(&Enemy); }")
+
     def test_a_number_parameter_is_declared_with_the_integer_concept(self) -> None:
         # generics.md §3.3: a number parameter is declared `n
         # @concepts$Int`, the concept type an integer literal carries, in

@@ -454,6 +454,13 @@ let constructors =
       ctor ~generics:[ list_ref_element ] I.List_ref I.New_list
         [ param ~binds:list_ref_element "T" (Ty.Concept Ty.Type_value) ]
         (prim I.List_ref ~args:[ Ty.Type (Ty.Param list_ref_element) ]);
+      (* An empty list of references, `@primitives$ListRef(&Enemy)`: the
+         explicit `&T #Type` parameter takes an `&` type and fills `T` with
+         its object type (generics.md §3.10, §8.6). *)
+      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+       ctor ~generics:[ t ] I.List_ref I.New_list
+         [ param ~binds:t "T" (Ty.Reference (Ty.Concept Ty.Type_value)) ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param t)) ]));
     ]
 
 let subscripts =
@@ -484,6 +491,21 @@ let subscripts =
       (prim I.List_ref ~args:[ Ty.Type (Ty.Param list_ref_element) ])
       (Ty.Param list_ref_element);
   ]
+  (* A container of references has a subscript of its own, since a verb's
+     `T` is never an `&` type (generics.md §3.10, §8.6): its element is the
+     `&T` the container holds. *)
+  @ (let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+     let ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+     let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+     [
+       subscript [ ref_element; ref_length ]
+         (prim I.Array_ref
+            ~args:[ Ty.Type (Ty.Reference (Ty.Param ref_element)); Ty.Number (Ty.Number_param ref_length) ])
+         (Ty.Reference (Ty.Param ref_element));
+       subscript [ list_ref_element ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param list_ref_element)) ])
+         (Ty.Reference (Ty.Param list_ref_element));
+     ])
 
 (* Methods, keyed by name. A runtime type's methods are stated over storage
    primitives (effects.md §6.6). *)
@@ -668,6 +690,25 @@ let methods =
             (Ty.Roaming (Ty.Param list_element));
         ])
       [ I.List; I.List_ref ]
+  (* A `ListRef` of references takes each new element as an `&T` and gives
+     one back, since a verb's `T` is never an `&` type (generics.md §3.10,
+     §8.6). *)
+  @
+  let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+  let list = prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param element)) ] in
+  let held = Ty.Reference (Ty.Param element) in
+  [
+    meth ~generics:[ element ] ~is_mut:true ~rests:[ (1, 0) ] "primitives" "push" I.Push
+      [ param "this" list; param "value" held ]
+      (prim I.Unit);
+    meth ~generics:[ element ] "primitives" "size" I.Size [ param "this" list ] (prim I.I64);
+    meth ~generics:[ element ] ~is_mut:true "primitives" "remove" I.Remove
+      [ param "this" list; param "index" (prim I.I64) ]
+      held;
+    meth ~generics:[ element ] ~is_mut:true "primitives" "swapRemove" I.Swap_remove
+      [ param "this" list; param "index" (prim I.I64) ]
+      held;
+  ]
 
 (* A worker pool's methods (concurrency.md §6.2, §6.6). `start` has four
    overloads, with state or without and with event sources or without,
@@ -830,6 +871,12 @@ let control_functions =
     f ~blocks:[ (1, I.Passes_unit) ] "branch" I.Branch [ param "condition" (prim I.Bool); param "body" (Ty.Concept (Ty.Block (prim I.Unit))) ];
     f ~blocks:[ (1, I.Pass_number) ] ~often:[ 1 ] "repeat" I.Repeat [ param "count" (prim I.I64); param "body" (Ty.Concept (Ty.Block (prim I.I64))) ];
     f ~generics:[ t ] ~blocks:[ (1, I.Passes_argument 0) ] "run" I.Run [ param "value" (Ty.Param t); param "body" (Ty.Concept (Ty.Block (Ty.Param t))) ];
+    (* `T` is never an `&` type, so a second overload passes the block a
+       reference: chosen when the argument's type is an `&` type
+       (control-flow.md §4.1). *)
+    (let r = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+     f ~generics:[ r ] ~blocks:[ (1, I.Passes_argument 0) ] "run" I.Run
+       [ param "value" (Ty.Reference (Ty.Param r)); param "body" (Ty.Concept (Ty.Block (Ty.Reference (Ty.Param r)))) ]);
     f ~exits:true "exitFromCall" I.Exit_from_call [];
   ]
   @ List.map worker [ ("work", I.Work, []); ("register", I.Register, [ param "source" (prim I.Event_source) ]) ]
@@ -871,7 +918,7 @@ let written_params (s : S.t) =
 let signature_text (s : S.t) =
   let param (p : S.param) =
     match p.S.binds with
-    | Some b -> p.S.name ^ (match b.Ty.kind with Ty.Type_kind -> " Type" | Ty.Number_kind -> " @concepts$Int")
+    | Some b -> S.explicit_text p b
     | None -> p.S.name ^ " " ^ Ty.to_string p.S.ty
   in
   let list ps = String.concat ", " (List.map param ps) in

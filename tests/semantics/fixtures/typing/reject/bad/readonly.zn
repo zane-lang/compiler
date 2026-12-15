@@ -204,6 +204,13 @@ Unit keep(this Crib[T Type or #Type], v ^T) mut {
 	return Unit();
 }
 
+Crib[&T](&T #Type) => init{ items = @primitives$ListRef(&T); }
+
+Unit keep(this Crib[&T #Type], v &T) mut {
+	this.items!push(v);
+	return Unit();
+}
+
 type Easel = #struct { pens Crib[Pen]; refs Crib[&Pen]; }
 
 Easel() => init{ pens = Crib(Pen); refs = Crib(&Pen); }

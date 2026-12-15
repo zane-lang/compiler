@@ -164,7 +164,22 @@ and param_type ?param (pt : N.Param_type.t) =
 let type_value_kind (p : N.Param.t) =
   match p.N.Param.type_.N.Param_type.node with
   | N.Param_type.Concept { N.Concept.node = N.Concept.Kind k; _ } -> Some k
+  (* An explicit `^T Kind` or `&T Kind` parameter (generics.md §3.10): the
+     grammar writes its own name as the introduction's. *)
+  | N.Param_type.InferredType { name; concept = { N.Concept.node = N.Concept.Kind k; _ }; _ }
+    when name.N.Name.text = p.N.Param.name.N.Name.text ->
+      Some k
+  (* Default: any other parameter, a new form included, introduces no type parameter of its own
+     name. *)
   | _ -> None
+
+(* The passing mode an explicit type parameter is written with: `T Kind`
+   plain, `^T Kind` roaming, `&T Kind` a reference (generics.md §3.10). *)
+let explicit_mode (p : N.Param.t) =
+  match p.N.Param.type_.N.Param_type.node with
+  | N.Param_type.InferredType { name; mode; _ } when name.N.Name.text = p.N.Param.name.N.Name.text -> mode
+  (* Default: any other parameter, a new form included, writes no mode on a type parameter. *)
+  | _ -> N.Mode.Plain
 
 (* A value parameter. A `T Type` parameter always introduces a type
    parameter. An `@concepts$Int` parameter is a compile-time integer either
@@ -181,7 +196,7 @@ let value_param ~numbers (p : N.Param.t) =
     [ introduction ~param:name ~explicit:true ?of_kind ~at:p.N.Param.name.N.Name.span ~text p.N.Param.span name kind ]
   in
   match (p.N.Param.type_.N.Param_type.node, type_value_kind p) with
-  | _, Some k -> explicit ~of_kind:k Ty.Type_kind (name ^ " " ^ kind_text k)
+  | _, Some k -> explicit ~of_kind:k Ty.Type_kind (sigil (explicit_mode p) ^ name ^ " " ^ kind_text k)
   | N.Param_type.Concrete t, None when is_integer_concept_type t && List.mem name numbers ->
       explicit Ty.Number_kind (name ^ " " ^ Intrinsic.concept_spelling Intrinsic.Int_concept)
   | _, None -> param_type ~param:name p.N.Param.type_

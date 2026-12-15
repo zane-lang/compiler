@@ -82,14 +82,26 @@ let coerce_value (e : T.Expr.t) (s, subst) =
    argument. Another argument may already have fixed it -- `n` in
    `measured(values Array[Int, n], n @concepts$Int)` -- and then the two
    must agree. *)
-let bind_explicit (p : Ty.param) (a : actual) subst =
+let bind_explicit ~(written : Ty.t) (p : Ty.param) (a : actual) subst =
   let bind arg =
     match List.assoc_opt p.id subst with
     | None -> Some ((p.id, arg) :: subst)
     | Some bound -> if Ty.arg_agrees bound arg then Some subst else None
   in
   match (p.kind, a.arg) with
-  | Ty.Type_kind, Pending.Value { T.Expr.node = T.Expr.Type_arg t; _ } -> bind (Ty.Type t)
+  (* An explicit type parameter is filled with an object type: a plain `T`
+     takes a type written bare, `^T` one written `^X` and `&T` one written
+     `&X`, each filling `T` with `X` (generics.md §3.10). *)
+  | Ty.Type_kind, Pending.Value { T.Expr.node = T.Expr.Type_arg t; _ } -> (
+      match (written, t) with
+      | Ty.Reference _, Ty.Reference x | Ty.Roaming _, Ty.Roaming x -> bind (Ty.Type x)
+      (* Default: a marked parameter takes no type written with another mark or none, a new
+         type included. *)
+      | (Ty.Reference _ | Ty.Roaming _), _ -> None
+      (* Default: a plain parameter takes no marked type, whatever the parameter's own type. *)
+      | _, (Ty.Reference _ | Ty.Roaming _) -> None
+      (* Default: a plain parameter takes any type written bare, a new type included. *)
+      | _, t -> bind (Ty.Type t))
   | Ty.Number_kind, Pending.Value { T.Expr.node = T.Expr.Integer_lit text; _ } -> (
       match Type_decls.integer_value text with
       | Some n -> bind (Ty.Number (Ty.Known n))
@@ -268,25 +280,14 @@ let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
   | _ -> None
 
 (* [t], a parameter's type or its pattern, as an argument is held
-   against it. A `^T` whose `T` an earlier argument filled with an `&`
-   type is that `&` type ([Ty.subst]), so it takes the owner a reference
-   is minted from, or the reference itself. *)
-let held_pattern subst t =
-  match (t, Ty.subst subst t) with
-  | Ty.Roaming _, (Ty.Reference _ as r) -> Ty.strip_mode r
-  (* Default: only a roaming parameter filled with a reference holds the reference; every other
-     parameter, a new type included, holds its own type without its mode. *)
-  | _ -> Ty.strip_mode t
+   against it: without its passing mode, which decides only whether the
+   argument is accepted (memory.md §2.9). *)
+let held_pattern t = Ty.strip_mode t
 
-let block_params = S.block_params
-
-(* Argument [a] as it is held against parameter [p]. *)
-let held ~kept (p : S.param) (a : actual) =
-  match (p.pattern, a.aty) with
-  | Ty.Param q, Ty.Reference _ when List.mem q.id kept -> a.aty
-  (* Default: only a kept block parameter filled with a reference holds the reference; every other
-     pairing holds the argument as [Ty.held_as] decides. *)
-  | _ -> Ty.held_as ~dst:p.ty ~src:a.aty
+(* Argument [a] as it is held against parameter [p]. Inference reads the
+   object an argument names, never the way the caller holds it, so an
+   `&Player` fills a bare `T` with `Player` (generics.md §3.10). *)
+let held (p : S.param) (a : actual) = Ty.held_as ~dst:p.ty ~src:a.aty
 
 (* First every argument at a marked occurrence fixes the parameter it
    marks, and an explicit `T Type` or `n @concepts$Int` argument the
@@ -295,15 +296,15 @@ let held ~kept (p : S.param) (a : actual) =
    an argument at a marked occurrence is never converted (types.md
    §4.2), so a mismatch there drops the candidate. A number parameter
    is read off any argument whose type writes it. *)
-let fix ~open_ ~kept subst ((p : S.param), slot) =
+let fix ~open_ subst ((p : S.param), slot) =
   match (slot, subst) with
   | _, None | None, _ -> subst
   | Some a, Some subst -> (
       match p.binds with
-      | Some q -> bind_explicit q a subst
+      | Some q -> bind_explicit ~written:p.ty q a subst
       | None -> (
-          let pattern = held_pattern subst p.pattern in
-          match Ty.unify ~open_ subst pattern (held ~kept p a) with
+          let pattern = held_pattern p.pattern in
+          match Ty.unify ~open_ subst pattern (held p a) with
           | Some subst -> Some subst
           | None -> if S.marks p then None else Some (literal_length ~open_ subst pattern a.aty)))
 
@@ -312,14 +313,14 @@ let fix ~open_ ~kept subst ((p : S.param), slot) =
    one that does not converts in the implicit phase, unless its
    parameter marks a type parameter. An implicit constructor never
    discovers a destination (functions.md §5). *)
-let exact ~open_ ~kept subst ((p : S.param), slot) =
+let exact ~open_ subst ((p : S.param), slot) =
   match (slot, subst) with
   | _, None -> (None, None)
   | None, Some subst -> if p.has_default then (Some subst, Some `Default) else (None, None)
   | Some _, Some subst when p.binds <> None -> (Some subst, Some `Exact)
   | Some a, Some subst -> (
-      let pattern = held_pattern subst p.ty in
-      match Ty.unify ~open_ subst pattern (held ~kept p a) with
+      let pattern = held_pattern p.ty in
+      match Ty.unify ~open_ subst pattern (held p a) with
       | Some subst -> (Some subst, Some `Exact)
       | None ->
           if S.marks p then (None, None)
@@ -338,7 +339,6 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : candidate 
   else
     let open_ = s.generics in
     let pairs = List.combine s.params slots in
-    let kept = block_params s in
     (* An argument the implicit phase converts, through the single implicit
        constructor that takes the argument to its parameter's type. A
        subject is never converted (types.md §4.6). *)
@@ -368,9 +368,9 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : candidate 
           match subst with
           | None -> (None, marks)
           | Some _ ->
-              let subst', mark = exact ~open_ ~kept subst pair in
+              let subst', mark = exact ~open_ subst pair in
               (subst', marks @ [ mark ]))
-        (List.fold_left (fix ~open_ ~kept) (Some []) pairs, [])
+        (List.fold_left (fix ~open_) (Some []) pairs, [])
         pairs
     in
     (* A function argument matches only at the modes it was written with,
@@ -383,8 +383,19 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : candidate 
           | _ -> true)
         pairs
     in
+    (* `@controlflow$run` overloads a bare `T` against an `&T`, and the
+       type of the argument selects one: the `&T` overload when it is an `&`
+       type, the bare one otherwise (functions.md §4.1). *)
+    let run_selects =
+      match (s.owner, pairs) with
+      | S.Intrinsic { Intrinsic.lowering = Intrinsic.Control Intrinsic.Run; _ }, ((p : S.param), Some a) :: _ ->
+          Ty.is_ref p.ty = Ty.is_ref a.aty
+      (* Default: every other verb, a new one included, is selected by its parameters alone. *)
+      | _ -> true
+    in
     match subst with
     | None -> None
+    | Some _ when not run_selects -> None
     | Some subst when not (modes_hold subst) -> None
     | Some subst ->
         if List.exists (fun m -> m = None) marks then None
@@ -482,10 +493,23 @@ let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option li
       (fun s -> Option.bind (slots_for s) (fun slots -> try_candidate env ~phase s slots))
       candidates
   in
+  (* A candidate is viable only if each type it infers satisfies the kind
+     of its parameter (functions.md §5). When none of a phase's candidates
+     does, they are all kept, so the one selected reports the wrong-kind
+     argument at its origin (generics.md §3.12) rather than as no match. *)
+  let kinds_hold (o : candidate) =
+    List.for_all
+      (fun (q : Ty.param) ->
+        match List.assoc_opt q.Ty.id o.subst with
+        | Some (Ty.Type t) -> Type_decls.satisfies env t q.Ty.of_kind
+        | Some (Ty.Number _) | None -> true)
+      o.sig_.generics
+  in
+  let viable found = match List.filter kinds_hold found with [] -> found | kept -> kept in
   let rec phases = function
     | [] -> No_match
     | phase :: rest -> (
-        match attempt phase with
+        match viable (attempt phase) with
         | [] -> phases rest
         | [ one ] -> Resolved (finish_blocks env one)
         | several -> Ambiguous (List.map (fun o -> o.sig_) several))
@@ -508,9 +532,9 @@ let fixed_by (s : S.t) ((p : S.param), slot) =
     | _ -> None
   in
   match (slot, p.binds) with
-  | Some a, Some q -> Option.fold ~none:[] ~some:(List.filter_map of_kind) (bind_explicit q a [])
+  | Some a, Some q -> Option.fold ~none:[] ~some:(List.filter_map of_kind) (bind_explicit ~written:p.ty q a [])
   | Some a, None when S.marks p -> (
-      match Ty.unify ~open_:s.generics [] (held_pattern [] p.pattern) (held ~kept:(block_params s) p a) with
+      match Ty.unify ~open_:s.generics [] (held_pattern p.pattern) (held p a) with
       | Some subst -> List.filter_map of_kind (List.rev subst)
       | None -> [])
   | _ -> []
@@ -534,8 +558,46 @@ let conflict_in (s : S.t) slots =
 let marked_conflict (cands : S.t list) (slots_for : S.t -> actual option list option) =
   List.find_map (fun s -> Option.bind (slots_for s) (conflict_in s)) cands
 
+(* An argument as a message names it: a type passed as an argument by the
+   type it names, `type &Enemy`, since its mark selects the overload. *)
+(* A type parameter of a candidate that a call's argument would fill, nested
+   in a type, with a `^` or `&` type, which a verb's `T` never is
+   (generics.md §3.10): the parameter and the marked type. *)
+let marked_nested (cands : S.t list) (slots_for : S.t -> actual option list option) =
+  let rec find pattern actual =
+    match (pattern, actual) with
+    | Ty.Param q, (Ty.Reference _ | Ty.Roaming _) -> Some (q, actual)
+    (* Default: any other pair, a new type included, is searched through the arguments both
+       types write. *)
+    | _ -> (
+        match Ty.zip pattern actual with
+        | Some (pairs, _) -> List.find_map (fun (p, a) -> find p a) pairs
+        | None -> None)
+  in
+  let in_candidate (s : S.t) =
+    Option.bind (slots_for s) (fun slots ->
+        if List.length slots <> List.length s.params then None
+        else
+          List.find_map
+            (fun ((p : S.param), slot) ->
+              match slot with
+              | Some a -> (
+                  match Ty.zip (Ty.strip_mode p.pattern) (Ty.strip_mode a.aty) with
+                  | Some (pairs, _) -> List.find_map (fun (p, a) -> find p a) pairs
+                  | None -> None)
+              | None -> None)
+            (List.combine s.params slots))
+  in
+  List.find_map in_candidate cands
+
 let describe_args actuals =
-  "(" ^ String.concat ", " (List.map (fun a -> Ty.to_string a.aty) actuals) ^ ")"
+  let one a =
+    match a.arg with
+    | Pending.Value { T.Expr.node = T.Expr.Type_arg t; _ } -> "type " ^ Ty.to_string t
+    (* Default: any other argument, a new form included, is named by its type. *)
+    | _ -> Ty.to_string a.aty
+  in
+  "(" ^ String.concat ", " (List.map one actuals) ^ ")"
 
 let list_candidates cands =
   let shown = List.filteri (fun i _ -> i < 4) cands in
@@ -620,7 +682,17 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
               "; one argument fixes %s to %s and another to %s, and every marked occurrence of \
                a type parameter must fix the same type%s"
               (quote q.Ty.name) (quote (Ty.to_string t)) (quote (Ty.to_string u)) literal
-        | None -> ""
+        | None -> (
+            match marked_nested cands slots_for with
+            | Some (q, t) ->
+                "; "
+                ^ Cite.spec "generics.md" [ "3.10" ]
+                    (Printf.sprintf
+                       "%s would fill %s, and a verb's type parameter is never filled with a `^` \
+                        or `&` type: a verb reaches a type that holds references through a nested \
+                        `[&%s #Type]`, or owners through `[^%s #Type]`"
+                       (quote (Ty.to_string t)) (quote q.Ty.name) q.Ty.name q.Ty.name)
+            | None -> "")
       in
       error env span
         (Printf.sprintf "no %s accepts %s; the %s %s%s" what args

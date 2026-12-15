@@ -598,7 +598,7 @@
     │       │       └── right: 12 : i64
     │       ├── body[38] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$grow[&typeValues$Port, typeValues$Pair[%primitives$I64]](this typeValues$Tally[&typeValues$Port], Type)
+    │       │   ├── fn: typeValues$grow[typeValues$Port, typeValues$Pair[%primitives$I64]](this typeValues$Tally[&typeValues$Port], Type)
     │       │   └── args[0]: address of #13 : ptr
     │       ├── body[39] > eval > call:
     │       │   ├── type: void
@@ -779,7 +779,7 @@
     │   │           └── right: 1 : i64
     │   └── body[3] > return: local #3 : i64
     ├── funcs[8] > func:
-    │   ├── symbol: typeValues$grow[&typeValues$Port, typeValues$Pair[%primitives$I64]](this typeValues$Tally[&typeValues$Port], Type)
+    │   ├── symbol: typeValues$grow[typeValues$Port, typeValues$Pair[%primitives$I64]](this typeValues$Tally[&typeValues$Port], Type)
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: void
     │   ├── body[0] > assign:

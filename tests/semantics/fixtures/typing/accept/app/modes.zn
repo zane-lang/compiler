@@ -1,0 +1,57 @@
+package app;
+
+/// A verb's type parameter is always filled with the type of an object
+/// (generics.md §3.10): a settled owner, a roaming owner and an `&` value
+/// fill `T` with the same object type, and the parameter's mode decides
+/// whether the argument is accepted.
+type Mark = #struct { n Int; }
+
+Mark(n Int) => init{ n; }
+
+Int markOf(value T #Type) => Int(1);
+Int keptOf(value &T #Type) => Int(2);
+
+/// Explicit `T`, `^T` and `&T` parameters overload one another: a call
+/// writes the `^` or `&` type in the open.
+Int modeNamed(T Type or #Type) => Int(1);
+Int modeNamed(^T #Type) => Int(2);
+Int modeNamed(&T #Type) => Int(3);
+
+/// Two overloads may differ only by the kind of a parameter when no type
+/// satisfies both kinds (functions.md §4.1).
+Int storedBy(value T Type) => Int(1);
+Int storedBy(value ^T #Type) => Int(2);
+
+/// A nested type that writes `&` takes a list of references, and its `T`
+/// stays the object type.
+Int listed(values &@primitives$ListRef[T Type or #Type]) => Int(1);
+Int listed(values &@primitives$ListRef[&T #Type]) => Int(2);
+
+Unit modes() {
+	mark Mark(Int(1));
+	held &Mark = mark;
+	byOwner Int = markOf(mark);
+	byRef Int = markOf(held);
+	kept Int = keptOf(held);
+	plain Int = modeNamed(Mark);
+	roaming Int = modeNamed(^Mark);
+	lent Int = modeNamed(&Mark);
+	value Int = storedBy(Int(4));
+	owner Int = storedBy(Mark(Int(2)));
+	marks @primitives$ListRef[Mark] = @primitives$ListRef(Mark);
+	refs @primitives$ListRef[&Mark] = @primitives$ListRef(&Mark);
+	refs!push(mark);
+	owners Int = listed(marks);
+	pointers Int = listed(refs);
+	// `run` passes a value to the bare overload and an `&` value to the
+	// `&T` one, whose block holds the reference.
+	@controlflow$run(mark, {
+		(seen);
+		n Int = seen.n;
+	});
+	@controlflow$run(held, {
+		(again);
+		stays &Mark = again;
+	});
+	return Unit();
+}

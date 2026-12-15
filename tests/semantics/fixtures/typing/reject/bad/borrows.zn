@@ -207,7 +207,7 @@ Unit holdalls() {
 	ints ListRef[Int] = @primitives$ListRef(Int);
 	ints!push(Int(1));
 	list &ListRef[Int] = ints;
-	holdall Holdall(@primitives$ArrayRef([list]));
+	holdall Holdall(@primitives$ArrayRef.refs([list]));
 	k Int = Int(2);
 	holdall!store(k);
 	holdall!store(ints[Int(1)]);

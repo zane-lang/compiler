@@ -92,14 +92,14 @@ top_decl:
   | text=UIDENT { mk_name $loc text }
 
 %inline func_lambda(body_form):
-  | ret_type=ret_type LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       ({ Nodes.Func_lambda.params; ret_type; body; span = Span.of_loc $loc }
         : Nodes.Func_lambda.t)
     }
 
 %inline meth_lambda(body_form):
   | ret_type=ret_type LPAREN THIS this_type=type_expr
-    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, param)))
+    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, verb_param)))
     RPAREN is_mut=boption(MUT) body=body_form {
       ({
         Nodes.Meth_lambda.this_type;
@@ -479,7 +479,7 @@ map_lit:
     }
 
 %inline constructor_params:
-  | LPAREN params=separated_list(COMMA, param) RPAREN {
+  | LPAREN params=separated_list(COMMA, verb_param) RPAREN {
       constructor_params $loc (Nodes.Constructor_params.Positional params)
     }
   | LCURLY fields=list(terminated(constructor_field, SEMICOLON)) RCURLY {
@@ -586,14 +586,14 @@ header_decl:
 (* A verb declaration and the declaration wrapping it span the same tokens:
    there is nothing in a `Decl.Verb` but the verb. Both take `$loc`. *)
 body_decl(body_form):
-  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc
               (Nodes.Verb_decl.Func { name; params; ret_type; body })))
     }
   | ret_type=ret_type name=lname LPAREN subject=method_subject
-    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, param)))
+    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, verb_param)))
     RPAREN is_mut=boption(MUT) body=body_form {
       decl $loc
         (Nodes.Decl.Verb
@@ -642,12 +642,12 @@ body_decl(body_form):
                 is_implicit = true;
               })))
     }
-  | ret_type=ret_type op=operator LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type op=operator LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc (Nodes.Verb_decl.Op { op; params; ret_type; body })))
     }
-  | ret_type=ret_type TILDE LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type TILDE LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc (Nodes.Verb_decl.Flip { params; ret_type; body })))
@@ -677,14 +677,14 @@ kind_decl:
    take one: a foreign verb is never a constructor, an operator or a
    subscript (ffi.md §3.1). *)
 foreign_decl:
-  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, param) RPAREN body=foreign_body {
+  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, verb_param) RPAREN body=foreign_body {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc
               (Nodes.Verb_decl.Func { name; params; ret_type; body })))
     }
   | ret_type=ret_type name=lname LPAREN THIS this_type=type_expr
-    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, param)))
+    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, verb_param)))
     RPAREN is_mut=boption(MUT) body=foreign_body {
       decl $loc
         (Nodes.Decl.Verb
@@ -1661,6 +1661,33 @@ stat:
           param_type $loc(k)
             (Nodes.Param_type.Concept
                (kind_concept k));
+        span = Span.of_loc $loc;
+      } : Nodes.Param.t)
+    }
+
+(* A declared verb's parameter: a value parameter, or an explicit type
+   parameter written with a passing mode, `^T #Type` or `&T #Type`, whose
+   argument names a `^` or `&` type and fills `T` with its object type
+   (generics.md §3.10). *)
+%inline verb_param:
+  | p=param { p }
+  | CARET name=uname k=kind_lead {
+      ({
+        Nodes.Param.name;
+        type_ =
+          param_type $loc
+            (Nodes.Param_type.InferredType
+               { name; concept = kind_concept k; mode = Nodes.Mode.Roaming });
+        span = Span.of_loc $loc;
+      } : Nodes.Param.t)
+    }
+  | AMPERSAND name=uname k=kind_lead {
+      ({
+        Nodes.Param.name;
+        type_ =
+          param_type $loc
+            (Nodes.Param_type.InferredType
+               { name; concept = kind_concept k; mode = Nodes.Mode.Reference });
         span = Span.of_loc $loc;
       } : Nodes.Param.t)
     }

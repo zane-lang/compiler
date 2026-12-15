@@ -76,6 +76,10 @@ Shelf[&T, n].refs(values @concepts$Array[&T #Type, n @concepts$Int]) => init{
 
 (this Shelf[T Type or #Type, n @concepts$Int])[index Int] => this._items[index];
 
+/// A verb's `T` is never an `&` type, so a shelf of references has a
+/// subscript of its own.
+(this Shelf[&T #Type, n @concepts$Int])[index Int] => this._items[index];
+
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");

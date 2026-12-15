@@ -119,10 +119,27 @@ let param env sc intro (p : N.Param.t) : S.param =
   let name = p.N.Param.name.N.Name.text in
   match Option.bind (Introductions.binds intro.Introductions.scan name) (fun _ -> Introductions.parameter intro name) with
   | Some binds ->
+      (* An explicit `^T` or `&T` parameter keeps its mark on the parameter's
+         type, so that `T`, `^T` and `&T` overloads differ (generics.md
+         §3.10), and its argument names a type with that mark. Only a
+         reference type is marked, so its kind is within `#Type`. *)
+      let mode = Introductions.explicit_mode p in
+      (match mode with
+      | N.Mode.Plain -> ()
+      | N.Mode.Roaming | N.Mode.Reference ->
+          if not (Ty.within_reference binds.Ty.of_kind) then
+            error env p.N.Param.span
+              (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
+                 "%s marks the type parameter %s, whose kind %s a value type satisfies; an explicit \
+                  `^` or `&` type parameter takes only a reference type, so its kind is within `#Type`"
+                 (quote (Introductions.sigil mode ^ name)) (quote name) (quote (Ty.kind_to_string binds.Ty.of_kind))));
       let ty =
         match binds.Ty.kind with
         | Ty.Type_kind -> Ty.Concept Ty.Type_value
         | Ty.Number_kind -> Ty.Concept Ty.Integer_lit
+      in
+      let ty =
+        match mode with N.Mode.Plain -> ty | N.Mode.Roaming -> Ty.Roaming ty | N.Mode.Reference -> Ty.Reference ty
       in
       S.param ~binds name ty
   | None -> value_param env intro ~span:p.N.Param.span ~name (Type_decls.param_type env sc p.N.Param.type_)
@@ -493,9 +510,37 @@ let params_key erase (s : S.t) = Ty.canonical (List.map (fun (p : S.param) -> er
    parameter. A signature with a rejected parameter type, which
    [Type_decls.storage] replaced by [Ty.Error], takes no part: its error
    was reported, and its parameter types are unknown. *)
+(* Whether two generic overloads introduce, at the same position, type
+   parameters whose kinds no type satisfies both: one within `Type`, the
+   other within `#Type`. Every type falls on one side, so at most one of
+   them is viable at any call, and they are different overloads
+   (functions.md §4.1). The parameters pair up in order of first
+   occurrence, as [Ty.canonical] numbers them. *)
+let opposite_sides (a : S.t) (b : S.t) =
+  let order (s : S.t) =
+    List.fold_left
+      (fun seen (p : S.param) ->
+        let found = match p.binds with Some q -> [ q ] | None -> Ty.free_params p.ty in
+        seen @ List.filter (fun (q : Ty.param) -> not (List.exists (fun (r : Ty.param) -> r.Ty.id = q.Ty.id) seen)) found)
+      [] s.params
+  in
+  let opposite (p : Ty.param) (q : Ty.param) =
+    (Ty.within_value p.Ty.of_kind && Ty.within_reference q.Ty.of_kind)
+    || (Ty.within_reference p.Ty.of_kind && Ty.within_value q.Ty.of_kind)
+  in
+  let xs = order a and ys = order b in
+  List.length xs = List.length ys && List.exists2 opposite xs ys
+
 let check_overload_set env what (sigs : (decl * S.t) list) =
   let sigs = List.filter (fun (_, (s : S.t)) -> not (List.exists (fun (p : S.param) -> Ty.contains_error p.ty) s.params)) sigs in
   let passing t =
+    match t with
+    (* An explicit `^T` or `&T` type parameter keeps its mark: a call names
+       the `^` or `&` type in the open, so `T`, `^T` and `&T` overloads
+       differ (functions.md §4.1). *)
+    | Ty.Reference (Ty.Concept Ty.Type_value) | Ty.Roaming (Ty.Concept Ty.Type_value) -> t
+    (* Default: every other parameter, a new type included, is compared without its mode below. *)
+    | _ ->
     match Ty.strip_mode t with
     | Ty.Concept (Ty.Array_lit _) as t -> Entries.map_ty Nodes.Part.Elements Ty.strip_mode t
     (* Default: only an array literal's elements are passed without their mode; any other type, a
@@ -506,7 +551,9 @@ let check_overload_set env what (sigs : (decl * S.t) list) =
   let rec go seen = function
     | [] -> ()
     | ((d : decl), s) :: rest ->
-        (match List.find_opt (fun (_, t) -> params_key modes t = params_key modes s) seen with
+        (match
+           List.find_opt (fun (_, t) -> params_key modes t = params_key modes s && not (opposite_sides t s)) seen
+         with
         | Some ((first : decl), t) ->
             if params_key passing t <> params_key passing s then
               error env d.span

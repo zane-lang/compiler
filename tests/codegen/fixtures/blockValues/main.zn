@@ -52,6 +52,15 @@ Unit in(values &ListRef[T Type or #Type], body @concepts$Block[T]) {
 	return Unit();
 }
 
+/// Passes each reference of a list of references, as the `&T` it holds.
+Unit in(values &ListRef[&T #Type], body @concepts$Block[&T]) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
 /// Runs the block once with each of two values.
 Unit both(first T Type or #Type, second T, body @concepts$Block[T]) {
 	@controlflow$run(first, body);

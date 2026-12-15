@@ -1531,6 +1531,30 @@ satisfy is reported where it does so, through `veiled_error`. A value
 mould's field whose type is a bare parameter, and an `&` over a parameter,
 are checked at the declaration (`Type_decls.define`, `check_marker`).
 
+**A verb's `T` is an object type** (`generics.md` §3.10, `functions.md`
+§4.1). Overload resolution holds every value argument without its mode
+(`Overloads.held`), so a settled owner, a roaming owner and an `&` value fill
+a bare `T` with the same object type, and the parameter's mode decides
+acceptance (`modes_agree`). Nested in a type, an open parameter never binds an
+`&` or `^` type (`Ty.unify`): `ListRef[T]` does not match `ListRef[&Enemy]`,
+and a verb writes `ListRef[&T #Type]`, a marked introduction that a verb's
+signature may write in any type argument (`Type_decls.generic_arg`), whose
+parameter's kind is within `#Type`. An explicit parameter written `^T Kind` or
+`&T Kind` keeps its mark on the parameter's type (`Ty.Roaming` or
+`Ty.Reference` over `Type_value`), so `T`, `^T` and `&T` overloads differ, and
+it takes only a type argument written with the same mark, filling `T` with the
+object type (`Overloads.bind_explicit`). Two generic overloads that differ only
+by kinds on opposite sides of the axis are distinct
+(`Verb_signatures.opposite_sides`). A candidate whose inferred types do not
+satisfy their kinds is not viable when another candidate of the same phase
+is; when none is, the phase keeps them all, so the call resolves and the
+wrong-kind argument is reported at its origin rather than as no match.
+`@controlflow$run` has a bare-`T` and an `&T` overload, and the argument's
+type alone selects one (`Overloads.try_candidate`). The container primitives
+add an `&T` overload of each verb over references: `ArrayRef[&T, n]`'s and
+`ListRef[&T]`'s subscripts, `ListRef[&T]`'s `push`, `size`, `remove` and
+`swapRemove`, and the constructor `@primitives$ListRef(&T #Type)`.
+
 **Where `^` is written, beyond what the spec shows.**
 - A function type's `^T` result over a type parameter is filled by a value
   type's result written bare: `ArrayRef.fill`'s lambda is `[^T|I]`, and an

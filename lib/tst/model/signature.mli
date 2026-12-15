@@ -40,5 +40,6 @@ val marks : param -> bool
 val home_to_string : home -> string
 val is_method : t -> bool
 val is_implicit : t -> bool
+val explicit_text : param -> Ty.param -> string
 val to_string : t -> string
 val block_params : t -> int list

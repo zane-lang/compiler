@@ -175,7 +175,7 @@ Unit?String main() {
 	second &Shape = shapes[Int(2)];
 	tiles @primitives$ArrayRef[Int, 4] = @primitives$ArrayRef.fill(4, Int(n Int) => @operators$multiply(n, n));
 	corners @primitives$ArrayRef[Int, 2] = @primitives$ArrayRef([Int(1), Int(2)]);
-	leads @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef([lead, second]);
+	leads @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef.refs([lead, second]);
 	pointed @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef.refs([shape, lead]);
 
 	numbers Array[Int, 3] = @primitives$Array([Int(1), Int(2), Int(3)]);
@@ -253,6 +253,9 @@ type Tally[T Type or #Type, n @concepts$Int] = #struct { count Int; }
 
 Rack[T](T Type) => init{ duos = @primitives$ListRef(Duo[T]); }
 Tally[T, n](T Type or #Type, n @concepts$Int) => init{ count = Int(0); }
+/// An explicit `&T` overload takes an `&` type and fills `T` with its object
+/// type (generics.md §3.10).
+Tally[&T, n](&T #Type, n @concepts$Int) => init{ count = Int(0); }
 type Grid[T Type, n @concepts$Int] = #struct { rows Tally[Array[T, n], n]; }
 Grid[T, n](T Type, n @concepts$Int) => init{ rows = Tally(Array[T, n], n); }
 
@@ -273,6 +276,7 @@ Unit racks() {
 ^@primitives$ListRef[T] emptyOf(T Type or #Type) => @primitives$ListRef(T);
 T zeroOf(T Type) => T(0);
 Int sized(this Int, T Type or #Type) => this;
+Int sized(this Int, &T #Type) => this;
 Unit bump(this Int, T Type or #Type) mut {
 	this = @operators$add(this, Int(1));
 	return Unit();

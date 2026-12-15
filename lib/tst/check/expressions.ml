@@ -39,7 +39,7 @@ let expr env ?(flow = false) ctx (e : N.Expr.t) : T.Expr.t =
       (* A type expression, whether a call argument, an operand or a subscript
          index, fills a type parameter as a `[ ]` argument does, and
          [Type_decls.type_argument] holds both to one rule. *)
-      match Type_decls.type_argument env span (Type_decls.resolve env (type_scope ctx) te) with
+      match Type_decls.type_argument ~call:true env span (Type_decls.resolve env (type_scope ctx) te) with
       | Ty.Error -> invalid span
       | _ when failed () -> invalid span
       (* Default: any other type, a new one included, is checked as a type argument is. *)

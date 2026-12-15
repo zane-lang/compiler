@@ -88,7 +88,7 @@ Unit gather() {
 	inside({
 		near Leaf(Int(12));
 		r &Leaf = near;
-		row = @primitives$ArrayRef([r]);
+		row = @primitives$ArrayRef.refs([r]);
 		row = @primitives$ArrayRef.refs([near]);
 		kept @primitives$ArrayRef[&Leaf, 2] = @primitives$ArrayRef.refs([far, near]);
 		both = @primitives$ArrayRef.refs([far, r]);
@@ -106,6 +106,6 @@ Unit relayed() {
 		r = near;
 	});
 	s &Leaf = r;
-	row @primitives$ArrayRef[&Leaf, 2] = @primitives$ArrayRef([r, s]);
+	row @primitives$ArrayRef[&Leaf, 2] = @primitives$ArrayRef.refs([r, s]);
 	return Unit();
 }

@@ -737,8 +737,12 @@ let roaming env scope span (inner : N.Type_expr.t) (t : Ty.t) : Ty.t =
    roaming type is reported once, as [Ty.Error], so nothing that holds it
    reports it again. A roaming type over a type that failed to resolve was
    reported already. *)
-let type_argument env span (t : Ty.t) =
+let type_argument ?(call = false) env span (t : Ty.t) =
   match t with
+  (* A call passes `^X` in the open to an explicit `^T` parameter, which
+     fills `T` with `X` (generics.md §3.10); overload resolution decides
+     whether a parameter takes it. *)
+  | Ty.Roaming _ when call -> t
   | Ty.Roaming inner when not (Ty.contains_failure inner) ->
       misplaced_roaming env span "a type argument" t;
       Ty.Error
@@ -794,13 +798,32 @@ and generic_arg ?(element = false) env scope (a : N.Generic_arg.t) : Ty.arg =
         match Option.map param_arg (introduced scope name) with
         | Some arg -> arg
         | None -> Ty.Type Ty.Error)
+  (* A verb reaches a type that holds references or roaming owners through
+     a nested type that writes the mark, `ListRef[&T #Type]`, whose `T`
+     stays an object type (generics.md §3.10). As the element of a
+     parameter's `@concepts$Array` the mark is the mode each element is
+     passed in (§8.4). *)
   | N.Generic_arg.Moded t ->
       if element then Ty.Type (param_type env scope t)
+      else if Option.is_some scope.signature then begin
+        let marked = param_type env scope t in
+        (match marked with
+        | (Ty.Reference (Ty.Param p) | Ty.Roaming (Ty.Param p)) when not (Ty.within_reference p.Ty.of_kind) ->
+            error env span
+              (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
+                 "%s marks the type parameter %s, whose kind %s a value type satisfies; a `^` or `&` \
+                  in a type argument marks only a reference type, so the parameter's kind is within \
+                  `#Type`"
+                 (quote (Ty.to_string marked)) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)))
+        (* Default: any other marked type, a new one included, was checked where it resolved. *)
+        | _ -> ());
+        Ty.Type marked
+      end
       else begin
         error env span
-          "a marked introduction is written only on a parameter's own type, or as the element \
-           of a parameter's `@concepts$Array`, where it is the mode each element is passed in";
-        Ty.Type (Ty.strip_mode (param_type env scope t))
+          "a marked introduction is written only in a verb's signature, where `[&T #Type]` \
+           introduces `T` as the object type of the references a type holds";
+        Ty.Type Ty.Error
       end
 
 (* Arguments against the parameters they fill: one each, of the parameter's [Ty.kind]
