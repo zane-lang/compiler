@@ -231,7 +231,7 @@ Unit?String main() {
 }
 
 /// Nothing calls this. Its body is checked where it is declared, and
-/// applies only the `+` its kind requires (generics.md §3.11).
+/// applies only the `+` the kind of `T` requires (generics.md §3.11).
 kind Doubling = Type;
 Doubling +(left Doubling, right Doubling);
 T twice(value T Doubling) => value + value;

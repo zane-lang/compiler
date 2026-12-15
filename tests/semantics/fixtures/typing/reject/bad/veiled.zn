@@ -19,7 +19,7 @@ Int read(this Vane) => this.level;
 kind Reading = Type;
 Int read(this Reading);
 
-// Legal: hold it, call a method its kind requires, a function, an operator
+// Legal: hold it, call a method the kind of it requires, a function, an operator
 // and a constructor on it, and pass it on.
 Int dialed(x T Reading) => x:read();
 T rebuilt(x T Type) {

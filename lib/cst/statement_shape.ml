@@ -117,7 +117,7 @@ let decl_ends_in_brace (value : Nodes.Decl.t) =
   (* Cast from a bare type expression, which closes on an identifier, `]` or
    `)`. *)
   | Nodes.Decl.Type _ | Nodes.Decl.Alias _ -> false
-  (* A kind expression closes on a name, `Type` or `)`. *)
+  (* A kind expression closes on a kind name, `Type` or `)`. *)
   | Nodes.Decl.Kind _ -> false
   (* The map's entries are a `{ }` body. *)
   | Nodes.Decl.EnumMap _ -> true

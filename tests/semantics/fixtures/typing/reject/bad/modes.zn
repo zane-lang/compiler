@@ -6,13 +6,13 @@ type Badge = #struct { n Int; }
 
 Badge(n Int) => init{ n; }
 
-/// An explicit `^T` or `&T` parameter marks a reference type, so its kind
+/// An explicit `^T` or `&T` parameter marks a reference type, so the kind of `T`
 /// is within `#Type`.
 Int lentValue(&T Type) => Int(1);
 Int ownedValue(^T Type or #Type) => Int(1);
 
 /// Two overloads on one side of the value/reference axis are one overload,
-/// whatever their kinds (functions.md §4.1).
+/// whatever the kinds of the parameters (functions.md §4.1).
 Int heldBy(value ^T Type or #Type) => Int(1);
 Int heldBy(value ^T #Type) => Int(2);
 

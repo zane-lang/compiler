@@ -1,7 +1,7 @@
 package bad;
 
 /// A kind's requirements (generics.md §3.11, §3.12). A type that declares
-/// no match for one does not satisfy the kind, and is reported where it
+/// no match for one does not satisfy a kind, and is reported where it
 /// fills the parameter, with the requirement it misses.
 kind Launcher = #Type;
 Unit launch(this Launcher) mut;
@@ -27,7 +27,7 @@ type Battery[T Launcher] = #struct { pieces @primitives$ListRef[T]; }
 alias Kept = Battery[^Sling];
 alias Odd = Battery[&Amphora];
 
-/// A type parameter satisfies a kind its own kind carries the
+/// A type parameter satisfies a kind that the kind of the parameter carries the
 /// requirements of; `#Type` carries none.
 Unit relay(this T #Type) mut {
     this!barrage();

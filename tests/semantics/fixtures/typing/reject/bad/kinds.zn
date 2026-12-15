@@ -27,7 +27,7 @@ type Maybe[T Either] = variant { some T; none Unit; }
 Unit aimAt(at &T Either) => Unit();
 type Aimed[T Type] = #struct { at &T; }
 
-/// A parameter passed on satisfies the kind of the one it fills.
+/// A parameter passed on satisfies the kind of the parameter it fills.
 type Brace[T Type] = struct { first T; }
 Brace[T](first T Type) => init{ first; }
 type Passed[T Either] = #struct { pair Brace[T]; }

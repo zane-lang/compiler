@@ -120,7 +120,7 @@ Unit typed() {
 /// elements as `^T Type` or `&T Type`, and the elements are checked as at
 /// `ArrayRef.roaming` and `ArrayRef.refs`. Elsewhere in a signature a marked
 /// introduction inside type arguments marks the objects a type holds, as
-/// `ListRef[&T #Type]` does, so its parameter's kind is within `#Type`.
+/// `ListRef[&T #Type]` does, so the kind of its parameter is within `#Type`.
 type Peal[T Type or #Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[T, n]; }
 Peal[T, n](xs @concepts$Array[^T Type or #Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.roaming(xs); }
 

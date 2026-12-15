@@ -1,9 +1,9 @@
 package app;
 
 /// A kind's requirements (generics.md §3.11): declarations without a body
-/// that write the kind's name where a type stands. A type satisfies the
+/// that write the name of a kind where a type stands. A type satisfies a
 /// kind when its home package declares a match for each (§3.12), and a
-/// generic body applies to a veiled value what the kind requires (§3.8).
+/// generic body applies to a veiled value the requirements of the kind of it (§3.8).
 kind Weapon = #Type;
 Unit fire(this Weapon) mut;
 
@@ -14,7 +14,7 @@ Unit fire(this Bow) mut {
     return Unit();
 }
 
-/// A generic verb over the kind calls the required method.
+/// A generic verb over a kind calls the required method.
 Unit volley(this T Weapon) mut {
     this!fire();
     this!fire();
@@ -27,7 +27,7 @@ type Gunrack[T Weapon] = #struct { held @primitives$ListRef[T]; }
 alias Arrayed = Gunrack[^Bow];
 alias Pointed = Gunrack[&Bow];
 
-/// An operator and a constructor requirement; inside each, the kind's name
+/// An operator and a constructor requirement; inside each, a kind name
 /// stands for one type at every occurrence.
 kind Mergeable = Type;
 Mergeable +(left Mergeable, right Mergeable);

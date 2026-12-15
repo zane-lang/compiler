@@ -19,9 +19,13 @@ Int Dialer.full() => init{ _level = Int(9); }
 ^Dialer Dialer.fresh() => Dialer();
 Dialer Dialer.stale() => Dialer();
 
-/// An associated function's result is what it declares, not its type.
+/// An associated function's result is what it declares, not its type, so
+/// the instantiation shorthand reaches only one that returns its type.
+Int Dialer.notches() => Int(12);
+
 Unit gauged() {
     g ^Dialer = Dialer.fresh();
     n Dialer = Dialer.stale();
+    q Dialer.notches();
     return Unit();
 }

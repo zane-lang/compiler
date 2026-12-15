@@ -10,6 +10,10 @@ File "fixtures/typing/reject/bad/associated.zn", line 20, characters 1-34:
 20 | Dialer Dialer.stale() => Dialer();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `Dialer.stale` returns `bad$Dialer`, a reference type, bare; a borrow is never returned, so write `^bad$Dialer` to hand back an owner or `&bad$Dialer` to hand back a reference
+File "fixtures/typing/reject/bad/associated.zn", line 29, characters 7-23:
+29 |     q Dialer.notches();
+   |       ^^^^^^^^^^^^^^^^
+Error: `q` is declared `bad$Dialer`, and its value is `@primitives$I64`; a declaration is not a coercion site, so a conversion is written out
 File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
 17 |         step = Int(0);
    |         ^^^^

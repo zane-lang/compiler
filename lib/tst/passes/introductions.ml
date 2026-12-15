@@ -41,7 +41,7 @@ let is_integer_concept_type (te : N.Type_expr.t) =
 type introduction = {
   name : string;
   kind : Ty.kind;
-  (* The kind a type parameter is declared with, as written (generics.md
+  (* The kind of a type parameter, as written (generics.md
      §3.3); [None] for a number parameter. *)
   of_kind : N.Kind.t option;
   (* The identifier as written, and the whole introduction, such as
@@ -79,7 +79,7 @@ let sigil = function N.Mode.Plain -> "" | N.Mode.Roaming -> "^" | N.Mode.Referen
 let introduction ?param ?(explicit = false) ?of_kind ~at ~text span name kind =
   Introduction { name; kind; of_kind; at; span; text; param; explicit }
 
-(* The kind a concept writes, and how a message quotes it. *)
+(* The kind of a concept, and how a message quotes it. *)
 let kind_of (c : N.Concept.t) =
   match c.N.Concept.node with N.Concept.Kind k -> Some k | N.Concept.Named _ -> None
 

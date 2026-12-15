@@ -280,7 +280,7 @@ let convert_elements env site_errors (a : actual) (e : T.Expr.t) dst =
   | _ -> None
 
 (* [t], a parameter's type or its pattern, as an argument is held
-   against it: without its passing mode, which decides only whether the
+   against it: without its passing mode, which determines only whether the
    argument is accepted (memory.md §2.9). *)
 let held_pattern t = Ty.strip_mode t
 
@@ -385,7 +385,7 @@ let try_candidate env ~phase (s : S.t) (slots : actual option list) : candidate 
     in
     (* `@controlflow$run` overloads a bare `T` against an `&T`, and the
        type of the argument selects one: the `&T` overload when it is an `&`
-       type, the bare one otherwise (functions.md §4.1). *)
+       type, the bare parameter otherwise (functions.md §4.1). *)
     let run_selects =
       match (s.owner, pairs) with
       | S.Intrinsic { Intrinsic.lowering = Intrinsic.Control Intrinsic.Run; _ }, ((p : S.param), Some a) :: _ ->
@@ -495,7 +495,7 @@ let resolve ?(coerce = true) env candidates (slots_for : S.t -> actual option li
   in
   (* A candidate is viable only if each type it infers satisfies the kind
      of its parameter (functions.md §5). When none of a phase's candidates
-     does, they are all kept, so the one selected reports the wrong-kind
+     does, they are all kept, so the candidate selected reports the wrong-kind
      argument at its origin (generics.md §3.12) rather than as no match. *)
   let kinds_hold (o : candidate) =
     List.for_all

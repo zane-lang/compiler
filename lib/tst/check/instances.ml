@@ -150,9 +150,9 @@ let check_result env ?(args = []) (s : S.t) subst at =
    only forwards its parameter is never the origin, so the instance is not
    made, and nothing inside it reports the same mistake again. *)
 (* generics.md §3.6, §3.12: a type that fills one of [s]'s type
-   parameters satisfies the parameter's kind. A concrete type that does not
+   parameters satisfies the kind of the parameter. A concrete type that does not
    is reported at its origin, the argument it was read from, naming the
-   value parameter that reads it and the kind it lacks. A type parameter of
+   value parameter that reads it and the requirement it lacks. A type parameter of
    the calling body that does not is the body's own mistake, reported where
    the body passes it on, whether or not anything instantiates the body.
    [Some ()] once reported. *)
@@ -193,7 +193,7 @@ let unsatisfied env (s : S.t) subst args at =
                    (Option.value ~default:"" through) kind
                    (Type_decls.unsatisfied_because env t p.Ty.of_kind));
               Some ())
-      (* Default: a number, or a type that satisfies the kind, is not wrong. *)
+      (* Default: a number, or a type that satisfies the kind of the parameter, is not wrong. *)
       | _ -> None)
     (binding_args s subst)
 

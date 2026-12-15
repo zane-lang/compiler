@@ -14,7 +14,7 @@
 open Env
 module S = Signature
 
-(* The requirement's signature with its kind replaced by [t]. *)
+(* The requirement's signature with [t] in place of [r.self]. *)
 let instantiated (r : requirement) (t : Ty.t) =
   let subst = [ (r.self.Ty.id, Ty.Type t) ] in
   let sig_ = r.signature in
@@ -43,7 +43,7 @@ let same_form (r : S.kind) (c : S.kind) =
 let same_name (wanted : S.t) (c : S.t) =
   match wanted.S.kind with S.Constructor _ -> true | _ -> c.S.name = wanted.S.name
 
-(* Whether [c] matches [wanted], the requirement with its kind replaced:
+(* Whether [c] matches [wanted], the requirement with a type in place of [r.self]:
    the same passing mode and type at each parameter, the same result and
    abort type, with [c]'s own type parameters inferred, each satisfying the
    kind of that parameter. [satisfies] judges those kinds. *)
@@ -87,7 +87,7 @@ let home (t : Ty.t) =
 (* The check [install] hands [Type_decls]: the first requirement of [tid]
    that [t] declares no match for, as its signature reads for [t]. A type
    is assumed to satisfy a kind while that very question is being asked,
-   so a generic verb over the kind matches itself. *)
+   so a generic verb over the kind of the requirement matches itself. *)
 let missing env =
   let asking = Hashtbl.create 16 in
   let answers = Hashtbl.create 64 in
@@ -132,9 +132,9 @@ let install env =
 (* Through a type parameter                                               *)
 (* ---------------------------------------------------------------------- *)
 
-(* The declared kinds whose requirements a type parameter of kind [k]
-   carries (generics.md §3.11): those it names, and those both branches of
-   an `or` name. *)
+(* Each declared kind with requirements a type parameter of kind [k]
+   carries (generics.md §3.11): those [k] names, and those both branches of
+   an `or` expression name. *)
 let rec carried (k : Ty.kind_expr) =
   match k with
   | Ty.Declared_kind (tid, inner) -> tid :: carried inner
@@ -144,8 +144,8 @@ let rec carried (k : Ty.kind_expr) =
       List.filter (fun tid -> List.mem tid on_b) (carried a)
   | Ty.Value_kind | Ty.Reference_kind -> []
 
-(* The requirements of the kind of [p] that [wanted] selects, each with the
-   kind replaced by [p] itself, veiled: what a generic body may apply to a
+(* The requirements of the kind of [p] that [wanted] selects, each with
+   [p] itself in place of [r.self], veiled: what a generic body may apply to a
    veiled value of type [p] (generics.md §3.8). *)
 let through env (p : Ty.param) ~(wanted : S.t -> bool) =
   let verbs = Env.verbs env in

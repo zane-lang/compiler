@@ -124,7 +124,7 @@ let param env sc intro (p : N.Param.t) : S.param =
       (* An explicit `^T` or `&T` parameter keeps its mark on the parameter's
          type, so that `T`, `^T` and `&T` overloads differ (generics.md
          §3.10), and its argument names a type with that mark. Only a
-         reference type is marked, so its kind is within `#Type`. *)
+         reference type is marked, so the kind of the parameter is within `#Type`. *)
       let mode = Introductions.explicit_mode p in
       (match mode with
       | N.Mode.Plain -> ()
@@ -495,7 +495,7 @@ let build ?(kinds = []) env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
               | _ -> ());
               s)
       | Ty.Error -> None
-      (* A requirement's constructor builds the type that satisfies its kind
+      (* A requirement's constructor builds the type that satisfies the kind of the requirement
          (generics.md §3.11). *)
       | Ty.Param p when kinds <> [] ->
           let name = p.Ty.name ^ match member with Some m -> "." ^ m | None -> "" in
@@ -533,7 +533,7 @@ let params_key erase (s : S.t) = Ty.canonical (List.map (fun (p : S.param) -> er
    [Type_decls.storage] replaced by [Ty.Error], takes no part: its error
    was reported, and its parameter types are unknown. *)
 (* Whether two generic overloads introduce, at the same position, type
-   parameters whose kinds no type satisfies both: one within `Type`, the
+   parameters of kinds that no type satisfies both: one within `Type`, the
    other within `#Type`. Every type falls on one side, so at most one of
    them is viable at any call, and they are different overloads
    (functions.md §4.1). The parameters pair up in order of first
@@ -810,7 +810,7 @@ let register (tables : verbs) v (s : S.t) =
 (* Requirements                                                           *)
 (* ---------------------------------------------------------------------- *)
 
-(* The kinds [d]'s package declares, each with the type parameter that
+(* Each kind of those [d]'s package declares, each with the type parameter that
    stands, in a requirement, for the type satisfying it. *)
 let package_kinds env (d : decl) =
   List.filter_map
@@ -848,7 +848,7 @@ let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
             List.exists
               (Ty.exists (function
                  | Ty.Param p -> p.Ty.id = self.Ty.id
-                 (* Default: any other type, a new one included, is not the kind's parameter. *)
+                 (* Default: any other type, a new one included, is not [self]. *)
                  | _ -> false))
               (s.S.ret :: Option.to_list s.S.abort @ List.map (fun (p : S.param) -> p.S.ty) s.S.params)
           in

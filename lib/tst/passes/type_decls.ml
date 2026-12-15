@@ -466,7 +466,7 @@ let supplier ~holds (candidates : (Span.t * Ty.t list) list) =
    met, and each check of a written type's arguments waits in [pending] to
    be run once more, with them. *)
 type requirements = {
-  (* The first requirement of the kind that a concrete type declares no
+  (* The first requirement of the kind of [k] that a concrete type declares no
      match for, in words. *)
   mutable missing : Ty.t -> Ty.type_id -> string option;
   (* Whether a declared kind has requirements of its own. *)
@@ -505,7 +505,7 @@ let rec names_kind (inner : Ty.kind_expr) tid =
 
 (* Whether every requirement [outer] demands is one a type parameter of
    kind [inner] carries (generics.md §3.12). A requirement is carried by
-   the kind that declares it; matching one kind's requirements against
+   a kind that declares it; matching one kind's requirements against
    another's is not done (docs/design/semantics.md). *)
 let rec carries inner (outer : Ty.kind_expr) =
   match outer with
@@ -518,7 +518,7 @@ let sides_entail inner outer =
   let iv, ir = Ty.kind_sides inner and ov, or_ = Ty.kind_sides outer in
   ((not iv) || ov) && ((not ir) || or_)
 
-(* Whether the kind [inner] entails [outer]: every side of the axis on
+(* Whether a kind [inner] entails [outer]: every side of the axis on
    which a type may satisfy [inner] is one on which [outer] admits it, and
    [inner] carries every requirement [outer] demands. A type parameter
    satisfies another kind by this rule inside a generic body (generics.md
@@ -540,9 +540,9 @@ let rec satisfies_kind (t : Ty.t) ~reference (k : Ty.kind_expr) =
   | Ty.And_kind (a, b) -> satisfies_kind t ~reference a && satisfies_kind t ~reference b
   | Ty.Or_kind (a, b) -> satisfies_kind t ~reference a || satisfies_kind t ~reference b
 
-(* Whether [t] satisfies the kind [k] (generics.md §3.12): a value type or
+(* Whether [t] satisfies a kind [k] (generics.md §3.12): a value type or
    a concept type satisfies `Type`, a reference type `#Type`, a type a
-   declared kind when it also declares a match for each of the kind's
+   declared kind when it also declares a match for each of the
    requirements, and a type parameter a kind that its own kind entails. An
    `&X` or `^X` filling a header parameter is checked by [X], the type of
    its objects (§3.10). A type that failed to resolve satisfies every
@@ -555,8 +555,8 @@ let rec satisfies env (t : Ty.t) k =
   | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> satisfies_kind t ~reference:(is_reference env t) k
 
 (* The first requirement of a declared kind in [k] that the concrete type
-   [t] has no match for, with that kind, when [t] is on a side of the axis
-   [k] admits. *)
+   [t] has no match for, with a kind declaring it, when [t] is on a side of the axis
+   [k] includes. *)
 let rec missing_requirement env (t : Ty.t) (k : Ty.kind_expr) =
   match k with
   | Ty.Value_kind | Ty.Reference_kind -> None
@@ -619,7 +619,7 @@ let unsatisfied_argument env (t : Ty.t) =
     (fun ((name, of_kind, kind), arg) ->
       match (kind, arg) with
       | Ty.Type_kind, Ty.Type x when not (satisfies env x of_kind) -> Some (name, of_kind, x)
-      (* Default: a number, or a type that satisfies the kind, is not wrong. *)
+      (* Default: a number, or a type that satisfies [of_kind], is not wrong. *)
       | _ -> None)
     params
 
@@ -903,7 +903,7 @@ let resolve_head env scope (name : N.Name_type.t) : head =
 (* Kinds                                                                  *)
 (* ---------------------------------------------------------------------- *)
 
-(* The kind [k] writes (generics.md §3.3): `Type`, `#Type`, a declared
+(* The kind of [k] as written (generics.md §3.3): `Type`, `#Type`, a declared
    kind's name, or two kinds joined by `and` or `or`. A declared kind is
    expanded where it is written, as an alias is (types.md §5.2), and keeps
    its name for messages. [visiting] holds the kind declarations being
@@ -954,7 +954,7 @@ and declared_empty = function
   | Ty.And_kind (a, b) | Ty.Or_kind (a, b) -> declared_empty a && declared_empty b
   | Ty.Value_kind | Ty.Reference_kind -> false
 
-(* The kind a parameter is introduced with: resolved, and reported where it
+(* The kind of a parameter as introduced: resolved, and reported where it
    is written when no type can satisfy it (generics.md §3.3). *)
 let written_kind env scope (k : N.Kind.t) =
   let resolved = kind_expr env scope k in
@@ -1003,13 +1003,13 @@ let roaming env scope span (inner : N.Type_expr.t) (t : Ty.t) : Ty.t =
 let type_argument ?(call = false) env span (t : Ty.t) =
   match t with
   (* A call passes `^X` in the open to an explicit `^T` parameter, which
-     fills `T` with `X` (generics.md §3.10); overload resolution decides
+     fills `T` with `X` (generics.md §3.10); overload resolution determines
      whether a parameter takes it. *)
   | Ty.Roaming _ when call -> t
   (* In `[ ]`, `^X` marks the objects a reference type holds as roaming
      owners (generics.md §3.10, syntax.md §2.3), and the storage that
      receives it checks the mark ([check_marks]). Over a type parameter the
-     mark is written only on one whose kind is within `#Type`. *)
+     mark is written only on a parameter of a kind within `#Type`. *)
   | Ty.Roaming (Ty.Param p) when not (Ty.within_reference p.Ty.of_kind) ->
       error env span
         (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
@@ -1175,7 +1175,7 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
 
 (* An alias applied to its arguments: its target, with them in place. The
    target was checked where the alias is declared, so only the arguments
-   are checked here, against the kinds and the storage they reach through
+   are checked here, against the kinds of the parameters and the storage they reach through
    the target. *)
 and apply_alias env scope span d (name : N.Name_type.t) alias generics =
   let kinds = List.map (fun (p : Ty.param) -> p.kind) alias.alias_params in

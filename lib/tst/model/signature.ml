@@ -89,7 +89,7 @@ let is_implicit s =
   match s.kind with Constructor { implicit; _ } -> implicit | _ -> false
 
 (* An explicit type or number parameter as its declaration writes it: its
-   mark, its name and its kind, `&T #Type` (generics.md §3.10). *)
+   mark, its name and the kind of it, `&T #Type` (generics.md §3.10). *)
 let explicit_text (p : param) (b : Ty.param) =
   match b.Ty.kind with
   | Ty.Number_kind -> p.name ^ " @concepts$Int"

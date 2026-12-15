@@ -240,8 +240,8 @@ type deferred = {
 }
 
 (* A kind's requirement (generics.md §3.11): a declaration without a body
-   in the kind's home package, whose [signature] writes [self], a type
-   parameter of the kind, wherever it writes the kind's name. *)
+   in the home package of the kind of [self], whose [signature] writes
+   [self] wherever it writes the name of the kind of [self]. *)
 type requirement = { self : Ty.param; signature : Signature.t; span : Span.t }
 
 (* Pass 4 ([Verb_signatures]): every verb's signature, each enum map's type
@@ -267,7 +267,7 @@ type verbs = {
      function, by declaration ([Foreign_decls]). *)
   handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
   foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
-  (* Each declared kind's requirements, by the kind; kept apart from
+  (* Each declared kind's requirements, keyed by its type id; kept apart from
      [signatures], so lookup on a concrete type never finds one. *)
   requirements : (Ty.type_id, requirement) Hashtbl.t;
 }
