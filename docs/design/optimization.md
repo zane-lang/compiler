@@ -134,7 +134,7 @@ the class of the machine operation it is (`Cgt.Machine.folds` of what
 | `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `push`, `size`, `[]` | `List_new`, `Make_list`, `Push`, `Member`, `List_at` | computed |
 | `remove`, `swapRemove` | `List_at` and a `Take`, then `List_remove` or `List_swap_remove` | computed |
 | `appendRange`, `appendOwn`, `copyRange`, `sort`, `sortBy`, `sameRange`, `hashRange` | `List_append`, `List_copy`, `List_sort`, `List_sort_by`, `List_same`, `List_hash` | input |
-| `hashBytes`, `byteSet`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |
+| `hashBytes`, `ByteSet(flags)`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |
 | `Array`, `ArrayRef`, `fill`, `[]` | `Record`, a counted loop, `Array_at` | computed |
 | `@controlflow$branch`, `repeat` | `If`, `Repeat` | computed |
 | `@controlflow$work`, `register` | `While`, and `Tick_start` and `Tick` around `register`'s steps | computed; `Tick_start` and `Tick` input |

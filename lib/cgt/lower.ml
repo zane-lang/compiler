@@ -58,6 +58,10 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
           joined st (settle ()) value
       | Literal _ | Code _ -> Diagnostic.bug ~span "lowering: a block or literal parameter read as a value")
   | T.Expr.Bool_lit b -> { Expr.node = Expr.Bool b; ty = Nodes.Ty.I1 }
+  (* `@primitives$ByteSet(flags)`: a constructor the runtime builds, so it
+     is lowered as the runtime call on its row (types.md §2.12). *)
+  | T.Expr.Construct { ctor = { owner = S.Intrinsic ({ Ti.lowering = Ti.Runtime_call rt; _ } as r); _ }; args; handler } ->
+      Lower_intrinsics.call walk st ctx span r rt args handler
   | T.Expr.Construct { ctor = { owner = S.Intrinsic _; signature; _ }; args; handler = None } ->
       Lower_data.primitive walk st ctx span signature args e.T.Expr.ty
   | T.Expr.Coerce { ctor = { owner = S.Intrinsic _; signature; _ }; value } ->

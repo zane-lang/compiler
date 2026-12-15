@@ -1,5 +1,5 @@
 /// Veiled values (generics.md §3.8): a generic body reaches a value of its
-/// type parameter through the methods and operators its kind requires
+/// type parameter through the methods and operators the kind of it requires
 /// (§3.11), subscripts and constructors, and each resolves per instance
 /// against the match the type that fills `T` declares, whatever its mould
 /// (§3.12, types.md §3.1). Each check prints `yes` when it holds and `no`

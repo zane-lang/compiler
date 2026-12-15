@@ -1,4 +1,4 @@
-/// `byteSet` makes a set from an array of 256 flags, and `findAny` and `findPair` find
+/// `@primitives$ByteSet(flags)` makes a set from an array of 256 flags, and `findAny` and `findPair` find
 /// the first position, counted from 1, whose byte is in a set, or whose
 /// byte is in one set and the byte a gap after it in another, 0 when none
 /// is. A set of one to three members, of one to three non-members, of one
@@ -64,7 +64,7 @@ Unit allBut(this Flags, a I64, b I64) mut {
 @primitives$ByteSet range(low I64, high I64, extra I64) {
 	f Flags = none();
 	f!mark(low, high, extra);
-	return f:byteSet();
+	return @primitives$ByteSet(f);
 }
 
 Unit main() {
@@ -79,13 +79,13 @@ Unit main() {
 	three Flags = none();
 	three!mark(I64(122), I64(122), I64(33));
 	three[I64(60)] = true;
-	marks @primitives$ByteSet = three:byteSet();
+	marks @primitives$ByteSet = @primitives$ByteSet(three);
 	check(same(long:findAny(I64(1), long:byteCount(), marks), I64(38)));
 	check(same(long:findAny(I64(39), @operators$add(long:byteCount(), @operators$negate(I64(38))), marks), I64(55)));
 	// Two non-members, so every byte but those.
 	but Flags = none();
 	but!allBut(I64(104), I64(101));
-	other @primitives$ByteSet = but:byteSet();
+	other @primitives$ByteSet = @primitives$ByteSet(but);
 	check(same(short:findAny(I64(1), short:byteCount(), other), I64(3)));
 	// A run: the digits.
 	digits @primitives$ByteSet = range(I64(48), I64(57), @operators$negate(I64(1)));
@@ -98,7 +98,7 @@ Unit main() {
 	vowels[I64(106)] = true;
 	vowels[I64(112)] = true;
 	vowels[I64(118)] = true;
-	vowel @primitives$ByteSet = vowels:byteSet();
+	vowel @primitives$ByteSet = @primitives$ByteSet(vowels);
 	check(same(long:findAny(I64(1), long:byteCount(), vowel), I64(3)));
 	check(same(short:findAny(I64(1), short:byteCount(), vowel), I64(2)));
 	// A pair: a space and then `l` two bytes on, past the first blocks.

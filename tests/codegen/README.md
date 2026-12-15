@@ -425,7 +425,7 @@ makes of them.
   `copyRange`, at either end and of no elements, and sorts a hundred
   `I32` indices by the `I64` keys they name with `sortBy`, keys repeating
   in runs ascending, descending and flat, checking the order is stable.
-- `byteSets` makes byte sets with `byteSet`, from arrays of 256 flags
+- `byteSets` makes byte sets with the `@primitives$ByteSet` constructor, from arrays of 256 flags
   filled and then marked in place, and searches strings with
   `findAny` and `findPair`, one set of each kind the runtime tests a
   block of 16 by (a few members, a few non-members, a run, any other), in
@@ -513,9 +513,6 @@ runs the block.
 `appendOwners` is one too: `@primitives$appendRange` on a `List[String]`.
 The runtime copies the range's bytes, so lowering takes only elements that
 own no blocks.
-
-`byteSetFlags` is one too: `@primitives$byteSet` on an
-`ArrayRef[I64, 256]`, whose flags are eight bytes each.
 
 `sortFloats` is one too: `@primitives$sort` on a `List[F64]`. The runtime
 sorts the elements as integers of their width, so lowering takes only lists

@@ -40,7 +40,7 @@ type type_info = {
   namespace : string;
   name : string;
   params : Ty.kind list;
-  (* The kind each type parameter is declared with (generics.md §3.3), in
+  (* The kind of each type parameter, as declared (generics.md §3.3), in
      [params]' order; a number parameter's entry is unused. *)
   of_kinds : Ty.kind_expr list;
   reference : bool;
@@ -91,7 +91,7 @@ let types =
     (* A worker's event source (§6.3): a timer, its interval in
        nanoseconds. *)
     t I.Event_source;
-    (* A set of bytes (types.md §2.12), made by `byteSet` and read by
+    (* A set of bytes (types.md §2.12), made by its constructor and read by
        `findAny` and `findPair`. A value type whose handle owns the block
        the runtime lays the set out in, as a `List`'s owns its elements. *)
     t I.Byte_set;
@@ -474,6 +474,18 @@ let constructors =
        ctor ~generics:[ t ] I.List_ref I.New_list
          [ param ~binds:t "T" (Ty.Reference (Ty.Concept Ty.Type_value)) ]
          (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param t)) ]));
+      (* The set of the bytes whose flags are true, byte b's at position
+         b + 1 of 256 (types.md §2.12). A set's layout is the compiler's, so
+         this constructor is the only way to make one; the runtime builds
+         it, so its row is a runtime call rather than a primitive's
+         construction. *)
+      ( ("primitives", "ByteSet"),
+        verb ~namespace:"primitives"
+          ~kind:(S.Constructor { implicit = false; member = None; fields = false; returns = false })
+          ~name:"@primitives$ByteSet"
+          ~row:(I.make "@primitives$ByteSet" (I.Runtime_call I.Byte_set_of))
+          [ param "flags" (prim I.Array_ref ~args:[ Ty.Type (prim I.Bool); Ty.Number (Ty.Known 256) ]) ]
+          (prim I.Byte_set) );
     ]
 
 let subscripts =
@@ -606,15 +618,7 @@ let methods =
          [ param "this" (prim I.List ~args:[ Ty.Type (Ty.Param bytes_element) ]) ]
          (prim I.String);
      ]
-     @ (let flag = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-        [
-    (* The set of the bytes whose flags are true, byte b's at position
-       b + 1 of 256 (types.md §2.12). Generic, as [text] is, so that
-       `core`'s own `Bool` is accepted; lowering checks that each flag is
-       one byte. *)
-    meth ~generics:[ flag ] "primitives" "byteSet" I.Byte_set_of
-      [ param "this" (prim I.Array_ref ~args:[ Ty.Type (Ty.Param flag); Ty.Number (Ty.Known 256) ]) ]
-      (prim I.Byte_set);
+     @ [
     (* The first of the [count] positions from [from], counted from 1,
        whose byte is in [first] and the byte [gap] after it in [second],
        or 0 when there is no such position. *)
@@ -638,7 +642,7 @@ let methods =
         param "set" (prim I.Byte_set);
       ]
       (prim I.I64);
-        ]))
+        ])
   (* `count` elements of a list, from
      its element `start`, copied onto the end of a list, as one copy: of
      another list, or of the list itself. Only for elements that own no

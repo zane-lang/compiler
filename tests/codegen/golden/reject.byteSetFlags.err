@@ -1,4 +1,0 @@
-File "fixtures/reject/byteSetFlags/main.zn", line 11, characters 31-46:
-11 |     set @primitives$ByteSet = flags:byteSet();
-   |                               ^^^^^^^^^^^^^^^
-Error: `@primitives$byteSet` makes a set from 256 one-byte flags

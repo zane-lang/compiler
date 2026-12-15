@@ -13477,20 +13477,6 @@
   (diff golden/reject.beyondLimitField.err reject.beyondLimitField.err.actual)))
 
 (rule
- (deps (source_tree fixtures/reject/byteSetFlags))
- (action
-  (with-stderr-to
-   reject.byteSetFlags.err.actual
-   (with-accepted-exit-codes
-    1
-    (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/reject/byteSetFlags)))))
-
-(rule
- (alias runtest)
- (action
-  (diff golden/reject.byteSetFlags.err reject.byteSetFlags.err.actual)))
-
-(rule
  (deps (source_tree fixtures/reject/comptimeRefused))
  (action
   (with-stderr-to
