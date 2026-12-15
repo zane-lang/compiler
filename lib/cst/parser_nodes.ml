@@ -92,16 +92,6 @@ let kind loc node = ({ Nodes.Kind.node; span = Span.of_loc loc } : Nodes.Kind.t)
 (* A kind written where a parameter's concept goes. That position names one
    kind: `and` and `or` combine kinds only on a `kind` declaration's
    right-hand side (generics.md §3.3). *)
-(* `kind Type = ...;`, `type Type = ...;` or `alias Type = ...;`: `Type`
-   names a kind the compiler provides, and no declaration reuses an
-   identifier in scope (lexical.md §4.5). *)
-let reused_concept what =
-  raise
-    (Parse_error.Rejected
-       (Diagnostic.Cite.spec "lexical.md" [ "4.5" ] @@ Printf.sprintf
-          "`Type` names a kind the compiler provides beside `#Type` and `Either`, and %s may not reuse an identifier in scope"
-          what))
-
 let kind_concept (k : Nodes.Kind.t) =
   (match k.Nodes.Kind.node with
   | Nodes.Kind.And _ | Nodes.Kind.Or _ ->

@@ -297,7 +297,8 @@ class DeclarationTests(ParserSyntaxTestCase):
         self.assert_rejects("Unit use() { x Int = p$kind; }")
         self.assert_rejects("kind Bare;")
         # lexical.md §4.5: `Type` names a kind the compiler provides, and
-        # no declaration reuses it.
+        # no declaration reuses it; it is a keyword token, so each of these
+        # is a parse error.
         self.assert_rejects("kind Type = #Type;")
         self.assert_rejects("type Type = struct { n Int; }")
         self.assert_rejects("alias Type = Int;")

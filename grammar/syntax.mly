@@ -690,8 +690,6 @@ type_decl(value_form):
     EQUAL value=value_form {
       decl $loc (Nodes.Decl.Alias { name; params; value })
     }
-  | LTYPE UTYPE EQUAL value_form { Parser_nodes.reused_concept "a type" }
-  | ALIAS UTYPE EQUAL value_form { Parser_nodes.reused_concept "an alias" }
 
 (* `kind Name = KindExpr` names a kind expression (syntax.md §1.6). It may
    end in a name, so it takes the `;` of a [simple_decl]. *)
@@ -699,9 +697,6 @@ kind_decl:
   | LKIND name=uname EQUAL value=kind_any {
       decl $loc (Nodes.Decl.Kind { name; value })
     }
-  (* `Type` is the compiler's, and no declaration reuses it; the grammar
-     reads one only to report it (lexical.md §4.5). *)
-  | LKIND UTYPE EQUAL kind_any { Parser_nodes.reused_concept "a kind" }
 
 (* A foreign verb (syntax.md §3.11): a function or method whose body is a
    C function, written as `foreign` and the C symbol where another verb

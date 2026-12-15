@@ -1543,7 +1543,7 @@ declared kind. `Either` is the compiler's, `Ty.either_kind`, a declared kind
 of no package whose expression is `Type or #Type`. No declaration reuses
 `Either` or `Type` (`lexical.md` §4.5): a type, alias or kind named
 `Either` is reported and never filed (`Collect.provided_kind`), and one
-named `Type` is rejected by the grammar (`Parser_nodes.reused_concept`). Only a `kind`
+named `Type` is a parse error, since `Type` is a keyword token. Only a `kind`
 declaration's right-hand side combines kinds with `and` and `or`: the
 grammar reads an expression after a parameter's name only to reject it
 (`Parser_nodes.kind_concept`), with a message naming `kind` and `Either`. A `kind` declaration is filed among the
