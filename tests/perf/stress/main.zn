@@ -453,8 +453,8 @@ Int scattered(size Int, reads Int, round Int) {
 }
 
 Int matrix(n Int, round Int) {
-	a ListRef[Row] = @primitives$ListRef(Row);
-	b ListRef[Row] = @primitives$ListRef(Row);
+	a ListRef[^Row] = @primitives$ListRef(^Row);
+	b ListRef[^Row] = @primitives$ListRef(^Row);
 	i Int(1);
 	i!to(n) {
 		ra ^Row = @primitives$ListRef(Float);

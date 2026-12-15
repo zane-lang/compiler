@@ -40,11 +40,11 @@ Unit say(text String) {
 
 
 type Node = #struct {
-	children ListRef[Node];
+	children ListRef[^Node];
 }
 
 Node() => init{
-	children = @primitives$ListRef(Node);
+	children = @primitives$ListRef(^Node);
 }
 
 /// A complete four-way tree `depth` levels below its root.
