@@ -54,3 +54,32 @@ Unit unhandledVacancy() {
     }
     return Unit();
 }
+
+/// Associated constants (types.md §3.4): each is declared in the home
+/// package of its type, after the type's own name, and its name differs
+/// from every other member of that type. A requirement names a kind of its
+/// own package, and a type satisfies it only with a constant of the same
+/// name and type (generics.md §3.11, §3.12).
+kind Strung = Type;
+Strung.courses Int;
+Kazoo.courses Int;
+
+type Harp = variant { pedal Int; lever Unit; }
+Harp.pedal Int(7);
+Harp.courses String("many");
+alias Lyre = Harp;
+Lyre.strings Int(7);
+
+type Drum = enum [ snare, bass ];
+Drum.snare Int(1);
+Int Drum.skins() => Int(2);
+Drum.skins Int(2);
+
+Int coursesOf(x T Strung) => T.courses;
+Int unstrung(x T Strung) => T.frets;
+
+Unit plucked() {
+    n Int = coursesOf(Harp.lever(Unit()));
+    Harp.courses = String("few");
+    return Unit();
+}

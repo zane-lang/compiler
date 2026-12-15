@@ -720,6 +720,21 @@ and declaration (x : C.Decl.t) : S.Decl.t =
                })
         in
         S.Decl.Var { name = name n; type_; value }
+    (* `Synth.name String("Synth")` is the constant `name` of `Synth`,
+       declared `String` and valued `String("Synth")`, as the instantiation
+       form of any package constant is. *)
+    | C.Decl.AssociatedVar { owner; name = n; constructor; args } ->
+        let declared = constructor_name constructor in
+        let type_name = declared.C.Constructor_name.type_ in
+        let type_ = { S.Type_expr.span = type_name.C.Name_type.span; node = S.Type_expr.Path { name = type_name; generics = [] } } in
+        let built = Span.join declared.C.Constructor_name.span args.C.Constructor_args.span in
+        let value =
+          call_expr built
+            (S.Verb_call.Constructor { name = declared; args = constructor_args args; abort_handle = None })
+        in
+        S.Decl.Associated_constant { owner = type_expr owner; name = name n; type_; value = Some value }
+    | C.Decl.AssociatedRequirement { owner; name = n; type_ } ->
+        S.Decl.Associated_constant { owner = type_expr owner; name = name n; type_ = type_expr type_; value = None }
     | C.Decl.Type { name = n; params; value } ->
         S.Decl.Type
           {

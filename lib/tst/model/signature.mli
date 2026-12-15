@@ -13,6 +13,7 @@ type kind =
      is declared on, which it need not return. *)
   | Constructor of { implicit : bool; member : string option; fields : bool; associated : Ty.t option }
   | Subscript
+  | Associated_constant of { member : string; associated : Ty.t }
 
 type param = {
   name : string;

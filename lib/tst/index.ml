@@ -100,6 +100,8 @@ let describe env (d : decl) : (kind * string) option =
           | Some _ -> None
           | None -> Some (Alias, "alias " ^ name)))
   | Type_decl _ -> None
+  | Constant_requirement { owner; name; _ } ->
+      Some (Constant, Printf.sprintf "requirement %s.%s" owner.N.Name.text name.N.Name.text)
   | Constant _ ->
       let ty = Option.value ~default:Ty.Error (Verbs.constant_type (Env.verbs env) d.id) in
       Some (Constant, Printf.sprintf "%s %s" name (Ty.to_string ty))
@@ -118,6 +120,7 @@ let describe env (d : decl) : (kind * string) option =
             | S.Flip -> Flip
             | S.Constructor _ -> Constructor
             | S.Subscript -> Subscript
+            | S.Associated_constant _ -> Constant
           in
           Some (kind, S.to_string s))
 

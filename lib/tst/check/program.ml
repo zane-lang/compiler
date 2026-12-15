@@ -188,6 +188,9 @@ let declaration env (d : decl) : T.Decl.t option =
     (* A kind is a concept type, known only at compile time, so it leaves
        nothing in the program (generics.md §3.3). *)
     | Kind_decl _ -> None
+    (* A constant requirement `K.name T;` is met by each type that satisfies `K`,
+       and has no value of its own (generics.md §3.11). *)
+    | Constant_requirement _ -> None
     | Verb _ -> (
         match Verbs.signature (Env.verbs env) d.id with
         | None -> None

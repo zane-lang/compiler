@@ -1588,7 +1588,20 @@ subscript is reported at the declaration. A requirement may introduce type
 and number parameters as any verb does, and another kind enters it only as
 the kind of one of them. A requirement
 is filed under its kind (`Env.verbs.requirements`), never among the
-signatures that lookup on a concrete type reads. A concrete type satisfies a
+signatures that lookup on a concrete type reads. A package constant
+written without a value, `K.name T;`, is an associated constant
+requirement (`Env.Constant_requirement`, `Verb_signatures.constant_requirement`):
+a signature of no parameters whose result is `T`. An associated constant,
+`Synth.name String("Synth");`, is a package constant named `Synth.name`,
+which no bare name reaches, and is filed under its type and name as a
+signature of the same form (`Env.verbs.associated_constants`), so
+`Requirements.missing` matches it as it matches a verb. Its type is
+declared in the same package, and its name differs from each case, enum
+member, named constructor and associated function of that type
+(`Verb_signatures.check_constant_names`). `Synth.name` reads it, and
+`T.name` reads the constant of the kind of `T` in a generic body, as a
+value of the type the requirement writes; each instance reads the
+constant of its own type (`Members.type_member`). A concrete type satisfies a
 declared kind when it satisfies a kind expression that names it and its home
 package declares a verb of the same form, name and signature, with the type
 where the requirement writes a kind name, apart from parameter names, so an explicit `T Type` or

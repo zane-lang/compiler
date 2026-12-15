@@ -41,7 +41,18 @@ type kind =
       alias : bool;
     }
   (* [export] is the C symbol an exported lambda names (packages.md §8.2). *)
-  | Constant of { name : N.Name.t; type_ : N.Type_expr.t; value : N.Expr.t; export : N.Name.t option }
+  (* [owner] names the type an associated constant is declared on
+     (types.md §3.4), and [name] is then the qualified `Type.member`. *)
+  | Constant of {
+      name : N.Name.t;
+      type_ : N.Type_expr.t;
+      value : N.Expr.t;
+      export : N.Name.t option;
+      owner : N.Name.t option;
+    }
+  (* `Kind.member Type;`, a kind's associated constant requirement
+     (generics.md §3.11); [name] is the bare member. *)
+  | Constant_requirement of { owner : N.Name.t; name : N.Name.t; type_ : N.Type_expr.t }
   | Verb of N.Verb_decl.t
   (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
      kind's name is uppercase-initial and lives in the types' namespace. *)
@@ -109,6 +120,7 @@ type package = {
 let decl_name d =
   match d.kind with
   | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } -> name.N.Name.text
+  | Constant_requirement { owner; name; _ } -> owner.N.Name.text ^ "." ^ name.N.Name.text
   | Enum_map { property; _ } -> property.N.Name.text
   | Verb v -> (
       match v.N.Verb_decl.node with
@@ -124,7 +136,8 @@ let decl_name d =
    flip or a subscript, which declare no identifier of their own. *)
 let name_span d =
   match d.kind with
-  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } -> Some name.N.Name.span
+  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } | Constant_requirement { name; _ } ->
+      Some name.N.Name.span
   | Enum_map { property; _ } -> Some property.N.Name.span
   | Verb v -> (
       match v.N.Verb_decl.node with
@@ -295,6 +308,10 @@ type verbs = {
   (* Each declared kind's requirements, keyed by its type id; kept apart from
      [signatures], so lookup on a concrete type never finds one. *)
   requirements : (Ty.type_id, requirement) Hashtbl.t;
+  (* Each associated constant (types.md §3.4) by its type and member, read
+     as a requirement of one reads it ([Signature.Associated_constant]),
+     which [Requirements] matches against. *)
+  associated_constants : (Ty.type_id * string, Signature.t) Hashtbl.t;
 }
 
 (* Pass 5 ([Program]) requests generic instances while it checks bodies: the
@@ -419,6 +436,7 @@ module Verbs : sig
   val foreign_verb : t -> int -> Nodes.Foreign.t option
   val requirements : t -> Ty.type_id -> requirement list
   val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
+  val associated_constant : t -> Ty.type_id -> string -> Signature.t option
 end = struct
   type t = verbs
 
@@ -436,6 +454,7 @@ end = struct
   let foreign_verb t id = Hashtbl.find_opt t.foreign_verbs id
   let requirements t tid = List.rev (Hashtbl.find_all t.requirements tid)
   let fold_signatures f t acc = Hashtbl.fold f t.signatures acc
+  let associated_constant t tid member = Hashtbl.find_opt t.associated_constants (tid, member)
 end
 
 (* One diagnostic a check reported. [about] is the place the error is about
@@ -500,6 +519,7 @@ let empty_verbs () =
       handle_kinds = Hashtbl.create 8;
       foreign_verbs = Hashtbl.create 16;
       requirements = Hashtbl.create 16;
+      associated_constants = Hashtbl.create 16;
     }
   in
   List.iter

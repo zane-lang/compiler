@@ -18,7 +18,7 @@ let assign env ctx span target value =
   let t = expr env ctx target in
   let v = expr env ctx value in
   (match (place_root t, target.N.Expr.node) with
-  | `Not_place, N.Expr.TypeMember { member; _ } ->
+  | (`Not_place | `Global), N.Expr.TypeMember { member; _ } ->
       error env t.T.Expr.span
         (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf
            "%s is written after a type, and no member written after a type is a place: a type's \

@@ -198,7 +198,8 @@
     {
       "rules": [
         "app",
-        "enum_map_decl"
+        "enum_map_decl",
+        "simple_decl"
       ],
       "symbol_sequence": [
         "identifier",

@@ -1509,7 +1509,7 @@ let check_kind_decls env () =
                      "no type satisfies %s: every type is a value type or a reference type, never both"
                      (quote (Ty.kind_to_string resolved)))
           (* Default: every other declaration declares no kind. *)
-          | Type_decl _ | Constant _ | Verb _ | Enum_map _ -> ())
+          | Type_decl _ | Constant _ | Constant_requirement _ | Verb _ | Enum_map _ -> ())
         pkg.decls)
     (Names.package_order (Env.names env))
 

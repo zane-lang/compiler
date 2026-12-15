@@ -679,6 +679,17 @@ and Decl : sig
         entries : (Name.t * Expr.t) list;
       }
     | Verb of Verb_decl.t
+    (* An associated constant, `Synth.name String("Synth")` (types.md
+       §3.4): a package constant named after its [owner] type. *)
+    | AssociatedVar of {
+        owner : Type_expr.t;
+        name : Name.t;
+        constructor : Constructor_name.t;
+        args : Constructor_args.t;
+      }
+    (* A kind's associated constant requirement, `Shooter.name String;`
+       (generics.md §3.11). *)
+    | AssociatedRequirement of { owner : Type_expr.t; name : Name.t; type_ : Type_expr.t }
     (* A foreign variable: a handle to the C global [symbol] names. *)
     | ForeignVar of { name : Name.t; type_ : Type_expr.t; symbol : Name.t }
     (* An exported lambda: a lambda-variable [value] that a build exporting

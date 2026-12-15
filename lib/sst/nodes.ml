@@ -590,6 +590,9 @@ and Decl : sig
         entries : (Name.t * Expr.t) list;
       }
     | Verb of Verb_decl.t
+    (* An associated constant of the type [owner] (types.md §3.4), or with
+       no [value] a kind's requirement of one (generics.md §3.11). *)
+    | Associated_constant of { owner : Type_expr.t; name : Name.t; type_ : Type_expr.t; value : Expr.t option }
     (* An exported lambda (packages.md §8.2): the lambda-variable [value],
        which a build exporting it gives the C symbol [symbol]. *)
     | ExportedVar of { name : Name.t; type_ : Type_expr.t; value : Expr.t; symbol : Name.t }

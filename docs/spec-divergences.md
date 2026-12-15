@@ -126,31 +126,28 @@ the call when it fixes the value on every run before the call.
 
 ---
 
-## 19. Associated constants and associated aliases are not implemented
+## 19. Associated aliases are not implemented
 
 **Spec** — [`types.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/types.md#34-associated-members) §3.4: a type may
 declare associated constants (`Synth.name String("Synth");`), associated
 functions and associated aliases (`alias Synth.Dsp = SynthDsp;`), and a
 kind's requirements may name each (`generics.md` §3.11).
 
-**Compiler** — associated functions are implemented, as named constructors
-that write a return type, and so are requirements on methods, functions,
-operators and constructors. The constant and alias forms do not parse, and a
-requirement cannot name one.
+**Compiler** — associated constants and functions are implemented, and so
+are requirements on each, and on methods, functions, operators and
+constructors. The alias form does not parse, and a requirement cannot name
+one.
 
 ```zane
-Int Synth.maxVoices() => Int(16);   // accepted
-Synth.name String("Synth");         // rejected: a syntax error
+Synth.name String("Synth");         // accepted
 alias Synth.Dsp = SynthDsp;         // rejected: a syntax error
 ```
 
-Reconciling means adding both declaration forms, their resolution after a
-type (and through an alias), and the program's initialization of the
-constants. Under `or`, two alias or constant requirements are then one when
-their right-hand side or type is equal, and a requirement that writes an
-alias of a branch, such as `A.Item`, is carried only when the `or` kind also
-carries that alias (`generics.md` §3.11); `Requirements.same_requirement`
-compares verbs alone until then.
+Reconciling means adding the declaration form, its resolution after a type
+and through a type parameter, and the cycle check. Under `or`, two alias
+requirements are then one when their right-hand sides are equal, and a
+requirement that writes an alias of a branch, such as `A.Item`, is carried
+only when the `or` kind also carries that alias (`generics.md` §3.11).
 
 ---
 

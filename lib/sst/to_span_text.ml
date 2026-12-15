@@ -519,6 +519,12 @@ and decl d (x : Decl.t) =
       name (deeper d) "name" n;
       type_expr (deeper d) type_;
       expr (deeper d) value
+  | Decl.Associated_constant { owner; name = n; type_; value } ->
+      line d "decl Associated_constant" at;
+      type_expr (deeper d) owner;
+      name (deeper d) "name" n;
+      type_expr (deeper d) type_;
+      Option.iter (expr (deeper d)) value
   | Decl.Type { name = n; params; value } ->
       line d "decl Type" at;
       name (deeper d) "name" n;

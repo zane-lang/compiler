@@ -177,7 +177,8 @@ and in_decl (decl : Nodes.Decl.t) =
   | Nodes.Decl.Alias _ | Nodes.Decl.Kind _ | Nodes.Decl.ForeignVar _ | Nodes.Decl.ExportLine _ ->
       None
   | Nodes.Decl.Var { value; _ } | Nodes.Decl.ExportedVar { value; _ } -> in_expr value
-  | Nodes.Decl.VarShorthand { args; _ } -> in_constructor_args args
+  | Nodes.Decl.VarShorthand { args; _ } | Nodes.Decl.AssociatedVar { args; _ } -> in_constructor_args args
+  | Nodes.Decl.AssociatedRequirement _ -> None
   | Nodes.Decl.EnumMap { entries; _ } -> first_of (List.map snd entries)
   | Nodes.Decl.Verb verb -> in_verb_decl verb
 

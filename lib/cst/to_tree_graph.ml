@@ -411,6 +411,23 @@ and decl_to_node (x: Nodes.Decl.t) = match x.Nodes.Decl.node with
           ("args", constructor_args_to_node args);
           ("trailing", Leaf (string_of_bool trailing));
         ]))
+  | AssociatedVar x ->
+      let fs = [
+        ("owner", type_to_node x.owner);
+        ("name", Leaf (text x.name));
+        ("type", name_type_to_node x.constructor.type_);
+      ] in
+      let fs = match x.constructor.member with
+        | Some member -> fs @ [("member", Leaf (text member))]
+        | None -> fs
+      in
+      group "associated_var_decl" (fields (fs @ [ ("args", constructor_args_to_node x.args) ]))
+  | AssociatedRequirement x ->
+      group "associated_requirement" (fields [
+        ("owner", type_to_node x.owner);
+        ("name", Leaf (text x.name));
+        ("type", type_to_node x.type_);
+      ])
   | Type x ->
       group "type_decl" (fields [
         ("name",   Leaf (text x.name));

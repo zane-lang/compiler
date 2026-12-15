@@ -154,8 +154,10 @@ then run it again, read the golden diff and promote that.
   `#enum` and a `#variant` declare them as well.
 - `veiledValues` is a generic body that reaches a value of its type
   parameter only through verbs (generics.md §3.8): `T()` and `T.at(...)`
-  built at a struct, an enum and a variant, an operator and a subscript on a
-  `T`.
+  built at a struct, an enum and a variant, and an operator on a `T`.
+- `associatedConstants` is constants declared after a type (types.md §3.4):
+  `Synth.voices` read after its type, and `T.voices` read in a generic body
+  through a kind that requires it (generics.md §3.11), at two types.
 - `typeValues` is a type passed to a call as an applied type or a
   reference (generics.md §5.3): a generic bag makes an empty
   `@primitives$ListRef(Pair[T])` over its own parameter, pushed to and read

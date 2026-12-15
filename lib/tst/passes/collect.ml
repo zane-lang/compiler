@@ -29,8 +29,26 @@ let declaration env (tables : names) pkg file (d : N.Decl.t) =
       Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name);
       None
   | N.Decl.Import _ -> None
-  | N.Decl.Var { name; type_; value } -> make (Constant { name; type_; value; export = None })
-  | N.Decl.ExportedVar { name; type_; value; symbol } -> make (Constant { name; type_; value; export = Some symbol })
+  | N.Decl.Var { name; type_; value } -> make (Constant { name; type_; value; export = None; owner = None })
+  | N.Decl.ExportedVar { name; type_; value; symbol } ->
+      make (Constant { name; type_; value; export = Some symbol; owner = None })
+  (* An associated member is declared in the home package of its type, which
+     it names by the type's own identifier (types.md §3.4). *)
+  | N.Decl.Associated_constant { owner; name; type_; value } -> (
+      match owner.N.Type_expr.node with
+      | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident o; _ }; generics = [] } -> (
+          match value with
+          | Some value ->
+              let qualified = { name with N.Name.text = o.N.Name.text ^ "." ^ name.N.Name.text } in
+              make (Constant { name = qualified; type_; value; export = None; owner = Some o })
+          | None -> make (Constant_requirement { owner = o; name; type_ }))
+      (* Default: a qualified, an intrinsic or a generic owner, a new form included, is not a type of this package. *)
+      | _ ->
+          error env owner.N.Type_expr.span
+            (Cite.spec "types.md" [ "3.4" ]
+               "an associated member is declared in the home package of its type, after the type's \
+                own name, written bare and without type arguments");
+          None)
   (* Pass 2 resolves the package an export line names, as it does an
      import's. *)
   | N.Decl.ExportLine _ -> None
@@ -91,7 +109,8 @@ let file_under_names env (pkg : package) (decl : decl) =
       Hashtbl.replace pkg.method_names (name_of name) ();
       if Introductions.subject_is_type_param v then
         Hashtbl.add pkg.any_methods (name_of name) decl
-  | Verb _ | Enum_map _ -> ()
+  (* A requirement `K.name T;` is filed under `K` in pass 4. *)
+  | Verb _ | Enum_map _ | Constant_requirement _ -> ()
 
 let new_file ~package path =
   { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16 }

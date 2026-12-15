@@ -22,3 +22,23 @@ Unit voiced() {
     p ^Pedal = Pedal.up;
     return Unit();
 }
+
+/// Associated constants (types.md §3.4): a package constant declared as
+/// `Type.name` is read after its type, and a kind that requires one lets a
+/// generic body read it through a type parameter (generics.md §3.11).
+kind Tuned = Type;
+Tuned.pitch Int;
+
+type Lute = struct { courses Int; }
+Lute() => init{ courses = Int(6); }
+Lute.pitch Int(440);
+Lute.maker String("Tieffenbrucker");
+
+Int pitchOf(x T Tuned) => T.pitch;
+
+Unit tuned() {
+    p Int = Lute.pitch;
+    q Int = pitchOf(Lute());
+    s String = Lute.maker;
+    return Unit();
+}

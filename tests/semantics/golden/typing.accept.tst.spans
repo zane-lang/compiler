@@ -51,6 +51,35 @@ package app
         expr Enum_member up | Pedal.up
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Type Lute | type Lute = struct { courses Int; }
+  decl Verb Lute | Lute() => init{ courses = Int(6); }
+    block | => init{ courses = Int(6); }
+      stat Return | => init{ courses = Int(6); }
+        expr Init | init{ courses = Int(6); }
+          field courses | courses = Int(6)
+            expr Construct @primitives$I64 | Int(6)
+              expr Integer_lit | 6
+  decl Constant Lute.pitch | Lute.pitch Int(440)
+    expr Construct @primitives$I64 | Int(440)
+      expr Integer_lit | 440
+  decl Constant Lute.maker | Lute.maker String("Tieffenbrucker")
+    expr Construct @primitives$String | String("Tieffenbrucker")
+      expr Text_lit | "Tieffenbrucker"
+  decl Verb pitchOf | Int pitchOf(x T Tuned) => T.pitch
+  decl Verb tuned | Unit tuned() { p Int = Lut … te.maker; return Unit(); }
+    block | { p Int = Lute.pitch; q In … te.maker; return Unit(); }
+      stat Let | p Int = Lute.pitch;
+        local p | p
+        expr Var Lute.pitch | Lute.pitch
+      stat Let | q Int = pitchOf(Lute());
+        local q | q
+        expr Call pitchOf | pitchOf(Lute())
+          expr Construct Lute | Lute()
+      stat Let | s String = Lute.maker;
+        local s | s
+        expr Var Lute.maker | Lute.maker
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   decl Verb summed | Int summed(count Int) { ta … Int(1)); } return tally; }
     param count | count Int
     block | { tally Int(0); times(coun … Int(1)); } return tally; }
@@ -2082,6 +2111,11 @@ package shapes
         expr Construct @primitives$String | String("vec2")
           expr Text_lit | "vec2"
 instances
+  instance pitchOf with T = app$Lute | Int pitchOf(x T Tuned) => T.pitch
+    param x | x T Tuned
+    block | => T.pitch
+      stat Return | => T.pitch
+        expr Var Lute.pitch | T.pitch
   instance each with T = app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
     param values | values &@primitives$ListRef[^T #Type]
     param body | body @concepts$Block[T]

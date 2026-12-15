@@ -20,7 +20,9 @@ type kind =
       type_ : N.Type_expr.t;
       value : N.Expr.t;
       export : N.Name.t option;
+      owner : N.Name.t option;
     }
+  | Constant_requirement of { owner : N.Name.t; name : N.Name.t; type_ : N.Type_expr.t }
   | Verb of N.Verb_decl.t
   (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
      kind's name is uppercase-initial and lives in the types' namespace. *)
@@ -163,6 +165,7 @@ type verbs = {
   (* Each declared kind's requirements, keyed by its type id; kept apart from
      [signatures], so lookup on a concrete type never finds one. *)
   requirements : (Ty.type_id, requirement) Hashtbl.t;
+  associated_constants : (Ty.type_id * string, Signature.t) Hashtbl.t;
 }
 
 type requests = {
@@ -240,6 +243,10 @@ module Verbs : sig
   val foreign_verb : t -> int -> Nodes.Foreign.t option
   val requirements : t -> Ty.type_id -> requirement list
   val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
+
+  (* The associated constant [member] of a declared type, as a signature
+     with no parameters whose result is its type (types.md §3.4). *)
+  val associated_constant : t -> Ty.type_id -> string -> Signature.t option
 end
 
 type report = { diagnostic : Diagnostic.t; about : Span.t option; veiled : bool }

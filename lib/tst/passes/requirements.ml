@@ -28,7 +28,8 @@ let instantiated (r : requirement) (t : Ty.t) =
     kind =
       (match sig_.kind with
       | S.Constructor c -> S.Constructor { c with associated = Option.map (Ty.subst subst) c.associated }
-      (* Default: only an associated function names a type besides its parameters and result. *)
+      | S.Associated_constant c -> S.Associated_constant { c with associated = Ty.subst subst c.associated }
+      (* Default: only an associated member names a type besides its parameters and result. *)
       | k -> k);
     name =
       (match sig_.kind with
@@ -42,6 +43,7 @@ let same_form (r : S.kind) (c : S.kind) =
   match (r, c) with
   | S.Function, S.Function | S.Method, S.Method | S.Operator, S.Operator | S.Flip, S.Flip -> true
   | S.Constructor a, S.Constructor b -> a.member = b.member && a.fields = b.fields && a.implicit = b.implicit
+  | S.Associated_constant a, S.Associated_constant b -> a.member = b.member
   (* Default: two different forms, a new one included, never match. *)
   | _ -> false
 
@@ -116,7 +118,8 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
     @ [ (c.S.ret, wanted.S.ret) ]
     @ (match (c.S.kind, wanted.S.kind) with
       | S.Constructor { associated = Some a; _ }, S.Constructor { associated = Some b; _ } -> [ (a, b) ]
-      (* Default: a verb that is no associated function names no type it is declared on. *)
+      | S.Associated_constant { associated = a; _ }, S.Associated_constant { associated = b; _ } -> [ (a, b) ]
+      (* Default: a verb that is no associated member names no type it is declared on. *)
       | _ -> [])
     @ match (c.S.abort, wanted.S.abort) with Some a, Some b -> [ (a, b) ] | _ -> []
   in
@@ -199,6 +202,14 @@ let missing env =
     | None ->
         Hashtbl.replace asking key ();
         let found_in pkg (wanted : S.t) =
+          match (wanted.S.kind, t) with
+          (* A constant is found by its type and name (generics.md §3.11). *)
+          | S.Associated_constant { member; _ }, Ty.Named (owner, _) -> (
+              match Verbs.associated_constant verbs owner member with
+              | Some c -> matches ~verbs ~satisfies wanted c
+              | None -> false)
+          (* Default: a verb, found among every signature of the package. *)
+          | _ ->
           Verbs.fold_signatures
             (fun _ (c : S.t) found ->
               found

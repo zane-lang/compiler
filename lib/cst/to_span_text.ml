@@ -404,6 +404,15 @@ and decl d (x : Decl.t) =
       opt d (fun d span -> line d "roaming" span) roaming;
       constructor_name d constructor;
       constructor_args d args
+  | Decl.AssociatedVar { owner; name = n; constructor; args } ->
+      type_expr d owner;
+      name d "name" n;
+      constructor_name d constructor;
+      constructor_args d args
+  | Decl.AssociatedRequirement { owner; name = n; type_ } ->
+      type_expr d owner;
+      name d "name" n;
+      type_expr d type_
   | Decl.Type { name = n; params; value } | Decl.Alias { name = n; params; value } ->
       name d "name" n;
       each d generic_param params;

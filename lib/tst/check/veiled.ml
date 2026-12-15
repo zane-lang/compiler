@@ -16,14 +16,18 @@ let member env span field (p : Ty.param) =
         the kind of its type requires, never a field or an enum map"
        (quote field) (quote p.Ty.name))
 
-(* `T.red`: an enum member named through the parameter. *)
+(* `T.red`: an enum member, or a constant the kind of the parameter does
+   not require, named through the parameter. *)
 let type_member env span member (p : Ty.param) =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
   veiled_error env span
-    (Cite.spec "generics.md" [ "3.8" ] @@ Printf.sprintf
-       "`%s.%s` names a member through the type parameter %s; a generic body names no enum \
-        member through a type parameter, and `%s.%s(...)` would call a named constructor of the \
-        type that fills it"
-       p.Ty.name member (quote p.Ty.name) p.Ty.name member)
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "`%s.%s` names a member through the type parameter %s, whose kind requires no associated \
+        constant %s; a generic body reads only the constants the kind of a parameter requires, \
+        never an enum member, and `%s.%s(...)` would call a named constructor of the type that \
+        fills it"
+       p.Ty.name member (quote p.Ty.name) (quote member) p.Ty.name member)
 
 (* `match (x) { ... }`. *)
 let scrutinee env span (p : Ty.param) =

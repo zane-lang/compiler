@@ -393,6 +393,11 @@ and decl_to_node (x : Nodes.Decl.t) =
              ("type", type_to_node type_);
              ("value", expr_to_node value);
            ])
+  | Associated_constant x ->
+      group "associated_constant"
+        (fields
+           ([ ("owner", type_to_node x.owner); ("name", Leaf (text x.name)); ("type", type_to_node x.type_) ]
+           @ Option.fold ~none:[] ~some:(fun v -> [ ("value", expr_to_node v) ]) x.value))
   | Type x ->
       group "type_decl"
         (fields

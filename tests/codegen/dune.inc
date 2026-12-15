@@ -403,6 +403,128 @@
   (diff golden/arrays.out arrays.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/associatedConstants))
+ (targets associatedConstants.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedConstants.exe --package fixtures/associatedConstants)))
+
+(rule
+ (deps (source_tree fixtures/associatedConstants))
+ (targets associatedConstants.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedConstants.optimized.exe --optimize --package fixtures/associatedConstants)))
+
+(rule
+ (deps (source_tree fixtures/associatedConstants))
+ (targets associatedConstants.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedConstants.tiered.exe --tiered --package fixtures/associatedConstants)))
+
+(rule
+ (deps (source_tree fixtures/associatedConstants))
+ (targets associatedConstants.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up associatedConstants.tier1 --package fixtures/associatedConstants)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedConstants.checked.out.actual
+    (run ./associatedConstants.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedConstants.out associatedConstants.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedConstants.unchecked.out.actual
+    (run ./associatedConstants.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedConstants.out associatedConstants.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedConstants.optimized.checked.out.actual
+    (run ./associatedConstants.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedConstants.out associatedConstants.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedConstants.optimized.unchecked.out.actual
+    (run ./associatedConstants.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedConstants.out associatedConstants.optimized.unchecked.out.actual)))
+
+(rule
+ (deps associatedConstants.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./associatedConstants.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedConstants.tiered.checked.out.actual
+    (run ./associatedConstants.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedConstants.out associatedConstants.tiered.checked.out.actual)))
+
+(rule
+ (deps associatedConstants.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./associatedConstants.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedConstants.tiered.unchecked.out.actual
+    (run ./associatedConstants.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedConstants.out associatedConstants.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/associatedFunctions))
  (targets associatedFunctions.exe)
  (action

@@ -26,6 +26,38 @@ File "fixtures/typing/reject/bad/associated.zn", line 52, characters 25-30:
 52 |     d Dialer = Dialer() ? e {
    |                         ^^^^^
 Error: a constructor cannot abort, so it takes no handler
+File "fixtures/typing/reject/bad/associated.zn", line 65, characters 1-6:
+65 | Kazoo.courses Int;
+   | ^^^^^
+Error: `Kazoo` is not a kind of this package, and a declaration without a value is a requirement of a kind its package declares (generics.md §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 68, characters 6-11:
+68 | Harp.pedal Int(7);
+   |      ^^^^^
+Error: `pedal` is a case of `Harp`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 71, characters 1-5:
+71 | Lyre.strings Int(7);
+   | ^^^^
+Error: `Lyre` is not a type declared in this package, and an associated member is declared in the home package of its type, after the type's own name (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 74, characters 6-11:
+74 | Drum.snare Int(1);
+   |      ^^^^^
+Error: `snare` is a member of `Drum`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 76, characters 6-11:
+76 | Drum.skins Int(2);
+   |      ^^^^^
+Error: `skins` is a named constructor or associated function of `Drum`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 79, characters 29-36:
+79 | Int unstrung(x T Strung) => T.frets;
+   |                             ^^^^^^^
+Error: `T.frets` names a member through the type parameter `T`, whose kind requires no associated constant `frets`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `T.frets(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11) (in `unstrung`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 82, characters 13-42:
+82 |     n Int = coursesOf(Harp.lever(Unit()));
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `coursesOf` accepts (bad$Harp); the candidate is `@primitives$I64 coursesOf(T)`; `bad$Harp` would fill `T` of `coursesOf`, and does not satisfy its kind `Strung`: the home package of `bad$Harp` declares no match for `bad$Harp.courses @primitives$I64`, a requirement of the kind `Strung` (functions.md §5)
+File "fixtures/typing/reject/bad/associated.zn", line 83, characters 5-17:
+83 |     Harp.courses = String("few");
+   |     ^^^^^^^^^^^^
+Error: `courses` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4)
 File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
 17 |         step = Int(0);
    |         ^^^^
@@ -2233,7 +2265,7 @@ Error: this reaches `label` of a veiled value, whose type is the type parameter 
 File "fixtures/typing/reject/bad/veiled.zn", line 51, characters 23-29:
 51 | T picked(x T Type) => T.dusk;
    |                       ^^^^^^
-Error: `T.dusk` names a member through the type parameter `T`; a generic body names no enum member through a type parameter, and `T.dusk(...)` would call a named constructor of the type that fills it (generics.md §3.8) (in `picked`, which nothing instantiates)
+Error: `T.dusk` names a member through the type parameter `T`, whose kind requires no associated constant `dusk`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `T.dusk(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11) (in `picked`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 52, characters 33-34:
 52 | Int matched(x T Type) => match (x) {
    |                                 ^
