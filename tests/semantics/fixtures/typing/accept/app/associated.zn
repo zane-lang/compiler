@@ -97,9 +97,11 @@ Hafted.Head head(this Hafted);
 kind Polearm = Type;
 alias Polearm.Head = Pointy;
 Polearm.Head head(this Polearm);
+Hafted.reach Int;
+Polearm.reach Int;
 kind Spearman = Hafted or Polearm;
 
 Int thrust(s T Spearman) {
     h T.Head = s:head();
-    return h:sharpness();
+    return @operators$add(h:sharpness(), T.reach);
 }

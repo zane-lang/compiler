@@ -121,12 +121,15 @@ Mounted.Gear gear(this Mounted);
 kind Scabbard = Type;
 alias Scabbard.Gear = String;
 Scabbard.Gear gear(this Scabbard);
+Mounted.heft Int;
+Scabbard.heft String;
 kind Halberd = Mounted or Scabbard;
 
 type Paddock[T Halberd] = struct { kit T.Gear; }
 
 Unit sheathed(h T Halberd) {
     g T.Gear = h:gear();
+    w Int = T.heft;
     return Unit();
 }
 
