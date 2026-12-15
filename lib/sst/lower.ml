@@ -735,6 +735,13 @@ and declaration (x : C.Decl.t) : S.Decl.t =
         S.Decl.Associated_constant { owner = type_expr owner; name = name n; type_; value = Some value }
     | C.Decl.AssociatedRequirement { owner; name = n; type_ } ->
         S.Decl.Associated_constant { owner = type_expr owner; name = name n; type_ = type_expr type_; value = None }
+    | C.Decl.AssociatedAlias { owner; name = n; value } ->
+        let value =
+          match value with
+          | C.Alias_value.Type t -> S.Alias_value.Type (type_expr t)
+          | C.Alias_value.Kind k -> S.Alias_value.Kind k
+        in
+        S.Decl.Associated_alias { owner = name owner; name = name n; value }
     | C.Decl.Type { name = n; params; value } ->
         S.Decl.Type
           {

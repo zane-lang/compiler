@@ -190,7 +190,7 @@ let declaration env (d : decl) : T.Decl.t option =
     | Kind_decl _ -> None
     (* A constant requirement `K.name T;` is met by each type that satisfies `K`,
        and has no value of its own (generics.md §3.11). *)
-    | Constant_requirement _ -> None
+    | Constant_requirement _ | Alias_requirement _ -> None
     | Verb _ -> (
         match Verbs.signature (Env.verbs env) d.id with
         | None -> None

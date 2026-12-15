@@ -3,6 +3,7 @@ version 1
 public_rules [
   top_decl
   type_expr
+  name_type
   map_lit
   import_decl
   header_decl
@@ -40,7 +41,6 @@ kept_inline_rules [
   param
   constructor_field
   name_expr
-  name_type
   import_member
   body_field
   field_arg

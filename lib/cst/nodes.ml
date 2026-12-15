@@ -117,6 +117,8 @@ module Name_type = struct
     | Qualified of { package : Name.t; ident : Name.t }
     (* intrinsic namespace, spelled @package$Ident, e.g. @primitives$I32 *)
     | Intrinsic of { package : Name.t; ident : Name.t }
+    (* `Synth.Dsp`: an associated alias of the type [owner] names. *)
+    | Member of { owner : t; member : Name.t }
 end
 
 module Constructor_name = struct
@@ -642,6 +644,13 @@ and Verb_decl : sig
       }
 end = Verb_decl
 
+(* The right-hand side of an associated alias: a type, or, in a requirement,
+   `Type` or `#Type`, which no type expression spells (generics.md §3.11).
+   A declared kind's name is a [Type] here until names are resolved. *)
+and Alias_value : sig
+  type t = Type of Type_expr.t | Kind of Kind.t
+end = Alias_value
+
 and Decl : sig
   type t = {
     node : node;
@@ -690,6 +699,8 @@ and Decl : sig
     (* A kind's associated constant requirement, `Shooter.name String;`
        (generics.md §3.11). *)
     | AssociatedRequirement of { owner : Type_expr.t; name : Name.t; type_ : Type_expr.t }
+    (* `alias Synth.Dsp = SynthDsp;`: an associated alias, or after a kind a requirement. *)
+    | AssociatedAlias of { owner : Name.t; name : Name.t; value : Alias_value.t }
     (* A foreign variable: a handle to the C global [symbol] names. *)
     | ForeignVar of { name : Name.t; type_ : Type_expr.t; symbol : Name.t }
     (* An exported lambda: a lambda-variable [value] that a build exporting

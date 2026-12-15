@@ -126,31 +126,6 @@ the call when it fixes the value on every run before the call.
 
 ---
 
-## 19. Associated aliases are not implemented
-
-**Spec** — [`types.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/types.md#34-associated-members) §3.4: a type may
-declare associated constants (`Synth.name String("Synth");`), associated
-functions and associated aliases (`alias Synth.Dsp = SynthDsp;`), and a
-kind's requirements may name each (`generics.md` §3.11).
-
-**Compiler** — associated constants and functions are implemented, and so
-are requirements on each, and on methods, functions, operators and
-constructors. The alias form does not parse, and a requirement cannot name
-one.
-
-```zane
-Synth.name String("Synth");         // accepted
-alias Synth.Dsp = SynthDsp;         // rejected: a syntax error
-```
-
-Reconciling means adding the declaration form, its resolution after a type
-and through a type parameter, and the cycle check. Under `or`, two alias
-requirements are then one when their right-hand sides are equal, and a
-requirement that writes an alias of a branch, such as `A.Item`, is carried
-only when the `or` kind also carries that alias (`generics.md` §3.11).
-
----
-
 ## 20. A library package takes no parameters
 
 **Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
@@ -195,9 +170,10 @@ when the compiler began computing the locals a `comptime` call names from
 the statements before the call, and the next when the spec forbade
 shadowing for every declaration, which the compiler had forbidden for locals
 alone, the next, which was §21, when a parameter of kind `A` began carrying
-a requirement of `B` that `A` declares under its own name, and the last,
+a requirement of `B` that `A` declares under its own name, the next,
 which was §18, when the checker stopped accepting a veiled value where
-another type is expected.
+another type is expected, and the last, which was §19, when the compiler
+implemented associated aliases.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -568,3 +544,15 @@ another type is expected.
   that passes one resolves, or fails to, where the body writes it, and a
   subscript of a veiled value is reported there
   ([`design/semantics.md`](design/semantics.md) sem-D12).
+
+- **Associated aliases were not implemented.** The spec lets a type declare
+  an associated alias, `alias Synth.Dsp = SynthDsp;`, and a kind require one
+  ([`types.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/types.md#34-associated-members)
+  §3.4, `generics.md` §3.11). The compiler parsed neither. It now declares
+  and resolves the alias after its type, checks it for cycles, and reads
+  `T.Rifle` through a type parameter in a body or a type definition, under
+  `alias Shooter.Rifle = Weapon;` as a type parameter of kind `Weapon`,
+  and under `alias Shooter.Ammo = Int;` as `Int`. Under `or`, it carries an alias requirement both branches
+  declare alike, and drops a requirement that writes an alias `A or B`
+  does not carry ([`design/semantics.md`](design/semantics.md) §9, "A
+  kind's requirements").

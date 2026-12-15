@@ -403,6 +403,128 @@
   (diff golden/arrays.out arrays.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/associatedAliases))
+ (targets associatedAliases.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedAliases.exe --package fixtures/associatedAliases)))
+
+(rule
+ (deps (source_tree fixtures/associatedAliases))
+ (targets associatedAliases.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedAliases.optimized.exe --optimize --package fixtures/associatedAliases)))
+
+(rule
+ (deps (source_tree fixtures/associatedAliases))
+ (targets associatedAliases.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedAliases.tiered.exe --tiered --package fixtures/associatedAliases)))
+
+(rule
+ (deps (source_tree fixtures/associatedAliases))
+ (targets associatedAliases.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up associatedAliases.tier1 --package fixtures/associatedAliases)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedAliases.checked.out.actual
+    (run ./associatedAliases.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedAliases.out associatedAliases.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedAliases.unchecked.out.actual
+    (run ./associatedAliases.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedAliases.out associatedAliases.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedAliases.optimized.checked.out.actual
+    (run ./associatedAliases.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedAliases.out associatedAliases.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedAliases.optimized.unchecked.out.actual
+    (run ./associatedAliases.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedAliases.out associatedAliases.optimized.unchecked.out.actual)))
+
+(rule
+ (deps associatedAliases.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./associatedAliases.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedAliases.tiered.checked.out.actual
+    (run ./associatedAliases.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedAliases.out associatedAliases.tiered.checked.out.actual)))
+
+(rule
+ (deps associatedAliases.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./associatedAliases.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedAliases.tiered.unchecked.out.actual
+    (run ./associatedAliases.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedAliases.out associatedAliases.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/associatedConstants))
  (targets associatedConstants.exe)
  (action

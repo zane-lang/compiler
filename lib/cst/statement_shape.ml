@@ -111,7 +111,7 @@ let decl_ends_in_brace (value : Nodes.Decl.t) =
   | Nodes.Decl.VarShorthand { trailing; _ } -> trailing
   (* Its arguments are a `( )` list, and its requirement form closes on a
      type. *)
-  | Nodes.Decl.AssociatedVar _ | Nodes.Decl.AssociatedRequirement _ -> false
+  | Nodes.Decl.AssociatedVar _ | Nodes.Decl.AssociatedRequirement _ | Nodes.Decl.AssociatedAlias _ -> false
   | Nodes.Decl.Type
       { value = { Nodes.Type_or_moulded.node = Nodes.Type_or_moulded.Moulded moulded; _ }; _ }
   | Nodes.Decl.Alias
@@ -278,7 +278,7 @@ let decl_continues_past_trailing (value : Nodes.Decl.t) =
   | Nodes.Decl.Var { value; _ } | Nodes.Decl.ExportedVar { value; _ } -> continues_past_trailing value
   | Nodes.Decl.VarShorthand { args; _ } | Nodes.Decl.AssociatedVar { args; _ } ->
       constructor_args_continue_past_trailing args
-  | Nodes.Decl.AssociatedRequirement _ -> false
+  | Nodes.Decl.AssociatedRequirement _ | Nodes.Decl.AssociatedAlias _ -> false
   | Nodes.Decl.EnumMap { entries; _ } ->
       List.exists (fun (_, value) -> continues_past_trailing value) entries
   | Nodes.Decl.Verb verb -> verb_decl_continues_past_trailing verb

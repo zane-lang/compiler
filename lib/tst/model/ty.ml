@@ -473,6 +473,14 @@ let is_ref_type = function
   | Reference _ -> true
   | Named _ | Intrinsic _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error -> false
 
+(* `T.Rifle`, an associated alias reached through a type parameter `T`
+   (generics.md §3.8), is a type parameter of its own, reached through [T]
+   ([member_of]). Filling [T] fills it with the alias of the type that
+   fills [T] ([member_type]), which needs the program's aliases, so
+   [Type_decls.run] sets both at the start of each compilation. *)
+let member_of : (param -> (param * string) option) ref = ref (fun _ -> None)
+let member_type : (t -> string -> t) ref = ref (fun _ _ -> Error)
+
 let rec subst (s : subst) t =
   if s = [] then t
   else
@@ -480,7 +488,15 @@ let rec subst (s : subst) t =
     | Param p -> (
         match List.assoc_opt p.id s with
         | Some (Type t) -> t
-        | Some (Number _) | None -> t)
+        | Some (Number _) -> t
+        | None -> (
+            match !member_of p with
+            | Some (owner, m) -> (
+                match subst s (Param owner) with
+                | Param o when o.id = owner.id -> t
+                (* Default: [owner] filled with any other type, a new one included. *)
+                | filled -> !member_type filled m)
+            | None -> t))
     (* No reference is roaming: a reference has no owner to hand over, so
        `^T` filled with an `&` type is that `&` type (memory.md §2.9). *)
     | Roaming x ->
@@ -744,6 +760,10 @@ let rec fixes_no_type = function
 
 (* Match [pattern], which mentions the parameters in [open_], against
    [actual], extending [s]. [None] when they cannot be made equal. *)
+(* The type parameter a parameter such as `T.Rifle.Sight` is reached
+   through at the end of its chain: `T`. *)
+let rec root_of q = match !member_of q with Some (owner, _) -> Some (Option.value ~default:owner (root_of owner)) | None -> None
+
 let rec unify ~open_ (s : subst) pattern actual : subst option =
   let is_open p = List.exists (fun q -> q.id = p.id) open_ in
   match (pattern, actual) with
@@ -757,6 +777,14 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      (generics.md §3.10): nested in a type, `ListRef[T]` does not match a
      `ListRef[&Enemy]`, which only `ListRef[&T]` matches. A value argument
      reaches here without its own mode ([held_as]). *)
+  (* `T.Rifle` with [T] open: the alias of the type [T] is fixed to, once
+     it is; an argument met before then is held against the parameter's
+     type once every argument has fixed [T] (Overloads). *)
+  | Param q, _ when (match root_of q with Some r -> is_open r | None -> false) -> (
+      match subst s pattern with
+      | Param q' when q'.id = q.id -> Some s
+      (* Default: [T] is fixed, to any type, a new one included. *)
+      | filled -> unify ~open_ s filled actual)
   | Param p, (Reference _ | Roaming _) when is_open p -> None
   | Param p, _ when is_open p -> (
       match List.assoc_opt p.id s with

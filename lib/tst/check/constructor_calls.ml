@@ -305,6 +305,14 @@ let constructor_call env ~flow ctx span (name : N.Constructor_name.t) (args : N.
        instantiates (which Program checks with its type parameters bound to
        the error type), a type not yet known. Neither case is reported
        again. *)
+    (* `Synth.Dsp(...)` and `T.Rifle(...)`: the type the alias names, built
+       as written, or veiled through a type parameter (types.md §3.4). *)
+    | Type_decls.Member_of _ -> (
+        match Type_decls.apply env sc span head name.N.Constructor_name.type_ [] with
+        | Ty.Veiled _ as t -> `Veiled t
+        | Ty.Error -> `None
+        (* Default: any other type, a new one included, is built as written. *)
+        | t -> `Type (t, []))
     | Type_decls.Bound (Ty.Type (Ty.Veiled _ as t)) -> `Veiled t
     | Type_decls.Bound (Ty.Type t) when Ty.contains_error t -> `None
     (* Default: any other bound type, a new one included, is built as written, with no open type

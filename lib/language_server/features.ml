@@ -399,6 +399,8 @@ let document_symbols encoding (d : P.document) =
               | _ -> ""
             in
             symbol (base ^ name.N.Name.text) `Constant span name.N.Name.span
+        | N.Decl.Associated_alias { owner; name; _ } ->
+            symbol (owner.N.Name.text ^ "." ^ name.N.Name.text) `Alias span name.N.Name.span
         | N.Decl.Verb v -> (
             match v.N.Verb_decl.node with
             | N.Verb_decl.Func { name; _ } -> symbol name.N.Name.text `Function span name.N.Name.span

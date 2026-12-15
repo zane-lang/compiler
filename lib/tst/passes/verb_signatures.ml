@@ -815,7 +815,7 @@ let register (tables : verbs) v (s : S.t) =
   | S.Constructor { associated = Some _; _ } -> ()
   | S.Constructor _ -> (
       match type_key s.ret with Some key -> Hashtbl.add tables.constructors key s | None -> ())
-  | S.Function | S.Associated_constant _ -> ()
+  | S.Function | S.Associated_constant _ | S.Associated_alias _ -> ()
 
 (* ---------------------------------------------------------------------- *)
 (* Requirements                                                           *)
@@ -836,7 +836,7 @@ let package_kinds env (d : decl) =
           let self = Env.fresh_param env ~name:name.N.Name.text ~kind:Ty.Type_kind ~of_kind:(Ty.Declared_kind (tid, inner)) in
           Some (tid, self)
       (* Default: every other declaration declares no kind. *)
-      | Type_decl _ | Constant _ | Constant_requirement _ | Verb _ | Enum_map _ -> None)
+      | Type_decl _ | Constant _ | Constant_requirement _ | Alias_requirement _ | Verb _ | Enum_map _ -> None)
     (package env d.package).decls
 
 (* A declaration without a body is a requirement of the one kind of its
@@ -950,6 +950,30 @@ let constant_requirement env (tables : verbs) ~required (d : decl) (owner : N.Na
       Hashtbl.add tables.requirements tid { self; signature = s; span = d.span };
       required := (tid, (d, s)) :: !required
 
+(* The alias requirements pass 3 built (Type_decls.build_alias_requirements),
+   filed with the kind's other requirements for [Requirements] to match
+   each type against (generics.md §3.11). *)
+let alias_requirements env (tables : verbs) ~required =
+  Hashtbl.iter
+    (fun tid (r : alias_requirement) ->
+      let d = r.requirement_decl in
+      let s =
+        {
+          S.owner = S.Declared d.id;
+          name = r.alias_member;
+          home = S.Package d.package;
+          kind = S.Associated_alias { member = r.alias_member; associated = Ty.Param r.alias_self; satisfying = r.satisfying };
+          generics = [];
+          params = [];
+          ret = r.exactly;
+          abort = None;
+          is_mut = false;
+        }
+      in
+      Hashtbl.add tables.requirements tid { self = r.alias_self; signature = s; span = d.span };
+      required := (tid, (d, s)) :: !required)
+    (Type_decls.requirements env).Env.alias_requirements
+
 (* Within one type, an associated constant's name differs from each set of
    associated functions and named constructors, each variant case and each
    enum member (types.md §3.4). *)
@@ -1008,6 +1032,7 @@ type reads =
 let run (env : reads Env.t) (tables : verbs) =
   promote env tables;
   let built = ref [] and required = ref [] in
+  alias_requirements env tables ~required;
   List.iter
     (fun pkg_name ->
       let pkg = package env pkg_name in
@@ -1025,7 +1050,7 @@ let run (env : reads Env.t) (tables : verbs) =
           | Enum_map _ -> enum_map env tables d
           | Constant { owner = Some owner; type_; _ } -> associated_constant env tables d owner type_
           | Constant_requirement { owner; name; type_ } -> constant_requirement env tables ~required d owner name type_
-          | Constant { owner = None; _ } | Type_decl _ | Kind_decl _ -> ())
+          | Constant { owner = None; _ } | Type_decl _ | Kind_decl _ | Alias_requirement _ -> ())
         pkg.decls)
     (Names.package_order (Env.names env));
   let built = List.rev !built in
@@ -1040,6 +1065,7 @@ let run (env : reads Env.t) (tables : verbs) =
       | S.Subscript -> "subscript"
       | S.Constructor { associated = Some _; _ } -> "associated function " ^ s.name
       | S.Associated_constant { member; _ } -> "associated constant " ^ member
+      | S.Associated_alias { member; _ } -> "associated alias " ^ member
       | S.Constructor { member; _ } ->
           "constructor " ^ Ty.to_string s.ret ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
     in
@@ -1057,6 +1083,7 @@ let run (env : reads Env.t) (tables : verbs) =
           | S.Subscript -> "subscript"
           | S.Constructor _ -> "constructor"
           | S.Associated_constant _ -> "associated constant"
+          | S.Associated_alias _ -> "associated alias"
         in
         check_overload_set env what group
   in

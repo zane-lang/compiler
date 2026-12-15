@@ -1452,7 +1452,8 @@ is not compared with the type the name builds. It may abort, so its call owes a
 handler as a function's does, while a constructor proper takes none
 (`Constructor_calls.constructor_handler`). No member written after a type
 is a place: pass 5 reports an assignment to `Type.name` (`types.md` §3.4).
-Associated constants and aliases are not implemented (docs/spec-divergences.md).
+Associated constants and aliases are read through a type as below ("A kind's
+requirements").
 
 **A name that fixes every type argument builds that type.** An alias such as
 `alias IntPick = Pick[Int]` and a type parameter bound in an instance each
@@ -1601,7 +1602,28 @@ member, named constructor and associated function of that type
 (`Verb_signatures.check_constant_names`). `Synth.name` reads it, and
 `T.name` reads the constant of the kind of `T` in a generic body, as a
 value of the type the requirement writes; each instance reads the
-constant of its own type (`Members.type_member`). A concrete type satisfies a
+constant of its own type (`Members.type_member`). An associated alias, `alias Synth.Dsp = SynthDsp;`,
+is a package alias named `Synth.Dsp` (`Env.Type_decl` with an `owner`),
+resolved, and checked for cycles, as any alias is; `Synth.Dsp` names its
+target, and its owner is a type, not an alias, of the same package
+(`Type_decls.check_alias_owners`). Written after a kind, `alias
+Shooter.Rifle = Weapon;` is an alias requirement, built in pass 3 before
+any type is defined so a type definition may write `T.Rifle` as a body
+does (`Type_decls.build_alias_requirements`): a right-hand side that names a
+kind, `Type`, `#Type` and `Either` included, requires a type that satisfies
+it, and any other is exactly the type it names. Through a parameter `T`
+of kind `Shooter`, `T.Rifle` is a type parameter of kind `Weapon`, one
+per parameter and member, and `T.Ammo` is the exact
+type (`Type_decls.associated_member`); `Ty.subst` replaces such a derived
+parameter once `T` is filled, and unification leaves it until then, so
+an argument fixes `T` before a parameter written `T.Rifle` is compared.
+Under `or`, an alias requirement is carried when both branches carry it
+with equal right-hand sides (`Type_decls.carried_aliases`); `T.Item` for
+an alias `A or B` does not carry is reported, and a requirement of a
+branch that writes it is not carried
+(`Requirements.carried_requirements`). A type matches an alias
+requirement when its home package declares the alias and the target
+satisfies `Weapon` for `Rifle` or is `Int` for `Ammo`. A concrete type satisfies a
 declared kind when it satisfies a kind expression that names it and its home
 package declares a verb of the same form, name and signature, with the type
 where the requirement writes a kind name, apart from parameter names, so an explicit `T Type` or

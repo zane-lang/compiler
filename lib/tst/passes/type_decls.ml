@@ -896,11 +896,21 @@ type head =
   | Concept_type of Intrinsic.concept
   (* A parameter, or the type a parameter stands for inside an instance. *)
   | Bound of Ty.arg
+  (* `Synth.Dsp` or `T.Rifle`: an associated alias of the type [owner]
+     names, found once [owner] is resolved ([apply]). *)
+  | Member_of of N.Name_type.t * N.Name.t
   | Unknown
+
+(* The alias `Type.Member` the home package of [tid] declares. *)
+let associated_decl env (tid : Ty.type_id) m =
+  List.find_opt
+    (fun (d : decl) -> match d.kind with Type_decl { owner = Some _; _ } -> true | _ -> false)
+    (package_types env tid.Ty.package (tid.Ty.name ^ "." ^ m))
 
 let resolve_head env scope (name : N.Name_type.t) : head =
   let span = name.N.Name_type.span in
   match name.N.Name_type.node with
+  | N.Name_type.Member { owner; member } -> ignore scope; Member_of (owner, member)
   | N.Name_type.Ident id -> (
       let text = id.N.Name.text in
       if Uses.is_placeholder (Env.uses env) text then
@@ -1239,6 +1249,12 @@ and apply_args env scope span what (kinds : Ty.kind list) generics =
 and apply ?(param = false) env scope span head (name : N.Name_type.t) generics : Ty.t =
   match head with
   | Unknown -> Ty.Error
+  | Member_of (owner, member) ->
+      if generics <> [] then
+        error env span
+          (Cite.spec "types.md" [ "3.4" ] "an associated alias takes no type arguments: it names one type");
+      let t = apply env scope owner.N.Name_type.span (resolve_head env scope owner) owner [] in
+      associated_member env scope span name t member
   | Bound (Ty.Type t) ->
       if generics <> [] then
         error env span "a type parameter takes no type arguments";
@@ -1281,6 +1297,50 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
                  where it is declared. *)
               | _ -> ());
               Ty.Error))
+
+(* `Synth.Dsp`: the alias the home package of [t] declares on it
+   (types.md §3.4); `T.Rifle`: the type the kind of [T] requires the alias
+   to name, or a type parameter of the kind it requires the alias to
+   satisfy, veiled in a generic body as [T] is (generics.md §3.8). *)
+and associated_member env scope span name (t : Ty.t) (member : N.Name.t) =
+  let m = member.N.Name.text in
+  let through (p : Ty.param) ~veiled =
+    match (requirements env).Env.member_param p m with
+    | Some (Ty.Param q) when veiled -> Ty.Veiled q
+    (* Default: the exact type an alias requirement names, or the derived
+       parameter outside a generic body, is the type itself. *)
+    | Some t -> t
+    | None ->
+        (* A kind that failed to resolve was reported at its declaration. *)
+        if not (Ty.has_error_kind p.Ty.of_kind) then
+          error env member.N.Name.span
+            (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+               "the kind of %s, %s, requires no associated alias %s, and a generic body names \
+                only the aliases the kind of a parameter requires"
+               (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote m));
+        Ty.Error
+  in
+  match t with
+  | Ty.Error -> Ty.Error
+  | Ty.Param p -> through p ~veiled:false
+  | Ty.Veiled p -> through p ~veiled:true
+  | Ty.Named (tid, _) -> (
+      match associated_decl env tid m with
+      | Some d ->
+          Uses.add (Env.uses env) member.N.Name.span (Uses.Decl d.id);
+          apply env scope span (Declared d) name []
+      | None ->
+          error env member.N.Name.span
+            (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf "%s declares no associated alias %s"
+               (quote tid.Ty.name) (quote m));
+          Ty.Error)
+  (* Default: an intrinsic, a reference, a concept or a function type, a new
+     one included, has no associated aliases. *)
+  | _ ->
+      error env member.N.Name.span
+        (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf "%s declares no associated alias %s"
+           (quote (Ty.to_string t)) (quote m));
+      Ty.Error
 
 (* An alias applied to its arguments: its target, with them in place. The
    target was checked where the alias is declared, so only the arguments
@@ -1509,7 +1569,7 @@ let check_kind_decls env () =
                      "no type satisfies %s: every type is a value type or a reference type, never both"
                      (quote (Ty.kind_to_string resolved)))
           (* Default: every other declaration declares no kind. *)
-          | Type_decl _ | Constant _ | Constant_requirement _ | Verb _ | Enum_map _ -> ())
+          | Type_decl _ | Constant _ | Constant_requirement _ | Alias_requirement _ | Verb _ | Enum_map _ -> ())
         pkg.decls)
     (Names.package_order (Env.names env))
 
@@ -1520,7 +1580,7 @@ let register env (tables : types) =
       List.iter
         (fun (d : decl) ->
           match d.kind with
-          | Type_decl { name; params; value; alias } -> (
+          | Type_decl { name; params; value; alias; _ } -> (
               let params = header_params env d.file params in
               let is_mould =
                 match value.N.Type_or_moulded.node with
@@ -1963,6 +2023,169 @@ type reads =
   | `Types
   | `Uses ]
 
+(* Whether two kinds are interchangeable (generics.md §3.3): kinds joined
+   by `and`, or by `or`, compare as the sets of what they join, whatever
+   their order. *)
+let rec same_kind (a : Ty.kind_expr) (b : Ty.kind_expr) =
+  let rec joined ~conj (k : Ty.kind_expr) =
+    match (k, conj) with
+    | Ty.And_kind (x, y), true | Ty.Or_kind (x, y), false -> joined ~conj x @ joined ~conj y
+    (* Default: any other kind, a new one included, is one operand. *)
+    | _ -> [ k ]
+  in
+  let same_set xs ys =
+    List.for_all (fun x -> List.exists (same_kind x) ys) xs && List.for_all (fun y -> List.exists (same_kind y) xs) ys
+  in
+  match (a, b) with
+  | Ty.And_kind _, _ | _, Ty.And_kind _ -> same_set (joined ~conj:true a) (joined ~conj:true b)
+  | Ty.Or_kind _, _ | _, Ty.Or_kind _ -> same_set (joined ~conj:false a) (joined ~conj:false b)
+  | Ty.Value_kind, Ty.Value_kind | Ty.Reference_kind, Ty.Reference_kind | Ty.Error_kind, Ty.Error_kind -> true
+  | Ty.Declared_kind (x, _), Ty.Declared_kind (y, _) -> x = y
+  (* Default: two different forms of kind, a new one included, differ. *)
+  | _ -> false
+
+(* [k] with each declared kind that has no requirements of its own
+   replaced by its kind expression, as [Requirements.resolved] does; before
+   pass 4 has built the requirements, every declared kind is replaced. *)
+let rec resolved_kind env (k : Ty.kind_expr) =
+  match k with
+  | Ty.Declared_kind (tid, inner)
+    when (not ((requirements env).Env.has_requirements tid))
+         && not (Hashtbl.mem (requirements env).Env.alias_requirements tid) ->
+      resolved_kind env inner
+  | Ty.Declared_kind _ | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> k
+  | Ty.And_kind (a, b) -> Ty.And_kind (resolved_kind env a, resolved_kind env b)
+  | Ty.Or_kind (a, b) -> Ty.Or_kind (resolved_kind env a, resolved_kind env b)
+
+(* Whether two alias requirements are one (generics.md §3.11): of one
+   member, with right-hand sides equal. *)
+let same_alias env (a : alias_requirement) (b : alias_requirement) =
+  a.alias_member = b.alias_member
+  &&
+  match (a.satisfying, b.satisfying) with
+  | Some x, Some y -> same_kind (resolved_kind env x) (resolved_kind env y)
+  | None, None -> Ty.same a.exactly b.exactly
+  | Some _, None | None, Some _ -> false
+
+(* The alias requirements a type parameter of kind [k] carries: those of
+   each kind [k] names through `and`, and of `A or B` those both carry
+   alike. An alias's right-hand side never writes the satisfying type, so
+   none needs another alias to compare. *)
+let rec carried_aliases env (k : Ty.kind_expr) =
+  match k with
+  | Ty.Declared_kind (tid, inner) ->
+      List.rev (Hashtbl.find_all (requirements env).Env.alias_requirements tid) @ carried_aliases env inner
+  | Ty.And_kind (a, b) -> carried_aliases env a @ carried_aliases env b
+  | Ty.Or_kind (a, b) ->
+      let on_b = carried_aliases env b in
+      List.filter (fun r -> List.exists (same_alias env r) on_b) (carried_aliases env a)
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> []
+
+(* `alias Shooter.Rifle = Weapon;` and `alias Shooter.Ammo = Int;`, built
+   before any type is defined, so that a definition may name `T.Rifle`
+   (generics.md §3.11). A right-hand side that names a kind, `Type`,
+   `#Type` or `Either` included, requires a type that satisfies it; any
+   other is exactly the type it names. *)
+let build_alias_requirements env () =
+  List.iter
+    (fun pkg_name ->
+      List.iter
+        (fun (d : decl) ->
+          match d.kind with
+          | Alias_requirement { owner; name; value } ->
+              let sc = scope d.file in
+              let named (n : N.Name_type.t) span = { N.Kind.node = N.Kind.Named n; span } in
+              let of_kind =
+                kind_expr env sc (named { N.Name_type.node = N.Name_type.Ident owner; span = owner.N.Name.span } owner.N.Name.span)
+              in
+              let alias_self = Env.fresh_param env ~name:owner.N.Name.text ~kind:Ty.Type_kind ~of_kind in
+              let names_kind (n : N.Name_type.t) =
+                match n.N.Name_type.node with
+                | N.Name_type.Ident { N.Name.text = "Either"; _ } -> true
+                (* Default: a declared kind, found as any type name is. *)
+                | _ -> (
+                    match Env.quietly env (fun quiet -> resolve_head quiet sc n) with
+                    | Declared { kind = Kind_decl _; _ } -> true
+                    (* Default: a type, an alias, a parameter or an unknown name. *)
+                    | _ -> false)
+              in
+              let satisfying, exactly =
+                match value with
+                | N.Alias_value.Kind k -> (Some (kind_expr env sc k), Ty.Error)
+                | N.Alias_value.Type { N.Type_expr.node = N.Type_expr.Path { name = n; generics = [] }; span }
+                  when names_kind n ->
+                    (Some (kind_expr env sc (named n span)), Ty.Error)
+                | N.Alias_value.Type t -> (None, resolve env sc t)
+              in
+              let tid = { Ty.package = d.package; name = owner.N.Name.text } in
+              Hashtbl.add (requirements env).Env.alias_requirements tid
+                { alias_member = name.N.Name.text; satisfying; exactly; requirement_decl = d; alias_self }
+          (* Default: any other declaration is no alias requirement. *)
+          | _ -> ())
+        (package env pkg_name).decls)
+    (Names.package_order (Env.names env))
+
+(* What `T.Rifle` reads (generics.md §3.8): the type the kind of [T]
+   requires the alias to name, or a type parameter of the kind it requires
+   the alias to satisfy, one for each parameter and member, which
+   [Ty.subst] fills once [T] is filled. *)
+let install_aliases env =
+  let derived = Hashtbl.create 8 and parents = Hashtbl.create 8 in
+  let member_param (p : Ty.param) m =
+    match List.find_opt (fun r -> r.alias_member = m) (carried_aliases env p.Ty.of_kind) with
+    | Some { satisfying = Some k; _ } -> (
+        match Hashtbl.find_opt derived (p.Ty.id, m) with
+        | Some q -> Some (Ty.Param q)
+        | None ->
+            let q = Env.fresh_param env ~name:(p.Ty.name ^ "." ^ m) ~kind:Ty.Type_kind ~of_kind:k in
+            Hashtbl.replace derived (p.Ty.id, m) q;
+            Hashtbl.replace parents q.Ty.id (p, m);
+            Some (Ty.Param q))
+    | Some r -> Some r.exactly
+    | None -> None
+  in
+  (requirements env).Env.member_param <- member_param;
+  Ty.member_of := fun q -> Hashtbl.find_opt parents q.Ty.id
+
+(* The alias `Type.Member` of [t], or the type `T.Member` stands for, as
+   [Ty.subst] fills `T.Member` once `T` is filled; [Ty.Error] where there
+   is none, which the declaration that names it reports. *)
+let member_type env (t : Ty.t) m =
+  match Ty.strip_mode t with
+  | Ty.Named (tid, _) -> (
+      match Option.bind (associated_decl env tid m) (fun d -> Type_table.alias_info (Env.types env) d.id) with
+      | Some a -> alias_target env a
+      | None -> Ty.Error)
+  | Ty.Param p -> Option.value ~default:Ty.Error ((requirements env).Env.member_param p m)
+  | Ty.Veiled p -> (
+      match (requirements env).Env.member_param p m with
+      | Some (Ty.Param q) -> Ty.Veiled q
+      (* Default: the exact type an alias requirement names is the type itself. *)
+      | Some t -> t
+      | None -> Ty.Error)
+  (* Default: any other type, a new one included, has no associated aliases. *)
+  | _ -> Ty.Error
+
+(* An associated alias is declared in the home package of its type, after
+   the type's own name: a type, never an alias or a kind (types.md §3.4). *)
+let check_alias_owners env () =
+  Names.fold_decls
+    (fun _ (d : decl) () ->
+      match d.kind with
+      | Type_decl { owner = Some o; _ } -> (
+          match package_types env d.package o.N.Name.text with
+          | [ { kind = Type_decl { alias = false; _ }; _ } ] -> ()
+          (* Default: an alias, a kind, or no type of that name. *)
+          | _ ->
+              error env o.N.Name.span
+                (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf
+                   "%s is not a type declared in this package, and an associated member is declared \
+                    in the home package of its type, after the type's own name"
+                   (quote o.N.Name.text)))
+      (* Default: any other declaration is no associated alias. *)
+      | _ -> ())
+    (Env.names env) ()
+
 (* Fills [tables], which [Semantics.check] has installed as the
    environment's view of this pass's group, with the queues of the checks
    this pass defers ([Type_table.defining]). The checks that depend on
@@ -1975,12 +2198,17 @@ let run (env : reads Env.t) (tables : types) =
     | None -> Diagnostic.bug "pass 3 runs on a view that defers no check"
   in
   Ty.reference_type := (fun _ -> false);
+  Ty.member_of := (fun _ -> None);
+  Ty.member_type := member_type env;
   register env tables;
   check_kind_decls env ();
+  build_alias_requirements env ();
+  install_aliases env;
   List.iter (define env) (infos_in_order env ());
   let aliases = Type_table.fold_alias_infos (fun _ a acc -> a :: acc) (Env.types env) [] in
   List.iter (fun a -> ignore (alias_target env a)) (List.sort (fun a b -> compare a.alias_decl.id b.alias_decl.id) aliases);
   check_distinct_cycles env ();
+  check_alias_owners env ();
   check_growing_arguments env ();
   (* Every type is defined, so no type's classification changes any more. *)
   Types.freeze tables.table;

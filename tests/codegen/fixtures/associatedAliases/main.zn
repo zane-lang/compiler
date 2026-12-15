@@ -1,0 +1,73 @@
+/// Associated aliases (types.md §3.4): `alias Type.Member = Other;` names a
+/// type after another, a member read through it is the named type's, and a
+/// kind that requires one lets a generic body name it through a type
+/// parameter (generics.md §3.8, §3.11). Each check prints `yes` when it
+/// holds and `no` when it does not.
+package associatedAliases;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+kind Weapon = Type;
+Int damage(this Weapon);
+
+kind Shooter = Type;
+alias Shooter.Rifle = Weapon;
+alias Shooter.Ammo = Int;
+Shooter.Rifle arm(this Shooter);
+
+type Musket = struct { power Int; }
+Musket(power Int) => init{ power; }
+Int damage(this Musket) => this.power;
+Musket.caliber Int(69);
+
+type Soldier = struct { rank Int; }
+Soldier(rank Int) => init{ rank; }
+alias Soldier.Rifle = Musket;
+alias Soldier.Ammo = Int;
+Musket arm(this Soldier) => Musket(this.rank);
+
+/// `T.Rifle` is the type of what `arm` returns, a veiled value of a kind
+/// that requires `damage`.
+Int volley(s T Shooter) {
+	r T.Rifle = s:arm();
+	return r:damage();
+}
+
+/// `T` is fixed by the first argument, and `T.Rifle` follows it.
+Int fired(s T Shooter, r T.Rifle) => r:damage();
+
+/// A type definition names `T.Rifle` and `T.Ammo` as a generic body does.
+type Rack[T Shooter] = struct { gun T.Rifle; spare T.Ammo; }
+Rack[T](s T Shooter) => init{ gun = s:arm(); spare = Int(2); }
+Int racked(k Rack[T Shooter]) => k.gun:damage();
+
+/// `T.Ammo` is exactly `Int`.
+T.Ammo rounds(s T Shooter) => Int(6);
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Unit main() {
+	m Soldier.Rifle = Musket(Int(5));
+	check(@operators$equal(m:damage(), Int(5)));
+	check(@operators$equal(Soldier.Rifle.caliber, Int(69)));
+	check(@operators$equal(volley(Soldier(Int(7))), Int(7)));
+	check(@operators$equal(fired(Soldier(Int(1)), Musket(Int(9))), Int(9)));
+	check(@operators$equal(rounds(Soldier(Int(1))), Int(6)));
+	k Rack[Soldier] = Rack(Soldier(Int(4)));
+	check(@operators$equal(racked(k), Int(4)));
+	check(@operators$equal(k.spare, Int(2)));
+	return Unit();
+}

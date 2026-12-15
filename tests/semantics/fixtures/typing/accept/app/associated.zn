@@ -42,3 +42,64 @@ Unit tuned() {
     s String = Lute.maker;
     return Unit();
 }
+
+/// Associated aliases (types.md §3.4): `alias Type.Member = Other;` stands
+/// for its type wherever a type is expected, and a member read through it
+/// is the named type's. A kind that requires one names a kind or exactly
+/// one type on its right (generics.md §3.11), and a generic body names it
+/// through a type parameter, as a type parameter of that kind or as the
+/// type itself (§3.8).
+kind Pointy = Type;
+Int sharpness(this Pointy);
+
+kind Archer = Type;
+alias Archer.Bolt = Pointy;
+alias Archer.Count = Int;
+Archer.Bolt nocked(this Archer);
+
+type Fletched = struct { tip Int; }
+Fletched() => init{ tip = Int(3); }
+Int sharpness(this Fletched) => this.tip;
+Fletched.length Int(28);
+
+type Yeoman = struct { shots Int; }
+Yeoman() => init{ shots = Int(12); }
+alias Yeoman.Bolt = Fletched;
+alias Yeoman.Count = Int;
+Fletched nocked(this Yeoman) => Fletched();
+
+Int volleyed(a T Archer) {
+    b T.Bolt = a:nocked();
+    n T.Count = b:sharpness();
+    return n;
+}
+
+/// A type definition names `T.Bolt` as a generic body does.
+type Butt[T Archer] = struct { bolt T.Bolt; count T.Count; }
+Butt[T](a T Archer) => init{ bolt = a:nocked(); count = Int(1); }
+Int quivered(b Butt[T Archer]) => b.bolt:sharpness();
+
+Unit mustered() {
+    t Butt[Yeoman] = Butt(Yeoman());
+    q Int = quivered(t);
+    f Yeoman.Bolt = Fletched();
+    l Int = Yeoman.Bolt.length;
+    d Int = volleyed(Yeoman());
+    return Unit();
+}
+
+/// A kind declared with `A or B` carries an alias requirement both
+/// branches declare alike, and a requirement that writes such an alias
+/// with it (generics.md §3.11).
+kind Hafted = Type;
+alias Hafted.Head = Pointy;
+Hafted.Head head(this Hafted);
+kind Polearm = Type;
+alias Polearm.Head = Pointy;
+Polearm.Head head(this Polearm);
+kind Spearman = Hafted or Polearm;
+
+Int thrust(s T Spearman) {
+    h T.Head = s:head();
+    return h:sharpness();
+}

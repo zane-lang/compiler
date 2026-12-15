@@ -158,6 +158,10 @@ then run it again, read the golden diff and promote that.
 - `associatedConstants` is constants declared after a type (types.md §3.4):
   `Synth.voices` read after its type, and `T.voices` read in a generic body
   through a kind that requires it (generics.md §3.11), at two types.
+- `associatedAliases` is aliases declared after a type (types.md §3.4):
+  `Soldier.Rifle` named and read through, `T.Rifle` in a generic body and
+  a generic struct as a veiled type of kind `Weapon`, and
+  `T.Ammo` as exactly `Int` (generics.md §3.8, §3.11).
 - `typeValues` is a type passed to a call as an applied type or a
   reference (generics.md §5.3): a generic bag makes an empty
   `@primitives$ListRef(Pair[T])` over its own parameter, pushed to and read

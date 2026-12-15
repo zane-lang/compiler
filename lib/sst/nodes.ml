@@ -562,6 +562,12 @@ end = Verb_decl
    declared, which is not syntax. The rewrite does not need to
    settle it: both forms yield the base type, which is all the rewrite
    claims. *)
+(* An associated alias's right-hand side: a type, or `Type` or `#Type`
+   in a requirement (generics.md §3.11). *)
+and Alias_value : sig
+  type t = Type of Type_expr.t | Kind of Kind.t
+end = Alias_value
+
 and Decl : sig
   type t = {
     node : node;
@@ -593,6 +599,9 @@ and Decl : sig
     (* An associated constant of the type [owner] (types.md §3.4), or with
        no [value] a kind's requirement of one (generics.md §3.11). *)
     | Associated_constant of { owner : Type_expr.t; name : Name.t; type_ : Type_expr.t; value : Expr.t option }
+    (* `alias Synth.Dsp = SynthDsp;` (types.md §3.4), or after a kind a
+       requirement (generics.md §3.11). *)
+    | Associated_alias of { owner : Name.t; name : Name.t; value : Alias_value.t }
     (* An exported lambda (packages.md §8.2): the lambda-variable [value],
        which a build exporting it gives the C symbol [symbol]. *)
     | ExportedVar of { name : Name.t; type_ : Type_expr.t; value : Expr.t; symbol : Name.t }

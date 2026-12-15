@@ -16,7 +16,7 @@ let name_of (n : N.Name.t) = n.N.Name.text
 (* Pass 1                                                                 *)
 (* ---------------------------------------------------------------------- *)
 
-let declaration env (tables : names) pkg file (d : N.Decl.t) =
+let declaration env (tables : names) ~kinds pkg file (d : N.Decl.t) =
   let make kind =
     let decl = { id = Env.fresh_decl_id env; package = pkg.name; file; span = d.N.Decl.span; kind } in
     Hashtbl.replace tables.decls decl.id decl;
@@ -53,9 +53,26 @@ let declaration env (tables : names) pkg file (d : N.Decl.t) =
      import's. *)
   | N.Decl.ExportLine _ -> None
   | N.Decl.Type { name; params; value } ->
-      make (Type_decl { name; params; value; alias = false })
+      make (Type_decl { name; params; value; alias = false; owner = None })
   | N.Decl.Alias { name; params; value } ->
-      make (Type_decl { name; params; value; alias = true })
+      make (Type_decl { name; params; value; alias = true; owner = None })
+  (* `alias Synth.Dsp = SynthDsp;` is an alias named `Synth.Dsp`, which no
+     bare name reaches; after a kind of this package it is a requirement
+     (types.md §3.4, generics.md §3.11). *)
+  | N.Decl.Associated_alias { owner; name; value } -> (
+      match value with
+      | _ when List.mem owner.N.Name.text kinds -> make (Alias_requirement { owner; name; value })
+      | N.Alias_value.Type t ->
+          let qualified = { name with N.Name.text = owner.N.Name.text ^ "." ^ name.N.Name.text } in
+          let value = { N.Type_or_moulded.node = N.Type_or_moulded.Raw t; span = t.N.Type_expr.span } in
+          make (Type_decl { name = qualified; params = []; value; alias = true; owner = Some owner })
+      | N.Alias_value.Kind k ->
+          error env k.N.Kind.span
+            (Cite.spec "generics.md" [ "3.11" ] @@ Printf.sprintf
+               "%s is not a kind of this package, and only a requirement of a kind its package \
+                declares names a kind as an alias's right-hand side; a type's alias names a type"
+               (quote owner.N.Name.text));
+          None)
   | N.Decl.Kind { name; value } -> make (Kind_decl { name; value })
   | N.Decl.EnumMap { enum; property; type_; entries } ->
       make (Enum_map { enum; property; type_; entries })
@@ -110,7 +127,7 @@ let file_under_names env (pkg : package) (decl : decl) =
       if Introductions.subject_is_type_param v then
         Hashtbl.add pkg.any_methods (name_of name) decl
   (* A requirement `K.name T;` is filed under `K` in pass 4. *)
-  | Verb _ | Enum_map _ | Constant_requirement _ -> ()
+  | Verb _ | Enum_map _ | Constant_requirement _ | Alias_requirement _ -> ()
 
 let new_file ~package path =
   { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16 }
@@ -492,10 +509,23 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
   in
   List.iter
     (fun (pkg, files) ->
+      (* The kinds the package declares, which own its requirements. *)
+      let kinds =
+        List.concat_map
+          (fun (_, (f : Assembly.file)) ->
+            List.filter_map
+              (fun (d : N.Decl.t) ->
+                match d.N.Decl.node with
+                | N.Decl.Kind { name; _ } -> Some name.N.Name.text
+                (* Default: any other declaration, a new one included, is no kind. *)
+                | _ -> None)
+              f.sst.N.Package.decls)
+          files
+      in
       List.iter
         (fun (file, (f : Assembly.file)) ->
           List.iter
-            (fun d -> ignore (declaration env tables pkg file d))
+            (fun d -> ignore (declaration env tables ~kinds pkg file d))
             f.sst.N.Package.decls)
         files;
       pkg.decls <- List.rev pkg.decls;

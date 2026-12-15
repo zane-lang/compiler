@@ -58,6 +58,42 @@ File "fixtures/typing/reject/bad/associated.zn", line 83, characters 5-17:
 83 |     Harp.courses = String("few");
    |     ^^^^^^^^^^^^
 Error: `courses` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 106, characters 7-14:
+106 | alias Nowhere.Tone = Int;
+    |       ^^^^^^^
+Error: `Nowhere` is not a type declared in this package, and an associated member is declared in the home package of its type, after the type's own name (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 107, characters 1-33:
+107 | alias Rusted.Front = Rusted.Back;
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the alias `Rusted.Front` is defined in terms of itself
+File "fixtures/typing/reject/bad/associated.zn", line 112, characters 9-14:
+112 |     m T.Mount = j;
+    |         ^^^^^
+Error: the kind of `T`, `Jouster`, requires no associated alias `Mount`, and a generic body names only the aliases the kind of a parameter requires (generics.md §3.8, §3.11) (in `unhorsed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 116, characters 43-49:
+116 | type Saddle[T Jouster] = struct { strap T.Bridle; }
+    |                                           ^^^^^^
+Error: the kind of `T`, `Jouster`, requires no associated alias `Bridle`, and a generic body names only the aliases the kind of a parameter requires (generics.md §3.8, §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 126, characters 42-46:
+126 | type Paddock[T Halberd] = struct { kit T.Gear; }
+    |                                          ^^^^
+Error: the kind of `T`, `Halberd`, requires no associated alias `Gear`, and a generic body names only the aliases the kind of a parameter requires (generics.md §3.8, §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 129, characters 9-13:
+129 |     g T.Gear = h:gear();
+    |         ^^^^
+Error: the kind of `T`, `Halberd`, requires no associated alias `Gear`, and a generic body names only the aliases the kind of a parameter requires (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 129, characters 16-24:
+129 |     g T.Gear = h:gear();
+    |                ^^^^^^^^
+Error: this applies the method `gear` to a veiled value, whose type is the type parameter `T`, and its kind `Halberd` requires no method `gear`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 134, characters 5-22:
+134 |     tilted(Charger());
+    |     ^^^^^^^^^^^^^^^^^
+Error: no `tilted` accepts (bad$Charger); the candidate is `@primitives$Unit tilted(T)`; `bad$Charger` would fill `T` of `tilted`, and does not satisfy its kind `Jouster`: the home package of `bad$Charger` declares no match for `alias bad$Charger.Steed = @primitives$I64`, a requirement of the kind `Jouster` (functions.md §5)
+File "fixtures/typing/reject/bad/associated.zn", line 135, characters 14-18:
+135 |     r Rusted.Side = Charger();
+    |              ^^^^
+Error: `Rusted` declares no associated alias `Side` (types.md §3.4)
 File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
 17 |         step = Int(0);
    |         ^^^^

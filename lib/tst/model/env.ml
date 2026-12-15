@@ -39,6 +39,9 @@ type kind =
       params : N.Generic_param.t list;
       value : N.Type_or_moulded.t;
       alias : bool;
+      (* The type an associated alias is declared on (types.md §3.4); [name]
+         is then the qualified `Type.Member`. *)
+      owner : N.Name.t option;
     }
   (* [export] is the C symbol an exported lambda names (packages.md §8.2). *)
   (* [owner] names the type an associated constant is declared on
@@ -53,6 +56,10 @@ type kind =
   (* `Kind.member Type;`, a kind's associated constant requirement
      (generics.md §3.11); [name] is the bare member. *)
   | Constant_requirement of { owner : N.Name.t; name : N.Name.t; type_ : N.Type_expr.t }
+  (* `alias Kind.Member = Right;`, a kind's associated alias requirement
+     (generics.md §3.11); [name] is the bare member, and [value] names a
+     kind or exactly one type. *)
+  | Alias_requirement of { owner : N.Name.t; name : N.Name.t; value : N.Alias_value.t }
   | Verb of N.Verb_decl.t
   (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
      kind's name is uppercase-initial and lives in the types' namespace. *)
@@ -120,7 +127,8 @@ type package = {
 let decl_name d =
   match d.kind with
   | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } -> name.N.Name.text
-  | Constant_requirement { owner; name; _ } -> owner.N.Name.text ^ "." ^ name.N.Name.text
+  | Constant_requirement { owner; name; _ } | Alias_requirement { owner; name; _ } ->
+      owner.N.Name.text ^ "." ^ name.N.Name.text
   | Enum_map { property; _ } -> property.N.Name.text
   | Verb v -> (
       match v.N.Verb_decl.node with
@@ -136,7 +144,8 @@ let decl_name d =
    flip or a subscript, which declare no identifier of their own. *)
 let name_span d =
   match d.kind with
-  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } | Constant_requirement { name; _ } ->
+  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } | Constant_requirement { name; _ }
+  | Alias_requirement { name; _ } ->
       Some name.N.Name.span
   | Enum_map { property; _ } -> Some property.N.Name.span
   | Verb v -> (
@@ -233,6 +242,19 @@ type names = {
    as met, and each check of a written type's arguments waits in [pending]
    to be run once more, with them. One compilation's tables hold its own, so
    no check of one program runs against another's requirements. *)
+(* `alias K.Member = Right;`, a kind's associated alias requirement
+   (generics.md §3.11), resolved in pass 3 so that a type's definition may
+   name `T.Member`: the type it requires the alias to name exactly, or the
+   kind it requires that type to satisfy, with [Ty.Error] for [exactly]. *)
+type alias_requirement = {
+  alias_member : string;
+  satisfying : Ty.kind_expr option;
+  exactly : Ty.t;
+  requirement_decl : decl;
+  (* The type that satisfies the kind, as the requirement reads. *)
+  alias_self : Ty.param;
+}
+
 type kind_requirements = {
   (* The first requirement of the kind [tid] that a concrete type declares
      no match for, in words. *)
@@ -242,6 +264,14 @@ type kind_requirements = {
   (* Whether a type parameter of a kind carries a requirement matching each
      of the declared kind [tid]'s, whatever kind declares it. *)
   mutable carried : Ty.kind_expr -> Ty.type_id -> bool;
+  (* `T.Rifle`, the associated alias [member] reached through the type
+     parameter [T], by the requirement of it the kind of [T] carries
+     (generics.md §3.8, §3.11): exactly the type it names, or a type
+     parameter of the kind it names. [None] when that kind carries no such
+     requirement, or before pass 4 has built them. *)
+  mutable member_param : Ty.param -> string -> Ty.t option;
+  (* Each declared kind's alias requirements. *)
+  alias_requirements : (Ty.type_id, alias_requirement) Hashtbl.t;
   mutable ready : bool;
   pending : (unit -> unit) Queue.t;
 }
@@ -499,7 +529,15 @@ let empty_types () =
     alias_infos = Hashtbl.create 16;
     table = Types.create type_infos_by_id;
     requirements =
-      { missing = (fun _ _ -> None); has_requirements = (fun _ -> false); carried = (fun _ _ -> false); ready = false; pending = Queue.create () };
+      {
+        missing = (fun _ _ -> None);
+        has_requirements = (fun _ -> false);
+        carried = (fun _ _ -> false);
+        member_param = (fun _ _ -> None);
+        alias_requirements = Hashtbl.create 8;
+        ready = false;
+        pending = Queue.create ();
+      };
     kinds = Hashtbl.create 16;
   }
 

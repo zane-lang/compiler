@@ -80,6 +80,65 @@ package app
         expr Var Lute.maker | Lute.maker
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Type Fletched | type Fletched = struct { tip Int; }
+  decl Verb Fletched | Fletched() => init{ tip = Int(3); }
+    block | => init{ tip = Int(3); }
+      stat Return | => init{ tip = Int(3); }
+        expr Init | init{ tip = Int(3); }
+          field tip | tip = Int(3)
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+  decl Verb sharpness | Int sharpness(this Fletched) => this.tip
+    param this | Fletched
+    block | => this.tip
+      stat Return | => this.tip
+        expr Field tip | this.tip
+          expr Var this | this
+  decl Constant Fletched.length | Fletched.length Int(28)
+    expr Construct @primitives$I64 | Int(28)
+      expr Integer_lit | 28
+  decl Type Yeoman | type Yeoman = struct { shots Int; }
+  decl Verb Yeoman | Yeoman() => init{ shots = Int(12); }
+    block | => init{ shots = Int(12); }
+      stat Return | => init{ shots = Int(12); }
+        expr Init | init{ shots = Int(12); }
+          field shots | shots = Int(12)
+            expr Construct @primitives$I64 | Int(12)
+              expr Integer_lit | 12
+  decl Alias Yeoman.Bolt | alias Yeoman.Bolt = Fletched
+  decl Alias Yeoman.Count | alias Yeoman.Count = Int
+  decl Verb nocked | Fletched nocked(this Yeoman) => Fletched()
+    param this | Yeoman
+    block | => Fletched()
+      stat Return | => Fletched()
+        expr Construct Fletched | Fletched()
+  decl Verb volleyed | Int volleyed(a T Archer) { … b:sharpness(); return n; }
+  decl Type Butt | type Butt[T Archer] = stru … t T.Bolt; count T.Count; }
+  decl Verb Butt | Butt[T](a T Archer) => ini … ocked(); count = Int(1); }
+  decl Verb quivered | Int quivered(b Butt[T Archer]) => b.bolt:sharpness()
+  decl Verb mustered | Unit mustered() { t Butt[Y … eoman()); return Unit(); }
+    block | { t Butt[Yeoman] = Butt(Ye … eoman()); return Unit(); }
+      stat Let | t Butt[Yeoman] = Butt(Yeoman());
+        local t | t
+        expr Construct Butt | Butt(Yeoman())
+          expr Construct Yeoman | Yeoman()
+      stat Let | q Int = quivered(t);
+        local q | q
+        expr Call quivered | quivered(t)
+          expr Var t | t
+      stat Let | f Yeoman.Bolt = Fletched();
+        local f | f
+        expr Construct Fletched | Fletched()
+      stat Let | l Int = Yeoman.Bolt.length;
+        local l | l
+        expr Var Fletched.length | Yeoman.Bolt.length
+      stat Let | d Int = volleyed(Yeoman());
+        local d | d
+        expr Call volleyed | volleyed(Yeoman())
+          expr Construct Yeoman | Yeoman()
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb thrust | Int thrust(s T Spearman) { … ); return h:sharpness(); }
   decl Verb summed | Int summed(count Int) { ta … Int(1)); } return tally; }
     param count | count Int
     block | { tally Int(0); times(coun … Int(1)); } return tally; }
@@ -2116,6 +2175,37 @@ instances
     block | => T.pitch
       stat Return | => T.pitch
         expr Var Lute.pitch | T.pitch
+  instance volleyed with T = app$Yeoman | Int volleyed(a T Archer) { … b:sharpness(); return n; }
+    param a | a T Archer
+    block | { b T.Bolt = a:nocked(); n … b:sharpness(); return n; }
+      stat Let | b T.Bolt = a:nocked();
+        local b | b
+        expr Call nocked | a:nocked()
+          expr Var a | a
+      stat Let | n T.Count = b:sharpness();
+        local n | n
+        expr Call sharpness | b:sharpness()
+          expr Var b | b
+      stat Return | return n;
+        expr Var n | n
+  instance Butt with T = app$Yeoman | Butt[T](a T Archer) => ini … ocked(); count = Int(1); }
+    param a | a T Archer
+    block | => init{ bolt = a:nocked(); count = Int(1); }
+      stat Return | => init{ bolt = a:nocked(); count = Int(1); }
+        expr Init | init{ bolt = a:nocked(); count = Int(1); }
+          field bolt | bolt = a:nocked()
+            expr Call nocked | a:nocked()
+              expr Var a | a
+          field count | count = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  instance quivered with T = app$Yeoman | Int quivered(b Butt[T Archer]) => b.bolt:sharpness()
+    param b | b Butt[T Archer]
+    block | => b.bolt:sharpness()
+      stat Return | => b.bolt:sharpness()
+        expr Call sharpness | b.bolt:sharpness()
+          expr Field bolt | b.bolt
+            expr Var b | b
   instance each with T = app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
     param values | values &@primitives$ListRef[^T #Type]
     param body | body @concepts$Block[T]
