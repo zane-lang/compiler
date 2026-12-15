@@ -1513,6 +1513,24 @@ supplied a type, for a wrong-kind type and a concept type alike
 (`Type_decls.supplier`): the first argument that fills a type parameter with
 a type that holds it.
 
+**Kinds** (`generics.md` §3.3, §3.6, §3.12). A type parameter carries the
+kind it was introduced with (`Ty.param.of_kind`): `Type`, `#Type`, a declared
+kind, or `and` and `or` of kinds. A `kind` declaration is filed among the
+types of its package and expanded where it is written, as an alias is
+(`Type_decls.kind_expr`), keeping its name for messages; pass 3 reports a
+kind defined in terms of itself and one no type satisfies once, at its
+declaration (`Type_decls.check_kind_decls`). Satisfaction compares sides of
+the value/reference axis (`Ty.kind_sides`, `Type_decls.satisfies`): a
+concrete type by whether it is a reference type, a type parameter by
+entailment of its own kind, and an `&X` or `^X` by `X`. An explicit type
+argument is checked with the deferred kind checks, once every type is
+defined (`Type_decls.report_kinds`), and an inferred one where the instance
+is requested (`Instances.unsatisfied`), at the argument it was read from; a
+generic body that passes its own parameter on to one whose kind it does not
+satisfy is reported where it does so, through `veiled_error`. A value
+mould's field whose type is a bare parameter, and an `&` over a parameter,
+are checked at the declaration (`Type_decls.define`, `check_marker`).
+
 **Where `^` is written, beyond what the spec shows.**
 - A function type's `^T` result over a type parameter is filled by a value
   type's result written bare: `ArrayRef.fill`'s lambda is `[^T|I]`, and an

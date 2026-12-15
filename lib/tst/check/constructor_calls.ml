@@ -48,7 +48,7 @@ let is_positional_constructor (s : S.t) =
 (* adt.md §3.2: naming a case and supplying its single payload, which is a
    coercion site. A case form is not a constructor verb, so no verb is
    named. *)
-let case_form env ctx span tid payload built open_ case (args : N.Constructor_args.t) =
+let case_form env ctx span (tid : Ty.type_id) payload built open_ case (args : N.Constructor_args.t) =
   match args.N.Constructor_args.node with
   | N.Constructor_args.Positional [ a ] -> (
       let actual = actual_of env ctx a in
@@ -275,7 +275,9 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
                 `None
             | None -> `None))
     | Type_decls.Intrinsic_type info ->
-        let params = List.map (fun k -> Env.fresh_param env ~name:"_" ~kind:k) info.params in
+        let params =
+          List.map2 (fun k of_kind -> Env.fresh_param env ~name:"_" ~kind:k ~of_kind) info.params info.of_kinds
+        in
         `Type (Ty.Intrinsic { namespace = info.namespace; name = info.name; args = List.map Type_decls.param_arg params }, params)
     (* A type parameter bound to a type holding the error type builds either
        a type whose error was already reported, or, in a body that nothing

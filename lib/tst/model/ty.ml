@@ -23,15 +23,29 @@
 
 type kind = Type_kind | Number_kind
 
+(* A declared type is identified by its defining package and its name, which
+   a compiled symbol also carries (packages.md §3.3). A declared kind is
+   identified the same way. *)
+type type_id = { package : string; name : string }
+
+(* The kind of a type parameter (generics.md §3.3): `Type`, every value type
+   and concept type; `#Type`, every reference type; a declared kind, by its
+   identity and the kind expression it names; or two kinds joined by `and`
+   or `or`. A declared kind's requirements (§3.11) are found by its
+   identity. *)
+type kind_expr =
+  | Value_kind
+  | Reference_kind
+  | Declared_kind of type_id * kind_expr
+  | And_kind of kind_expr * kind_expr
+  | Or_kind of kind_expr * kind_expr
+
 (* A type or number parameter, introduced by a type's header or at its first
    marked occurrence in a verb signature (generics.md §3.2). [id] is unique
    across the build, so the parameters of two verbs that both call their
-   parameter `T` are never confused. *)
-type param = { id : int; name : string; kind : kind }
-
-(* A declared type is identified by its defining package and its name, which
-   a compiled symbol also carries (packages.md §3.3). *)
-type type_id = { package : string; name : string }
+   parameter `T` are never confused. [of_kind] is a type parameter's kind;
+   a number parameter's is [Value_kind] and is never read. *)
+type param = { id : int; name : string; kind : kind; of_kind : kind_expr }
 
 type t =
   | Named of type_id * arg list
@@ -91,7 +105,38 @@ and verb = {
 (* A type parameter with the next id of [counter]. The intrinsic
    namespaces number theirs as Intrinsics loads, and a check numbers its
    own after [Intrinsics.last_param], through [Env.fresh_param]. *)
-let fresh_param counter ~name ~kind = { id = Fresh.next counter; name; kind }
+let fresh_param counter ~name ~kind ~of_kind = { id = Fresh.next counter; name; kind; of_kind }
+
+(* `Type or #Type`, which `core` names `Either`: every type. *)
+let either_kind = Or_kind (Value_kind, Reference_kind)
+
+(* Whether a value type, and whether a reference type, can satisfy [k]:
+   `and` keeps what both sides can, `or` what either can (§3.3). *)
+let rec kind_sides = function
+  | Value_kind -> (true, false)
+  | Reference_kind -> (false, true)
+  | Declared_kind (_, k) -> kind_sides k
+  | And_kind (a, b) ->
+      let va, ra = kind_sides a and vb, rb = kind_sides b in
+      (va && vb, ra && rb)
+  | Or_kind (a, b) ->
+      let va, ra = kind_sides a and vb, rb = kind_sides b in
+      (va || vb, ra || rb)
+
+(* Whether only value types and concept types can satisfy [k], and whether
+   only reference types can (§3.3). A kind no type satisfies is within
+   both. *)
+let within_value k = not (snd (kind_sides k))
+let within_reference k = not (fst (kind_sides k))
+
+let rec kind_to_string = function
+  | Value_kind -> "Type"
+  | Reference_kind -> "#Type"
+  | Declared_kind (id, _) -> id.name
+  | And_kind (a, b) -> kind_operand a ^ " and " ^ kind_operand b
+  | Or_kind (a, b) -> kind_to_string a ^ " or " ^ kind_to_string b
+
+and kind_operand = function Or_kind _ as k -> "(" ^ kind_to_string k ^ ")" | k -> kind_to_string k
 
 (* The primitive type [p] (Intrinsic.prim) with the arguments [args]. *)
 let prim_ty ?(args = []) p =

@@ -1,0 +1,49 @@
+package bad;
+
+/// Kinds (generics.md §3.3, §3.6): what a kind declaration, an introduction
+/// and a type argument may not write, each reported where it is written,
+/// and a wrong-kind argument reported at its origin.
+type Lantern = #struct { glow Int; }
+Lantern(glow Int) => init{ glow; }
+
+kind Either = Type or #Type;
+kind Never = Type and #Type;
+kind Looped = Looped or Type;
+kind Ping = Pong;
+kind Pong = Ping;
+kind Lamp = Lantern;
+
+/// No type satisfies a kind that needs both sides of the axis.
+Unit nothing(x T Type and #Type) => Unit();
+Unit nothingNamed(x T Never) => Unit();
+
+/// A kind is never storage, and a type is no kind.
+Unit stored(x Either) => Unit();
+Unit typed(x T Lantern) => Unit();
+
+/// A value mould's field takes only `Type`, and `&` only `#Type`.
+type Slack[T Either] = struct { first T; }
+type Maybe[T Either] = variant { some T; none Unit; }
+Unit aimAt(at &T Either) => Unit();
+type Aimed[T Type] = #struct { at &T; }
+
+/// A parameter passed on satisfies the kind of the one it fills.
+type Brace[T Type] = struct { first T; }
+Brace[T](first T Type) => init{ first; }
+type Passed[T Either] = #struct { pair Brace[T]; }
+Brace[T] bracedUp(x T Either) => Brace(x);
+
+/// A wrong-kind argument is reported at its origin: an explicit argument
+/// where it is written, an inferred one at the value it is read from,
+/// never inside a verb that passes `T` on.
+Brace[T] wrapUp(x T Type) => Brace(x);
+alias Crew = Brace[Lantern];
+Unit origins() {
+	lantern Lantern(Int(1));
+	q Brace(Lantern(Int(2)));
+	r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+	count Int(4);
+	s Int = lit(count);
+	return Unit();
+}
+Int lit(at &T #Type) => Int(1);

@@ -9,6 +9,7 @@ type type_info = {
   namespace : string;
   name : string;
   params : Ty.kind list;
+  of_kinds : Ty.kind_expr list;
   reference : bool;
   capability : bool;
 }

@@ -24,7 +24,7 @@ T rebuilt(x T Type) {
     return x;
 }
 // A local may mark a veiled type with `&` or `^`, as the parameter does.
-Unit lent(x &T Type) {
+Unit lent(x &T #Type) {
     held &T = x;
     return Unit();
 }

@@ -26,7 +26,7 @@ type Lamp = #struct { watts Int; }
 
 Lamp(watts Int) => init{ watts; }
 
-Unit each(values &@primitives$ListRef[T Type], body @concepts$Block[T]) {
+Unit each(values &@primitives$ListRef[T Type or #Type], body @concepts$Block[T]) {
 	@controlflow$repeat(values:size(), {
 		(position);
 		@controlflow$run(values[position], body);

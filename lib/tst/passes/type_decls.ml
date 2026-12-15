@@ -32,14 +32,12 @@ let scope ?(params = []) ?signature ?(generics = []) file = { file; params; sign
 
 (* The parameter a marked introduction named [name] introduces, which the
    signature's introductions name ([Introductions.parameter]). *)
+let scope_of file = scope file
+
 let introduced scope name = Option.bind scope.signature (fun b -> Introductions.parameter b name)
 
 (* How a type name was written, for a message about the type. *)
-let name_type_text (n : N.Name_type.t) =
-  match n.N.Name_type.node with
-  | N.Name_type.Ident i -> i.N.Name.text
-  | N.Name_type.Qualified { package; ident } -> package.N.Name.text ^ "$" ^ ident.N.Name.text
-  | N.Name_type.Intrinsic { package; ident } -> "@" ^ package.N.Name.text ^ "$" ^ ident.N.Name.text
+let name_type_text = Introductions.name_type_text
 
 let is_integer_concept = Introductions.is_integer_concept
 
@@ -164,6 +162,14 @@ let check_marker env span (marked : Ty.t) =
   | Some deferred -> Queue.push (marked, span) deferred.marks
   | None -> (
       match marked with
+      (* A parameter under `&` has a kind within `#Type` (generics.md §3.6),
+         checked at the declaration whatever fills it. *)
+      | Ty.Reference (Ty.Param p | Ty.Veiled p) when not (Ty.within_reference p.Ty.of_kind) ->
+          error env span
+            (Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
+               "%s marks the type parameter %s, whose kind %s a value type satisfies; `&` takes \
+                only a reference type, so a parameter under `&` has a kind within `#Type`"
+               (quote (Ty.to_string marked)) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)))
       | Ty.Reference (Ty.Param _ | Ty.Veiled _ | Ty.Error) | Ty.Roaming (Ty.Param _ | Ty.Veiled _ | Ty.Error) -> ()
       | Ty.Reference inner when not (is_reference env inner) ->
           error env span
@@ -450,10 +456,96 @@ let describe_wrong_kind { path; bad; slot } =
 let supplier ~holds (candidates : (Span.t * Ty.t list) list) =
   List.find_map (fun (span, filled) -> if List.exists holds filled then Some span else None) candidates
 
+(* Whether the kind [inner] entails [outer]: every side of the axis on
+   which a type may satisfy [inner] is one on which [outer] admits it. A
+   type parameter satisfies another kind by this rule inside a generic body
+   (generics.md §3.12). *)
+let entails inner outer =
+  let iv, ir = Ty.kind_sides inner and ov, or_ = Ty.kind_sides outer in
+  ((not iv) || ov) && ((not ir) || or_)
+
+(* Whether [t] satisfies the kind [k] (generics.md §3.12): a value type or
+   a concept type satisfies `Type`, a reference type `#Type`, and a type
+   parameter a kind that its own kind entails. An `&X` or `^X` filling a
+   header parameter is checked by [X], the type of its objects (§3.10). A
+   type that failed to resolve satisfies every kind. *)
+let rec satisfies env (t : Ty.t) k =
+  match t with
+  | Ty.Error -> true
+  | Ty.Param p | Ty.Veiled p -> entails p.Ty.of_kind k
+  | Ty.Reference x | Ty.Roaming x -> satisfies env x k
+  | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ ->
+      let v, r = Ty.kind_sides k in
+      if is_reference env t then r else v
+
+(* Why [t] does not satisfy [k], which a message about a wrong-kind
+   argument gives after naming the slot. *)
+let unsatisfied_because env (t : Ty.t) k =
+  match Ty.strip_mode t with
+  | Ty.Param p | Ty.Veiled p ->
+      Printf.sprintf "the type parameter %s has the kind %s, which a type outside %s satisfies"
+        (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote (Ty.kind_to_string k))
+  (* Default: a concrete type, the error type included, is named by its side of the axis. *)
+  | o ->
+      Printf.sprintf "%s is %s, and %s takes only %s" (quote (Ty.to_string o))
+        (if is_reference env o then "a reference type" else "a value type")
+        (quote (Ty.kind_to_string k))
+        (if fst (Ty.kind_sides k) then "value types and concept types" else "reference types")
+
+(* The first type argument of [t] that does not satisfy the kind of the
+   parameter it fills, with that parameter's name and kind, among [t]'s
+   own arguments: each argument written inside them was checked where it
+   was written. *)
+let unsatisfied_argument env (t : Ty.t) =
+  let params =
+    match t with
+    | Ty.Named (tid, args) -> (
+        match type_info_of_id env tid with
+        | Some info -> List.combine (List.map (fun (p : Ty.param) -> (p.name, p.of_kind, p.kind)) info.params) args
+        | None -> [])
+    | Ty.Intrinsic { namespace; name; args } -> (
+        match Intrinsics.find_type namespace name with
+        | Some info when List.length info.params = List.length args ->
+            List.combine
+              (List.mapi (fun i (k, ok) -> (Printf.sprintf "#%d" (i + 1), ok, k)) (List.combine info.params info.of_kinds))
+              args
+        | _ -> [])
+    (* Default: any other type, a new one included, is applied to no parameters. *)
+    | _ -> []
+  in
+  List.find_map
+    (fun ((name, of_kind, kind), arg) ->
+      match (kind, arg) with
+      | Ty.Type_kind, Ty.Type x when not (satisfies env x of_kind) -> Some (name, of_kind, x)
+      (* Default: a number, or a type that satisfies the kind, is not wrong. *)
+      | _ -> None)
+    params
+
+let describe_unsatisfied env (t : Ty.t) (pname, of_kind, x) =
+  let holder =
+    match t with
+    | Ty.Intrinsic { namespace; name; _ } -> quote ("@" ^ namespace ^ "$" ^ name)
+    (* Default: a declared type is named as written. *)
+    | _ -> quote (Ty.to_string t)
+  in
+  let param =
+    if String.length pname > 0 && pname.[0] = '#' then "type parameter " ^ String.sub pname 1 (String.length pname - 1)
+    else "parameter " ^ quote pname
+  in
+  Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
+    "%s does not satisfy the kind %s of the %s of %s: %s"
+    (quote (Ty.to_string x)) (quote (Ty.kind_to_string of_kind)) param holder (unsatisfied_because env x of_kind)
+
 (* Report a wrong-kind type: at the argument written explicitly that
    brought the rejected type in, or at [span]. [wrong_kind] never looks
    inside a function type, and neither does [Ty.mentions]. *)
 let report_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
+  let candidates () = List.filter_map (function Ty.Type x, s -> Some (s, [ x ]) | Ty.Number _, _ -> None) args in
+  match unsatisfied_argument env t with
+  | Some ((_, _, x) as found) ->
+      let at = Option.value ~default:span (supplier ~holds:(fun y -> Ty.same y x) (candidates ())) in
+      error env at (describe_unsatisfied env t found)
+  | None ->
   match wrong_kind env t with
   | None -> ()
   | Some ({ bad; _ } as found) ->
@@ -543,6 +635,72 @@ let resolve_head env scope (name : N.Name_type.t) : head =
       | None, None ->
           error env span (Printf.sprintf "no intrinsic type %s" (quote ("@" ^ ns ^ "$" ^ text)));
           Unknown)
+
+(* ---------------------------------------------------------------------- *)
+(* Kinds                                                                  *)
+(* ---------------------------------------------------------------------- *)
+
+(* The kind [k] writes (generics.md §3.3): `Type`, `#Type`, a declared
+   kind's name, or two kinds joined by `and` or `or`. A declared kind is
+   expanded where it is written, as an alias is (types.md §5.2), and keeps
+   its name for messages. [visiting] holds the kind declarations being
+   expanded: meeting one again closes a cycle, which [check_kind_decls]
+   reports once at the declaration, so here it stands for every type.
+   [on_cycle] hears of each such meeting. *)
+let rec kind_expr ?(visiting = []) ?(on_cycle = fun (_ : int) -> ()) env scope (k : N.Kind.t) : Ty.kind_expr =
+  let go = kind_expr ~visiting ~on_cycle env scope in
+  match k.N.Kind.node with
+  | N.Kind.Value -> Ty.Value_kind
+  | N.Kind.Reference -> Ty.Reference_kind
+  | N.Kind.And (a, b) -> Ty.And_kind (go a, go b)
+  | N.Kind.Or (a, b) -> Ty.Or_kind (go a, go b)
+  | N.Kind.Named n -> (
+      match resolve_head env scope n with
+      | Declared ({ kind = Kind_decl { name; value }; _ } as d) ->
+          if List.mem d.id visiting then begin
+            on_cycle d.id;
+            Ty.either_kind
+          end
+          else
+            let inner = kind_expr ~visiting:(d.id :: visiting) ~on_cycle env (scope_of d.file) value in
+            Ty.Declared_kind ({ Ty.package = d.package; name = name.N.Name.text }, inner)
+      | Unknown -> Ty.either_kind
+      (* Default: a type, an intrinsic, a concept type or a parameter, a new
+         head included, is no kind. *)
+      | _ ->
+          error env n.N.Name_type.span
+            (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
+               "%s is not a kind: a type parameter's concept is `Type`, `#Type`, a declared \
+                kind, or kinds joined by `and` and `or`"
+               (quote (name_type_text n)));
+          Ty.either_kind)
+
+(* Whether a kind written as [k] declares nothing that no type satisfies,
+   apart from a declared kind it names, which its own declaration reports. *)
+let rec unsatisfiable_here (k : Ty.kind_expr) =
+  let empty k = Ty.kind_sides k = (false, false) in
+  match k with
+  | Ty.Declared_kind _ -> false
+  | Ty.Value_kind | Ty.Reference_kind -> false
+  | Ty.And_kind (a, b) | Ty.Or_kind (a, b) ->
+      unsatisfiable_here a || unsatisfiable_here b
+      || (empty k && not (declared_empty a || declared_empty b))
+
+and declared_empty = function
+  | Ty.Declared_kind (_, inner) -> Ty.kind_sides inner = (false, false)
+  | Ty.And_kind (a, b) | Ty.Or_kind (a, b) -> declared_empty a && declared_empty b
+  | Ty.Value_kind | Ty.Reference_kind -> false
+
+(* The kind a parameter is introduced with: resolved, and reported where it
+   is written when no type can satisfy it (generics.md §3.3). *)
+let written_kind env scope (k : N.Kind.t) =
+  let resolved = kind_expr env scope k in
+  if unsatisfiable_here resolved then
+    error env k.N.Kind.span
+      (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
+         "no type satisfies %s: every type is a value type or a reference type, never both"
+         (quote (Ty.kind_to_string resolved)));
+  resolved
 
 (* An integer literal's value. A `'` only separates groups of digits. *)
 let integer_value text =
@@ -710,11 +868,21 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
               match apply_args env scope span (quote (decl_name d)) kinds generics with
               | Some args ->
                   let t = Ty.instantiate alias.alias_params args (alias_target env alias) in
-                  check_kinds env span t (arg_spans args generics);
+                  (* An alias's own target was checked where it is declared. *)
+                  if generics <> [] then check_kinds env span t (arg_spans args generics);
                   t
               | None -> Ty.Error)
           | None ->
-              ignore name;
+              (match d.kind with
+              | Kind_decl _ ->
+                  error env span
+                    (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
+                       "%s is a kind, a concept type whose values are types, and a kind is never \
+                        storage; a verb introduces a parameter of it, as in `x T %s`"
+                       (quote (name_type_text name)) (name_type_text name))
+              (* Default: any other declaration without a type's or alias's entry was reported
+                 where it is declared. *)
+              | _ -> ());
               Ty.Error))
 
 and arg_spans args (generics : N.Generic_arg.t list) =
@@ -800,7 +968,7 @@ and ret_type_of env scope (r : N.Ret_type.t) =
 and param_type env scope (p : N.Param_type.t) : Ty.t =
   match p.N.Param_type.node with
   | N.Param_type.Concrete t -> resolve ~param:true env scope t
-  | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> Ty.Concept Ty.Type_value
+  | N.Param_type.Concept { N.Concept.node = N.Concept.Kind _; _ } -> Ty.Concept Ty.Type_value
   (* Only a type's header entry is written this way, and the grammar builds
      such an entry nowhere else. *)
   | N.Param_type.Concept { N.Concept.node = N.Concept.Named _; _ } -> Ty.Error
@@ -872,26 +1040,56 @@ let header_params env file (params : N.Generic_param.t list) =
   List.filter_map
     (fun (g : N.Generic_param.t) ->
       let name = g.N.Generic_param.name.N.Name.text in
-      let types = g.N.Generic_param.type_.N.Concept.node = N.Concept.Type in
+      let types = match g.N.Generic_param.type_.N.Concept.node with N.Concept.Kind _ -> true | N.Concept.Named _ -> false in
       if not (Scope.declare_generic env scope ~types g.N.Generic_param.name) then None
       else begin
-        let kind =
+        let kind, of_kind =
           match g.N.Generic_param.type_.N.Concept.node with
-          | N.Concept.Type -> Ty.Type_kind
+          | N.Concept.Kind k -> (Ty.Type_kind, written_kind env (scope_of file) k)
           | N.Concept.Named n ->
               if not (is_integer_concept n) then
                 error env g.N.Generic_param.type_.N.Concept.span
                   (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
-                     "a type's `[ ]` header holds `Type` and `@concepts$Int` \
+                     "a type's `[ ]` header holds kinds and `@concepts$Int` \
                       parameters, and %s is neither"
                      (quote (name_type_text n)));
-              Ty.Number_kind
+              (Ty.Number_kind, Ty.Value_kind)
         in
-        let p = Env.fresh_param env ~name ~kind in
+        let p = Env.fresh_param env ~name ~kind ~of_kind in
         Uses.param (Env.uses env) ~declaration:true g.N.Generic_param.name.N.Name.span p;
         Some p
       end)
     params
+
+(* Every kind declaration, resolved once so that a kind defined in terms of
+   itself, or one that no type satisfies, is reported at its declaration
+   (generics.md §3.3). *)
+let check_kind_decls env () =
+  List.iter
+    (fun pkg_name ->
+      let pkg = package env pkg_name in
+      List.iter
+        (fun (d : decl) ->
+          match d.kind with
+          | Kind_decl { name; value } ->
+              let cycle = ref false in
+              let resolved =
+                kind_expr ~visiting:[ d.id ] ~on_cycle:(fun id -> if id = d.id then cycle := true) env
+                  (scope_of d.file) value
+              in
+              if !cycle then
+                error env name.N.Name.span
+                  (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
+                     "the kind %s is defined in terms of itself" (quote name.N.Name.text))
+              else if unsatisfiable_here resolved then
+                error env value.N.Kind.span
+                  (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
+                     "no type satisfies %s: every type is a value type or a reference type, never both"
+                     (quote (Ty.kind_to_string resolved)))
+          (* Default: every other declaration declares no kind. *)
+          | Type_decl _ | Constant _ | Verb _ | Enum_map _ -> ())
+        pkg.decls)
+    (Names.package_order (Env.names env))
 
 let register env (tables : types) =
   List.iter
@@ -1010,8 +1208,30 @@ let define env (info : type_info) =
   | Type_decl { value; alias; _ } ->
       let params = List.map (fun (p : Ty.param) -> (p.name, param_arg p)) info.params in
       let sc = scope ~params info.decl.file in
+      let value_mould =
+        match value.N.Type_or_moulded.node with
+        | N.Type_or_moulded.Moulded { N.Moulded.axis = { N.Type_axis.node = N.Type_axis.Value; _ }; _ } -> true
+        (* Default: a reference mould or a distinct type holds either kind of type. *)
+        | _ -> false
+      in
       let field (f : N.Body_field.t) =
-        storage env f.N.Body_field.type_.N.Type_expr.span (Stored "a field") (resolve env sc f.N.Body_field.type_)
+        let span = f.N.Body_field.type_.N.Type_expr.span in
+        let t = storage env span (Stored "a field") (resolve env sc f.N.Body_field.type_) in
+        (match t with
+        (* A value mould holds only values (memory.md §2.10), so a parameter
+           that reaches its field has a kind within `Type` (generics.md
+           §3.6), whatever fills it. *)
+        | Ty.Param p when value_mould && not (Ty.within_value p.Ty.of_kind) ->
+            error env span
+              (Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
+                 "the field %s of the value type %s has the type parameter %s, whose kind %s a \
+                  reference type satisfies; a value type holds only values, so a parameter that \
+                  reaches its field has a kind within `Type`"
+                 (quote f.N.Body_field.name.N.Name.text) (quote info.tid.Ty.name) (quote p.Ty.name)
+                 (quote (Ty.kind_to_string p.Ty.of_kind)))
+        (* Default: any other field type is checked where its own arguments are written. *)
+        | _ -> ());
+        t
       in
       let definition, reference =
         match value.N.Type_or_moulded.node with
@@ -1333,6 +1553,7 @@ let run (env : reads Env.t) (tables : types) =
     | None -> Diagnostic.bug "pass 3 runs on a view that defers no check"
   in
   register env tables;
+  check_kind_decls env ();
   List.iter (define env) (infos_in_order env ());
   let aliases = Type_table.fold_alias_infos (fun _ a acc -> a :: acc) (Env.types env) [] in
   List.iter (fun a -> ignore (alias_target env a)) (List.sort (fun a b -> compare a.alias_decl.id b.alias_decl.id) aliases);

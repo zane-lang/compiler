@@ -45,6 +45,7 @@ let rec token buf =
   | "or" -> OR
   | "type" -> LTYPE
   | "alias" -> ALIAS
+  | "kind" -> LKIND
   | "Type" -> UTYPE
   | "struct" -> STRUCT
   | "variant" -> VARIANT
@@ -85,4 +86,4 @@ let is_lower_identifier text =
   | exception (Lexing_error | MalFormed) -> false
 
 (* Every literal token spelled as a word: the reserved words. *)
-let words = [ "and"; "or"; "type"; "alias"; "Type"; "struct"; "variant"; "enum"; "handle"; "foreign"; "export"; "package"; "import"; "as"; "implicit"; "init"; "match"; "spawn"; "comptime"; "true"; "false"; "this"; "mut"; "abort"; "return"; "resolve" ]
+let words = [ "and"; "or"; "type"; "alias"; "kind"; "Type"; "struct"; "variant"; "enum"; "handle"; "foreign"; "export"; "package"; "import"; "as"; "implicit"; "init"; "match"; "spawn"; "comptime"; "true"; "false"; "this"; "mut"; "abort"; "return"; "resolve" ]

@@ -29,18 +29,18 @@ Unit set(this Player, score Int) mut {
 }
 
 /// A generic owner of a list, filled with an `&` type below.
-type Bench[T Type] = #struct {
+type Bench[T Type or #Type] = #struct {
 	_seats @primitives$ListRef[T];
 }
 
-Bench[T](T Type) => init{ _seats = @primitives$ListRef(T); }
+Bench[T](T Type or #Type) => init{ _seats = @primitives$ListRef(T); }
 
-Unit seat(this Bench[T Type], value ^T) mut {
+Unit seat(this Bench[T Type or #Type], value ^T) mut {
 	this._seats!push(value);
 	return Unit();
 }
 
-(this Bench[T Type])[index Int] => this._seats[index];
+(this Bench[T Type or #Type])[index Int] => this._seats[index];
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");

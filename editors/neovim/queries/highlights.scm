@@ -40,6 +40,7 @@
 "or" @keyword.operator
 "type" @keyword
 "alias" @keyword
+"kind" @keyword
 "Type" @type.builtin
 "struct" @keyword
 "variant" @keyword

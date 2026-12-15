@@ -43,8 +43,16 @@ let op_to_name (x : Nodes.Operator.t) =
   | And -> "and"
   | Or -> "or"
 
+let rec kind_to_node (x : Nodes.Kind.t) =
+  match x.Nodes.Kind.node with
+  | Value -> Leaf "Type"
+  | Reference -> Leaf "#Type"
+  | Named name -> name_type_to_node name
+  | And (l, r) -> fields [ ("and", kind_to_node l); ("with", kind_to_node r) ]
+  | Or (l, r) -> fields [ ("or", kind_to_node l); ("with", kind_to_node r) ]
+
 let rec concept_to_node (x : Nodes.Concept.t) =
-  match x.Nodes.Concept.node with Type -> Leaf "Type" | Named name -> name_type_to_node name
+  match x.Nodes.Concept.node with Kind k -> kind_to_node k | Named name -> name_type_to_node name
 
 and param_type_to_node (x : Nodes.Param_type.t) =
   match x.Nodes.Param_type.node with
@@ -401,6 +409,7 @@ and decl_to_node (x : Nodes.Decl.t) =
              ("params", map_seq generic_param_to_node x.params);
              ("value", type_or_moulded_to_node x.value);
            ])
+  | Kind x -> group "kind_decl" (fields [ ("name", Leaf (text x.name)); ("value", kind_to_node x.value) ])
   | EnumMap x ->
       group "enum_map_decl"
         (fields
@@ -444,7 +453,10 @@ and verb_decl_to_node (x : Nodes.Verb_decl.t) =
              ("name", Leaf (text x.name));
              ("this_type", type_to_node x.this_type);
            ]
-           @ (if x.this_introduces then [ ("this_introduces", Leaf "true") ] else [])
+           @ (match x.this_introduces with
+             | None -> []
+             | Some { Nodes.Concept.node = Kind { Nodes.Kind.node = Value; _ }; _ } -> [ ("this_introduces", Leaf "true") ]
+             | Some c -> [ ("this_introduces", concept_to_node c) ])
            @ [
              ("param", params_to_node x.params);
              ("ret_type", ret_to_node x.ret_type);

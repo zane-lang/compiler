@@ -86,3 +86,9 @@ let import loc node =
 let type_axis loc node =
   ({ Nodes.Type_axis.node; span = Span.of_loc loc } : Nodes.Type_axis.t)
 
+
+let kind loc node = ({ Nodes.Kind.node; span = Span.of_loc loc } : Nodes.Kind.t)
+
+(* A kind written where a parameter's concept goes, spanning the kind. *)
+let kind_concept (k : Nodes.Kind.t) =
+  ({ Nodes.Concept.node = Nodes.Concept.Kind k; span = k.Nodes.Kind.span } : Nodes.Concept.t)

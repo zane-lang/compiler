@@ -1,6 +1,6 @@
 /// References written out with `&` (memory.md §2.6): minted from a settled
 /// owner, copied from a reference, passed, and observing the owner when it
-/// is overwritten in place. A generic `&T Type` parameter, stored in a
+/// is overwritten in place. A generic `&T #Type` parameter, stored in a
 /// generic mould's `&T` field. An `&T` abort type handing a reference to the
 /// handler. `@program$console` passed where a reference is wanted. A field
 /// constructor given an `&T` entry out of order. Each check prints
@@ -28,13 +28,13 @@ Person(age Int) => init{ age; }
 
 Int ageOf(p &Person) => p.age;
 
-type Pin[T Type] = #struct {
+type Pin[T #Type] = #struct {
 	at &T;
 }
 
-Pin[T](at &T Type) => init{ at; }
+Pin[T](at &T #Type) => init{ at; }
 
-Int ageOf(at &T Type, p Person) => p.age;
+Int ageOf(at &T #Type, p Person) => p.age;
 
 type Wrap = #struct {
 	child Person;

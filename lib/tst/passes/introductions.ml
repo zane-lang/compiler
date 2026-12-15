@@ -26,6 +26,13 @@ let is_integer_concept (n : N.Name_type.t) =
       Intrinsic.concept_of package.N.Name.text ident.N.Name.text = Some Intrinsic.Int_concept
   | _ -> false
 
+(* How a type name was written, for a message about the type. *)
+let name_type_text (n : N.Name_type.t) =
+  match n.N.Name_type.node with
+  | N.Name_type.Ident i -> i.N.Name.text
+  | N.Name_type.Qualified { package; ident } -> package.N.Name.text ^ "$" ^ ident.N.Name.text
+  | N.Name_type.Intrinsic { package; ident } -> "@" ^ package.N.Name.text ^ "$" ^ ident.N.Name.text
+
 let is_integer_concept_type (te : N.Type_expr.t) =
   match te.N.Type_expr.node with
   | N.Type_expr.Path { name; generics = [] } -> is_integer_concept name
@@ -34,6 +41,9 @@ let is_integer_concept_type (te : N.Type_expr.t) =
 type introduction = {
   name : string;
   kind : Ty.kind;
+  (* The kind a type parameter is declared with, as written (generics.md
+     §3.3); [None] for a number parameter. *)
+  of_kind : N.Kind.t option;
   (* The identifier as written, and the whole introduction, such as
      `^T Type`. *)
   at : Source.Span.t;
@@ -64,8 +74,27 @@ type t = item list
 (* The scan                                                               *)
 (* ---------------------------------------------------------------------- *)
 
-let introduction ?param ?(explicit = false) ~at ~text span name kind =
-  Introduction { name; kind; at; span; text; param; explicit }
+let sigil = function N.Mode.Plain -> "" | N.Mode.Roaming -> "^" | N.Mode.Reference -> "&"
+
+let introduction ?param ?(explicit = false) ?of_kind ~at ~text span name kind =
+  Introduction { name; kind; of_kind; at; span; text; param; explicit }
+
+(* The kind a concept writes, and how a message quotes it. *)
+let kind_of (c : N.Concept.t) =
+  match c.N.Concept.node with N.Concept.Kind k -> Some k | N.Concept.Named _ -> None
+
+let kind_text (k : N.Kind.t) =
+  let rec go ~top (k : N.Kind.t) =
+    match k.N.Kind.node with
+    | N.Kind.Value -> "Type"
+    | N.Kind.Reference -> "#Type"
+    | N.Kind.Named n -> name_type_text n
+    | N.Kind.And (l, r) -> go ~top:false l ^ " and " ^ go ~top:false r
+    | N.Kind.Or (l, r) ->
+        let s = go ~top:true l ^ " or " ^ go ~top:true r in
+        if top then s else "(" ^ s ^ ")"
+  in
+  go ~top:true k
 
 let rec type_ ?param (te : N.Type_expr.t) =
   match te.N.Type_expr.node with
@@ -92,8 +121,8 @@ and generic_arg ?param (g : N.Generic_arg.t) =
       let name = p.N.Param.name.N.Name.text and at = p.N.Param.name.N.Name.span in
       let span = g.N.Generic_arg.span in
       match p.N.Param.type_.N.Param_type.node with
-      | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } ->
-          [ introduction ?param ~at ~text:(name ^ " Type") span name Ty.Type_kind ]
+      | N.Param_type.Concept { N.Concept.node = N.Concept.Kind k; _ } ->
+          [ introduction ?param ~of_kind:k ~at ~text:(name ^ " " ^ kind_text k) span name Ty.Type_kind ]
       | N.Param_type.Concrete t when is_integer_concept_type t ->
           [
             introduction ?param ~at
@@ -108,26 +137,34 @@ and ret ?param (r : N.Ret_type.t) =
   match r.N.Ret_type.node with
   | N.Ret_type.Safe t -> type_ ?param t
   | N.Ret_type.Abort { ok; abort } -> type_ ?param ok @ type_ ?param abort
-  | N.Ret_type.Introduced { name; _ } ->
-      [ introduction ?param ~at:name.N.Name.span ~text:(name.N.Name.text ^ " Type") r.N.Ret_type.span name.N.Name.text Ty.Type_kind ]
+  | N.Ret_type.Introduced { name; concept; mode } ->
+      let k = kind_of concept in
+      let written = match k with Some k -> kind_text k | None -> "Type" in
+      [
+        introduction ?param ?of_kind:k ~at:name.N.Name.span
+          ~text:(sigil mode ^ name.N.Name.text ^ " " ^ written)
+          r.N.Ret_type.span name.N.Name.text Ty.Type_kind;
+      ]
 
 and param_type ?param (pt : N.Param_type.t) =
   match pt.N.Param_type.node with
   | N.Param_type.Concrete t -> type_ ?param t
   | N.Param_type.Concept _ -> []
-  | N.Param_type.InferredType { name; mode; _ } ->
-      let sigil = match mode with N.Mode.Plain -> "" | N.Mode.Roaming -> "^" | N.Mode.Reference -> "&" in
+  | N.Param_type.InferredType { name; mode; concept } ->
+      let k = kind_of concept in
+      let written = match k with Some k -> kind_text k | None -> "Type" in
       [
-        introduction ?param ~at:name.N.Name.span ~text:(sigil ^ name.N.Name.text ^ " Type") pt.N.Param_type.span
-          name.N.Name.text Ty.Type_kind;
+        introduction ?param ?of_kind:k ~at:name.N.Name.span
+          ~text:(sigil mode ^ name.N.Name.text ^ " " ^ written)
+          pt.N.Param_type.span name.N.Name.text Ty.Type_kind;
       ]
 
 (* Whether [p] is an explicit `T Type` value parameter, which introduces a
    type parameter of its own name. *)
-let is_type_value (p : N.Param.t) =
+let type_value_kind (p : N.Param.t) =
   match p.N.Param.type_.N.Param_type.node with
-  | N.Param_type.Concept { N.Concept.node = N.Concept.Type; _ } -> true
-  | _ -> false
+  | N.Param_type.Concept { N.Concept.node = N.Concept.Kind k; _ } -> Some k
+  | _ -> None
 
 (* A value parameter. A `T Type` parameter always introduces a type
    parameter. An `@concepts$Int` parameter is a compile-time integer either
@@ -140,26 +177,31 @@ let is_type_value (p : N.Param.t) =
    parameters inline, which the parameter marks. *)
 let value_param ~numbers (p : N.Param.t) =
   let name = p.N.Param.name.N.Name.text in
-  let explicit kind text =
-    [ introduction ~param:name ~explicit:true ~at:p.N.Param.name.N.Name.span ~text p.N.Param.span name kind ]
+  let explicit ?of_kind kind text =
+    [ introduction ~param:name ~explicit:true ?of_kind ~at:p.N.Param.name.N.Name.span ~text p.N.Param.span name kind ]
   in
-  match p.N.Param.type_.N.Param_type.node with
-  | _ when is_type_value p -> explicit Ty.Type_kind (name ^ " Type")
-  | N.Param_type.Concrete t when is_integer_concept_type t && List.mem name numbers ->
+  match (p.N.Param.type_.N.Param_type.node, type_value_kind p) with
+  | _, Some k -> explicit ~of_kind:k Ty.Type_kind (name ^ " " ^ kind_text k)
+  | N.Param_type.Concrete t, None when is_integer_concept_type t && List.mem name numbers ->
       explicit Ty.Number_kind (name ^ " " ^ Intrinsic.concept_spelling Intrinsic.Int_concept)
-  | _ -> param_type ~param:name p.N.Param.type_
+  | _, None -> param_type ~param:name p.N.Param.type_
 
 (* A subject's type, which the subject `this` marks. `this S Type`
    introduces `S` as the subject's whole type (generics.md §3.7): a bare
    identifier, introduced before every other parameter. *)
 let subject ~this_introduces (this_type : N.Type_expr.t) =
   let whole =
-    if not this_introduces then []
-    else
-      match this_type.N.Type_expr.node with
-      | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident n; _ }; generics = [] } ->
-          [ introduction ~param:"this" ~at:n.N.Name.span ~text:(n.N.Name.text ^ " Type") this_type.N.Type_expr.span n.N.Name.text Ty.Type_kind ]
-      | _ -> [ Malformed_subject this_type.N.Type_expr.span ]
+    match (this_introduces, this_type.N.Type_expr.node) with
+    | None, _ -> []
+    | Some c, N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident n; _ }; generics = [] } ->
+        let k = kind_of c in
+        let written = match k with Some k -> kind_text k | None -> "Type" in
+        [
+          introduction ~param:"this" ?of_kind:k ~at:n.N.Name.span ~text:(n.N.Name.text ^ " " ^ written)
+            this_type.N.Type_expr.span n.N.Name.text Ty.Type_kind;
+        ]
+    (* Default: any other subject type is no bare identifier. *)
+    | Some _, _ -> [ Malformed_subject this_type.N.Type_expr.span ]
   in
   whole @ type_ ~param:"this" this_type
 
@@ -237,7 +279,7 @@ let type_names (v : N.Verb_decl.t) =
    the return type introduces, as `(this T, x T Type)` does. *)
 let subject_is_type_param (v : N.Verb_decl.t) =
   match v.N.Verb_decl.node with
-  | N.Verb_decl.Meth { this_introduces = true; _ } -> true
+  | N.Verb_decl.Meth { this_introduces = Some _; _ } -> true
   | N.Verb_decl.Meth
       { this_type = { N.Type_expr.node = N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident n; _ }; generics = [] }; _ }; _ } ->
       List.mem n.N.Name.text (type_names v)

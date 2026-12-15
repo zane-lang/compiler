@@ -117,6 +117,8 @@ let decl_ends_in_brace (value : Nodes.Decl.t) =
   (* Cast from a bare type expression, which closes on an identifier, `]` or
    `)`. *)
   | Nodes.Decl.Type _ | Nodes.Decl.Alias _ -> false
+  (* A kind expression closes on a name, `Type` or `)`. *)
+  | Nodes.Decl.Kind _ -> false
   (* The map's entries are a `{ }` body. *)
   | Nodes.Decl.EnumMap _ -> true
   | Nodes.Decl.Verb verb -> verb_decl_ends_in_brace verb
@@ -277,7 +279,7 @@ let decl_continues_past_trailing (value : Nodes.Decl.t) =
       List.exists (fun (_, value) -> continues_past_trailing value) entries
   | Nodes.Decl.Verb verb -> verb_decl_continues_past_trailing verb
   | Nodes.Decl.Package _ | Nodes.Decl.Import _ | Nodes.Decl.Type _
-  | Nodes.Decl.Alias _ | Nodes.Decl.ForeignVar _ | Nodes.Decl.ExportLine _ ->
+  | Nodes.Decl.Alias _ | Nodes.Decl.Kind _ | Nodes.Decl.ForeignVar _ | Nodes.Decl.ExportLine _ ->
       false
 
 (* The defect, if any, in how a construct that the grammar closed ends: a

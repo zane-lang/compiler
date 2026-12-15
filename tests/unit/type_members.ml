@@ -43,7 +43,7 @@ let tag : Ty.t -> int = function
   | Ty.Error -> 16
 
 let count = 17
-let leaf () = Ty.Param (Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind)
+let leaf () = Ty.Param (Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind)
 let id name = { Ty.package = "app"; name }
 
 let table entries =
@@ -86,7 +86,7 @@ let constructors check =
       (* A function value captures nothing. *)
       (Ty.Verb { this_ = Some a; params = [ b ]; ret = c; abort = None; is_mut = false }, []);
       (leaf (), []);
-      (Ty.Veiled (Ty.fresh_param Test_params.counter ~name:"V" ~kind:Ty.Type_kind), []);
+      (Ty.Veiled (Ty.fresh_param Test_params.counter ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind), []);
       (Ty.Error, []);
     ]
   in
@@ -113,7 +113,7 @@ let constructors check =
     ]
 
 let definitions check =
-  let p = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
+  let p = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let i64 = Ty.i64_primitive and str = Ty.string_primitive in
   let types =
     table
@@ -166,7 +166,7 @@ let definitions check =
     (List.map (Types.owning s) (Types.members types s) = [ false; true; false ])
 
 let traversal check =
-  let p = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind in
+  let p = Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let i64 = Ty.i64_primitive in
   let pair e = Ty.prim_ty Tst.Intrinsic.Array ~args:[ Ty.Type e; Ty.Number (Ty.Known 2) ] in
   let types =
@@ -227,7 +227,7 @@ let traversal check =
                [],
                Types.Struct [ ("tag", nest k i64); ("hop", hop (Ty.Named (id "Wrap", [ Ty.Type next; Ty.Type (nest k i64) ]))) ],
                Some false ))
-      @ [ ("Wrap", [ p; Ty.fresh_param Test_params.counter ~name:"U" ~kind:Ty.Type_kind ], Types.Struct [ ("x", Ty.Param p) ], Some false) ])
+      @ [ ("Wrap", [ p; Ty.fresh_param Test_params.counter ~name:"U" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind ], Types.Struct [ ("x", Ty.Param p) ], Some false) ])
   in
   check "a long chain of members with closed, ever larger arguments is walked to its end"
     (Types.exists chain ~follow:all (Ty.same (Ty.Named (id "End", []))) (level 0));

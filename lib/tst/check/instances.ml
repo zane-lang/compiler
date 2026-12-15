@@ -149,7 +149,54 @@ let check_result env ?(args = []) (s : S.t) subst at =
    value, or the value an inferred type was inferred from. A generic verb that
    only forwards its parameter is never the origin, so the instance is not
    made, and nothing inside it reports the same mistake again. *)
+(* generics.md §3.6, §3.12: a type that fills one of [s]'s type
+   parameters satisfies the parameter's kind. A concrete type that does not
+   is reported at its origin, the argument it was read from, naming the
+   value parameter that reads it and the kind it lacks. A type parameter of
+   the calling body that does not is the body's own mistake, reported where
+   the body passes it on, whether or not anything instantiates the body.
+   [Some ()] once reported. *)
+let unsatisfied env (s : S.t) subst args at =
+  List.find_map
+    (fun ((p : Ty.param), a) ->
+      match (p.Ty.kind, a) with
+      | Ty.Type_kind, Ty.Type t when not (Type_decls.satisfies env t p.Ty.of_kind) -> (
+          let kind = quote (Ty.kind_to_string p.Ty.of_kind) in
+          match t with
+          | Ty.Param q | Ty.Veiled q ->
+              veiled_error env at
+                (Cite.spec "generics.md" [ "3.6"; "3.12" ] @@ Printf.sprintf
+                   "this passes the type parameter %s, of kind %s, on to the type parameter %s of \
+                    %s, of kind %s, which %s does not satisfy: a type outside %s satisfies %s"
+                   (quote q.Ty.name) (quote (Ty.kind_to_string q.Ty.of_kind)) (quote p.Ty.name)
+                   (quote s.S.name) kind (quote q.Ty.name) kind (quote (Ty.kind_to_string q.Ty.of_kind)));
+              Some ()
+          (* Default: a concrete type, a new one included, is reported at its origin. *)
+          | _ ->
+              let origin = supplier s subst args (fun x -> Ty.same x t) in
+              let through =
+                List.find_map
+                  (fun (sp : S.param) ->
+                    if List.exists (fun x -> Ty.same x t) (filled s subst sp) then
+                      Some (Printf.sprintf ", read from the argument for the parameter %s" (quote sp.S.name))
+                    else None)
+                  s.S.params
+              in
+              error env (Option.value ~default:at origin)
+                (Cite.spec "generics.md" [ "3.6" ] @@ Printf.sprintf
+                   "%s fills the type parameter %s of %s%s, and does not satisfy its kind %s: %s"
+                   (quote (Ty.to_string t)) (quote p.Ty.name) (quote s.S.name)
+                   (Option.value ~default:"" through) kind
+                   (Type_decls.unsatisfied_because env t p.Ty.of_kind));
+              Some ())
+      (* Default: a number, or a type that satisfies the kind, is not wrong. *)
+      | _ -> None)
+    (binding_args s subst)
+
 let check_kinds env (s : S.t) subst at (args : T.Arg.t option list) =
+  match unsatisfied env s subst args at with
+  | Some () -> false
+  | None ->
   let instantiated = List.map (fun (p : S.param) -> (p, Ty.subst subst p.S.ty)) s.params in
   (* A subscript's result is a place, and a constructor's is the value it
      builds: neither hands back a borrow. *)

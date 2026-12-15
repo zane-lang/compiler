@@ -22,6 +22,9 @@ type kind =
       export : N.Name.t option;
     }
   | Verb of N.Verb_decl.t
+  (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
+     kind's name is uppercase-initial and lives in the types' namespace. *)
+  | Kind_decl of { name : N.Name.t; value : N.Kind.t }
   | Enum_map of {
       enum : N.Type_expr.t;
       property : N.Name.t;
@@ -324,7 +327,8 @@ module Core : sig
   val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
   val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
   val fresh_decl_id : [> `Decl_ids ] t -> int
-  val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+  val fresh_param :
+    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
   val fresh_local_id : [> `Local_ids ] t -> int
   val fresh_block_id : [> `Block_ids ] t -> int
   val next_block_id : [> `Block_ids ] t -> int
@@ -360,7 +364,8 @@ val error : [> `Diagnostics ] t -> Span.t -> string -> unit
 val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
 val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
 val fresh_decl_id : [> `Decl_ids ] t -> int
-val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+val fresh_param :
+    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
 val fresh_local_id : [> `Local_ids ] t -> int
 val fresh_block_id : [> `Block_ids ] t -> int
 val next_block_id : [> `Block_ids ] t -> int

@@ -2,8 +2,16 @@
    the compiler use. Each is described where ty.ml defines it. *)
 
 type kind = Type_kind | Number_kind
-type param = { id : int; name : string; kind : kind }
 type type_id = { package : string; name : string }
+
+type kind_expr =
+  | Value_kind
+  | Reference_kind
+  | Declared_kind of type_id * kind_expr
+  | And_kind of kind_expr * kind_expr
+  | Or_kind of kind_expr * kind_expr
+
+type param = { id : int; name : string; kind : kind; of_kind : kind_expr }
 
 type t =
   | Named of type_id * arg list
@@ -32,7 +40,12 @@ and concept =
 
 and verb = { this_ : t option; params : t list; ret : t; abort : t option; is_mut : bool }
 
-val fresh_param : Fresh.t -> name:string -> kind:kind -> param
+val either_kind : kind_expr
+val kind_sides : kind_expr -> bool * bool
+val within_value : kind_expr -> bool
+val within_reference : kind_expr -> bool
+val kind_to_string : kind_expr -> string
+val fresh_param : Fresh.t -> name:string -> kind:kind -> of_kind:kind_expr -> param
 val prim_ty : ?args:arg list -> Intrinsic.prim -> t
 val prim : t -> (Intrinsic.prim * arg list) option
 val is_prim : Intrinsic.prim -> t -> bool

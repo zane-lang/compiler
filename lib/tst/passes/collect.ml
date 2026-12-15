@@ -38,6 +38,7 @@ let declaration env (tables : names) pkg file (d : N.Decl.t) =
       make (Type_decl { name; params; value; alias = false })
   | N.Decl.Alias { name; params; value } ->
       make (Type_decl { name; params; value; alias = true })
+  | N.Decl.Kind { name; value } -> make (Kind_decl { name; value })
   | N.Decl.EnumMap { enum; property; type_; entries } ->
       make (Enum_map { enum; property; type_; entries })
   | N.Decl.Verb v -> make (Verb v)
@@ -56,6 +57,10 @@ let file_under_names env (pkg : package) (decl : decl) =
       match Hashtbl.find_opt pkg.types (name_of name) with
       | Some first ->
           report_twice first name.N.Name.span (if alias then "alias" else "type")
+      | None -> Hashtbl.replace pkg.types (name_of name) decl)
+  | Kind_decl { name; _ } -> (
+      match Hashtbl.find_opt pkg.types (name_of name) with
+      | Some first -> report_twice first name.N.Name.span "kind"
       | None -> Hashtbl.replace pkg.types (name_of name) decl)
   | Constant { name; _ } -> (
       match Hashtbl.find_opt pkg.values (name_of name) with

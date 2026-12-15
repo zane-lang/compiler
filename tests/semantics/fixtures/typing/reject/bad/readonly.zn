@@ -195,11 +195,11 @@ Unit addThrough(this Bag, h Int) mut {
 /// `Crib[&Pen]` makes the summary store `v` in `this`. On a `Crib[Pen]` the
 /// argument is an owner of a type that holds no reference, so `stack` may
 /// still call `this!shake()` after it, though `hang` stores a reference.
-type Crib[T Type] = #struct { items ListRef[T]; }
+type Crib[T Type or #Type] = #struct { items ListRef[T]; }
 
-Crib[T](T Type) => init{ items = @primitives$ListRef(T); }
+Crib[T](T Type or #Type) => init{ items = @primitives$ListRef(T); }
 
-Unit keep(this Crib[T Type], v ^T) mut {
+Unit keep(this Crib[T Type or #Type], v ^T) mut {
 	this.items!push(v);
 	return Unit();
 }
@@ -224,9 +224,9 @@ Unit stack(this Easel, pen ^Pen) mut {
 /// A literal that mixes an owner and a reference taken from a read-only
 /// parameter passes the reference on, as a literal of references does: the
 /// rack each builds reaches `pen` (generics.md §8.4).
-type PenRack[T Type, n @concepts$Int] = #struct { pens @primitives$ArrayRef[&T, n]; }
+type PenRack[T #Type, n @concepts$Int] = #struct { pens @primitives$ArrayRef[&T, n]; }
 
-PenRack[T, n](xs @concepts$Array[&T Type, n @concepts$Int]) => init{ pens = @primitives$ArrayRef.refs(xs); }
+PenRack[T, n](xs @concepts$Array[&T #Type, n @concepts$Int]) => init{ pens = @primitives$ArrayRef.refs(xs); }
 
 Unit use(this PenRack[Pen, 2]) mut {
 	this.pens[Int(1)]!fill();

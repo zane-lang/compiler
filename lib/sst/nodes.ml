@@ -30,6 +30,7 @@ module Span = Source.Span
 module Name = Cst.Nodes.Name
 module Name_type = Cst.Nodes.Name_type
 module Name_expr = Cst.Nodes.Name_expr
+module Kind = Cst.Nodes.Kind
 module Concept = Cst.Nodes.Concept
 module Type_axis = Cst.Nodes.Type_axis
 module Import_member = Cst.Nodes.Import_member
@@ -508,7 +509,7 @@ and Verb_decl : sig
         this_type : Type_expr.t;
         (* `this S Type` (generics.md §3.7): [this_type] names the type
            parameter the subject introduces. *)
-        this_introduces : bool;
+        this_introduces : Concept.t option;
         params : Param.t list;
         ret_type : Ret_type.t;
         is_mut : bool;
@@ -575,6 +576,7 @@ and Decl : sig
         params : Generic_param.t list;
         value : Type_or_moulded.t;
       }
+    | Kind of { name : Name.t; value : Kind.t }
     | EnumMap of {
         enum : Type_expr.t;
         property : Name.t;

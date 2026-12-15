@@ -43,12 +43,17 @@ let introduce env (scope : unit Scope.t) (scan : Introductions.t) : Introduction
                 ignore
                   (Scope.declare_generic env scope ~types:(i.kind = Ty.Type_kind)
                      { N.Name.text = i.name; span = i.at });
-                let p = Env.fresh_param env ~name:i.name ~kind:i.kind in
+                let of_kind =
+                  match i.of_kind with
+                  | Some k -> Type_decls.written_kind env (Type_decls.scope_of scope.Scope.file) k
+                  | None -> Ty.Value_kind
+                in
+                let p = Env.fresh_param env ~name:i.name ~kind:i.kind ~of_kind in
                 Uses.param (Env.uses env) ~declaration:true i.at p;
                 found @ [ (i.name, p) ])
         | Introductions.Wrong_concept { at; name } ->
             error env at
-              (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf "%s introduces a parameter, which takes `Type` or `@concepts$Int`"
+              (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf "%s introduces a parameter, which takes a kind or `@concepts$Int`"
                  (quote name));
             found
         | Introductions.Malformed_subject at ->
@@ -762,7 +767,7 @@ let run (env : reads Env.t) (tables : verbs) =
                   built := (d, s) :: !built;
                   register tables v s)
           | Enum_map _ -> enum_map env tables d
-          | Constant _ | Type_decl _ -> ())
+          | Constant _ | Type_decl _ | Kind_decl _ -> ())
         pkg.decls)
     (Names.package_order (Env.names env));
   let built = List.rev !built in

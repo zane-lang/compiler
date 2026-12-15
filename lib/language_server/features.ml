@@ -260,6 +260,7 @@ let classify (index : Index.t) (u : Uses.use) =
         | Some e -> (
             match e.Index.kind with
             | Index.Struct | Index.Variant | Index.Handle | Index.Distinct | Index.Alias -> (Some "type", false)
+            | Index.Kind -> (Some "kind", false)
             | Index.Enum -> (Some "enum", false)
             | Index.Constant -> (Some "variable", true)
             | Index.Function | Index.Constructor | Index.Flip -> (Some "function", false)
@@ -389,6 +390,7 @@ let document_symbols encoding (d : P.document) =
             let kind, children = members value in
             symbol ~children name.N.Name.text kind span name.N.Name.span
         | N.Decl.Alias { name; _ } -> symbol name.N.Name.text `Alias span name.N.Name.span
+        | N.Decl.Kind { name; _ } -> symbol name.N.Name.text `Alias span name.N.Name.span
         | N.Decl.EnumMap { property; _ } -> symbol property.N.Name.text `Property span property.N.Name.span
         | N.Decl.Verb v -> (
             match v.N.Verb_decl.node with
@@ -548,7 +550,7 @@ let intrinsic_items site ~types_only ~subject ~root =
         (I.named_constructors namespace type_)
 
 let kind_of_entry = function
-  | Index.Struct | Index.Handle | Index.Distinct | Index.Alias -> `Struct
+  | Index.Struct | Index.Handle | Index.Distinct | Index.Alias | Index.Kind -> `Struct
   | Index.Variant -> `Class
   | Index.Enum -> `Enum
   | Index.Constant -> `Constant
@@ -559,7 +561,7 @@ let kind_of_entry = function
   | Index.Enum_map -> `Property
 
 let is_type_kind = function
-  | Index.Struct | Index.Variant | Index.Enum | Index.Handle | Index.Distinct | Index.Alias -> true
+  | Index.Struct | Index.Variant | Index.Enum | Index.Handle | Index.Distinct | Index.Alias | Index.Kind -> true
   | _ -> false
 
 (* The texts to try, each with the placeholder where the cursor's name is,

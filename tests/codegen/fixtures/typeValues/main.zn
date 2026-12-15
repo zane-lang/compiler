@@ -17,31 +17,31 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Type or #Type] = @primitives$ListRef[T];
 
-type Pair[T Type] = #struct { a T; b T; }
-Pair[T](a T Type, b T) => init{ a; b; }
+type Pair[T Type or #Type] = #struct { a T; b T; }
+Pair[T](a T Type or #Type, b T) => init{ a; b; }
 
 type Port = #struct { n Int; }
 Port(n Int) => init{ n; }
 
 /// Records only how many of its type it was built for.
-type Tally[T Type] = #struct { count Int; }
-Tally[T](T Type, count Int) => init{ count; }
+type Tally[T Type or #Type] = #struct { count Int; }
+Tally[T](T Type or #Type, count Int) => init{ count; }
 
-type Bag[T Type] = #struct { items ListRef[Pair[T]]; }
-Bag[T](T Type) => init{ items = @primitives$ListRef(Pair[T]); }
+type Bag[T Type or #Type] = #struct { items ListRef[Pair[T]]; }
+Bag[T](T Type or #Type) => init{ items = @primitives$ListRef(Pair[T]); }
 
-Unit add(this Bag[T Type], a T, b T) mut {
+Unit add(this Bag[T Type or #Type], a T, b T) mut {
 	this.items!push(Pair(a, b));
 	return Unit();
 }
 
 /// Callbacks run in the order they were added, each on what the last returned.
-type Hooks[T Type] = #struct { items ListRef[[T|T]]; }
-Hooks[T](T Type) => init{ items = @primitives$ListRef([T|T]); }
+type Hooks[T Type or #Type] = #struct { items ListRef[[T|T]]; }
+Hooks[T](T Type or #Type) => init{ items = @primitives$ListRef([T|T]); }
 
-T run(this Hooks[T Type], value T) {
+T run(this Hooks[T Type or #Type], value T) {
 	out T = value;
 	i Int(1);
 	@controlflow$repeat(this.items:size(), {
@@ -60,19 +60,19 @@ Unit sized(n @concepts$Int) {
 }
 
 /// A list of a type the package does not own, made from the type alone.
-^ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
+^ListRef[T] emptyOf(T Type or #Type) => @primitives$ListRef(T);
 
 /// The generic's own parameter, passed on applied.
-^ListRef[Pair[T]] pairsOf(T Type) => emptyOf(Pair[T]);
+^ListRef[Pair[T]] pairsOf(T Type or #Type) => emptyOf(Pair[T]);
 
 /// A value of the type given, converted from a literal through it.
-T zeroOf(T Type) => T(0);
+T zeroOf(T Type or #Type) => T(0);
 
 /// A method that passes the type it is given to a constructor.
-^Tally[T] tallied(this Port, T Type) => Tally(T, this.n);
+^Tally[T] tallied(this Port, T Type or #Type) => Tally(T, this.n);
 
 /// A `mut` method given a type, which counts one more of it.
-Unit grow(this Tally[T Type], U Type) mut {
+Unit grow(this Tally[T Type or #Type], U Type or #Type) mut {
 	this.count = @operators$add(this.count, Int(1));
 	return Unit();
 }

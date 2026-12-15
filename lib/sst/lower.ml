@@ -718,6 +718,7 @@ and declaration (x : C.Decl.t) : S.Decl.t =
             params = List.map generic_param params;
             value = type_or_moulded value;
           }
+    | C.Decl.Kind { name = n; value } -> S.Decl.Kind { name = name n; value }
     | C.Decl.EnumMap { enum; property; type_; entries } ->
         S.Decl.EnumMap
           {

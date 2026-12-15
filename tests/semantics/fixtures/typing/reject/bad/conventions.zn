@@ -8,8 +8,8 @@ Parcel(label String) => init{ label; }
 /// so inference does not turn one into another.
 type Courier[T Type] = #struct { deliver [Int|^T]; }
 Courier[T](deliver [Int|^T], hint T Type) => init{ deliver; }
-type Pointer[T Type] = #struct { follow [Int|&T]; }
-Pointer[T](follow [Int|&T], hint T Type) => init{ follow; }
+type Pointer[T #Type] = #struct { follow [Int|&T]; }
+Pointer[T](follow [Int|&T], hint T #Type) => init{ follow; }
 
 Unit couriers() {
 	c Courier(Int(p Parcel) => Int(1), Parcel(String("hint")));
@@ -53,7 +53,7 @@ Int?&Parcel wander() {
 
 /// A bare type parameter as a result hands back a borrow once it is filled
 /// with a reference type, which a written signature may not do.
-T same(p ^T Type) => p;
+T same(p ^T Type or #Type) => p;
 
 Unit results() {
 	p Parcel = same(Parcel(String("same")));

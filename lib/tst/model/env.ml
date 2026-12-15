@@ -43,6 +43,9 @@ type kind =
   (* [export] is the C symbol an exported lambda names (packages.md §8.2). *)
   | Constant of { name : N.Name.t; type_ : N.Type_expr.t; value : N.Expr.t; export : N.Name.t option }
   | Verb of N.Verb_decl.t
+  (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
+     kind's name is uppercase-initial and lives in the types' namespace. *)
+  | Kind_decl of { name : N.Name.t; value : N.Kind.t }
   | Enum_map of {
       enum : N.Type_expr.t;
       property : N.Name.t;
@@ -105,7 +108,7 @@ type package = {
 
 let decl_name d =
   match d.kind with
-  | Type_decl { name; _ } | Constant { name; _ } -> name.N.Name.text
+  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } -> name.N.Name.text
   | Enum_map { property; _ } -> property.N.Name.text
   | Verb v -> (
       match v.N.Verb_decl.node with
@@ -121,7 +124,7 @@ let decl_name d =
    flip or a subscript, which declare no identifier of their own. *)
 let name_span d =
   match d.kind with
-  | Type_decl { name; _ } | Constant { name; _ } -> Some name.N.Name.span
+  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } -> Some name.N.Name.span
   | Enum_map { property; _ } -> Some property.N.Name.span
   | Verb v -> (
       match v.N.Verb_decl.node with
@@ -572,7 +575,8 @@ module Core : sig
   val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
   val error_here : [> `Provenance | `Diagnostics ] t -> Span.t -> string -> unit
   val fresh_decl_id : [> `Decl_ids ] t -> int
-  val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+  val fresh_param :
+    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
   val fresh_local_id : [> `Local_ids ] t -> int
   val fresh_block_id : [> `Block_ids ] t -> int
 
@@ -671,7 +675,8 @@ end = struct
   let error_here env span message = add env (Provenance.in_place env.provenance) span message
 
   let fresh_decl_id env = Fresh.next env.counters.decl_ids
-  let fresh_param env ~name ~kind = Ty.fresh_param env.counters.param_ids ~name ~kind
+  let fresh_param env ~name ~kind ~of_kind =
+    Ty.fresh_param env.counters.param_ids ~name ~kind ~of_kind
   let fresh_local_id env = Fresh.next env.counters.local_ids
   let fresh_block_id env = Fresh.next env.counters.block_ids
   let next_block_id env = Fresh.peek env.counters.block_ids

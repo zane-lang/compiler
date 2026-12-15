@@ -46,9 +46,9 @@ Unit wrong() {
 /// over a type parameter is an error, reported where it enters
 /// (generics.md §3.6): the explicit argument, or the value an inferred one is
 /// read from.
-type Peg[T Type] = #struct { at &T; }
-Peg[T](at &T Type) => init{ at; }
-Unit tap(at &T Type) => Unit();
+type Peg[T #Type] = #struct { at &T; }
+Peg[T](at &T #Type) => init{ at; }
+Unit tap(at &T #Type) => Unit();
 
 alias Pegged = Peg[Int];
 
