@@ -2,5 +2,5 @@
 # tarball, https://sourceware.org/pub/valgrind/valgrind-$version.tar.bz2.
 # The weekly tool update (.github/workflows/update-tools.yml) writes the
 # newest release here and proposes it in its pull request.
-version=3.28.0
-sha256=9f7a18d128f05d3a80fea53e6953f34aad7200a425ceaee46099a8a798a7dd9c
+version=3.28.1
+sha256=7e3b7a78a2a98bb66152568307c6ada34fa792f5a284d4b684b8dabae508edcb
