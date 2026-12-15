@@ -120,7 +120,7 @@ let verb_context ~walk env (d : decl) (s : S.t) subst =
       building =
         (match s.kind with
         (* An associated function returns its result, and builds nothing. *)
-        | S.Constructor { returns = true; _ } -> None
+        | S.Constructor { associated = Some _; _ } -> None
         | S.Constructor _ -> Some (Ty.subst subst s.ret) | _ -> None);
       walk;
     }

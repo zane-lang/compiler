@@ -1433,12 +1433,18 @@ type.** `Int Synth.maxVoices() => Int(16);` is declared after its type and
 called as `Synth.maxVoices()`, and it returns what it declares, which need not
 be `Synth` (`types.md` §3.4). The grammar's associated-function form, a
 return type before `Type.name(...)`, lowers to a constructor declaration whose
-`returns` is set, and pass 4 builds it as a `Signature.Constructor` with
-`returns = true`: its result is the declared return type, checked as any
+`returns` is set, and pass 4 builds it as a `Signature.Constructor` whose
+`associated` holds the type it is written after: its result is the declared return type, checked as any
 verb's result is, and it is filed among the constructors of the type it is
 written after, so a call to `Type.name` reaches it the way it reaches a named
-constructor. It builds nothing, so its body has no `init{ }`, and the result
-is not compared with the type the name builds. No member written after a type
+constructor. One written after an applied type, as `Int Box[Int].tag()`,
+is reached only through a type that fits that one, so an alias of
+`Box[Float]` has no `tag` (`Constructor_calls`); a requirement written
+after a kind, as `Int Capped.cap();`, pairs the owners as it pairs
+parameters. It builds nothing, so its body has no `init{ }`, and the result
+is not compared with the type the name builds. It may abort, so its call owes a
+handler as a function's does, while a constructor proper takes none
+(`Constructor_calls.constructor_handler`). No member written after a type
 is a place: pass 5 reports an assignment to `Type.name` (`types.md` §3.4).
 Associated constants and aliases are not implemented (docs/spec-divergences.md).
 
@@ -1555,7 +1561,11 @@ the value/reference axis (`Ty.kind_sides`, `Type_decls.satisfies`): a
 concrete type by whether it is a reference type, a type parameter by
 entailment of the kind of the parameter, and an `&X` or `^X` by `X`. An explicit type
 argument is checked with the deferred kind checks, once every type is
-defined (`Type_decls.report_kinds`), and an inferred one where the instance
+defined (`Type_decls.report_kinds`); an alias's argument is checked first
+against the kind of the alias's own parameter, then its expansion against
+the target's (`Type_decls.check_alias_kinds`), so `alias Holster[T Armed] =
+Int` holds `T` to `Armed` though `Int` takes no parameter. An inferred one
+where the instance
 is requested (`Instances.unsatisfied`), at the argument it was read from; a
 generic body that passes its own parameter on to a parameter of a kind it does
 not satisfy is reported where it does so, through `veiled_error`. A value
@@ -1575,7 +1585,9 @@ is filed under its kind (`Env.verbs.requirements`), never among the
 signatures that lookup on a concrete type reads. A concrete type satisfies a
 declared kind when it satisfies a kind expression that names it and its home
 package declares a verb of the same form, name and signature, with the type
-where the requirement writes a kind name, apart from parameter names; a
+where the requirement writes a kind name, apart from parameter names, so an explicit `T Type` or
+`n @concepts$Int` slot pairs with the candidate's slot of the same concept
+whatever it is named; a
 generic verb matches with its own parameters inferred, each satisfying a
 kind as introduced
 (`Requirements.missing`). Where the requirement introduces a parameter, the

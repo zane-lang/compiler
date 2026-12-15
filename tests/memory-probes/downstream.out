@@ -17,11 +17,11 @@ Error: `BadArrRef` is a value type, so its member `items` cannot hold `@primitiv
 File "downstream/main.zn", line 18, characters 41-47:
 18 | type ListOfOwners = struct { items List[Engine]; }           // ILLEGAL: List is a value type
    |                                         ^^^^^^
-Error: `downstream$Engine` does not satisfy the kind `Type` of the type parameter 1 of `@primitives$List`: `downstream$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `downstream$Engine` does not satisfy the kind `Type` of the parameter `T` of the alias `List`: `downstream$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "downstream/main.zn", line 19, characters 39-46:
 19 | type ListOfAmp = #struct { items List[&Engine]; }            // ILLEGAL
    |                                       ^^^^^^^
-Error: `&downstream$Engine` does not satisfy the kind `Type` of the type parameter 1 of `@primitives$List`: `downstream$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `&downstream$Engine` does not satisfy the kind `Type` of the parameter `T` of the alias `List`: `downstream$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "downstream/main.zn", line 20, characters 1-35:
 20 | type Inner = struct { e &Engine; }                           // ILLEGAL
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

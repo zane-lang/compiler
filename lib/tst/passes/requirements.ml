@@ -25,6 +25,11 @@ let instantiated (r : requirement) (t : Ty.t) =
     S.params = List.map (fun (p : S.param) -> { p with S.ty = Ty.subst subst p.ty; pattern = Ty.subst subst p.pattern }) sig_.params;
     ret = Ty.subst subst sig_.ret;
     abort = Option.map (Ty.subst subst) sig_.abort;
+    kind =
+      (match sig_.kind with
+      | S.Constructor c -> S.Constructor { c with associated = Option.map (Ty.subst subst) c.associated }
+      (* Default: only an associated function names a type besides its parameters and result. *)
+      | k -> k);
     name =
       (match sig_.kind with
       | S.Constructor { member; _ } -> Ty.to_string t ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
@@ -99,6 +104,10 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
   let pairs =
     List.map2 (fun (w : S.param) (p : S.param) -> (p.S.ty, w.S.ty)) wanted.S.params c.S.params
     @ [ (c.S.ret, wanted.S.ret) ]
+    @ (match (c.S.kind, wanted.S.kind) with
+      | S.Constructor { associated = Some a; _ }, S.Constructor { associated = Some b; _ } -> [ (a, b) ]
+      (* Default: a verb that is no associated function names no type it is declared on. *)
+      | _ -> [])
     @ match (c.S.abort, wanted.S.abort) with Some a, Some b -> [ (a, b) ] | _ -> []
   in
   let same_abort = Option.is_some c.S.abort = Option.is_some wanted.S.abort in
@@ -107,9 +116,25 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
       (fun (w : S.param) (p : S.param) -> Ty.is_ref w.S.ty = Ty.is_ref p.S.ty && Ty.is_roaming w.S.ty = Ty.is_roaming p.S.ty)
       wanted.S.params c.S.params
   in
+  (* An explicit `T Type` or `n @concepts$Int` slot binds its parameter
+     rather than writing it in a type, so the two slots pair their
+     parameters directly; an explicit slot matches only another. *)
+  let explicit =
+    List.fold_left2
+      (fun acc (w : S.param) (p : S.param) ->
+        match (acc, w.S.binds, p.S.binds) with
+        | None, _, _ -> None
+        | Some s, Some g, Some q when g.Ty.kind = q.Ty.kind ->
+            let arg = match g.Ty.kind with Ty.Type_kind -> Ty.Type (Ty.Param g) | Ty.Number_kind -> Ty.Number (Ty.Number_param g) in
+            Some ((q.Ty.id, arg) :: s)
+        | Some s, None, None -> Some s
+        (* Default: an explicit slot against a value slot, or slots of two concepts, never match. *)
+        | Some _, _, _ -> None)
+      (Some []) wanted.S.params c.S.params
+  in
   same_abort && modes_agree && wanted.S.is_mut = c.S.is_mut
   &&
-  match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) (Some []) pairs with
+  match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) explicit pairs with
   | None -> false
   | Some subst ->
       introduces_alike ~verbs wanted c subst

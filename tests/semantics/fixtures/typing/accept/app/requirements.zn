@@ -94,6 +94,27 @@ type Counted = struct { n Int; }
 Counted(value @concepts$Int) => init{ n = Int(value); }
 T fromZero(T FromLiteral) => T(0);
 
+/// A requirement's explicit type parameter pairs with the candidate's
+/// own, whatever the two are named (§5.2).
+kind Hosting = Type;
+Unit host(this Hosting, T Type);
+type Inn = struct { rooms Int; }
+Inn() => init{ rooms = Int(3); }
+Unit host(this Inn, U Type) => Unit();
+Unit lodged(x T Hosting) => Unit();
+
+/// An associated function as a requirement (types.md §3.4).
+kind Capped = Type;
+Int Capped.cap();
+Int Inn.cap() => Int(9);
+Int capOf(T Capped) => T.cap();
+
+/// An associated function that aborts owes its call a handler, as a
+/// function does (error-handling.md §6).
+Int?Int Inn.vacancy() {
+    abort Int(0);
+}
+
 Unit armed() {
     bow Bow();
     bow!volley();
@@ -106,5 +127,10 @@ Unit armed() {
     Javelin():volleyAt(stag);
     measured(Ruler());
     zeroCount Counted = fromZero(Counted);
+    lodged(Inn());
+    innCap Int = capOf(Inn);
+    rooms Int = Inn.vacancy() ? full {
+        resolve full;
+    }
     return Unit();
 }

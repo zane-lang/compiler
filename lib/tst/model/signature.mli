@@ -9,7 +9,9 @@ type kind =
   | Method
   | Operator
   | Flip
-  | Constructor of { implicit : bool; member : string option; fields : bool; returns : bool }
+  (* [associated]: for an associated function (types.md §3.4), the type it
+     is declared on, which it need not return. *)
+  | Constructor of { implicit : bool; member : string option; fields : bool; associated : Ty.t option }
   | Subscript
 
 type param = {

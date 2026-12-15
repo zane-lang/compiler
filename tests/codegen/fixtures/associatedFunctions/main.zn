@@ -22,6 +22,14 @@ Int Synth.clamped(wanted Int) {
 }
 ^Synth Synth.full() => Synth(Synth.maxVoices());
 
+/// One that aborts is called with a handler, which receives its abort.
+Int?Int Synth.voiceAt(slot Int) {
+	@controlflow$branch(@operators$lessThan(Synth.maxVoices(), slot), {
+		abort slot;
+	});
+	return slot;
+}
+
 type Wave = enum [ sine, square ];
 Int Wave.harmonics() => Int(9);
 
@@ -44,5 +52,13 @@ Unit main() {
 	s ^Synth = Synth.full();
 	check(@operators$equal(s.voices, Int(16)));
 	check(@operators$equal(Wave.harmonics(), Int(9)));
+	kept Int = Synth.voiceAt(Int(4)) ? lost {
+		resolve Int(0);
+	}
+	check(@operators$equal(kept, Int(4)));
+	dropped Int = Synth.voiceAt(Int(20)) ? lost {
+		resolve @operators$negate(lost);
+	}
+	check(@operators$equal(dropped, @operators$negate(Int(20))));
 	return Unit();
 }

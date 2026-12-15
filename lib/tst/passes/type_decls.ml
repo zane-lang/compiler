@@ -682,6 +682,33 @@ let check_kinds env span (t : Ty.t) (args : (Ty.arg * Span.t) list) =
   | None when not requirements.ready -> Queue.push (fun () -> report_kinds env span t args) requirements.pending
   | None -> report_kinds env span t args
 
+(* An alias's written arguments against the kinds of its own parameters,
+   which its target may drop, as `alias Fixed[T Weapon] = Int;` drops `T`
+   (generics.md §3.6); the kinds of the target's parameters are checked
+   after, unless one of these was reported, so one argument is reported
+   once. *)
+let check_alias_kinds env span name (params : Ty.param list) (t : Ty.t) (args : (Ty.arg * Span.t) list) =
+  let report () =
+    let bad =
+      List.find_map
+        (fun ((p : Ty.param), (arg, at)) ->
+          match (p.Ty.kind, arg) with
+          | Ty.Type_kind, Ty.Type x when not (satisfies env x p.Ty.of_kind) -> Some (p, x, at)
+          (* Default: a number, or a type that satisfies the kind of its parameter, is not wrong. *)
+          | _ -> None)
+        (List.combine params args)
+    in
+    match bad with
+    | Some (p, x, at) ->
+        error env at
+          (Cite.spec "generics.md" [ "3.6"; "3.12" ] @@ Printf.sprintf
+             "%s does not satisfy the kind %s of the parameter %s of the alias %s: %s"
+             (quote (Ty.to_string x)) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote p.Ty.name) (quote name)
+             (unsatisfied_because env x p.Ty.of_kind))
+    | None -> report_kinds env span t args
+  in
+  if requirements.ready then report () else Queue.push report requirements.pending
+
 (* ---------------------------------------------------------------------- *)
 (* The marks a type argument is written with                              *)
 (* ---------------------------------------------------------------------- *)
@@ -1222,7 +1249,7 @@ and apply_alias env scope span d (name : N.Name_type.t) alias generics =
       let target = alias_target env alias in
       let t = Ty.instantiate alias.alias_params args target in
       if generics <> [] then begin
-        check_kinds env span t (arg_spans args generics);
+        check_alias_kinds env span (decl_name d) alias.alias_params t (arg_spans args generics);
         check_marks env ~verb:(in_verb scope)
           ~reached:(fun () -> alias_reaches env alias.alias_params target)
           ~shown:(name_type_text name) t (arg_spans args generics)

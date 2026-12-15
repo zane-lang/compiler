@@ -484,12 +484,12 @@ let build ?(kinds = []) env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
             type_name built ^ match member with Some m -> "." ^ m | None -> ""
           in
           (match returns with
-          | None -> make ~kind:(S.Constructor { implicit = is_implicit; member; fields; returns = false }) ~name ps built
+          | None -> make ~kind:(S.Constructor { implicit = is_implicit; member; fields; associated = None }) ~name ps built
           (* An associated function that writes a return type returns it,
              and is found under the type it is declared on (types.md §3.4). *)
           | Some r ->
               let r, abort = ret env sc r in
-              let s = make ~abort ~kind:(S.Constructor { implicit = false; member; fields; returns = true }) ~name ps r in
+              let s = make ~abort ~kind:(S.Constructor { implicit = false; member; fields; associated = Some built }) ~name ps r in
               (match (s, type_key built) with
               | Some s, Some key when kinds = [] -> Hashtbl.add tables.constructors key s
               | _ -> ());
@@ -500,10 +500,10 @@ let build ?(kinds = []) env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
       | Ty.Param p when kinds <> [] ->
           let name = p.Ty.name ^ match member with Some m -> "." ^ m | None -> "" in
           (match returns with
-          | None -> make ~kind:(S.Constructor { implicit = is_implicit; member; fields; returns = false }) ~name ps built
+          | None -> make ~kind:(S.Constructor { implicit = is_implicit; member; fields; associated = None }) ~name ps built
           | Some r ->
               let r, abort = ret env sc r in
-              make ~abort ~kind:(S.Constructor { implicit = false; member; fields; returns = true }) ~name ps r)
+              make ~abort ~kind:(S.Constructor { implicit = false; member; fields; associated = Some built }) ~name ps r)
       (* Default: any other built type, a new one included, is not a type a constructor can build,
          and is reported. *)
       | other ->
@@ -679,7 +679,7 @@ let check_implicit env (d : decl) (s : S.t) =
    §3.3). *)
 let check_constructor_target env (d : decl) (s : S.t) =
   match (s.kind, s.ret) with
-  | S.Constructor { member; fields; returns = false; _ }, Ty.Named (tid, _) -> (
+  | S.Constructor { member; fields; associated = None; _ }, Ty.Named (tid, _) -> (
       let definition =
         match Type_decls.type_info_of_id env tid with Some { definition; _ } -> definition | None -> None
       in
@@ -725,7 +725,7 @@ let check_modes env (d : decl) (s : S.t) =
   | _ -> ());
   List.iter (fun (p : S.param) -> Type_decls.check_function_types env d.span p.S.ty) s.params;
   match s.kind with
-  | S.Constructor { returns = false; _ } | S.Subscript -> ()
+  | S.Constructor { associated = None; _ } | S.Subscript -> ()
   | _ ->
       Type_decls.check_result env d.span
         (Printf.sprintf "%s returns" (quote s.name)) s.ret;
@@ -801,7 +801,7 @@ let register (tables : verbs) v (s : S.t) =
   | S.Flip -> tables.flips := !(tables.flips) @ [ s ]
   | S.Subscript -> tables.subscripts := !(tables.subscripts) @ [ s ]
   (* An associated function is filed where [build] made it. *)
-  | S.Constructor { returns = true; _ } -> ()
+  | S.Constructor { associated = Some _; _ } -> ()
   | S.Constructor _ -> (
       match type_key s.ret with Some key -> Hashtbl.add tables.constructors key s | None -> ())
   | S.Function -> ()
@@ -851,7 +851,9 @@ let requirement env (tables : verbs) (d : decl) (v : N.Verb_decl.t) =
                  | Ty.Param p -> p.Ty.id = self.Ty.id
                  (* Default: any other type, a new one included, is not [self]. *)
                  | _ -> false))
-              (s.S.ret :: Option.to_list s.S.abort @ List.map (fun (p : S.param) -> p.S.ty) s.S.params)
+              (s.S.ret :: Option.to_list s.S.abort
+              @ List.map (fun (p : S.param) -> p.S.ty) s.S.params
+              @ match s.S.kind with S.Constructor { associated = Some t; _ } -> [ t ] | _ -> [])
           in
           match List.filter (fun (_, self) -> mentions self) kinds with
           | [ (tid, self) ] -> Hashtbl.add tables.requirements tid { self; signature = s; span = d.span }
@@ -912,7 +914,7 @@ let run (env : reads Env.t) (tables : verbs) =
       | S.Operator -> "operator " ^ s.name
       | S.Flip -> "operator ~"
       | S.Subscript -> "subscript"
-      | S.Constructor { returns = true; _ } -> "associated function " ^ s.name
+      | S.Constructor { associated = Some _; _ } -> "associated function " ^ s.name
       | S.Constructor { member; _ } ->
           "constructor " ^ Ty.to_string s.ret ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
     in
@@ -938,7 +940,7 @@ let run (env : reads Env.t) (tables : verbs) =
          (* A field constructor and a positional one are called with
             different brackets, so no call could confuse the two: each form
             is its own overload set. *)
-         | S.Constructor { returns = false; member; fields; _ } ->
+         | S.Constructor { associated = None; member; fields; _ } ->
              ( d.package,
                "constructor " ^ type_head s.S.ret
                ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member

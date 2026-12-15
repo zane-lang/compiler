@@ -29,3 +29,28 @@ Unit gauged() {
     q Dialer.notches();
     return Unit();
 }
+
+/// An associated function declared on one instance of a generic type is
+/// reached only through that instance, an alias of another gets none.
+type Bindle[T Type] = struct { item T; }
+Int Bindle[Int].label() => Int(1);
+alias FloatBindle = Bindle[Float];
+
+Unit relabeled() {
+    n Int = FloatBindle.label();
+    return Unit();
+}
+
+/// An associated function that aborts owes its call a handler, and a
+/// constructor proper, which cannot abort, takes none.
+Int?Int Dialer.probed() {
+    abort Int(0);
+}
+
+Unit unhandledVacancy() {
+    n Int = Dialer.probed();
+    d Dialer = Dialer() ? e {
+        resolve Dialer();
+    }
+    return Unit();
+}

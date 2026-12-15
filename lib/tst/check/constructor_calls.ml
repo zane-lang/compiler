@@ -111,10 +111,27 @@ let resolve_form env ctx ?at span what ~form ?args cands actuals slots_for =
       Option.iter (fun at -> record_callee env at o.sig_) at;
       Some o
 
+(* An associated function may declare an abort, so its call owes a handler
+   as a function's does (types.md §3.4, error-handling.md §6); a
+   constructor proper cannot abort, so it takes none. *)
+let constructor_handler env ~flow ctx ~what ~span (o : outcome) ~well_formed ~ok handle =
+  match o.sig_.S.kind with
+  | S.Constructor { associated = Some _; _ } ->
+      let abort = Option.map (fun a -> if well_formed then Ty.subst o.subst a else Ty.Error) o.sig_.S.abort in
+      handle_call env ~flow ctx ~what ~span ~abort ~ok handle
+  (* Default: every other constructor, a new form included, cannot abort. *)
+  | _ ->
+      (match handle with
+      | Some (h : N.Abort_handle.t) ->
+          error env h.N.Abort_handle.span "a constructor cannot abort, so it takes no handler";
+          skip_handler env ctx handle
+      | None -> ());
+      None
+
 (* `Type{ a = x; b = y; }` against the field constructors: each entry fills
    the slot of the same name and is a coercion site; an entry left out must
    have a default (types.md §3.3). *)
-let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list) =
+let field_constructor_call env ~flow ctx ?at span what cands handle (fs : N.Field_arg.t list) =
   let seen = Hashtbl.create 8 in
   let entries =
     List.map
@@ -146,7 +163,9 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
       (List.map (fun (_, _, a) -> a) entries)
       slots_for
   with
-  | None -> invalid span
+  | None ->
+      skip_handler env ctx handle;
+      invalid span
   | Some o ->
       (* A label names the field of the constructor the call resolved to when
          that constructor declares its fields, and the struct's field
@@ -182,10 +201,9 @@ let field_constructor_call env ctx ?at span what cands (fs : N.Field_arg.t list)
             find 0 converted)
           entries
       in
-      mk
-        (T.Expr.Construct_fields { ctor = verb_ref o.sig_ o.subst; fields; handler = None })
-        (if well_formed then Ty.subst o.subst o.sig_.ret else Ty.Error)
-        span
+      let ok = if well_formed then Ty.subst o.subst o.sig_.ret else Ty.Error in
+      let handler = constructor_handler env ~flow ctx ~what ~span o ~well_formed ~ok handle in
+      mk (T.Expr.Construct_fields { ctor = verb_ref o.sig_ o.subst; fields; handler }) ok span
 
 (* A type name that fixes every argument of its type, such as an alias of
    `Pick[Int]`, builds that type: a generic constructor that infers other
@@ -203,7 +221,7 @@ let names_what_it_builds env span built open_ (made : T.Expr.t) =
   else made
 
 (* `Type(x, y)` against the positional constructors among [cands]. *)
-let positional_constructor_call env ctx ?at span what cands ps =
+let positional_constructor_call env ~flow ctx ?at span what cands handle ps =
   let actuals = List.map (actual_of env ctx) ps in
   (* `ArrayRef.fill`'s last parameter, `index`, is the checker's, so it is
      resolved without it (Supplied.fill_index). *)
@@ -217,7 +235,9 @@ let positional_constructor_call env ctx ?at span what cands ps =
     resolve_form env ctx ?at span what ~form:Call_sites.Constructor (List.map written positional_cands) actuals
       (positional actuals)
   with
-  | None -> invalid span
+  | None ->
+      skip_handler env ctx handle;
+      invalid span
   | Some o ->
       let o =
         if Intrinsics.is_fill o.sig_ then
@@ -233,16 +253,17 @@ let positional_constructor_call env ctx ?at span what cands ps =
       in
       let well_formed = request env ~args:o.converted o.sig_ o.subst span in
       let ret = if well_formed then Ty.subst o.subst o.sig_.ret else Ty.Error in
+      let handler = constructor_handler env ~flow ctx ~what ~span o ~well_formed ~ok:ret handle in
       mk
         (T.Expr.Construct
            {
              ctor = verb_ref o.sig_ o.subst;
              args = List.filter_map Fun.id o.converted;
-             handler = None;
+             handler;
            })
         ret span
 
-let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constructor_args.t) handle =
+let constructor_call env ~flow ctx span (name : N.Constructor_name.t) (args : N.Constructor_args.t) handle =
   let sc = type_scope ctx in
   let member = Option.map (fun (m : N.Name.t) -> m.N.Name.text) name.N.Constructor_name.member in
   let head = Type_decls.resolve_head env sc name.N.Constructor_name.type_ in
@@ -317,21 +338,22 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
                 | _ -> false)
         | None -> []
       in
-      no_handler ();
       match (veiled, required) with
       | Some p, [] ->
+          no_handler ();
           type_args ();
           Veiled.unrequired_constructor env span p member;
           mk T.Expr.Invalid t span
       | None, [] ->
+          no_handler ();
           type_args ();
           mk T.Expr.Invalid t span
       | (Some _ | None), (_ :: _ as cands) -> (
           let what = constructor_named t member in
           let at = Option.map (fun (n : N.Name.t) -> n.N.Name.span) name.N.Constructor_name.member in
           match args.N.Constructor_args.node with
-          | N.Constructor_args.Positional ps -> positional_constructor_call env ctx ?at span what cands ps
-          | N.Constructor_args.Fields fs -> field_constructor_call env ctx ?at span what cands fs))
+          | N.Constructor_args.Positional ps -> positional_constructor_call env ~flow ctx ?at span what cands handle ps
+          | N.Constructor_args.Fields fs -> field_constructor_call env ~flow ctx ?at span what cands handle fs))
   | `Type (built, open_) -> (
       match (definition env built, member) with
       | Some (tid, Variant cases), Some m when List.mem_assoc m cases ->
@@ -347,9 +369,19 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
           invalid span
       | _ -> (
           let what = constructor_named built member in
-          let cands = constructor_candidates env ctx built member in
-          no_handler ();
+          (* An associated function declared on an applied type, as
+             `Int Box[Int].tag()`, is reached only through a type it
+             fits (types.md §3.4); a bare generic type fits each. *)
+          let fits (s : S.t) =
+            match s.S.kind with
+            | S.Constructor { associated = Some owner; _ } when open_ = [] ->
+                Option.is_some (Ty.unify ~open_:s.S.generics [] owner built)
+            (* Default: any other constructor is selected by its arguments. *)
+            | _ -> true
+          in
+          let cands = List.filter fits (constructor_candidates env ctx built member) in
           if cands = [] then begin
+            no_handler ();
             type_args ();
             error env span
               (Printf.sprintf "%s has no constructor%s%s" (quote (Ty.to_string built))
@@ -366,12 +398,12 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
             let made =
               match args.N.Constructor_args.node with
               | N.Constructor_args.Positional ps ->
-                  positional_constructor_call env ctx ?at span what cands ps
-              | N.Constructor_args.Fields fs -> field_constructor_call env ctx ?at span what cands fs
+                  positional_constructor_call env ~flow ctx ?at span what cands handle ps
+              | N.Constructor_args.Fields fs -> field_constructor_call env ~flow ctx ?at span what cands handle fs
             in
             (* An associated function returns what it declares, not the
                type it is written after (types.md §3.4). *)
             let associated =
-              List.for_all (fun (s : S.t) -> match s.kind with S.Constructor { returns; _ } -> returns | _ -> false) cands
+              List.for_all (fun (s : S.t) -> match s.kind with S.Constructor { associated; _ } -> Option.is_some associated | _ -> false) cands
             in
             if associated then made else names_what_it_builds env span built open_ made))

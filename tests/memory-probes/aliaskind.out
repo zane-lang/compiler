@@ -1,19 +1,19 @@
 File "aliaskind/main.zn", line 15, characters 38-44:
 15 | type BadArray = struct { slots Array[Engine, 2]; }     // ILLEGAL
    |                                      ^^^^^^
-Error: `aliaskind$Engine` does not satisfy the kind `Type` of the type parameter 1 of `@primitives$Array`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `aliaskind$Engine` does not satisfy the kind `Type` of the parameter `T` of the alias `Array`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "aliaskind/main.zn", line 16, characters 29-35:
 16 | Unit takesArray(slots Array[Engine, 2]) => Unit();     // ILLEGAL
    |                             ^^^^^^
-Error: `aliaskind$Engine` does not satisfy the kind `Type` of the type parameter 1 of `@primitives$Array`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `aliaskind$Engine` does not satisfy the kind `Type` of the parameter `T` of the alias `Array`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "aliaskind/main.zn", line 17, characters 29-35:
 17 | type BadGen = #struct { g G[Engine]; }                 // ILLEGAL
    |                             ^^^^^^
-Error: `aliaskind$Engine` does not satisfy the kind `Type` of the parameter `T` of `aliaskind$Gen[aliaskind$Engine]`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `aliaskind$Engine` does not satisfy the kind `Type` of the parameter `T` of the alias `G`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "aliaskind/main.zn", line 18, characters 19-25:
 18 | Unit takesGen(g G[Engine]) => Unit();                  // ILLEGAL
    |                   ^^^^^^
-Error: `aliaskind$Engine` does not satisfy the kind `Type` of the parameter `T` of `aliaskind$Gen[aliaskind$Engine]`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `aliaskind$Engine` does not satisfy the kind `Type` of the parameter `T` of the alias `G`: `aliaskind$Engine` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "aliaskind/main.zn", line 19, characters 27-35:
 19 | type Holder = #struct { b BadArray; }                  // ILLEGAL: reported here instead
    |                           ^^^^^^^^

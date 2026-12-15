@@ -1,7 +1,7 @@
 package bad;
 
 /// Worker pools (concurrency.md §6): one rejection per rule.
-alias Pool[T Type, S Type, E Type] = @primitives$WorkerPool[T, S, E];
+alias Pool[T Either, S Type, E Type] = @primitives$WorkerPool[T, S, E];
 
 type PoolBox = #struct { n Int; }
 PoolBox() => init{ n = Int(0); }

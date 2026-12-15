@@ -14,6 +14,18 @@ File "fixtures/typing/reject/bad/associated.zn", line 29, characters 7-23:
 29 |     q Dialer.notches();
    |       ^^^^^^^^^^^^^^^^
 Error: `q` is declared `bad$Dialer`, and its value is `@primitives$I64`; a declaration is not a coercion site, so a conversion is written out
+File "fixtures/typing/reject/bad/associated.zn", line 40, characters 13-32:
+40 |     n Int = FloatBindle.label();
+   |             ^^^^^^^^^^^^^^^^^^^
+Error: `bad$Bindle[@primitives$F64]` has no constructor named `label`
+File "fixtures/typing/reject/bad/associated.zn", line 51, characters 13-28:
+51 |     n Int = Dialer.probed();
+   |             ^^^^^^^^^^^^^^^
+Error: `Dialer.probed` can abort with `@primitives$I64`, so the call needs a `?` or `??` handler
+File "fixtures/typing/reject/bad/associated.zn", line 52, characters 25-30:
+52 |     d Dialer = Dialer() ? e {
+   |                         ^^^^^
+Error: a constructor cannot abort, so it takes no handler
 File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
 17 |         step = Int(0);
    |         ^^^^
@@ -998,6 +1010,10 @@ File "fixtures/typing/reject/bad/kinds.zn", line 50, characters 13-23:
 50 |     s Int = lit(count);
    |             ^^^^^^^^^^
 Error: no `lit` accepts (@primitives$I64); the candidate is `@primitives$I64 lit(&T)`; `@primitives$I64` would fill `T` of `lit`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 59, characters 25-28:
+59 | alias Emptied = Holster[Int];
+   |                         ^^^
+Error: `@primitives$I64` does not satisfy the kind `Armed` of the parameter `T` of the alias `Holster`: `@primitives$I64` is a value type, and `Armed` takes only reference types (generics.md §3.6, §3.12)
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
 5 |     reads Int() => outer;
   |                    ^^^^^
@@ -1481,7 +1497,7 @@ Error: this writes `own`, which overlaps `own[]`, which this call borrows: nothi
 File "fixtures/typing/reject/bad/pools.zn", line 37, characters 21-28:
 37 |     owned Pool[Int, PoolBox, Int] = @primitives$WorkerPool(Int, PoolBox(), Unit(this PoolBox, event Int) mut => Unit());
    |                     ^^^^^^^
-Error: `bad$PoolBox` does not satisfy the kind `Type` of the type parameter 2 of `@primitives$WorkerPool`: `bad$PoolBox` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `bad$PoolBox` does not satisfy the kind `Type` of the parameter `S` of the alias `Pool`: `bad$PoolBox` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "fixtures/typing/reject/bad/pools.zn", line 37, characters 65-74:
 37 |     owned Pool[Int, PoolBox, Int] = @primitives$WorkerPool(Int, PoolBox(), Unit(this PoolBox, event Int) mut => Unit());
    |                                                                 ^^^^^^^^^
@@ -1489,7 +1505,7 @@ Error: `bad$PoolBox` is a reference type, and it fills the state of `@primitives
 File "fixtures/typing/reject/bad/pools.zn", line 38, characters 25-32:
 38 |     sent Pool[Int, Int, PoolBox] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event PoolBox) mut => Unit());
    |                         ^^^^^^^
-Error: `bad$PoolBox` does not satisfy the kind `Type` of the type parameter 3 of `@primitives$WorkerPool`: `bad$PoolBox` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
+Error: `bad$PoolBox` does not satisfy the kind `Type` of the parameter `E` of the alias `Pool`: `bad$PoolBox` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
 File "fixtures/typing/reject/bad/pools.zn", line 38, characters 72-115:
 38 |     sent Pool[Int, Int, PoolBox] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event PoolBox) mut => Unit());
    |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

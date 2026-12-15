@@ -289,7 +289,7 @@ let constructors =
     in
     ( ("primitives", name),
       verb ~generics ~namespace:"primitives"
-        ~kind:(S.Constructor { implicit; member; fields = false; returns = false })
+        ~kind:(S.Constructor { implicit; member; fields = false; associated = None })
         ~name:spelling ~row:(I.make ?supplied spelling (I.Construct lowering)) params ret )
   in
   let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
@@ -481,7 +481,7 @@ let constructors =
          construction. *)
       ( ("primitives", "ByteSet"),
         verb ~namespace:"primitives"
-          ~kind:(S.Constructor { implicit = false; member = None; fields = false; returns = false })
+          ~kind:(S.Constructor { implicit = false; member = None; fields = false; associated = None })
           ~name:"@primitives$ByteSet"
           ~row:(I.make "@primitives$ByteSet" (I.Runtime_call I.Byte_set_of))
           [ param "flags" (prim I.Array_ref ~args:[ Ty.Type (prim I.Bool); Ty.Number (Ty.Known 256) ]) ]

@@ -51,3 +51,9 @@ Unit origins() {
 	return Unit();
 }
 Int lit(at &T #Type) => Int(1);
+
+/// An alias checks each argument against the kind of its own parameter,
+/// even where its target holds that parameter to no kind (generics.md §3.6).
+kind Armed = #Type;
+alias Holster[T Armed] = Int;
+alias Emptied = Holster[Int];
