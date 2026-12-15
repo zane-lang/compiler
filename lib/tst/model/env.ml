@@ -226,6 +226,9 @@ type kind_requirements = {
   mutable missing : Ty.t -> Ty.type_id -> string option;
   (* Whether a declared kind has requirements of its own. *)
   mutable has_requirements : Ty.type_id -> bool;
+  (* Whether a type parameter of a kind carries a requirement matching each
+     of the declared kind [tid]'s, whatever kind declares it. *)
+  mutable carried : Ty.kind_expr -> Ty.type_id -> bool;
   mutable ready : bool;
   pending : (unit -> unit) Queue.t;
 }
@@ -477,7 +480,7 @@ let empty_types () =
     alias_infos = Hashtbl.create 16;
     table = Types.create type_infos_by_id;
     requirements =
-      { missing = (fun _ _ -> None); has_requirements = (fun _ -> false); ready = false; pending = Queue.create () };
+      { missing = (fun _ _ -> None); has_requirements = (fun _ -> false); carried = (fun _ _ -> false); ready = false; pending = Queue.create () };
     kinds = Hashtbl.create 16;
   }
 

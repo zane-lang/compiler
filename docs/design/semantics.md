@@ -1610,8 +1610,12 @@ the other with the parameter in place of both kinds, apart from parameter
 names, `mut` included (`Requirements.same_requirement`). Only the place
 where `A` or `B` stands for the satisfying type is replaced; in
 `f(this A, x T A)` the `A` of `T` stays. Requirements alike in this way
-are kept once, whether `K` declares them or carries them. Passing a parameter on is judged
-by declared kind: an `or` carries a kind both branches name. Two requirements of
+are kept once, whether `K` declares them or carries them. A parameter
+of kind `A` passed on to one of kind `B` carries `B` when `A` names `B`,
+or when every requirement of `B` is alike in this way to one `A` carries,
+whichever kind declares it, so `A` fills a parameter of `B` when it
+restates the requirements of `B` under its own name (`Env.kind_requirements.carried`, which
+`Requirements.install` provides). Two requirements of
 one kind with one name are one overload set, checked as any verbs' are
 (`Verb_signatures.run`). Requirements exist only
 once pass 4 has run, so pass 3's kind checks, and pass 4's own, wait until

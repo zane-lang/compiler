@@ -1366,6 +1366,22 @@ package app
     block | => Unit()
       stat Return | => Unit()
         expr Construct @primitives$Unit | Unit()
+  decl Verb combed | Unit combed(x T Combed) {  … Int(80)); return Unit(); }
+  decl Verb grained | Unit grained(x T Grained) => combed(x)
+  decl Type Plank | type Plank = struct { length Int; }
+  decl Verb Plank | Plank() => init{ length = Int(1); }
+    block | => init{ length = Int(1); }
+      stat Return | => init{ length = Int(1); }
+        expr Init | init{ length = Int(1); }
+          field length | length = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb sand | Unit sand(this Plank, grit Int) => Unit()
+    param this | Plank
+    param grit | grit Int
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
   decl Verb Inn.vacancy | Int?Int Inn.vacancy() { abort Int(0); }
     block | { abort Int(0); }
       stat Abort | abort Int(0);
@@ -1427,6 +1443,9 @@ package app
       stat Expr | varnished(Brooch());
         expr Call varnished | varnished(Brooch())
           expr Construct Brooch | Brooch()
+      stat Expr | grained(Plank());
+        expr Call grained | grained(Plank())
+          expr Construct Plank | Plank()
       stat Let | rooms Int = Inn.vacancy() ? full { resolve full; }
         local rooms | rooms
         expr Construct Inn.vacancy | Inn.vacancy()
@@ -2652,6 +2671,22 @@ instances
           expr Var x | x
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  instance combed with T = app$Plank | Unit combed(x T Combed) {  … Int(80)); return Unit(); }
+    param x | x T Combed
+    block | { x:sand(Int(80)); return Unit(); }
+      stat Expr | x:sand(Int(80));
+        expr Call sand | x:sand(Int(80))
+          expr Var x | x
+          expr Construct @primitives$I64 | Int(80)
+            expr Integer_lit | 80
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance grained with T = app$Plank | Unit grained(x T Grained) => combed(x)
+    param x | x T Grained
+    block | => combed(x)
+      stat Return | => combed(x)
+        expr Call combed | combed(x)
+          expr Var x | x
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
     param step | step [@primitives$Bool|this S] mut

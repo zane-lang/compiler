@@ -117,6 +117,9 @@ type kind_requirements = {
   mutable missing : Ty.t -> Ty.type_id -> string option;
   (* Whether a declared kind has requirements of its own. *)
   mutable has_requirements : Ty.type_id -> bool;
+  (* Whether a type parameter of a kind carries a requirement matching each
+     of the declared kind [tid]'s, whatever kind declares it. *)
+  mutable carried : Ty.kind_expr -> Ty.type_id -> bool;
   mutable ready : bool;
   pending : (unit -> unit) Queue.t;
 }

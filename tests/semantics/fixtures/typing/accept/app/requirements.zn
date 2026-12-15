@@ -158,6 +158,23 @@ Brooch() => init{ shine = Int(1); }
 Unit burnish(this Brooch) => Unit();
 Unit rub(this Brooch, n Int) => Unit();
 
+/// A `Grained` parameter satisfies `Combed` because `Grained` carries a
+/// requirement equal to each of `Combed`'s, apart from the two names
+/// (§3.12): `Grained` and `Combed` declare the same `sand`, so a `Grained`
+/// parameter fills a `Combed` one.
+kind Grained = Type;
+Unit sand(this Grained, grit Int);
+kind Combed = Type;
+Unit sand(this Combed, coarseness Int);
+Unit combed(x T Combed) {
+    x:sand(Int(80));
+    return Unit();
+}
+Unit grained(x T Grained) => combed(x);
+type Plank = struct { length Int; }
+Plank() => init{ length = Int(1); }
+Unit sand(this Plank, grit Int) => Unit();
+
 /// An associated function that aborts owes its call a handler, as a
 /// function does (error-handling.md §6).
 Int?Int Inn.vacancy() {
@@ -181,6 +198,7 @@ Unit armed() {
     slashed(Saber());
     glazed(Brooch());
     varnished(Brooch());
+    grained(Plank());
     rooms Int = Inn.vacancy() ? full {
         resolve full;
     }

@@ -135,3 +135,14 @@ Unit clasped(x T Fastened, y U Fastened) {
     x:fasten(y);
     return Unit();
 }
+
+/// A requirement of `Spun` that introduces a `Spun` parameter is not equal
+/// to one of `Twined` that introduces a `Twined` parameter (§3.11, §3.12): `Twined`
+/// requires a `wind` that accepts every `Twined`, which `Spun` does not
+/// demand, so a `Spun` parameter does not fill a `Twined` one.
+kind Spun = Type;
+Unit wind(this Spun, x T Spun);
+kind Twined = Type;
+Unit wind(this Twined, x T Twined);
+Unit wound(x T Twined) => Unit();
+Unit twined(x T Spun) => wound(x);

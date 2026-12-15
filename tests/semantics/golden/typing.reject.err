@@ -1710,6 +1710,10 @@ File "fixtures/typing/reject/bad/requirements.zn", line 135, characters 5-16:
 135 |     x:fasten(y);
     |     ^^^^^^^^^^^
 Error: this applies the method `fasten` to a veiled value, whose type is the type parameter `T`, and its kind `Fastened` requires no method `fasten`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `clasped`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 148, characters 26-34:
+148 | Unit twined(x T Spun) => wound(x);
+    |                          ^^^^^^^^
+Error: this passes the type parameter `T`, of kind `Spun`, on to the type parameter `T` of `wound`, of kind `Twined`, which `T` does not satisfy: `Spun` requires no `@primitives$Unit wind(this T, T)`, a requirement of the kind `Twined` (generics.md §3.6, §3.12) (in `twined`, which nothing instantiates)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^

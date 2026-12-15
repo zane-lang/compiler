@@ -221,11 +221,6 @@ let missing env =
         Hashtbl.replace answers key answer;
         answer
 
-let install env =
-  let verbs = Env.verbs env in
-  Type_decls.install_requirements env ~missing:(missing env)
-    ~has_requirements:(fun tid -> Verbs.requirements verbs tid <> [])
-
 (* ---------------------------------------------------------------------- *)
 (* Through a type parameter                                               *)
 (* ---------------------------------------------------------------------- *)
@@ -278,19 +273,20 @@ let rec carried_requirements ~verbs (k : Ty.kind_expr) (t : Ty.t) =
 let through env (p : Ty.param) ~(wanted : S.t -> bool) =
   carried_requirements ~verbs:(Env.verbs env) p.Ty.of_kind (Ty.Veiled p) |> List.filter wanted
 
-(* The first requirement of a kind [k] carries that the kind of [p] does
-   not, as it reads for [p]: what a body that passes [p] on to a parameter
-   of [k] cannot apply to a value of it (generics.md §3.6, §3.12). *)
+(* The first requirement of a declared kind [k] carries, as it reads for
+   [p], that the kind of [p] carries nothing equal to, apart from the
+   name of [k]: what a body that passes [p] on to a parameter of [k]
+   cannot apply to a value of it (generics.md §3.6, §3.12). *)
 let uncarried env (p : Ty.param) (k : Ty.kind_expr) =
   let verbs = Env.verbs env in
-  let have = carried p.Ty.of_kind in
+  let have = carried_requirements ~verbs p.Ty.of_kind (Ty.Veiled p) in
   List.find_map
     (fun tid ->
-      if List.mem tid have then None
-      else
-        match Verbs.requirements verbs tid with
-        | r :: _ -> Some (tid, S.to_string (instantiated r (Ty.Veiled p)))
-        | [] -> None)
+      List.find_map
+        (fun r ->
+          let wanted = instantiated r (Ty.Veiled p) in
+          if List.exists (same_requirement ~verbs wanted) have then None else Some (tid, S.to_string wanted))
+        (Verbs.requirements verbs tid))
     (carried k)
 
 (* The type parameter a value's type is, through any `&` or `^`. *)
@@ -299,3 +295,29 @@ let veiled_param (t : Ty.t) =
   | Ty.Veiled p -> Some p
   (* Default: any other type, a new one included, is not veiled. *)
   | _ -> None
+
+(* Pass 4's end: hands [Type_decls] the checks that need every requirement
+   built. A type parameter of kind [inner] carries the declared kind [tid]
+   when each requirement of [tid] equals one [inner] carries, both read
+   for one type, whichever kind declares it (generics.md §3.12). *)
+let install env =
+  let verbs = Env.verbs env in
+  let self = Env.fresh_param env ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let answers = Hashtbl.create 16 in
+  let carried inner tid =
+    match Hashtbl.find_opt answers (inner, tid) with
+    | Some answer -> answer
+    | None ->
+        let t = Ty.Veiled self in
+        let have = carried_requirements ~verbs inner t in
+        let answer =
+          List.for_all
+            (fun r -> List.exists (same_requirement ~verbs (instantiated r t)) have)
+            (Verbs.requirements verbs tid)
+        in
+        Hashtbl.replace answers (inner, tid) answer;
+        answer
+  in
+  Type_decls.install_requirements env ~missing:(missing env)
+    ~has_requirements:(fun tid -> Verbs.requirements verbs tid <> [])
+    ~carried

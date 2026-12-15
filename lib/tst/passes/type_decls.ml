@@ -469,11 +469,12 @@ let requirements env = Type_table.requirements (Env.types env)
    waited for them run now. Each reports where its type is written, and
    [Semantics] orders every diagnostic by position, so reporting them from
    inside pass 4 changes nothing a reader sees. *)
-let install_requirements env ~missing ~has_requirements =
+let install_requirements env ~missing ~has_requirements ~carried =
   let r = requirements env in
   if r.Env.ready then Diagnostic.bug "a kind's requirements are installed twice in one compilation";
   r.Env.missing <- missing;
   r.Env.has_requirements <- has_requirements;
+  r.Env.carried <- carried;
   r.Env.ready <- true;
   Queue.iter (fun run -> run ()) r.Env.pending;
   Queue.clear r.Env.pending
@@ -490,13 +491,15 @@ let rec names_kind (inner : Ty.kind_expr) tid =
   | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> false
 
 (* Whether every requirement [outer] demands is one a type parameter of
-   kind [inner] carries (generics.md §3.12). A requirement is carried by
-   a kind that declares it; matching one kind's requirements against
-   another's is not done (docs/design/semantics.md). *)
+   kind [inner] carries (generics.md §3.12): [inner] names [tid], a
+   kind [outer] names that declares the requirement, or carries one
+   equal to it apart from the name of [tid], which [Requirements] judges. *)
 let rec carries env inner (outer : Ty.kind_expr) =
   match outer with
   | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> true
-  | Ty.Declared_kind (tid, o) -> ((not ((requirements env).Env.has_requirements tid)) || names_kind inner tid) && carries env inner o
+  | Ty.Declared_kind (tid, o) ->
+      let r = requirements env in
+      ((not (r.Env.has_requirements tid)) || names_kind inner tid || r.Env.carried inner tid) && carries env inner o
   | Ty.And_kind (a, b) -> carries env inner a && carries env inner b
   | Ty.Or_kind (a, b) -> carries env inner a || carries env inner b
 

@@ -184,19 +184,6 @@ arguments.
 
 ---
 
-## 21. A requirement is carried only by naming the kind of the parameter
-
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#312-a-type-satisfies-a-kind-by-declaring-a-match-for-each-requirement)
-§3.12: a type satisfies a kind by declaring a match for each requirement in
-the home package of the kind of the requirement.
-
-**Compiler** — a concrete type satisfies a kind as the spec states. A type
-parameter satisfies a kind with requirements only when its own kind names
-the kind of the requirement (or a kind combined from it with `and`); a kind that declares the
-same requirements under another name is not taken to carry them.
-
----
-
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on
@@ -225,9 +212,10 @@ copies, so that its readers stopped waiting for them, the next, the
 rest of §11 but a blocking call into C, when the pool gave every wait it
 sees a stand-in, up to 2^24 waits at once, the next, which was §15,
 when the compiler began computing the locals a `comptime` call names from
-the statements before the call, and the last when the spec forbade
+the statements before the call, and the next when the spec forbade
 shadowing for every declaration, which the compiler had forbidden for locals
-alone.
+alone, and the last, which was §21, when a parameter of kind `A` began carrying
+a requirement of `B` that `A` declares under its own name.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -573,3 +561,15 @@ alone.
   every binder and a type's `[ ]` header as well, with one message for
   every kind of declaration
   ([`design/semantics.md`](design/semantics.md) sem-D14).
+
+- **A requirement of `B` was carried only by a kind that names `B`.** The spec lets a
+  type parameter satisfy another kind "by the same rule, with the
+  requirements of the kind of the parameter in place of the declarations of
+  a home package"
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#312-a-type-satisfies-a-kind-by-declaring-a-match-for-each-requirement)
+  §3.12). The compiler took a parameter of kind `A` to carry the
+  requirements of `B` only when `A` named `B`, through `and` or on both
+  branches of an `or`. It now compares the requirements themselves: a parameter of kind `A`
+  fills a parameter of kind `B` when each requirement of `B`, read for the
+  parameter, equals one `A` carries apart from parameter names
+  ([`design/semantics.md`](design/semantics.md) §9, "A kind's requirements").
