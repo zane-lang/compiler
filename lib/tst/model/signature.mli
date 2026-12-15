@@ -9,7 +9,7 @@ type kind =
   | Method
   | Operator
   | Flip
-  | Constructor of { implicit : bool; member : string option; fields : bool }
+  | Constructor of { implicit : bool; member : string option; fields : bool; returns : bool }
   | Subscript
 
 type param = {

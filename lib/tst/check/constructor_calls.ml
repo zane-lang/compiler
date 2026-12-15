@@ -345,4 +345,9 @@ let constructor_call env ctx span (name : N.Constructor_name.t) (args : N.Constr
                   positional_constructor_call env ctx ?at span what cands ps
               | N.Constructor_args.Fields fs -> field_constructor_call env ctx ?at span what cands fs
             in
-            names_what_it_builds env span built open_ made))
+            (* An associated function returns what it declares, not the
+               type it is written after (types.md §3.4). *)
+            let associated =
+              List.for_all (fun (s : S.t) -> match s.kind with S.Constructor { returns; _ } -> returns | _ -> false) cands
+            in
+            if associated then made else names_what_it_builds env span built open_ made))

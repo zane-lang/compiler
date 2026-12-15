@@ -1,0 +1,27 @@
+package bad;
+
+/// Associated members (types.md §3.4). A member written after a type is
+/// fixed where its home package declares it, so none is a place.
+type Hued = enum [ amber, teal ];
+
+Unit repaint() {
+    Hued.amber = Hued.teal;
+    return Unit();
+}
+
+/// An associated function returns its result: it builds nothing, so it has
+/// no `init{}` to write.
+type Dialer = #struct { _level Int; }
+Dialer() => init{ _level = Int(1); }
+Int Dialer.full() => init{ _level = Int(9); }
+
+/// A reference type is returned as an owner or a reference, never bare.
+^Dialer Dialer.fresh() => Dialer();
+Dialer Dialer.stale() => Dialer();
+
+/// An associated function's result is what it declares, not its type.
+Unit gauged() {
+    g ^Dialer = Dialer.fresh();
+    n Dialer = Dialer.stale();
+    return Unit();
+}

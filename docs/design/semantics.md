@@ -1083,7 +1083,7 @@ The SST's `TypeMember`, `TypeValue` and `DotAccess` resolve the same way:
 | SST node | Becomes one of |
 |---|---|
 | `DotAccess` | field read (a slot index); variant member read (abortable, sem-D13); enum-map read |
-| `TypeMember` | enum member; variant case; named constructor |
+| `TypeMember` | enum member; variant case; named constructor; associated function |
 | `TypeValue` | a type used as a value, an argument or operand that fills an explicit `Type` parameter (`generics.md` §5.3, `operators.md` §2.8): any type, typed `Type`, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected by the rule a `[ ]` argument follows (`Type_decls.type_argument`), with the same message |
 
 An expression that failed to type is an `Invalid` node of type `Ty.Error`
@@ -1425,6 +1425,20 @@ constructors, and a call resolves it in a fixed order: a variant case, then an e
 then the named constructors. `Countdown()` with no name always reaches the
 constructors. When a variant declares none, the error suggests naming a case
 instead.
+
+**An associated function is a named constructor that writes a return
+type.** `Int Synth.maxVoices() => Int(16);` is declared after its type and
+called as `Synth.maxVoices()`, and it returns what it declares, which need not
+be `Synth` (`types.md` §3.4). The grammar's associated-function form, a
+return type before `Type.name(...)`, lowers to a constructor declaration whose
+`returns` is set, and pass 4 builds it as a `Signature.Constructor` with
+`returns = true`: its result is the declared return type, checked as any
+verb's result is, and it is filed among the constructors of the type it is
+written after, so a call to `Type.name` reaches it the way it reaches a named
+constructor. It builds nothing, so its body has no `init{ }`, and the result
+is not compared with the type the name builds. No member written after a type
+is a place: pass 5 reports an assignment to `Type.name` (`types.md` §3.4).
+Associated constants and aliases are not implemented (docs/spec-divergences.md).
 
 **A name that fixes every type argument builds that type.** An alias such as
 `alias IntPick = Pick[Int]` and a type parameter bound in an instance each

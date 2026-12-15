@@ -622,6 +622,28 @@ body_decl(body_form):
                 params;
                 body;
                 is_implicit = false;
+                returns = None;
+              })))
+    }
+  (* An associated function that writes a return type (types.md §3.4): it
+     is called on its type as a named constructor is, and is not one. *)
+  | returns=ret_type type_=named_type_expr DOT member=lname open_=LPAREN
+    params=separated_list(COMMA, verb_param) close=RPAREN body=body_form {
+      ignore open_;
+      ignore close;
+      decl $loc
+        (Nodes.Decl.Verb
+           (verb_decl $loc
+              (Nodes.Verb_decl.Constructor {
+                type_;
+                member = Some member;
+                params =
+                  constructor_params
+                    ($startpos(open_), $endpos(close))
+                    (Nodes.Constructor_params.Positional params);
+                body;
+                is_implicit = false;
+                returns = Some returns;
               })))
     }
   (* The parameter list is `( param )`, brackets included, so its node spans
@@ -643,6 +665,7 @@ body_decl(body_form):
                     (Nodes.Constructor_params.Positional [param]);
                 body;
                 is_implicit = true;
+                returns = None;
               })))
     }
   | ret_type=ret_type op=operator LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {

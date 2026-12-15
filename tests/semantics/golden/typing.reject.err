@@ -1,3 +1,15 @@
+File "fixtures/typing/reject/bad/associated.zn", line 8, characters 5-15:
+8 |     Hued.amber = Hued.teal;
+  |     ^^^^^^^^^^
+Error: `amber` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 16, characters 22-46:
+16 | Int Dialer.full() => init{ _level = Int(9); }
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `init{ }` is valid only in a constructor body, which is what naming a verb after a type unlocks; a verb so named that writes a return type is an associated function, and builds nothing
+File "fixtures/typing/reject/bad/associated.zn", line 20, characters 1-34:
+20 | Dialer Dialer.stale() => Dialer();
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `Dialer.stale` returns `bad$Dialer`, a reference type, bare; a borrow is never returned, so write `^bad$Dialer` to hand back an owner or `&bad$Dialer` to hand back a reference
 File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
 17 |         step = Int(0);
    |         ^^^^
@@ -189,7 +201,7 @@ Error: `noReturn` names the declaration at fixtures/typing/reject/bad/bodies.zn:
 File "fixtures/typing/reject/bad/bodies.zn", line 23, characters 21-44:
 23 |     built Account = init{ owner = Int(1); }
    |                     ^^^^^^^^^^^^^^^^^^^^^^^
-Error: `init{ }` is valid only in a constructor body, which is what naming a verb after a type unlocks
+Error: `init{ }` is valid only in a constructor body, which is what naming a verb after a type unlocks; a verb so named that writes a return type is an associated function, and builds nothing
 File "fixtures/typing/reject/bad/bodies.zn", line 24, characters 12-18:
 24 |     return Int(4);
    |            ^^^^^^

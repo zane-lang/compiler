@@ -531,6 +531,9 @@ and Verb_decl : sig
         params : Constructor_params.t;
         body : Block.t;
         is_implicit : bool;
+        (* An associated function's return type (types.md §3.4); a
+           constructor writes none. *)
+        returns : Ret_type.t option;
       }
     (* No body: a subscript's "body **MUST** be a place expression"
        (syntax.md §3.6), so there is no `=> expr` to write out and nothing for

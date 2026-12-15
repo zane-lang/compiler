@@ -117,7 +117,11 @@ let verb_context ~walk env (d : decl) (s : S.t) subst =
       ret_target = To_verb { ret = Ty.subst subst s.ret; abort = Option.map (Ty.subst subst) s.abort };
       resolve_target = No_resolve;
       is_mut = s.is_mut;
-      building = (match s.kind with S.Constructor _ -> Some (Ty.subst subst s.ret) | _ -> None);
+      building =
+        (match s.kind with
+        (* An associated function returns its result, and builds nothing. *)
+        | S.Constructor { returns = true; _ } -> None
+        | S.Constructor _ -> Some (Ty.subst subst s.ret) | _ -> None);
       walk;
     }
   in

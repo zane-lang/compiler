@@ -626,6 +626,9 @@ and Verb_decl : sig
         params : Constructor_params.t;
         body : Body.t;
         is_implicit : bool;
+        (* An associated function's return type (types.md §3.4); a
+           constructor writes none. *)
+        returns : Ret_type.t option;
       }
     | Subscript of {
         this_type : Type_expr.t;

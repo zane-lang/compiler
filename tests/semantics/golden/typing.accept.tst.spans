@@ -1,4 +1,56 @@
 package app
+  decl Type Organ | type Organ = #struct { _pipes Int; }
+  decl Verb Organ | Organ() => init{ _pipes = Int(8); }
+    block | => init{ _pipes = Int(8); }
+      stat Return | => init{ _pipes = Int(8); }
+        expr Init | init{ _pipes = Int(8); }
+          field _pipes | _pipes = Int(8)
+            expr Construct @primitives$I64 | Int(8)
+              expr Integer_lit | 8
+  decl Verb Organ.stops | Int Organ.stops() => Int(12)
+    block | => Int(12)
+      stat Return | => Int(12)
+        expr Construct @primitives$I64 | Int(12)
+          expr Integer_lit | 12
+  decl Verb Organ.built | ^Organ Organ.built() => Organ()
+    block | => Organ()
+      stat Return | => Organ()
+        expr Construct Organ | Organ()
+  decl Verb Organ.doubled | Int Organ.doubled(n Int) => n
+    param n | n Int
+    block | => n
+      stat Return | => n
+        expr Var n | n
+  decl Type Pedal | type Pedal = #enum [ up, down ]
+  decl Type Console | type Console = #struct { pedal Pedal; }
+  decl Verb Console | Console(pedal ^Pedal) => init{ pedal; }
+    param pedal | pedal ^Pedal
+    block | => init{ pedal; }
+      stat Return | => init{ pedal; }
+        expr Init | init{ pedal; }
+          field pedal | pedal
+            expr Var pedal | pedal
+  decl Verb voiced | Unit voiced() { n Int = Or … Pedal.up; return Unit(); }
+    block | { n Int = Organ.stops(); m … Pedal.up; return Unit(); }
+      stat Let | n Int = Organ.stops();
+        local n | n
+        expr Construct Organ.stops | Organ.stops()
+      stat Let | m Int = Organ.doubled(n);
+        local m | m
+        expr Construct Organ.doubled | Organ.doubled(n)
+          expr Var n | n
+      stat Let | o ^Organ = Organ.built();
+        local o | o
+        expr Construct Organ.built | Organ.built()
+      stat Let | c Console(Pedal.down);
+        local c | c
+        expr Construct Console | Console(Pedal.down)
+          expr Enum_member down | Pedal.down
+      stat Let | p ^Pedal = Pedal.up;
+        local p | p
+        expr Enum_member up | Pedal.up
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   decl Verb summed | Int summed(count Int) { ta … Int(1)); } return tally; }
     param count | count Int
     block | { tally Int(0); times(coun … Int(1)); } return tally; }

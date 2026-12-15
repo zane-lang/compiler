@@ -289,7 +289,7 @@ let constructors =
     in
     ( ("primitives", name),
       verb ~generics ~namespace:"primitives"
-        ~kind:(S.Constructor { implicit; member; fields = false })
+        ~kind:(S.Constructor { implicit; member; fields = false; returns = false })
         ~name:spelling ~row:(I.make ?supplied spelling (I.Construct lowering)) params ret )
   in
   let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in

@@ -1,0 +1,48 @@
+/// Associated functions (types.md §3.4): a verb declared as `Type.name`
+/// with a return type is called as `Type.name(...)` and returns what it
+/// declares, which need not be its type. One that returns its type builds
+/// it through a constructor and hands back the owner. Each check prints
+/// `yes` when it holds and `no` when it does not.
+package associatedFunctions;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+type Synth = #struct { voices Int; }
+Synth(voices Int) => init{ voices; }
+
+Int Synth.maxVoices() => Int(16);
+Int Synth.clamped(wanted Int) {
+	@controlflow$branch(@operators$lessThan(Synth.maxVoices(), wanted), {
+		return Synth.maxVoices();
+	});
+	return wanted;
+}
+^Synth Synth.full() => Synth(Synth.maxVoices());
+
+type Wave = enum [ sine, square ];
+Int Wave.harmonics() => Int(9);
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Unit main() {
+	check(@operators$equal(Synth.maxVoices(), Int(16)));
+	check(@operators$equal(Synth.clamped(Int(40)), Int(16)));
+	check(@operators$equal(Synth.clamped(Int(3)), Int(3)));
+	s ^Synth = Synth.full();
+	check(@operators$equal(s.voices, Int(16)));
+	check(@operators$equal(Wave.harmonics(), Int(9)));
+	return Unit();
+}

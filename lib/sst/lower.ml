@@ -595,7 +595,7 @@ and verb_decl (x : C.Verb_decl.t) : S.Verb_decl.t =
             ret_type = ret_type r;
             body = block b;
           }
-    | C.Verb_decl.Constructor { type_; member; params; body = b; is_implicit }
+    | C.Verb_decl.Constructor { type_; member; params; body = b; is_implicit; returns }
       ->
         S.Verb_decl.Constructor
           {
@@ -604,6 +604,7 @@ and verb_decl (x : C.Verb_decl.t) : S.Verb_decl.t =
             params = constructor_params params;
             body = block b;
             is_implicit;
+            returns = Option.map ret_type returns;
           }
     | C.Verb_decl.Subscript { this_type; params; value } ->
         S.Verb_decl.Subscript
