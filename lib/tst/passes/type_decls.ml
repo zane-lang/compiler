@@ -479,13 +479,15 @@ let install_requirements env ~missing ~has_requirements =
   Queue.clear r.Env.pending
 
 (* Whether a type parameter of kind [inner] carries the declared kind
-   [tid]'s requirements: [inner] names [tid] itself, or through `and`. A
-   kind declared with `A or B` carries only its own (generics.md §3.11). *)
+   [tid]'s requirements: [inner] names [tid] itself, through `and`, or on
+   each branch of an `or`, which carries what both branches carry
+   (generics.md §3.11). *)
 let rec names_kind (inner : Ty.kind_expr) tid =
   match inner with
   | Ty.Declared_kind (t, i) -> t = tid || names_kind i tid
   | Ty.And_kind (a, b) -> names_kind a tid || names_kind b tid
-  | Ty.Or_kind _ | Ty.Value_kind | Ty.Reference_kind -> false
+  | Ty.Or_kind (a, b) -> names_kind a tid && names_kind b tid
+  | Ty.Value_kind | Ty.Reference_kind -> false
 
 (* Whether every requirement [outer] demands is one a type parameter of
    kind [inner] carries (generics.md §3.12). A requirement is carried by

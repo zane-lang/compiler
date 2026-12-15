@@ -231,26 +231,52 @@ let install env =
 (* ---------------------------------------------------------------------- *)
 
 (* Each declared kind with requirements a type parameter of kind [k]
-   carries (generics.md §3.11): those [k] names, through `and`. A kind
-   declared with `A or B` carries only its own, even where both branches
-   carry the requirements of a third kind. *)
+   carries (generics.md §3.11): those [k] names, through `and`, and of a
+   kind declared with `A or B` those that both branches carry, such as a
+   third kind each branch names through `and`. *)
 let rec carried (k : Ty.kind_expr) =
   match k with
   | Ty.Declared_kind (tid, inner) -> tid :: carried inner
   | Ty.And_kind (a, b) -> carried a @ carried b
-  | Ty.Or_kind _ | Ty.Value_kind | Ty.Reference_kind -> []
+  | Ty.Or_kind (a, b) ->
+      let on_b = carried b in
+      List.filter (fun tid -> List.mem tid on_b) (carried a)
+  | Ty.Value_kind | Ty.Reference_kind -> []
+
+(* Whether two requirements [a] and [b], each with one type in place of
+   [r.self], are one requirement (generics.md §3.11): of the same form and
+   name, each matching the other, so the same parameter types, modes,
+   result and abort, apart from parameter names. *)
+let same_requirement ~verbs (a : S.t) (b : S.t) =
+  let either _ _ = true in
+  same_form a.S.kind b.S.kind
+  && same_name a b
+  && List.length a.S.params = List.length b.S.params
+  && matches ~verbs ~satisfies:either a b
+  && matches ~verbs ~satisfies:either b a
+
+(* The requirements a type parameter of kind [k] carries, each with [t]
+   in place of [r.self] (generics.md §3.11): those of
+   each kind [k] names through `and`, and of `A or B` those that [A] and
+   [B] both carry, each kept once. *)
+let rec carried_requirements ~verbs (k : Ty.kind_expr) (t : Ty.t) =
+  let once xs =
+    List.fold_left (fun kept x -> if List.exists (same_requirement ~verbs x) kept then kept else kept @ [ x ]) [] xs
+  in
+  match k with
+  | Ty.Declared_kind (tid, inner) ->
+      once (List.map (fun r -> instantiated r t) (Verbs.requirements verbs tid) @ carried_requirements ~verbs inner t)
+  | Ty.And_kind (a, b) -> once (carried_requirements ~verbs a t @ carried_requirements ~verbs b t)
+  | Ty.Or_kind (a, b) ->
+      let on_b = carried_requirements ~verbs b t in
+      List.filter (fun r -> List.exists (same_requirement ~verbs r) on_b) (carried_requirements ~verbs a t)
+  | Ty.Value_kind | Ty.Reference_kind -> []
 
 (* The requirements of the kind of [p] that [wanted] selects, each with
    [p] itself in place of [r.self], veiled: what a generic body may apply to a
    veiled value of type [p] (generics.md §3.8). *)
 let through env (p : Ty.param) ~(wanted : S.t -> bool) =
-  let verbs = Env.verbs env in
-  List.concat_map
-    (fun tid ->
-      Verbs.requirements verbs tid
-      |> List.filter (fun (r : requirement) -> wanted r.signature)
-      |> List.map (fun r -> instantiated r (Ty.Veiled p)))
-    (List.sort_uniq compare (carried p.Ty.of_kind))
+  carried_requirements ~verbs:(Env.verbs env) p.Ty.of_kind (Ty.Veiled p) |> List.filter wanted
 
 (* The first requirement of a kind [k] carries that the kind of [p] does
    not, as it reads for [p]: what a body that passes [p] on to a parameter

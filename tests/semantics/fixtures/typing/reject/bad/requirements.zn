@@ -97,15 +97,15 @@ kind Mirrored = Type;
 Int reflect(this Mirrored);
 Int reflect(this Mirrored);
 
-/// A kind declared with `A or B` carries only its own requirements, even
-/// where both branches carry another kind's (§3.11): `Lacquered` carries
-/// none of `Burnished`'s.
-kind Burnished = Type;
-Unit burnish(this Burnished);
-kind Glossy = Burnished and Type;
-kind Sheened = Burnished and Type;
-kind Lacquered = Glossy or Sheened;
-Unit lacquered(x T Lacquered) {
-    x:burnish();
+/// A kind declared with `A or B` carries only the requirements both
+/// branches carry (§3.11): `dull` returns `Int` on one branch and `Unit`
+/// on the other, so `Dulled` carries neither.
+kind Matte = Type;
+Int dull(this Matte);
+kind Satin = Type;
+Unit dull(this Satin);
+kind Dulled = Matte or Satin;
+Unit dulled(x T Dulled) {
+    x:dull();
     return Unit();
 }

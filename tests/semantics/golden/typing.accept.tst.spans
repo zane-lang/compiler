@@ -1344,6 +1344,27 @@ package app
               expr Integer_lit | 1
   decl Verb cut | Unit cut(this Saber, x U Annealed) => Unit()
   decl Verb slashed | Unit slashed(b T Bladed) => Unit()
+  decl Verb buffedUp | Unit buffedUp(x T Burnished) => Unit()
+  decl Verb glazed | Unit glazed(x T Lacquered) … fedUp(x); return Unit(); }
+  decl Type Brooch | type Brooch = struct { shine Int; }
+  decl Verb Brooch | Brooch() => init{ shine = Int(1); }
+    block | => init{ shine = Int(1); }
+      stat Return | => init{ shine = Int(1); }
+        expr Init | init{ shine = Int(1); }
+          field shine | shine = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb burnish | Unit burnish(this Brooch) => Unit()
+    param this | Brooch
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  decl Verb rub | Unit rub(this Brooch, n Int) => Unit()
+    param this | Brooch
+    param n | n Int
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
   decl Verb Inn.vacancy | Int?Int Inn.vacancy() { abort Int(0); }
     block | { abort Int(0); }
       stat Abort | abort Int(0);
@@ -1399,6 +1420,9 @@ package app
       stat Expr | slashed(Saber());
         expr Call slashed | slashed(Saber())
           expr Construct Saber | Saber()
+      stat Expr | glazed(Brooch());
+        expr Call glazed | glazed(Brooch())
+          expr Construct Brooch | Brooch()
       stat Let | rooms Int = Inn.vacancy() ? full { resolve full; }
         local rooms | rooms
         expr Construct Inn.vacancy | Inn.vacancy()
@@ -2594,6 +2618,27 @@ instances
     param b | b T Bladed
     block | => Unit()
       stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance buffedUp with T = app$Brooch | Unit buffedUp(x T Burnished) => Unit()
+    param x | x T Burnished
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance glazed with T = app$Brooch | Unit glazed(x T Lacquered) … fedUp(x); return Unit(); }
+    param x | x T Lacquered
+    block | { x:burnish(); x:rub(Int(2 … fedUp(x); return Unit(); }
+      stat Expr | x:burnish();
+        expr Call burnish | x:burnish()
+          expr Var x | x
+      stat Expr | x:rub(Int(2));
+        expr Call rub | x:rub(Int(2))
+          expr Var x | x
+          expr Construct @primitives$I64 | Int(2)
+            expr Integer_lit | 2
+      stat Expr | buffedUp(x);
+        expr Call buffedUp | buffedUp(x)
+          expr Var x | x
+      stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S

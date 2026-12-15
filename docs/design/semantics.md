@@ -1602,8 +1602,13 @@ that passes its own type parameter on to a parameter of a kind it lacks is
 reported at that call, naming the first requirement of the kind of the callee's parameter that the kind of the passed parameter does not
 carry (`Requirements.uncarried`). A type parameter carries the requirements of each
 kind that the kind of the parameter names through `and`
-(`Type_decls.carries`); a kind declared with `A or B` carries only its own,
-even where both branches carry a third kind's (§3.11). Two requirements of
+(`Type_decls.carries`), and a kind declared with `A or B` carries what
+both branches carry (§3.11). A generic body reaches them through
+`Requirements.carried_requirements`, which keeps a requirement of `A` under
+`or` when `B` carries one alike: of the same form and name, each matching
+the other with the parameter in place of both kinds, apart from parameter
+names (`Requirements.same_requirement`). Passing a parameter on is judged
+by declared kind: an `or` carries a kind both branches name. Two requirements of
 one kind with one name are one overload set, checked as any verbs' are
 (`Verb_signatures.run`). Requirements exist only
 once pass 4 has run, so pass 3's kind checks, and pass 4's own, wait until

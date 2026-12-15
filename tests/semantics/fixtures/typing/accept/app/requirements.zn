@@ -125,6 +125,29 @@ Saber() => init{ edge = Int(1); }
 Unit cut(this Saber, x U Annealed) => Unit();
 Unit slashed(b T Bladed) => Unit();
 
+/// A kind declared with `A or B` carries the requirements both branches
+/// carry (§3.11): those of a kind each names through `and`, and one each
+/// declares alike, apart from parameter names. Each is applied to the
+/// parameter and passed on with it.
+kind Burnished = Type;
+Unit burnish(this Burnished);
+kind Glossy = Burnished and Type;
+Unit rub(this Glossy, strokes Int);
+kind Sheened = Burnished and Type;
+Unit rub(this Sheened, passes Int);
+kind Lacquered = Glossy or Sheened;
+Unit buffedUp(x T Burnished) => Unit();
+Unit glazed(x T Lacquered) {
+    x:burnish();
+    x:rub(Int(2));
+    buffedUp(x);
+    return Unit();
+}
+type Brooch = struct { shine Int; }
+Brooch() => init{ shine = Int(1); }
+Unit burnish(this Brooch) => Unit();
+Unit rub(this Brooch, n Int) => Unit();
+
 /// An associated function that aborts owes its call a handler, as a
 /// function does (error-handling.md §6).
 Int?Int Inn.vacancy() {
@@ -146,6 +169,7 @@ Unit armed() {
     lodged(Inn());
     innCap Int = capOf(Inn);
     slashed(Saber());
+    glazed(Brooch());
     rooms Int = Inn.vacancy() ? full {
         resolve full;
     }

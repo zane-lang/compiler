@@ -1694,10 +1694,10 @@ File "fixtures/typing/reject/bad/requirements.zn", line 98, characters 1-27:
 98 | Int reflect(this Mirrored);
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: this method takes the same parameter types as the one at fixtures/typing/reject/bad/requirements.zn:97, so no call could tell them apart; parameter names, `this`, `mut` and the return type do not distinguish overloads
-File "fixtures/typing/reject/bad/requirements.zn", line 109, characters 5-16:
-109 |     x:burnish();
-    |     ^^^^^^^^^^^
-Error: this applies the method `burnish` to a veiled value, whose type is the type parameter `T`, and its kind `Lacquered` requires no method `burnish`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `lacquered`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 109, characters 5-13:
+109 |     x:dull();
+    |     ^^^^^^^^
+Error: this applies the method `dull` to a veiled value, whose type is the type parameter `T`, and its kind `Dulled` requires no method `dull`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `dulled`, which nothing instantiates)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^
