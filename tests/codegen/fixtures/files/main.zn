@@ -72,10 +72,10 @@ I64 atBuild() {
 	names @primitives$List[String] = @program$filesystem:listDirectory(String("fixtures/files")) ? code {
 		return code;
 	}
-	kind I64 = @program$filesystem:fileKind(String("fixtures/files/main.zn"));
+	entryKind I64 = @program$filesystem:fileKind(String("fixtures/files/main.zn"));
 	found I64 = read(String("fixtures/files/main.zn"));
 	missing I64 = read(String("fixtures/files/missing.txt"));
-	return @operators$add(@operators$add(@operators$multiply(kind, I64(100)), @operators$multiply(names:size(), I64(10))), @operators$add(found, missing));
+	return @operators$add(@operators$add(@operators$multiply(entryKind, I64(100)), @operators$multiply(names:size(), I64(10))), @operators$add(found, missing));
 }
 
 /// Three results for a path holding a zero byte, as one number: the code

@@ -185,6 +185,9 @@ let declaration env (d : decl) : T.Decl.t option =
           List.map (fun ((m : N.Name.t), value) -> (m.N.Name.text, coerce_to env ctx (expr env ctx value) ty)) entries
         in
         Some (T.Decl.Enum_map { enum; property = property.N.Name.text; ty; entries })
+    (* A kind is a concept type, known only at compile time, so it leaves
+       nothing in the program (generics.md §3.3). *)
+    | Kind_decl _ -> None
     | Verb _ -> (
         match Verbs.signature (Env.verbs env) d.id with
         | None -> None

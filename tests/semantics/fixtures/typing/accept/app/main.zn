@@ -122,12 +122,12 @@ Holder[T](item T Type) => init{ item; }
 
 /// `^T` over a type parameter filled with a value type is that value, in
 /// the long form and the shorthand alike.
-^T relayed(seed ^T Type) {
+^T relayed(seed ^T Either) {
 	kept ^T = seed;
 	return kept;
 }
 
-^T zeroed(like T Type) {
+^T zeroed(like T Zeroable) {
 	made ^T(0);
 	return made;
 }
@@ -164,8 +164,7 @@ Unit?String main() {
 	total Int = sum(pair);
 	floats Pair(Float(1.0), Float(2.0));
 	both Float = sum(floats);
-	intZeros Pair.zeros(Int);
-	smallZeros Pair.zeros(@primitives$I32);
+	grainZeros Pair.zeros(Grain);
 
 	spare ^Shape = Shape.circle(Float(1.0));
 	spare = grown(spare);
@@ -175,7 +174,7 @@ Unit?String main() {
 	second &Shape = shapes[Int(2)];
 	tiles @primitives$ArrayRef[Int, 4] = @primitives$ArrayRef.fill(4, Int(n Int) => @operators$multiply(n, n));
 	corners @primitives$ArrayRef[Int, 2] = @primitives$ArrayRef([Int(1), Int(2)]);
-	leads @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef([lead, second]);
+	leads @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef.refs([lead, second]);
 	pointed @primitives$ArrayRef[&Shape, 2] = @primitives$ArrayRef.refs([shape, lead]);
 
 	numbers Array[Int, 3] = @primitives$Array([Int(1), Int(2), Int(3)]);
@@ -223,7 +222,7 @@ Unit?String main() {
 	shelf Holder = boxed;
 	relayedInt Int = relayed(Int(5));
 	relayedShape Shape = relayed(Shape.circle(Float(6.0)));
-	nothing Int = zeroed(Int(7));
+	nothing Grain = zeroed(Grain(7));
 
 	who String("world");
 	say(String.escaped("hello \%who\n"));
@@ -231,8 +230,10 @@ Unit?String main() {
 }
 
 /// Nothing calls this. Its body is checked where it is declared, and
-/// everything in it depends on `T`, so there is nothing to report.
-T twice(value T Type) => value + value;
+/// applies only the `+` the kind of `T` requires (generics.md §3.11).
+kind Doubling = Type;
+Doubling +(left Doubling, right Doubling);
+T twice(value T Doubling) => value + value;
 
 /// The math functions of `@math$` (math.md §2): an integer one, an exact
 /// float one taking three operands, and an approximate one.
@@ -241,24 +242,34 @@ Float hypotenuse(a Float, b Float) => @math$sqrt(@math$fma(a, a, @operators$mult
 Float heading(y Float, x Float) => @math$atan2(y, x);
 
 /// A named constructor on a generic type (types.md §3.4), given its type as
-/// an argument (generics.md §5.3), converting a literal through it.
-Pair[T].zeros(T Type) => init{ left = T(0); right = T(0); }
+/// an argument (generics.md §5.3), converting a literal through the
+/// constructor the kind of `T` requires (§3.8, §3.11). `Int` aliases
+/// `@primitives$I64`, which has no home package to declare one (§3.12), so
+/// `Grain` wraps it.
+kind Zeroable = Type;
+Zeroable(value @concepts$Int);
+type Grain = struct { count Int; }
+Grain(value @concepts$Int) => init{ count = Int(value); }
+Pair[T].zeros(T Zeroable) => init{ left = T(0); right = T(0); }
 
 /// A type passed to a constructor may be applied, a reference or a verb type
 /// (generics.md §5.3): over a concrete type, over the constructor's own
 /// parameter, and with a number the constructor's own parameter fixes.
-type Duo[T Type] = #struct { left T; right T; }
-type Rack[T Type] = #struct { duos @primitives$ListRef[Duo[T]]; }
-type Tally[T Type, n @concepts$Int] = #struct { count Int; }
+type Duo[T Either] = #struct { left T; right T; }
+type Rack[T Type] = #struct { duos @primitives$ListRef[^Duo[T]]; }
+type Tally[T Either, n @concepts$Int] = #struct { count Int; }
 
-Rack[T](T Type) => init{ duos = @primitives$ListRef(Duo[T]); }
-Tally[T, n](T Type, n @concepts$Int) => init{ count = Int(0); }
+Rack[T](T Type) => init{ duos = @primitives$ListRef(^Duo[T]); }
+Tally[T, n](T Either, n @concepts$Int) => init{ count = Int(0); }
+/// An explicit `&T` overload takes an `&` type and fills `T` with its object
+/// type (generics.md §3.10).
+Tally[&T, n](&T #Type, n @concepts$Int) => init{ count = Int(0); }
 type Grid[T Type, n @concepts$Int] = #struct { rows Tally[Array[T, n], n]; }
 Grid[T, n](T Type, n @concepts$Int) => init{ rows = Tally(Array[T, n], n); }
 
 Unit racks() {
 	ints Rack(Int);
-	duos @primitives$ListRef[Duo[Float]] = @primitives$ListRef(Duo[Float]);
+	duos @primitives$ListRef[^Duo[Float]] = @primitives$ListRef(^Duo[Float]);
 	pointed Tally(&Shape, 2);
 	paired Tally(Duo[&Shape], 3);
 	grid Grid(Int, 4);
@@ -271,26 +282,27 @@ Unit racks() {
 /// §5.3): one that builds a type it does not own, one whose result is the
 /// type it is given, a method that only reads one, and a `mut` one.
 ^@primitives$ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
-T zeroOf(T Type) => T(0);
-Int sized(this Int, T Type) => this;
-Unit bump(this Int, T Type) mut {
+^@primitives$ListRef[^T] emptyOf(^T #Type) => @primitives$ListRef(^T);
+T zeroOf(T Zeroable) => T(0);
+Int sized(this Int, T Either) => this;
+Int sized(this Int, &T #Type) => this;
+Unit bump(this Int, T Either) mut {
 	this = @operators$add(this, Int(1));
 	return Unit();
 }
 
-/// Nothing calls this. Its body converts through `T`, which is unknown
-/// until an instance fixes it, so there is nothing to report.
-T unusedZero(T Type) => T(0);
+/// Nothing calls this. Its body converts through the constructor the kind
+/// of `T` requires, which is checked where the body is declared.
+T unusedZero(T Zeroable) => T(0);
 
 Unit takers() {
-	duos ^@primitives$ListRef[Duo[Int]] = emptyOf(Duo[Int]);
-	pointed ^@primitives$ListRef[Duo[&Shape]] = emptyOf(Duo[&Shape]);
+	duos ^@primitives$ListRef[^Duo[Int]] = emptyOf(^Duo[Int]);
+	pointed ^@primitives$ListRef[^Duo[&Shape]] = emptyOf(^Duo[&Shape]);
 	shapes Int = Int(2):sized(&Shape);
 	bumped Int = Int(0);
 	bumped!bump(Duo[Int]);
 	calls ^@primitives$ListRef[[Int|Float]] = emptyOf([Int|Float]);
-	zero Int = zeroOf(Int);
-	small @primitives$I32 = zeroOf(@primitives$I32);
+	zero Grain = zeroOf(Grain);
 	read Int = Int(3):sized(Duo[Float]);
 	return Unit();
 }

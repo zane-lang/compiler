@@ -1,6 +1,8 @@
 (* Pass 5: blocks, statements, local declarations and assignments. [Check]
    puts [block_in] in the [Context.walk] record that [Walk.block_in] calls. *)
 
+module Cite = Diagnostic.Cite
+
 open Env
 module N = Sst.Nodes
 module T = Nodes
@@ -15,8 +17,15 @@ open Expressions
 let assign env ctx span target value =
   let t = expr env ctx target in
   let v = expr env ctx value in
-  (match place_root t with
-  | `Not_place -> error env t.T.Expr.span "only a symbol, a field or a subscript can be assigned"
+  (match (place_root t, target.N.Expr.node) with
+  | `Not_place, N.Expr.TypeMember { member; _ } ->
+      error env t.T.Expr.span
+        (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf
+           "%s is written after a type, and no member written after a type is a place: a type's \
+            members are fixed where its home package declares them"
+           (quote member.N.Name.text))
+  (* Default: any other expression that is no place is reported plainly. *)
+  | `Not_place, _ -> error env t.T.Expr.span "only a symbol, a field or a subscript can be assigned"
   | _ -> check_writable env ctx t ~bang:false);
   if not (Ty.assignable ~dst:t.T.Expr.ty ~src:v.T.Expr.ty) then
     error env v.T.Expr.span

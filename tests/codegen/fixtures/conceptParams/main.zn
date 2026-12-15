@@ -102,17 +102,15 @@ Int stored(row @concepts$Array[Int, 2]) {
 Unit onlyValues(values @concepts$Map[Word, @concepts$Int]) => lookup(values);
 
 /// A verb that takes a literal is written out at each call, once per
-/// instance: `hop` on an `Int` hands its literal to the `Int`'s `step`,
-/// which calls `hop` on a `Num`, whose `step` ends the chain. The two
-/// instances of `hop` are written out one inside the other.
+/// instance: `hop` on an `Int` hands its literal to `land` on a `Num`,
+/// which ends the chain. The instance of `land` is written out inside the
+/// instance of `hop`.
 Unit hop(x T Type, n @concepts$Int) {
-	x:step(n);
+	land(Num(5), n);
 	return Unit();
 }
 
-Unit step(this Int, n @concepts$Int) => hop(Num(5), n);
-
-Unit step(this Num, n @concepts$Int) => sayInt(Int(n));
+Unit land(x T Type, n @concepts$Int) => sayInt(Int(n));
 
 // An implicit constructor whose one parameter binds the size: the checker
 // converts `3` with it, and the instance takes no value argument.

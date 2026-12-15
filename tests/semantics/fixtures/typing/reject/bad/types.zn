@@ -14,3 +14,13 @@ type Holder = struct {
 alias Loop = Loop;
 type Round = Robin;
 type Robin = Round;
+
+/// `@primitives$ByteSet` is built from 256 flags (types.md §2.12): an
+/// array of another length, or of numbers, is no set of flags.
+Unit byteFlags() {
+    shortFlags @primitives$ArrayRef[Bool, 255] = @primitives$ArrayRef.fill(255, Bool(i Int) => false);
+    shortSet @primitives$ByteSet = @primitives$ByteSet(shortFlags);
+    wrongFlags @primitives$ArrayRef[@primitives$U8, 256] = @primitives$ArrayRef.fill(256, @primitives$U8(i Int) => @primitives$U8(0));
+    wrongSet @primitives$ByteSet = @primitives$ByteSet(wrongFlags);
+    return Unit();
+}

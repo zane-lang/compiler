@@ -1,0 +1,56 @@
+package app;
+
+/// Kinds (generics.md §3.3): `Type` holds every value type and concept
+/// type, `#Type` every reference type, and a program joins them with `and`
+/// and `or` and names a combination with a `kind` declaration.
+kind Valued = Type;
+kind Owned = #Type and (Type or #Type);
+kind Anything = Valued or Owned;
+
+type Gauge = #struct { level Int; }
+Gauge(level Int) => init{ level; }
+
+/// A reference mould holds either kind of type.
+type Crate[T Either] = #struct { held T; }
+Crate[T](held ^T Either) => init{ held; }
+
+/// A value mould's parameter has a kind within `Type`, here through a
+/// declared kind with no requirements of its own.
+type Slot[T Valued] = struct { held T; }
+Slot[T](held T Valued) => init{ held; }
+
+/// A parameter under `&` has a kind within `#Type`.
+type Pointer[T Owned] = #struct { at &T; }
+Pointer[T](at &T #Type) => init{ at; }
+
+/// An introduction names one kind: `Either`, which the compiler provides,
+/// `Type`, `#Type` or a declared kind (generics.md §3.3).
+^Crate[T] packed(held ^T Either) => Crate(held);
+Slot[T] slotted(held T Type) => Slot(held);
+Int touched(at &T Owned) => Int(1);
+
+/// A parameter passed on satisfies the kind of the parameter it fills:
+/// `Valued` entails `Either`, `#Type` entails `Owned`, and `Owned` entails
+/// `Anything`.
+^Crate[T] widened(held T Valued) => Crate(held);
+Int forwarded(at &T #Type) => touched(at);
+Int anywhere(at &T Owned) => counted(at);
+Int counted(x T Anything) => Int(1);
+
+/// A method's subject may be a type parameter of any kind.
+Int weighed(this S Either) => Int(1);
+
+Unit kinds() {
+	gauge Gauge(Int(3));
+	a ^Crate[Gauge] = packed(Gauge(Int(1)));
+	b ^Crate[Int] = packed(Int(2));
+	c Slot[Int] = slotted(Int(3));
+	d Pointer[Gauge] = Pointer(gauge);
+	e Int = touched(gauge);
+	f ^Crate[Int] = widened(Int(4));
+	g Int = forwarded(gauge);
+	h Int = anywhere(gauge);
+	i Int = gauge:weighed();
+	j Int = Int(5):weighed();
+	return Unit();
+}

@@ -41,3 +41,29 @@ let call env span (p : Ty.param) =
         generic body calls methods, functions, operators and constructors on such a value, never \
         the value itself"
        (quote p.Ty.name))
+
+(* `T(...)` or `T.name(...)` on a type parameter, where the kind of the
+   parameter requires no such constructor. *)
+let unrequired_constructor env span (p : Ty.param) member =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
+  let written = p.Ty.name ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member in
+  veiled_error env span
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "this calls %s on the type parameter %s, and its kind %s requires no such constructor; a \
+        generic body builds a value of a type parameter only through a constructor the kind of \
+        the parameter requires, never one the type that fills it declares"
+       (quote (written ^ "(...)")) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)))
+
+(* `x:level()` or `x + y` on a veiled value, where the kind of its type
+   requires no such verb, and no verb generic over a type parameter takes
+   it. *)
+let unrequired env span ~form ~name (p : Ty.param) =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
+  veiled_error env span
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "this applies the %s %s to a veiled value, whose type is the type parameter %s, and its kind \
+        %s requires no %s %s; a generic body applies to such a value only what the kind of its type \
+        requires, never a verb the type that fills it declares"
+       form name (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) form name)

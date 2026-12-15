@@ -46,9 +46,28 @@ let name_type d (x : Name_type.t) =
       name (deeper d) "ident" ident
 
 
+let rec kind d (x : Kind.t) =
+  match x.Kind.node with
+  | Kind.Value -> line d "kind Type" x.Kind.span
+  | Kind.Reference -> line d "kind #Type" x.Kind.span
+  | Kind.Named n ->
+      line d "kind Named" x.Kind.span;
+      name_type (deeper d) n
+  | Kind.And (l, r) ->
+      line d "kind and" x.Kind.span;
+      kind (deeper d) l;
+      kind (deeper d) r
+  | Kind.Or (l, r) ->
+      line d "kind or" x.Kind.span;
+      kind (deeper d) l;
+      kind (deeper d) r
+
 let concept d (x : Concept.t) =
   match x.Concept.node with
-  | Concept.Type -> line d "concept Type" x.Concept.span
+  | Concept.Kind { Kind.node = Kind.Value; _ } -> line d "concept Type" x.Concept.span
+  | Concept.Kind k ->
+      line d "concept Kind" x.Concept.span;
+      kind (deeper d) k
   | Concept.Named n ->
       line d "concept Named" x.Concept.span;
       name_type (deeper d) n
@@ -449,7 +468,13 @@ and verb_decl d (x : Verb_decl.t) =
       line d (if is_mut then "verb_decl Meth mut" else "verb_decl Meth") at;
       name (deeper d) "name" n;
       type_expr (deeper d) this_type;
-      if this_introduces then line (deeper d) "this_introduces" this_type.Type_expr.span;
+      (match this_introduces with
+      | None -> ()
+      | Some { Concept.node = Concept.Kind { Kind.node = Kind.Value; _ }; _ } ->
+          line (deeper d) "this_introduces" this_type.Type_expr.span
+      | Some c ->
+          line (deeper d) "this_introduces" this_type.Type_expr.span;
+          concept (deeper (deeper d)) c);
       each (deeper d) param params;
       ret_type (deeper d) r;
       block (deeper d) body;
@@ -504,6 +529,10 @@ and decl d (x : Decl.t) =
       name (deeper d) "name" n;
       each (deeper d) generic_param params;
       type_or_moulded (deeper d) value
+  | Decl.Kind { name = n; value } ->
+      line d "decl Kind" at;
+      name (deeper d) "name" n;
+      kind (deeper d) value
   | Decl.EnumMap { enum; property; type_; entries } ->
       line d "decl EnumMap" at;
       type_expr (deeper d) enum;

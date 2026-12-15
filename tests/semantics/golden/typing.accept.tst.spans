@@ -1,4 +1,56 @@
 package app
+  decl Type Organ | type Organ = #struct { _pipes Int; }
+  decl Verb Organ | Organ() => init{ _pipes = Int(8); }
+    block | => init{ _pipes = Int(8); }
+      stat Return | => init{ _pipes = Int(8); }
+        expr Init | init{ _pipes = Int(8); }
+          field _pipes | _pipes = Int(8)
+            expr Construct @primitives$I64 | Int(8)
+              expr Integer_lit | 8
+  decl Verb Organ.stops | Int Organ.stops() => Int(12)
+    block | => Int(12)
+      stat Return | => Int(12)
+        expr Construct @primitives$I64 | Int(12)
+          expr Integer_lit | 12
+  decl Verb Organ.built | ^Organ Organ.built() => Organ()
+    block | => Organ()
+      stat Return | => Organ()
+        expr Construct Organ | Organ()
+  decl Verb Organ.doubled | Int Organ.doubled(n Int) => n
+    param n | n Int
+    block | => n
+      stat Return | => n
+        expr Var n | n
+  decl Type Pedal | type Pedal = #enum [ up, down ]
+  decl Type Console | type Console = #struct { pedal Pedal; }
+  decl Verb Console | Console(pedal ^Pedal) => init{ pedal; }
+    param pedal | pedal ^Pedal
+    block | => init{ pedal; }
+      stat Return | => init{ pedal; }
+        expr Init | init{ pedal; }
+          field pedal | pedal
+            expr Var pedal | pedal
+  decl Verb voiced | Unit voiced() { n Int = Or … Pedal.up; return Unit(); }
+    block | { n Int = Organ.stops(); m … Pedal.up; return Unit(); }
+      stat Let | n Int = Organ.stops();
+        local n | n
+        expr Construct Organ.stops | Organ.stops()
+      stat Let | m Int = Organ.doubled(n);
+        local m | m
+        expr Construct Organ.doubled | Organ.doubled(n)
+          expr Var n | n
+      stat Let | o ^Organ = Organ.built();
+        local o | o
+        expr Construct Organ.built | Organ.built()
+      stat Let | c Console(Pedal.down);
+        local c | c
+        expr Construct Console | Console(Pedal.down)
+          expr Enum_member down | Pedal.down
+      stat Let | p ^Pedal = Pedal.up;
+        local p | p
+        expr Enum_member up | Pedal.up
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   decl Verb summed | Int summed(count Int) { ta … Int(1)); } return tally; }
     param count | count Int
     block | { tally Int(0); times(coun … Int(1)); } return tally; }
@@ -47,12 +99,14 @@ package app
           field watts | watts
             expr Var watts | watts
   decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
+  decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
+  decl Verb each | Unit each(values &@primiti … ody); }); return Unit(); }
   decl Verb lit | Int lit() { lamps @primiti … .watts); } return total; }
     block | { lamps @primitives$ListRe … .watts); } return total; }
-      stat Let | lamps @primitives$ListRef[ … @primitives$ListRef(Lamp);
+      stat Let | lamps @primitives$ListRef[ … primitives$ListRef(^Lamp);
         local lamps | lamps
-        expr Construct @primitives$ListRef | @primitives$ListRef(Lamp)
-          expr Type_arg app$Lamp | Lamp
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Lamp)
+          expr Type_arg ^app$Lamp | ^Lamp
       stat Expr | lamps!push(Lamp(Int(40)));
         expr Call push | lamps!push(Lamp(Int(40)))
           expr Var lamps | lamps
@@ -139,6 +193,83 @@ package app
         expr Comptime | comptime passedOn(total)
           expr Call passedOn | passedOn(total)
             expr Var total | total
+  decl Type Gauge | type Gauge = #struct { level Int; }
+  decl Verb Gauge | Gauge(level Int) => init{ level; }
+    param level | level Int
+    block | => init{ level; }
+      stat Return | => init{ level; }
+        expr Init | init{ level; }
+          field level | level
+            expr Var level | level
+  decl Type Crate | type Crate[T Either] = #struct { held T; }
+  decl Verb Crate | Crate[T](held ^T Either) => init{ held; }
+  decl Type Slot | type Slot[T Valued] = struct { held T; }
+  decl Verb Slot | Slot[T](held T Valued) => init{ held; }
+  decl Type Pointer | type Pointer[T Owned] = #struct { at &T; }
+  decl Verb Pointer | Pointer[T](at &T #Type) => init{ at; }
+  decl Verb packed | ^Crate[T] packed(held ^T Either) => Crate(held)
+  decl Verb slotted | Slot[T] slotted(held T Type) => Slot(held)
+  decl Verb touched | Int touched(at &T Owned) => Int(1)
+  decl Verb widened | ^Crate[T] widened(held T Valued) => Crate(held)
+  decl Verb forwarded | Int forwarded(at &T #Type) => touched(at)
+  decl Verb anywhere | Int anywhere(at &T Owned) => counted(at)
+  decl Verb counted | Int counted(x T Anything) => Int(1)
+  decl Verb weighed | Int weighed(this S Either) => Int(1)
+  decl Verb kinds | Unit kinds() { gauge Gauge … eighed(); return Unit(); }
+    block | { gauge Gauge(Int(3)); a ^ … eighed(); return Unit(); }
+      stat Let | gauge Gauge(Int(3));
+        local gauge | gauge
+        expr Construct Gauge | Gauge(Int(3))
+          expr Construct @primitives$I64 | Int(3)
+            expr Integer_lit | 3
+      stat Let | a ^Crate[Gauge] = packed(Gauge(Int(1)));
+        local a | a
+        expr Call packed | packed(Gauge(Int(1)))
+          expr Construct Gauge | Gauge(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | b ^Crate[Int] = packed(Int(2));
+        local b | b
+        expr Call packed | packed(Int(2))
+          expr Construct @primitives$I64 | Int(2)
+            expr Integer_lit | 2
+      stat Let | c Slot[Int] = slotted(Int(3));
+        local c | c
+        expr Call slotted | slotted(Int(3))
+          expr Construct @primitives$I64 | Int(3)
+            expr Integer_lit | 3
+      stat Let | d Pointer[Gauge] = Pointer(gauge);
+        local d | d
+        expr Construct Pointer | Pointer(gauge)
+          expr Var gauge | gauge
+      stat Let | e Int = touched(gauge);
+        local e | e
+        expr Call touched | touched(gauge)
+          expr Var gauge | gauge
+      stat Let | f ^Crate[Int] = widened(Int(4));
+        local f | f
+        expr Call widened | widened(Int(4))
+          expr Construct @primitives$I64 | Int(4)
+            expr Integer_lit | 4
+      stat Let | g Int = forwarded(gauge);
+        local g | g
+        expr Call forwarded | forwarded(gauge)
+          expr Var gauge | gauge
+      stat Let | h Int = anywhere(gauge);
+        local h | h
+        expr Call anywhere | anywhere(gauge)
+          expr Var gauge | gauge
+      stat Let | i Int = gauge:weighed();
+        local i | i
+        expr Call weighed | gauge:weighed()
+          expr Var gauge | gauge
+      stat Let | j Int = Int(5):weighed();
+        local j | j
+        expr Call weighed | Int(5):weighed()
+          expr Construct @primitives$I64 | Int(5)
+            expr Integer_lit | 5
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   decl Alias Int | alias Int = @primitives$I64
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Bool | alias Bool = @primitives$Bool
@@ -305,8 +436,8 @@ package app
           expr Var crew | crew
   decl Type Holder | type Holder[T Type] = #struct { item T; }
   decl Verb Holder | Holder[T](item T Type) => init{ item; }
-  decl Verb relayed | ^T relayed(seed ^T Type) { …  ^T = seed; return kept; }
-  decl Verb zeroed | ^T zeroed(like T Type) { made ^T(0); return made; }
+  decl Verb relayed | ^T relayed(seed ^T Either) …  ^T = seed; return kept; }
+  decl Verb zeroed | ^T zeroed(like T Zeroable) { made ^T(0); return made; }
   decl Verb describe | String describe(corner Cor … ht] => String("bottom"); }
     param corner | corner Corner
     block | => match (corner) { [topLe … ht] => String("bottom"); }
@@ -437,14 +568,10 @@ package app
         local both | both
         expr Call sum | sum(floats)
           expr Var floats | floats
-      stat Let | intZeros Pair.zeros(Int);
-        local intZeros | intZeros
-        expr Construct Pair.zeros | Pair.zeros(Int)
-          expr Type_arg @primitives$I64 | Int
-      stat Let | smallZeros Pair.zeros(@primitives$I32);
-        local smallZeros | smallZeros
-        expr Construct Pair.zeros | Pair.zeros(@primitives$I32)
-          expr Type_arg @primitives$I32 | @primitives$I32
+      stat Let | grainZeros Pair.zeros(Grain);
+        local grainZeros | grainZeros
+        expr Construct Pair.zeros | Pair.zeros(Grain)
+          expr Type_arg app$Grain | Grain
       stat Let | spare ^Shape = Shape.circle(Float(1.0));
         local spare | spare
         expr Case circle | Shape.circle(Float(1.0))
@@ -503,9 +630,9 @@ package app
               expr Integer_lit | 1
             expr Construct @primitives$I64 | Int(2)
               expr Integer_lit | 2
-      stat Let | leads @primitives$ArrayRef … $ArrayRef([lead, second]);
+      stat Let | leads @primitives$ArrayRef … yRef.refs([lead, second]);
         local leads | leads
-        expr Construct @primitives$ArrayRef | @primitives$ArrayRef([lead, second])
+        expr Construct @primitives$ArrayRef.refs | @primitives$ArrayRef.refs([lead, second])
           expr Array_lit | [lead, second]
             expr Var lead | lead
             expr Var second | second
@@ -681,10 +808,10 @@ package app
           expr Case circle | Shape.circle(Float(6.0))
             expr Construct @primitives$F64 | Float(6.0)
               expr Decimal_lit | 6.0
-      stat Let | nothing Int = zeroed(Int(7));
+      stat Let | nothing Grain = zeroed(Grain(7));
         local nothing | nothing
-        expr Call zeroed | zeroed(Int(7))
-          expr Construct @primitives$I64 | Int(7)
+        expr Call zeroed | zeroed(Grain(7))
+          expr Construct Grain | Grain(7)
             expr Integer_lit | 7
       stat Let | who String("world");
         local who | who
@@ -697,7 +824,7 @@ package app
               expr Var who | who
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
-  decl Verb twice | T twice(value T Type) => value + value
+  decl Verb twice | T twice(value T Doubling) => value + value
   decl Verb lowByte | Int lowByte(value Int) =>  … (value, Int(8)), Int(255))
     param value | value Int
     block | => @math$bitAnd(@math$shif … (value, Int(8)), Int(255))
@@ -729,12 +856,22 @@ package app
         expr Call @math$atan2 | @math$atan2(y, x)
           expr Var y | y
           expr Var x | x
-  decl Verb Pair.zeros | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
-  decl Type Duo | type Duo[T Type] = #struct { left T; right T; }
-  decl Type Rack | type Rack[T Type] = #struc … mitives$ListRef[Duo[T]]; }
-  decl Type Tally | type Tally[T Type, n @conc … ] = #struct { count Int; }
-  decl Verb Rack | Rack[T](T Type) => init{ d … mitives$ListRef(Duo[T]); }
-  decl Verb Tally | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
+  decl Type Grain | type Grain = struct { count Int; }
+  decl Verb Grain | Grain(value @concepts$Int) … nit{ count = Int(value); }
+    param value | value @concepts$Int
+    block | => init{ count = Int(value); }
+      stat Return | => init{ count = Int(value); }
+        expr Init | init{ count = Int(value); }
+          field count | count = Int(value)
+            expr Construct @primitives$I64 | Int(value)
+              expr Var value | value
+  decl Verb Pair.zeros | Pair[T].zeros(T Zeroable)  … ft = T(0); right = T(0); }
+  decl Type Duo | type Duo[T Either] = #struct { left T; right T; }
+  decl Type Rack | type Rack[T Type] = #struc … itives$ListRef[^Duo[T]]; }
+  decl Type Tally | type Tally[T Either, n @co … ] = #struct { count Int; }
+  decl Verb Rack | Rack[T](T Type) => init{ d … itives$ListRef(^Duo[T]); }
+  decl Verb Tally | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
+  decl Verb Tally | Tally[&T, n](&T #Type, n @ … => init{ count = Int(0); }
   decl Type Grid | type Grid[T Type, n @conce … s Tally[Array[T, n], n]; }
   decl Verb Grid | Grid[T, n](T Type, n @conc … = Tally(Array[T, n], n); }
   decl Verb racks | Unit racks() { ints Rack(I … nt]], 1); return Unit(); }
@@ -743,10 +880,10 @@ package app
         local ints | ints
         expr Construct Rack | Rack(Int)
           expr Type_arg @primitives$I64 | Int
-      stat Let | duos @primitives$ListRef[D … tives$ListRef(Duo[Float]);
+      stat Let | duos @primitives$ListRef[^ … ives$ListRef(^Duo[Float]);
         local duos | duos
-        expr Construct @primitives$ListRef | @primitives$ListRef(Duo[Float])
-          expr Type_arg app$Duo[@primitives$F64] | Duo[Float]
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Duo[Float])
+          expr Type_arg ^app$Duo[@primitives$F64] | ^Duo[Float]
       stat Let | pointed Tally(&Shape, 2);
         local pointed | pointed
         expr Construct Tally | Tally(&Shape, 2)
@@ -775,20 +912,22 @@ package app
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Verb emptyOf | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
-  decl Verb zeroOf | T zeroOf(T Type) => T(0)
-  decl Verb sized | Int sized(this Int, T Type) => this
-  decl Verb bump | Unit bump(this Int, T Type …  Int(1)); return Unit(); }
-  decl Verb unusedZero | T unusedZero(T Type) => T(0)
+  decl Verb emptyOf | ^@primitives$ListRef[^T] e … => @primitives$ListRef(^T)
+  decl Verb zeroOf | T zeroOf(T Zeroable) => T(0)
+  decl Verb sized | Int sized(this Int, T Either) => this
+  decl Verb sized | Int sized(this Int, &T #Type) => this
+  decl Verb bump | Unit bump(this Int, T Eith …  Int(1)); return Unit(); }
+  decl Verb unusedZero | T unusedZero(T Zeroable) => T(0)
   decl Verb takers | Unit takers() { duos ^@pri … [Float]); return Unit(); }
     block | { duos ^@primitives$ListRe … [Float]); return Unit(); }
-      stat Let | duos ^@primitives$ListRef[Duo[Int]] = emptyOf(Duo[Int]);
+      stat Let | duos ^@primitives$ListRef[ … nt]] = emptyOf(^Duo[Int]);
         local duos | duos
-        expr Call emptyOf | emptyOf(Duo[Int])
-          expr Type_arg app$Duo[@primitives$I64] | Duo[Int]
-      stat Let | pointed ^@primitives$ListR … ]] = emptyOf(Duo[&Shape]);
+        expr Call emptyOf | emptyOf(^Duo[Int])
+          expr Type_arg ^app$Duo[@primitives$I64] | ^Duo[Int]
+      stat Let | pointed ^@primitives$ListR … ] = emptyOf(^Duo[&Shape]);
         local pointed | pointed
-        expr Call emptyOf | emptyOf(Duo[&Shape])
-          expr Type_arg app$Duo[&shapes$Shape] | Duo[&Shape]
+        expr Call emptyOf | emptyOf(^Duo[&Shape])
+          expr Type_arg ^app$Duo[&shapes$Shape] | ^Duo[&Shape]
       stat Let | shapes Int = Int(2):sized(&Shape);
         local shapes | shapes
         expr Call sized | Int(2):sized(&Shape)
@@ -807,14 +946,10 @@ package app
         local calls | calls
         expr Call emptyOf | emptyOf([Int|Float])
           expr Type_arg [@primitives$I64|@primitives$F64] | [Int|Float]
-      stat Let | zero Int = zeroOf(Int);
+      stat Let | zero Grain = zeroOf(Grain);
         local zero | zero
-        expr Call zeroOf | zeroOf(Int)
-          expr Type_arg @primitives$I64 | Int
-      stat Let | small @primitives$I32 = zeroOf(@primitives$I32);
-        local small | small
-        expr Call zeroOf | zeroOf(@primitives$I32)
-          expr Type_arg @primitives$I32 | @primitives$I32
+        expr Call zeroOf | zeroOf(Grain)
+          expr Type_arg app$Grain | Grain
       stat Let | read Int = Int(3):sized(Duo[Float]);
         local read | read
         expr Call sized | Int(3):sized(Duo[Float])
@@ -882,6 +1017,426 @@ package app
           expr Type_arg @primitives$I64 | Int
           expr Construct @primitives$I64 | Int(3)
             expr Integer_lit | 3
+  decl Type Mark | type Mark = #struct { n Int; }
+  decl Verb Mark | Mark(n Int) => init{ n; }
+    param n | n Int
+    block | => init{ n; }
+      stat Return | => init{ n; }
+        expr Init | init{ n; }
+          field n | n
+            expr Var n | n
+  decl Verb markOf | Int markOf(value T #Type) => Int(1)
+  decl Verb keptOf | Int keptOf(value &T #Type) => Int(2)
+  decl Verb modeNamed | Int modeNamed(T Either) => Int(1)
+  decl Verb modeNamed | Int modeNamed(^T #Type) => Int(2)
+  decl Verb modeNamed | Int modeNamed(&T #Type) => Int(3)
+  decl Verb sided | Int sided(x T Type, y U #Type) => Int(1)
+  decl Verb sided | Int sided(x U #Type, y T Type) => Int(2)
+  decl Verb storedBy | Int storedBy(value T Type) => Int(1)
+  decl Verb storedBy | Int storedBy(value ^T #Type) => Int(2)
+  decl Verb listed | Int listed(values &@primit … ListRef[T Type]) => Int(1)
+  decl Verb listed | Int listed(values &@primit … stRef[^T #Type]) => Int(3)
+  decl Verb listed | Int listed(values &@primit … stRef[&T #Type]) => Int(2)
+  decl Verb modes | Unit modes() { mark Mark(I … gain; }); return Unit(); }
+    block | { mark Mark(Int(1)); held  … gain; }); return Unit(); }
+      stat Let | mark Mark(Int(1));
+        local mark | mark
+        expr Construct Mark | Mark(Int(1))
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+      stat Let | held &Mark = mark;
+        local held | held
+        expr Var mark | mark
+      stat Let | byOwner Int = markOf(mark);
+        local byOwner | byOwner
+        expr Call markOf | markOf(mark)
+          expr Var mark | mark
+      stat Let | byRef Int = markOf(held);
+        local byRef | byRef
+        expr Call markOf | markOf(held)
+          expr Var held | held
+      stat Let | kept Int = keptOf(held);
+        local kept | kept
+        expr Call keptOf | keptOf(held)
+          expr Var held | held
+      stat Let | plain Int = modeNamed(Mark);
+        local plain | plain
+        expr Call modeNamed | modeNamed(Mark)
+          expr Type_arg app$Mark | Mark
+      stat Let | roaming Int = modeNamed(^Mark);
+        local roaming | roaming
+        expr Call modeNamed | modeNamed(^Mark)
+          expr Type_arg ^app$Mark | ^Mark
+      stat Let | lent Int = modeNamed(&Mark);
+        local lent | lent
+        expr Call modeNamed | modeNamed(&Mark)
+          expr Type_arg &app$Mark | &Mark
+      stat Let | value Int = storedBy(Int(4));
+        local value | value
+        expr Call storedBy | storedBy(Int(4))
+          expr Construct @primitives$I64 | Int(4)
+            expr Integer_lit | 4
+      stat Let | owner Int = storedBy(Mark(Int(2)));
+        local owner | owner
+        expr Call storedBy | storedBy(Mark(Int(2)))
+          expr Construct Mark | Mark(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | marks @primitives$ListRef[ … primitives$ListRef(^Mark);
+        local marks | marks
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Mark)
+          expr Type_arg ^app$Mark | ^Mark
+      stat Let | refs @primitives$ListRef[& … primitives$ListRef(&Mark);
+        local refs | refs
+        expr Construct @primitives$ListRef | @primitives$ListRef(&Mark)
+          expr Type_arg &app$Mark | &Mark
+      stat Expr | refs!push(mark);
+        expr Call push | refs!push(mark)
+          expr Var refs | refs
+          expr Var mark | mark
+      stat Let | owners Int = listed(marks);
+        local owners | owners
+        expr Call listed | listed(marks)
+          expr Var marks | marks
+      stat Let | pointers Int = listed(refs);
+        local pointers | pointers
+        expr Call listed | listed(refs)
+          expr Var refs | refs
+      stat Expr | @controlflow$run(mark, { (seen); n Int = seen.n; });
+        expr Call @controlflow$run | @controlflow$run(mark, { (seen); n Int = seen.n; })
+          expr Var mark | mark
+          block | { (seen); n Int = seen.n; }
+            binder seen | seen
+            stat Let | n Int = seen.n;
+              local n | n
+              expr Field n | seen.n
+                expr Var seen | seen
+      stat Expr | @controlflow$run(held, { ( … ; stays &Mark = again; });
+        expr Call @controlflow$run | @controlflow$run(held, { ( … ); stays &Mark = again; })
+          expr Var held | held
+          block | { (again); stays &Mark = again; }
+            binder again | again
+            stat Let | stays &Mark = again;
+              local stays | stays
+              expr Var again | again
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Type Arrow | type Arrow = #struct { tip Int; }
+  decl Verb Arrow | Arrow(tip Int) => init{ tip; }
+    param tip | tip Int
+    block | => init{ tip; }
+      stat Return | => init{ tip; }
+        expr Init | init{ tip; }
+          field tip | tip
+            expr Var tip | tip
+  decl Type Armory | type Armory[T #Type] = #st …  @primitives$ListRef[T]; }
+  decl Verb Armory | Armory[^T](^T #Type) => in … @primitives$ListRef(^T); }
+  decl Verb Armory | Armory[&T](&T #Type) => in … @primitives$ListRef(&T); }
+  decl Alias Stocked | alias Stocked = Armory[^Arrow]
+  decl Alias Lent | alias Lent = Armory[&Arrow]
+  decl Type Vault | type Vault[T #Type] = #struct { inner Armory[T]; }
+  decl Type Quiver | type Quiver = #struct { ar … ves$ArrayRef[^Arrow, 2]; }
+  decl Verb Quiver | Quiver() => init{ arrows = … nt(1)), Arrow(Int(2))]); }
+    block | => init{ arrows = @primiti … nt(1)), Arrow(Int(2))]); }
+      stat Return | => init{ arrows = @primiti … nt(1)), Arrow(Int(2))]); }
+        expr Init | init{ arrows = @primitives … nt(1)), Arrow(Int(2))]); }
+          field arrows | arrows = @primitives$Array … w(Int(1)), Arrow(Int(2))])
+            expr Construct @primitives$ArrayRef.roaming | @primitives$ArrayRef.roami … w(Int(1)), Arrow(Int(2))])
+              expr Array_lit | [Arrow(Int(1)), Arrow(Int(2))]
+                expr Construct Arrow | Arrow(Int(1))
+                  expr Construct @primitives$I64 | Int(1)
+                    expr Integer_lit | 1
+                expr Construct Arrow | Arrow(Int(2))
+                  expr Construct @primitives$I64 | Int(2)
+                    expr Integer_lit | 2
+  decl Type Sheath | type Sheath[T #Type] = #struct { held T; }
+  decl Type Pin | type Pin[T #Type] = #struct { at &T; }
+  decl Alias Lending | alias Lending = Sheath[&Arrow]
+  decl Verb tallied | Int tallied(values &@primi … [T Type]) => values:size()
+  decl Verb tallied | Int tallied(values &@primi … T #Type]) => values:size()
+  decl Verb tallied | Int tallied(values &@primi … T #Type]) => values:size()
+  decl Verb ownerLists | Unit ownerLists() { kept S … Quiver(); return Unit(); }
+    block | { kept Stocked = Armory(^A … Quiver(); return Unit(); }
+      stat Let | kept Stocked = Armory(^Arrow);
+        local kept | kept
+        expr Construct Armory | Armory(^Arrow)
+          expr Type_arg ^app$Arrow | ^Arrow
+      stat Expr | kept.racks!push(Arrow(Int(3)));
+        expr Call push | kept.racks!push(Arrow(Int(3)))
+          expr Field racks | kept.racks
+            expr Var kept | kept
+          expr Construct Arrow | Arrow(Int(3))
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+      stat Let | first Arrow(Int(6));
+        local first | first
+        expr Construct Arrow | Arrow(Int(6))
+          expr Construct @primitives$I64 | Int(6)
+            expr Integer_lit | 6
+      stat Let | lent Lent = Armory(&Arrow);
+        local lent | lent
+        expr Construct Armory | Armory(&Arrow)
+          expr Type_arg &app$Arrow | &Arrow
+      stat Expr | lent.racks!push(first);
+        expr Call push | lent.racks!push(first)
+          expr Field racks | lent.racks
+            expr Var lent | lent
+          expr Var first | first
+      stat Let | values @primitives$ListRef …  @primitives$ListRef(Int);
+        local values | values
+        expr Construct @primitives$ListRef | @primitives$ListRef(Int)
+          expr Type_arg @primitives$I64 | Int
+      stat Expr | values!push(Int(4));
+        expr Call push | values!push(Int(4))
+          expr Var values | values
+          expr Construct @primitives$I64 | Int(4)
+            expr Integer_lit | 4
+      stat Let | owned @primitives$ListRef[ … rimitives$ListRef(^Arrow);
+        local owned | owned
+        expr Construct @primitives$ListRef | @primitives$ListRef(^Arrow)
+          expr Type_arg ^app$Arrow | ^Arrow
+      stat Expr | owned!push(Arrow(Int(5)));
+        expr Call push | owned!push(Arrow(Int(5)))
+          expr Var owned | owned
+          expr Construct Arrow | Arrow(Int(5))
+            expr Construct @primitives$I64 | Int(5)
+              expr Integer_lit | 5
+      stat Let | taken ^Arrow = owned!remove(Int(1));
+        local taken | taken
+        expr Call remove | owned!remove(Int(1))
+          expr Var owned | owned
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
+      stat Let | total Int = @operators$add … s), tallied(lent.racks)));
+        local total | total
+        expr Call @operators$add | @operators$add(tallied(val … ks), tallied(lent.racks)))
+          expr Call tallied | tallied(values)
+            expr Var values | values
+          expr Call @operators$add | @operators$add(tallied(kept.racks), tallied(lent.racks))
+            expr Call tallied | tallied(kept.racks)
+              expr Field racks | kept.racks
+                expr Var kept | kept
+            expr Call tallied | tallied(lent.racks)
+              expr Field racks | lent.racks
+                expr Var lent | lent
+      stat Let | quiver Quiver();
+        local quiver | quiver
+        expr Construct Quiver | Quiver()
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Type Bow | type Bow = #struct { _arrows Int; }
+  decl Verb Bow | Bow() => init{ _arrows = Int(3); }
+    block | => init{ _arrows = Int(3); }
+      stat Return | => init{ _arrows = Int(3); }
+        expr Init | init{ _arrows = Int(3); }
+          field _arrows | _arrows = Int(3)
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+  decl Verb fire | Unit fire(this Bow) mut {  … = Int(2); return Unit(); }
+    param this | Bow
+    block | { this._arrows = Int(2); return Unit(); }
+      stat Assign | this._arrows = Int(2);
+        expr Field _arrows | this._arrows
+          expr Var this | this
+        expr Construct @primitives$I64 | Int(2)
+          expr Integer_lit | 2
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Verb volley | Unit volley(this T Weapon) … s!fire(); return Unit(); }
+  decl Type Gunrack | type Gunrack[T Weapon] = # …  @primitives$ListRef[T]; }
+  decl Alias Arrayed | alias Arrayed = Gunrack[^Bow]
+  decl Alias Pointed | alias Pointed = Gunrack[&Bow]
+  decl Type Scoreboard | type Scoreboard = struct { count Int; }
+  decl Verb Scoreboard | Scoreboard() => init{ count = Int(0); }
+    block | => init{ count = Int(0); }
+      stat Return | => init{ count = Int(0); }
+        expr Init | init{ count = Int(0); }
+          field count | count = Int(0)
+            expr Construct @primitives$I64 | Int(0)
+              expr Integer_lit | 0
+  decl Verb + | Scoreboard +(left Scoreboa … coreboard) => Scoreboard()
+    param left | left Scoreboard
+    param right | right Scoreboard
+    block | => Scoreboard()
+      stat Return | => Scoreboard()
+        expr Construct Scoreboard | Scoreboard()
+  decl Verb merged | T merged(x T Mergeable) => x + x
+  decl Verb salvo | Unit salvo(this T Armed) m … volley(); return Unit(); }
+  decl Type Medal | type Medal[T Type] = struct { held T; }
+  decl Verb Medal | Medal[T](held T Type) => init{ held; }
+  decl Verb shine | Unit shine(this Medal[T Type]) => Unit()
+  decl Verb buffed | Unit buffed(x T Polished) => x:shine()
+  decl Type Stag | type Stag = #struct { _tines Int; }
+  decl Verb Stag | Stag() => init{ _tines = Int(8); }
+    block | => init{ _tines = Int(8); }
+      stat Return | => init{ _tines = Int(8); }
+        expr Init | init{ _tines = Int(8); }
+          field _tines | _tines = Int(8)
+            expr Construct @primitives$I64 | Int(8)
+              expr Integer_lit | 8
+  decl Verb spotted | Unit spotted(this Stag) => Unit()
+    param this | Stag
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  decl Type Longbow | type Longbow = #struct { _draw Int; }
+  decl Verb Longbow | Longbow() => init{ _draw = Int(1); }
+    block | => init{ _draw = Int(1); }
+      stat Return | => init{ _draw = Int(1); }
+        expr Init | init{ _draw = Int(1); }
+          field _draw | _draw = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb hunt | Unit hunt(this Longbow, ta … uarry) => target:spotted()
+  decl Verb volleyAt | Unit volleyAt(this T Hunte … U Quarry) => this:hunt(at)
+  decl Type Javelin | type Javelin = #struct { _tips Int; }
+  decl Verb Javelin | Javelin() => init{ _tips = Int(1); }
+    block | => init{ _tips = Int(1); }
+      stat Return | => init{ _tips = Int(1); }
+        expr Init | init{ _tips = Int(1); }
+          field _tips | _tips = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb hunt | Unit hunt(this Javelin, ta … ghted) => target:spotted()
+  decl Type Ruler | type Ruler = struct { _marks Int; }
+  decl Verb Ruler | Ruler() => init{ _marks = Int(1); }
+    block | => init{ _marks = Int(1); }
+      stat Return | => init{ _marks = Int(1); }
+        expr Init | init{ _marks = Int(1); }
+          field _marks | _marks = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb gauge | Int gauge(this Ruler, cell …  @concepts$Int]) => Int(0)
+  decl Verb measured | Unit measured(x T Gauged) => Unit()
+  decl Type Counted | type Counted = struct { n Int; }
+  decl Verb Counted | Counted(value @concepts$Int) => init{ n = Int(value); }
+    param value | value @concepts$Int
+    block | => init{ n = Int(value); }
+      stat Return | => init{ n = Int(value); }
+        expr Init | init{ n = Int(value); }
+          field n | n = Int(value)
+            expr Construct @primitives$I64 | Int(value)
+              expr Var value | value
+  decl Verb fromZero | T fromZero(T FromLiteral) => T(0)
+  decl Type Inn | type Inn = struct { rooms Int; }
+  decl Verb Inn | Inn() => init{ rooms = Int(3); }
+    block | => init{ rooms = Int(3); }
+      stat Return | => init{ rooms = Int(3); }
+        expr Init | init{ rooms = Int(3); }
+          field rooms | rooms = Int(3)
+            expr Construct @primitives$I64 | Int(3)
+              expr Integer_lit | 3
+  decl Verb host | Unit host(this Inn, U Type) => Unit()
+  decl Verb lodged | Unit lodged(x T Hosting) => Unit()
+  decl Verb Inn.cap | Int Inn.cap() => Int(9)
+    block | => Int(9)
+      stat Return | => Int(9)
+        expr Construct @primitives$I64 | Int(9)
+          expr Integer_lit | 9
+  decl Verb capOf | Int capOf(T Capped) => T.cap()
+  decl Type Saber | type Saber = struct { edge Int; }
+  decl Verb Saber | Saber() => init{ edge = Int(1); }
+    block | => init{ edge = Int(1); }
+      stat Return | => init{ edge = Int(1); }
+        expr Init | init{ edge = Int(1); }
+          field edge | edge = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb cut | Unit cut(this Saber, x U Annealed) => Unit()
+  decl Verb slashed | Unit slashed(b T Bladed) => Unit()
+  decl Verb buffedUp | Unit buffedUp(x T Burnished) => Unit()
+  decl Verb glazed | Unit glazed(x T Lacquered) … fedUp(x); return Unit(); }
+  decl Verb varnished | Unit varnished(x T Varnish … urnish(); return Unit(); }
+  decl Type Brooch | type Brooch = struct { shine Int; }
+  decl Verb Brooch | Brooch() => init{ shine = Int(1); }
+    block | => init{ shine = Int(1); }
+      stat Return | => init{ shine = Int(1); }
+        expr Init | init{ shine = Int(1); }
+          field shine | shine = Int(1)
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+  decl Verb burnish | Unit burnish(this Brooch) => Unit()
+    param this | Brooch
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  decl Verb rub | Unit rub(this Brooch, n Int) => Unit()
+    param this | Brooch
+    param n | n Int
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  decl Verb Inn.vacancy | Int?Int Inn.vacancy() { abort Int(0); }
+    block | { abort Int(0); }
+      stat Abort | abort Int(0);
+        expr Construct @primitives$I64 | Int(0)
+          expr Integer_lit | 0
+  decl Verb armed | Unit armed() { bow Bow();  … e full; } return Unit(); }
+    block | { bow Bow(); bow!volley(); … e full; } return Unit(); }
+      stat Let | bow Bow();
+        local bow | bow
+        expr Construct Bow | Bow()
+      stat Expr | bow!volley();
+        expr Call volley | bow!volley()
+          expr Var bow | bow
+      stat Expr | bow!salvo();
+        expr Call salvo | bow!salvo()
+          expr Var bow | bow
+      stat Expr | merged(Scoreboard());
+        expr Call merged | merged(Scoreboard())
+          expr Construct Scoreboard | Scoreboard()
+      stat Expr | buffed(Medal(Int(1)));
+        expr Call buffed | buffed(Medal(Int(1)))
+          expr Construct Medal | Medal(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | longbow Longbow();
+        local longbow | longbow
+        expr Construct Longbow | Longbow()
+      stat Let | stag Stag();
+        local stag | stag
+        expr Construct Stag | Stag()
+      stat Expr | longbow:volleyAt(stag);
+        expr Call volleyAt | longbow:volleyAt(stag)
+          expr Var longbow | longbow
+          expr Var stag | stag
+      stat Expr | Javelin():volleyAt(stag);
+        expr Call volleyAt | Javelin():volleyAt(stag)
+          expr Construct Javelin | Javelin()
+          expr Var stag | stag
+      stat Expr | measured(Ruler());
+        expr Call measured | measured(Ruler())
+          expr Construct Ruler | Ruler()
+      stat Let | zeroCount Counted = fromZero(Counted);
+        local zeroCount | zeroCount
+        expr Call fromZero | fromZero(Counted)
+          expr Type_arg app$Counted | Counted
+      stat Expr | lodged(Inn());
+        expr Call lodged | lodged(Inn())
+          expr Construct Inn | Inn()
+      stat Let | innCap Int = capOf(Inn);
+        local innCap | innCap
+        expr Call capOf | capOf(Inn)
+          expr Type_arg app$Inn | Inn
+      stat Expr | slashed(Saber());
+        expr Call slashed | slashed(Saber())
+          expr Construct Saber | Saber()
+      stat Expr | glazed(Brooch());
+        expr Call glazed | glazed(Brooch())
+          expr Construct Brooch | Brooch()
+      stat Expr | varnished(Brooch());
+        expr Call varnished | varnished(Brooch())
+          expr Construct Brooch | Brooch()
+      stat Let | rooms Int = Inn.vacancy() ? full { resolve full; }
+        local rooms | rooms
+        expr Construct Inn.vacancy | Inn.vacancy()
+          handler | ? full { resolve full; }
+            binder full | full
+            block | { resolve full; }
+              stat Resolve | resolve full;
+                expr Var full | full
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   decl Type Level | type Level = struct { value Int; }
   decl Verb Level | Level(value Int) => init{ value; }
     param value | value Int
@@ -1508,8 +2063,8 @@ package shapes
         expr Construct @primitives$String | String("vec2")
           expr Text_lit | "vec2"
 instances
-  instance each with T = &app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
-    param values | values &@primitives$ListRef[T Type]
+  instance each with T = app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
+    param values | values &@primitives$ListRef[^T #Type]
     param body | body @concepts$Block[T]
     block | { @controlflow$repeat(valu … ody); }); return Unit(); }
       stat Expr | @controlflow$repeat(values … lues[position], body); });
@@ -1527,8 +2082,8 @@ instances
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   instance each with T = app$Lamp | Unit each(values &@primiti … ody); }); return Unit(); }
-    param values | values &@primitives$ListRef[T Type]
-    param body | body @concepts$Block[T]
+    param values | values &@primitives$ListRef[&T #Type]
+    param body | body @concepts$Block[&T]
     block | { @controlflow$repeat(valu … ody); }); return Unit(); }
       stat Expr | @controlflow$repeat(values … lues[position], body); });
         expr Call @controlflow$repeat | @controlflow$repeat(values … alues[position], body); })
@@ -1544,6 +2099,94 @@ instances
                 expr Var body | body
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  instance Crate with T = @primitives$I64 | Crate[T](held ^T Either) => init{ held; }
+    param held | held ^T Either
+    block | => init{ held; }
+      stat Return | => init{ held; }
+        expr Init | init{ held; }
+          field held | held
+            expr Var held | held
+  instance Crate with T = app$Gauge | Crate[T](held ^T Either) => init{ held; }
+    param held | held ^T Either
+    block | => init{ held; }
+      stat Return | => init{ held; }
+        expr Init | init{ held; }
+          field held | held
+            expr Var held | held
+  instance Slot with T = @primitives$I64 | Slot[T](held T Valued) => init{ held; }
+    param held | held T Valued
+    block | => init{ held; }
+      stat Return | => init{ held; }
+        expr Init | init{ held; }
+          field held | held
+            expr Var held | held
+  instance Pointer with T = app$Gauge | Pointer[T](at &T #Type) => init{ at; }
+    param at | at &T #Type
+    block | => init{ at; }
+      stat Return | => init{ at; }
+        expr Init | init{ at; }
+          field at | at
+            expr Var at | at
+  instance packed with T = @primitives$I64 | ^Crate[T] packed(held ^T Either) => Crate(held)
+    param held | held ^T Either
+    block | => Crate(held)
+      stat Return | => Crate(held)
+        expr Construct Crate | Crate(held)
+          expr Var held | held
+  instance packed with T = app$Gauge | ^Crate[T] packed(held ^T Either) => Crate(held)
+    param held | held ^T Either
+    block | => Crate(held)
+      stat Return | => Crate(held)
+        expr Construct Crate | Crate(held)
+          expr Var held | held
+  instance slotted with T = @primitives$I64 | Slot[T] slotted(held T Type) => Slot(held)
+    param held | held T Type
+    block | => Slot(held)
+      stat Return | => Slot(held)
+        expr Construct Slot | Slot(held)
+          expr Var held | held
+  instance touched with T = app$Gauge | Int touched(at &T Owned) => Int(1)
+    param at | at &T Owned
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance widened with T = @primitives$I64 | ^Crate[T] widened(held T Valued) => Crate(held)
+    param held | held T Valued
+    block | => Crate(held)
+      stat Return | => Crate(held)
+        expr Construct Crate | Crate(held)
+          expr Var held | held
+  instance forwarded with T = app$Gauge | Int forwarded(at &T #Type) => touched(at)
+    param at | at &T #Type
+    block | => touched(at)
+      stat Return | => touched(at)
+        expr Call touched | touched(at)
+          expr Var at | at
+  instance anywhere with T = app$Gauge | Int anywhere(at &T Owned) => counted(at)
+    param at | at &T Owned
+    block | => counted(at)
+      stat Return | => counted(at)
+        expr Call counted | counted(at)
+          expr Var at | at
+  instance counted with T = app$Gauge | Int counted(x T Anything) => Int(1)
+    param x | x T Anything
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance weighed with S = @primitives$I64 | Int weighed(this S Either) => Int(1)
+    param this | S
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance weighed with S = app$Gauge | Int weighed(this S Either) => Int(1)
+    param this | S
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
   instance pick with T = @primitives$F64 | T pick(first T Type, secon …  first; } return chosen; }
     param first | first T Type
     param second | second T
@@ -1666,87 +2309,77 @@ instances
         expr Init | init{ item; }
           field item | item
             expr Var item | item
-  instance relayed with T = @primitives$I64 | ^T relayed(seed ^T Type) { …  ^T = seed; return kept; }
-    param seed | seed ^T Type
+  instance relayed with T = @primitives$I64 | ^T relayed(seed ^T Either) …  ^T = seed; return kept; }
+    param seed | seed ^T Either
     block | { kept ^T = seed; return kept; }
       stat Let | kept ^T = seed;
         local kept | kept
         expr Var seed | seed
       stat Return | return kept;
         expr Var kept | kept
-  instance relayed with T = shapes$Shape | ^T relayed(seed ^T Type) { …  ^T = seed; return kept; }
-    param seed | seed ^T Type
+  instance relayed with T = shapes$Shape | ^T relayed(seed ^T Either) …  ^T = seed; return kept; }
+    param seed | seed ^T Either
     block | { kept ^T = seed; return kept; }
       stat Let | kept ^T = seed;
         local kept | kept
         expr Var seed | seed
       stat Return | return kept;
         expr Var kept | kept
-  instance zeroed with T = @primitives$I64 | ^T zeroed(like T Type) { made ^T(0); return made; }
-    param like | like T Type
+  instance zeroed with T = app$Grain | ^T zeroed(like T Zeroable) { made ^T(0); return made; }
+    param like | like T Zeroable
     block | { made ^T(0); return made; }
       stat Let | made ^T(0);
         local made | made
-        expr Construct @primitives$I64 | T(0)
+        expr Construct Grain | T(0)
           expr Integer_lit | 0
       stat Return | return made;
         expr Var made | made
-  instance Pair.zeros with T = @primitives$I32 | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
+  instance Pair.zeros with T = app$Grain | Pair[T].zeros(T Zeroable)  … ft = T(0); right = T(0); }
     block | => init{ left = T(0); right = T(0); }
       stat Return | => init{ left = T(0); right = T(0); }
         expr Init | init{ left = T(0); right = T(0); }
           field left | left = T(0)
-            expr Construct @primitives$I32 | T(0)
+            expr Construct Grain | T(0)
               expr Integer_lit | 0
           field right | right = T(0)
-            expr Construct @primitives$I32 | T(0)
+            expr Construct Grain | T(0)
               expr Integer_lit | 0
-  instance Pair.zeros with T = @primitives$I64 | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
-    block | => init{ left = T(0); right = T(0); }
-      stat Return | => init{ left = T(0); right = T(0); }
-        expr Init | init{ left = T(0); right = T(0); }
-          field left | left = T(0)
-            expr Construct @primitives$I64 | T(0)
-              expr Integer_lit | 0
-          field right | right = T(0)
-            expr Construct @primitives$I64 | T(0)
-              expr Integer_lit | 0
-  instance Rack with T = @primitives$I64 | Rack[T](T Type) => init{ d … mitives$ListRef(Duo[T]); }
-    block | => init{ duos = @primitives$ListRef(Duo[T]); }
-      stat Return | => init{ duos = @primitives$ListRef(Duo[T]); }
-        expr Init | init{ duos = @primitives$ListRef(Duo[T]); }
-          field duos | duos = @primitives$ListRef(Duo[T])
-            expr Construct @primitives$ListRef | @primitives$ListRef(Duo[T])
-              expr Type_arg app$Duo[@primitives$I64] | Duo[T]
-  instance Tally with T = &shapes$Shape, n = 2 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
+  instance Rack with T = @primitives$I64 | Rack[T](T Type) => init{ d … itives$ListRef(^Duo[T]); }
+    block | => init{ duos = @primitives$ListRef(^Duo[T]); }
+      stat Return | => init{ duos = @primitives$ListRef(^Duo[T]); }
+        expr Init | init{ duos = @primitives$ListRef(^Duo[T]); }
+          field duos | duos = @primitives$ListRef(^Duo[T])
+            expr Construct @primitives$ListRef | @primitives$ListRef(^Duo[T])
+              expr Type_arg ^app$Duo[@primitives$I64] | ^Duo[T]
+  instance Tally with T = @primitives$Array[@primitives$I64, 4], n = 4 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = @primitives$Array[@primitives$I64, 4], n = 4 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = [@primitives$I64?@primitives$String|app$Duo[@primitives$I64]], n = 1 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = [@primitives$I64?@primitives$String|app$Duo[@primitives$I64]], n = 1 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = [@primitives$I64|@primitives$F64], n = 1 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = [@primitives$I64|@primitives$F64], n = 1 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = app$Duo[&shapes$Shape], n = 3 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = app$Duo[&shapes$Shape], n = 3 | Tally[T, n](T Type, n @con … => init{ count = Int(0); }
+  instance Tally with T = shapes$Shape, n = 2 | Tally[&T, n](&T #Type, n @ … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
@@ -1766,37 +2399,32 @@ instances
       stat Return | => @primitives$ListRef(T)
         expr Construct @primitives$ListRef | @primitives$ListRef(T)
           expr Type_arg [@primitives$I64|@primitives$F64] | T
-  instance emptyOf with T = app$Duo[&shapes$Shape] | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
-    block | => @primitives$ListRef(T)
-      stat Return | => @primitives$ListRef(T)
-        expr Construct @primitives$ListRef | @primitives$ListRef(T)
-          expr Type_arg app$Duo[&shapes$Shape] | T
-  instance emptyOf with T = app$Duo[@primitives$I64] | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
-    block | => @primitives$ListRef(T)
-      stat Return | => @primitives$ListRef(T)
-        expr Construct @primitives$ListRef | @primitives$ListRef(T)
-          expr Type_arg app$Duo[@primitives$I64] | T
-  instance zeroOf with T = @primitives$I32 | T zeroOf(T Type) => T(0)
+  instance emptyOf with T = app$Duo[&shapes$Shape] | ^@primitives$ListRef[^T] e … => @primitives$ListRef(^T)
+    block | => @primitives$ListRef(^T)
+      stat Return | => @primitives$ListRef(^T)
+        expr Construct @primitives$ListRef | @primitives$ListRef(^T)
+          expr Type_arg ^app$Duo[&shapes$Shape] | ^T
+  instance emptyOf with T = app$Duo[@primitives$I64] | ^@primitives$ListRef[^T] e … => @primitives$ListRef(^T)
+    block | => @primitives$ListRef(^T)
+      stat Return | => @primitives$ListRef(^T)
+        expr Construct @primitives$ListRef | @primitives$ListRef(^T)
+          expr Type_arg ^app$Duo[@primitives$I64] | ^T
+  instance zeroOf with T = app$Grain | T zeroOf(T Zeroable) => T(0)
     block | => T(0)
       stat Return | => T(0)
-        expr Construct @primitives$I32 | T(0)
+        expr Construct Grain | T(0)
           expr Integer_lit | 0
-  instance zeroOf with T = @primitives$I64 | T zeroOf(T Type) => T(0)
-    block | => T(0)
-      stat Return | => T(0)
-        expr Construct @primitives$I64 | T(0)
-          expr Integer_lit | 0
-  instance sized with T = &shapes$Shape | Int sized(this Int, T Type) => this
+  instance sized with T = app$Duo[@primitives$F64] | Int sized(this Int, T Either) => this
     param this | Int
     block | => this
       stat Return | => this
         expr Var this | this
-  instance sized with T = app$Duo[@primitives$F64] | Int sized(this Int, T Type) => this
+  instance sized with T = shapes$Shape | Int sized(this Int, &T #Type) => this
     param this | Int
     block | => this
       stat Return | => this
         expr Var this | this
-  instance bump with T = app$Duo[@primitives$I64] | Unit bump(this Int, T Type …  Int(1)); return Unit(); }
+  instance bump with T = app$Duo[@primitives$I64] | Unit bump(this Int, T Eith …  Int(1)); return Unit(); }
     param this | Int
     block | { this = @operators$add(this, Int(1)); return Unit(); }
       stat Assign | this = @operators$add(this, Int(1));
@@ -1814,6 +2442,216 @@ instances
         expr Call spin | spin(T, n)
           expr Type_arg @primitives$I64 | T
           expr Var n | n
+  instance markOf with T = app$Mark | Int markOf(value T #Type) => Int(1)
+    param value | value T #Type
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance keptOf with T = app$Mark | Int keptOf(value &T #Type) => Int(2)
+    param value | value &T #Type
+    block | => Int(2)
+      stat Return | => Int(2)
+        expr Construct @primitives$I64 | Int(2)
+          expr Integer_lit | 2
+  instance modeNamed with T = app$Mark | Int modeNamed(T Either) => Int(1)
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance modeNamed with T = app$Mark | Int modeNamed(^T #Type) => Int(2)
+    block | => Int(2)
+      stat Return | => Int(2)
+        expr Construct @primitives$I64 | Int(2)
+          expr Integer_lit | 2
+  instance modeNamed with T = app$Mark | Int modeNamed(&T #Type) => Int(3)
+    block | => Int(3)
+      stat Return | => Int(3)
+        expr Construct @primitives$I64 | Int(3)
+          expr Integer_lit | 3
+  instance storedBy with T = @primitives$I64 | Int storedBy(value T Type) => Int(1)
+    param value | value T Type
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance storedBy with T = app$Mark | Int storedBy(value ^T #Type) => Int(2)
+    param value | value ^T #Type
+    block | => Int(2)
+      stat Return | => Int(2)
+        expr Construct @primitives$I64 | Int(2)
+          expr Integer_lit | 2
+  instance listed with T = app$Mark | Int listed(values &@primit … stRef[^T #Type]) => Int(3)
+    param values | values &@primitives$ListRef[^T #Type]
+    block | => Int(3)
+      stat Return | => Int(3)
+        expr Construct @primitives$I64 | Int(3)
+          expr Integer_lit | 3
+  instance listed with T = app$Mark | Int listed(values &@primit … stRef[&T #Type]) => Int(2)
+    param values | values &@primitives$ListRef[&T #Type]
+    block | => Int(2)
+      stat Return | => Int(2)
+        expr Construct @primitives$I64 | Int(2)
+          expr Integer_lit | 2
+  instance Armory with T = app$Arrow | Armory[^T](^T #Type) => in … @primitives$ListRef(^T); }
+    block | => init{ racks = @primitives$ListRef(^T); }
+      stat Return | => init{ racks = @primitives$ListRef(^T); }
+        expr Init | init{ racks = @primitives$ListRef(^T); }
+          field racks | racks = @primitives$ListRef(^T)
+            expr Construct @primitives$ListRef | @primitives$ListRef(^T)
+              expr Type_arg ^app$Arrow | ^T
+  instance Armory with T = app$Arrow | Armory[&T](&T #Type) => in … @primitives$ListRef(&T); }
+    block | => init{ racks = @primitives$ListRef(&T); }
+      stat Return | => init{ racks = @primitives$ListRef(&T); }
+        expr Init | init{ racks = @primitives$ListRef(&T); }
+          field racks | racks = @primitives$ListRef(&T)
+            expr Construct @primitives$ListRef | @primitives$ListRef(&T)
+              expr Type_arg &app$Arrow | &T
+  instance tallied with T = @primitives$I64 | Int tallied(values &@primi … [T Type]) => values:size()
+    param values | values &@primitives$ListRef[T Type]
+    block | => values:size()
+      stat Return | => values:size()
+        expr Call size | values:size()
+          expr Var values | values
+  instance tallied with T = app$Arrow | Int tallied(values &@primi … T #Type]) => values:size()
+    param values | values &@primitives$ListRef[^T #Type]
+    block | => values:size()
+      stat Return | => values:size()
+        expr Call size | values:size()
+          expr Var values | values
+  instance tallied with T = app$Arrow | Int tallied(values &@primi … T #Type]) => values:size()
+    param values | values &@primitives$ListRef[&T #Type]
+    block | => values:size()
+      stat Return | => values:size()
+        expr Call size | values:size()
+          expr Var values | values
+  instance volley with T = app$Bow | Unit volley(this T Weapon) … s!fire(); return Unit(); }
+    param this | T
+    block | { this!fire(); this!fire(); return Unit(); }
+      stat Expr | this!fire();
+        expr Call fire | this!fire()
+          expr Var this | this
+      stat Expr | this!fire();
+        expr Call fire | this!fire()
+          expr Var this | this
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance merged with T = app$Scoreboard | T merged(x T Mergeable) => x + x
+    param x | x T Mergeable
+    block | => x + x
+      stat Return | => x + x
+        expr Op + | x + x
+          expr Var x | x
+          expr Var x | x
+  instance salvo with T = app$Bow | Unit salvo(this T Armed) m … volley(); return Unit(); }
+    param this | T
+    block | { this!volley(); return Unit(); }
+      stat Expr | this!volley();
+        expr Call volley | this!volley()
+          expr Var this | this
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance Medal with T = @primitives$I64 | Medal[T](held T Type) => init{ held; }
+    param held | held T Type
+    block | => init{ held; }
+      stat Return | => init{ held; }
+        expr Init | init{ held; }
+          field held | held
+            expr Var held | held
+  instance shine with T = @primitives$I64 | Unit shine(this Medal[T Type]) => Unit()
+    param this | Medal[T Type]
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance buffed with T = app$Medal[@primitives$I64] | Unit buffed(x T Polished) => x:shine()
+    param x | x T Polished
+    block | => x:shine()
+      stat Return | => x:shine()
+        expr Call shine | x:shine()
+          expr Var x | x
+  instance hunt with U = app$Stag | Unit hunt(this Longbow, ta … uarry) => target:spotted()
+    param this | Longbow
+    param target | target U Quarry
+    block | => target:spotted()
+      stat Return | => target:spotted()
+        expr Call spotted | target:spotted()
+          expr Var target | target
+  instance volleyAt with T = app$Javelin, U = app$Stag | Unit volleyAt(this T Hunte … U Quarry) => this:hunt(at)
+    param this | T
+    param at | at U Quarry
+    block | => this:hunt(at)
+      stat Return | => this:hunt(at)
+        expr Call hunt | this:hunt(at)
+          expr Var this | this
+          expr Var at | at
+  instance volleyAt with T = app$Longbow, U = app$Stag | Unit volleyAt(this T Hunte … U Quarry) => this:hunt(at)
+    param this | T
+    param at | at U Quarry
+    block | => this:hunt(at)
+      stat Return | => this:hunt(at)
+        expr Call hunt | this:hunt(at)
+          expr Var this | this
+          expr Var at | at
+  instance hunt with U = app$Stag | Unit hunt(this Javelin, ta … ghted) => target:spotted()
+    param this | Javelin
+    param target | target U Sighted
+    block | => target:spotted()
+      stat Return | => target:spotted()
+        expr Call spotted | target:spotted()
+          expr Var target | target
+  instance measured with T = app$Ruler | Unit measured(x T Gauged) => Unit()
+    param x | x T Gauged
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance fromZero with T = app$Counted | T fromZero(T FromLiteral) => T(0)
+    block | => T(0)
+      stat Return | => T(0)
+        expr Construct Counted | T(0)
+          expr Integer_lit | 0
+  instance lodged with T = app$Inn | Unit lodged(x T Hosting) => Unit()
+    param x | x T Hosting
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance capOf with T = app$Inn | Int capOf(T Capped) => T.cap()
+    block | => T.cap()
+      stat Return | => T.cap()
+        expr Construct Inn.cap | T.cap()
+  instance slashed with T = app$Saber | Unit slashed(b T Bladed) => Unit()
+    param b | b T Bladed
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance buffedUp with T = app$Brooch | Unit buffedUp(x T Burnished) => Unit()
+    param x | x T Burnished
+    block | => Unit()
+      stat Return | => Unit()
+        expr Construct @primitives$Unit | Unit()
+  instance glazed with T = app$Brooch | Unit glazed(x T Lacquered) … fedUp(x); return Unit(); }
+    param x | x T Lacquered
+    block | { x:burnish(); x:rub(Int(2 … fedUp(x); return Unit(); }
+      stat Expr | x:burnish();
+        expr Call burnish | x:burnish()
+          expr Var x | x
+      stat Expr | x:rub(Int(2));
+        expr Call rub | x:rub(Int(2))
+          expr Var x | x
+          expr Construct @primitives$I64 | Int(2)
+            expr Integer_lit | 2
+      stat Expr | buffedUp(x);
+        expr Call buffedUp | buffedUp(x)
+          expr Var x | x
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  instance varnished with T = app$Brooch | Unit varnished(x T Varnish … urnish(); return Unit(); }
+    param x | x T Varnished
+    block | { x:burnish(); return Unit(); }
+      stat Expr | x:burnish();
+        expr Call burnish | x:burnish()
+          expr Var x | x
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   instance drive with S = app$Steps | Unit drive(this S Type, st … rk(step); return Unit(); }
     param this | S
     param step | step [@primitives$Bool|this S] mut

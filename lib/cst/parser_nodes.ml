@@ -86,3 +86,20 @@ let import loc node =
 let type_axis loc node =
   ({ Nodes.Type_axis.node; span = Span.of_loc loc } : Nodes.Type_axis.t)
 
+
+let kind loc node = ({ Nodes.Kind.node; span = Span.of_loc loc } : Nodes.Kind.t)
+
+(* A kind written where a parameter's concept goes. That position names one
+   kind: `and` and `or` combine kinds only on a `kind` declaration's
+   right-hand side (generics.md §3.3). *)
+let kind_concept (k : Nodes.Kind.t) =
+  (match k.Nodes.Kind.node with
+  | Nodes.Kind.And _ | Nodes.Kind.Or _ ->
+      raise
+        (Parse_error.Rejected
+           (Diagnostic.Cite.spec "generics.md" [ "3.3" ]
+              "a parameter names one kind, and `and` and `or` combine kinds only in a `kind` \
+               declaration: declare `kind Name = ...;` and name it here, or write `Either` for \
+               any type"))
+  | Nodes.Kind.Value | Nodes.Kind.Reference | Nodes.Kind.Named _ -> ());
+  ({ Nodes.Concept.node = Nodes.Concept.Kind k; span = k.Nodes.Kind.span } : Nodes.Concept.t)

@@ -1,0 +1,24 @@
+package app;
+
+/// Associated functions (types.md §3.4): `Type.name` with a return type is
+/// called after the type and returns what it declares.
+type Organ = #struct { _pipes Int; }
+Organ() => init{ _pipes = Int(8); }
+Int Organ.stops() => Int(12);
+^Organ Organ.built() => Organ();
+Int Organ.doubled(n Int) => n;
+
+/// An `#enum` member is a fresh value, so it is a move source
+/// (lifetimes.md §1.2).
+type Pedal = #enum [ up, down ];
+type Console = #struct { pedal Pedal; }
+Console(pedal ^Pedal) => init{ pedal; }
+
+Unit voiced() {
+    n Int = Organ.stops();
+    m Int = Organ.doubled(n);
+    o ^Organ = Organ.built();
+    c Console(Pedal.down);
+    p ^Pedal = Pedal.up;
+    return Unit();
+}

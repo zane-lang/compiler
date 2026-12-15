@@ -116,14 +116,13 @@ let files w st ctx span spelling (f : Ti.file) args handler : Expr.t =
 
 (* A call to an operation the runtime performs for the program, or to a
    list's own operation. *)
-(* Whether an element type is a byte, `U8`, or with [flags] also a
-   `Bool`, or a struct of one such field, as `core`'s own types are. *)
-let rec one_byte ?(flags = false) (t : Nodes.Ty.t) =
+(* Whether an element type is a byte, `U8`, or a struct of one such field,
+   as `core`'s own `U8` is. *)
+let rec one_byte (t : Nodes.Ty.t) =
   match t with
   | Nodes.Ty.I8 -> true
-  | Nodes.Ty.I1 -> flags
-  | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> one_byte ~flags t
-  (* Default: only a byte, a flag and a struct of one of them is one byte; any other type, a new one
+  | Nodes.Ty.Struct [ t ] | Nodes.Ty.Packed (Nodes.Ty.Struct [ t ]) -> one_byte t
+  (* Default: only a byte and a struct of one is one byte; any other type, a new one
      included, is not, and the caller refuses it. *)
   | _ -> false
 
@@ -426,10 +425,8 @@ let call w st ctx span (r : Ti.t) (rt : Ti.runtime) args handler : Expr.t =
           }
       | _ -> wrong_arguments span name)
   | Ti.Byte_set_of, [ T.Arg.Value members ], None ->
-      (* The runtime reads each of the 256 flags as a byte. *)
-      (match Types.array_of (Tty.strip_mode members.T.Expr.ty) with
-      | Some (t, 256) when one_byte ~flags:true (ty st span t) -> ()
-      | _ -> refuse span "`@primitives$byteSet` makes a set from 256 one-byte flags");
+      (* The runtime reads each of the 256 flags as a byte; the
+         constructor takes only `@primitives$Bool` flags, which are one. *)
       { Expr.node = Expr.Runtime { fn = Runtime.Byte_set; args = [ w.lend st ctx span members ] }; ty = Nodes.Ty.list_handle () }
   | (Ti.Find_pair | Ti.Find_any), T.Arg.Value text :: T.Arg.Value from :: T.Arg.Value count :: sets, None -> (
       let name = spelling in

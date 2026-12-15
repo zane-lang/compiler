@@ -1,0 +1,30 @@
+package bad;
+
+/// A header's `^` or `&` argument is checked by the storage it reaches
+/// (generics.md §3.10, §8.5), each reported at the argument with the path
+/// from the type written to that storage.
+type Bolt = #struct { weight Int; }
+Bolt(weight Int) => init{ weight; }
+
+type Arsenal[T #Type] = #struct { racks @primitives$ListRef[T]; }
+type Keep[T #Type] = #struct { inner Arsenal[T]; }
+alias Bare = Arsenal[Bolt];
+alias Nested = Keep[Bolt];
+
+/// A field is never declared roaming, so it never takes a `^` type.
+type Cask[T #Type] = #struct { held T; }
+alias Roamer = Cask[^Bolt];
+
+/// A parameter its type's body writes `&` on takes neither an `&` type nor
+/// a `^` type: each is a wrong-kind argument, reported at the argument.
+type Tack[T #Type] = #struct { at &T; }
+alias Doubled = Tack[&Bolt];
+alias Owned = Tack[^Bolt];
+
+/// A verb's `T` may be a reference type, so a list over it is a bare owner.
+Int heaped(values &@primitives$ListRef[T Either]) => Int(1);
+
+Unit boltLists() {
+	bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
+	return Unit();
+}

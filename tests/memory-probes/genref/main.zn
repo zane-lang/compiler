@@ -10,12 +10,12 @@ type Port = #struct { n Int; }
 Port(n Int) => init{ n; }
 
 /// The spec's idiom: the introduction carries the mode.
-type Pin[T Type] = #struct { at &T; }
-Pin[T](at &T Type) => init{ at; }
+type Pin[T #Type] = #struct { at &T; }
+Pin[T](at &T #Type) => init{ at; }
 
 /// A plain generic holder.
-type Box[T Type] = #struct { item T; }
-Box[T](item T Type) => init{ item; }
+type Box[T Either] = #struct { item T; }
+Box[T](item T Either) => init{ item; }
 
 Unit main() {
 	p Port(Int(1));

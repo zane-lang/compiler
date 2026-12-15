@@ -110,13 +110,13 @@ Unit session() {
 /// overwritten is released at once, as a roaming owner's handle is, and so
 /// is each element of a list replaced whole.
 Unit listed() {
-	cs @primitives$ListRef[Conn] = @primitives$ListRef(Conn);
+	cs @primitives$ListRef[^Conn] = @primitives$ListRef(^Conn);
 	cs!push(connect(I32(10)));
 	cs!push(connect(I32(11)));
 	show(String(cs[I64(2)]:connId()));
 	cs[I64(1)] = connect(I32(12));
 	show(String(cs[I64(1)]:connId()));
-	ds ^@primitives$ListRef[Conn] = @primitives$ListRef(Conn);
+	ds ^@primitives$ListRef[^Conn] = @primitives$ListRef(^Conn);
 	ds!push(connect(I32(13)));
 	cs = ds;
 	show(String(cs[I64(1)]:connId()));

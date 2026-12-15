@@ -43,6 +43,9 @@ type kind =
   (* [export] is the C symbol an exported lambda names (packages.md §8.2). *)
   | Constant of { name : N.Name.t; type_ : N.Type_expr.t; value : N.Expr.t; export : N.Name.t option }
   | Verb of N.Verb_decl.t
+  (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
+     kind's name is uppercase-initial and lives in the types' namespace. *)
+  | Kind_decl of { name : N.Name.t; value : N.Kind.t }
   | Enum_map of {
       enum : N.Type_expr.t;
       property : N.Name.t;
@@ -105,7 +108,7 @@ type package = {
 
 let decl_name d =
   match d.kind with
-  | Type_decl { name; _ } | Constant { name; _ } -> name.N.Name.text
+  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } -> name.N.Name.text
   | Enum_map { property; _ } -> property.N.Name.text
   | Verb v -> (
       match v.N.Verb_decl.node with
@@ -121,7 +124,7 @@ let decl_name d =
    flip or a subscript, which declare no identifier of their own. *)
 let name_span d =
   match d.kind with
-  | Type_decl { name; _ } | Constant { name; _ } -> Some name.N.Name.span
+  | Type_decl { name; _ } | Constant { name; _ } | Kind_decl { name; _ } -> Some name.N.Name.span
   | Enum_map { property; _ } -> Some property.N.Name.span
   | Verb v -> (
       match v.N.Verb_decl.node with
@@ -211,6 +214,22 @@ type names = {
   decls : (int, decl) Hashtbl.t;
 }
 
+(* A declared kind's requirements (generics.md §3.11) are signatures, which
+   pass 4 builds after pass 3 has run. Until pass 4 installs the check of
+   them ([Type_decls.install_requirements]), a kind's requirements are taken
+   as met, and each check of a written type's arguments waits in [pending]
+   to be run once more, with them. One compilation's tables hold its own, so
+   no check of one program runs against another's requirements. *)
+type kind_requirements = {
+  (* The first requirement of the kind [tid] that a concrete type declares
+     no match for, in words. *)
+  mutable missing : Ty.t -> Ty.type_id -> string option;
+  (* Whether a declared kind has requirements of its own. *)
+  mutable has_requirements : Ty.type_id -> bool;
+  mutable ready : bool;
+  pending : (unit -> unit) Queue.t;
+}
+
 (* Pass 3 ([Type_decls]): each type and alias declaration, and each type by
    the id it declares. *)
 type types = {
@@ -220,6 +239,12 @@ type types = {
   (* [type_infos_by_id] as [Types] reads it, with what it keeps about each
      type once pass 3 is done. *)
   table : Types.t;
+  (* The check of kinds' requirements, which pass 4 installs. *)
+  requirements : kind_requirements;
+  (* Each kind declaration's expansion, by the declaration's id, with its
+     size, and whether it is the first in its chain past the limit
+     ([Type_decls.kind_expr]). *)
+  kinds : (int, Ty.kind_expr * int * bool) Hashtbl.t;
 }
 
 (* The checks pass 3 holds back while it runs, in the order they were
@@ -230,7 +255,16 @@ type types = {
 type deferred = {
   marks : (Ty.t * Span.t) Queue.t;
   kinds : (Ty.t * (Ty.arg * Span.t) list * Span.t) Queue.t;
+  (* Checks of type arguments as written, `^` included, against the
+     storage they reach (generics.md §3.10), run once every type is
+     defined. *)
+  marked_args : (unit -> unit) Queue.t;
 }
+
+(* A kind's requirement (generics.md §3.11): a declaration without a body
+   in the home package of the kind of [self], whose [signature] writes
+   [self] wherever it writes the name of the kind of [self]. *)
+type requirement = { self : Ty.param; signature : Signature.t; span : Span.t }
 
 (* Pass 4 ([Verb_signatures]): every verb's signature, each enum map's type
    (pass 5 records each constant's type in the same table, [Constants]),
@@ -255,6 +289,9 @@ type verbs = {
      function, by declaration ([Foreign_decls]). *)
   handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
   foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
+  (* Each declared kind's requirements, keyed by its type id; kept apart from
+     [signatures], so lookup on a concrete type never finds one. *)
+  requirements : (Ty.type_id, requirement) Hashtbl.t;
 }
 
 (* Pass 5 ([Program]) requests generic instances while it checks bodies: the
@@ -337,6 +374,8 @@ module Type_table : sig
   val view : types -> t
   val deferred : t -> deferred option
   val table : t -> Types.t
+  val requirements : t -> kind_requirements
+  val kinds : t -> (int, Ty.kind_expr * int * bool) Hashtbl.t
   val type_info : t -> int -> type_info option
   val type_info_of_id : t -> Ty.type_id -> type_info option
   val alias_info : t -> int -> alias_info option
@@ -345,11 +384,13 @@ module Type_table : sig
 end = struct
   type t = { tables : types; deferred : deferred option }
 
-  let defining tables = { tables; deferred = Some { marks = Queue.create (); kinds = Queue.create () } }
+  let defining tables = { tables; deferred = Some { marks = Queue.create (); kinds = Queue.create (); marked_args = Queue.create () } }
   let defined t = { t with deferred = None }
   let view tables = { tables; deferred = None }
   let deferred t = t.deferred
   let table t = t.tables.table
+  let requirements t = t.tables.requirements
+  let kinds t = t.tables.kinds
   let type_info t id = Hashtbl.find_opt t.tables.type_infos id
   let type_info_of_id t tid = Hashtbl.find_opt t.tables.type_infos_by_id tid
   let alias_info t id = Hashtbl.find_opt t.tables.alias_infos id
@@ -373,6 +414,8 @@ module Verbs : sig
   val enum_maps : t -> Ty.type_id * string -> enum_map list option
   val handle_kind : t -> Ty.type_id -> Nodes.Decl.handle_kind option
   val foreign_verb : t -> int -> Nodes.Foreign.t option
+  val requirements : t -> Ty.type_id -> requirement list
+  val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
 end = struct
   type t = verbs
 
@@ -388,6 +431,8 @@ end = struct
   let enum_maps t key = Hashtbl.find_opt t.enum_maps key
   let handle_kind t tid = Hashtbl.find_opt t.handle_kinds tid
   let foreign_verb t id = Hashtbl.find_opt t.foreign_verbs id
+  let requirements t tid = List.rev (Hashtbl.find_all t.requirements tid)
+  let fold_signatures f t acc = Hashtbl.fold f t.signatures acc
 end
 
 (* One diagnostic a check reported. [about] is the place the error is about
@@ -426,7 +471,15 @@ let empty_names () = { packages = Hashtbl.create 16; package_order = ref []; dec
 
 let empty_types () =
   let type_infos_by_id = Hashtbl.create 64 in
-  { type_infos = Hashtbl.create 64; type_infos_by_id; alias_infos = Hashtbl.create 16; table = Types.create type_infos_by_id }
+  {
+    type_infos = Hashtbl.create 64;
+    type_infos_by_id;
+    alias_infos = Hashtbl.create 16;
+    table = Types.create type_infos_by_id;
+    requirements =
+      { missing = (fun _ _ -> None); has_requirements = (fun _ -> false); ready = false; pending = Queue.create () };
+    kinds = Hashtbl.create 16;
+  }
 
 let empty_verbs () =
   let verbs =
@@ -443,6 +496,7 @@ let empty_verbs () =
       own_numbers = Hashtbl.create 64;
       handle_kinds = Hashtbl.create 8;
       foreign_verbs = Hashtbl.create 16;
+      requirements = Hashtbl.create 16;
     }
   in
   List.iter
@@ -572,7 +626,8 @@ module Core : sig
   val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
   val error_here : [> `Provenance | `Diagnostics ] t -> Span.t -> string -> unit
   val fresh_decl_id : [> `Decl_ids ] t -> int
-  val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+  val fresh_param :
+    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
   val fresh_local_id : [> `Local_ids ] t -> int
   val fresh_block_id : [> `Block_ids ] t -> int
 
@@ -671,7 +726,8 @@ end = struct
   let error_here env span message = add env (Provenance.in_place env.provenance) span message
 
   let fresh_decl_id env = Fresh.next env.counters.decl_ids
-  let fresh_param env ~name ~kind = Ty.fresh_param env.counters.param_ids ~name ~kind
+  let fresh_param env ~name ~kind ~of_kind =
+    Ty.fresh_param env.counters.param_ids ~name ~kind ~of_kind
   let fresh_local_id env = Fresh.next env.counters.local_ids
   let fresh_block_id env = Fresh.next env.counters.block_ids
   let next_block_id env = Fresh.peek env.counters.block_ids

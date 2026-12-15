@@ -403,6 +403,128 @@
   (diff golden/arrays.out arrays.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/associatedFunctions))
+ (targets associatedFunctions.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedFunctions.exe --package fixtures/associatedFunctions)))
+
+(rule
+ (deps (source_tree fixtures/associatedFunctions))
+ (targets associatedFunctions.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedFunctions.optimized.exe --optimize --package fixtures/associatedFunctions)))
+
+(rule
+ (deps (source_tree fixtures/associatedFunctions))
+ (targets associatedFunctions.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build associatedFunctions.tiered.exe --tiered --package fixtures/associatedFunctions)))
+
+(rule
+ (deps (source_tree fixtures/associatedFunctions))
+ (targets associatedFunctions.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up associatedFunctions.tier1 --package fixtures/associatedFunctions)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedFunctions.checked.out.actual
+    (run ./associatedFunctions.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedFunctions.out associatedFunctions.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedFunctions.unchecked.out.actual
+    (run ./associatedFunctions.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedFunctions.out associatedFunctions.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedFunctions.optimized.checked.out.actual
+    (run ./associatedFunctions.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedFunctions.out associatedFunctions.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedFunctions.optimized.unchecked.out.actual
+    (run ./associatedFunctions.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedFunctions.out associatedFunctions.optimized.unchecked.out.actual)))
+
+(rule
+ (deps associatedFunctions.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./associatedFunctions.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    associatedFunctions.tiered.checked.out.actual
+    (run ./associatedFunctions.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedFunctions.out associatedFunctions.tiered.checked.out.actual)))
+
+(rule
+ (deps associatedFunctions.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./associatedFunctions.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    associatedFunctions.tiered.unchecked.out.actual
+    (run ./associatedFunctions.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/associatedFunctions.out associatedFunctions.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/bigCalls))
  (targets bigCalls.exe)
  (action
@@ -13353,20 +13475,6 @@
  (alias runtest)
  (action
   (diff golden/reject.beyondLimitField.err reject.beyondLimitField.err.actual)))
-
-(rule
- (deps (source_tree fixtures/reject/byteSetFlags))
- (action
-  (with-stderr-to
-   reject.byteSetFlags.err.actual
-   (with-accepted-exit-codes
-    1
-    (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/reject/byteSetFlags)))))
-
-(rule
- (alias runtest)
- (action
-  (diff golden/reject.byteSetFlags.err reject.byteSetFlags.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/comptimeRefused))

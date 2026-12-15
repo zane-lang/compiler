@@ -1,0 +1,137 @@
+package bad;
+
+/// A kind's requirements (generics.md §3.11, §3.12). A type that declares
+/// no match for one does not satisfy a kind, and is reported where it
+/// fills the parameter, with the requirement it misses.
+kind Launcher = #Type;
+Unit launch(this Launcher) mut;
+
+type Sling = #struct { _stones Int; }
+Sling() => init{ _stones = Int(1); }
+Unit launch(this Sling) mut => Unit();
+
+type Amphora = #struct { _height Int; }
+Amphora() => init{ _height = Int(1); }
+
+/// A match must have the requirement's signature: this one is not `mut`.
+type Catapult = #struct { _arms Int; }
+Catapult() => init{ _arms = Int(1); }
+Unit launch(this Catapult) => Unit();
+
+Unit barrage(this T Launcher) mut {
+    this!launch();
+    return Unit();
+}
+
+type Battery[T Launcher] = #struct { pieces @primitives$ListRef[T]; }
+alias Kept = Battery[^Sling];
+alias Odd = Battery[&Amphora];
+
+/// A type parameter satisfies a kind that the kind of the parameter carries the
+/// requirements of; `#Type` carries none.
+Unit relay(this T #Type) mut {
+    this!barrage();
+    return Unit();
+}
+
+Unit launches() {
+    amphora Amphora();
+    amphora!barrage();
+    catapult Catapult();
+    catapult!barrage();
+    return Unit();
+}
+
+/// A type with no home package satisfies no kind that carries a
+/// requirement (generics.md §3.12): a bare literal is reported at the
+/// literal, and a compiler-provided type leaves the call no match.
+kind Tallying = Type;
+Int tallies(this Tallying);
+Unit tallied(this T Tallying) => Unit();
+Unit primitives() {
+    0:tallied();
+    Int(0):tallied();
+    return Unit();
+}
+
+/// A requirement names one kind of its package as a type, and only one;
+/// a declaration without a body that names none needs a body.
+kind Aimer = #Type;
+kind Bullseye = #Type;
+Unit aim(this Aimer, at Bullseye);
+Unit idle(x Int);
+
+/// A requirement that introduces a parameter is matched only by a verb
+/// that introduces one in its place, of the same concept: not by a
+/// concrete type, and not by a wider kind.
+kind Prey = #Type;
+Unit flee(this Prey);
+kind Stalker = #Type;
+Unit stalk(this Stalker, prey T Prey);
+type Hare = #struct { _ears Int; }
+Hare() => init{ _ears = Int(2); }
+type Snare = #struct { _loops Int; }
+Snare() => init{ _loops = Int(1); }
+Unit stalk(this Snare, prey Hare) => Unit();
+type Net = #struct { _knots Int; }
+Net() => init{ _knots = Int(1); }
+Unit stalk(this Net, prey U #Type) => Unit();
+/// A kind with requirements of its own differs from a kind it names, so a
+/// parameter of it accepts less than the requirement's.
+kind Trophy = Prey;
+Unit mounted(this Trophy);
+type Lure = #struct { _hooks Int; }
+Lure() => init{ _hooks = Int(1); }
+Unit stalk(this Lure, prey U Trophy) => Unit();
+Unit ambush(this T Stalker) => Unit();
+Unit trapped() {
+    Snare():ambush();
+    Net():ambush();
+    Lure():ambush();
+    return Unit();
+}
+
+/// Two requirements of one kind with one name follow the overload rules
+/// of any two verbs (§3.11): these take the same parameter types.
+kind Mirrored = Type;
+Int reflect(this Mirrored);
+Int reflect(this Mirrored);
+
+/// A kind declared with `A or B` carries only the requirements both
+/// branches carry (§3.11): `dull` returns `Int` on one branch and `Unit`
+/// on the other, so `Dulled` carries neither.
+kind Matte = Type;
+Int dull(this Matte);
+kind Satin = Type;
+Unit dull(this Satin);
+kind Dulled = Matte or Satin;
+Unit dulled(x T Dulled) {
+    x:dull();
+    return Unit();
+}
+
+/// Two requirements are compared whole, `mut` included (§3.11): `knock`
+/// is `mut` on one branch only, so `Rapped` carries neither.
+kind Tapped = Type;
+Unit knock(this Tapped) mut;
+kind Knocked = Type;
+Unit knock(this Knocked);
+kind Rapped = Tapped or Knocked;
+Unit rapped(x T Rapped) {
+    x!knock();
+    return Unit();
+}
+
+/// A kind's name stands for the satisfying type only where it is that
+/// type, never as the kind of an introduced parameter (§3.11): `fasten`
+/// introduces a `Clasped` parameter on one branch and a `Strapped` one on
+/// the other, so `Fastened` carries neither.
+kind Clasped = Type;
+Unit fasten(this Clasped, x T Clasped);
+kind Strapped = Type;
+Unit fasten(this Strapped, x T Strapped);
+kind Fastened = Clasped or Strapped;
+Unit clasped(x T Fastened, y U Fastened) {
+    x:fasten(y);
+    return Unit();
+}

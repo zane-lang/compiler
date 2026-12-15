@@ -26,7 +26,7 @@ type Pair = struct {
 	b Int;
 }
 
-type Wrap[T Type] = T;
+type Wrap[T Either] = T;
 
 alias Twice = Wrap[Wrap[Pair]];
 

@@ -127,19 +127,31 @@ module Constructor_name = struct
   }
 end
 
-(* What a parameter is declared with when it is not a value's type: `Type`,
+(* What a parameter is declared with when it is not a value's type: a kind,
    the concept of a type parameter, or -- in a type's `[ ]` header only -- the
    named concept a number parameter is declared with, `n @concepts$Int`
    (generics.md §3.3). The header takes a qualified name rather than a keyword because
    the spec spells the number concept as an ordinary intrinsic type; which
    names a header may hold is semantics' question, not the grammar's. *)
+(* A kind expression (generics.md §3.3): `Type`, every value type; `#Type`,
+   every reference type; a declared kind's name; or two kinds joined by `and`
+   or `or`. *)
+module Kind = struct
+  type t = {
+    node : node;
+    span : Span.t;
+  }
+
+  and node = Value | Reference | Named of Name_type.t | And of t * t | Or of t * t
+end
+
 module Concept = struct
   type t = {
     node : node;
     span : Span.t;
   }
 
-  and node = Type | Named of Name_type.t
+  and node = Kind of Kind.t | Named of Name_type.t
 end
 
 (* One name taken from a package. The casing class is kept rather than
@@ -528,6 +540,9 @@ and Body : sig
     | Longhand of Statement.t list
     (* A foreign verb's C symbol, as the string literal wrote it. *)
     | Foreign of Name.t
+    (* No body: a kind's requirement (generics.md §3.11), a declaration at
+       package scope that ends with `;` where a body would follow. *)
+    | Required
 end = Body
 
 and Ret_type : sig
@@ -593,7 +608,7 @@ and Verb_decl : sig
         this_type : Type_expr.t;
         (* `this S Type`: [this_type] is the bare name of a type parameter
            the subject introduces (generics.md §3.7). *)
-        this_introduces : bool;
+        this_introduces : Concept.t option;
         params : Param.t list;
         ret_type : Ret_type.t;
         is_mut : bool;
@@ -611,6 +626,9 @@ and Verb_decl : sig
         params : Constructor_params.t;
         body : Body.t;
         is_implicit : bool;
+        (* An associated function's return type (types.md §3.4); a
+           constructor writes none. *)
+        returns : Ret_type.t option;
       }
     | Subscript of {
         this_type : Type_expr.t;
@@ -652,6 +670,8 @@ and Decl : sig
         params : Generic_param.t list;
         value : Type_or_moulded.t;
       }
+    (* `kind Name = KindExpr` (generics.md §3.3). *)
+    | Kind of { name : Name.t; value : Kind.t }
     | EnumMap of {
         enum : Type_expr.t;
         property : Name.t;

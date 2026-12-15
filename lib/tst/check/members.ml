@@ -171,7 +171,10 @@ let init_field env ctx built tid declared seen (f : N.Field_arg.t) =
 let init env ctx span fields =
   match ctx.building with
   | None ->
-      error env span "`init{ }` is valid only in a constructor body, which is what naming a verb after a type unlocks";
+      error env span
+        "`init{ }` is valid only in a constructor body, which is what naming a verb after a type \
+         unlocks; a verb so named that writes a return type is an associated function, and builds \
+         nothing";
       List.iter (fun (f : N.Field_arg.t) -> ignore (expr env ctx f.N.Field_arg.value)) fields;
       invalid span
   | Some built -> (

@@ -1,0 +1,94 @@
+package bad;
+
+/// Kinds (generics.md §3.3, §3.6): what a kind declaration, an introduction
+/// and a type argument may not write, each reported where it is written,
+/// and a wrong-kind argument reported at its origin.
+type Lantern = #struct { glow Int; }
+Lantern(glow Int) => init{ glow; }
+
+kind Never = Type and #Type;
+kind Looped = Looped or Type;
+kind Ping = Pong;
+kind Pong = Ping;
+kind Lamp = Lantern;
+
+/// `Either` names a kind the compiler provides beside `Type` and `#Type`,
+/// and no declaration reuses it (lexical.md §4.5).
+kind Either = #Type;
+alias Either = Lantern;
+
+/// No type satisfies a kind that needs both sides of the axis.
+Unit nothingNamed(x T Never) => Unit();
+
+/// A kind is never storage, and a type is no kind.
+Unit stored(x Either) => Unit();
+Unit typed(x T Lantern) => Unit();
+
+/// A value mould's field takes only `Type`, and `&` only `#Type`.
+type Slack[T Either] = struct { first T; }
+type Maybe[T Either] = variant { some T; none Unit; }
+Unit aimAt(at &T Either) => Unit();
+type Aimed[T Type] = #struct { at &T; }
+
+/// A parameter passed on satisfies the kind of the parameter it fills.
+type Brace[T Type] = struct { first T; }
+Brace[T](first T Type) => init{ first; }
+type Passed[T Either] = #struct { pair Brace[T]; }
+Brace[T] bracedUp(x T Either) => Brace(x);
+
+/// An explicit wrong-kind argument is reported where it is written. An
+/// inferred one leaves the call no viable candidate, so the call is a
+/// no-match error (functions.md §5), never reported inside a verb that
+/// passes `T` on.
+Brace[T] wrapUp(x T Type) => Brace(x);
+alias Crew = Brace[Lantern];
+Unit origins() {
+	lantern Lantern(Int(1));
+	q Brace(Lantern(Int(2)));
+	r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+	count Int(4);
+	s Int = lit(count);
+	return Unit();
+}
+Int lit(at &T #Type) => Int(1);
+
+/// An alias checks each argument against the kind of its own parameter,
+/// even where its target holds that parameter to no kind (generics.md §3.6).
+kind Armed = #Type;
+alias Holster[T Armed] = Int;
+alias Emptied = Holster[Int];
+
+/// A declared kind is written out in full where it is named, so a chain
+/// that names each kind twice doubles at each step; the first past the
+/// compiler's limit is reported, and those built on it are not.
+kind Ply1 = Type;
+kind Ply2 = Ply1 and Ply1;
+kind Ply3 = Ply2 and Ply2;
+kind Ply4 = Ply3 and Ply3;
+kind Ply5 = Ply4 and Ply4;
+kind Ply6 = Ply5 and Ply5;
+kind Ply7 = Ply6 and Ply6;
+kind Ply8 = Ply7 and Ply7;
+kind Ply9 = Ply8 and Ply8;
+kind Ply10 = Ply9 and Ply9;
+kind Ply11 = Ply10 and Ply10;
+kind Ply12 = Ply11 and Ply11;
+
+/// A kind that fails to resolve is reported once, where it fails, and
+/// every use of it is then accepted: passing it on, applying a verb, a
+/// field of it and an argument to it report nothing more, as for a type
+/// that fails to resolve.
+kind Smudged = Inkless;
+Unit stamp(x T #Type) => Unit();
+Unit smudged(x T Smudged) {
+    stamp(x);
+    x:blot();
+    return Unit();
+}
+type Blotted[T Smudged] = struct { first T; }
+Unit lamped(x T Lamp) => stamp(x);
+Unit pinged(x T Ping) => stamp(x);
+Unit inkless() {
+    smudged(Int(1));
+    return Unit();
+}

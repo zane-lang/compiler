@@ -313,6 +313,7 @@ literal_tokens [
   OR             or            keyword.operator        keyword.operator.word
   LTYPE          type          keyword                 keyword.control
   ALIAS          alias         keyword                 keyword.control
+  LKIND          kind          keyword                 keyword.control
   UTYPE          Type          type.builtin            support.type
   STRUCT         struct        keyword                 keyword.control
   VARIANT        variant       keyword                 keyword.control

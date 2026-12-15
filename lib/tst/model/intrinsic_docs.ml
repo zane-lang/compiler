@@ -74,7 +74,7 @@ let types =
        It is built empty, or from an array literal with `refs` or `roaming` for the mode its elements are passed \
        in, and is a handle to one block of elements (generics.md §8.5)." );
     ( "@primitives$ByteSet",
-      "A set of bytes, made by `byteSet` from 256 flags and searched for with `findAny` and `findPair`. It is a \
+      "A set of bytes, made by its constructor from 256 `@primitives$Bool` flags, byte `b`'s at position `b + 1`, and searched for with `findAny` and `findPair`. It is a \
        value type, and a copy owns a set of its own (types.md §2.12)." );
     ( "@primitives$WorkerPool",
       "A worker pool over elements of `T`, with shared state `S` and the events `E` its steps publish to the \
@@ -263,9 +263,6 @@ let methods =
     ( "@primitives$hashBytes",
       "A hash of the string's bytes, the same for equal strings within one run of the program (types.md §2.12)." );
     ("@primitives$text", "A string whose bytes are the list's elements, in order (generics.md §8.6).");
-    ( "@primitives$byteSet",
-      "The set of the bytes whose flags are true: byte `b`'s flag is at position `b + 1` of the 256 (types.md \
-       §2.12)." );
     ( "@primitives$findPair",
       "The first of the `count` positions from `from`, counted from 1, whose byte is in the set `first` and the \
        byte `gap` after it in `second`, or 0 when no position matches (types.md §2.12)." );

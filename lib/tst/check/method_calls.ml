@@ -31,6 +31,18 @@ let any_subject env ctx text =
   @ List.concat_map (fun (b : Env.bare) -> declared b.Env.from b.Env.member) (Hashtbl.find_all ctx.file.Env.bare text))
   |> List.rev
 
+(* A method on a veiled subject (generics.md §3.8): a requirement of the
+   kind of its type, then a method declared for a subject of any type. A
+   method the type that fills the parameter declares is never reached. *)
+let veiled_method env ctx span (p : Ty.param) text ~resolve =
+  let required = Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Method && s.S.name = text) in
+  let generic = any_subject env ctx text in
+  if required = [] && generic = [] then begin
+    Veiled.unrequired env span ~form:"method" ~name:(quote text) p;
+    invalid span
+  end
+  else resolve [ required; generic ] text
+
 (* functions.md §6.1: the subject type's home package first, then the
    current package, then a method declared for every type; a qualified call
    names its package instead. *)
@@ -113,7 +125,10 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
           call_value env ~flow ~as_method:true ctx span fn actuals handle
       (* Default: only a local function value with a subject is called as a method here; any other
          value, a new node or type included, is looked up as a method by name. *)
-      | _ ->
+      | _ -> (
+          match Requirements.veiled_param subject.aty with
+          | Some p -> veiled_method env ctx span p text ~resolve:(resolve_in ~at:id.N.Name.span)
+          | None ->
           let home_stage =
             match Verb_signatures.home subject.aty with Some h -> named_in h text | None -> []
           in
@@ -121,7 +136,7 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
             if Verb_signatures.home subject.aty = Some (S.Package ctx.package) then []
             else named_in (S.Package ctx.package) text
           in
-          resolve_in ~at:id.N.Name.span [ home_stage; current; any_subject env ctx text ] text)
+          resolve_in ~at:id.N.Name.span [ home_stage; current; any_subject env ctx text ] text))
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package = q; ident }; _ } -> (
       match qualified_package env ctx.file q.N.Name.text with
       | Error message ->

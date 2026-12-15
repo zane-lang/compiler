@@ -62,6 +62,9 @@ top_decl:
           ~continued:(decl_continues_past_trailing decl) )
     }
   | decl=header_decl SEMICOLON { (decl, None) }
+  (* A kind's requirement (generics.md §3.11): a verb with no body, closed
+     by its `;`. Only package scope declares one. *)
+  | decl=body_decl(required_body) SEMICOLON { (decl, None) }
   | decl=simple_decl SEMICOLON {
       ( decl,
         defect
@@ -92,14 +95,14 @@ top_decl:
   | text=UIDENT { mk_name $loc text }
 
 %inline func_lambda(body_form):
-  | ret_type=ret_type LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       ({ Nodes.Func_lambda.params; ret_type; body; span = Span.of_loc $loc }
         : Nodes.Func_lambda.t)
     }
 
 %inline meth_lambda(body_form):
   | ret_type=ret_type LPAREN THIS this_type=type_expr
-    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, param)))
+    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, verb_param)))
     RPAREN is_mut=boption(MUT) body=body_form {
       ({
         Nodes.Meth_lambda.this_type;
@@ -113,8 +116,40 @@ top_decl:
 
 %inline concept:
   | UTYPE {
-      concept $loc Nodes.Concept.Type
+      concept $loc (Nodes.Concept.Kind (kind $loc Nodes.Kind.Value))
     }
+
+(* A kind expression (generics.md §3.3, syntax.md §1.6): `Type`, `#Type` or a
+   kind's name, `Either` and a declared kind's alike, joined by `and`, which
+   binds tighter, and `or`. Only a `kind` declaration's right-hand side
+   combines kinds; every other position names one, so where a kind follows a
+   parameter's name the grammar reads an expression only to report it
+   ([Parser_nodes.kind_concept]). Its first operand is never parenthesized
+   there: `x T(` already opens a field constructor's default. *)
+%inline kind_atom:
+  | UTYPE { kind $loc Nodes.Kind.Value }
+  | HASH UTYPE { kind $loc Nodes.Kind.Reference }
+  | name=name_type { kind $loc (Nodes.Kind.Named name) }
+
+%inline kind_atom_any:
+  | k=kind_atom { k }
+  | LPAREN k=kind_any RPAREN { k }
+
+kind_lead:
+  | k=kind_and_lead { k }
+  | l=kind_lead OR r=kind_and_any { kind $loc (Nodes.Kind.Or (l, r)) }
+
+kind_and_lead:
+  | k=kind_atom { k }
+  | l=kind_and_lead AND r=kind_atom_any { kind $loc (Nodes.Kind.And (l, r)) }
+
+kind_any:
+  | k=kind_and_any { k }
+  | l=kind_any OR r=kind_and_any { kind $loc (Nodes.Kind.Or (l, r)) }
+
+kind_and_any:
+  | k=kind_atom_any { k }
+  | l=kind_and_any AND r=kind_atom_any { kind $loc (Nodes.Kind.And (l, r)) }
 
 %inline generic_arg:
   | type_expr=type_expr {
@@ -129,21 +164,19 @@ top_decl:
   | param=param {
       generic_arg $loc (Nodes.Generic_arg.Inferred param)
     }
-  | CARET name=uname concept_=UTYPE {
-      ignore concept_;
+  | CARET name=uname k=kind_lead {
       generic_arg $loc
         (Nodes.Generic_arg.Moded
            (param_type $loc
               (Nodes.Param_type.InferredType
-                 { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })))
+                 { name; concept = kind_concept k; mode = Nodes.Mode.Roaming })))
     }
-  | AMPERSAND name=uname concept_=UTYPE {
-      ignore concept_;
+  | AMPERSAND name=uname k=kind_lead {
       generic_arg $loc
         (Nodes.Generic_arg.Moded
            (param_type $loc
               (Nodes.Param_type.InferredType
-                 { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })))
+                 { name; concept = kind_concept k; mode = Nodes.Mode.Reference })))
     }
 
 (* A type argument list follows a type's name in `[ ]` (generics.md §4). A
@@ -170,23 +203,20 @@ top_decl:
    `&T Type` (generics.md §3.2). *)
 %inline verb_type_param:
   | type_=param_type { type_ }
-  | name=uname concept_=UTYPE {
-      ignore concept_;
+  | name=uname k=kind_lead {
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Plain })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Plain })
     }
-  | CARET name=uname concept_=UTYPE {
-      ignore concept_;
+  | CARET name=uname k=kind_lead {
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Roaming })
     }
-  | AMPERSAND name=uname concept_=UTYPE {
-      ignore concept_;
+  | AMPERSAND name=uname k=kind_lead {
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Reference })
     }
 
 (* What follows a function type's `|`: the parameter slots, either all
@@ -236,23 +266,20 @@ introducing_verb_type:
   | value=verb_type_tail(introduced_ret) { value (Span.of_loc $loc) }
 
 introduced_ret:
-  | name=uname concept_=UTYPE {
-      ignore concept_;
+  | name=uname k=kind_lead {
       ret_type $loc
         (Nodes.Ret_type.Introduced
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Plain })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Plain })
     }
-  | CARET name=uname concept_=UTYPE {
-      ignore concept_;
+  | CARET name=uname k=kind_lead {
       ret_type $loc
         (Nodes.Ret_type.Introduced
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Roaming })
     }
-  | AMPERSAND name=uname concept_=UTYPE {
-      ignore concept_;
+  | AMPERSAND name=uname k=kind_lead {
       ret_type $loc
         (Nodes.Ret_type.Introduced
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Reference })
     }
   | value=introducing_verb_type {
       ret_type $loc (Nodes.Ret_type.Safe value)
@@ -279,11 +306,10 @@ type_expr:
       type_
     }
 %inline generic_param:
-  | name=uname concept_=UTYPE {
-      ignore concept_;
+  | name=uname k=kind_lead {
       ({
         Nodes.Generic_param.name;
-        type_ = concept $loc(concept_) Nodes.Concept.Type;
+        type_ = kind_concept k;
         span = Span.of_loc $loc;
       } : Nodes.Generic_param.t)
     }
@@ -387,8 +413,8 @@ map_lit:
    productions rather than an optional `Type`, whose empty match would meet
    the empty parameter list in one state. *)
 %inline method_subject:
-  | THIS this_type=type_expr { (this_type, false) }
-  | THIS this_type=type_expr UTYPE { (this_type, true) }
+  | THIS this_type=type_expr { (this_type, None) }
+  | THIS this_type=type_expr k=kind_lead { (this_type, Some (kind_concept k)) }
 
 (* A named type after the binder either is the field's own type or introduces an
    inferred type parameter. Constructor fields and parameters spell that pair the
@@ -402,23 +428,20 @@ map_lit:
   | type_=introducing_verb_type {
       param_type $loc (Nodes.Param_type.Concrete type_)
     }
-  | name=uname concept_=UTYPE {
-      ignore concept_;
+  | name=uname k=kind_lead {
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Plain })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Plain })
     }
-  | CARET name=uname concept_=UTYPE {
-      ignore concept_;
+  | CARET name=uname k=kind_lead {
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Roaming })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Roaming })
     }
-  | AMPERSAND name=uname concept_=UTYPE {
-      ignore concept_;
+  | AMPERSAND name=uname k=kind_lead {
       param_type $loc
         (Nodes.Param_type.InferredType
-           { name; concept = concept $loc(concept_) Nodes.Concept.Type; mode = Nodes.Mode.Reference })
+           { name; concept = kind_concept k; mode = Nodes.Mode.Reference })
     }
 
 %inline constructor_field:
@@ -460,7 +483,7 @@ map_lit:
     }
 
 %inline constructor_params:
-  | LPAREN params=separated_list(COMMA, param) RPAREN {
+  | LPAREN params=separated_list(COMMA, verb_param) RPAREN {
       constructor_params $loc (Nodes.Constructor_params.Positional params)
     }
   | LCURLY fields=list(terminated(constructor_field, SEMICOLON)) RCURLY {
@@ -567,14 +590,14 @@ header_decl:
 (* A verb declaration and the declaration wrapping it span the same tokens:
    there is nothing in a `Decl.Verb` but the verb. Both take `$loc`. *)
 body_decl(body_form):
-  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc
               (Nodes.Verb_decl.Func { name; params; ret_type; body })))
     }
   | ret_type=ret_type name=lname LPAREN subject=method_subject
-    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, param)))
+    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, verb_param)))
     RPAREN is_mut=boption(MUT) body=body_form {
       decl $loc
         (Nodes.Decl.Verb
@@ -600,6 +623,28 @@ body_decl(body_form):
                 params;
                 body;
                 is_implicit = false;
+                returns = None;
+              })))
+    }
+  (* An associated function that writes a return type (types.md §3.4): it
+     is called on its type as a named constructor is, and is not one. *)
+  | returns=ret_type type_=named_type_expr DOT member=lname open_=LPAREN
+    params=separated_list(COMMA, verb_param) close=RPAREN body=body_form {
+      ignore open_;
+      ignore close;
+      decl $loc
+        (Nodes.Decl.Verb
+           (verb_decl $loc
+              (Nodes.Verb_decl.Constructor {
+                type_;
+                member = Some member;
+                params =
+                  constructor_params
+                    ($startpos(open_), $endpos(close))
+                    (Nodes.Constructor_params.Positional params);
+                body;
+                is_implicit = false;
+                returns = Some returns;
               })))
     }
   (* The parameter list is `( param )`, brackets included, so its node spans
@@ -621,14 +666,15 @@ body_decl(body_form):
                     (Nodes.Constructor_params.Positional [param]);
                 body;
                 is_implicit = true;
+                returns = None;
               })))
     }
-  | ret_type=ret_type op=operator LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type op=operator LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc (Nodes.Verb_decl.Op { op; params; ret_type; body })))
     }
-  | ret_type=ret_type TILDE LPAREN params=separated_list(COMMA, param) RPAREN body=body_form {
+  | ret_type=ret_type TILDE LPAREN params=separated_list(COMMA, verb_param) RPAREN body=body_form {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc (Nodes.Verb_decl.Flip { params; ret_type; body })))
@@ -645,20 +691,27 @@ type_decl(value_form):
       decl $loc (Nodes.Decl.Alias { name; params; value })
     }
 
+(* `kind Name = KindExpr` names a kind expression (syntax.md §1.6). It may
+   end in a name, so it takes the `;` of a [simple_decl]. *)
+kind_decl:
+  | LKIND name=uname EQUAL value=kind_any {
+      decl $loc (Nodes.Decl.Kind { name; value })
+    }
+
 (* A foreign verb (syntax.md §3.11): a function or method whose body is a
    C function, written as `foreign` and the C symbol where another verb
    writes its body, after `mut` when the verb has it. Only these two forms
    take one: a foreign verb is never a constructor, an operator or a
    subscript (ffi.md §3.1). *)
 foreign_decl:
-  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, param) RPAREN body=foreign_body {
+  | ret_type=ret_type name=lname LPAREN params=separated_list(COMMA, verb_param) RPAREN body=foreign_body {
       decl $loc
         (Nodes.Decl.Verb
            (verb_decl $loc
               (Nodes.Verb_decl.Func { name; params; ret_type; body })))
     }
   | ret_type=ret_type name=lname LPAREN THIS this_type=type_expr
-    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, param)))
+    params=loption(preceded(COMMA, separated_nonempty_list(COMMA, verb_param)))
     RPAREN is_mut=boption(MUT) body=foreign_body {
       decl $loc
         (Nodes.Decl.Verb
@@ -666,7 +719,7 @@ foreign_decl:
               (Nodes.Verb_decl.Meth {
                 name;
                 this_type;
-                this_introduces = false;
+                this_introduces = None;
                 params;
                 ret_type;
                 is_mut;
@@ -697,6 +750,7 @@ simple_decl:
     }
   | value=type_decl(raw_value) { value }
   | value=type_decl(enum_moulded_value) { value }
+  | value=kind_decl { value }
   | name=lname type_=type_expr EQUAL value=expr {
       decl $loc (Nodes.Decl.Var { name; type_; value })
     }
@@ -912,6 +966,11 @@ enum_map_decl:
 block_body:
   | LCURLY stats=list(stat) RCURLY {
       body $loc (Nodes.Body.Longhand stats)
+    }
+
+required_body:
+  | {
+      body $loc Nodes.Body.Required
     }
 
 shorthand_body:
@@ -1627,14 +1686,40 @@ stat:
   | name=lname type_=field_type {
       ({ Nodes.Param.name; type_; span = Span.of_loc $loc } : Nodes.Param.t)
     }
-  | name=uname concept_=UTYPE {
-      ignore concept_;
+  | name=uname k=kind_lead {
       ({
         Nodes.Param.name;
         type_ =
-          param_type $loc(concept_)
+          param_type $loc(k)
             (Nodes.Param_type.Concept
-               (concept $loc(concept_) Nodes.Concept.Type));
+               (kind_concept k));
+        span = Span.of_loc $loc;
+      } : Nodes.Param.t)
+    }
+
+(* A declared verb's parameter: a value parameter, or an explicit type
+   parameter written with a passing mode, `^T #Type` or `&T #Type`, whose
+   argument names a `^` or `&` type and fills `T` with its object type
+   (generics.md §3.10). *)
+%inline verb_param:
+  | p=param { p }
+  | CARET name=uname k=kind_lead {
+      ({
+        Nodes.Param.name;
+        type_ =
+          param_type $loc
+            (Nodes.Param_type.InferredType
+               { name; concept = kind_concept k; mode = Nodes.Mode.Roaming });
+        span = Span.of_loc $loc;
+      } : Nodes.Param.t)
+    }
+  | AMPERSAND name=uname k=kind_lead {
+      ({
+        Nodes.Param.name;
+        type_ =
+          param_type $loc
+            (Nodes.Param_type.InferredType
+               { name; concept = kind_concept k; mode = Nodes.Mode.Reference });
         span = Span.of_loc $loc;
       } : Nodes.Param.t)
     }

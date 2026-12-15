@@ -9,7 +9,7 @@ alias String = @primitives$String;
 
 unused Int(1);
 
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 type Bag = #struct {
 	items ListRef[Int];

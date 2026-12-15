@@ -40,6 +40,9 @@ type type_info = {
   namespace : string;
   name : string;
   params : Ty.kind list;
+  (* The kind of each type parameter, as declared (generics.md §3.3), in
+     [params]' order; a number parameter's entry is unused. *)
+  of_kinds : Ty.kind_expr list;
   reference : bool;
   (* A capability (effects.md §2.2): the program's console, runtime and
      filesystem, whose only values are `@program$`'s. *)
@@ -47,9 +50,14 @@ type type_info = {
 }
 
 let types =
-  let t ?(params = []) ?(reference = false) ?(capability = false) prim =
+  let t ?(params = []) ?of_kinds ?(reference = false) ?(capability = false) prim =
     let namespace, name = I.prim_spelling prim in
-    { prim; namespace; name; params; reference; capability }
+    let of_kinds =
+      match of_kinds with
+      | Some ks -> ks
+      | None -> List.map (function Ty.Type_kind -> Ty.either_kind | Ty.Number_kind -> Ty.Value_kind) params
+    in
+    { prim; namespace; name; params; of_kinds; reference; capability }
   in
   [
     (* The byte primitive (syntax.md §2.7): an unsigned byte with no
@@ -65,23 +73,25 @@ let types =
     (* The storage behind `core`'s `String`: a value type whose handle owns
        its bytes, so a copy owns bytes of its own (types.md §2.7). *)
     t I.String;
-    t ~params:[ Ty.Type_kind; Ty.Number_kind ] I.Array;
+    t ~params:[ Ty.Type_kind; Ty.Number_kind ] ~of_kinds:[ Ty.Value_kind; Ty.Value_kind ] I.Array;
     (* Array's layout as a reference type, whose elements are fixed storage
        (generics.md §8.4). *)
     t ~params:[ Ty.Type_kind; Ty.Number_kind ] ~reference:true I.Array_ref;
     (* The dynamically sized counterparts (generics.md §8.3, §8.5): `List`
        a value type, which is copied whole, and `ListRef` a reference type,
        whose elements are owners. Both are a handle to one block. *)
-    t ~params:[ Ty.Type_kind ] I.List;
+    t ~params:[ Ty.Type_kind ] ~of_kinds:[ Ty.Value_kind ] I.List;
     t ~params:[ Ty.Type_kind ] ~reference:true I.List_ref;
     (* A worker pool (concurrency.md §6.1): its elements `T`, its shared
        state `S` and the events `E` its steps publish. A reference type,
        which only a scope's local or an owner's field holds. *)
-    t ~params:[ Ty.Type_kind; Ty.Type_kind; Ty.Type_kind ] ~reference:true I.Worker_pool;
+    t ~params:[ Ty.Type_kind; Ty.Type_kind; Ty.Type_kind ]
+      ~of_kinds:[ Ty.either_kind; Ty.Value_kind; Ty.Value_kind ]
+      ~reference:true I.Worker_pool;
     (* A worker's event source (§6.3): a timer, its interval in
        nanoseconds. *)
     t I.Event_source;
-    (* A set of bytes (types.md §2.12), made by `byteSet` and read by
+    (* A set of bytes (types.md §2.12), made by its constructor and read by
        `findAny` and `findPair`. A value type whose handle owns the block
        the runtime lays the set out in, as a `List`'s owns its elements. *)
     t I.Byte_set;
@@ -279,40 +289,40 @@ let constructors =
     in
     ( ("primitives", name),
       verb ~generics ~namespace:"primitives"
-        ~kind:(S.Constructor { implicit; member; fields = false })
+        ~kind:(S.Constructor { implicit; member; fields = false; associated = None })
         ~name:spelling ~row:(I.make ?supplied spelling (I.Construct lowering)) params ret )
   in
-  let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
+  let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
   let fixed p e n = prim p ~args:[ Ty.Type (Ty.Param e); Ty.Number (Ty.Number_param n) ] in
   let elements e n = Ty.Concept (Ty.Array_lit (Ty.Param e, Ty.Number_param n)) in
-  let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let refs_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let refs_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let roaming_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let roaming_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
+  let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let refs_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let refs_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let roaming_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let roaming_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
   let moded mode e n = Ty.Concept (Ty.Array_lit (mode (Ty.Param e), Ty.Number_param n)) in
-  let fill_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let literal_list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let literal_list_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let literal_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let literal_ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let literal_refs_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let literal_refs_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let literal_roaming_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let literal_roaming_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let keys_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind in
-  let keys_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind in
-  let values_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind in
-  let values_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind in
-  let owners_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind in
-  let owners_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind in
+  let fill_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let literal_list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let literal_list_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let literal_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let literal_ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let literal_refs_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let literal_refs_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let literal_roaming_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+  let literal_roaming_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let keys_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let keys_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let values_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let values_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let owners_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let owners_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
   let entries k v = Ty.Concept (Ty.Map_lit (Ty.Param k, Ty.Param v)) in
-  let fill_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let fill_index = Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind in
+  let fill_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let fill_index = Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   List.map (fun s -> ctor s (I.Scalar s) [ param "value" (Ty.Concept (concept s)) ] (prim s)) (I.U8 :: scalars)
   @ List.map
       (fun (target, member, source) -> ctor ?member target I.Convert [ param "value" (prim source) ] (prim target))
@@ -355,11 +365,17 @@ let constructors =
       ctor ~generics:[ values_key; values_value ] ~member:"values" I.List I.Values
         [ param "values" (entries values_key values_value) ]
         (prim I.List ~args:[ Ty.Type (Ty.Param values_value) ]);
-      (* The values as a `ListRef`, for a literal whose values are owners,
-         which move in. *)
+      (* The values as a `ListRef[V]` for a value type `V`, copied in, and
+         as a `ListRef[^V]` for a reference type, whose owners move in
+         (generics.md §8.7). *)
+      (let k = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind
+       and v = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+       ctor ~generics:[ k; v ] ~member:"values" I.List_ref I.Values
+         [ param "values" (entries k v) ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Param v) ]));
       ctor ~generics:[ owners_key; owners_value ] ~member:"values" I.List_ref I.Values
         [ param "values" (entries owners_key owners_value) ]
-        (prim I.List_ref ~args:[ Ty.Type (Ty.Param owners_value) ]);
+        (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param owners_value)) ]);
       ctor ~generics:[ roaming_element; roaming_length ] ~member:"roaming" I.Array_ref I.Array_literal
         [ param "values" (moded (fun t -> Ty.Roaming t) roaming_element roaming_length) ]
         (fixed I.Array_ref roaming_element roaming_length);
@@ -391,9 +407,9 @@ let constructors =
       [
         (I.Array_ref, fill_element, fill_length, fill_index);
         ( I.Array,
-          Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind,
-          Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind,
-          Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind );
+          Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind,
+          Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind,
+          Ty.fresh_param params ~name:"I" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind );
       ]
   @ [
       ctor ~generics:[ list_element ] I.List I.New_list
@@ -415,15 +431,15 @@ let constructors =
         (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param literal_refs_element)) ]);
       ctor ~generics:[ literal_roaming_element; literal_roaming_length ] ~member:"roaming" I.List_ref I.List_literal
         [ param "values" (moded (fun t -> Ty.Roaming t) literal_roaming_element literal_roaming_length) ]
-        (prim I.List_ref ~args:[ Ty.Type (Ty.Param literal_roaming_element) ]);
+        (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param literal_roaming_element)) ]);
       (* A worker pool (concurrency.md §6.1), with shared state and the
          funnel that writes it, or with none. `E` is read off the funnel's
          parameter. The funnel's result is any `F`, so that `core` can pass
          a funnel returning its own `Unit`; the runtime drops it. *)
-      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind
-       and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind
-       and e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind
-       and f = Ty.fresh_param params ~name:"F" ~kind:Ty.Type_kind in
+      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+       and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+       and e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+       and f = Ty.fresh_param params ~name:"F" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
        ctor ~generics:[ t; st; e; f ] I.Worker_pool I.New_pool
          [
            param ~binds:t "T" (Ty.Concept Ty.Type_value);
@@ -433,7 +449,7 @@ let constructors =
                 { Ty.this_ = Some (Ty.Param st); params = [ Ty.Param e ]; ret = Ty.Param f; abort = None; is_mut = true });
          ]
          (pool (Ty.Param t) (Ty.Param st) (Ty.Param e)));
-      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
+      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
        ctor ~generics:[ t ] I.Worker_pool I.New_pool
          [ param ~binds:t "T" (Ty.Concept Ty.Type_value) ]
          (pool (Ty.Param t) (prim I.Unit) (prim I.Unit)));
@@ -444,15 +460,42 @@ let constructors =
       ctor ~generics:[ list_ref_element ] I.List_ref I.New_list
         [ param ~binds:list_ref_element "T" (Ty.Concept Ty.Type_value) ]
         (prim I.List_ref ~args:[ Ty.Type (Ty.Param list_ref_element) ]);
+      (* An empty list of owners, `@primitives$ListRef(^Enemy)`: the explicit
+         `^T #Type` parameter takes a `^` type and fills `T` with its object
+         type (generics.md §3.10, §8.6). *)
+      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+       ctor ~generics:[ t ] I.List_ref I.New_list
+         [ param ~binds:t "T" (Ty.Roaming (Ty.Concept Ty.Type_value)) ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param t)) ]));
+      (* An empty list of references, `@primitives$ListRef(&Enemy)`: the
+         explicit `&T #Type` parameter takes an `&` type and fills `T` with
+         its object type (generics.md §3.10, §8.6). *)
+      (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+       ctor ~generics:[ t ] I.List_ref I.New_list
+         [ param ~binds:t "T" (Ty.Reference (Ty.Concept Ty.Type_value)) ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param t)) ]));
+      (* The set of the bytes whose flags are true, byte b's at position
+         b + 1 of 256 (types.md §2.12). A set's layout is the compiler's, so
+         this constructor is the only way to make one; the runtime builds
+         it, so its row is a runtime call rather than a primitive's
+         construction. *)
+      ( ("primitives", "ByteSet"),
+        verb ~namespace:"primitives"
+          ~kind:(S.Constructor { implicit = false; member = None; fields = false; associated = None })
+          ~name:"@primitives$ByteSet"
+          ~row:(I.make "@primitives$ByteSet" (I.Runtime_call I.Byte_set_of))
+          [ param "flags" (prim I.Array_ref ~args:[ Ty.Type (prim I.Bool); Ty.Number (Ty.Known 256) ]) ]
+          (prim I.Byte_set) );
     ]
 
 let subscripts =
-  let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind in
-  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
+  let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+  let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
+  let owners_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
   let subscript generics subject element =
     verb ~generics ~namespace:"primitives" ~kind:S.Subscript ~name:"[]"
       ~row:(I.make "@primitives$[]" I.Subscript)
@@ -473,7 +516,27 @@ let subscripts =
     subscript [ list_ref_element ]
       (prim I.List_ref ~args:[ Ty.Type (Ty.Param list_ref_element) ])
       (Ty.Param list_ref_element);
+    (* A list of owners, `ListRef[^T #Type]`: the element is the owner the
+       list holds (generics.md §8.6). *)
+    subscript [ owners_element ]
+      (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param owners_element)) ])
+      (Ty.Param owners_element);
   ]
+  (* A container of references has a subscript of its own, since a verb's
+     `T` is never an `&` type (generics.md §3.10, §8.6): its element is the
+     `&T` the container holds. *)
+  @ (let ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+     let ref_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
+     let list_ref_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+     [
+       subscript [ ref_element; ref_length ]
+         (prim I.Array_ref
+            ~args:[ Ty.Type (Ty.Reference (Ty.Param ref_element)); Ty.Number (Ty.Number_param ref_length) ])
+         (Ty.Reference (Ty.Param ref_element));
+       subscript [ list_ref_element ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param list_ref_element)) ])
+         (Ty.Reference (Ty.Param list_ref_element));
+     ])
 
 (* Methods, keyed by name. A runtime type's methods are stated over storage
    primitives (effects.md §6.6). *)
@@ -546,7 +609,7 @@ let methods =
        run of the program and not specified beyond that. *)
     meth "primitives" "hashBytes" I.Hash_bytes [ param "this" (prim I.String) ] (prim I.I64);
   ]
-  @ (let bytes_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
+  @ (let bytes_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
      (* A string made from a list's bytes (generics.md §8.6). Generic so
         that `core`'s `List[U8]`, a list of `core`'s own `U8`, is accepted;
         lowering checks that each element is one byte. *)
@@ -555,15 +618,7 @@ let methods =
          [ param "this" (prim I.List ~args:[ Ty.Type (Ty.Param bytes_element) ]) ]
          (prim I.String);
      ]
-     @ (let flag = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-        [
-    (* The set of the bytes whose flags are true, byte b's at position
-       b + 1 of 256 (types.md §2.12). Generic, as [text] is, so that
-       `core`'s own `Bool` is accepted; lowering checks that each flag is
-       one byte. *)
-    meth ~generics:[ flag ] "primitives" "byteSet" I.Byte_set_of
-      [ param "this" (prim I.Array_ref ~args:[ Ty.Type (Ty.Param flag); Ty.Number (Ty.Known 256) ]) ]
-      (prim I.Byte_set);
+     @ [
     (* The first of the [count] positions from [from], counted from 1,
        whose byte is in [first] and the byte [gap] after it in [second],
        or 0 when there is no such position. *)
@@ -587,13 +642,13 @@ let methods =
         param "set" (prim I.Byte_set);
       ]
       (prim I.I64);
-        ]))
+        ])
   (* `count` elements of a list, from
      its element `start`, copied onto the end of a list, as one copy: of
      another list, or of the list itself. Only for elements that own no
      blocks, which lowering checks. *)
   @ (let list () =
-       let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
+       let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
        (element, prim I.List ~args:[ Ty.Type (Ty.Param element) ])
      in
      let range, ranged = list () and own, owned = list () and sorts, sorted = list () in
@@ -635,12 +690,15 @@ let methods =
          [ param "this" hashes; param "start" (prim I.I64); param "count" (prim I.I64) ]
          (prim I.I64);
      ])
-  (* A list's own methods, the same on `List` and `ListRef`, one overload
-     per subject. *)
+  (* A list's own methods, the same on a `List` of values, a `ListRef` of
+     values and a `ListRef` of owners, one overload per subject: a verb's
+     `T` is never a `^` type, so a list of owners is written
+     `ListRef[^T #Type]` (generics.md §3.10, §8.6). A value is copied in and
+     an owner moves in, each through the `^T` parameter. *)
   @ List.concat_map
-      (fun name ->
-        let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
-        let list = prim name ~args:[ Ty.Type (Ty.Param list_element) ] in
+      (fun (name, of_kind, held) ->
+        let list_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind in
+        let list = prim name ~args:[ Ty.Type (held (Ty.Param list_element)) ] in
         [
           meth ~generics:[ list_element ] ~is_mut:true ~rests:[ (1, 0) ] "primitives" "push" I.Push
             [ param "this" list; param "value" (Ty.Roaming (Ty.Param list_element)) ]
@@ -657,7 +715,30 @@ let methods =
             [ param "this" list; param "index" (prim I.I64) ]
             (Ty.Roaming (Ty.Param list_element));
         ])
-      [ I.List; I.List_ref ]
+      [
+        (I.List, Ty.Value_kind, Fun.id);
+        (I.List_ref, Ty.Value_kind, Fun.id);
+        (I.List_ref, Ty.Reference_kind, fun t -> Ty.Roaming t);
+      ]
+  (* A `ListRef` of references takes each new element as an `&T` and gives
+     one back, since a verb's `T` is never an `&` type (generics.md §3.10,
+     §8.6). *)
+  @
+  let element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+  let list = prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param element)) ] in
+  let held = Ty.Reference (Ty.Param element) in
+  [
+    meth ~generics:[ element ] ~is_mut:true ~rests:[ (1, 0) ] "primitives" "push" I.Push
+      [ param "this" list; param "value" held ]
+      (prim I.Unit);
+    meth ~generics:[ element ] "primitives" "size" I.Size [ param "this" list ] (prim I.I64);
+    meth ~generics:[ element ] ~is_mut:true "primitives" "remove" I.Remove
+      [ param "this" list; param "index" (prim I.I64) ]
+      held;
+    meth ~generics:[ element ] ~is_mut:true "primitives" "swapRemove" I.Swap_remove
+      [ param "this" list; param "index" (prim I.I64) ]
+      held;
+  ]
 
 (* A worker pool's methods (concurrency.md §6.2, §6.6). `start` has four
    overloads, with state or without and with event sources or without,
@@ -677,11 +758,11 @@ let pool_methods =
         ~supplied:(I.Test :: if stateful then [ I.Publish_value ] else [])
         spelling (I.Pool (I.Start { stateful; sources }))
     in
-    let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind
-    and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind
-    and e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind
-    and r = Ty.fresh_param params ~name:"R" ~kind:Ty.Type_kind
-    and pr = Ty.fresh_param params ~name:"P" ~kind:Ty.Type_kind in
+    let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+    and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+    and e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+    and r = Ty.fresh_param params ~name:"R" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+    and pr = Ty.fresh_param params ~name:"P" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
     let publish = Ty.Verb { Ty.this_ = None; params = [ Ty.Param e ]; ret = Ty.Param pr; abort = None; is_mut = false } in
     let step =
       Ty.Verb
@@ -705,9 +786,9 @@ let pool_methods =
         (prim I.Unit) )
   in
   let read name lowering ret =
-    let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind
-    and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind
-    and e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind in
+    let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+    and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+    and e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
     ( name,
       verb ~generics:[ t; st; e ] ~namespace:"primitives" ~kind:S.Method ~name ~row:(I.make ("@primitives$" ^ name) (I.Pool lowering))
         [ param "this" (pool (Ty.Param t) (Ty.Param st) (Ty.Param e)) ]
@@ -741,7 +822,7 @@ let pool_start_hidden (s : S.t) =
    funnel of the pool whose work is running. No program names it; the
    checker writes the call (Supplied.pool_publish). *)
 let publish_function =
-  let e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind in
+  let e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   verb ~generics:[ e ] ~namespace:"primitives" ~kind:S.Function ~name:"@primitives$publish"
     ~row:(I.make "@primitives$publish" (I.Pool I.Publish)) [ param "event" (Ty.Param e) ] (prim I.Unit)
 
@@ -792,8 +873,8 @@ let math_functions =
    conversion of a function value's result, so the checker supplies it as
    a last argument, `test`, a lambda that converts (Supplied.worker_test). *)
 let worker (name, control, leading) =
-  let s = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind in
-  let r = Ty.fresh_param params ~name:"R" ~kind:Ty.Type_kind in
+  let s = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let r = Ty.fresh_param params ~name:"R" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   let step = Ty.Verb { this_ = Some (Ty.Param s); params = []; ret = Ty.Param r; abort = None; is_mut = true } in
   let test = Ty.Verb { this_ = None; params = [ Ty.Param r ]; ret = prim I.Bool; abort = None; is_mut = false } in
   ( ("controlflow", name),
@@ -815,11 +896,17 @@ let control_functions =
       verb ~generics ~namespace:"controlflow" ~kind:S.Function ~name:spelling
         ~row:(I.make ?blocks ?often ?exits spelling (I.Control control)) params (prim I.Unit) )
   in
-  let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind in
+  let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
   [
     f ~blocks:[ (1, I.Passes_unit) ] "branch" I.Branch [ param "condition" (prim I.Bool); param "body" (Ty.Concept (Ty.Block (prim I.Unit))) ];
     f ~blocks:[ (1, I.Pass_number) ] ~often:[ 1 ] "repeat" I.Repeat [ param "count" (prim I.I64); param "body" (Ty.Concept (Ty.Block (prim I.I64))) ];
     f ~generics:[ t ] ~blocks:[ (1, I.Passes_argument 0) ] "run" I.Run [ param "value" (Ty.Param t); param "body" (Ty.Concept (Ty.Block (Ty.Param t))) ];
+    (* `T` is never an `&` type, so a second overload passes the block a
+       reference: chosen when the argument's type is an `&` type
+       (control-flow.md §4.1). *)
+    (let r = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+     f ~generics:[ r ] ~blocks:[ (1, I.Passes_argument 0) ] "run" I.Run
+       [ param "value" (Ty.Reference (Ty.Param r)); param "body" (Ty.Concept (Ty.Block (Ty.Reference (Ty.Param r)))) ]);
     f ~exits:true "exitFromCall" I.Exit_from_call [];
   ]
   @ List.map worker [ ("work", I.Work, []); ("register", I.Register, [ param "source" (prim I.Event_source) ]) ]
@@ -861,7 +948,7 @@ let written_params (s : S.t) =
 let signature_text (s : S.t) =
   let param (p : S.param) =
     match p.S.binds with
-    | Some b -> p.S.name ^ (match b.Ty.kind with Ty.Type_kind -> " Type" | Ty.Number_kind -> " @concepts$Int")
+    | Some b -> S.explicit_text p b
     | None -> p.S.name ^ " " ^ Ty.to_string p.S.ty
   in
   let list ps = String.concat ", " (List.map param ps) in

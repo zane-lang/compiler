@@ -76,7 +76,7 @@ and body_ends_in_brace (value : Nodes.Body.t) =
   match value.Nodes.Body.node with
   | Nodes.Body.Longhand _ -> true
   | Nodes.Body.Shorthand value -> expr_ends_in_brace value
-  | Nodes.Body.Foreign _ -> false
+  | Nodes.Body.Foreign _ | Nodes.Body.Required -> false
 
 (* A mould's contents determine its delimiter: named typed members take
    `{ }`, and a flat list of names takes `[ ]`. Only `{ }` closes a statement,
@@ -117,6 +117,8 @@ let decl_ends_in_brace (value : Nodes.Decl.t) =
   (* Cast from a bare type expression, which closes on an identifier, `]` or
    `)`. *)
   | Nodes.Decl.Type _ | Nodes.Decl.Alias _ -> false
+  (* A kind expression closes on a kind name, `Type` or `)`. *)
+  | Nodes.Decl.Kind _ -> false
   (* The map's entries are a `{ }` body. *)
   | Nodes.Decl.EnumMap _ -> true
   | Nodes.Decl.Verb verb -> verb_decl_ends_in_brace verb
@@ -252,7 +254,7 @@ and handler_continues_past_trailing (handle : Nodes.Abort_handle.t option) =
    only a `=> expr` body is part of this statement's own expression. *)
 and body_continues_past_trailing (value : Nodes.Body.t) =
   match value.Nodes.Body.node with
-  | Nodes.Body.Longhand _ | Nodes.Body.Foreign _ -> false
+  | Nodes.Body.Longhand _ | Nodes.Body.Foreign _ | Nodes.Body.Required -> false
   | Nodes.Body.Shorthand value -> continues_past_trailing value
 
 let verb_decl_continues_past_trailing (value : Nodes.Verb_decl.t) =
@@ -277,7 +279,7 @@ let decl_continues_past_trailing (value : Nodes.Decl.t) =
       List.exists (fun (_, value) -> continues_past_trailing value) entries
   | Nodes.Decl.Verb verb -> verb_decl_continues_past_trailing verb
   | Nodes.Decl.Package _ | Nodes.Decl.Import _ | Nodes.Decl.Type _
-  | Nodes.Decl.Alias _ | Nodes.Decl.ForeignVar _ | Nodes.Decl.ExportLine _ ->
+  | Nodes.Decl.Alias _ | Nodes.Decl.Kind _ | Nodes.Decl.ForeignVar _ | Nodes.Decl.ExportLine _ ->
       false
 
 (* The defect, if any, in how a construct that the grammar closed ends: a

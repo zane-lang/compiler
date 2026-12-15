@@ -23,15 +23,32 @@
 
 type kind = Type_kind | Number_kind
 
+(* A declared type is identified by its defining package and its name, which
+   a compiled symbol also carries (packages.md §3.3). A declared kind is
+   identified the same way. *)
+type type_id = { package : string; name : string }
+
+(* The kind of a type parameter (generics.md §3.3): `Type`, every value type
+   and concept type; `#Type`, every reference type; a declared kind, by its
+   identity and the kind expression it names; or two kinds joined by `and`
+   or `or`. A declared kind's requirements (§3.11) are found by its
+   identity. [Error_kind] stands for a kind that failed to resolve, which
+   its declaration reports once; every type satisfies it, and it entails,
+   and is entailed by, every kind, as [Error] does for a type. *)
+type kind_expr =
+  | Value_kind
+  | Reference_kind
+  | Declared_kind of type_id * kind_expr
+  | And_kind of kind_expr * kind_expr
+  | Or_kind of kind_expr * kind_expr
+  | Error_kind
+
 (* A type or number parameter, introduced by a type's header or at its first
    marked occurrence in a verb signature (generics.md §3.2). [id] is unique
    across the build, so the parameters of two verbs that both call their
-   parameter `T` are never confused. *)
-type param = { id : int; name : string; kind : kind }
-
-(* A declared type is identified by its defining package and its name, which
-   a compiled symbol also carries (packages.md §3.3). *)
-type type_id = { package : string; name : string }
+   parameter `T` are never confused. [of_kind] is a type parameter's kind;
+   a number parameter's is [Value_kind] and is never read. *)
+type param = { id : int; name : string; kind : kind; of_kind : kind_expr }
 
 type t =
   | Named of type_id * arg list
@@ -91,7 +108,51 @@ and verb = {
 (* A type parameter with the next id of [counter]. The intrinsic
    namespaces number theirs as Intrinsics loads, and a check numbers its
    own after [Intrinsics.last_param], through [Env.fresh_param]. *)
-let fresh_param counter ~name ~kind = { id = Fresh.next counter; name; kind }
+let fresh_param counter ~name ~kind ~of_kind = { id = Fresh.next counter; name; kind; of_kind }
+
+(* `Either`, which the compiler provides beside `Type` and `#Type`
+   (generics.md §3.3): every type, `Type or #Type`, and no requirement.
+   It belongs to no package, so its id's package is empty. *)
+let either_id = { package = ""; name = "Either" }
+let either_kind = Declared_kind (either_id, Or_kind (Value_kind, Reference_kind))
+
+(* Whether a value type, and whether a reference type, can satisfy [k]:
+   `and` keeps what both sides can, `or` what either can (§3.3). *)
+let rec kind_sides = function
+  | Error_kind -> (false, false)
+  | Value_kind -> (true, false)
+  | Reference_kind -> (false, true)
+  | Declared_kind (_, k) -> kind_sides k
+  | And_kind (a, b) ->
+      let va, ra = kind_sides a and vb, rb = kind_sides b in
+      (va && vb, ra && rb)
+  | Or_kind (a, b) ->
+      let va, ra = kind_sides a and vb, rb = kind_sides b in
+      (va || vb, ra || rb)
+
+(* Whether only value types and concept types can satisfy [k], and whether
+   only reference types can (§3.3). A kind no type satisfies is within
+   both. *)
+(* Whether [k] contains the kind of a declaration that failed (Error_kind),
+   which every check accepts after its declaration reports it. *)
+let rec has_error_kind = function
+  | Error_kind -> true
+  | Declared_kind (_, k) -> has_error_kind k
+  | And_kind (a, b) | Or_kind (a, b) -> has_error_kind a || has_error_kind b
+  | Value_kind | Reference_kind -> false
+
+let within_value k = not (snd (kind_sides k))
+let within_reference k = not (fst (kind_sides k))
+
+let rec kind_to_string = function
+  | Error_kind -> "<error>"
+  | Value_kind -> "Type"
+  | Reference_kind -> "#Type"
+  | Declared_kind (id, _) -> id.name
+  | And_kind (a, b) -> kind_operand a ^ " and " ^ kind_operand b
+  | Or_kind (a, b) -> kind_to_string a ^ " or " ^ kind_to_string b
+
+and kind_operand = function Or_kind _ as k -> "(" ^ kind_to_string k ^ ")" | k -> kind_to_string k
 
 (* The primitive type [p] (Intrinsic.prim) with the arguments [args]. *)
 let prim_ty ?(args = []) p =
@@ -328,8 +389,29 @@ let contains_failure = contains ~veiled:false
    position each one has (`this` before the parameters, `?` before an
    abort type, ` and &` inside a mixed literal), which a list of children
    does not carry. Both match every constructor. *)
+(* Whether a type is a reference type, so that a list of owners is written
+   as its program writes it. Only the type table holds that, so pass 3 installs
+   its table's answer here once every type is defined, and clears it at the
+   start of each compilation (Type_decls.run); until then every list is
+   written without the mark. A flag on the type itself would keep printing
+   pure, at the price of a field every [type_id] would have to agree on. *)
+let reference_type : (t -> bool) ref = ref (fun _ -> false)
+
+(* Whether a list's element is the owner form of a reference type, which
+   is written with its `^`. *)
+let owners_element e =
+  match e with
+  | Named _ | Intrinsic _ -> !reference_type e
+  (* Default: a parameter, a mode, a concept or a new form is written as it is. *)
+  | _ -> false
+
 let rec to_string = function
   | Named ({ package; name }, args) -> package ^ "$" ^ name ^ args_to_string args
+  (* A list of owners holds its owners under the type of its objects, and
+     is written `ListRef[^X]` (generics.md §8.5). *)
+  | Intrinsic { namespace = "primitives"; name = "ListRef"; args = [ Type e ] }
+    when owners_element e ->
+      "@primitives$ListRef[^" ^ to_string e ^ "]"
   | Intrinsic { namespace; name; args } ->
       "@" ^ namespace ^ "$" ^ name ^ args_to_string args
   | Reference t -> "&" ^ to_string t
@@ -404,8 +486,39 @@ let rec subst (s : subst) t =
     | Roaming x ->
         let x = subst s x in
         if is_ref_type x then x else Roaming x
-    | Named _ | Intrinsic _ | Reference _ | Concept _ | Verb _ | Veiled _ | Error ->
-        map_parts ~ty:(subst s) ~number:(subst_number s) t
+    | Named _ | Intrinsic _ ->
+        owner_args (map_parts ~ty:(subst s) ~number:(subst_number s) t)
+    | Reference _ | Concept _ | Verb _ | Veiled _ | Error -> map_parts ~ty:(subst s) ~number:(subst_number s) t
+
+(* A type argument written `^X` marks the objects a type holds as roaming
+   owners (generics.md §3.10), which is how a reference type's objects are
+   held wherever a type keeps them: `ListRef[^Enemy]` holds what the
+   compiler writes `ListRef[Enemy]`, and `ArrayRef[^X, n]` is `ArrayRef[X,
+   n]` (§8.4). The mark stays only over a parameter, `ListRef[^T]`, whose
+   instances it then leaves. *)
+and owner_args t =
+  let arg = function
+    | Type (Roaming x) when free_params_of x = [] && not (has_veiled x) -> Type x
+    (* Default: any other argument, a new type included, stands as written. *)
+    | a -> a
+  in
+  match t with
+  | Named (tid, args) -> Named (tid, List.map arg args)
+  | Intrinsic i -> Intrinsic { i with args = List.map arg i.args }
+  (* Default: only a named or intrinsic type has type arguments. *)
+  | t -> t
+
+and free_params_of t =
+  match t with
+  | Param p -> [ p ]
+  (* Default: any other type, a new one included, mentions what its parts mention. *)
+  | _ -> List.concat_map (function Type t -> free_params_of t | Number (Number_param p) -> [ p ] | Number (Known _) -> []) (components t)
+
+and has_veiled t =
+  match t with
+  | Veiled _ -> true
+  (* Default: any other type, a new one included, is veiled where a part is. *)
+  | _ -> List.exists (function Type t -> has_veiled t | Number _ -> false) (components t)
 
 and subst_arg s = function
   | Type t -> Type (subst s t)
@@ -639,6 +752,11 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      resolve -- or a generic body checked with its parameters unknown -- still
      fixes the parameter, and code that depends on the parameter is accepted
      rather than left unbound. *)
+  (* A verb's type parameter is never filled with an `&` or `^` type
+     (generics.md §3.10): nested in a type, `ListRef[T]` does not match a
+     `ListRef[&Enemy]`, which only `ListRef[&T]` matches. A value argument
+     reaches here without its own mode ([held_as]). *)
+  | Param p, (Reference _ | Roaming _) when is_open p -> None
   | Param p, _ when is_open p -> (
       match List.assoc_opt p.id s with
       | Some (Type bound) -> if agrees bound actual then Some s else None

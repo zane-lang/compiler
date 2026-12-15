@@ -8,7 +8,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 Unit to(this Int, end Int, body @concepts$Block) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {
@@ -105,14 +105,14 @@ Int several(s Several) => match (s) {
 	third => @operators$negate(Int(3));
 }
 
-String kind(k Kind) => match (k) {
+String kindName(k Kind) => match (k) {
 	red => String("red");
 	green => String("green");
 	blue => String("blue");
 }
 
 String shaded(s Shaded) => match (s) {
-	t shade => @operators$concat(@operators$concat(String(t.n), String(" ")), kind(t.k));
+	t shade => @operators$concat(@operators$concat(String(t.n), String(" ")), kindName(t.k));
 	plain => String("plain");
 }
 

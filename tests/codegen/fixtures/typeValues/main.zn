@@ -17,31 +17,32 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
-type Pair[T Type] = #struct { a T; b T; }
-Pair[T](a T Type, b T) => init{ a; b; }
+type Pair[T Either] = #struct { a T; b T; }
+Pair[T](a T Either, b T) => init{ a; b; }
 
 type Port = #struct { n Int; }
 Port(n Int) => init{ n; }
 
 /// Records only how many of its type it was built for.
-type Tally[T Type] = #struct { count Int; }
-Tally[T](T Type, count Int) => init{ count; }
+type Tally[T Either] = #struct { count Int; }
+Tally[T](T Either, count Int) => init{ count; }
+Tally[&T](&T #Type, count Int) => init{ count; }
 
-type Bag[T Type] = #struct { items ListRef[Pair[T]]; }
-Bag[T](T Type) => init{ items = @primitives$ListRef(Pair[T]); }
+type Bag[T Either] = #struct { items ListRef[^Pair[T]]; }
+Bag[T](T Either) => init{ items = @primitives$ListRef(^Pair[T]); }
 
-Unit add(this Bag[T Type], a T, b T) mut {
+Unit add(this Bag[T Either], a T, b T) mut {
 	this.items!push(Pair(a, b));
 	return Unit();
 }
 
 /// Callbacks run in the order they were added, each on what the last returned.
-type Hooks[T Type] = #struct { items ListRef[[T|T]]; }
-Hooks[T](T Type) => init{ items = @primitives$ListRef([T|T]); }
+type Hooks[T Either] = #struct { items ListRef[[T|T]]; }
+Hooks[T](T Either) => init{ items = @primitives$ListRef([T|T]); }
 
-T run(this Hooks[T Type], value T) {
+T run(this Hooks[T Either], value T) {
 	out T = value;
 	i Int(1);
 	@controlflow$repeat(this.items:size(), {
@@ -61,18 +62,33 @@ Unit sized(n @concepts$Int) {
 
 /// A list of a type the package does not own, made from the type alone.
 ^ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
+^ListRef[^T] emptyOf(^T #Type) => @primitives$ListRef(^T);
 
 /// The generic's own parameter, passed on applied.
-^ListRef[Pair[T]] pairsOf(T Type) => emptyOf(Pair[T]);
+^ListRef[^Pair[T]] pairsOf(T Either) => emptyOf(^Pair[T]);
 
-/// A value of the type given, converted from a literal through it.
-T zeroOf(T Type) => T(0);
+/// A value of the type given, converted from a literal through the
+/// constructor the kind of `T` requires (generics.md §3.11). A primitive declares
+/// no match for one (§3.12), so `Whole` and `Little` wrap them.
+kind FromLiteral = Type;
+FromLiteral(value @concepts$Int);
+type Whole = struct { n Int; }
+Whole(value @concepts$Int) => init{ n = Int(value); }
+type Little = struct { n @primitives$I32; }
+Little(value @concepts$Int) => init{ n = @primitives$I32(value); }
+T zeroOf(T FromLiteral) => T(0);
 
 /// A method that passes the type it is given to a constructor.
-^Tally[T] tallied(this Port, T Type) => Tally(T, this.n);
+^Tally[T] tallied(this Port, T Either) => Tally(T, this.n);
 
 /// A `mut` method given a type, which counts one more of it.
-Unit grow(this Tally[T Type], U Type) mut {
+Unit grow(this Tally[T Either], U Either) mut {
+	this.count = @operators$add(this.count, Int(1));
+	return Unit();
+}
+
+/// The same on a tally of references, which a verb reaches through `[&T]`.
+Unit grow(this Tally[&T #Type], U Either) mut {
 	this.count = @operators$add(this.count, Int(1));
 	return Unit();
 }
@@ -93,7 +109,7 @@ Unit main() {
 	check(@operators$equal(bag.items:size(), Int(2)));
 	check(@operators$equal(bag.items[Int(2)].b, Int(4)));
 	// The same list over a concrete applied type.
-	pairs ListRef[Pair[Int]] = @primitives$ListRef(Pair[Int]);
+	pairs ListRef[^Pair[Int]] = @primitives$ListRef(^Pair[Int]);
 	pairs!push(Pair(Int(5), Int(6)));
 	check(@operators$equal(pairs[Int(1)].a, Int(5)));
 	// A reference type, and an applied type over one.
@@ -117,19 +133,19 @@ Unit main() {
 	// A function given a type: a list of a type it does not own, the same
 	// list made over a generic's own parameter, a list of a verb type, and a
 	// value of the type it is given.
-	made ListRef[Pair[Int]] = emptyOf(Pair[Int]);
+	made ListRef[^Pair[Int]] = emptyOf(^Pair[Int]);
 	made!push(Pair(Int(7), Int(8)));
 	check(@operators$equal(made[Int(1)].b, Int(8)));
-	generic ListRef[Pair[Int]] = pairsOf(Int);
+	generic ListRef[^Pair[Int]] = pairsOf(Int);
 	generic!push(Pair(Int(9), Int(10)));
 	check(@operators$equal(generic[Int(1)].a, Int(9)));
 	steps ListRef[[Int|Int]] = emptyOf([Int|Int]);
 	steps!push(twice);
 	check(@operators$equal(steps[Int(1)](Int(3)), Int(6)));
-	zero Int = zeroOf(Int);
-	check(@operators$equal(zero, Int(0)));
-	small @primitives$I32 = zeroOf(@primitives$I32);
-	check(@operators$equal(small, @primitives$I32(0)));
+	zero Whole = zeroOf(Whole);
+	check(@operators$equal(zero.n, Int(0)));
+	small Little = zeroOf(Little);
+	check(@operators$equal(small.n, @primitives$I32(0)));
 	// A method given a type.
 	port Port(Int(12));
 	counted Tally[Pair[Int]] = port:tallied(Pair[Int]);

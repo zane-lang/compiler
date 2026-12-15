@@ -10,7 +10,7 @@ alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias List[T Type] = @primitives$List[T];
 
-type Wrap[T Type] = T;
+type Wrap[T Either] = T;
 
 type Counter = #struct {
 	n I64;

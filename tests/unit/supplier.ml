@@ -10,7 +10,7 @@ module Ty = Tst.Ty
 module Span = Source.Span
 
 let run check =
-  let leaf name = Ty.Param (Ty.fresh_param Test_params.counter ~name ~kind:Ty.Type_kind) in
+  let leaf name = Ty.Param (Ty.fresh_param Test_params.counter ~name ~kind:Ty.Type_kind ~of_kind:Ty.either_kind) in
   let bad = Ty.Named ({ Ty.package = "p"; name = "Ref" }, []) and other = leaf "U" in
   let box t = Ty.Named ({ Ty.package = "p"; name = "Box" }, [ Ty.Type t ]) in
   let fn t = Ty.Verb { this_ = None; params = [ t ]; ret = other; abort = None; is_mut = false } in

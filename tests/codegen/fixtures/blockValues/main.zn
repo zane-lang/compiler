@@ -13,7 +13,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 Bool if(condition Bool, body @concepts$Block[Unit]) {
 	@controlflow$branch(condition, body);
@@ -43,7 +43,8 @@ Unit loop(start Int, end Int, body @concepts$Block[Int]) {
 	return Unit();
 }
 
-/// Passes each element, first to last.
+/// Passes each element, first to last: a value, or an owner, which the
+/// binder borrows.
 Unit in(values &ListRef[T Type], body @concepts$Block[T]) {
 	@controlflow$repeat(values:size(), {
 		(position);
@@ -52,8 +53,25 @@ Unit in(values &ListRef[T Type], body @concepts$Block[T]) {
 	return Unit();
 }
 
+Unit in(values &ListRef[^T #Type], body @concepts$Block[T]) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+/// Passes each reference of a list of references, as the `&T` it holds.
+Unit in(values &ListRef[&T #Type], body @concepts$Block[&T]) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
 /// Runs the block once with each of two values.
-Unit both(first T Type, second T, body @concepts$Block[T]) {
+Unit both(first T Either, second T, body @concepts$Block[T]) {
 	@controlflow$run(first, body);
 	@controlflow$run(second, body);
 	return Unit();
@@ -177,7 +195,7 @@ Unit main() {
 	check(@operators$equal(total, Int(13)));
 
 	// Owners in a list are lent to the binder, which reads them in place.
-	people ListRef[Person] = @primitives$ListRef(Person);
+	people ListRef[^Person] = @primitives$ListRef(^Person);
 	people!push(Person(String("Ada"), Int(36)));
 	people!push(Person(String("Grace"), Int(45)));
 	ages Int(0);

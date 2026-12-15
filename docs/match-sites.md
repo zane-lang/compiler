@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (115)
+### With a default arm (116)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -126,6 +126,7 @@ file against the code.
 - `negated_literal` in `lib/tst/check/operator_calls.ml`
 - `bind_explicit` in `lib/tst/check/overloads.ml`
 - `convert_expr` in `lib/tst/check/overloads.ml`
+- `describe_args` in `lib/tst/check/overloads.ml`
 - `held_literal` in `lib/tst/check/overloads.ml`
 - `request_coercions` in `lib/tst/check/overloads.ml`
 - `place_root` in `lib/tst/check/places.ml`
@@ -178,7 +179,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (123)
+### With a default arm (146)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -239,6 +240,7 @@ file against the code.
 - `call_value` in `lib/tst/check/function_calls.ml`
 - `worker_call` in `lib/tst/check/function_calls.ml`
 - `check_result` in `lib/tst/check/instances.ml`
+- `unsatisfied` in `lib/tst/check/instances.ml`
 - `lambda` in `lib/tst/check/lambdas.ml`
 - `array_literal` in `lib/tst/check/literals.ml`
 - `match_` in `lib/tst/check/matches.ml`
@@ -248,27 +250,33 @@ file against the code.
 - `method_call` in `lib/tst/check/method_calls.ml`
 - `name_value` in `lib/tst/check/name_values.ml`
 - `flip` in `lib/tst/check/operator_calls.ml`
+- `bind_explicit` in `lib/tst/check/overloads.ml`
 - `conversions` in `lib/tst/check/overloads.ml`
 - `convert_elements` in `lib/tst/check/overloads.ml`
 - `entry_parts` in `lib/tst/check/overloads.ml`
 - `finish_blocks` in `lib/tst/check/overloads.ml`
-- `held` in `lib/tst/check/overloads.ml`
 - `held_literal` in `lib/tst/check/overloads.ml`
-- `held_pattern` in `lib/tst/check/overloads.ml`
 - `literal_length` in `lib/tst/check/overloads.ml`
+- `marked_nested` in `lib/tst/check/overloads.ml`
 - `report_resolution` in `lib/tst/check/overloads.ml`
+- `reported_at_origin` in `lib/tst/check/overloads.ml`
 - `escapes` in `lib/tst/check/statements.ml`
 - `pool_method` in `lib/tst/check/supplied.ml`
 - `build` in `lib/tst/index.ml`
 - `is_concept` in `lib/tst/model/call.ml`
 - `of_expr` in `lib/tst/model/call.ml`
 - `takes_block` in `lib/tst/model/call.ml`
+- `explicit_text` in `lib/tst/model/signature.ml`
 - `to_string` in `lib/tst/model/signature.ml`
 - `Growth.step` in `lib/tst/model/ty.ml`
+- `free_params_of` in `lib/tst/model/ty.ml`
+- `has_veiled` in `lib/tst/model/ty.ml`
 - `held_as` in `lib/tst/model/ty.ml`
 - `is_bare_literal` in `lib/tst/model/ty.ml`
 - `is_ref` in `lib/tst/model/ty.ml`
 - `is_roaming` in `lib/tst/model/ty.ml`
+- `owner_args` in `lib/tst/model/ty.ml`
+- `owners_element` in `lib/tst/model/ty.ml`
 - `prim` in `lib/tst/model/ty.ml`
 - `strip_mode` in `lib/tst/model/ty.ml`
 - `unify` in `lib/tst/model/ty.ml`
@@ -284,27 +292,43 @@ file against the code.
 - `function_param` in `lib/tst/passes/foreign_decls.ml`
 - `handle_of` in `lib/tst/passes/foreign_decls.ml`
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
+- `home` in `lib/tst/passes/requirements.ml`
+- `introduces_alike` in `lib/tst/passes/requirements.ml`
+- `veiled_param` in `lib/tst/passes/requirements.ml`
 - `bare_results` in `lib/tst/passes/type_decls.ml`
 - `check_distinct_cycles` in `lib/tst/passes/type_decls.ml`
 - `check_growing_arguments` in `lib/tst/passes/type_decls.ml`
 - `check_marker` in `lib/tst/passes/type_decls.ml`
 - `check_value_downstream` in `lib/tst/passes/type_decls.ml`
 - `concepts_in` in `lib/tst/passes/type_decls.ml`
+- `declared` in `lib/tst/passes/type_decls.ml`
+- `define` in `lib/tst/passes/type_decls.ml`
+- `describe_unsatisfied` in `lib/tst/passes/type_decls.ml`
 - `describe_wrong_kind` in `lib/tst/passes/type_decls.ml`
 - `filled_references` in `lib/tst/passes/type_decls.ml`
+- `generic_arg` in `lib/tst/passes/type_decls.ml`
+- `list_element_reaches` in `lib/tst/passes/type_decls.ml`
 - `modes_agree` in `lib/tst/passes/type_decls.ml`
+- `reached_by` in `lib/tst/passes/type_decls.ml`
+- `reaches_in` in `lib/tst/passes/type_decls.ml`
+- `report_marks` in `lib/tst/passes/type_decls.ml`
 - `resolve_head` in `lib/tst/passes/type_decls.ml`
 - `type_argument` in `lib/tst/passes/type_decls.ml`
+- `unsatisfied_argument` in `lib/tst/passes/type_decls.ml`
+- `unsatisfied_because` in `lib/tst/passes/type_decls.ml`
+- `written_spelling` in `lib/tst/passes/type_decls.ml`
 - `wrong_kind` in `lib/tst/passes/type_decls.ml`
 - `build` in `lib/tst/passes/verb_signatures.ml`
 - `check_constructor_target` in `lib/tst/passes/verb_signatures.ml`
 - `check_modes` in `lib/tst/passes/verb_signatures.ml`
 - `check_overload_set` in `lib/tst/passes/verb_signatures.ml`
 - `enum_map` in `lib/tst/passes/verb_signatures.ml`
+- `opposite_sides` in `lib/tst/passes/verb_signatures.ml`
+- `requirement` in `lib/tst/passes/verb_signatures.ml`
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (33)
+### Without a default arm (34)
 
 - `ty_` in `lib/cgt/symbol.ml`
 - `mode` in `lib/tst/analyses/bindings.ml`
@@ -335,6 +359,7 @@ file against the code.
 - `bare_reference` in `lib/tst/passes/type_decls.ml`
 - `check_function_types` in `lib/tst/passes/type_decls.ml`
 - `param_concepts` in `lib/tst/passes/type_decls.ml`
+- `satisfies` in `lib/tst/passes/type_decls.ml`
 - `stray_reference` in `lib/tst/passes/type_decls.ml`
 - `check_implicit_source` in `lib/tst/passes/verb_signatures.ml`
 - `home` in `lib/tst/passes/verb_signatures.ml`

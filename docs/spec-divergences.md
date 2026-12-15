@@ -126,6 +126,77 @@ the call when it fixes the value on every run before the call.
 
 ---
 
+## 18. A generic body's function calls and subscripts are held to its requirements only per instance
+
+**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#38-a-generic-body-reaches-a-veiled-value-only-through-the-requirements-of-the-kind-of-its-type)
+§3.8: a generic body reaches a veiled value only through the requirements of
+the kind of its type, and every call on one resolves against those requirements.
+
+**Compiler** — a method call, an operator (and so a derived operator's
+desugared operators), `~`, and `T(...)` or `T.name(...)` on a type parameter
+resolve against the requirements of the kind of the parameter, and a call
+the requirements do not declare is reported where it is written. A function
+call that passes a veiled value and a subscript are still checked per
+instance: a concrete parameter accepts a veiled argument, since the checker
+treats a veiled type as not yet known when it unifies. Reconciling needs
+every call with a veiled argument resolved against the requirements.
+
+---
+
+## 19. Associated constants and associated aliases are not implemented
+
+**Spec** — [`types.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/types.md#34-associated-members) §3.4: a type may
+declare associated constants (`Synth.name String("Synth");`), associated
+functions and associated aliases (`alias Synth.Dsp = SynthDsp;`), and a
+kind's requirements may name each (`generics.md` §3.11).
+
+**Compiler** — associated functions are implemented, as named constructors
+that write a return type, and so are requirements on methods, functions,
+operators and constructors. The constant and alias forms do not parse, and a
+requirement cannot name one.
+
+```zane
+Int Synth.maxVoices() => Int(16);   // accepted
+Synth.name String("Synth");         // rejected: a syntax error
+alias Synth.Dsp = SynthDsp;         // rejected: a syntax error
+```
+
+Reconciling means adding both declaration forms, their resolution after a
+type (and through an alias), and the program's initialization of the
+constants. Under `or`, two alias or constant requirements are then one when
+their right-hand side or type is equal, and a requirement that writes an
+alias of a branch, such as `A.Item`, is carried only when the `or` kind also
+carries that alias (`generics.md` §3.11); `Requirements.same_requirement`
+compares verbs alone until then.
+
+---
+
+## 20. A library package takes no parameters
+
+**Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
+§2.6: a library package may take type and number parameters, which an
+import fills.
+
+**Compiler** — a package declaration takes no parameters, and an import
+names a package only. Reconciling needs a parameter list on `package`, its
+arguments on `import`, and one instance of the package per distinct set of
+arguments.
+
+---
+
+## 21. A requirement is carried only by naming the kind of the parameter
+
+**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#312-a-type-satisfies-a-kind-by-declaring-a-match-for-each-requirement)
+§3.12: a type satisfies a kind by declaring a match for each requirement in
+the home package of the kind of the requirement.
+
+**Compiler** — a concrete type satisfies a kind as the spec states. A type
+parameter satisfies a kind with requirements only when its own kind names
+the kind of the requirement (or a kind combined from it with `and`); a kind that declares the
+same requirements under another name is not taken to carry them.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on

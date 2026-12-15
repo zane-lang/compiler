@@ -1,0 +1,188 @@
+package app;
+
+/// A kind's requirements (generics.md §3.11): declarations without a body
+/// that write the name of a kind where a type stands. A type satisfies a
+/// kind when its home package declares a match for each (§3.12), and a
+/// generic body applies to a veiled value the requirements of the kind of it (§3.8).
+kind Weapon = #Type;
+Unit fire(this Weapon) mut;
+
+type Bow = #struct { _arrows Int; }
+Bow() => init{ _arrows = Int(3); }
+Unit fire(this Bow) mut {
+    this._arrows = Int(2);
+    return Unit();
+}
+
+/// A generic verb over a kind calls the required method.
+Unit volley(this T Weapon) mut {
+    this!fire();
+    this!fire();
+    return Unit();
+}
+
+/// A type's argument is checked the same way, through `^` and `&`
+/// (§3.10).
+type Gunrack[T Weapon] = #struct { held @primitives$ListRef[T]; }
+alias Arrayed = Gunrack[^Bow];
+alias Pointed = Gunrack[&Bow];
+
+/// An operator and a constructor requirement; inside each, a kind name
+/// stands for one type at every occurrence.
+kind Mergeable = Type;
+Mergeable +(left Mergeable, right Mergeable);
+Mergeable();
+
+type Scoreboard = struct { count Int; }
+Scoreboard() => init{ count = Int(0); }
+Scoreboard +(left Scoreboard, right Scoreboard) => Scoreboard();
+
+T merged(x T Mergeable) => x + x;
+
+/// A kind declared with `and` carries the requirements of each side, and a
+/// type parameter of it satisfies each (§3.11, §3.12).
+kind Armed = Weapon and #Type;
+Unit salvo(this T Armed) mut {
+    this!volley();
+    return Unit();
+}
+
+/// A generic verb matches a requirement with its own parameters inferred
+/// from the type.
+kind Polished = Type;
+Unit shine(this Polished);
+type Medal[T Type] = struct { held T; }
+Medal[T](held T Type) => init{ held; }
+Unit shine(this Medal[T Type]) => Unit();
+Unit buffed(x T Polished) => x:shine();
+
+/// A requirement may introduce type and number parameters (§3.11), and
+/// demands a verb generic over them: a match introduces a parameter in
+/// the same place, of the same concept, under any identifier (§3.12).
+kind Quarry = #Type;
+Unit spotted(this Quarry);
+kind Hunter = #Type;
+Unit hunt(this Hunter, target T Quarry);
+type Stag = #struct { _tines Int; }
+Stag() => init{ _tines = Int(8); }
+Unit spotted(this Stag) => Unit();
+type Longbow = #struct { _draw Int; }
+Longbow() => init{ _draw = Int(1); }
+Unit hunt(this Longbow, target U Quarry) => target:spotted();
+Unit volleyAt(this T Hunter, at U Quarry) => this:hunt(at);
+
+/// A declared kind with no requirements of its own is interchangeable with
+/// its kind expression (§3.3), so a parameter of it matches one of `Quarry`.
+kind Sighted = Quarry;
+type Javelin = #struct { _tips Int; }
+Javelin() => init{ _tips = Int(1); }
+Unit hunt(this Javelin, target U Sighted) => target:spotted();
+
+kind Gauged = Type;
+Int gauge(this Gauged, cells @primitives$Array[Int, n @concepts$Int]);
+type Ruler = struct { _marks Int; }
+Ruler() => init{ _marks = Int(1); }
+Int gauge(this Ruler, cells @primitives$Array[Int, m @concepts$Int]) => Int(0);
+Unit measured(x T Gauged) => Unit();
+
+/// A constructor from every integer literal, which `T(0)` calls through
+/// a type value parameter (§5.3). `Counted` wraps `Int`, whose alias of
+/// `@primitives$I64` has no home package to declare one.
+kind FromLiteral = Type;
+FromLiteral(value @concepts$Int);
+type Counted = struct { n Int; }
+Counted(value @concepts$Int) => init{ n = Int(value); }
+T fromZero(T FromLiteral) => T(0);
+
+/// A requirement's explicit type parameter pairs with the candidate's
+/// own, whatever the two are named (§5.2).
+kind Hosting = Type;
+Unit host(this Hosting, T Type);
+type Inn = struct { rooms Int; }
+Inn() => init{ rooms = Int(3); }
+Unit host(this Inn, U Type) => Unit();
+Unit lodged(x T Hosting) => Unit();
+
+/// An associated function as a requirement (types.md §3.4).
+kind Capped = Type;
+Int Capped.cap();
+Int Inn.cap() => Int(9);
+Int capOf(T Capped) => T.cap();
+
+/// Kinds joined by `and` compare as what they join, in either order: a
+/// requirement introducing a `Whetted` parameter is matched by a verb
+/// introducing an `Annealed` one (§3.12).
+kind Honed = Type;
+Unit hone(this Honed);
+kind Tempered = Type;
+Unit temper(this Tempered);
+kind Whetted = Honed and Tempered;
+kind Annealed = Tempered and Honed;
+kind Bladed = Type;
+Unit cut(this Bladed, x T Whetted);
+type Saber = struct { edge Int; }
+Saber() => init{ edge = Int(1); }
+Unit cut(this Saber, x U Annealed) => Unit();
+Unit slashed(b T Bladed) => Unit();
+
+/// A kind declared with `A or B` carries the requirements both branches
+/// carry (§3.11): those of a kind each names through `and`, and one each
+/// declares alike, apart from parameter names. Each is applied to the
+/// parameter and passed on with it.
+kind Burnished = Type;
+Unit burnish(this Burnished);
+kind Glossy = Burnished and Type;
+Unit rub(this Glossy, strokes Int);
+kind Sheened = Burnished and Type;
+Unit rub(this Sheened, passes Int);
+kind Lacquered = Glossy or Sheened;
+Unit buffedUp(x T Burnished) => Unit();
+Unit glazed(x T Lacquered) {
+    x:burnish();
+    x:rub(Int(2));
+    buffedUp(x);
+    return Unit();
+}
+/// Requirements equal once each kind's name is `K` are one requirement,
+/// whether `K` carries them or declares them: `Varnished` restates
+/// `burnish` and reaches it again through `Burnished`, and a body applies
+/// it unambiguously (§3.11).
+kind Varnished = Lacquered and Burnished;
+Unit burnish(this Varnished);
+Unit varnished(x T Varnished) {
+    x:burnish();
+    return Unit();
+}
+type Brooch = struct { shine Int; }
+Brooch() => init{ shine = Int(1); }
+Unit burnish(this Brooch) => Unit();
+Unit rub(this Brooch, n Int) => Unit();
+
+/// An associated function that aborts owes its call a handler, as a
+/// function does (error-handling.md §6).
+Int?Int Inn.vacancy() {
+    abort Int(0);
+}
+
+Unit armed() {
+    bow Bow();
+    bow!volley();
+    bow!salvo();
+    merged(Scoreboard());
+    buffed(Medal(Int(1)));
+    longbow Longbow();
+    stag Stag();
+    longbow:volleyAt(stag);
+    Javelin():volleyAt(stag);
+    measured(Ruler());
+    zeroCount Counted = fromZero(Counted);
+    lodged(Inn());
+    innCap Int = capOf(Inn);
+    slashed(Saber());
+    glazed(Brooch());
+    varnished(Brooch());
+    rooms Int = Inn.vacancy() ? full {
+        resolve full;
+    }
+    return Unit();
+}

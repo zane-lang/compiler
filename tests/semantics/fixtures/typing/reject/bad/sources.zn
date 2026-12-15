@@ -14,7 +14,7 @@ Int weightOf(bell &Bell) => bell.tone;
 /// from one, or from a reference, through struct fields (memory.md §2.8).
 /// A list's element, a payload and a temporary are not one; a value that is
 /// already a reference is copied, from any place.
-Unit mint(rack &Rack, bells &ListRef[Bell], hooks &@primitives$ArrayRef[&Bell, 2], slot &Slot) {
+Unit mint(rack &Rack, bells &ListRef[^Bell], hooks &@primitives$ArrayRef[&Bell, 2], slot &Slot) {
 	a &Bell = rack.bell;
 	b &Bell = bells[Int(1)];
 	c &Bell = hooks[Int(1)];
@@ -47,7 +47,7 @@ Unit fixedPlaces() {
 /// A declared subscript is a reference source exactly when the projection
 /// its body ends at is one (functions.md §2.9).
 type Belfry = #struct { _row @primitives$ArrayRef[Bell, 2]; }
-type Cupboard = #struct { _items ListRef[Bell]; }
+type Cupboard = #struct { _items ListRef[^Bell]; }
 
 (this Belfry)[index Int] => this._row[index];
 (this Cupboard)[index Int] => this._items[index];
@@ -118,13 +118,14 @@ Unit typed() {
 
 /// A constructor's own `@concepts$Array` parameter may write the mode of its
 /// elements as `^T Type` or `&T Type`, and the elements are checked as at
-/// `ArrayRef.roaming` and `ArrayRef.refs`. That is the one place a marked
-/// introduction stands inside type arguments.
-type Peal[T Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[T, n]; }
-Peal[T, n](xs @concepts$Array[^T Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.roaming(xs); }
+/// `ArrayRef.roaming` and `ArrayRef.refs`. Elsewhere in a signature a marked
+/// introduction inside type arguments marks the objects a type holds, as
+/// `ListRef[&T #Type]` does, so the kind of its parameter is within `#Type`.
+type Peal[T Either, n @concepts$Int] = #struct { bells @primitives$ArrayRef[T, n]; }
+Peal[T, n](xs @concepts$Array[^T Either, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.roaming(xs); }
 
-type Chime[T Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[&T, n]; }
-Chime[T, n](xs @concepts$Array[&T Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.refs(xs); }
+type Chime[T #Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[&T, n]; }
+Chime[T, n](xs @concepts$Array[&T #Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.refs(xs); }
 
 Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
 	return Unit();

@@ -34,8 +34,29 @@ Unit each(values &@primitives$ListRef[T Type], body @concepts$Block[T]) {
 	return Unit();
 }
 
+/// A list of owners, `ListRef[^T]`, takes an overload of its own, since a
+/// verb's `T` is never a `^` type; its binder borrows each owner.
+Unit each(values &@primitives$ListRef[^T #Type], body @concepts$Block[T]) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
+/// A verb's `T` is never an `&` type, so a list of references takes an
+/// overload of its own, whose block receives each element as the `&T` it
+/// holds: `run` selects its `&T` overload for an `&` argument.
+Unit each(values &@primitives$ListRef[&T #Type], body @concepts$Block[&T]) {
+	@controlflow$repeat(values:size(), {
+		(position);
+		@controlflow$run(values[position], body);
+	});
+	return Unit();
+}
+
 Int lit() {
-	lamps @primitives$ListRef[Lamp] = @primitives$ListRef(Lamp);
+	lamps @primitives$ListRef[^Lamp] = @primitives$ListRef(^Lamp);
 	lamps!push(Lamp(Int(40)));
 	total Int(0);
 	each(lamps) {

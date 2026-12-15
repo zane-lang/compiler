@@ -13,6 +13,7 @@ type kind =
   | Handle
   | Distinct
   | Alias
+  | Kind
   | Constant
   | Function
   | Method
@@ -76,7 +77,9 @@ let params_to_string (ps : Ty.param list) =
       ^ String.concat ", "
           (List.map
              (fun (p : Ty.param) ->
-               p.Ty.name ^ match p.Ty.kind with Ty.Type_kind -> " Type" | Ty.Number_kind -> " @concepts$Int")
+               p.Ty.name ^ match p.Ty.kind with
+               | Ty.Type_kind -> " " ^ Ty.kind_to_string p.Ty.of_kind
+               | Ty.Number_kind -> " @concepts$Int")
              ps)
       ^ "]"
 
@@ -85,6 +88,7 @@ let fields_to_string fs = String.concat "; " (List.map (fun (n, t) -> n ^ " " ^ 
 let describe env (d : decl) : (kind * string) option =
   let name = decl_name d in
   match d.kind with
+  | Kind_decl { value; _ } -> Some (Kind, Printf.sprintf "kind %s = %s" name (Introductions.kind_text value))
   | Type_decl { alias = true; _ } -> (
       match Type_table.alias_info (Env.types env) d.id with
       | Some a ->

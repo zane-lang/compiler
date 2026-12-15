@@ -9,7 +9,9 @@ type kind =
   | Method
   | Operator
   | Flip
-  | Constructor of { implicit : bool; member : string option; fields : bool }
+  (* [associated]: for an associated function (types.md §3.4), the type it
+     is declared on, which it need not return. *)
+  | Constructor of { implicit : bool; member : string option; fields : bool; associated : Ty.t option }
   | Subscript
 
 type param = {
@@ -40,5 +42,6 @@ val marks : param -> bool
 val home_to_string : home -> string
 val is_method : t -> bool
 val is_implicit : t -> bool
+val explicit_text : param -> Ty.param -> string
 val to_string : t -> string
 val block_params : t -> int list

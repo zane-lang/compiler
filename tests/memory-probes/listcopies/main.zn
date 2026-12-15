@@ -7,7 +7,7 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias List[T Type] = @primitives$List[T];
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 alias Words = List[String];
 
 Unit say(text String) {

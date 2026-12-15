@@ -6,7 +6,7 @@ package launder;
 alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 alias PortRef = &Port;
 
 Unit inner(body @concepts$Block[@primitives$Unit]) {
@@ -23,13 +23,13 @@ Plug(port &Port) => init{ port; }
 type Frame = #struct { plug Plug; }
 Frame(plug ^Plug) => init{ plug; }
 
-type Rack = #struct { plugs ListRef[Plug]; slot &Port; }
-Rack(slot &Port) => init{ plugs = @primitives$ListRef(Plug); slot; }
+type Rack = #struct { plugs ListRef[^Plug]; slot &Port; }
+Rack(slot &Port) => init{ plugs = @primitives$ListRef(^Plug); slot; }
 
-type Pin[T Type] = #struct { at &T; }
-Pin[T](at &T Type) => init{ at; }
+type Pin[T #Type] = #struct { at &T; }
+Pin[T](at &T #Type) => init{ at; }
 
-Unit put(this Pin[T Type], at &T) mut {
+Unit put(this Pin[T #Type], at &T) mut {
 	this.at = at;
 	return Unit();
 }
@@ -65,8 +65,8 @@ Unit main() {
 	frame Frame(Plug(far));
 	rack Rack(far);
 	pin Pin[Port] = Pin(far);
-	arr @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef([r, r]);
-	plugs ListRef[Plug] = @primitives$ListRef(Plug);
+	arr @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([r, r]);
+	plugs ListRef[^Plug] = @primitives$ListRef(^Plug);
 	plugs!push(Plug(far));
 	passer &Port(p &Port) => p;
 	inner({

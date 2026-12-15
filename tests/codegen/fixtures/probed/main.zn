@@ -13,7 +13,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
@@ -37,11 +37,11 @@ Port(n Int) => init{ n; }
 
 /// A constructor's own `@concepts$Array` parameter names the mode its
 /// elements are passed in, as the `ArrayRef` constructors do.
-type Roster[T Type, n @concepts$Int] = #struct { items @primitives$ArrayRef[T, n]; }
-Roster[T, n](xs @concepts$Array[^T Type, n @concepts$Int]) => init{ items = @primitives$ArrayRef.roaming(xs); }
+type Roster[T Either, n @concepts$Int] = #struct { items @primitives$ArrayRef[T, n]; }
+Roster[T, n](xs @concepts$Array[^T Either, n @concepts$Int]) => init{ items = @primitives$ArrayRef.roaming(xs); }
 
-type Pinned[T Type, n @concepts$Int] = #struct { items @primitives$ArrayRef[&T, n]; }
-Pinned[T, n](xs @concepts$Array[&T Type, n @concepts$Int]) => init{ items = @primitives$ArrayRef.refs(xs); }
+type Pinned[T #Type, n @concepts$Int] = #struct { items @primitives$ArrayRef[&T, n]; }
+Pinned[T, n](xs @concepts$Array[&T #Type, n @concepts$Int]) => init{ items = @primitives$ArrayRef.refs(xs); }
 
 Unit references() {
 	p Port(Int(1));

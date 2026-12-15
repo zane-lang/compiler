@@ -28,18 +28,28 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
     | _ -> T.Expr.Invalid
   in
   let homes = List.filter_map (fun (e : T.Expr.t) -> Verb_signatures.home e.T.Expr.ty) passed in
-  let cands =
-    Verbs.operators (Env.verbs env) op.N.Operator.node |> List.rev
-    |> List.filter (fun (s : S.t) -> List.mem s.home homes)
+  (* An operator on a veiled operand is one the kind of its type requires
+     (generics.md §3.8), or one generic over the parameter, such as one on
+     `Box[T]`, which an operand of another type brings. *)
+  let veiled = List.filter_map (fun (e : T.Expr.t) -> Requirements.veiled_param e.T.Expr.ty) passed in
+  let required =
+    List.concat_map
+      (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Operator && s.S.name = token))
+      veiled
   in
-  (* An operator on a veiled operand resolves in each instance (generics.md
-     §3.8); here it resolves only to a candidate generic over the
-     parameter, such as one on `Box[T]`. *)
+  let cands =
+    (Verbs.operators (Env.verbs env) op.N.Operator.node |> List.rev
+    |> List.filter (fun (s : S.t) -> List.mem s.home homes))
+    @ required
+  in
   let missing () =
-    if not (any_veiled actuals) then
-      error env span
-        (Printf.sprintf "no operator %s is declared for %s in the home package of either operand"
-           (quote token) (describe_args actuals))
+    match veiled with
+    | p :: _ -> Veiled.unrequired env span ~form:"operator" ~name:(quote token) p
+    | [] ->
+        if not (any_veiled actuals) then
+          error env span
+            (Printf.sprintf "no operator %s is declared for %s in the home package of either operand"
+               (quote token) (describe_args actuals))
   in
   Call_sites.(
     call env ~flow ctx ~at:op.N.Operator.span ~missing (site Operator ~callee:(quote token) ~span ~handle actuals)
@@ -49,8 +59,17 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
 let flip_call env ~flow ctx span value handle =
   let actual = value_actual value in
   let homes = Option.to_list (Verb_signatures.home value.T.Expr.ty) in
-  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) in
+  let veiled = Requirements.veiled_param value.T.Expr.ty in
+  let required =
+    match veiled with
+    | Some p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Flip)
+    | None -> []
+  in
+  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) @ required in
   let missing () =
+    match veiled with
+    | Some p -> Veiled.unrequired env span ~form:"operator" ~name:"`~`" p
+    | None ->
     if not (any_veiled [ actual ]) then
       error env span
         (Printf.sprintf "no operator `~` is declared for %s in its home package"

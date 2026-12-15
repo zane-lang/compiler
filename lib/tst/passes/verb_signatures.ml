@@ -43,12 +43,17 @@ let introduce env (scope : unit Scope.t) (scan : Introductions.t) : Introduction
                 ignore
                   (Scope.declare_generic env scope ~types:(i.kind = Ty.Type_kind)
                      { N.Name.text = i.name; span = i.at });
-                let p = Env.fresh_param env ~name:i.name ~kind:i.kind in
+                let of_kind =
+                  match i.of_kind with
+                  | Some k -> Type_decls.written_kind env (Type_decls.scope_of scope.Scope.file) k
+                  | None -> Ty.Value_kind
+                in
+                let p = Env.fresh_param env ~name:i.name ~kind:i.kind ~of_kind in
                 Uses.param (Env.uses env) ~declaration:true i.at p;
                 found @ [ (i.name, p) ])
         | Introductions.Wrong_concept { at; name } ->
             error env at
-              (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf "%s introduces a parameter, which takes `Type` or `@concepts$Int`"
+              (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf "%s introduces a parameter, which takes a kind or `@concepts$Int`"
                  (quote name));
             found
         | Introductions.Malformed_subject at ->
@@ -95,9 +100,11 @@ and ret_number_refs (r : N.Ret_type.t) =
 (* Building a signature                                                   *)
 (* ---------------------------------------------------------------------- *)
 
-let signature_scope (d : decl) (intro : Introductions.bound) =
+(* [kinds] binds, in a requirement, each kind of the package to the type
+   parameter that stands for the type satisfying it (generics.md §3.11). *)
+let signature_scope ?(kinds = []) (d : decl) (intro : Introductions.bound) =
   Type_decls.scope ~signature:intro
-    ~params:(List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.params)
+    ~params:(kinds @ List.map (fun (n, p) -> (n, Type_decls.param_arg p)) intro.params)
     d.file
 
 (* A value parameter of type [ty], written at [span], which marks the type
@@ -114,10 +121,27 @@ let param env sc intro (p : N.Param.t) : S.param =
   let name = p.N.Param.name.N.Name.text in
   match Option.bind (Introductions.binds intro.Introductions.scan name) (fun _ -> Introductions.parameter intro name) with
   | Some binds ->
+      (* An explicit `^T` or `&T` parameter keeps its mark on the parameter's
+         type, so that `T`, `^T` and `&T` overloads differ (generics.md
+         §3.10), and its argument names a type with that mark. Only a
+         reference type is marked, so the kind of the parameter is within `#Type`. *)
+      let mode = Introductions.explicit_mode p in
+      (match mode with
+      | N.Mode.Plain -> ()
+      | N.Mode.Roaming | N.Mode.Reference ->
+          if not (Ty.within_reference binds.Ty.of_kind) then
+            error env p.N.Param.span
+              (Cite.spec "generics.md" [ "3.10" ] @@ Printf.sprintf
+                 "%s marks the type parameter %s, whose kind %s a value type satisfies; an explicit \
+                  `^` or `&` type parameter takes only a reference type, so its kind is within `#Type`"
+                 (quote (Introductions.sigil mode ^ name)) (quote name) (quote (Ty.kind_to_string binds.Ty.of_kind))));
       let ty =
         match binds.Ty.kind with
         | Ty.Type_kind -> Ty.Concept Ty.Type_value
         | Ty.Number_kind -> Ty.Concept Ty.Integer_lit
+      in
+      let ty =
+        match mode with N.Mode.Plain -> ty | N.Mode.Roaming -> Ty.Roaming ty | N.Mode.Reference -> Ty.Reference ty
       in
       S.param ~binds name ty
   | None -> value_param env intro ~span:p.N.Param.span ~name (Type_decls.param_type env sc p.N.Param.type_)
@@ -370,7 +394,8 @@ let promote env tables =
     List.iter promote_verb verbs
   done
 
-let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
+let build ?(kinds = []) env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
+  let signature_scope = signature_scope ~kinds in
   let scope = Scope.create d.file in
   let intro = introduce env scope (Introductions.of_verb ~numbers:(numbers_of tables d v) v) in
   (* A result and an abort type are storage (syntax.md §2.8), and the
@@ -431,7 +456,7 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
         let sc = signature_scope d intro in
         let r, abort = ret env sc ret_type in
         make ~abort ~kind:S.Flip ~name:"~" (List.map (param env sc intro) params) r
-  | N.Verb_decl.Constructor { type_; member; params; is_implicit; _ } -> (
+  | N.Verb_decl.Constructor { type_; member; params; is_implicit; returns; _ } -> (
       let fields = match params.N.Constructor_params.node with N.Constructor_params.Fields _ -> true | _ -> false in
       (match params.N.Constructor_params.node with
       | N.Constructor_params.Positional ps ->
@@ -458,8 +483,27 @@ let build env tables (d : decl) (v : N.Verb_decl.t) : S.t option =
           let name =
             type_name built ^ match member with Some m -> "." ^ m | None -> ""
           in
-          make ~kind:(S.Constructor { implicit = is_implicit; member; fields }) ~name ps built
+          (match returns with
+          | None -> make ~kind:(S.Constructor { implicit = is_implicit; member; fields; associated = None }) ~name ps built
+          (* An associated function that writes a return type returns it,
+             and is found under the type it is declared on (types.md §3.4). *)
+          | Some r ->
+              let r, abort = ret env sc r in
+              let s = make ~abort ~kind:(S.Constructor { implicit = false; member; fields; associated = Some built }) ~name ps r in
+              (match (s, type_key built) with
+              | Some s, Some key when kinds = [] -> Hashtbl.add tables.constructors key s
+              | _ -> ());
+              s)
       | Ty.Error -> None
+      (* A requirement's constructor builds the type that satisfies the kind of the requirement
+         (generics.md §3.11). *)
+      | Ty.Param p when kinds <> [] ->
+          let name = p.Ty.name ^ match member with Some m -> "." ^ m | None -> "" in
+          (match returns with
+          | None -> make ~kind:(S.Constructor { implicit = is_implicit; member; fields; associated = None }) ~name ps built
+          | Some r ->
+              let r, abort = ret env sc r in
+              make ~abort ~kind:(S.Constructor { implicit = false; member; fields; associated = Some built }) ~name ps r)
       (* Default: any other built type, a new one included, is not a type a constructor can build,
          and is reported. *)
       | other ->
@@ -488,9 +532,48 @@ let params_key erase (s : S.t) = Ty.canonical (List.map (fun (p : S.param) -> er
    parameter. A signature with a rejected parameter type, which
    [Type_decls.storage] replaced by [Ty.Error], takes no part: its error
    was reported, and its parameter types are unknown. *)
+(* Whether two generic overloads introduce, at the same position, type
+   parameters of kinds that no type satisfies both: one within `Type`, the
+   other within `#Type`. Every type falls on one side, so at most one of
+   them is viable at any call, and they are different overloads
+   (functions.md §4.1). The two are compared only when their parameter
+   types have the same structure ([params_key]), so walking both together
+   pairs each parameter with the parameter at the same position. *)
+let opposite_sides (a : S.t) (b : S.t) =
+  let rec paired (x : Ty.t) (y : Ty.t) =
+    match (Ty.strip_mode x, Ty.strip_mode y) with
+    | Ty.Param p, Ty.Param q -> [ (p, q) ]
+    (* Default: any other pair, a new type included, pairs the parameters
+       its components hold, compared without their modes as [params_key]
+       compares them. *)
+    | _ -> (
+        match Ty.zip (Ty.strip_mode x) (Ty.strip_mode y) with
+        | Some (parts, _) -> List.concat_map (fun (x, y) -> paired x y) parts
+        | None -> [])
+  in
+  let slot (p : S.param) (q : S.param) =
+    match (p.S.binds, q.S.binds) with
+    | Some g, Some h -> [ (g, h) ]
+    (* Default: a value parameter's type pairs what it holds. *)
+    | _ -> paired p.S.ty q.S.ty
+  in
+  let opposite ((p : Ty.param), (q : Ty.param)) =
+    (Ty.within_value p.Ty.of_kind && Ty.within_reference q.Ty.of_kind)
+    || (Ty.within_reference p.Ty.of_kind && Ty.within_value q.Ty.of_kind)
+  in
+  List.compare_lengths a.S.params b.S.params = 0
+  && List.exists opposite (List.concat (List.map2 slot a.S.params b.S.params))
+
 let check_overload_set env what (sigs : (decl * S.t) list) =
   let sigs = List.filter (fun (_, (s : S.t)) -> not (List.exists (fun (p : S.param) -> Ty.contains_error p.ty) s.params)) sigs in
   let passing t =
+    match t with
+    (* An explicit `^T` or `&T` type parameter keeps its mark: a call names
+       the `^` or `&` type in the open, so `T`, `^T` and `&T` overloads
+       differ (functions.md §4.1). *)
+    | Ty.Reference (Ty.Concept Ty.Type_value) | Ty.Roaming (Ty.Concept Ty.Type_value) -> t
+    (* Default: every other parameter, a new type included, is compared without its mode below. *)
+    | _ ->
     match Ty.strip_mode t with
     | Ty.Concept (Ty.Array_lit _) as t -> Entries.map_ty Nodes.Part.Elements Ty.strip_mode t
     (* Default: only an array literal's elements are passed without their mode; any other type, a
@@ -501,7 +584,9 @@ let check_overload_set env what (sigs : (decl * S.t) list) =
   let rec go seen = function
     | [] -> ()
     | ((d : decl), s) :: rest ->
-        (match List.find_opt (fun (_, t) -> params_key modes t = params_key modes s) seen with
+        (match
+           List.find_opt (fun (_, t) -> params_key modes t = params_key modes s && not (opposite_sides t s)) seen
+         with
         | Some ((first : decl), t) ->
             if params_key passing t <> params_key passing s then
               error env d.span
@@ -605,7 +690,7 @@ let check_implicit env (d : decl) (s : S.t) =
    §3.3). *)
 let check_constructor_target env (d : decl) (s : S.t) =
   match (s.kind, s.ret) with
-  | S.Constructor { member; fields; _ }, Ty.Named (tid, _) -> (
+  | S.Constructor { member; fields; associated = None; _ }, Ty.Named (tid, _) -> (
       let definition =
         match Type_decls.type_info_of_id env tid with Some { definition; _ } -> definition | None -> None
       in
@@ -651,7 +736,7 @@ let check_modes env (d : decl) (s : S.t) =
   | _ -> ());
   List.iter (fun (p : S.param) -> Type_decls.check_function_types env d.span p.S.ty) s.params;
   match s.kind with
-  | S.Constructor _ | S.Subscript -> ()
+  | S.Constructor { associated = None; _ } | S.Subscript -> ()
   | _ ->
       Type_decls.check_result env d.span
         (Printf.sprintf "%s returns" (quote s.name)) s.ret;
@@ -726,9 +811,75 @@ let register (tables : verbs) v (s : S.t) =
       | _ -> ())
   | S.Flip -> tables.flips := !(tables.flips) @ [ s ]
   | S.Subscript -> tables.subscripts := !(tables.subscripts) @ [ s ]
+  (* An associated function is filed where [build] made it. *)
+  | S.Constructor { associated = Some _; _ } -> ()
   | S.Constructor _ -> (
       match type_key s.ret with Some key -> Hashtbl.add tables.constructors key s | None -> ())
   | S.Function -> ()
+
+(* ---------------------------------------------------------------------- *)
+(* Requirements                                                           *)
+(* ---------------------------------------------------------------------- *)
+
+(* Each kind of those [d]'s package declares, each with the type parameter that
+   stands, in a requirement, for the type satisfying it. *)
+let package_kinds env (d : decl) =
+  List.filter_map
+    (fun (k : decl) ->
+      match k.kind with
+      | Kind_decl { name; value } ->
+          let inner =
+            Env.quietly env (fun env ->
+                Type_decls.kind_expr ~visiting:[ k.id ] env (Type_decls.scope_of k.file) value)
+          in
+          let tid = { Ty.package = k.package; name = name.N.Name.text } in
+          let self = Env.fresh_param env ~name:name.N.Name.text ~kind:Ty.Type_kind ~of_kind:(Ty.Declared_kind (tid, inner)) in
+          Some (tid, self)
+      (* Default: every other declaration declares no kind. *)
+      | Type_decl _ | Constant _ | Verb _ | Enum_map _ -> None)
+    (package env d.package).decls
+
+(* A declaration without a body is a requirement of the one kind of its
+   package that it writes where a type stands (generics.md §3.11), which
+   [Requirements] matches each type against. It names no other kind as a
+   type, and may introduce type and number parameters as any verb does,
+   which a match introduces too. *)
+let requirement env (tables : verbs) ~required (d : decl) (v : N.Verb_decl.t) =
+  let kinds = package_kinds env d in
+  let bound = List.map (fun ((tid : Ty.type_id), self) -> (tid.Ty.name, Ty.Type (Ty.Param self))) kinds in
+  let cite = Cite.spec "generics.md" [ "3.11" ] in
+  match v.N.Verb_decl.node with
+  | N.Verb_decl.Subscript _ ->
+      error env d.span (cite "a subscript has no requirement form: its result is the place its body projects, and a requirement has no body")
+  (* Default: every other verb, a new form included, may be a requirement. *)
+  | _ -> (
+      match build ~kinds:bound env tables d v with
+      | None -> ()
+      | Some s -> (
+          let mentions (self : Ty.param) =
+            List.exists
+              (Ty.exists (function
+                 | Ty.Param p -> p.Ty.id = self.Ty.id
+                 (* Default: any other type, a new one included, is not [self]. *)
+                 | _ -> false))
+              (s.S.ret :: Option.to_list s.S.abort
+              @ List.map (fun (p : S.param) -> p.S.ty) s.S.params
+              @ match s.S.kind with S.Constructor { associated = Some t; _ } -> [ t ] | _ -> [])
+          in
+          match List.filter (fun (_, self) -> mentions self) kinds with
+          | [ (tid, self) ] ->
+              Hashtbl.add tables.requirements tid { self; signature = s; span = d.span };
+              required := (tid, (d, s)) :: !required
+          | [] ->
+              error env d.span
+                (cite "a declaration without a body is a kind's requirement, and writes the name of a kind of its \
+                       package where a type stands; this one names none, so it needs a body")
+          | several ->
+              error env d.span
+                (cite @@ Printf.sprintf
+                   "a requirement names one kind as a type, and this one names %s; it introduces a parameter \
+                    of another kind, as `x T Other` does, or reaches one type of it through an associated alias"
+                   (String.concat " and " (List.map (fun ((tid : Ty.type_id), _) -> quote tid.Ty.name) several)))))
 
 (* What pass 4 reads and writes of the environment (docs/design/semantics.md §3):
    the names and types of passes 1 to 3, its own verbs group through its
@@ -747,13 +898,14 @@ type reads =
    environment's view of this pass's group. *)
 let run (env : reads Env.t) (tables : verbs) =
   promote env tables;
-  let built = ref [] in
+  let built = ref [] and required = ref [] in
   List.iter
     (fun pkg_name ->
       let pkg = package env pkg_name in
       List.iter
         (fun (d : decl) ->
           match d.kind with
+          | Verb v when v.N.Verb_decl.required -> requirement env tables ~required d v
           | Verb v -> (
               match build env tables d v with
               | None -> ()
@@ -762,7 +914,7 @@ let run (env : reads Env.t) (tables : verbs) =
                   built := (d, s) :: !built;
                   register tables v s)
           | Enum_map _ -> enum_map env tables d
-          | Constant _ | Type_decl _ -> ())
+          | Constant _ | Type_decl _ | Kind_decl _ -> ())
         pkg.decls)
     (Names.package_order (Env.names env));
   let built = List.rev !built in
@@ -775,32 +927,39 @@ let run (env : reads Env.t) (tables : verbs) =
       | S.Operator -> "operator " ^ s.name
       | S.Flip -> "operator ~"
       | S.Subscript -> "subscript"
+      | S.Constructor { associated = Some _; _ } -> "associated function " ^ s.name
       | S.Constructor { member; _ } ->
           "constructor " ^ Ty.to_string s.ret ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
     in
     (d.package, kind)
   in
+  let check_group group =
+    match group with
+    | [] | [ _ ] -> ()
+    | ((_, (s : S.t)) :: _) as group ->
+        let what =
+          match s.kind with
+          | S.Function -> "function"
+          | S.Method -> "method"
+          | S.Operator | S.Flip -> "operator"
+          | S.Subscript -> "subscript"
+          | S.Constructor _ -> "constructor"
+        in
+        check_overload_set env what group
+  in
+  (* Two requirements of one kind with one name follow the overload rules
+     of any two verbs (generics.md §3.11). *)
   List.iter
-    (fun group ->
-      match group with
-      | [] | [ _ ] -> ()
-      | ((_, (s : S.t)) :: _) as group ->
-          let what =
-            match s.kind with
-            | S.Function -> "function"
-            | S.Method -> "method"
-            | S.Operator | S.Flip -> "operator"
-            | S.Subscript -> "subscript"
-            | S.Constructor _ -> "constructor"
-          in
-          check_overload_set env what group)
+    (fun group -> check_group (List.map snd group))
+    (group_by (fun ((tid : Ty.type_id), item) -> (tid, key item)) (List.rev !required));
+  List.iter check_group
     (group_by
        (fun ((d, s) as item) ->
          match s.S.kind with
          (* A field constructor and a positional one are called with
             different brackets, so no call could confuse the two: each form
             is its own overload set. *)
-         | S.Constructor { member; fields; _ } ->
+         | S.Constructor { associated = None; member; fields; _ } ->
              ( d.package,
                "constructor " ^ type_head s.S.ret
                ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
@@ -838,4 +997,5 @@ let run (env : reads Env.t) (tables : verbs) =
   List.iter
     (fun pkg_name -> List.iter (Collect.check_import_overloads env) (package env pkg_name).files)
     (Names.package_order (Env.names env));
-  Foreign_decls.run (env :> Foreign_decls.reads Env.t) tables
+  Foreign_decls.run (env :> Foreign_decls.reads Env.t) tables;
+  Requirements.install env

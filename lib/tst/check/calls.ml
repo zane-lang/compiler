@@ -25,7 +25,7 @@ and verb_call_in env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t =
       match form with
       | N.Call_form.Function -> function_call env ~flow ctx span callee actuals abort_handle
       | N.Call_form.Method { is_mut } -> method_call env ~flow ctx span callee actuals ~is_mut abort_handle)
-  | N.Verb_call.Constructor { name; args; abort_handle } -> constructor_call env ctx span name args abort_handle
+  | N.Verb_call.Constructor { name; args; abort_handle } -> constructor_call env ~flow ctx span name args abort_handle
   | N.Verb_call.Op { op; left; right; swapped; abort_handle } ->
       operator env ~flow ctx span op left right ~swapped abort_handle
   | N.Verb_call.Flip { value; abort_handle } -> flip env ~flow ctx span value abort_handle

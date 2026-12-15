@@ -14,7 +14,7 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias Float = @primitives$F64;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 /// Advances the counter through the inclusive range, running the block once
 /// per step.

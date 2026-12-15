@@ -1,0 +1,56 @@
+package bad;
+
+/// Associated members (types.md §3.4). A member written after a type is
+/// fixed where its home package declares it, so none is a place.
+type Hued = enum [ amber, teal ];
+
+Unit repaint() {
+    Hued.amber = Hued.teal;
+    return Unit();
+}
+
+/// An associated function returns its result: it builds nothing, so it has
+/// no `init{}` to write.
+type Dialer = #struct { _level Int; }
+Dialer() => init{ _level = Int(1); }
+Int Dialer.full() => init{ _level = Int(9); }
+
+/// A reference type is returned as an owner or a reference, never bare.
+^Dialer Dialer.fresh() => Dialer();
+Dialer Dialer.stale() => Dialer();
+
+/// An associated function's result is what it declares, not its type, so
+/// the instantiation shorthand reaches only one that returns its type.
+Int Dialer.notches() => Int(12);
+
+Unit gauged() {
+    g ^Dialer = Dialer.fresh();
+    n Dialer = Dialer.stale();
+    q Dialer.notches();
+    return Unit();
+}
+
+/// An associated function declared on one instance of a generic type is
+/// reached only through that instance, an alias of another gets none.
+type Bindle[T Type] = struct { item T; }
+Int Bindle[Int].label() => Int(1);
+alias FloatBindle = Bindle[Float];
+
+Unit relabeled() {
+    n Int = FloatBindle.label();
+    return Unit();
+}
+
+/// An associated function that aborts owes its call a handler, and a
+/// constructor proper, which cannot abort, takes none.
+Int?Int Dialer.probed() {
+    abort Int(0);
+}
+
+Unit unhandledVacancy() {
+    n Int = Dialer.probed();
+    d Dialer = Dialer() ? e {
+        resolve Dialer();
+    }
+    return Unit();
+}

@@ -13,7 +13,7 @@ alias Float = @primitives$F64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 alias Row = @primitives$ListRef[Int];
 
 /// Advances the counter through the inclusive range, running the block once
@@ -109,7 +109,7 @@ Unit main() {
 	// Lists in a list: an inner list's header lives in the outer list's
 	// block, so a push to an element changes what an element read gives,
 	// and leaves the outer count as it was.
-	rows ListRef[Row] = @primitives$ListRef(Row);
+	rows ListRef[^Row] = @primitives$ListRef(^Row);
 	r Int(1);
 	r!to(n) {
 		rows!push(@primitives$ListRef(Int));

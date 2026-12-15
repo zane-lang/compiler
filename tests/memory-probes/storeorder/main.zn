@@ -8,7 +8,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);
@@ -43,7 +43,7 @@ Int growAndGive(this ListRef[Int], n Int) mut {
 	i!to(n) { this!push(i); }
 	return Int(4242);
 }
-^Engine growAndMake(this ListRef[Engine], n Int) mut {
+^Engine growAndMake(this ListRef[^Engine], n Int) mut {
 	i Int(1);
 	i!to(n) { this!push(Engine(i, String("fill"))); }
 	return Engine(Int(4242), String("new"));
@@ -59,9 +59,9 @@ Unit main() {
 	ints[Int(1)] = ints!growAndGive(Int(1000));
 	check(String("value element store whose right side grows the list"), @operators$equal(ints[Int(1)], Int(4242)));
 
-	engines ListRef[Engine] = @primitives$ListRef(Engine);
+	engines ListRef[^Engine] = @primitives$ListRef(^Engine);
 	engines!push(Engine(Int(1), String("e")));
-	pad2 ListRef[Engine] = @primitives$ListRef(Engine);
+	pad2 ListRef[^Engine] = @primitives$ListRef(^Engine);
 	pad2!push(Engine(Int(0), String("p")));
 	engines[Int(1)] = engines!growAndMake(Int(1000));
 	check(String("owner element store whose right side grows the list"), @operators$equal(engines[Int(1)].power, Int(4242)));

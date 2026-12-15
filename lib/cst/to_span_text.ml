@@ -39,9 +39,28 @@ let name_type d (x : Name_type.t) =
       name (deeper d) "ident" ident
 
 
+let rec kind d (x : Kind.t) =
+  match x.Kind.node with
+  | Kind.Value -> line d "kind Type" x.Kind.span
+  | Kind.Reference -> line d "kind #Type" x.Kind.span
+  | Kind.Named n ->
+      line d "kind Named" x.Kind.span;
+      name_type (deeper d) n
+  | Kind.And (l, r) ->
+      line d "kind and" x.Kind.span;
+      kind (deeper d) l;
+      kind (deeper d) r
+  | Kind.Or (l, r) ->
+      line d "kind or" x.Kind.span;
+      kind (deeper d) l;
+      kind (deeper d) r
+
 let concept d (x : Concept.t) =
   match x.Concept.node with
-  | Concept.Type -> line d "concept Type" x.Concept.span
+  | Concept.Kind { Kind.node = Kind.Value; _ } -> line d "concept Type" x.Concept.span
+  | Concept.Kind k ->
+      line d "concept Kind" x.Concept.span;
+      kind (deeper d) k
   | Concept.Named n ->
       line d "concept Named" x.Concept.span;
       name_type (deeper d) n
@@ -281,6 +300,7 @@ and body d (x : Body.t) =
   | Body.Shorthand e -> expr d e
   | Body.Longhand stats -> each d statement stats
   | Body.Foreign symbol -> name d "symbol" symbol
+  | Body.Required -> ()
 
 and statement d (x : Statement.t) =
   line d "statement" x.Statement.span;
@@ -340,7 +360,13 @@ and verb_decl d (x : Verb_decl.t) =
   | Verb_decl.Meth { name = n; this_type; this_introduces; params; ret_type; body = b; _ } ->
       name d "name" n;
       type_expr d this_type;
-      if this_introduces then line d "this_introduces" this_type.Type_expr.span;
+      (match this_introduces with
+      | None -> ()
+      | Some { Concept.node = Concept.Kind { Kind.node = Kind.Value; _ }; _ } ->
+          line d "this_introduces" this_type.Type_expr.span
+      | Some c ->
+          line d "this_introduces" this_type.Type_expr.span;
+          concept (deeper d) c);
       each d param params;
       ret_type_ d ret_type;
       body d b
@@ -382,6 +408,9 @@ and decl d (x : Decl.t) =
       name d "name" n;
       each d generic_param params;
       type_or_moulded d value
+  | Decl.Kind { name = n; value } ->
+      name d "name" n;
+      kind d value
   | Decl.EnumMap { enum; property; type_; entries } ->
       type_expr d enum;
       name d "property" property;

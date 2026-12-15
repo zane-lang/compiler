@@ -1083,7 +1083,7 @@ The SST's `TypeMember`, `TypeValue` and `DotAccess` resolve the same way:
 | SST node | Becomes one of |
 |---|---|
 | `DotAccess` | field read (a slot index); variant member read (abortable, sem-D13); enum-map read |
-| `TypeMember` | enum member; variant case; named constructor |
+| `TypeMember` | enum member; variant case; named constructor; associated function |
 | `TypeValue` | a type used as a value, an argument or operand that fills an explicit `Type` parameter (`generics.md` §5.3, `operators.md` §2.8): any type, typed `Type`, resolved like a written type over the enclosing verb's parameters, so its arguments and a verb type's result are checked where it is written; a roaming owner is rejected by the rule a `[ ]` argument follows (`Type_decls.type_argument`), with the same message |
 
 An expression that failed to type is an `Invalid` node of type `Ty.Error`
@@ -1180,9 +1180,19 @@ veiled type as it accepts the error type (sem-D4), except at the uses §3.8
 forbids: reading or writing a field, reading an enum map, naming an enum
 member through the parameter (`T.red`), a `match`, and calling the value as a
 function value. Each of those is reported where the body writes it, whether
-or not anything instantiates the body. `T(...)` and `T.name(...)` build a
-veiled value there and resolve in each instance. A method, function, operator
-or subscript on a veiled value resolves in each instance as well. A call
+or not anything instantiates the body. `T(...)` and `T.name(...)` resolve
+there against the constructors the kind of `T` requires, and build a veiled
+value; one the kind of `T` does not require is reported where the body writes it
+(`Veiled.unrequired_constructor`), and each instance resolves the call again
+against the type that fills `T`. A method on a veiled
+subject, and an operator or `~` on a veiled operand, resolves here against
+the requirements of the kind of its type (`Requirements.through`) and the
+verbs generic over a parameter; one the kind of the parameter does not require is reported
+where the body writes it (`Veiled.unrequired`), even when every instance
+would find a verb of the type that fills it. In each instance it resolves
+again, against the type that fills the parameter, which declares a match
+for each requirement in its home package. A function or subscript on a
+veiled value resolve in each instance without that check. A call
 with a veiled argument, whether of a method, a function, a constructor of
 either form, a case form, an operator, a subscript or a worker intrinsic, still resolves here when one
 overload takes it, and reports nothing when none does or several do. The
@@ -1418,6 +1428,26 @@ then the named constructors. `Countdown()` with no name always reaches the
 constructors. When a variant declares none, the error suggests naming a case
 instead.
 
+**An associated function is a named constructor that writes a return
+type.** `Int Synth.maxVoices() => Int(16);` is declared after its type and
+called as `Synth.maxVoices()`, and it returns what it declares, which need not
+be `Synth` (`types.md` §3.4). The grammar's associated-function form, a
+return type before `Type.name(...)`, lowers to a constructor declaration whose
+`returns` is set, and pass 4 builds it as a `Signature.Constructor` whose
+`associated` holds the type it is written after: its result is the declared return type, checked as any
+verb's result is, and it is filed among the constructors of the type it is
+written after, so a call to `Type.name` reaches it the way it reaches a named
+constructor. One written after an applied type, as `Int Box[Int].tag()`,
+is reached only through a type that fits that one, so an alias of
+`Box[Float]` has no `tag` (`Constructor_calls`); a requirement written
+after a kind, as `Int Capped.cap();`, pairs the owners as it pairs
+parameters. It builds nothing, so its body has no `init{ }`, and the result
+is not compared with the type the name builds. It may abort, so its call owes a
+handler as a function's does, while a constructor proper takes none
+(`Constructor_calls.constructor_handler`). No member written after a type
+is a place: pass 5 reports an assignment to `Type.name` (`types.md` §3.4).
+Associated constants and aliases are not implemented (docs/spec-divergences.md).
+
 **A name that fixes every type argument builds that type.** An alias such as
 `alias IntPick = Pick[Int]` and a type parameter bound in an instance each
 name a type with no argument left to infer. A generic constructor
@@ -1512,6 +1542,153 @@ same `Provenance.report` ([`lowering.md`](lowering.md) §7). One rule finds the 
 supplied a type, for a wrong-kind type and a concept type alike
 (`Type_decls.supplier`): the first argument that fills a type parameter with
 a type that holds it.
+
+**Kinds** (`generics.md` §3.3, §3.6, §3.12). A type parameter carries a
+kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either` or a
+declared kind. `Either` is the compiler's, `Ty.either_kind`, a declared kind
+of no package whose expression is `Type or #Type`. No declaration reuses
+`Either` or `Type` (`lexical.md` §4.5): a type, alias or kind named
+`Either` is reported and never filed (`Collect.provided_kind`), and one
+named `Type` is a parse error, since `Type` is a keyword token. Only a `kind`
+declaration's right-hand side combines kinds with `and` and `or`: the
+grammar reads an expression after a parameter's name only to reject it
+(`Parser_nodes.kind_concept`), with a message naming `kind` and `Either`. A `kind` declaration is filed among the
+types of its package and expanded where it is written, as an alias is
+(`Type_decls.kind_expr`), keeping its name for messages; pass 3 reports a
+kind defined in terms of itself and one no type satisfies once, at its
+declaration (`Type_decls.check_kind_decls`). Satisfaction compares sides of
+the value/reference axis (`Ty.kind_sides`, `Type_decls.satisfies`): a
+concrete type by whether it is a reference type, a type parameter by
+entailment of the kind of the parameter, and an `&X` or `^X` by `X`. An explicit type
+argument is checked with the deferred kind checks, once every type is
+defined (`Type_decls.report_kinds`); an alias's argument is checked first
+against the kind of the alias's own parameter, then its expansion against
+the target's (`Type_decls.check_alias_kinds`), so `alias Holster[T Armed] =
+Int` holds `T` to `Armed` though `Int` takes no parameter. An inferred one
+where the instance
+is requested (`Instances.unsatisfied`), at the argument it was read from; a
+generic body that passes its own parameter on to a parameter of a kind it does
+not satisfy is reported where it does so, through `veiled_error`. A value
+mould's field whose type is a bare parameter, and an `&` over a parameter,
+are checked at the declaration (`Type_decls.define`, `check_marker`).
+
+**A kind's requirements** (`generics.md` §3.11, §3.12). A package-scope
+verb written without a body (`Body.Required` in the grammar, `required` on
+`Sst.Nodes.Verb_decl`) is a requirement. Pass 4 builds its signature with
+each kind of its package bound to a type parameter of its own
+(`Verb_signatures.requirement`), so each kind name it writes stands for one
+type at every occurrence; one that writes no kind, two kinds, or is a
+subscript is reported at the declaration. A requirement may introduce type
+and number parameters as any verb does, and another kind enters it only as
+the kind of one of them. A requirement
+is filed under its kind (`Env.verbs.requirements`), never among the
+signatures that lookup on a concrete type reads. A concrete type satisfies a
+declared kind when it satisfies a kind expression that names it and its home
+package declares a verb of the same form, name and signature, with the type
+where the requirement writes a kind name, apart from parameter names, so an explicit `T Type` or
+`n @concepts$Int` slot pairs with the candidate's slot of the same concept
+whatever it is named; a
+generic verb matches with its own parameters inferred, each satisfying a
+kind as introduced
+(`Requirements.missing`). Where the requirement introduces a parameter, the
+match must introduce one in its place, of the same concept, so a concrete
+type or a wider kind there is no match (`Requirements.introduces_alike`).
+A declared kind with no requirements of its own is compared as its kind
+expression (`Requirements.resolved`), so `kind A = Target;` is `Target`
+there, while a kind with requirements of its own stays distinct, and kinds
+joined by `and`, or by `or`, compare as the sets of what they join
+(`Requirements.same_kind`). A body
+that passes its own type parameter on to a parameter of a kind it lacks is
+reported at that call, naming the first requirement of the kind of the callee's parameter that the kind of the passed parameter does not
+carry (`Requirements.uncarried`). A type parameter carries the requirements of each
+kind that the kind of the parameter names through `and`
+(`Type_decls.carries`), and a kind declared with `A or B` carries what
+both branches carry (§3.11). A generic body reaches them through
+`Requirements.carried_requirements`, which keeps a requirement of `A` under
+`or` when `B` carries one alike: of the same form and name, each matching
+the other with the parameter in place of both kinds, apart from parameter
+names, `mut` included (`Requirements.same_requirement`). Only the place
+where `A` or `B` stands for the satisfying type is replaced; in
+`f(this A, x T A)` the `A` of `T` stays. Requirements alike in this way
+are kept once, whether `K` declares them or carries them. Passing a parameter on is judged
+by declared kind: an `or` carries a kind both branches name. Two requirements of
+one kind with one name are one overload set, checked as any verbs' are
+(`Verb_signatures.run`). Requirements exist only
+once pass 4 has run, so pass 3's kind checks, and pass 4's own, wait until
+`Requirements.install` hands `Type_decls` the check; a wrong-kind argument
+then names the first requirement the type has no match for. The check and
+the checks waiting for it live in the compilation's own type tables
+(`Env.kind_requirements`), so no state outlives a compilation, and the
+waiting checks report from inside pass 4 at the positions they check, which
+`Semantics` sorts with every other diagnostic. A declared kind is expanded
+where it is named, once per compilation (`Type_decls.kind_decl`), and one
+that would expand to more than `Type_decls.kind_limit` kinds is reported at
+its declaration and is `Ty.Error_kind`, so a chain of declarations that
+each name the declaration before them twice stays linear. `Ty.Error_kind`
+is the kind of anything that failed to resolve: an unknown name, a type
+named as a kind, a cycle, or an expansion past the limit. Each is reported
+once where it fails; afterwards, as `Ty.Error` does for a type, every type
+satisfies it and it entails, and is entailed by, every kind
+(`Type_decls.entails`), a parameter of it may be stored as a value or a
+reference (`Ty.within_value`), a veiled value of it reports no missing
+requirement (`Veiled.unrequired`), and the checker requests no instance of
+a verb with a parameter of it (`Instances.request`), so nothing else it
+caused is reported. A
+compiler-provided type has no home package, so it satisfies no kind with
+requirements.
+
+**A verb's `T` is an object type** (`generics.md` §3.10, `functions.md`
+§4.1). Overload resolution holds every value argument without its mode
+(`Overloads.held`), so a settled owner, a roaming owner and an `&` value fill
+a bare `T` with the same object type, and the mode of the parameter
+determines acceptance (`modes_agree`). Nested in a type, an open parameter never binds an
+`&` or `^` type (`Ty.unify`): `ListRef[T]` does not match `ListRef[&Enemy]`,
+and a verb writes `ListRef[&T #Type]`, a marked introduction that a verb's
+signature may write in any type argument (`Type_decls.generic_arg`), with the
+kind of the parameter within `#Type`. An explicit parameter written `^T Kind` or
+`&T Kind` keeps its mark on the parameter's type (`Ty.Roaming` or
+`Ty.Reference` over `Type_value`), so `T`, `^T` and `&T` overloads differ, and
+it takes only a type argument written with the same mark, filling `T` with the
+object type (`Overloads.bind_explicit`). Two generic overloads that differ only
+by kinds on opposite sides of the axis are distinct
+(`Verb_signatures.opposite_sides`). A candidate with an inferred type that does
+not satisfy the kind of its parameter is not viable (`Overloads.kind_misses`).
+When no candidate of a phase is viable, the call is a no-match type error
+(functions.md §5) whose hint names the kind of the parameter missed (`Overloads.kind_missed`),
+unless every miss is a bare literal or a type parameter of the calling body:
+those are reported at their origin, the literal with the advice to wrap it
+(generics.md §3.12), since a type with no home package satisfies no kind
+that carries a requirement (`Type_decls.unsatisfied_because`).
+`@controlflow$run` has a bare-`T` and an `&T` overload, and the argument's
+type alone selects one (`Overloads.try_candidate`). The container primitives
+add an `&T` overload of each verb over references: `ArrayRef[&T, n]`'s and
+`ListRef[&T]`'s subscripts, `ListRef[&T]`'s `push`, `size`, `remove` and
+`swapRemove`, and the constructor `@primitives$ListRef(&T #Type)`. A
+`ListRef` also has an overload of each over owners, `ListRef[^T #Type]`,
+beside the overload over values, `ListRef[T Type]`, and the constructor
+`@primitives$ListRef(^T #Type)`; `List`'s and `ListRef`'s value overloads
+take `T Type`.
+
+**A header's `^` or `&` argument** (`generics.md` §3.10, §8.5). A type
+argument may write `^` or `&` on a reference type. A closed `^X` argument is
+kept as the owner form, bare `X`, inside the type (`Ty.owner_args`, applied
+by `Type_decls.apply` and `Ty.subst`), so `ListRef[^Enemy]` and the
+`ListRef[Enemy]` the checker builds are one type, printed with its `^`
+(`Ty.to_string`, through `Ty.reference_type`, which pass 3 installs from its
+table once every type is defined), and `ArrayRef[^X, n]` is
+`ArrayRef[X, n]`; a `^` over a parameter stays until an instance fills it.
+So the type a later phase reads holds no trace of a written `^X`: every check of a
+mark runs where the type is written, on the arguments as written
+(`Type_decls.check_marks`, whose messages spell the type that way), and
+once. The mark is checked once every type is defined, against the storage the
+argument reaches (`Type_decls.reaches`, `report_marks`): a `ListRef`'s
+element takes no bare reference type, a field takes no `^` type, and a
+parameter its type writes `&` on takes no `&` type. The walk follows the
+fields of every header the argument is passed on through, and an alias's
+target, and the report names that path from the type written down to the
+storage. In a verb, a type parameter that may be a reference type is a bare
+owner at a `ListRef` element. A list of owners is written `ListRef[^X]`
+throughout the fixtures, and `ListRef(^X)` builds an empty one.
 
 **Where `^` is written, beyond what the spec shows.**
 - A function type's `^T` result over a type parameter is filled by a value

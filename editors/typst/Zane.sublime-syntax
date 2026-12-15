@@ -46,6 +46,8 @@ contexts:
       scope: keyword.control.zane
     - match: "(?<![\\p{Alphabetic}0-9_])type(?![\\p{Alphabetic}0-9])"
       scope: keyword.control.zane
+    - match: "(?<![\\p{Alphabetic}0-9_])kind(?![\\p{Alphabetic}0-9])"
+      scope: keyword.control.zane
     - match: "(?<![\\p{Alphabetic}0-9_])Type(?![\\p{Alphabetic}0-9])"
       scope: support.type.zane
     - match: "(?<![\\p{Alphabetic}0-9_])enum(?![\\p{Alphabetic}0-9])"

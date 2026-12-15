@@ -14,7 +14,7 @@ alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias Console = @runtime$Console;
-alias Pool[T Type, S Type, E Type] = @primitives$WorkerPool[T, S, E];
+alias Pool[T Either, S Type, E Type] = @primitives$WorkerPool[T, S, E];
 alias Source = @primitives$EventSource;
 
 type Bool = struct {

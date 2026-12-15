@@ -22,6 +22,9 @@ type kind =
       export : N.Name.t option;
     }
   | Verb of N.Verb_decl.t
+  (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
+     kind's name is uppercase-initial and lives in the types' namespace. *)
+  | Kind_decl of { name : N.Name.t; value : N.Kind.t }
   | Enum_map of {
       enum : N.Type_expr.t;
       property : N.Name.t;
@@ -102,17 +105,44 @@ type names = {
   decls : (int, decl) Hashtbl.t;
 }
 
+(* A declared kind's requirements (generics.md §3.11) are signatures, which
+   pass 4 builds after pass 3 has run. Until pass 4 installs the check of
+   them ([Type_decls.install_requirements]), a kind's requirements are taken
+   as met, and each check of a written type's arguments waits in [pending]
+   to be run once more, with them. One compilation's tables hold its own, so
+   no check of one program runs against another's requirements. *)
+type kind_requirements = {
+  (* The first requirement of the kind [tid] that a concrete type declares
+     no match for, in words. *)
+  mutable missing : Ty.t -> Ty.type_id -> string option;
+  (* Whether a declared kind has requirements of its own. *)
+  mutable has_requirements : Ty.type_id -> bool;
+  mutable ready : bool;
+  pending : (unit -> unit) Queue.t;
+}
+
 type types = {
   type_infos : (int, type_info) Hashtbl.t;
   type_infos_by_id : (Ty.type_id, type_info) Hashtbl.t;
   alias_infos : (int, alias_info) Hashtbl.t;
   table : Types.t;
+  requirements : kind_requirements;
+  kinds : (int, Ty.kind_expr * int * bool) Hashtbl.t;
 }
 
 type deferred = {
   marks : (Ty.t * Span.t) Queue.t;
   kinds : (Ty.t * (Ty.arg * Span.t) list * Span.t) Queue.t;
+  (* Checks of type arguments as written, `^` included, against the
+     storage they reach (generics.md §3.10), run once every type is
+     defined. *)
+  marked_args : (unit -> unit) Queue.t;
 }
+
+(* A kind's requirement (generics.md §3.11): a declaration without a body
+   in the home package of the kind of [self], whose [signature] writes
+   [self] wherever it writes the name of the kind of [self]. *)
+type requirement = { self : Ty.param; signature : Signature.t; span : Span.t }
 
 type verbs = {
   signatures : (int, Signature.t) Hashtbl.t;
@@ -127,6 +157,9 @@ type verbs = {
   own_numbers : (int, string list) Hashtbl.t;
   handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
   foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
+  (* Each declared kind's requirements, keyed by its type id; kept apart from
+     [signatures], so lookup on a concrete type never finds one. *)
+  requirements : (Ty.type_id, requirement) Hashtbl.t;
 }
 
 type requests = {
@@ -178,6 +211,8 @@ module Type_table : sig
   val view : types -> t
   val deferred : t -> deferred option
   val table : t -> Types.t
+  val requirements : t -> kind_requirements
+  val kinds : t -> (int, Ty.kind_expr * int * bool) Hashtbl.t
   val type_info : t -> int -> type_info option
   val type_info_of_id : t -> Ty.type_id -> type_info option
   val alias_info : t -> int -> alias_info option
@@ -200,6 +235,8 @@ module Verbs : sig
   val enum_maps : t -> Ty.type_id * string -> enum_map list option
   val handle_kind : t -> Ty.type_id -> Nodes.Decl.handle_kind option
   val foreign_verb : t -> int -> Nodes.Foreign.t option
+  val requirements : t -> Ty.type_id -> requirement list
+  val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
 end
 
 type report = { diagnostic : Diagnostic.t; about : Span.t option; veiled : bool }
@@ -324,7 +361,8 @@ module Core : sig
   val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
   val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
   val fresh_decl_id : [> `Decl_ids ] t -> int
-  val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+  val fresh_param :
+    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
   val fresh_local_id : [> `Local_ids ] t -> int
   val fresh_block_id : [> `Block_ids ] t -> int
   val next_block_id : [> `Block_ids ] t -> int
@@ -360,7 +398,8 @@ val error : [> `Diagnostics ] t -> Span.t -> string -> unit
 val veiled_error : [> `Diagnostics ] t -> Span.t -> string -> unit
 val error_here : [> `Diagnostics | `Provenance ] t -> Span.t -> string -> unit
 val fresh_decl_id : [> `Decl_ids ] t -> int
-val fresh_param : [> `Param_ids ] t -> name:string -> kind:Ty.kind -> Ty.param
+val fresh_param :
+    [> `Param_ids ] t -> name:string -> kind:Ty.kind -> of_kind:Ty.kind_expr -> Ty.param
 val fresh_local_id : [> `Local_ids ] t -> int
 val fresh_block_id : [> `Block_ids ] t -> int
 val next_block_id : [> `Block_ids ] t -> int

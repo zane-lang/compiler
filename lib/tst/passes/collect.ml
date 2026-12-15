@@ -38,6 +38,7 @@ let declaration env (tables : names) pkg file (d : N.Decl.t) =
       make (Type_decl { name; params; value; alias = false })
   | N.Decl.Alias { name; params; value } ->
       make (Type_decl { name; params; value; alias = true })
+  | N.Decl.Kind { name; value } -> make (Kind_decl { name; value })
   | N.Decl.EnumMap { enum; property; type_; entries } ->
       make (Enum_map { enum; property; type_; entries })
   | N.Decl.Verb v -> make (Verb v)
@@ -47,15 +48,33 @@ let declaration env (tables : names) pkg file (d : N.Decl.t) =
    identifier would leave a plain identifier naming two declarations with no
    call site to choose between them. Functions overload, and pass 4 decides
    whether two functions may overload each other. *)
+(* A declaration named `Either`, which names a kind the compiler
+   provides beside `Type` and `#Type` (generics.md §3.3). It reuses an
+   identifier in scope (lexical.md §4.5), so it is reported and never
+   filed. *)
+let provided_kind env span ~what =
+  error env span
+    (Cite.spec "lexical.md" [ "4.5" ] @@ Printf.sprintf
+       "`Either` names a kind the compiler provides beside `Type` and `#Type`, and %s may not \
+        reuse an identifier in scope"
+       what)
+
 let file_under_names env (pkg : package) (decl : decl) =
   let report_twice (first : decl) at what =
     Scope.report_duplicate env at ~what (decl_name decl) ~first:first.span
   in
   match decl.kind with
+  | Type_decl { name; alias; _ } when name_of name = "Either" ->
+      provided_kind env name.N.Name.span ~what:(if alias then "an alias" else "a type")
+  | Kind_decl { name; _ } when name_of name = "Either" -> provided_kind env name.N.Name.span ~what:"a kind"
   | Type_decl { name; alias; _ } -> (
       match Hashtbl.find_opt pkg.types (name_of name) with
       | Some first ->
           report_twice first name.N.Name.span (if alias then "alias" else "type")
+      | None -> Hashtbl.replace pkg.types (name_of name) decl)
+  | Kind_decl { name; _ } -> (
+      match Hashtbl.find_opt pkg.types (name_of name) with
+      | Some first -> report_twice first name.N.Name.span "kind"
       | None -> Hashtbl.replace pkg.types (name_of name) decl)
   | Constant { name; _ } -> (
       match Hashtbl.find_opt pkg.values (name_of name) with
