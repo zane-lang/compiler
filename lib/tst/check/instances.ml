@@ -239,7 +239,13 @@ let request env ?(args = []) (s : S.t) subst at =
   | _ when s.generics <> [] && not (check_kinds env s subst at args) -> false
   | S.Declared id, Some requests when s.generics <> [] ->
       let bound = binding_args s subst in
-      if List.exists (fun (_, a) -> Ty.arg_contains_error a) bound then true
+      (* An instance for an argument that failed to resolve, or of a verb
+         with a parameter of an unresolved kind (Ty.Error_kind), would only report
+         again what was reported where it failed. *)
+      if
+        List.exists (fun (_, a) -> Ty.arg_contains_error a) bound
+        || List.exists (fun (g : Ty.param) -> Ty.has_error_kind g.Ty.of_kind) s.generics
+      then true
       else
         let key =
           string_of_int id ^ ":"

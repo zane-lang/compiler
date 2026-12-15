@@ -45,6 +45,8 @@ let call env span (p : Ty.param) =
 (* `T(...)` or `T.name(...)` on a type parameter, where the kind of the
    parameter requires no such constructor. *)
 let unrequired_constructor env span (p : Ty.param) member =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
   let written = p.Ty.name ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member in
   veiled_error env span
     (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
@@ -57,6 +59,8 @@ let unrequired_constructor env span (p : Ty.param) member =
    requires no such verb, and no verb generic over a type parameter takes
    it. *)
 let unrequired env span ~form ~name (p : Ty.param) =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
   veiled_error env span
     (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
        "this applies the %s %s to a veiled value, whose type is the type parameter %s, and its kind \

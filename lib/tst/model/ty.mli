@@ -10,6 +10,7 @@ type kind_expr =
   | Declared_kind of type_id * kind_expr
   | And_kind of kind_expr * kind_expr
   | Or_kind of kind_expr * kind_expr
+  | Error_kind
 
 type param = { id : int; name : string; kind : kind; of_kind : kind_expr }
 
@@ -42,6 +43,7 @@ and verb = { this_ : t option; params : t list; ret : t; abort : t option; is_mu
 
 val either_kind : kind_expr
 val kind_sides : kind_expr -> bool * bool
+val has_error_kind : kind_expr -> bool
 val within_value : kind_expr -> bool
 val within_reference : kind_expr -> bool
 val kind_to_string : kind_expr -> string

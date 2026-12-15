@@ -57,7 +57,7 @@ let same_name (wanted : S.t) (c : S.t) =
 let rec resolved verbs (k : Ty.kind_expr) =
   match k with
   | Ty.Declared_kind (tid, inner) when Verbs.requirements verbs tid = [] -> resolved verbs inner
-  | Ty.Declared_kind _ | Ty.Value_kind | Ty.Reference_kind -> k
+  | Ty.Declared_kind _ | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> k
   | Ty.And_kind (a, b) -> Ty.And_kind (resolved verbs a, resolved verbs b)
   | Ty.Or_kind (a, b) -> Ty.Or_kind (resolved verbs a, resolved verbs b)
 
@@ -77,7 +77,7 @@ let rec same_kind (a : Ty.kind_expr) (b : Ty.kind_expr) =
   match (a, b) with
   | Ty.And_kind _, _ | _, Ty.And_kind _ -> same_set (joined ~conj:true a) (joined ~conj:true b)
   | Ty.Or_kind _, _ | _, Ty.Or_kind _ -> same_set (joined ~conj:false a) (joined ~conj:false b)
-  | Ty.Value_kind, Ty.Value_kind | Ty.Reference_kind, Ty.Reference_kind -> true
+  | Ty.Value_kind, Ty.Value_kind | Ty.Reference_kind, Ty.Reference_kind | Ty.Error_kind, Ty.Error_kind -> true
   | Ty.Declared_kind (x, _), Ty.Declared_kind (y, _) -> x = y
   (* Default: two different forms of kind, a new one included, differ. *)
   | _ -> false
@@ -241,7 +241,7 @@ let rec carried (k : Ty.kind_expr) =
   | Ty.Or_kind (a, b) ->
       let on_b = carried b in
       List.filter (fun tid -> List.mem tid on_b) (carried a)
-  | Ty.Value_kind | Ty.Reference_kind -> []
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> []
 
 (* Whether two requirements [a] and [b], each with one type in place of
    [r.self], are one requirement (generics.md §3.11): of the same form and
@@ -270,7 +270,7 @@ let rec carried_requirements ~verbs (k : Ty.kind_expr) (t : Ty.t) =
   | Ty.Or_kind (a, b) ->
       let on_b = carried_requirements ~verbs b t in
       List.filter (fun r -> List.exists (same_requirement ~verbs r) on_b) (carried_requirements ~verbs a t)
-  | Ty.Value_kind | Ty.Reference_kind -> []
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> []
 
 (* The requirements of the kind of [p] that [wanted] selects, each with
    [p] itself in place of [r.self], veiled: what a generic body may apply to a

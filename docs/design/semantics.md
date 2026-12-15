@@ -1623,8 +1623,17 @@ waiting checks report from inside pass 4 at the positions they check, which
 `Semantics` sorts with every other diagnostic. A declared kind is expanded
 where it is named, once per compilation (`Type_decls.kind_decl`), and one
 that would expand to more than `Type_decls.kind_limit` kinds is reported at
-its declaration and stands for every type, so a chain of declarations that
-each name the declaration before them twice stays linear. A
+its declaration and is `Ty.Error_kind`, so a chain of declarations that
+each name the declaration before them twice stays linear. `Ty.Error_kind`
+is the kind of anything that failed to resolve: an unknown name, a type
+named as a kind, a cycle, or an expansion past the limit. Each is reported
+once where it fails; afterwards, as `Ty.Error` does for a type, every type
+satisfies it and it entails, and is entailed by, every kind
+(`Type_decls.entails`), a parameter of it may be stored as a value or a
+reference (`Ty.within_value`), a veiled value of it reports no missing
+requirement (`Veiled.unrequired`), and the checker requests no instance of
+a verb with a parameter of it (`Instances.request`), so nothing else it
+caused is reported. A
 compiler-provided type has no home package, so it satisfies no kind with
 requirements.
 

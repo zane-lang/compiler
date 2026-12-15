@@ -32,13 +32,16 @@ type type_id = { package : string; name : string }
    and concept type; `#Type`, every reference type; a declared kind, by its
    identity and the kind expression it names; or two kinds joined by `and`
    or `or`. A declared kind's requirements (§3.11) are found by its
-   identity. *)
+   identity. [Error_kind] stands for a kind that failed to resolve, which
+   its declaration reports once; every type satisfies it, and it entails,
+   and is entailed by, every kind, as [Error] does for a type. *)
 type kind_expr =
   | Value_kind
   | Reference_kind
   | Declared_kind of type_id * kind_expr
   | And_kind of kind_expr * kind_expr
   | Or_kind of kind_expr * kind_expr
+  | Error_kind
 
 (* A type or number parameter, introduced by a type's header or at its first
    marked occurrence in a verb signature (generics.md §3.2). [id] is unique
@@ -116,6 +119,7 @@ let either_kind = Declared_kind (either_id, Or_kind (Value_kind, Reference_kind)
 (* Whether a value type, and whether a reference type, can satisfy [k]:
    `and` keeps what both sides can, `or` what either can (§3.3). *)
 let rec kind_sides = function
+  | Error_kind -> (false, false)
   | Value_kind -> (true, false)
   | Reference_kind -> (false, true)
   | Declared_kind (_, k) -> kind_sides k
@@ -129,10 +133,19 @@ let rec kind_sides = function
 (* Whether only value types and concept types can satisfy [k], and whether
    only reference types can (§3.3). A kind no type satisfies is within
    both. *)
+(* Whether [k] contains the kind of a declaration that failed (Error_kind),
+   which every check accepts after its declaration reports it. *)
+let rec has_error_kind = function
+  | Error_kind -> true
+  | Declared_kind (_, k) -> has_error_kind k
+  | And_kind (a, b) | Or_kind (a, b) -> has_error_kind a || has_error_kind b
+  | Value_kind | Reference_kind -> false
+
 let within_value k = not (snd (kind_sides k))
 let within_reference k = not (fst (kind_sides k))
 
 let rec kind_to_string = function
+  | Error_kind -> "<error>"
   | Value_kind -> "Type"
   | Reference_kind -> "#Type"
   | Declared_kind (id, _) -> id.name

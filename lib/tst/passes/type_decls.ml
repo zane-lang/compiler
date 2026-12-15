@@ -487,7 +487,7 @@ let rec names_kind (inner : Ty.kind_expr) tid =
   | Ty.Declared_kind (t, i) -> t = tid || names_kind i tid
   | Ty.And_kind (a, b) -> names_kind a tid || names_kind b tid
   | Ty.Or_kind (a, b) -> names_kind a tid && names_kind b tid
-  | Ty.Value_kind | Ty.Reference_kind -> false
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> false
 
 (* Whether every requirement [outer] demands is one a type parameter of
    kind [inner] carries (generics.md §3.12). A requirement is carried by
@@ -495,7 +495,7 @@ let rec names_kind (inner : Ty.kind_expr) tid =
    another's is not done (docs/design/semantics.md). *)
 let rec carries env inner (outer : Ty.kind_expr) =
   match outer with
-  | Ty.Value_kind | Ty.Reference_kind -> true
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> true
   | Ty.Declared_kind (tid, o) -> ((not ((requirements env).Env.has_requirements tid)) || names_kind inner tid) && carries env inner o
   | Ty.And_kind (a, b) -> carries env inner a && carries env inner b
   | Ty.Or_kind (a, b) -> carries env inner a || carries env inner b
@@ -509,9 +509,11 @@ let sides_entail inner outer =
    [inner] carries every requirement [outer] demands. A type parameter
    satisfies another kind by this rule inside a generic body (generics.md
    §3.12). A type satisfies `A or B` by satisfying one of the two, so each
-   branch of an `or` must entail [outer]. *)
+   branch of an `or` must entail [outer]. A kind that failed to resolve
+   entails, and is entailed by, every kind: its declaration reported it. *)
 let rec entails env inner outer =
   match inner with
+  | _ when Ty.has_error_kind inner || Ty.has_error_kind outer -> true
   | Ty.Or_kind (a, b) when not (sides_entail inner outer && carries env inner outer) -> entails env a outer && entails env b outer
   (* Default: any other kind, a new one included, is judged whole. *)
   | _ -> sides_entail inner outer && carries env inner outer
@@ -520,6 +522,7 @@ let rec entails env inner outer =
    it is a reference type. *)
 let rec satisfies_kind env (t : Ty.t) ~reference (k : Ty.kind_expr) =
   match k with
+  | Ty.Error_kind -> true
   | Ty.Value_kind -> not reference
   | Ty.Reference_kind -> reference
   | Ty.Declared_kind (tid, inner) -> satisfies_kind env t ~reference inner && (requirements env).Env.missing t tid = None
@@ -545,7 +548,7 @@ let rec satisfies env (t : Ty.t) k =
    [k] includes. *)
 let rec missing_requirement env (t : Ty.t) (k : Ty.kind_expr) =
   match k with
-  | Ty.Value_kind | Ty.Reference_kind -> None
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> None
   | Ty.Declared_kind (tid, inner) -> (
       match (requirements env).Env.missing t tid with
       | Some m -> Some (tid, m)
@@ -1006,7 +1009,7 @@ and kind_sized ~visiting ~on_cycle env scope (k : N.Kind.t) : Ty.kind_expr * int
   | N.Kind.Named n -> (
       match resolve_head env scope n with
       | Declared ({ kind = Kind_decl _; _ } as d) -> kind_decl ~visiting ~on_cycle env d
-      | Unknown -> (Ty.either_kind, 1, false)
+      | Unknown -> (Ty.Error_kind, 1, false)
       (* Default: a type, an intrinsic, a concept type or a parameter, a new
          head included, is no kind. *)
       | _ ->
@@ -1015,11 +1018,11 @@ and kind_sized ~visiting ~on_cycle env scope (k : N.Kind.t) : Ty.kind_expr * int
                "%s is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or \
                 a declared kind"
                (quote (name_type_text n)));
-          (Ty.either_kind, 1, false))
+          (Ty.Error_kind, 1, false))
 
 (* A kind declaration [d] expanded, once per compilation unless its
-   expansion meets a cycle. One past [kind_limit] stands for every type, as
-   an unresolved kind does, so the declarations built on it stay small, and
+   expansion meets a cycle. One past [kind_limit] is [Ty.Error_kind], as
+   an unresolved kind is, so the declarations built on it stay small, and
    [check_kind_decls] reports the first of them. *)
 and kind_decl ~visiting ~on_cycle env (d : decl) =
   let memo = Type_table.kinds (Env.types env) in
@@ -1027,26 +1030,27 @@ and kind_decl ~visiting ~on_cycle env (d : decl) =
   | Some (e, n, _), _ -> (e, n, false)
   | None, _ when List.mem d.id visiting ->
       on_cycle d.id;
-      (Ty.either_kind, 1, true)
+      (Ty.Error_kind, 1, true)
   | None, Kind_decl { name; value } ->
       let inner, n, cyclic = kind_sized ~visiting:(d.id :: visiting) ~on_cycle env (scope_of d.file) value in
       let e, size, first =
-        if n = past_limit then (Ty.either_kind, past_limit, false)
-        else if 1 + n > kind_limit then (Ty.either_kind, past_limit, true)
+        if n = past_limit then (Ty.Error_kind, past_limit, false)
+        else if 1 + n > kind_limit then (Ty.Error_kind, past_limit, true)
         else (Ty.Declared_kind ({ Ty.package = d.package; name = name.N.Name.text }, inner), 1 + n, false)
       in
       if not cyclic then Hashtbl.replace memo d.id (e, size, first);
       (e, size, cyclic)
   (* Default: only a kind declaration is expanded here. *)
-  | None, _ -> (Ty.either_kind, 1, false)
+  | None, _ -> (Ty.Error_kind, 1, false)
 
 (* Whether a kind written as [k] declares nothing that no type satisfies,
-   apart from a declared kind it names, which its own declaration reports. *)
+   apart from a declared kind it names, which its own declaration reports,
+   and a kind that failed to resolve, which is reported where it fails. *)
 let rec unsatisfiable_here (k : Ty.kind_expr) =
-  let empty k = Ty.kind_sides k = (false, false) in
+  let empty k = Ty.kind_sides k = (false, false) && not (Ty.has_error_kind k) in
   match k with
   | Ty.Declared_kind _ -> false
-  | Ty.Value_kind | Ty.Reference_kind -> false
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> false
   | Ty.And_kind (a, b) | Ty.Or_kind (a, b) ->
       unsatisfiable_here a || unsatisfiable_here b
       || (empty k && not (declared_empty a || declared_empty b))
@@ -1054,7 +1058,7 @@ let rec unsatisfiable_here (k : Ty.kind_expr) =
 and declared_empty = function
   | Ty.Declared_kind (_, inner) -> Ty.kind_sides inner = (false, false)
   | Ty.And_kind (a, b) | Ty.Or_kind (a, b) -> declared_empty a && declared_empty b
-  | Ty.Value_kind | Ty.Reference_kind -> false
+  | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> false
 
 (* The kind of a parameter as introduced: resolved, and reported where it
    is written when no type can satisfy it (generics.md §3.3). *)

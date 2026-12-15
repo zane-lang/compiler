@@ -73,3 +73,22 @@ kind Ply9 = Ply8 and Ply8;
 kind Ply10 = Ply9 and Ply9;
 kind Ply11 = Ply10 and Ply10;
 kind Ply12 = Ply11 and Ply11;
+
+/// A kind that fails to resolve is reported once, where it fails, and
+/// every use of it is then accepted: passing it on, applying a verb, a
+/// field of it and an argument to it report nothing more, as for a type
+/// that fails to resolve.
+kind Smudged = Inkless;
+Unit stamp(x T #Type) => Unit();
+Unit smudged(x T Smudged) {
+    stamp(x);
+    x:blot();
+    return Unit();
+}
+type Blotted[T Smudged] = struct { first T; }
+Unit lamped(x T Lamp) => stamp(x);
+Unit pinged(x T Ping) => stamp(x);
+Unit inkless() {
+    smudged(Int(1));
+    return Unit();
+}

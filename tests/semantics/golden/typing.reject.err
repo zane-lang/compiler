@@ -1018,6 +1018,10 @@ File "fixtures/typing/reject/bad/kinds.zn", line 73, characters 6-11:
 73 | kind Ply10 = Ply9 and Ply9;
    |      ^^^^^
 Error: the kind `Ply10` expands to more than 1024 kinds, since each declared kind it names is written out in full where it is named; name fewer kinds, or the same kind fewer times
+File "fixtures/typing/reject/bad/kinds.zn", line 81, characters 16-23:
+81 | kind Smudged = Inkless;
+   |                ^^^^^^^
+Error: no type named `Inkless` is in scope
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
 5 |     reads Int() => outer;
   |                    ^^^^^
