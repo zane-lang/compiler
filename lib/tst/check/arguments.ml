@@ -31,5 +31,3 @@ let any_error actuals = List.exists (fun a -> Ty.contains_error a.aty) actuals
 
 let any_failed actuals = List.exists (fun a -> Ty.contains_failure a.aty) actuals
 
-(* A call with a veiled argument but no failed one still resolves, quietly. *)
-let any_veiled actuals = any_error actuals && not (any_failed actuals)

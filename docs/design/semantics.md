@@ -782,7 +782,9 @@ type table as its definition. Type equality is then structural equality on
 `Ty.Error` and a veiled type equal only themselves, so a search, a
 deduplication or a lookup never matches a type that failed to resolve.
 `Ty.agrees` checks an actual type against an expected one, and accepts
-`Ty.Error` and a veiled type at any depth (sem-D4).
+`Ty.Error` at any depth (sem-D4), and a veiled type only where the expected
+type is that veiled type itself; `Ty.unify` binds an open parameter to it but matches it against no
+other type (`generics.md` §3.8).
 
 `Type_id` is the defining package's identity
 ([`separate-compilation.md`](separate-compilation.md) sep-C10) plus the name. That is also how a symbol will
@@ -1175,11 +1177,14 @@ no more instances.
 
 Every generic verb is also checked once where it is declared, with each
 type parameter standing for a **veiled** type (`Ty.Veiled`). A veiled value is
-one whose type is a type parameter (`generics.md` §3.8). Every check accepts a
-veiled type as it accepts the error type (sem-D4), except at the uses §3.8
-forbids: reading or writing a field, reading an enum map, naming an enum
-member through the parameter (`T.red`), a `match`, and calling the value as a
-function value. Each of those is reported where the body writes it, whether
+one whose type is a type parameter (`generics.md` §3.8). A veiled type is a
+type of its own, equal to no other, so a veiled value fills a parameter of
+its type `T` or of a type parameter of a kind the kind of `T` satisfies, and a
+declaration, a return or a parameter of a concrete type takes none. The
+uses §3.8 forbids besides are reported by name: reading or writing a field,
+reading an enum map, naming an enum member through the parameter
+(`T.red`), a `match`, a subscript of the value, which no kind requires
+(`Veiled.subscript`), and calling the value as a function value. Each of those is reported where the body writes it, whether
 or not anything instantiates the body. `T(...)` and `T.name(...)` resolve
 there against the constructors the kind of `T` requires, and build a veiled
 value; one the kind of `T` does not require is reported where the body writes it
@@ -1191,11 +1196,12 @@ verbs generic over a parameter; one the kind of the parameter does not require i
 where the body writes it (`Veiled.unrequired`), even when every instance
 would find a verb of the type that fills it. In each instance it resolves
 again, against the type that fills the parameter, which declares a match
-for each requirement in its home package. A function or subscript on a
-veiled value resolve in each instance without that check. A call
+for each requirement in its home package. A call
 with a veiled argument, whether of a method, a function, a constructor of
-either form, a case form, an operator, a subscript or a worker intrinsic, still resolves here when one
-overload takes it, and reports nothing when none does or several do. The
+either form, a case form, an operator, a subscript or a worker intrinsic,
+resolves here as any call does, and one that no overload takes, or that
+several take, is reported where the body writes it; a no-match names the
+parameter of the veiled argument. The
 call's result keeps the overload's result type. In `echoed(x).level`, with
 `T echoed(x T Type)`, the field read is therefore of a veiled value and is
 reported, and so is `(k + k).held.level` when `+` is declared on

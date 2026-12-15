@@ -4,7 +4,7 @@
    never appears here, because it is expanded where it is written (sem-D5), so two
    spellings of one type are one [t], and [same] compares two types
    structurally. A check of an actual type against an expected one calls
-   [agrees], which also accepts [Error] and [Veiled] at any depth.
+   [agrees], which also accepts [Error] at any depth.
 
    The intrinsic namespaces supply types too. Those are [Intrinsic], carrying
    the namespace they live in -- `primitives` or `runtime` -- rather than a
@@ -646,13 +646,14 @@ let is_roaming = function Roaming _ -> true | _ -> false
    deduplicates types or looks one up calls [same], since an [Error] there
    would match every type it is compared with. [agrees] checks an actual
    type against an expected one:
-   [Error] and [Veiled], on either side and at any depth, agree with every
-   type, so an expression that failed to type draws no second diagnostic
-   (sem-D4). *)
+   [Error], on either side and at any depth, agrees with every type, so an
+   expression that failed to type draws no second diagnostic (sem-D4). [agrees]
+   accepts a [Veiled] type, a type parameter's in a generic body, only
+   where that same [Veiled] type is expected (generics.md §3.8). *)
 let rec compare_with ~tolerant a b =
   let unknown_leaf = function
-    | Error | Veiled _ -> true
-    | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ -> false
+    | Error -> true
+    | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ -> false
   in
   (tolerant && (unknown_leaf a || unknown_leaf b))
   ||
@@ -746,8 +747,8 @@ let rec fixes_no_type = function
 let rec unify ~open_ (s : subst) pattern actual : subst option =
   let is_open p = List.exists (fun q -> q.id = p.id) open_ in
   match (pattern, actual) with
-  (* Default: an unknown pattern matches whatever the argument is, a new type included. *)
-  | (Error | Veiled _), _ -> Some s
+  (* Default: a pattern that failed to resolve matches whatever the argument is, a new type included. *)
+  | Error, _ -> Some s
   (* An open parameter binds even to [Error], so a type that failed to
      resolve -- or a generic body checked with its parameters unknown -- still
      fixes the parameter, and code that depends on the parameter is accepted
@@ -763,8 +764,13 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
       | Some (Number _) -> None
       | None -> (
           if fixes_no_type actual then None else Some ((p.id, Type actual) :: s)))
-  (* Default: an unknown argument matches whatever the pattern is, a new type included. *)
-  | _, (Error | Veiled _) -> Some s
+  (* Default: an argument that failed to type matches whatever the pattern is, a new type included. *)
+  | _, Error -> Some s
+  (* A veiled value is of its own type parameter, which no other type
+     equals (generics.md §3.8). *)
+  | Veiled x, Veiled y -> if x.id = y.id then Some s else None
+  (* Default: a veiled pattern against any other argument, a new type included, matches nothing. *)
+  | Veiled _, _ -> None
   (* `^T` over a type parameter takes an owner when it is filled with a
      reference type and borrows a value otherwise (memory.md §2.9), so a
      function type's `^T` is filled from a value type's result written bare.

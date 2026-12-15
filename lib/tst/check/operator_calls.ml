@@ -31,7 +31,15 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
   (* An operator on a veiled operand is one the kind of its type requires
      (generics.md §3.8), or one generic over the parameter, such as one on
      `Box[T]`, which an operand of another type brings. *)
-  let veiled = List.filter_map (fun (e : T.Expr.t) -> Requirements.veiled_param e.T.Expr.ty) passed in
+  let veiled =
+    List.fold_left
+      (fun kept (e : T.Expr.t) ->
+        match Requirements.veiled_param e.T.Expr.ty with
+        (* Both operands of one parameter bring its requirements once. *)
+        | Some p when not (List.exists (fun (q : Ty.param) -> q.Ty.id = p.Ty.id) kept) -> kept @ [ p ]
+        | Some _ | None -> kept)
+      [] passed
+  in
   let required =
     List.concat_map
       (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Operator && s.S.name = token))
@@ -46,7 +54,6 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
     match veiled with
     | p :: _ -> Veiled.unrequired env span ~form:"operator" ~name:(quote token) p
     | [] ->
-        if not (any_veiled actuals) then
           error env span
             (Printf.sprintf "no operator %s is declared for %s in the home package of either operand"
                (quote token) (describe_args actuals))
@@ -70,7 +77,6 @@ let flip_call env ~flow ctx span value handle =
     match veiled with
     | Some p -> Veiled.unrequired env span ~form:"operator" ~name:"`~`" p
     | None ->
-    if not (any_veiled [ actual ]) then
       error env span
         (Printf.sprintf "no operator `~` is declared for %s in its home package"
            (quote (Ty.to_string value.T.Expr.ty)))

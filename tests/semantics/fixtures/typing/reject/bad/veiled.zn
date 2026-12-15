@@ -120,3 +120,24 @@ Int pouchedLevel(x T Type) => match (Knapsack.full(x)) {
     v full => v.level;
     empty => Int(0);
 }
+
+// A veiled value is of its own type parameter and of no other type
+// (§3.8): a function, a subscript or a declaration of a concrete type
+// takes none, and no kind requires a subscript, so a body subscripts no
+// veiled value.
+kind Whittled = Type;
+Unit whittle(this Whittled, other Whittled);
+type Roost = struct { width Int; }
+(this Roost)[i Int] => this.width;
+Unit feedOne(x Int) => Unit();
+Unit fed(x T Whittled) {
+    feedOne(x);
+    return Unit();
+}
+Int roosted(r Roost, x T Whittled) => r[x];
+Int perched(x T Whittled) => x[Int(0)];
+Unit carved(x T Whittled) {
+    width Int = x;
+    x:whittle(Int(1));
+    return Unit();
+}

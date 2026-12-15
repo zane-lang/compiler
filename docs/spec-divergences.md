@@ -126,23 +126,6 @@ the call when it fixes the value on every run before the call.
 
 ---
 
-## 18. A generic body's function calls and subscripts are held to its requirements only per instance
-
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#38-a-generic-body-reaches-a-veiled-value-only-through-the-requirements-of-the-kind-of-its-type)
-§3.8: a generic body reaches a veiled value only through the requirements of
-the kind of its type, and every call on one resolves against those requirements.
-
-**Compiler** — a method call, an operator (and so a derived operator's
-desugared operators), `~`, and `T(...)` or `T.name(...)` on a type parameter
-resolve against the requirements of the kind of the parameter, and a call
-the requirements do not declare is reported where it is written. A function
-call that passes a veiled value and a subscript are still checked per
-instance: a concrete parameter accepts a veiled argument, since the checker
-treats a veiled type as not yet known when it unifies. Reconciling needs
-every call with a veiled argument resolved against the requirements.
-
----
-
 ## 19. Associated constants and associated aliases are not implemented
 
 **Spec** — [`types.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/types.md#34-associated-members) §3.4: a type may
@@ -214,8 +197,10 @@ sees a stand-in, up to 2^24 waits at once, the next, which was §15,
 when the compiler began computing the locals a `comptime` call names from
 the statements before the call, and the next when the spec forbade
 shadowing for every declaration, which the compiler had forbidden for locals
-alone, and the last, which was §21, when a parameter of kind `A` began carrying
-a requirement of `B` that `A` declares under its own name.
+alone, the next, which was §21, when a parameter of kind `A` began carrying
+a requirement of `B` that `A` declares under its own name, and the last,
+which was §18, when the checker stopped accepting a veiled value where
+another type is expected.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -573,3 +558,16 @@ a requirement of `B` that `A` declares under its own name.
   fills a parameter of kind `B` when each requirement of `B`, read for the
   parameter, equals one `A` carries apart from parameter names
   ([`design/semantics.md`](design/semantics.md) §9, "A kind's requirements").
+
+- **A generic body's function calls and subscripts waited for an
+  instance.** The spec has a generic body reach a veiled value "only
+  through the requirements of the kind of its type"
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#38-a-generic-body-reaches-a-veiled-value-only-through-the-requirements-of-the-kind-of-its-type)
+  §3.8), and names "a subscript, which no kind requires" among the uses a
+  body may not make. The compiler resolved methods, operators and
+  constructors against the requirements, but accepted a veiled value
+  wherever any type was expected, so `g(x)` with `g(x Int)`, and `x[i]`, were checked
+  only in each instance. A veiled type now equals only itself: a call
+  that passes one resolves, or fails to, where the body writes it, and a
+  subscript of a veiled value is reported there
+  ([`design/semantics.md`](design/semantics.md) sem-D12).
