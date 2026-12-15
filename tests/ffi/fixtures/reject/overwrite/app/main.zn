@@ -29,7 +29,7 @@ Unit reopen(this Owner, file ^fs$File) mut {
 	return Unit();
 }
 
-type Box[T Type or #Type] = #struct {
+type Box[T Either] = #struct {
 	v T;
 }
 

@@ -207,7 +207,7 @@ package app
   decl Verb Slot | Slot[T](held T Valued) => init{ held; }
   decl Type Pointer | type Pointer[T Owned] = #struct { at &T; }
   decl Verb Pointer | Pointer[T](at &T #Type) => init{ at; }
-  decl Verb packed | ^Crate[T] packed(held ^T Type or #Type) => Crate(held)
+  decl Verb packed | ^Crate[T] packed(held ^T Either) => Crate(held)
   decl Verb slotted | Slot[T] slotted(held T Type) => Slot(held)
   decl Verb touched | Int touched(at &T Owned) => Int(1)
   decl Verb widened | ^Crate[T] widened(held T Valued) => Crate(held)
@@ -436,7 +436,7 @@ package app
           expr Var crew | crew
   decl Type Holder | type Holder[T Type] = #struct { item T; }
   decl Verb Holder | Holder[T](item T Type) => init{ item; }
-  decl Verb relayed | ^T relayed(seed ^T Type or …  ^T = seed; return kept; }
+  decl Verb relayed | ^T relayed(seed ^T Either) …  ^T = seed; return kept; }
   decl Verb zeroed | ^T zeroed(like T Type) { made ^T(0); return made; }
   decl Verb describe | String describe(corner Cor … ht] => String("bottom"); }
     param corner | corner Corner
@@ -861,11 +861,11 @@ package app
           expr Var y | y
           expr Var x | x
   decl Verb Pair.zeros | Pair[T].zeros(T Type) => i … ft = T(0); right = T(0); }
-  decl Type Duo | type Duo[T Type or #Type] = #struct { left T; right T; }
+  decl Type Duo | type Duo[T Either] = #struct { left T; right T; }
   decl Type Rack | type Rack[T Type] = #struc … itives$ListRef[^Duo[T]]; }
-  decl Type Tally | type Tally[T Type or #Type … ] = #struct { count Int; }
+  decl Type Tally | type Tally[T Either, n @co … ] = #struct { count Int; }
   decl Verb Rack | Rack[T](T Type) => init{ d … itives$ListRef(^Duo[T]); }
-  decl Verb Tally | Tally[T, n](T Type or #Typ … => init{ count = Int(0); }
+  decl Verb Tally | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
   decl Verb Tally | Tally[&T, n](&T #Type, n @ … => init{ count = Int(0); }
   decl Type Grid | type Grid[T Type, n @conce … s Tally[Array[T, n], n]; }
   decl Verb Grid | Grid[T, n](T Type, n @conc … = Tally(Array[T, n], n); }
@@ -909,9 +909,9 @@ package app
   decl Verb emptyOf | ^@primitives$ListRef[T] em …  => @primitives$ListRef(T)
   decl Verb emptyOf | ^@primitives$ListRef[^T] e … => @primitives$ListRef(^T)
   decl Verb zeroOf | T zeroOf(T Type) => T(0)
-  decl Verb sized | Int sized(this Int, T Type or #Type) => this
+  decl Verb sized | Int sized(this Int, T Either) => this
   decl Verb sized | Int sized(this Int, &T #Type) => this
-  decl Verb bump | Unit bump(this Int, T Type …  Int(1)); return Unit(); }
+  decl Verb bump | Unit bump(this Int, T Eith …  Int(1)); return Unit(); }
   decl Verb unusedZero | T unusedZero(T Type) => T(0)
   decl Verb takers | Unit takers() { duos ^@pri … [Float]); return Unit(); }
     block | { duos ^@primitives$ListRe … [Float]); return Unit(); }
@@ -1026,7 +1026,7 @@ package app
             expr Var n | n
   decl Verb markOf | Int markOf(value T #Type) => Int(1)
   decl Verb keptOf | Int keptOf(value &T #Type) => Int(2)
-  decl Verb modeNamed | Int modeNamed(T Type or #Type) => Int(1)
+  decl Verb modeNamed | Int modeNamed(T Either) => Int(1)
   decl Verb modeNamed | Int modeNamed(^T #Type) => Int(2)
   decl Verb modeNamed | Int modeNamed(&T #Type) => Int(3)
   decl Verb storedBy | Int storedBy(value T Type) => Int(1)
@@ -1974,14 +1974,14 @@ instances
         expr Init | init{ at; }
           field at | at
             expr Var at | at
-  instance packed with T = @primitives$I64 | ^Crate[T] packed(held ^T Type or #Type) => Crate(held)
-    param held | held ^T Type or #Type
+  instance packed with T = @primitives$I64 | ^Crate[T] packed(held ^T Either) => Crate(held)
+    param held | held ^T Either
     block | => Crate(held)
       stat Return | => Crate(held)
         expr Construct Crate | Crate(held)
           expr Var held | held
-  instance packed with T = app$Gauge | ^Crate[T] packed(held ^T Type or #Type) => Crate(held)
-    param held | held ^T Type or #Type
+  instance packed with T = app$Gauge | ^Crate[T] packed(held ^T Either) => Crate(held)
+    param held | held ^T Either
     block | => Crate(held)
       stat Return | => Crate(held)
         expr Construct Crate | Crate(held)
@@ -2156,16 +2156,16 @@ instances
         expr Init | init{ item; }
           field item | item
             expr Var item | item
-  instance relayed with T = @primitives$I64 | ^T relayed(seed ^T Type or …  ^T = seed; return kept; }
-    param seed | seed ^T Type or #Type
+  instance relayed with T = @primitives$I64 | ^T relayed(seed ^T Either) …  ^T = seed; return kept; }
+    param seed | seed ^T Either
     block | { kept ^T = seed; return kept; }
       stat Let | kept ^T = seed;
         local kept | kept
         expr Var seed | seed
       stat Return | return kept;
         expr Var kept | kept
-  instance relayed with T = shapes$Shape | ^T relayed(seed ^T Type or …  ^T = seed; return kept; }
-    param seed | seed ^T Type or #Type
+  instance relayed with T = shapes$Shape | ^T relayed(seed ^T Either) …  ^T = seed; return kept; }
+    param seed | seed ^T Either
     block | { kept ^T = seed; return kept; }
       stat Let | kept ^T = seed;
         local kept | kept
@@ -2208,28 +2208,28 @@ instances
           field duos | duos = @primitives$ListRef(^Duo[T])
             expr Construct @primitives$ListRef | @primitives$ListRef(^Duo[T])
               expr Type_arg ^app$Duo[@primitives$I64] | ^Duo[T]
-  instance Tally with T = @primitives$Array[@primitives$I64, 4], n = 4 | Tally[T, n](T Type or #Typ … => init{ count = Int(0); }
+  instance Tally with T = @primitives$Array[@primitives$I64, 4], n = 4 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = [@primitives$I64?@primitives$String|app$Duo[@primitives$I64]], n = 1 | Tally[T, n](T Type or #Typ … => init{ count = Int(0); }
+  instance Tally with T = [@primitives$I64?@primitives$String|app$Duo[@primitives$I64]], n = 1 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = [@primitives$I64|@primitives$F64], n = 1 | Tally[T, n](T Type or #Typ … => init{ count = Int(0); }
+  instance Tally with T = [@primitives$I64|@primitives$F64], n = 1 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
           field count | count = Int(0)
             expr Construct @primitives$I64 | Int(0)
               expr Integer_lit | 0
-  instance Tally with T = app$Duo[&shapes$Shape], n = 3 | Tally[T, n](T Type or #Typ … => init{ count = Int(0); }
+  instance Tally with T = app$Duo[&shapes$Shape], n = 3 | Tally[T, n](T Either, n @c … => init{ count = Int(0); }
     block | => init{ count = Int(0); }
       stat Return | => init{ count = Int(0); }
         expr Init | init{ count = Int(0); }
@@ -2276,7 +2276,7 @@ instances
       stat Return | => T(0)
         expr Construct @primitives$I64 | T(0)
           expr Integer_lit | 0
-  instance sized with T = app$Duo[@primitives$F64] | Int sized(this Int, T Type or #Type) => this
+  instance sized with T = app$Duo[@primitives$F64] | Int sized(this Int, T Either) => this
     param this | Int
     block | => this
       stat Return | => this
@@ -2286,7 +2286,7 @@ instances
     block | => this
       stat Return | => this
         expr Var this | this
-  instance bump with T = app$Duo[@primitives$I64] | Unit bump(this Int, T Type …  Int(1)); return Unit(); }
+  instance bump with T = app$Duo[@primitives$I64] | Unit bump(this Int, T Eith …  Int(1)); return Unit(); }
     param this | Int
     block | { this = @operators$add(this, Int(1)); return Unit(); }
       stat Assign | this = @operators$add(this, Int(1));
@@ -2316,7 +2316,7 @@ instances
       stat Return | => Int(2)
         expr Construct @primitives$I64 | Int(2)
           expr Integer_lit | 2
-  instance modeNamed with T = app$Mark | Int modeNamed(T Type or #Type) => Int(1)
+  instance modeNamed with T = app$Mark | Int modeNamed(T Either) => Int(1)
     block | => Int(1)
       stat Return | => Int(1)
         expr Construct @primitives$I64 | Int(1)

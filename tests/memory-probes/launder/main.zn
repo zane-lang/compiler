@@ -6,7 +6,7 @@ package launder;
 alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
-alias ListRef[T Type or #Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 alias PortRef = &Port;
 
 Unit inner(body @concepts$Block[@primitives$Unit]) {

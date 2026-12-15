@@ -29,18 +29,18 @@ Player(score Int) => init{ score; name = String("p"); }
 
 /// A wrapper whose `fill` introduces its element type at the return slot of
 /// `make`'s type, as `core`'s `ArrayRef.fill` does.
-type Box[T Type or #Type, n @concepts$Int] = #struct {
+type Box[T Either, n @concepts$Int] = #struct {
 	_items @primitives$ArrayRef[T, n];
 }
 
-Box[T, n].fill(n @concepts$Int, make [^T Type or #Type|Slot]) => init{
+Box[T, n].fill(n @concepts$Int, make [^T Either|Slot]) => init{
 	_items = @primitives$ArrayRef.fill(n, make);
 }
 
-(this Box[T Type or #Type, n @concepts$Int])[index Int] => this._items[index];
+(this Box[T Either, n @concepts$Int])[index Int] => this._items[index];
 
 /// `T` introduced at a parameter slot of `f`'s type.
-Int applied(f [Int|T Type or #Type], value T) => f(value);
+Int applied(f [Int|T Either], value T) => f(value);
 
 Unit check(ok Bool) {
 	yes String.escaped("yes\n");

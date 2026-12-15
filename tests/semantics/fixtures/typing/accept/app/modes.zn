@@ -13,7 +13,7 @@ Int keptOf(value &T #Type) => Int(2);
 
 /// Explicit `T`, `^T` and `&T` parameters overload one another: a call
 /// writes the `^` or `&` type in the open.
-Int modeNamed(T Type or #Type) => Int(1);
+Int modeNamed(T Either) => Int(1);
 Int modeNamed(^T #Type) => Int(2);
 Int modeNamed(&T #Type) => Int(3);
 

@@ -107,8 +107,11 @@ and verb = {
    own after [Intrinsics.last_param], through [Env.fresh_param]. *)
 let fresh_param counter ~name ~kind ~of_kind = { id = Fresh.next counter; name; kind; of_kind }
 
-(* `Type or #Type`, which `core` names `Either`: every type. *)
-let either_kind = Or_kind (Value_kind, Reference_kind)
+(* `Either`, which the compiler provides beside `Type` and `#Type`
+   (generics.md §3.3): every type, `Type or #Type`, and no requirement.
+   It belongs to no package, so its id's package is empty. *)
+let either_id = { package = ""; name = "Either" }
+let either_kind = Declared_kind (either_id, Or_kind (Value_kind, Reference_kind))
 
 (* Whether a value type, and whether a reference type, can satisfy [k]:
    `and` keeps what both sides can, `or` what either can (§3.3). *)

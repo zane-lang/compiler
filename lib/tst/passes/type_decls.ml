@@ -859,6 +859,13 @@ let resolve_head env scope (name : N.Name_type.t) : head =
           | d :: _ ->
               Uses.add (Env.uses env) id.N.Name.span (Uses.Decl d.id);
               Declared d
+          (* `Either` is a kind the compiler provides (generics.md §3.3), never a type. *)
+          | [] when text = "Either" ->
+              error env span
+                (Cite.spec "generics.md" [ "3.3" ]
+                   "`Either` is a kind, a concept type whose values are types, and a kind is never \
+                    storage; a verb introduces a parameter of it, as in `x T Either`");
+              Unknown
           | [] ->
               let hint = missing_import_hint env scope.file text ~members:(package_types env) in
               error env span (Printf.sprintf "no type named %s is in scope%s" (quote text) hint);
@@ -917,6 +924,11 @@ let rec kind_expr ?(visiting = []) ?(on_cycle = fun (_ : int) -> ()) env scope (
   | N.Kind.Reference -> Ty.Reference_kind
   | N.Kind.And (a, b) -> Ty.And_kind (go a, go b)
   | N.Kind.Or (a, b) -> Ty.Or_kind (go a, go b)
+  (* `Either` is the compiler's, as `Type` and `#Type` are; a program that
+     declares a kind of that name reaches its own instead. *)
+  | N.Kind.Named ({ N.Name_type.node = N.Name_type.Ident { N.Name.text = "Either"; _ }; _ } as n)
+    when Env.quietly env (fun quiet -> resolve_head quiet scope n) = Unknown ->
+      Ty.either_kind
   | N.Kind.Named n -> (
       match resolve_head env scope n with
       | Declared ({ kind = Kind_decl { name; value }; _ } as d) ->
@@ -933,8 +945,8 @@ let rec kind_expr ?(visiting = []) ?(on_cycle = fun (_ : int) -> ()) env scope (
       | _ ->
           error env n.N.Name_type.span
             (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
-               "%s is not a kind: a type parameter's concept is `Type`, `#Type`, a declared \
-                kind, or kinds joined by `and` and `or`"
+               "%s is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or \
+                a declared kind"
                (quote (name_type_text n)));
           Ty.either_kind)
 

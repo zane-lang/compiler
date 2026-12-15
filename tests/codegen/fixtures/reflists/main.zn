@@ -29,7 +29,7 @@ Unit set(this Player, score Int) mut {
 }
 
 /// A generic owner of a list, filled with an `&` type below.
-type Bench[T Type or #Type] = #struct {
+type Bench[T Either] = #struct {
 	_seats @primitives$ListRef[T];
 }
 

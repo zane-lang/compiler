@@ -5,7 +5,7 @@ package elemfield;
 
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
-alias ListRef[T Type or #Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 type Bolt = #struct { n Int; }
 Bolt(n Int) => init{ n; }

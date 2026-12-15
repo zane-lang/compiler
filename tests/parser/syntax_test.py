@@ -272,19 +272,29 @@ class DeclarationTests(ParserSyntaxTestCase):
     def test_a_kind_joins_kinds_with_and_and_or(self) -> None:
         # generics.md §3.3, syntax.md §1.6: a `kind` declaration names a kind
         # expression, `and` binds tighter than `or`, and parentheses group an
-        # operand after either word. An introduction writes a kind where it
-        # writes `Type`: on a parameter, in a header, on a subject and in a
-        # function type's slot.
-        self.assert_parses("kind Either = Type or #Type;")
+        # operand. Only that right-hand side combines kinds: an introduction
+        # names one kind where it writes `Type`, on a parameter, in a header,
+        # on a subject and in a function type's slot.
+        self.assert_parses("kind Both = Type or #Type;")
         self.assert_parses("kind Owned = #Type and (Type or #Type);")
         self.assert_parses("kind Named = Either and Weapon or Type;")
-        self.assert_parses("type Box[T Type or #Type] = #struct { value T; }")
+        self.assert_parses("kind Grouped = (Type or #Type) and Weapon;")
+        self.assert_parses("type Box[T Either] = #struct { value T; }")
         self.assert_parses("Unit keep(value ^T #Type) => Unit();")
-        self.assert_parses("Unit look(at &T Either and Weapon) => Unit();")
-        self.assert_parses("Unit work(this S Type or #Type) => Unit();")
-        self.assert_parses("Unit fill(make [^T Type or #Type|Int]) => Unit();")
-        # `kind` is a keyword, so it names nothing else.
+        self.assert_parses("Unit look(at &T Armed) => Unit();")
+        self.assert_parses("Unit work(this S Either) => Unit();")
+        self.assert_parses("Unit fill(make [^T Either|Int]) => Unit();")
+        self.assert_rejects("type Box[T Type or #Type] = #struct { value T; }")
+        self.assert_rejects("Unit look(at &T Either and Weapon) => Unit();")
+        self.assert_rejects("Unit work(this S (Type or #Type)) => Unit();")
+        self.assert_rejects("Unit fill(make [^T Type or #Type|Int]) => Unit();")
+        # lexical.md §4.4: `kind`, `type` and `alias` are reserved, so they
+        # name nothing else.
         self.assert_rejects("Unit use() { kind Int(1); }")
+        self.assert_rejects("kind Int = Int(2);")
+        self.assert_rejects("Unit use() { type Int(1); }")
+        self.assert_rejects("Unit use() { alias Int(1); }")
+        self.assert_rejects("Unit use() { x Int = p$kind; }")
         self.assert_rejects("kind Bare;")
 
     def test_an_explicit_type_parameter_may_write_a_mark(self) -> None:

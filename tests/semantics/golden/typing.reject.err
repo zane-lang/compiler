@@ -834,9 +834,9 @@ File "fixtures/typing/reject/bad/growing.zn", line 5, characters 47-64:
 5 | type Grow[T Type] = variant { done Unit; more Grow[Array[T, 2]]; }
   |                                               ^^^^^^^^^^^^^^^^^
 Error: `Grow` holds itself at a growing argument: its case `more` passes `@primitives$Array[T, 2]` as `T` of `Grow`; where a type leads back to itself, each argument it passes back is one of its own parameters as written or names none of them
-File "fixtures/typing/reject/bad/growing.zn", line 9, characters 58-75:
-9 | type Inner[U Type or #Type] = #variant { done Unit; more Outer[ListRef[U]]; }
-  |                                                          ^^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/growing.zn", line 9, characters 51-68:
+9 | type Inner[U Either] = #variant { done Unit; more Outer[ListRef[U]]; }
+  |                                                   ^^^^^^^^^^^^^^^^^
 Error: `Inner` holds itself at a growing argument: its case `more` passes `@primitives$ListRef[U]` as `T` of `Outer`; where a type leads back to itself, each argument it passes back is one of its own parameters as written or names none of them
 File "fixtures/typing/reject/bad/growing.zn", line 11, characters 51-68:
 11 | type ValInner[U Type] = variant { done Unit; more ValOuter[List[U]]; }
@@ -918,80 +918,76 @@ File "fixtures/typing/reject/bad/interpolation.zn", line 16, characters 11-16:
 16 |         \%tally");
    |           ^^^^^
 Error: an interpolation site requires `@primitives$String`, and this is `@primitives$I64`, with no implicit constructor between them
-File "fixtures/typing/reject/bad/kinds.zn", line 10, characters 14-28:
-10 | kind Never = Type and #Type;
-   |              ^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/kinds.zn", line 9, characters 14-28:
+9 | kind Never = Type and #Type;
+  |              ^^^^^^^^^^^^^^
 Error: no type satisfies `Type and #Type`: every type is a value type or a reference type, never both (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 11, characters 6-12:
-11 | kind Looped = Looped or Type;
+File "fixtures/typing/reject/bad/kinds.zn", line 10, characters 6-12:
+10 | kind Looped = Looped or Type;
    |      ^^^^^^
 Error: the kind `Looped` is defined in terms of itself (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 12, characters 6-10:
-12 | kind Ping = Pong;
+File "fixtures/typing/reject/bad/kinds.zn", line 11, characters 6-10:
+11 | kind Ping = Pong;
    |      ^^^^
 Error: the kind `Ping` is defined in terms of itself (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 13, characters 6-10:
-13 | kind Pong = Ping;
+File "fixtures/typing/reject/bad/kinds.zn", line 12, characters 6-10:
+12 | kind Pong = Ping;
    |      ^^^^
 Error: the kind `Pong` is defined in terms of itself (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 14, characters 13-20:
-14 | kind Lamp = Lantern;
+File "fixtures/typing/reject/bad/kinds.zn", line 13, characters 13-20:
+13 | kind Lamp = Lantern;
    |             ^^^^^^^
-Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, a declared kind, or kinds joined by `and` and `or` (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 17, characters 18-32:
-17 | Unit nothing(x T Type and #Type) => Unit();
-   |                  ^^^^^^^^^^^^^^
-Error: no type satisfies `Type and #Type`: every type is a value type or a reference type, never both (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 21, characters 15-21:
-21 | Unit stored(x Either) => Unit();
+Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or a declared kind (generics.md §3.3)
+File "fixtures/typing/reject/bad/kinds.zn", line 19, characters 15-21:
+19 | Unit stored(x Either) => Unit();
    |               ^^^^^^
 Error: `Either` is a kind, a concept type whose values are types, and a kind is never storage; a verb introduces a parameter of it, as in `x T Either` (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 22, characters 16-23:
-22 | Unit typed(x T Lantern) => Unit();
+File "fixtures/typing/reject/bad/kinds.zn", line 20, characters 16-23:
+20 | Unit typed(x T Lantern) => Unit();
    |                ^^^^^^^
-Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, a declared kind, or kinds joined by `and` and `or` (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 25, characters 39-40:
-25 | type Slack[T Either] = struct { first T; }
+Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or a declared kind (generics.md §3.3)
+File "fixtures/typing/reject/bad/kinds.zn", line 23, characters 39-40:
+23 | type Slack[T Either] = struct { first T; }
    |                                       ^
 Error: the field `first` of the value type `Slack` has the type parameter `T`, whose kind `Either` a reference type satisfies; a value type holds only values, so a parameter that reaches its field has a kind within `Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/kinds.zn", line 26, characters 39-40:
-26 | type Maybe[T Either] = variant { some T; none Unit; }
+File "fixtures/typing/reject/bad/kinds.zn", line 24, characters 39-40:
+24 | type Maybe[T Either] = variant { some T; none Unit; }
    |                                       ^
 Error: the field `some` of the value type `Maybe` has the type parameter `T`, whose kind `Either` a reference type satisfies; a value type holds only values, so a parameter that reaches its field has a kind within `Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/kinds.zn", line 28, characters 35-37:
-28 | type Aimed[T Type] = #struct { at &T; }
+File "fixtures/typing/reject/bad/kinds.zn", line 26, characters 35-37:
+26 | type Aimed[T Type] = #struct { at &T; }
    |                                   ^^
 Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; `&` takes only a reference type, so a parameter under `&` has a kind within `#Type` (generics.md §3.6)
-File "fixtures/typing/reject/bad/kinds.zn", line 33, characters 46-47:
-33 | type Passed[T Either] = #struct { pair Brace[T]; }
+File "fixtures/typing/reject/bad/kinds.zn", line 31, characters 46-47:
+31 | type Passed[T Either] = #struct { pair Brace[T]; }
    |                                              ^
 Error: `T` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[T]`: the type parameter `T` has the kind `Either`, which a type outside `Type` satisfies (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 34, characters 7-8:
-34 | Brace[T] bracedUp(x T Either) => Brace(x);
+File "fixtures/typing/reject/bad/kinds.zn", line 32, characters 7-8:
+32 | Brace[T] bracedUp(x T Either) => Brace(x);
    |       ^
 Error: `T` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[T]`: the type parameter `T` has the kind `Either`, which a type outside `Type` satisfies (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 34, characters 34-42:
-34 | Brace[T] bracedUp(x T Either) => Brace(x);
+File "fixtures/typing/reject/bad/kinds.zn", line 32, characters 34-42:
+32 | Brace[T] bracedUp(x T Either) => Brace(x);
    |                                  ^^^^^^^^
 Error: this passes the type parameter `T`, of kind `Either`, on to the type parameter `T` of `Brace`, of kind `Type`, which `T` does not satisfy: a type outside `Type` satisfies `Either` (generics.md §3.6, §3.12) (in `bracedUp`, which nothing instantiates)
-File "fixtures/typing/reject/bad/kinds.zn", line 40, characters 20-27:
-40 | alias Crew = Brace[Lantern];
+File "fixtures/typing/reject/bad/kinds.zn", line 38, characters 20-27:
+38 | alias Crew = Brace[Lantern];
    |                    ^^^^^^^
 Error: `bad$Lantern` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[bad$Lantern]`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 43, characters 13-28:
-43 |     q Brace(Lantern(Int(2)));
+File "fixtures/typing/reject/bad/kinds.zn", line 41, characters 13-28:
+41 |     q Brace(Lantern(Int(2)));
    |             ^^^^^^^^^^^^^^^
 Error: `bad$Lantern` fills the type parameter `T` of `Brace`, read from the argument for the parameter `first`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 44, characters 13-20:
-44 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+File "fixtures/typing/reject/bad/kinds.zn", line 42, characters 13-20:
+42 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
    |             ^^^^^^^
 Error: `bad$Lantern` does not satisfy the kind `Type` of the parameter `T` of `bad$Brace[bad$Lantern]`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 44, characters 31-46:
-44 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
+File "fixtures/typing/reject/bad/kinds.zn", line 42, characters 31-46:
+42 |     r Brace[Lantern] = wrapUp(Lantern(Int(3)));
    |                               ^^^^^^^^^^^^^^^
 Error: `bad$Lantern` fills the type parameter `T` of `wrapUp`, read from the argument for the parameter `x`, and does not satisfy its kind `Type`: `bad$Lantern` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/kinds.zn", line 46, characters 17-22:
-46 |     s Int = lit(count);
+File "fixtures/typing/reject/bad/kinds.zn", line 44, characters 17-22:
+44 |     s Int = lit(count);
    |                 ^^^^^
 Error: `@primitives$I64` fills the type parameter `T` of `lit`, read from the argument for the parameter `at`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (generics.md §3.6, §3.12)
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
@@ -1214,10 +1210,10 @@ File "fixtures/typing/reject/bad/modes.zn", line 11, characters 15-22:
 11 | Int lentValue(&T Type) => Int(1);
    |               ^^^^^^^
 Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; an explicit `^` or `&` type parameter takes only a reference type, so its kind is within `#Type` (generics.md §3.10)
-File "fixtures/typing/reject/bad/modes.zn", line 12, characters 16-32:
-12 | Int ownedValue(^T Type or #Type) => Int(1);
-   |                ^^^^^^^^^^^^^^^^
-Error: `^T` marks the type parameter `T`, whose kind `Type or #Type` a value type satisfies; an explicit `^` or `&` type parameter takes only a reference type, so its kind is within `#Type` (generics.md §3.10)
+File "fixtures/typing/reject/bad/modes.zn", line 12, characters 16-25:
+12 | Int ownedValue(^T Either) => Int(1);
+   |                ^^^^^^^^^
+Error: `^T` marks the type parameter `T`, whose kind `Either` a value type satisfies; an explicit `^` or `&` type parameter takes only a reference type, so its kind is within `#Type` (generics.md §3.10)
 File "fixtures/typing/reject/bad/modes.zn", line 17, characters 1-37:
 17 | Int heldBy(value ^T #Type) => Int(2);
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1229,11 +1225,11 @@ Error: a marked introduction is written only in a verb's signature, where `[&T #
 File "fixtures/typing/reject/bad/modes.zn", line 33, characters 21-38:
 33 |     plainCall Int = plainOnly(&Badge);
    |                     ^^^^^^^^^^^^^^^^^
-Error: no `plainOnly` accepts (type &bad$Badge); the candidate is `@primitives$I64 plainOnly(T Type or #Type)`
+Error: no `plainOnly` accepts (type &bad$Badge); the candidate is `@primitives$I64 plainOnly(T Either)`
 File "fixtures/typing/reject/bad/modes.zn", line 34, characters 19-36:
 34 |     roaming Int = plainOnly(^Badge);
    |                   ^^^^^^^^^^^^^^^^^
-Error: no `plainOnly` accepts (type ^bad$Badge); the candidate is `@primitives$I64 plainOnly(T Type or #Type)`
+Error: no `plainOnly` accepts (type ^bad$Badge); the candidate is `@primitives$I64 plainOnly(T Either)`
 File "fixtures/typing/reject/bad/modes.zn", line 35, characters 20-35:
 35 |     lentCall Int = lentOnly(Badge);
    |                    ^^^^^^^^^^^^^^^
@@ -1430,10 +1426,10 @@ File "fixtures/typing/reject/bad/owners.zn", line 20, characters 22-27:
 20 | alias Doubled = Tack[&Bolt];
    |                      ^^^^^
 Error: `&bad$Bolt` fills `bad$Tack[&bad$Bolt]`, which reaches `Tack`'s field `at`; the type writes `&` on that parameter, and an `&` of an `&` is no type (generics.md §3.10)
-File "fixtures/typing/reject/bad/owners.zn", line 23, characters 40-55:
-23 | Int heaped(values &@primitives$ListRef[T Type or #Type]) => Int(1);
-   |                                        ^^^^^^^^^^^^^^^
-Error: `T` fills `@primitives$ListRef[T]`; the type parameter `T` has the kind `Type or #Type`, so it may be a reference type, and a list never holds a settled owner: a verb writes `[T Type]` for values, `[^T #Type]` for owners and `[&T #Type]` for references (generics.md §3.10, §8.5)
+File "fixtures/typing/reject/bad/owners.zn", line 23, characters 40-48:
+23 | Int heaped(values &@primitives$ListRef[T Either]) => Int(1);
+   |                                        ^^^^^^^^
+Error: `T` fills `@primitives$ListRef[T]`; the type parameter `T` has the kind `Either`, so it may be a reference type, and a list never holds a settled owner: a verb writes `[T Type]` for values, `[^T #Type]` for owners and `[&T #Type]` for references (generics.md §3.10, §8.5)
 File "fixtures/typing/reject/bad/owners.zn", line 26, characters 30-34:
 26 |     bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);
    |                              ^^^^
@@ -1534,9 +1530,9 @@ File "fixtures/typing/reject/bad/privacy.zn", line 12, characters 41-48:
 12 | Thing.forged(value Int) => init{ value; _hidden = value; }
    |                                         ^^^^^^^
 Error: `_hidden` is private to the package `lib` (types.md §2.3)
-File "fixtures/typing/reject/bad/provenance.zn", line 8, characters 40-44:
-8 | Hold[T](item T Type or #Type) => init{ item; }
-  |                                        ^^^^
+File "fixtures/typing/reject/bad/provenance.zn", line 8, characters 33-37:
+8 | Hold[T](item T Either) => init{ item; }
+  |                                 ^^^^
 Error: `item` is a borrow: the caller lends it for the call, and a borrow is never moved, stored or returned; a parameter that takes its argument is declared `^T` (in `stow` with T = bad$Kite, required at fixtures/typing/reject/bad/provenance.zn:12; which calls `Hold` at fixtures/typing/reject/bad/provenance.zn:9, in `Hold` with T = bad$Kite)
 File "fixtures/typing/reject/bad/reaches.zn", line 5, characters 26-30:
 5 | type Hutch = #struct { x Nope; }

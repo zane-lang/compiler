@@ -14,8 +14,8 @@ type Pin[T #Type] = #struct { at &T; }
 Pin[T](at &T #Type) => init{ at; }
 
 /// A plain generic holder.
-type Box[T Type or #Type] = #struct { item T; }
-Box[T](item T Type or #Type) => init{ item; }
+type Box[T Either] = #struct { item T; }
+Box[T](item T Either) => init{ item; }
 
 Unit main() {
 	p Port(Int(1));

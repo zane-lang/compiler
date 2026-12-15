@@ -122,7 +122,7 @@ Holder[T](item T Type) => init{ item; }
 
 /// `^T` over a type parameter filled with a value type is that value, in
 /// the long form and the shorthand alike.
-^T relayed(seed ^T Type or #Type) {
+^T relayed(seed ^T Either) {
 	kept ^T = seed;
 	return kept;
 }
@@ -249,12 +249,12 @@ Pair[T].zeros(T Type) => init{ left = T(0); right = T(0); }
 /// A type passed to a constructor may be applied, a reference or a verb type
 /// (generics.md §5.3): over a concrete type, over the constructor's own
 /// parameter, and with a number the constructor's own parameter fixes.
-type Duo[T Type or #Type] = #struct { left T; right T; }
+type Duo[T Either] = #struct { left T; right T; }
 type Rack[T Type] = #struct { duos @primitives$ListRef[^Duo[T]]; }
-type Tally[T Type or #Type, n @concepts$Int] = #struct { count Int; }
+type Tally[T Either, n @concepts$Int] = #struct { count Int; }
 
 Rack[T](T Type) => init{ duos = @primitives$ListRef(^Duo[T]); }
-Tally[T, n](T Type or #Type, n @concepts$Int) => init{ count = Int(0); }
+Tally[T, n](T Either, n @concepts$Int) => init{ count = Int(0); }
 /// An explicit `&T` overload takes an `&` type and fills `T` with its object
 /// type (generics.md §3.10).
 Tally[&T, n](&T #Type, n @concepts$Int) => init{ count = Int(0); }
@@ -278,9 +278,9 @@ Unit racks() {
 ^@primitives$ListRef[T] emptyOf(T Type) => @primitives$ListRef(T);
 ^@primitives$ListRef[^T] emptyOf(^T #Type) => @primitives$ListRef(^T);
 T zeroOf(T Type) => T(0);
-Int sized(this Int, T Type or #Type) => this;
+Int sized(this Int, T Either) => this;
 Int sized(this Int, &T #Type) => this;
-Unit bump(this Int, T Type or #Type) mut {
+Unit bump(this Int, T Either) mut {
 	this = @operators$add(this, Int(1));
 	return Unit();
 }

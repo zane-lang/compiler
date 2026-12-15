@@ -13,7 +13,7 @@ alias Int = @primitives$I64;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Type or #Type] = @primitives$ListRef[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
 
 Bool if(condition Bool, body @concepts$Block[Unit]) {
 	@controlflow$branch(condition, body);
@@ -71,7 +71,7 @@ Unit in(values &ListRef[&T #Type], body @concepts$Block[&T]) {
 }
 
 /// Runs the block once with each of two values.
-Unit both(first T Type or #Type, second T, body @concepts$Block[T]) {
+Unit both(first T Either, second T, body @concepts$Block[T]) {
 	@controlflow$run(first, body);
 	@controlflow$run(second, body);
 	return Unit();

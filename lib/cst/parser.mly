@@ -185,11 +185,12 @@ top_decl:
     }
 
 (* A kind expression (generics.md §3.3, syntax.md §1.6): `Type`, `#Type` or a
-   declared kind's name, joined by `and`, which binds tighter, and `or`.
-   Where a kind follows a parameter's name, as in `x T Type or #Type`, its
-   first operand is never parenthesized: `x T(` already opens a field
-   constructor's default, so parentheses group only an operand after `and`
-   or `or`, and anywhere in a `kind` declaration's right-hand side. *)
+   kind's name, `Either` and a declared kind's alike, joined by `and`, which
+   binds tighter, and `or`. Only a `kind` declaration's right-hand side
+   combines kinds; every other position names one, so where a kind follows a
+   parameter's name the grammar reads an expression only to report it
+   ([Parser_nodes.kind_concept]). Its first operand is never parenthesized
+   there: `x T(` already opens a field constructor's default. *)
 %inline kind_atom:
   | UTYPE { kind $loc Nodes.Kind.Value }
   | HASH UTYPE { kind $loc Nodes.Kind.Reference }

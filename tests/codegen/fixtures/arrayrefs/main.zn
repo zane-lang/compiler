@@ -66,7 +66,7 @@ Roster(a &Player, b &Player) => init{ _picks = @primitives$ArrayRef.refs([a, b])
 (this Roster)[index Int] => this._picks[index];
 
 /// The same through a generic subscript, instantiated with an `&` element.
-type Shelf[T Type or #Type, n @concepts$Int] = #struct {
+type Shelf[T Either, n @concepts$Int] = #struct {
 	_items @primitives$ArrayRef[T, n];
 }
 
@@ -74,7 +74,7 @@ Shelf[&T, n].refs(values @concepts$Array[&T #Type, n @concepts$Int]) => init{
 	_items = @primitives$ArrayRef.refs(values);
 }
 
-(this Shelf[T Type or #Type, n @concepts$Int])[index Int] => this._items[index];
+(this Shelf[T Either, n @concepts$Int])[index Int] => this._items[index];
 
 /// A verb's `T` is never an `&` type, so a shelf of references has a
 /// subscript of its own.

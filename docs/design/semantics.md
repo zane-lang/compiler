@@ -1536,8 +1536,13 @@ supplied a type, for a wrong-kind type and a concept type alike
 a type that holds it.
 
 **Kinds** (`generics.md` §3.3, §3.6, §3.12). A type parameter carries a
-kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, a declared
-kind, or `and` and `or` of kinds. A `kind` declaration is filed among the
+kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either` or a
+declared kind. `Either` is the compiler's, `Ty.either_kind`, a declared kind
+of no package whose expression is `Type or #Type`; an unqualified `Either`
+reaches it unless the program declares a kind of that name. Only a `kind`
+declaration's right-hand side combines kinds with `and` and `or`: the
+grammar reads an expression after a parameter's name only to reject it
+(`Parser_nodes.kind_concept`), with a message naming `kind` and `Either`. A `kind` declaration is filed among the
 types of its package and expanded where it is written, as an alias is
 (`Type_decls.kind_expr`), keeping its name for messages; pass 3 reports a
 kind defined in terms of itself and one no type satisfies once, at its

@@ -6,7 +6,6 @@ package bad;
 type Lantern = #struct { glow Int; }
 Lantern(glow Int) => init{ glow; }
 
-kind Either = Type or #Type;
 kind Never = Type and #Type;
 kind Looped = Looped or Type;
 kind Ping = Pong;
@@ -14,7 +13,6 @@ kind Pong = Ping;
 kind Lamp = Lantern;
 
 /// No type satisfies a kind that needs both sides of the axis.
-Unit nothing(x T Type and #Type) => Unit();
 Unit nothingNamed(x T Never) => Unit();
 
 /// A kind is never storage, and a type is no kind.

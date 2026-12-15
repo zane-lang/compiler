@@ -5,8 +5,8 @@ package bad;
 type Grow[T Type] = variant { done Unit; more Grow[Array[T, 2]]; }
 
 /// The argument may grow on any step of a cycle through other types.
-type Outer[T Type or #Type] = #struct { inner Inner[T]; }
-type Inner[U Type or #Type] = #variant { done Unit; more Outer[ListRef[U]]; }
+type Outer[T Either] = #struct { inner Inner[T]; }
+type Inner[U Either] = #variant { done Unit; more Outer[ListRef[U]]; }
 type ValOuter[T Type] = struct { inner ValInner[T]; }
 type ValInner[U Type] = variant { done Unit; more ValOuter[List[U]]; }
 

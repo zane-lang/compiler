@@ -3,7 +3,6 @@ package app;
 /// Kinds (generics.md §3.3): `Type` holds every value type and concept
 /// type, `#Type` every reference type, and a program joins them with `and`
 /// and `or` and names a combination with a `kind` declaration.
-kind Either = Type or #Type;
 kind Valued = Type;
 kind Owned = #Type and (Type or #Type);
 kind Anything = Valued or Owned;
@@ -24,8 +23,9 @@ Slot[T](held T Valued) => init{ held; }
 type Pointer[T Owned] = #struct { at &T; }
 Pointer[T](at &T #Type) => init{ at; }
 
-/// An introduction may write a kind expression in place of a kind's name.
-^Crate[T] packed(held ^T Type or #Type) => Crate(held);
+/// An introduction names one kind: `Either`, which the compiler provides,
+/// `Type`, `#Type` or a declared kind (generics.md §3.3).
+^Crate[T] packed(held ^T Either) => Crate(held);
 Slot[T] slotted(held T Type) => Slot(held);
 Int touched(at &T Owned) => Int(1);
 
