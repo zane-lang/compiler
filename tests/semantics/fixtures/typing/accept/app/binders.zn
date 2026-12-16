@@ -1,5 +1,7 @@
 package app;
 
+import shapes as sh;
+
 /// Block binders (control-flow.md §2.5): a block names the value its callee
 /// passes to each run with `(name);`, and a block without one ignores it.
 /// Two binders whose runs do not overlap may share an identifier.
@@ -95,3 +97,7 @@ Int tallied() {
 	});
 	return comptime passedOn(total);
 }
+
+/// A required function called through a package qualifier: `sh$heft`
+/// reaches the requirement `sh$Hefty` declares.
+@primitives$F64 hefted(x T sh$Hefty) => sh$heft(x);

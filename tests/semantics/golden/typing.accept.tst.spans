@@ -285,6 +285,7 @@ package app
         expr Comptime | comptime passedOn(total)
           expr Call passedOn | passedOn(total)
             expr Var total | total
+  decl Verb hefted | @primitives$F64 hefted(x T sh$Hefty) => sh$heft(x)
   decl Type Gauge | type Gauge = #struct { level Int; }
   decl Verb Gauge | Gauge(level Int) => init{ level; }
     param level | level Int
@@ -1568,6 +1569,7 @@ package app
                 expr Var full | full
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Verb weighed | @primitives$F64 weighed(x T Hefty) => weigh(x)
   decl Type Level | type Level = struct { value Int; }
   decl Verb Level | Level(value Int) => init{ value; }
     param value | value Int
@@ -2193,6 +2195,12 @@ package shapes
       stat Return | => String("vec2")
         expr Construct @primitives$String | String("vec2")
           expr Text_lit | "vec2"
+  decl Verb heft | Float heft(of Vec2) => of.x
+    param of | of Vec2
+    block | => of.x
+      stat Return | => of.x
+        expr Field x | of.x
+          expr Var of | of
 instances
   instance pitchOf with T = app$Lute | Int pitchOf(x T Tuned) => T.pitch
     param x | x T Tuned
