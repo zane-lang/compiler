@@ -190,6 +190,30 @@ let settled_constant ~verbs (c : S.t) =
   (* Default: a written type was resolved where the constant was registered. *)
   | _ -> (c, true)
 
+(* Whether [r] reaches `@primitives$Bool` through an implicit constructor
+   that the home package of [r] declares, as core's `Bool` does: the
+   result `Equal`'s requirement also accepts (generics.md §3.3). *)
+let converts_to_bool ~verbs (r : Ty.t) =
+  match (Ty.bool_primitive, home r) with
+  | Ty.Intrinsic { namespace; name; _ }, Some home ->
+      let key = Intrinsic_type (namespace, name) in
+      List.exists
+        (fun (s : S.t) ->
+          S.is_implicit s && s.S.home = home
+          && match s.S.params with [ p ] -> Ty.same (Ty.strip_mode p.S.ty) r | _ -> false)
+        (Verbs.constructors verbs key)
+  (* Default: an intrinsic or a concept type declares no constructor. *)
+  | _ -> false
+
+(* Whether [c] answers [wanted], a requirement of [tid]: by [matches], or,
+   for `Equal`'s `==`, with a result that converts to `@primitives$Bool`. *)
+let answers_requirement ~verbs ~satisfies (tid : Ty.type_id) (wanted : S.t) (c : S.t) =
+  matches ~verbs ~satisfies wanted c
+  || (tid = Ty.equal_id && converts_to_bool ~verbs c.S.ret && matches ~verbs ~satisfies { wanted with S.ret = c.S.ret } c)
+
+(* Whether [s] is `Equal`'s requirement, as a generic body applies it. *)
+let is_equal_requirement (s : S.t) = s.S.kind = S.Operator && s.S.name = "==" && s.S.home = S.Package ""
+
 let missing env =
   let asking = Hashtbl.create 16 in
   let answers = Hashtbl.create 64 in
@@ -205,7 +229,7 @@ let missing env =
     | None ->
         Hashtbl.replace asking key ();
         let provisional = ref false in
-        let found_in pkg (wanted : S.t) =
+        let found_in tid pkg (wanted : S.t) =
           match (wanted.S.kind, t) with
           (* A constant is found by its type and name (generics.md §3.11). *)
           | S.Associated_constant { member; _ }, Ty.Named (owner, _) -> (
@@ -234,7 +258,7 @@ let missing env =
               found
               || c.S.home = pkg && same_form wanted.S.kind c.S.kind && same_name wanted c
                  && List.length c.S.params = List.length wanted.S.params
-                 && matches ~verbs ~satisfies wanted c)
+                 && answers_requirement ~verbs ~satisfies tid wanted c)
             verbs false
         in
         let answer =
@@ -242,7 +266,7 @@ let missing env =
             (fun (r : requirement) ->
               let wanted = instantiated r t in
               match home t with
-              | Some pkg when found_in pkg wanted -> None
+              | Some pkg when found_in tid pkg wanted -> None
               (* Default: no match, or no home package to declare one. *)
               | _ -> Some (quote (S.to_string wanted) ^ introducing wanted))
             (Verbs.requirements verbs tid)

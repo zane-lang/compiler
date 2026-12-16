@@ -373,6 +373,11 @@ type instances = {
   subscript_instances :
     (string, Signature.t * Ty.subst * Nodes.Parameter.t list * Nodes.Expr.t * Provenance.t) Hashtbl.t;
   defaults : Nodes.Defaults.t list ref;
+  (* The spans of the `==` operators a generic body applies through
+     `Equal`'s requirement, and the generic declarations whose body was
+     read for them ([Program.equal_operators]). *)
+  equal_operators : (Span.t, unit) Hashtbl.t;
+  equal_read : (int, unit) Hashtbl.t;
 }
 
 (* A block argument whose call has not resolved yet. A block fixes no type
@@ -585,6 +590,8 @@ let empty_instances () =
     subscript_results = Hashtbl.create 16;
     subscript_instances = Hashtbl.create 16;
     defaults = ref [];
+    equal_operators = Hashtbl.create 16;
+    equal_read = Hashtbl.create 16;
   }
 
 (* ---------------------------------------------------------------------- *)

@@ -363,6 +363,81 @@ package app
             expr Integer_lit | 5
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Type Verdict | type Verdict = struct { held Bool; }
+  decl Verb Verdict | implicit Verdict(held Bool) => init{ held; }
+    param held | held Bool
+    block | => init{ held; }
+      stat Return | => init{ held; }
+        expr Init | init{ held; }
+          field held | held
+            expr Var held | held
+  decl Verb @primitives$Bool | implicit Bool(v Verdict) => v.held
+    param v | v Verdict
+    block | => v.held
+      stat Return | => v.held
+        expr Field held | v.held
+          expr Var v | v
+  decl Type Coin | type Coin = struct { face Int; }
+  decl Verb Coin | Coin(face Int) => init{ face; }
+    param face | face Int
+    block | => init{ face; }
+      stat Return | => init{ face; }
+        expr Init | init{ face; }
+          field face | face
+            expr Var face | face
+  decl Verb == | Verdict ==(left Coin, righ … al(left.face, right.face))
+    param left | left Coin
+    param right | right Coin
+    block | => Verdict(@operators$equal(left.face, right.face))
+      stat Return | => Verdict(@operators$equal(left.face, right.face))
+        expr Construct Verdict | Verdict(@operators$equal(left.face, right.face))
+          expr Call @operators$equal | @operators$equal(left.face, right.face)
+            expr Field face | left.face
+              expr Var left | left
+            expr Field face | right.face
+              expr Var right | right
+  decl Type Dial | type Dial = struct { notch Int; }
+  decl Verb Dial | Dial(notch Int) => init{ notch; }
+    param notch | notch Int
+    block | => init{ notch; }
+      stat Return | => init{ notch; }
+        expr Init | init{ notch; }
+          field notch | notch
+            expr Var notch | notch
+  decl Verb == | Bool ==(left Dial, right D … l(left.notch, right.notch)
+    param left | left Dial
+    param right | right Dial
+    block | => @operators$equal(left.notch, right.notch)
+      stat Return | => @operators$equal(left.notch, right.notch)
+        expr Call @operators$equal | @operators$equal(left.notch, right.notch)
+          expr Field notch | left.notch
+            expr Var left | left
+          expr Field notch | right.notch
+            expr Var right | right
+  decl Verb matched | Bool matched(a T Equal, b T) => a == b
+  decl Verb alike | Bool alike(a T Hashed, b T) => matched(a, b)
+  decl Verb compared | Unit compared() { coins Bo … Int(2))); return Unit(); }
+    block | { coins Bool = alike(Coin( … Int(2))); return Unit(); }
+      stat Let | coins Bool = alike(Coin(Int(1)), Coin(Int(1)));
+        local coins | coins
+        expr Call alike | alike(Coin(Int(1)), Coin(Int(1)))
+          expr Construct Coin | Coin(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+          expr Construct Coin | Coin(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | dials Bool = matched(Dial(Int(1)), Dial(Int(2)));
+        local dials | dials
+        expr Call matched | matched(Dial(Int(1)), Dial(Int(2)))
+          expr Construct Dial | Dial(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+          expr Construct Dial | Dial(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   decl Alias Int | alias Int = @primitives$I64
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Bool | alias Bool = @primitives$Bool
@@ -2362,6 +2437,31 @@ instances
       stat Return | => Int(1)
         expr Construct @primitives$I64 | Int(1)
           expr Integer_lit | 1
+  instance matched with T = app$Coin | Bool matched(a T Equal, b T) => a == b
+    param a | a T Equal
+    param b | b T
+    block | => a == b
+      stat Return | => a == b
+        expr Coerce @primitives$Bool | a == b
+          expr Op == | a == b
+            expr Var a | a
+            expr Var b | b
+  instance matched with T = app$Dial | Bool matched(a T Equal, b T) => a == b
+    param a | a T Equal
+    param b | b T
+    block | => a == b
+      stat Return | => a == b
+        expr Op == | a == b
+          expr Var a | a
+          expr Var b | b
+  instance alike with T = app$Coin | Bool alike(a T Hashed, b T) => matched(a, b)
+    param a | a T Hashed
+    param b | b T
+    block | => matched(a, b)
+      stat Return | => matched(a, b)
+        expr Call matched | matched(a, b)
+          expr Var a | a
+          expr Var b | b
   instance pick with T = @primitives$F64 | T pick(first T Type, secon …  first; } return chosen; }
     param first | first T Type
     param second | second T

@@ -92,3 +92,24 @@ Unit inkless() {
     smudged(Int(1));
     return Unit();
 }
+
+/// `Equal` is the compiler's as `Either` is: no declaration reuses it, and
+/// it is never storage. A type satisfies it only when its home package
+/// declares `==` over two of its values returning `@primitives$Bool`, or
+/// a type with an implicit constructor to it; a compiler-provided type
+/// declares nothing (generics.md §3.3, §3.12).
+kind Equal = Type;
+type Equal = struct { first Int; }
+Unit compared(x Equal) => Unit();
+type Pebble = struct { grain Int; }
+Pebble(grain Int) => init{ grain; }
+type Shell = struct { ridge Int; }
+Shell(ridge Int) => init{ ridge; }
+Int ==(left Shell, right Shell) => Int(1);
+@primitives$Bool equated(a T Equal, b T) => a == b;
+Unit unmatched() {
+    equated(Pebble(Int(1)), Pebble(Int(2)));
+    equated(Shell(Int(1)), Shell(Int(2)));
+    equated(Int(1), Int(2));
+    return Unit();
+}

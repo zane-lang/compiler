@@ -1053,7 +1053,7 @@ Error: the kind `Pong` is defined in terms of itself (generics.md §3.3)
 File "fixtures/typing/reject/bad/kinds.zn", line 13, characters 13-20:
 13 | kind Lamp = Lantern;
    |             ^^^^^^^
-Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or a declared kind (generics.md §3.3)
+Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either`, `Equal` or a declared kind (generics.md §3.3)
 File "fixtures/typing/reject/bad/kinds.zn", line 17, characters 6-12:
 17 | kind Either = #Type;
    |      ^^^^^^
@@ -1069,7 +1069,7 @@ Error: `Either` is a kind, a concept type whose values are types, and a kind is 
 File "fixtures/typing/reject/bad/kinds.zn", line 25, characters 16-23:
 25 | Unit typed(x T Lantern) => Unit();
    |                ^^^^^^^
-Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either` or a declared kind (generics.md §3.3)
+Error: `Lantern` is not a kind: a type parameter's concept is `Type`, `#Type`, `Either`, `Equal` or a declared kind (generics.md §3.3)
 File "fixtures/typing/reject/bad/kinds.zn", line 28, characters 39-40:
 28 | type Slack[T Either] = struct { first T; }
    |                                       ^
@@ -1126,6 +1126,30 @@ File "fixtures/typing/reject/bad/kinds.zn", line 81, characters 16-23:
 81 | kind Smudged = Inkless;
    |                ^^^^^^^
 Error: no type named `Inkless` is in scope
+File "fixtures/typing/reject/bad/kinds.zn", line 101, characters 6-11:
+101 | kind Equal = Type;
+    |      ^^^^^
+Error: `Equal` names a kind the compiler provides beside `Type` and `#Type`, and a kind may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/kinds.zn", line 102, characters 6-11:
+102 | type Equal = struct { first Int; }
+    |      ^^^^^
+Error: `Equal` names a kind the compiler provides beside `Type` and `#Type`, and a type may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/typing/reject/bad/kinds.zn", line 103, characters 17-22:
+103 | Unit compared(x Equal) => Unit();
+    |                 ^^^^^
+Error: `Equal` is a kind, a concept type whose values are types, and a kind is never storage; a verb introduces a parameter of it, as in `x T Equal` (generics.md §3.3)
+File "fixtures/typing/reject/bad/kinds.zn", line 111, characters 5-44:
+111 |     equated(Pebble(Int(1)), Pebble(Int(2)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `equated` accepts (bad$Pebble, bad$Pebble); the candidate is `@primitives$Bool equated(T, T)`; `bad$Pebble` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Pebble` declares no match for `@primitives$Bool ==(bad$Pebble, bad$Pebble)`, a requirement of the kind `Equal` (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 112, characters 5-42:
+112 |     equated(Shell(Int(1)), Shell(Int(2)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `equated` accepts (bad$Shell, bad$Shell); the candidate is `@primitives$Bool equated(T, T)`; `bad$Shell` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Shell` declares no match for `@primitives$Bool ==(bad$Shell, bad$Shell)`, a requirement of the kind `Equal` (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 113, characters 5-28:
+113 |     equated(Int(1), Int(2));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `equated` accepts (@primitives$I64, @primitives$I64); the candidate is `@primitives$Bool equated(T, T)`; `@primitives$I64` would fill `T` of `equated`, and does not satisfy its kind `Equal`: `@primitives$I64` has no home package, so it satisfies no kind that carries a requirement, as `Equal` does, and the compiler's own verbs on it are no matches; declare a type around it (functions.md §5)
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
 5 |     reads Int() => outer;
   |                    ^^^^^

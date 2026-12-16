@@ -54,3 +54,26 @@ Unit kinds() {
 	j Int = Int(5):weighed();
 	return Unit();
 }
+
+/// `Equal`, which the compiler provides too, holds each value type whose
+/// home package declares `==` over two of its values, returning
+/// `@primitives$Bool` or a type that converts to it (generics.md §3.3).
+/// Over `T Equal`, `a == b` is `@primitives$Bool`, in each instance too,
+/// where a match that returns another type is converted.
+type Verdict = struct { held Bool; }
+implicit Verdict(held Bool) => init{ held; }
+implicit Bool(v Verdict) => v.held;
+type Coin = struct { face Int; }
+Coin(face Int) => init{ face; }
+Verdict ==(left Coin, right Coin) => Verdict(@operators$equal(left.face, right.face));
+type Dial = struct { notch Int; }
+Dial(notch Int) => init{ notch; }
+Bool ==(left Dial, right Dial) => @operators$equal(left.notch, right.notch);
+Bool matched(a T Equal, b T) => a == b;
+kind Hashed = Equal;
+Bool alike(a T Hashed, b T) => matched(a, b);
+Unit compared() {
+	coins Bool = alike(Coin(Int(1)), Coin(Int(1)));
+	dials Bool = matched(Dial(Int(1)), Dial(Int(2)));
+	return Unit();
+}

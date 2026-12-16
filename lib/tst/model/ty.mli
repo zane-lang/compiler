@@ -43,6 +43,9 @@ and concept =
 and verb = { this_ : t option; params : t list; ret : t; abort : t option; is_mut : bool }
 
 val either_kind : kind_expr
+val equal_id : type_id
+val equal_kind : kind_expr
+val provided_kinds : (string * kind_expr) list
 val kind_sides : kind_expr -> bool * bool
 val has_error_kind : kind_expr -> bool
 val within_value : kind_expr -> bool

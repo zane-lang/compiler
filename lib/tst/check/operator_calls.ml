@@ -58,10 +58,31 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
             (Printf.sprintf "no operator %s is declared for %s in the home package of either operand"
                (quote token) (describe_args actuals))
   in
-  Call_sites.(
-    call env ~flow ctx ~at:op.N.Operator.span ~missing (site Operator ~callee:(quote token) ~span ~handle actuals)
-      [ cands ])
-    op_node
+  let e =
+    Call_sites.(
+      call env ~flow ctx ~at:op.N.Operator.span ~missing (site Operator ~callee:(quote token) ~span ~handle actuals)
+        [ cands ])
+      op_node
+  in
+  (* `a == b` over a type parameter of a kind that carries `Equal` gives
+     `@primitives$Bool` (generics.md §3.3). A generic body applies `Equal`'s
+     requirement and files the operator; each instance applies the
+     argument's own `==`, whose result, when it is another type, is
+     converted through its implicit constructor. *)
+  let equals = (Env.instances env).equal_operators in
+  match e.T.Expr.node with
+  | T.Expr.Op { impl; _ } when Requirements.is_equal_requirement impl.T.Verb_ref.signature ->
+      Hashtbl.replace equals span ();
+      e
+  | T.Expr.Op _ when Hashtbl.mem equals span && not (Ty.same e.T.Expr.ty Ty.bool_primitive) -> (
+      match implicit_constructors env ~src:e.T.Expr.ty ~dst:Ty.bool_primitive with
+      | [ ((s, subst) as found) ] ->
+          ignore (Instances.request env s subst span);
+          coerce_value e found
+      (* Default: a match of the requirement converts by exactly one constructor (Requirements). *)
+      | _ -> e)
+  (* Default: any other operator gives its own result. *)
+  | _ -> e
 
 let flip_call env ~flow ctx span value handle =
   let actual = value_actual value in
