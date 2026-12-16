@@ -819,6 +819,31 @@ simple_decl:
   | name=lname type_=type_expr EQUAL value=expr {
       decl $loc (Nodes.Decl.Var { name; type_; value })
     }
+  (* An associated alias (syntax.md §1.6, types.md §3.4): `alias
+     Synth.Dsp = SynthDsp;`, and, after a kind, a requirement whose
+     right-hand side may name a kind. *)
+  | ALIAS owner=uname DOT name=uname EQUAL value=type_expr {
+      decl $loc (Nodes.Decl.AssociatedAlias { owner; name; value = Nodes.Alias_value.Type value })
+    }
+  | ALIAS owner=uname DOT name=uname EQUAL UTYPE {
+      decl $loc (Nodes.Decl.AssociatedAlias
+        { owner; name; value = Nodes.Alias_value.Kind (kind $loc($6) Nodes.Kind.Value) })
+    }
+  | ALIAS owner=uname DOT name=uname EQUAL HASH UTYPE {
+      decl $loc (Nodes.Decl.AssociatedAlias
+        { owner; name; value = Nodes.Alias_value.Kind (kind ($startpos($6), $endpos($7)) Nodes.Kind.Reference) })
+    }
+  (* An associated constant (syntax.md §1.2, types.md §3.4): a package
+     constant in the instantiation form, its name qualified by its type. *)
+  | owner=named_type_expr DOT name=lname constructor=constructor_name
+    args=positional_constructor_args {
+      decl $loc (Nodes.Decl.AssociatedVar { owner; name; constructor; args })
+    }
+  (* A kind's associated constant requirement (syntax.md §1.6,
+     generics.md §3.11): the constant's type where a value would follow. *)
+  | owner=named_type_expr DOT name=lname type_=type_expr {
+      decl $loc (Nodes.Decl.AssociatedRequirement { owner; name; type_ })
+    }
   | name=lname roaming=roaming_mark constructor=constructor_name
     args=positional_constructor_args {
       decl $loc
@@ -1798,7 +1823,16 @@ stat:
       name_expr $loc (Nodes.Name_expr.Intrinsic { package = pkg; ident = name })
     }
 
-%inline name_type:
+(* `Synth.Dsp` and `T.Rifle`: an associated alias named after its type
+   (types.md §3.4). Its uppercase member tells it from a constant or a
+   function, which are lowercase. *)
+name_type:
+  | name=name_type_base { name }
+  | owner=name_type DOT member=uname {
+      name_type $loc (Nodes.Name_type.Member { owner; member })
+    }
+
+%inline name_type_base:
   | name=uname { name_type $loc (Nodes.Name_type.Ident name) }
   | pkg=lname DOLLAR name=uname {
       name_type $loc (Nodes.Name_type.Qualified { package = pkg; ident = name })

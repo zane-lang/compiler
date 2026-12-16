@@ -16,6 +16,10 @@ type Thing = struct {
 	_hidden Int;
 }
 
+/// A `_` associated member is private to this package (packages.md §4.1).
+Thing._limit Int(3);
+alias Thing._Inner = Int;
+
 Int helper(value Int) => value;
 Int _secret() => Int(1);
 Int area(this Thing) => this.value;

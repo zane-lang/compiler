@@ -88,7 +88,9 @@ let resolve env ctx ?(missing = fun () -> ()) site stages =
           | r -> r)
     in
     match
-      report_resolution env ~veiled:(any_veiled site.actuals) ~slots_for:site.slots_for ~span:site.span
+      report_resolution env
+        ?veiled:(List.find_map (fun a -> Requirements.veiled_param a.aty) site.actuals)
+        ~slots_for:site.slots_for ~span:site.span
         ~what:(described site) ~args:site.args (first stages) all
     with
     | None ->

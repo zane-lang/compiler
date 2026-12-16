@@ -670,20 +670,22 @@ let request_coercions env (o : outcome) =
 
 (* [slots_for] places the call's arguments in a candidate's parameters, as
    [resolve] does, so every form of call tests a bare literal the same way.
-   With [veiled], an argument is veiled where a generic body is declared
-   (generics.md §3.8): the call keeps the outcome it resolves to, so its
-   result type stays veiled, and reports nothing, since what fails depends
-   on the parameter and its instances report it. *)
-let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result cands =
+   A veiled argument is of its own type parameter, which matches only a
+   parameter of a type parameter (generics.md §3.8), so a call that passes
+   one resolves, or fails to, where the generic body writes it, and [veiled],
+   the parameter of the first such argument, is named when none matches. *)
+let report_resolution env ?veiled ~slots_for ~span ~what ~args result cands =
+  (* A call that a veiled argument leaves unresolved is judged by the kinds
+     of the body's parameters, never by the types an instance fills them
+     with, so it is reported even when an instance resolves it. *)
+  let report = if Option.is_some veiled then veiled_error else error in
   match result with
-  | Resolved o when veiled -> Some o
-  | _ when veiled -> None
   | Resolved o ->
       List.iter (fun (at, message) -> error env at message) o.site_errors;
       request_coercions env o;
       Some o
   | Ambiguous several ->
-      error env span
+      report env span
         (Printf.sprintf "the call to %s is ambiguous: %s %s accept %s" what
            (list_candidates several)
            (if List.length several = 2 then "both" else "all")
@@ -741,9 +743,19 @@ let report_resolution env ?(veiled = false) ~slots_for ~span ~what ~args result 
                         or `&` type: a verb reaches a type that holds references through a nested \
                         `[&%s #Type]`, or owners through `[^%s #Type]`"
                        (quote (Ty.to_string t)) (quote q.Ty.name) q.Ty.name q.Ty.name)
-            | None -> ""))
+            | None -> (
+            match veiled with
+            | Some (p : Ty.param) ->
+                "; "
+                ^ Cite.spec "generics.md" [ "3.8" ]
+                    (Printf.sprintf
+                       "a veiled value, of the type parameter %s, is of no other type: it fills a \
+                        parameter of type %s or of a type parameter of a kind %s satisfies, and a \
+                        value of any other type fills no parameter of type %s"
+                       (quote p.Ty.name) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote p.Ty.name))
+            | None -> "")))
       in
-      error env span
+      report env span
         (Printf.sprintf "no %s accepts %s; the %s %s%s" what args
            (if List.length cands = 1 then "candidate is" else "candidates are")
            (list_candidates cands) hint);

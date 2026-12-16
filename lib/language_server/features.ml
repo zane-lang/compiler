@@ -392,6 +392,15 @@ let document_symbols encoding (d : P.document) =
         | N.Decl.Alias { name; _ } -> symbol name.N.Name.text `Alias span name.N.Name.span
         | N.Decl.Kind { name; _ } -> symbol name.N.Name.text `Alias span name.N.Name.span
         | N.Decl.EnumMap { property; _ } -> symbol property.N.Name.text `Property span property.N.Name.span
+        | N.Decl.Associated_constant { owner; name; _ } ->
+            let base = match owner.N.Type_expr.node with
+              | N.Type_expr.Path { name = { N.Name_type.node = N.Name_type.Ident i; _ }; _ } -> i.N.Name.text ^ "."
+              (* Default: an owner that is not a bare name is reported by the checker. *)
+              | _ -> ""
+            in
+            symbol (base ^ name.N.Name.text) `Constant span name.N.Name.span
+        | N.Decl.Associated_alias { owner; name; _ } ->
+            symbol (owner.N.Name.text ^ "." ^ name.N.Name.text) `Alias span name.N.Name.span
         | N.Decl.Verb v -> (
             match v.N.Verb_decl.node with
             | N.Verb_decl.Func { name; _ } -> symbol name.N.Name.text `Function span name.N.Name.span

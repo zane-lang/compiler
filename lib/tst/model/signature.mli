@@ -13,6 +13,10 @@ type kind =
      is declared on, which it need not return. *)
   | Constructor of { implicit : bool; member : string option; fields : bool; associated : Ty.t option }
   | Subscript
+  | Associated_constant of { member : string; associated : Ty.t }
+  (* `alias K.Member = Right;`, seen only by requirement matching: [ret] is
+     the exact type, or [Ty.Error] when [satisfying] names a kind. *)
+  | Associated_alias of { member : string; associated : Ty.t; satisfying : Ty.kind_expr option }
 
 type param = {
   name : string;

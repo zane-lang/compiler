@@ -36,7 +36,7 @@ let name d label (n : Name.t) = line d (label ^ " " ^ n.Name.text) n.Name.span
 let opt d f = function None -> () | Some x -> f d x
 let each d f xs = List.iter (f d) xs
 
-let name_type d (x : Name_type.t) =
+let rec name_type d (x : Name_type.t) =
   line d "name_type" x.Name_type.span;
   match x.Name_type.node with
   | Name_type.Ident n -> name (deeper d) "ident" n
@@ -44,6 +44,9 @@ let name_type d (x : Name_type.t) =
     ->
       name (deeper d) "package" package;
       name (deeper d) "ident" ident
+  | Name_type.Member { owner; member } ->
+      name_type (deeper d) owner;
+      name (deeper d) "member" member
 
 
 let rec kind d (x : Kind.t) =
@@ -519,6 +522,17 @@ and decl d (x : Decl.t) =
       name (deeper d) "name" n;
       type_expr (deeper d) type_;
       expr (deeper d) value
+  | Decl.Associated_constant { owner; name = n; type_; value } ->
+      line d "decl Associated_constant" at;
+      type_expr (deeper d) owner;
+      name (deeper d) "name" n;
+      type_expr (deeper d) type_;
+      Option.iter (expr (deeper d)) value
+  | Decl.Associated_alias { owner; name = n; value } ->
+      line d "decl Associated_alias" at;
+      name (deeper d) "owner" owner;
+      name (deeper d) "name" n;
+      (match value with Alias_value.Type t -> type_expr (deeper d) t | Alias_value.Kind k -> kind (deeper d) k)
   | Decl.Type { name = n; params; value } ->
       line d "decl Type" at;
       name (deeper d) "name" n;

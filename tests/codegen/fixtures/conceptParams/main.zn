@@ -28,11 +28,11 @@ Unit sayInt(n Int) {
 	return say(String.escaped("\n"));
 }
 
-/// A literal passed on through a generic verb, alone and as elements.
+/// Literals passed on through a generic verb as elements, and a literal
+/// converted at a fixed-type call.
 Int total(values @concepts$Array[Num, n @concepts$Int]) => Int(n);
 Int sum(values @concepts$Array[T Type, n @concepts$Int]) => total(values);
 Int unwrap(number Num) => number.value;
-Int pass(x T Type) => unwrap(x);
 
 /// A nested array literal, whose element type is a concept type too: passed
 /// on as written, and converted at every level, each element of each
@@ -50,7 +50,7 @@ Unit words(values @concepts$Array[Word, n @concepts$Int]) {
 	items @primitives$List[Word] = @primitives$List(values);
 	return say(items[Int(1)].value);
 }
-Unit relayWords(x T Type) => words(x);
+Unit relayWords(values @concepts$Array[T Type, n @concepts$Int]) => words(values);
 
 /// A bare occurrence converts to the type the marked one fixes.
 Num later(x T Type, y T) => y;
@@ -122,7 +122,7 @@ Unit main() {
 	sayInt(sum([1, 2, 3]));
 	hop(Int(1), 8);
 	sayInt(sizedK(3));
-	sayInt(pass(7));
+	sayInt(unwrap(7));
 	sayInt(rowsOf([[1, 2], [3, 4], [5, 6]]));
 	sayInt(numRows([[1, 2], [3, 4]]));
 	sayInt(numRowsOf([[1, 2], [3, 4], [5, 6], [7, 8]]));

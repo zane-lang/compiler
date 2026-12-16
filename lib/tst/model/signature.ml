@@ -23,6 +23,14 @@ type kind =
      is declared on, which it need not return. *)
   | Constructor of { implicit : bool; member : string option; fields : bool; associated : Ty.t option }
   | Subscript
+  (* An associated constant `Type.member` (types.md §3.4), as a requirement
+     of one reads it (generics.md §3.11): no parameters, and its type as
+     the result. [associated] is the type it is declared on. Only
+     requirement matching sees one; no call finds it. *)
+  | Associated_constant of { member : string; associated : Ty.t }
+  (* `alias K.Member = Right;`, seen only by requirement matching: [ret] is
+     the exact type, or [Ty.Error] when [satisfying] names a kind. *)
+  | Associated_alias of { member : string; associated : Ty.t; satisfying : Ty.kind_expr option }
 
 type param = {
   name : string;
@@ -132,6 +140,11 @@ let to_string s =
                ps)
         ^ "}"
       else "(" ^ list ps ^ ")"
+  (* An associated constant is printed in its requirement's form. *)
+  | Associated_constant { member; associated }, _ -> Ty.to_string associated ^ "." ^ member ^ " " ^ Ty.to_string s.ret
+  | Associated_alias { member; associated; satisfying }, _ ->
+      "alias " ^ Ty.to_string associated ^ "." ^ member ^ " = "
+      ^ (match satisfying with Some k -> Ty.kind_to_string k | None -> Ty.to_string s.ret)
   | Subscript, this_ :: ps ->
       "(" ^ param this_ ^ ")[" ^ list ps ^ "]"
       (* Default: only the error type is left out of a subscript's spelling; any other type, a new

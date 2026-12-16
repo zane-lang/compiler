@@ -18,11 +18,14 @@ open Tree_graph
 
 let text (n : Nodes.Name.t) = n.Nodes.Name.text
 
-let name_type_to_node (x : Nodes.Name_type.t) =
+let rec name_type_text (x : Nodes.Name_type.t) =
   match x.Nodes.Name_type.node with
-  | Ident s -> Leaf (text s)
-  | Qualified { package; ident } -> Leaf (text package ^ "$" ^ text ident)
-  | Intrinsic { package; ident } -> Leaf ("@" ^ text package ^ "$" ^ text ident)
+  | Ident s -> text s
+  | Qualified { package; ident } -> text package ^ "$" ^ text ident
+  | Intrinsic { package; ident } -> "@" ^ text package ^ "$" ^ text ident
+  | Member { owner; member } -> name_type_text owner ^ "." ^ text member
+
+let name_type_to_node (x : Nodes.Name_type.t) = Leaf (name_type_text x)
 
 let name_expr_to_node (x : Nodes.Name_expr.t) =
   match x.Nodes.Name_expr.node with
@@ -393,6 +396,14 @@ and decl_to_node (x : Nodes.Decl.t) =
              ("type", type_to_node type_);
              ("value", expr_to_node value);
            ])
+  | Associated_constant x ->
+      group "associated_constant"
+        (fields
+           ([ ("owner", type_to_node x.owner); ("name", Leaf (text x.name)); ("type", type_to_node x.type_) ]
+           @ Option.fold ~none:[] ~some:(fun v -> [ ("value", expr_to_node v) ]) x.value))
+  | Associated_alias x ->
+      group "associated_alias"
+        (fields [ ("owner", Leaf (text x.owner)); ("name", Leaf (text x.name)); ("value", match x.value with Nodes.Alias_value.Type t -> type_to_node t | Kind k -> kind_to_node k) ])
   | Type x ->
       group "type_decl"
         (fields

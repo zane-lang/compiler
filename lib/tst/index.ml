@@ -100,6 +100,10 @@ let describe env (d : decl) : (kind * string) option =
           | Some _ -> None
           | None -> Some (Alias, "alias " ^ name)))
   | Type_decl _ -> None
+  | Constant_requirement { owner; name; _ } ->
+      Some (Constant, Printf.sprintf "requirement %s.%s" owner.N.Name.text name.N.Name.text)
+  | Alias_requirement { owner; name; _ } ->
+      Some (Alias, Printf.sprintf "requirement alias %s.%s" owner.N.Name.text name.N.Name.text)
   | Constant _ ->
       let ty = Option.value ~default:Ty.Error (Verbs.constant_type (Env.verbs env) d.id) in
       Some (Constant, Printf.sprintf "%s %s" name (Ty.to_string ty))
@@ -118,6 +122,8 @@ let describe env (d : decl) : (kind * string) option =
             | S.Flip -> Flip
             | S.Constructor _ -> Constructor
             | S.Subscript -> Subscript
+            | S.Associated_constant _ -> Constant
+            | S.Associated_alias _ -> Alias
           in
           Some (kind, S.to_string s))
 
@@ -265,7 +271,16 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
         let entry (d : decl) =
           Option.map (fun (e : entry) -> (e.name, e.kind, e.detail)) (Hashtbl.find_opt decls d.id)
         in
-        let own = List.filter_map entry (package env file.package).decls in
+        (* A kind's constant or alias requirement keeps its entry for
+           navigation, but no bare name reaches it: a generic body writes it
+           through a type parameter, as `T.Item` (generics.md §3.8). *)
+        let reachable (d : decl) =
+          match d.kind with
+          | Constant_requirement _ | Alias_requirement _ -> false
+          (* Default: any other declaration, a new one included, is named as written. *)
+          | _ -> true
+        in
+        let own = List.filter_map entry (List.filter reachable (package env file.package).decls) in
         let bare =
           Hashtbl.fold
             (fun spelling (b : bare) acc ->

@@ -12,18 +12,22 @@ let member env span field (p : Ty.param) =
   veiled_error env span
     (Cite.spec "generics.md" [ "3.8" ] @@ Printf.sprintf
        "this reaches %s of a veiled value, whose type is the type parameter %s; a generic body \
-        reaches such a value only through methods, functions, operators, subscripts and \
-        constructors, never a field or an enum map"
+        reaches such a value only through the methods, functions, operators and constructors \
+        the kind of its type requires, never a field or an enum map"
        (quote field) (quote p.Ty.name))
 
-(* `T.red`: an enum member named through the parameter. *)
+(* `T.red`: an enum member, or a constant the kind of the parameter does
+   not require, named through the parameter. *)
 let type_member env span member (p : Ty.param) =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
   veiled_error env span
-    (Cite.spec "generics.md" [ "3.8" ] @@ Printf.sprintf
-       "`%s.%s` names a member through the type parameter %s; a generic body names no enum \
-        member through a type parameter, and `%s.%s(...)` would call a named constructor of the \
-        type that fills it"
-       p.Ty.name member (quote p.Ty.name) p.Ty.name member)
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "`%s.%s` names a member through the type parameter %s, whose kind requires no associated \
+        constant %s; a generic body reads only the constants the kind of a parameter requires, \
+        never an enum member, and `%s.%s(...)` would call a named constructor of the type that \
+        fills it"
+       p.Ty.name member (quote p.Ty.name) (quote member) p.Ty.name member)
 
 (* `match (x) { ... }`. *)
 let scrutinee env span (p : Ty.param) =
@@ -31,6 +35,16 @@ let scrutinee env span (p : Ty.param) =
     (Cite.spec "generics.md" [ "3.8" ] @@ Printf.sprintf
        "a match dispatches on a variant or an enum, and this is a veiled value, whose type is the \
         type parameter %s; a generic body never depends on the mould of the type that fills it"
+       (quote p.Ty.name))
+
+(* `x[i]`: no kind requires a subscript (generics.md §3.11). *)
+let subscript env span (p : Ty.param) =
+  (* A kind that failed to resolve was reported at its declaration. *)
+  if not (Ty.has_error_kind p.Ty.of_kind) then
+  veiled_error env span
+    (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+       "this subscripts a veiled value, whose type is the type parameter %s; no kind requires a \
+        subscript, so a generic body subscripts no such value"
        (quote p.Ty.name))
 
 (* `x(1)`. *)

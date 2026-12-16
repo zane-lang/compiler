@@ -815,7 +815,7 @@ let register (tables : verbs) v (s : S.t) =
   | S.Constructor { associated = Some _; _ } -> ()
   | S.Constructor _ -> (
       match type_key s.ret with Some key -> Hashtbl.add tables.constructors key s | None -> ())
-  | S.Function -> ()
+  | S.Function | S.Associated_constant _ | S.Associated_alias _ -> ()
 
 (* ---------------------------------------------------------------------- *)
 (* Requirements                                                           *)
@@ -836,7 +836,7 @@ let package_kinds env (d : decl) =
           let self = Env.fresh_param env ~name:name.N.Name.text ~kind:Ty.Type_kind ~of_kind:(Ty.Declared_kind (tid, inner)) in
           Some (tid, self)
       (* Default: every other declaration declares no kind. *)
-      | Type_decl _ | Constant _ | Verb _ | Enum_map _ -> None)
+      | Type_decl _ | Constant _ | Constant_requirement _ | Alias_requirement _ | Verb _ | Enum_map _ -> None)
     (package env d.package).decls
 
 (* A declaration without a body is a requirement of the one kind of its
@@ -881,6 +881,139 @@ let requirement env (tables : verbs) ~required (d : decl) (v : N.Verb_decl.t) =
                     of another kind, as `x T Other` does, or reaches one type of it through an associated alias"
                    (String.concat " and " (List.map (fun ((tid : Ty.type_id), _) -> quote tid.Ty.name) several)))))
 
+(* An associated constant's owner: a type, never an alias, declared in the
+   constant's own package (types.md §3.4). *)
+let constant_owner env (d : decl) (owner : N.Name.t) =
+  match package_types env d.package owner.N.Name.text with
+  | [ { kind = Type_decl { alias = false; _ }; _ } ] -> Some { Ty.package = d.package; name = owner.N.Name.text }
+  (* Default: an alias, a kind, or no type of that name, a new declaration included. *)
+  | _ ->
+      error env owner.N.Name.span
+        (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf
+           "%s is not a type declared in this package, and an associated member is declared in the \
+            home package of its type, after the type's own name"
+           (quote owner.N.Name.text));
+      None
+
+(* `Synth.name String("Synth")`: filed by its type and member, as a
+   requirement of one reads it, for [Requirements] to match. *)
+let associated_constant env (tables : verbs) (d : decl) (owner : N.Name.t) (type_ : N.Type_expr.t) =
+  match constant_owner env d owner with
+  | None -> ()
+  | Some tid ->
+      let member = String.sub (decl_name d) (String.length owner.N.Name.text + 1)
+          (String.length (decl_name d) - String.length owner.N.Name.text - 1) in
+      let ty = Env.quietly env (fun env -> Type_decls.resolve env (Type_decls.scope_of d.file) type_) in
+      let associated = Ty.Named (tid, []) in
+      Hashtbl.replace tables.associated_constants (tid, member)
+        {
+          S.owner = S.Declared d.id;
+          name = member;
+          home = S.Package d.package;
+          kind = S.Associated_constant { member; associated };
+          generics = [];
+          params = [];
+          ret = ty;
+          abort = None;
+          is_mut = false;
+        }
+
+(* `Shooter.name String;`: a requirement of the kind [owner], of this
+   package, that the type satisfying it declares the constant (generics.md
+   §3.11). *)
+let constant_requirement env (tables : verbs) ~required (d : decl) (owner : N.Name.t) (name : N.Name.t) type_ =
+  let kinds = package_kinds env d in
+  match List.find_opt (fun ((tid : Ty.type_id), _) -> tid.Ty.name = owner.N.Name.text) kinds with
+  | None ->
+      error env owner.N.Name.span
+        (Cite.spec "generics.md" [ "3.11" ] @@ Printf.sprintf
+           "%s is not a kind of this package, and a declaration without a value is a requirement of a \
+            kind its package declares"
+           (quote owner.N.Name.text))
+  | Some (tid, self) ->
+      let bound = List.map (fun ((k : Ty.type_id), p) -> (k.Ty.name, Ty.Type (Ty.Param p))) kinds in
+      let ty = Type_decls.resolve env (Type_decls.scope ~params:bound d.file) type_ in
+      let member = name.N.Name.text in
+      let s =
+        {
+          S.owner = S.Declared d.id;
+          name = member;
+          home = S.Package d.package;
+          kind = S.Associated_constant { member; associated = Ty.Param self };
+          generics = [];
+          params = [];
+          ret = ty;
+          abort = None;
+          is_mut = false;
+        }
+      in
+      Hashtbl.add tables.requirements tid { self; signature = s; span = d.span };
+      required := (tid, (d, s)) :: !required
+
+(* The alias requirements pass 3 built (Type_decls.build_alias_requirements),
+   filed with the other requirements of each `kind` declaration for [Requirements] to match
+   each type against (generics.md §3.11). *)
+let alias_requirements env (tables : verbs) ~required =
+  Hashtbl.iter
+    (fun tid (r : alias_requirement) ->
+      let d = r.requirement_decl in
+      let s =
+        {
+          S.owner = S.Declared d.id;
+          name = r.alias_member;
+          home = S.Package d.package;
+          kind = S.Associated_alias { member = r.alias_member; associated = Ty.Param r.alias_self; satisfying = r.satisfying };
+          generics = [];
+          params = [];
+          ret = Type_decls.exact_type env r;
+          abort = None;
+          is_mut = false;
+        }
+      in
+      Hashtbl.add tables.requirements tid { self = r.alias_self; signature = s; span = d.span };
+      required := (tid, (d, s)) :: !required)
+    (Type_decls.requirements env).Env.alias_requirements
+
+(* Within one type, an associated constant's name differs from each set of
+   associated functions and named constructors, each variant case and each
+   enum member (types.md §3.4). *)
+let check_constant_names env (tables : verbs) built =
+  Hashtbl.iter
+    (fun ((tid : Ty.type_id), member) (c : S.t) ->
+      let at = match c.S.owner with S.Declared id -> Some (Names.decl (Env.names env) id) | _ -> None in
+      let clash what =
+        Option.iter
+          (fun (d : decl) ->
+            error env (Option.value ~default:d.span (name_span d))
+              (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf
+                 "%s is %s of %s, and the name of each associated constant of a type differs from \
+                  the names of its other members"
+                 (quote member) what (quote tid.Ty.name)))
+          at
+      in
+      let definition =
+        match Type_decls.type_info_of_id env tid with Some { definition; _ } -> definition | None -> None
+      in
+      (match definition with
+      | Some (Variant cases) when List.mem_assoc member cases -> clash "a case"
+      | Some (Enum members) when List.mem member members -> clash "a member"
+      (* Default: any other definition has no member of that name. *)
+      | _ -> ());
+      let names_member ((_ : decl), (s : S.t)) =
+        match s.S.kind with
+        | S.Constructor { member = Some m; associated = Some (Ty.Named (t, _)); _ } -> m = member && t = tid
+        | S.Constructor { member = Some m; associated = None; _ } ->
+            m = member
+            && (match s.S.ret with
+               | Ty.Named (r, _) -> r = tid
+               (* Default: a constructor of any other type builds no member of [tid]. *)
+               | _ -> false)
+        (* Default: a verb of another form names no member of the type. *)
+        | _ -> false
+      in
+      if List.exists names_member built then clash "a named constructor or associated function")
+    tables.associated_constants
+
 (* What pass 4 reads and writes of the environment (docs/design/semantics.md §3):
    the names and types of passes 1 to 3, its own verbs group through its
    view, and the packages' C interfaces, which [Foreign_decls] checks foreign
@@ -899,6 +1032,7 @@ type reads =
 let run (env : reads Env.t) (tables : verbs) =
   promote env tables;
   let built = ref [] and required = ref [] in
+  alias_requirements env tables ~required;
   List.iter
     (fun pkg_name ->
       let pkg = package env pkg_name in
@@ -914,7 +1048,9 @@ let run (env : reads Env.t) (tables : verbs) =
                   built := (d, s) :: !built;
                   register tables v s)
           | Enum_map _ -> enum_map env tables d
-          | Constant _ | Type_decl _ | Kind_decl _ -> ())
+          | Constant { owner = Some owner; type_; _ } -> associated_constant env tables d owner type_
+          | Constant_requirement { owner; name; type_ } -> constant_requirement env tables ~required d owner name type_
+          | Constant { owner = None; _ } | Type_decl _ | Kind_decl _ | Alias_requirement _ -> ())
         pkg.decls)
     (Names.package_order (Env.names env));
   let built = List.rev !built in
@@ -928,6 +1064,8 @@ let run (env : reads Env.t) (tables : verbs) =
       | S.Flip -> "operator ~"
       | S.Subscript -> "subscript"
       | S.Constructor { associated = Some _; _ } -> "associated function " ^ s.name
+      | S.Associated_constant { member; _ } -> "associated constant " ^ member
+      | S.Associated_alias { member; _ } -> "associated alias " ^ member
       | S.Constructor { member; _ } ->
           "constructor " ^ Ty.to_string s.ret ^ Option.fold ~none:"" ~some:(fun m -> "." ^ m) member
     in
@@ -944,6 +1082,8 @@ let run (env : reads Env.t) (tables : verbs) =
           | S.Operator | S.Flip -> "operator"
           | S.Subscript -> "subscript"
           | S.Constructor _ -> "constructor"
+          | S.Associated_constant _ -> "associated constant"
+          | S.Associated_alias _ -> "associated alias"
         in
         check_overload_set env what group
   in
@@ -975,6 +1115,7 @@ let run (env : reads Env.t) (tables : verbs) =
       check_constructor_target env d s;
       check_modes env d s)
     built;
+  check_constant_names env tables built;
   (* `main` takes no parameters, may return any type, and declares no abort
      type or `@primitives$String`, which the program reports when `main`
      aborts (packages.md §6.2, §6.3). *)

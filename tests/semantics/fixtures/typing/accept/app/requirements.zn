@@ -158,11 +158,50 @@ Brooch() => init{ shine = Int(1); }
 Unit burnish(this Brooch) => Unit();
 Unit rub(this Brooch, n Int) => Unit();
 
+/// A `Grained` parameter satisfies `Combed` because `Grained` carries a
+/// requirement equal to each of `Combed`'s, apart from the two names
+/// (§3.12): `Grained` and `Combed` declare the same `sand`, so a `Grained`
+/// parameter fills a `Combed` one.
+kind Grained = Type;
+Unit sand(this Grained, grit Int);
+kind Combed = Type;
+Unit sand(this Combed, coarseness Int);
+Unit combed(x T Combed) {
+    x:sand(Int(80));
+    return Unit();
+}
+Unit grained(x T Grained) => combed(x);
+
+/// A kind that carries more than another still fills it (§3.12): a
+/// `Volleying` parameter requires `sight` and `squint`, which covers the
+/// one requirement of `Aiming`.
+kind Aiming = Type;
+Int sight(this Aiming);
+kind Volleying = Type;
+Int sight(this Volleying);
+Int squint(this Volleying);
+Int tracking(x T Aiming) => x:sight();
+Int volleying(x T Volleying) => tracking(x);
+type Plank = struct { length Int; }
+Plank() => init{ length = Int(1); }
+Unit sand(this Plank, grit Int) => Unit();
+
 /// An associated function that aborts owes its call a handler, as a
 /// function does (error-handling.md §6).
 Int?Int Inn.vacancy() {
     abort Int(0);
 }
+
+/// A match names its own explicit slot: `U K` pairs with the requirement's
+/// `T K`, so `U.Item` and `T.Item` are the same alias of the same parameter.
+kind Shelving = Type;
+alias Shelving.Item = Type;
+kind Restocking = Type;
+Unit restockFrom(this Restocking, T Shelving, y T.Item);
+type Larder = struct { n Int; }
+Larder() => init{ n = Int(0); }
+Unit restockFrom(this Larder, U Shelving, y U.Item) => Unit();
+Unit stockedUp(x T Restocking) => Unit();
 
 Unit armed() {
     bow Bow();
@@ -181,6 +220,8 @@ Unit armed() {
     slashed(Saber());
     glazed(Brooch());
     varnished(Brooch());
+    grained(Plank());
+    stockedUp(Larder());
     rooms Int = Inn.vacancy() ? full {
         resolve full;
     }

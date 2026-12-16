@@ -120,3 +120,48 @@ Int pouchedLevel(x T Type) => match (Knapsack.full(x)) {
     v full => v.level;
     empty => Int(0);
 }
+
+// A veiled value is of its own type parameter and of no other type
+// (§3.8): a function, a subscript or a declaration of a concrete type
+// takes none, and no kind requires a subscript, so a body subscripts no
+// veiled value.
+kind Whittled = Type;
+Unit whittle(this Whittled, other Whittled);
+type Roost = struct { width Int; }
+(this Roost)[i Int] => this.width;
+Unit feedOne(x Int) => Unit();
+Unit fed(x T Whittled) {
+    feedOne(x);
+    return Unit();
+}
+Int roosted(r Roost, x T Whittled) => r[x];
+Int perched(x T Whittled) => x[Int(0)];
+Unit carved(x T Whittled) {
+    width Int = x;
+    x:whittle(Int(1));
+    return Unit();
+}
+// The body is judged by the kind of its parameter, never by the types its
+// instances fill it with: `fedOnce` is reported even though its only
+// instance fills `T` with `Int`, which `feedOne` takes (§3.8).
+Unit fedOnce(x T Type) {
+    feedOne(x);
+    return Unit();
+}
+Unit feedingOnce() {
+    fedOnce(Int(1));
+    return Unit();
+}
+// An alias the kind of a parameter does not require is reported in the body
+// even though the only instance fills `T` with `Crater`, which declares it.
+type Crater = struct { n Int; }
+Crater() => init{ n = Int(0); }
+alias Crater.Item = Int;
+Unit reachItem(x T Type) {
+    y T.Item = Int(0);
+    return Unit();
+}
+Unit reachingItem() {
+    reachItem(Crater());
+    return Unit();
+}

@@ -83,13 +83,15 @@ let subscript env ctx span target args =
   let actuals =
     value_actual target :: List.map value_actual args
   in
-  (* A subscript of a veiled value, or with a veiled argument, resolves in
-     each instance (generics.md §3.8); here it resolves only to a candidate
-     generic over the parameter. *)
-  let missing () =
-    if not (any_veiled actuals) then
-      error env span (Printf.sprintf "%s declares no subscript" (quote (Ty.to_string target.T.Expr.ty)))
-  in
+  let missing () = error env span (Printf.sprintf "%s declares no subscript" (quote (Ty.to_string target.T.Expr.ty))) in
+  (* No kind requires a subscript, so a generic body applies none to a
+     veiled value (generics.md §3.8, §3.11). A veiled index is an argument
+     like any other: it fills only a parameter of a type parameter. *)
+  match Requirements.veiled_param target.T.Expr.ty with
+  | Some p ->
+      Veiled.subscript env span p;
+      invalid span
+  | None ->
   match Call_sites.(resolve env ctx ~missing (site Subscript ~callee:"" ~span ~handle:None actuals) [ cands ]) with
       | None -> invalid span
       | Some o ->

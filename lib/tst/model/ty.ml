@@ -4,7 +4,7 @@
    never appears here, because it is expanded where it is written (sem-D5), so two
    spellings of one type are one [t], and [same] compares two types
    structurally. A check of an actual type against an expected one calls
-   [agrees], which also accepts [Error] and [Veiled] at any depth.
+   [agrees], which also accepts [Error] at any depth.
 
    The intrinsic namespaces supply types too. Those are [Intrinsic], carrying
    the namespace they live in -- `primitives` or `runtime` -- rather than a
@@ -473,6 +473,14 @@ let is_ref_type = function
   | Reference _ -> true
   | Named _ | Intrinsic _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ | Error -> false
 
+(* `T.Rifle`, an associated alias reached through a type parameter `T`
+   (generics.md §3.8), is a type parameter of its own, reached through [T]
+   ([member_of]). Filling [T] fills it with the alias of the type that
+   fills [T] ([member_type]), which needs the program's aliases, so
+   [Type_decls.run] sets both at the start of each compilation. *)
+let member_of : (param -> (param * string) option) ref = ref (fun _ -> None)
+let member_type : (t -> string -> t) ref = ref (fun _ _ -> Error)
+
 let rec subst (s : subst) t =
   if s = [] then t
   else
@@ -480,7 +488,15 @@ let rec subst (s : subst) t =
     | Param p -> (
         match List.assoc_opt p.id s with
         | Some (Type t) -> t
-        | Some (Number _) | None -> t)
+        | Some (Number _) -> t
+        | None -> (
+            match !member_of p with
+            | Some (owner, m) -> (
+                match subst s (Param owner) with
+                | Param o when o.id = owner.id -> t
+                (* Default: [owner] filled with any other type, a new one included. *)
+                | filled -> !member_type filled m)
+            | None -> t))
     (* No reference is roaming: a reference has no owner to hand over, so
        `^T` filled with an `&` type is that `&` type (memory.md §2.9). *)
     | Roaming x ->
@@ -646,13 +662,14 @@ let is_roaming = function Roaming _ -> true | _ -> false
    deduplicates types or looks one up calls [same], since an [Error] there
    would match every type it is compared with. [agrees] checks an actual
    type against an expected one:
-   [Error] and [Veiled], on either side and at any depth, agree with every
-   type, so an expression that failed to type draws no second diagnostic
-   (sem-D4). *)
+   [Error], on either side and at any depth, agrees with every type, so an
+   expression that failed to type draws no second diagnostic (sem-D4). [agrees]
+   accepts a [Veiled] type, a type parameter's in a generic body, only
+   where that same [Veiled] type is expected (generics.md §3.8). *)
 let rec compare_with ~tolerant a b =
   let unknown_leaf = function
-    | Error | Veiled _ -> true
-    | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ -> false
+    | Error -> true
+    | Named _ | Intrinsic _ | Reference _ | Roaming _ | Concept _ | Verb _ | Param _ | Veiled _ -> false
   in
   (tolerant && (unknown_leaf a || unknown_leaf b))
   ||
@@ -743,11 +760,15 @@ let rec fixes_no_type = function
 
 (* Match [pattern], which mentions the parameters in [open_], against
    [actual], extending [s]. [None] when they cannot be made equal. *)
+(* The type parameter a parameter such as `T.Rifle.Sight` is reached
+   through at the end of its chain: `T`. *)
+let rec root_of q = match !member_of q with Some (owner, _) -> Some (Option.value ~default:owner (root_of owner)) | None -> None
+
 let rec unify ~open_ (s : subst) pattern actual : subst option =
   let is_open p = List.exists (fun q -> q.id = p.id) open_ in
   match (pattern, actual) with
-  (* Default: an unknown pattern matches whatever the argument is, a new type included. *)
-  | (Error | Veiled _), _ -> Some s
+  (* Default: a pattern that failed to resolve matches whatever the argument is, a new type included. *)
+  | Error, _ -> Some s
   (* An open parameter binds even to [Error], so a type that failed to
      resolve -- or a generic body checked with its parameters unknown -- still
      fixes the parameter, and code that depends on the parameter is accepted
@@ -756,6 +777,14 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      (generics.md §3.10): nested in a type, `ListRef[T]` does not match a
      `ListRef[&Enemy]`, which only `ListRef[&T]` matches. A value argument
      reaches here without its own mode ([held_as]). *)
+  (* `T.Rifle` with [T] open: the alias of the type [T] is fixed to, once
+     it is; an argument met before then is held against the parameter's
+     type once every argument has fixed [T] (Overloads). *)
+  | Param q, _ when (match root_of q with Some r -> is_open r | None -> false) -> (
+      match subst s pattern with
+      | Param q' when q'.id = q.id -> Some s
+      (* Default: [T] is fixed, to any type, a new one included. *)
+      | filled -> unify ~open_ s filled actual)
   | Param p, (Reference _ | Roaming _) when is_open p -> None
   | Param p, _ when is_open p -> (
       match List.assoc_opt p.id s with
@@ -763,8 +792,13 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
       | Some (Number _) -> None
       | None -> (
           if fixes_no_type actual then None else Some ((p.id, Type actual) :: s)))
-  (* Default: an unknown argument matches whatever the pattern is, a new type included. *)
-  | _, (Error | Veiled _) -> Some s
+  (* Default: an argument that failed to type matches whatever the pattern is, a new type included. *)
+  | _, Error -> Some s
+  (* A veiled value is of its own type parameter, which no other type
+     equals (generics.md §3.8). *)
+  | Veiled x, Veiled y -> if x.id = y.id then Some s else None
+  (* Default: a veiled pattern against any other argument, a new type included, matches nothing. *)
+  | Veiled _, _ -> None
   (* `^T` over a type parameter takes an owner when it is filled with a
      reference type and borrows a value otherwise (memory.md §2.9), so a
      function type's `^T` is filled from a value type's result written bare.
@@ -781,8 +815,12 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      (control-flow.md §2.5), so `Block[&T]`, whose binder holds a
      reference, is not `Block[T]`, whose binder borrows. *)
   | Concept (Block _), Concept Block_arg -> Some s
+  (* A parameter this match does not solve for matches only itself: an
+     explicit slot pairs `U K` with `T K`, so `U.Item` and `T.Item` are one
+     derived parameter. *)
+  | Param p, Param q when p.id = q.id -> Some s
   (* Default: a parameter this match does not solve for is fixed elsewhere, so no
-     argument matches it here, whatever the argument's type. *)
+     other argument matches it here, whatever the argument's type. *)
   | Param _, _ -> None
   (* Default: the pattern's head is listed; when [zip] cannot pair it with the argument, a new type
      included, the arm falls back to [agrees], which compares exactly. *)

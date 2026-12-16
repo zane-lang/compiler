@@ -27,10 +27,13 @@ open Tree_graph
    to point at, not for a reader of the tree, so the span is not rendered. *)
 let text (n: Nodes.Name.t) = n.Nodes.Name.text
 
-let name_type_to_node (x: Nodes.Name_type.t) = match x.Nodes.Name_type.node with
-  | Ident s -> Leaf (text s)
-  | Qualified { package; ident } -> Leaf (text package ^ "$" ^ text ident)
-  | Intrinsic { package; ident } -> Leaf ("@" ^ text package ^ "$" ^ text ident)
+let rec name_type_text (x: Nodes.Name_type.t) = match x.Nodes.Name_type.node with
+  | Ident s -> text s
+  | Qualified { package; ident } -> text package ^ "$" ^ text ident
+  | Intrinsic { package; ident } -> "@" ^ text package ^ "$" ^ text ident
+  | Member { owner; member } -> name_type_text owner ^ "." ^ text member
+
+let name_type_to_node (x: Nodes.Name_type.t) = Leaf (name_type_text x)
 
 let name_expr_to_node (x: Nodes.Name_expr.t) = match x.Nodes.Name_expr.node with
   | Ident s -> Leaf (text s)
@@ -411,6 +414,29 @@ and decl_to_node (x: Nodes.Decl.t) = match x.Nodes.Decl.node with
           ("args", constructor_args_to_node args);
           ("trailing", Leaf (string_of_bool trailing));
         ]))
+  | AssociatedVar x ->
+      let fs = [
+        ("owner", type_to_node x.owner);
+        ("name", Leaf (text x.name));
+        ("type", name_type_to_node x.constructor.type_);
+      ] in
+      let fs = match x.constructor.member with
+        | Some member -> fs @ [("member", Leaf (text member))]
+        | None -> fs
+      in
+      group "associated_var_decl" (fields (fs @ [ ("args", constructor_args_to_node x.args) ]))
+  | AssociatedRequirement x ->
+      group "associated_requirement" (fields [
+        ("owner", type_to_node x.owner);
+        ("name", Leaf (text x.name));
+        ("type", type_to_node x.type_);
+      ])
+  | AssociatedAlias x ->
+      group "associated_alias" (fields [
+        ("owner", Leaf (text x.owner));
+        ("name", Leaf (text x.name));
+        ("value", (match x.value with Nodes.Alias_value.Type t -> type_to_node t | Kind k -> kind_to_node k));
+      ])
   | Type x ->
       group "type_decl" (fields [
         ("name",   Leaf (text x.name));

@@ -86,7 +86,10 @@ val ret_to_string : t -> t option -> string
 
 type subst = (int * arg) list
 
+val member_of : (param -> (param * string) option) ref
+val member_type : (t -> string -> t) ref
 val subst : subst -> t -> t
+val root_of : param -> param option
 val wildcard : param list -> t -> t
 val bindings : param list -> arg list -> subst
 val instantiate : param list -> arg list -> t -> t

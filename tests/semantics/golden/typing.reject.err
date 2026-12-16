@@ -1,31 +1,135 @@
-File "fixtures/typing/reject/bad/associated.zn", line 8, characters 5-15:
-8 |     Hued.amber = Hued.teal;
-  |     ^^^^^^^^^^
+File "fixtures/typing/reject/bad/associated.zn", line 12, characters 19-25:
+12 |     l Int = Thing._limit;
+   |                   ^^^^^^
+Error: `Thing._limit` is private to the package `lib` (packages.md §4.1)
+File "fixtures/typing/reject/bad/associated.zn", line 13, characters 13-19:
+13 |     h Thing._Inner = Int(1);
+   |             ^^^^^^
+Error: `Thing._Inner` is private to the package `lib` (packages.md §4.1)
+File "fixtures/typing/reject/bad/associated.zn", line 18, characters 5-15:
+18 |     Hued.amber = Hued.teal;
+   |     ^^^^^^^^^^
 Error: `amber` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 16, characters 22-46:
-16 | Int Dialer.full() => init{ _level = Int(9); }
+File "fixtures/typing/reject/bad/associated.zn", line 26, characters 22-46:
+26 | Int Dialer.full() => init{ _level = Int(9); }
    |                      ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `init{ }` is valid only in a constructor body, which is what naming a verb after a type unlocks; a verb so named that writes a return type is an associated function, and builds nothing
-File "fixtures/typing/reject/bad/associated.zn", line 20, characters 1-34:
-20 | Dialer Dialer.stale() => Dialer();
+File "fixtures/typing/reject/bad/associated.zn", line 30, characters 1-34:
+30 | Dialer Dialer.stale() => Dialer();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `Dialer.stale` returns `bad$Dialer`, a reference type, bare; a borrow is never returned, so write `^bad$Dialer` to hand back an owner or `&bad$Dialer` to hand back a reference
-File "fixtures/typing/reject/bad/associated.zn", line 29, characters 7-23:
-29 |     q Dialer.notches();
+File "fixtures/typing/reject/bad/associated.zn", line 39, characters 7-23:
+39 |     q Dialer.notches();
    |       ^^^^^^^^^^^^^^^^
 Error: `q` is declared `bad$Dialer`, and its value is `@primitives$I64`; a declaration is not a coercion site, so a conversion is written out
-File "fixtures/typing/reject/bad/associated.zn", line 40, characters 13-32:
-40 |     n Int = FloatBindle.label();
+File "fixtures/typing/reject/bad/associated.zn", line 50, characters 13-32:
+50 |     n Int = FloatBindle.label();
    |             ^^^^^^^^^^^^^^^^^^^
 Error: `bad$Bindle[@primitives$F64]` has no constructor named `label`
-File "fixtures/typing/reject/bad/associated.zn", line 51, characters 13-28:
-51 |     n Int = Dialer.probed();
+File "fixtures/typing/reject/bad/associated.zn", line 61, characters 13-28:
+61 |     n Int = Dialer.probed();
    |             ^^^^^^^^^^^^^^^
 Error: `Dialer.probed` can abort with `@primitives$I64`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/associated.zn", line 52, characters 25-30:
-52 |     d Dialer = Dialer() ? e {
+File "fixtures/typing/reject/bad/associated.zn", line 62, characters 25-30:
+62 |     d Dialer = Dialer() ? e {
    |                         ^^^^^
 Error: a constructor cannot abort, so it takes no handler
+File "fixtures/typing/reject/bad/associated.zn", line 75, characters 1-6:
+75 | Kazoo.courses Int;
+   | ^^^^^
+Error: `Kazoo` is not a kind of this package, and a declaration without a value is a requirement of a kind its package declares (generics.md §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 78, characters 6-11:
+78 | Harp.pedal Int(7);
+   |      ^^^^^
+Error: `pedal` is a case of `Harp`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 81, characters 1-5:
+81 | Lyre.strings Int(7);
+   | ^^^^
+Error: `Lyre` is not a type declared in this package, and an associated member is declared in the home package of its type, after the type's own name (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 84, characters 6-11:
+84 | Drum.snare Int(1);
+   |      ^^^^^
+Error: `snare` is a member of `Drum`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 86, characters 6-11:
+86 | Drum.skins Int(2);
+   |      ^^^^^
+Error: `skins` is a named constructor or associated function of `Drum`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 89, characters 29-36:
+89 | Int unstrung(x T Strung) => T.frets;
+   |                             ^^^^^^^
+Error: `T.frets` names a member through the type parameter `T`, whose kind requires no associated constant `frets`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `T.frets(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11) (in `unstrung`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 92, characters 5-14:
+92 |     T.courses = Int(5);
+   |     ^^^^^^^^^
+Error: `courses` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4) (in `restrung`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 97, characters 13-42:
+97 |     n Int = coursesOf(Harp.lever(Unit()));
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `coursesOf` accepts (bad$Harp); the candidate is `@primitives$I64 coursesOf(T)`; `bad$Harp` would fill `T` of `coursesOf`, and does not satisfy its kind `Strung`: the home package of `bad$Harp` declares no match for `bad$Harp.courses @primitives$I64`, a requirement of the kind `Strung` (functions.md §5)
+File "fixtures/typing/reject/bad/associated.zn", line 98, characters 5-17:
+98 |     Harp.courses = String("few");
+   |     ^^^^^^^^^^^^
+Error: `courses` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 128, characters 23-27:
+128 | alias Charger.Breed = Type;
+    |                       ^^^^
+Error: `Charger` is not a kind of this package, and only a requirement of a kind its package declares names a kind as an alias's right-hand side; a type's alias names a type (generics.md §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 129, characters 24-29:
+129 | alias Charger.Livery = #Type;
+    |                        ^^^^^
+Error: `Charger` is not a kind of this package, and only a requirement of a kind its package declares names a kind as an alias's right-hand side; a type's alias names a type (generics.md §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 130, characters 7-14:
+130 | alias Nowhere.Tone = Int;
+    |       ^^^^^^^
+Error: `Nowhere` is not a type declared in this package, and an associated member is declared in the home package of its type, after the type's own name (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 131, characters 1-33:
+131 | alias Rusted.Front = Rusted.Back;
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the alias `Rusted.Front` is defined in terms of itself
+File "fixtures/typing/reject/bad/associated.zn", line 136, characters 9-14:
+136 |     m T.Mount = j;
+    |         ^^^^^
+Error: the kind of `T`, `Jouster`, requires no associated alias `Mount`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11) (in `unhorsed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 140, characters 43-49:
+140 | type Saddle[T Jouster] = struct { strap T.Bridle; }
+    |                                           ^^^^^^
+Error: the kind of `T`, `Jouster`, requires no associated alias `Bridle`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 152, characters 42-46:
+152 | type Paddock[T Halberd] = struct { kit T.Gear; }
+    |                                          ^^^^
+Error: the kind of `T`, `Halberd`, requires no associated alias `Gear`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 164, characters 44-49:
+164 | type Armoury[T Retinue] = struct { blade T.Blade; }
+    |                                            ^^^^^
+Error: the kind of `T`, `Retinue`, requires no associated alias `Blade`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11)
+File "fixtures/typing/reject/bad/associated.zn", line 169, characters 1-32:
+169 | alias Noose.Coil = Knot[Gilded];
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the alias `Noose.Coil` is defined in terms of itself (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 174, characters 9-13:
+174 |     g T.Gear = h:gear();
+    |         ^^^^
+Error: the kind of `T`, `Halberd`, requires no associated alias `Gear`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 174, characters 16-24:
+174 |     g T.Gear = h:gear();
+    |                ^^^^^^^^
+Error: this applies the method `gear` to a veiled value, whose type is the type parameter `T`, and its kind `Halberd` requires no method `gear`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 175, characters 13-19:
+175 |     w Int = T.heft;
+    |             ^^^^^^
+Error: `T.heft` names a member through the type parameter `T`, whose kind requires no associated constant `heft`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `T.heft(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 180, characters 5-22:
+180 |     tilted(Charger());
+    |     ^^^^^^^^^^^^^^^^^
+Error: no `tilted` accepts (bad$Charger); the candidate is `@primitives$Unit tilted(T)`; `bad$Charger` would fill `T` of `tilted`, and does not satisfy its kind `Jouster`: the home package of `bad$Charger` declares no match for `alias bad$Charger.Steed = @primitives$I64`, a requirement of the kind `Jouster` (functions.md §5)
+File "fixtures/typing/reject/bad/associated.zn", line 181, characters 5-23:
+181 |     tilted(Destrier());
+    |     ^^^^^^^^^^^^^^^^^^
+Error: no `tilted` accepts (bad$Destrier); the candidate is `@primitives$Unit tilted(T)`; `bad$Destrier` would fill `T` of `tilted`, and does not satisfy its kind `Jouster`: the home package of `bad$Destrier` declares no match for `alias bad$Destrier.Lance = Gleaming`, a requirement of the kind `Jouster` (functions.md §5)
+File "fixtures/typing/reject/bad/associated.zn", line 182, characters 14-18:
+182 |     r Rusted.Side = Charger();
+    |              ^^^^
+Error: `Rusted` declares no associated alias `Side` (types.md §3.4)
 File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
 17 |         step = Int(0);
    |         ^^^^
@@ -894,10 +998,10 @@ File "fixtures/typing/reject/bad/imports.zn", line 11, characters 1-16:
 11 | import lib$hook;
    | ^^^^^^^^^^^^^^^
 Error: this import brings `hook` from `lib`, which takes the same parameter types as the `hook` declared at fixtures/typing/reject/bad/twin.zn:8; the two cannot be told apart at a call
-File "fixtures/typing/reject/bad/instances.zn", line 9, characters 19-36:
-9 |     text String = half(String("x"));
-  |                   ^^^^^^^^^^^^^^^^^
-Error: no `@operators$divide` accepts (@primitives$String, @primitives$String); the candidates are `@primitives$I32 @operators$divide(@primitives$I32, @primitives$I32)`; `@primitives$I64 @operators$divide(@primitives$I64, @primitives$I64)`; `@primitives$F32 @operators$divide(@primitives$F32, @primitives$F32)`; `@primitives$F64 @operators$divide(@primitives$F64, @primitives$F64)` (in `half` with T = @primitives$String, at fixtures/typing/reject/bad/instances.zn:5)
+File "fixtures/typing/reject/bad/instances.zn", line 5, characters 25-56:
+5 | T half(value T Type) => @operators$divide(value, value);
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@operators$divide` accepts (T, T); the candidates are `@primitives$I32 @operators$divide(@primitives$I32, @primitives$I32)`; `@primitives$I64 @operators$divide(@primitives$I64, @primitives$I64)`; `@primitives$F32 @operators$divide(@primitives$F32, @primitives$F32)`; `@primitives$F64 @operators$divide(@primitives$F64, @primitives$F64)`; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Type` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `half`)
 File "fixtures/typing/reject/bad/instances.zn", line 22, characters 5-16:
 22 |     ping(value);
    |     ^^^^^^^^^^^
@@ -1710,6 +1814,22 @@ File "fixtures/typing/reject/bad/requirements.zn", line 135, characters 5-16:
 135 |     x:fasten(y);
     |     ^^^^^^^^^^^
 Error: this applies the method `fasten` to a veiled value, whose type is the type parameter `T`, and its kind `Fastened` requires no method `fasten`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `clasped`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 148, characters 26-34:
+148 | Unit twined(x T Spun) => wound(x);
+    |                          ^^^^^^^^
+Error: this passes the type parameter `T`, of kind `Spun`, on to the type parameter `T` of `wound`, of kind `Twined`, which `T` does not satisfy: `Spun` requires no `@primitives$Unit wind(this T, T)`, a requirement of the kind `Twined` (generics.md §3.6, §3.12) (in `twined`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 157, characters 31-41:
+157 | Int lookedOut(x T Lookout) => peering(x);
+    |                               ^^^^^^^^^^
+Error: this passes the type parameter `T`, of kind `Lookout`, on to the type parameter `T` of `peering`, of kind `Peering`, which `T` does not satisfy: `Lookout` requires no `@primitives$I64 peer(this T)`, a requirement of the kind `Peering` (generics.md §3.6, §3.12) (in `lookedOut`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 175, characters 5-25:
+175 |     unpacking(Stowing());
+    |     ^^^^^^^^^^^^^^^^^^^^
+Error: no `unpacking` accepts (bad$Stowing); the candidate is `@primitives$Unit unpacking(T)`; `bad$Stowing` would fill `T` of `unpacking`, and does not satisfy its kind `Unpacking`: the home package of `bad$Stowing` declares no match for `bad$Twain[@primitives$I64, bad$Stowing]?@primitives$I64 unpack(this bad$Stowing)`, a requirement of the kind `Unpacking` (functions.md §5)
+File "fixtures/typing/reject/bad/requirements.zn", line 191, characters 5-25:
+191 |     sealedWith(Sealed());
+    |     ^^^^^^^^^^^^^^^^^^^^
+Error: no `sealedWith` accepts (bad$Sealed); the candidate is `@primitives$Unit sealedWith(T)`; `bad$Sealed` would fill `T` of `sealedWith`, and does not satisfy its kind `Sealing`: the home package of `bad$Sealed` declares no match for `bad$Sealed.seal bad$Wrapped[@primitives$String]`, a requirement of the kind `Sealing` (functions.md §5)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^
@@ -2217,19 +2337,19 @@ Error: `Bushel` can exit through the default of an entry this call omits, which 
 File "fixtures/typing/reject/bad/veiled.zn", line 44, characters 27-32:
 44 | Int peeked(x T Type) => x.level;
    |                           ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `peeked`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `peeked`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 47, characters 10-15:
 47 |     copy.level = Int(1);
    |          ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `poked`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `poked`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 50, characters 29-34:
 50 | Int labelled(x T Type) => x.label;
    |                             ^^^^^
-Error: this reaches `label` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `labelled`, which nothing instantiates)
+Error: this reaches `label` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `labelled`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 51, characters 23-29:
 51 | T picked(x T Type) => T.dusk;
    |                       ^^^^^^
-Error: `T.dusk` names a member through the type parameter `T`; a generic body names no enum member through a type parameter, and `T.dusk(...)` would call a named constructor of the type that fills it (generics.md §3.8) (in `picked`, which nothing instantiates)
+Error: `T.dusk` names a member through the type parameter `T`, whose kind requires no associated constant `dusk`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `T.dusk(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11) (in `picked`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 52, characters 33-34:
 52 | Int matched(x T Type) => match (x) {
    |                                 ^
@@ -2241,7 +2361,7 @@ Error: this calls a veiled value, whose type is the type parameter `T`, as a fun
 File "fixtures/typing/reject/bad/veiled.zn", line 59, characters 33-38:
 59 | Int instantiated(x T Type) => x.level;
    |                                 ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `instantiated`)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `instantiated`)
 File "fixtures/typing/reject/bad/veiled.zn", line 63, characters 26-34:
 63 | Int skimmed(x T Type) => x:read();
    |                          ^^^^^^^^
@@ -2253,11 +2373,11 @@ Error: this calls `T.fresh(...)` on the type parameter `T`, and its kind `Type` 
 File "fixtures/typing/reject/bad/veiled.zn", line 85, characters 49-54:
 85 | Int heldLevel(this Keeper[T Type]) => this.held.level;
    |                                                 ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `heldLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `heldLevel`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 90, characters 43-48:
 90 | (this Keeper[T Type])[n Int] => this.held.level;
    |                                           ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `[]`)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `[]`)
 File "fixtures/typing/reject/bad/veiled.zn", line 94, characters 25-29:
 94 | Tint keptRead(s Pannier[Tint]) => s[Int(1)];
    |                         ^^^^
@@ -2269,31 +2389,59 @@ Error: no subscript accepts (bad$Pannier[bad$Tint], @primitives$I64); the candid
 File "fixtures/typing/reject/bad/veiled.zn", line 99, characters 38-43:
 99 | Int sameLevel(x T Type) => echoed(x).level;
    |                                      ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `sameLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `sameLevel`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 100, characters 45-50:
 100 | Int appliedLevel(x T Type, f [T|T]) => f(x).level;
     |                                             ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `appliedLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `appliedLevel`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 109, characters 51-56:
 109 | Int summedLevel(k Keeper[T Type]) => (k + k).held.level;
     |                                                   ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `summedLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `summedLevel`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 110, characters 49-54:
 110 | Int flippedLevel(k Keeper[T Type]) => (~k).held.level;
     |                                                 ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `flippedLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `flippedLevel`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 111, characters 45-50:
 111 | Int perchedLevel(s Perch, x T Type) => s[x].level;
     |                                             ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `perchedLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `perchedLevel`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 117, characters 50-55:
 117 | Int builtLevel(x T Type) => Tote{held = x;}.held.level;
     |                                                  ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `builtLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `builtLevel`, which nothing instantiates)
 File "fixtures/typing/reject/bad/veiled.zn", line 120, characters 17-22:
 120 |     v full => v.level;
     |                 ^^^^^
-Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through methods, functions, operators, subscripts and constructors, never a field or an enum map (generics.md §3.8) (in `pouchedLevel`, which nothing instantiates)
+Error: this reaches `level` of a veiled value, whose type is the type parameter `T`; a generic body reaches such a value only through the methods, functions, operators and constructors the kind of its type requires, never a field or an enum map (generics.md §3.8) (in `pouchedLevel`, which nothing instantiates)
+File "fixtures/typing/reject/bad/veiled.zn", line 134, characters 5-15:
+134 |     feedOne(x);
+    |     ^^^^^^^^^^
+Error: no `feedOne` accepts (T); the candidate is `@primitives$Unit feedOne(@primitives$I64)`; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Whittled` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `fed`, which nothing instantiates)
+File "fixtures/typing/reject/bad/veiled.zn", line 137, characters 39-43:
+137 | Int roosted(r Roost, x T Whittled) => r[x];
+    |                                       ^^^^
+Error: no subscript accepts (bad$Roost, T); the candidates are `(this bad$Larder)[T]`; `(this bad$Stand)[@primitives$I64]`; `(this bad$Dresser)[^bad$Cup]`; `(this bad$Dresser)[^bad$Cup, @primitives$I64]`; ...; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Whittled` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `roosted`, which nothing instantiates)
+File "fixtures/typing/reject/bad/veiled.zn", line 138, characters 30-39:
+138 | Int perched(x T Whittled) => x[Int(0)];
+    |                              ^^^^^^^^^
+Error: this subscripts a veiled value, whose type is the type parameter `T`; no kind requires a subscript, so a generic body subscripts no such value (generics.md §3.8, §3.11) (in `perched`, which nothing instantiates)
+File "fixtures/typing/reject/bad/veiled.zn", line 140, characters 17-18:
+140 |     width Int = x;
+    |                 ^
+Error: `width` is declared `@primitives$I64`, and its value is `T`; a declaration is not a coercion site, so a conversion is written out (in `carved`, which nothing instantiates)
+File "fixtures/typing/reject/bad/veiled.zn", line 141, characters 5-22:
+141 |     x:whittle(Int(1));
+    |     ^^^^^^^^^^^^^^^^^
+Error: no method `whittle` accepts (T, @primitives$I64); the candidate is `@primitives$Unit whittle(this T, T)`; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Whittled` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `carved`, which nothing instantiates)
+File "fixtures/typing/reject/bad/veiled.zn", line 148, characters 5-15:
+148 |     feedOne(x);
+    |     ^^^^^^^^^^
+Error: no `feedOne` accepts (T); the candidate is `@primitives$Unit feedOne(@primitives$I64)`; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Type` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `fedOnce`)
+File "fixtures/typing/reject/bad/veiled.zn", line 161, characters 9-13:
+161 |     y T.Item = Int(0);
+    |         ^^^^
+Error: the kind of `T`, `Type`, requires no associated alias `Item`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11) (in `reachItem`)
 File "fixtures/typing/reject/bad/workers.zn", line 8, characters 18-30:
 8 | Unit nested(this List[T Type] Type) => Unit();
   |                  ^^^^^^^^^^^^
@@ -2346,7 +2494,7 @@ File "fixtures/typing/reject/lib/lib.zn", line 7, characters 1-11:
 7 | import bad;
   | ^^^^^^^^^^
 Error: this import closes a cycle of packages, `bad` -> `lib` -> `bad`; the packages of a build import one another without a cycle (dependencies.md §10)
-File "fixtures/typing/reject/lib/lib.zn", line 27, characters 5-21:
-27 |     @program$console!print(text);
+File "fixtures/typing/reject/lib/lib.zn", line 31, characters 5-21:
+31 |     @program$console!print(text);
    |     ^^^^^^^^^^^^^^^^
 Error: only the root package reaches `@program$`; `lib` receives the console and runtime from it as an argument

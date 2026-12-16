@@ -60,7 +60,7 @@ type Pair[T Type] = struct {
 
 Pair[T](left T Type, right T) => init{ left; right; }
 
-T sum(pair Pair[T Type]) => @operators$add(pair.left, pair.right);
+T leftHalf(pair Pair[T Type]) => pair.left;
 
 /// A number parameter, read in a body position.
 Int elementCount(values Array[T Type, n @concepts$Int]) => Int(n);
@@ -161,9 +161,9 @@ Unit?String main() {
 	chance Float = pick(Float(0.5), Float(1.5), false);
 
 	pair Pair(Int(3), Int(4));
-	total Int = sum(pair);
+	total Int = leftHalf(pair);
 	floats Pair(Float(1.0), Float(2.0));
-	both Float = sum(floats);
+	both Float = leftHalf(floats);
 	grainZeros Pair.zeros(Grain);
 
 	spare ^Shape = Shape.circle(Float(1.0));

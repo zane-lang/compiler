@@ -28,7 +28,9 @@ let instantiated (r : requirement) (t : Ty.t) =
     kind =
       (match sig_.kind with
       | S.Constructor c -> S.Constructor { c with associated = Option.map (Ty.subst subst) c.associated }
-      (* Default: only an associated function names a type besides its parameters and result. *)
+      | S.Associated_constant c -> S.Associated_constant { c with associated = Ty.subst subst c.associated }
+      | S.Associated_alias c -> S.Associated_alias { c with associated = Ty.subst subst c.associated }
+      (* Default: only an associated member names a type besides its parameters and result. *)
       | k -> k);
     name =
       (match sig_.kind with
@@ -42,6 +44,8 @@ let same_form (r : S.kind) (c : S.kind) =
   match (r, c) with
   | S.Function, S.Function | S.Method, S.Method | S.Operator, S.Operator | S.Flip, S.Flip -> true
   | S.Constructor a, S.Constructor b -> a.member = b.member && a.fields = b.fields && a.implicit = b.implicit
+  | S.Associated_constant a, S.Associated_constant b -> a.member = b.member
+  | S.Associated_alias a, S.Associated_alias b -> a.member = b.member
   (* Default: two different forms, a new one included, never match. *)
   | _ -> false
 
@@ -64,23 +68,7 @@ let rec resolved verbs (k : Ty.kind_expr) =
 (* Whether two resolved kind expressions are equal: a declared kind by its
    identity, and kinds joined by `and`, or by `or`, as the sets of what
    they join, so `A and B` is `B and A`, and `A and A` is `A`. *)
-let rec same_kind (a : Ty.kind_expr) (b : Ty.kind_expr) =
-  let rec joined ~conj (k : Ty.kind_expr) =
-    match (k, conj) with
-    | Ty.And_kind (x, y), true | Ty.Or_kind (x, y), false -> joined ~conj x @ joined ~conj y
-    (* Default: any other kind, a new one included, is one operand. *)
-    | _ -> [ k ]
-  in
-  let same_set xs ys =
-    List.for_all (fun x -> List.exists (same_kind x) ys) xs && List.for_all (fun y -> List.exists (same_kind y) xs) ys
-  in
-  match (a, b) with
-  | Ty.And_kind _, _ | _, Ty.And_kind _ -> same_set (joined ~conj:true a) (joined ~conj:true b)
-  | Ty.Or_kind _, _ | _, Ty.Or_kind _ -> same_set (joined ~conj:false a) (joined ~conj:false b)
-  | Ty.Value_kind, Ty.Value_kind | Ty.Reference_kind, Ty.Reference_kind | Ty.Error_kind, Ty.Error_kind -> true
-  | Ty.Declared_kind (x, _), Ty.Declared_kind (y, _) -> x = y
-  (* Default: two different forms of kind, a new one included, differ. *)
-  | _ -> false
+let same_kind = Type_decls.same_kind
 
 (* Whether the inferred [subst] maps exactly one of [c]'s own parameters,
    of the same concept, to each parameter the requirement introduces: a
@@ -116,7 +104,8 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
     @ [ (c.S.ret, wanted.S.ret) ]
     @ (match (c.S.kind, wanted.S.kind) with
       | S.Constructor { associated = Some a; _ }, S.Constructor { associated = Some b; _ } -> [ (a, b) ]
-      (* Default: a verb that is no associated function names no type it is declared on. *)
+      | S.Associated_constant { associated = a; _ }, S.Associated_constant { associated = b; _ } -> [ (a, b) ]
+      (* Default: a verb that is no associated member names no type it is declared on. *)
       | _ -> [])
     @ match (c.S.abort, wanted.S.abort) with Some a, Some b -> [ (a, b) ] | _ -> []
   in
@@ -147,7 +136,11 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
   match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) explicit pairs with
   | None -> false
   | Some subst ->
-      introduces_alike ~verbs wanted c subst
+      (* A second pass over [pairs] holds each `T.Member` component that the
+         first pass deferred, met before [T] was fixed, against the member
+         of the type [T] is fixed to. *)
+      Option.is_some (List.fold_left (fun s (pattern, actual) -> unify s pattern actual) (Some subst) pairs)
+      && introduces_alike ~verbs wanted c subst
       && List.for_all
         (fun (p : Ty.param) ->
           match List.assoc_opt p.Ty.id subst with
@@ -184,6 +177,19 @@ let introducing (wanted : S.t) =
    that [t] declares no match for, as its signature reads for [t]. A type
    is assumed to satisfy a kind while that very question is being asked,
    so a generic verb over the kind of the requirement matches itself. *)
+(* `Owner.item Box(Int(1));` writes the bare `Box`, whose arguments come from
+   the value: its signature holds [Ty.Error] until the constant is settled, and
+   the settled type, `Box[Int]`, is what a requirement meets. The flag is
+   false while the constant is not settled yet. *)
+let settled_constant ~verbs (c : S.t) =
+  match (c.S.ret, c.S.owner) with
+  | Ty.Error, S.Declared id -> (
+      match Verbs.constant_type verbs id with
+      | Some ty -> ({ c with S.ret = ty }, true)
+      | None -> (c, false))
+  (* Default: a written type was resolved where the constant was registered. *)
+  | _ -> (c, true)
+
 let missing env =
   let asking = Hashtbl.create 16 in
   let answers = Hashtbl.create 64 in
@@ -198,7 +204,31 @@ let missing env =
     | None when Hashtbl.mem asking key -> None
     | None ->
         Hashtbl.replace asking key ();
+        let provisional = ref false in
         let found_in pkg (wanted : S.t) =
+          match (wanted.S.kind, t) with
+          (* A constant is found by its type and name (generics.md §3.11). *)
+          | S.Associated_constant { member; _ }, Ty.Named (owner, _) -> (
+              match Verbs.associated_constant verbs owner member with
+              | Some c ->
+                  let c, settled = settled_constant ~verbs c in
+                  (* An answer given before the constant settles is not kept. *)
+                  if not settled then provisional := true;
+                  matches ~verbs ~satisfies wanted c
+              | None -> false)
+          (* An alias, by its type and name, naming a type that satisfies
+             `Weapon` under `alias Shooter.Rifle = Weapon;`, or exactly `Int`
+             under `alias Shooter.Ammo = Int;`. *)
+          | S.Associated_alias { member; satisfying; _ }, Ty.Named (owner, _) -> (
+              match Type_decls.associated_decl env owner member with
+              | None -> false
+              | Some _ -> (
+                  let target = Type_decls.member_type env t member in
+                  match satisfying with
+                  | Some k -> satisfies target k
+                  | None -> Ty.contains_failure wanted.S.ret || Ty.same target wanted.S.ret))
+          (* Default: a verb, found among every signature of the package. *)
+          | _ ->
           Verbs.fold_signatures
             (fun _ (c : S.t) found ->
               found
@@ -218,13 +248,8 @@ let missing env =
             (Verbs.requirements verbs tid)
         in
         Hashtbl.remove asking key;
-        Hashtbl.replace answers key answer;
+        if not !provisional then Hashtbl.replace answers key answer;
         answer
-
-let install env =
-  let verbs = Env.verbs env in
-  Type_decls.install_requirements env ~missing:(missing env)
-    ~has_requirements:(fun tid -> Verbs.requirements verbs tid <> [])
 
 (* ---------------------------------------------------------------------- *)
 (* Through a type parameter                                               *)
@@ -249,7 +274,19 @@ let rec carried (k : Ty.kind_expr) =
    result and abort, apart from parameter names. *)
 let same_requirement ~verbs (a : S.t) (b : S.t) =
   let either _ _ = true in
-  same_form a.S.kind b.S.kind
+  let same_right =
+    match (a.S.kind, b.S.kind) with
+    | S.Associated_alias { satisfying = Some x; _ }, S.Associated_alias { satisfying = Some y; _ } ->
+        same_kind (resolved verbs x) (resolved verbs y)
+    | S.Associated_alias { satisfying = Some _; _ }, S.Associated_alias _
+    | S.Associated_alias _, S.Associated_alias { satisfying = Some _; _ } ->
+        false
+    (* Default: an alias of exactly one type is compared by its result
+       below, as any other requirement is. *)
+    | _ -> true
+  in
+  same_right
+  && same_form a.S.kind b.S.kind
   && same_name a b
   && List.length a.S.params = List.length b.S.params
   && matches ~verbs ~satisfies:either a b
@@ -259,6 +296,15 @@ let same_requirement ~verbs (a : S.t) (b : S.t) =
    in place of [r.self] (generics.md §3.11): those of
    each kind [k] names through `and`, and of `A or B` those that [A] and
    [B] both carry, each kept once. *)
+(* Whether [s] reads [Ty.Error] anywhere: an alias `A or B` does not carry. *)
+let mentions_error (s : S.t) =
+  (match s.S.kind with
+  | S.Associated_alias { satisfying = Some _; _ } -> false
+  (* Default: any other requirement's result is a type it writes. *)
+  | _ -> Ty.contains_failure s.S.ret)
+  || List.exists (fun (p : S.param) -> Ty.contains_failure p.S.ty) s.S.params
+  || Option.fold ~none:false ~some:Ty.contains_failure s.S.abort
+
 let rec carried_requirements ~verbs (k : Ty.kind_expr) (t : Ty.t) =
   let once xs =
     List.fold_left (fun kept x -> if List.exists (same_requirement ~verbs x) kept then kept else kept @ [ x ]) [] xs
@@ -267,9 +313,14 @@ let rec carried_requirements ~verbs (k : Ty.kind_expr) (t : Ty.t) =
   | Ty.Declared_kind (tid, inner) ->
       once (List.map (fun r -> instantiated r t) (Verbs.requirements verbs tid) @ carried_requirements ~verbs inner t)
   | Ty.And_kind (a, b) -> once (carried_requirements ~verbs a t @ carried_requirements ~verbs b t)
+  (* A requirement that writes an alias of [a] or [b], such as `A.Item`,
+     reads [Ty.Error] for it unless the `or` kind carries that alias too,
+     and is then carried by neither. *)
   | Ty.Or_kind (a, b) ->
       let on_b = carried_requirements ~verbs b t in
-      List.filter (fun r -> List.exists (same_requirement ~verbs r) on_b) (carried_requirements ~verbs a t)
+      List.filter
+        (fun r -> (not (mentions_error r)) && List.exists (same_requirement ~verbs r) on_b)
+        (carried_requirements ~verbs a t)
   | Ty.Value_kind | Ty.Reference_kind | Ty.Error_kind -> []
 
 (* The requirements of the kind of [p] that [wanted] selects, each with
@@ -278,19 +329,20 @@ let rec carried_requirements ~verbs (k : Ty.kind_expr) (t : Ty.t) =
 let through env (p : Ty.param) ~(wanted : S.t -> bool) =
   carried_requirements ~verbs:(Env.verbs env) p.Ty.of_kind (Ty.Veiled p) |> List.filter wanted
 
-(* The first requirement of a kind [k] carries that the kind of [p] does
-   not, as it reads for [p]: what a body that passes [p] on to a parameter
-   of [k] cannot apply to a value of it (generics.md §3.6, §3.12). *)
+(* The first requirement of a declared kind [k] carries, as it reads for
+   [p], that the kind of [p] carries nothing equal to, apart from the
+   name of [k]: what a body that passes [p] on to a parameter of [k]
+   cannot apply to a value of it (generics.md §3.6, §3.12). *)
 let uncarried env (p : Ty.param) (k : Ty.kind_expr) =
   let verbs = Env.verbs env in
-  let have = carried p.Ty.of_kind in
+  let have = carried_requirements ~verbs p.Ty.of_kind (Ty.Veiled p) in
   List.find_map
     (fun tid ->
-      if List.mem tid have then None
-      else
-        match Verbs.requirements verbs tid with
-        | r :: _ -> Some (tid, S.to_string (instantiated r (Ty.Veiled p)))
-        | [] -> None)
+      List.find_map
+        (fun r ->
+          let wanted = instantiated r (Ty.Veiled p) in
+          if List.exists (same_requirement ~verbs wanted) have then None else Some (tid, S.to_string wanted))
+        (Verbs.requirements verbs tid))
     (carried k)
 
 (* The type parameter a value's type is, through any `&` or `^`. *)
@@ -299,3 +351,40 @@ let veiled_param (t : Ty.t) =
   | Ty.Veiled p -> Some p
   (* Default: any other type, a new one included, is not veiled. *)
   | _ -> None
+
+(* Pass 4's end: hands [Type_decls] the checks that need every requirement
+   built. A type parameter of kind [inner] carries the declared kind [tid]
+   when each requirement of [tid] equals one [inner] carries, both read
+   for one type, whichever kind declares it (generics.md §3.12). *)
+let install env =
+  let verbs = Env.verbs env in
+  (* One stand-in per kind [inner], of kind [inner], so that an alias it
+     carries, such as `T.Item` under `alias A.Item = Weapon;`, reads as the
+     same derived parameter in the requirements of [inner] and of [tid]. *)
+  let stand_ins = Hashtbl.create 16 in
+  let stand_in inner =
+    match Hashtbl.find_opt stand_ins inner with
+    | Some p -> p
+    | None ->
+        let p = Env.fresh_param env ~name:"T" ~kind:Ty.Type_kind ~of_kind:inner in
+        Hashtbl.replace stand_ins inner p;
+        p
+  in
+  let answers = Hashtbl.create 16 in
+  let carried inner tid =
+    match Hashtbl.find_opt answers (inner, tid) with
+    | Some answer -> answer
+    | None ->
+        let t = Ty.Veiled (stand_in inner) in
+        let have = carried_requirements ~verbs inner t in
+        let answer =
+          List.for_all
+            (fun r -> List.exists (same_requirement ~verbs (instantiated r t)) have)
+            (Verbs.requirements verbs tid)
+        in
+        Hashtbl.replace answers (inner, tid) answer;
+        answer
+  in
+  Type_decls.install_requirements env ~missing:(missing env)
+    ~has_requirements:(fun tid -> Verbs.requirements verbs tid <> [])
+    ~carried

@@ -1,30 +1,22 @@
-41 conflict states
+24 conflict states
 
   1  reduce/reduce  [EXPORT]  body -> block_body ; body_braced -> block_body
   1  reduce/reduce  [EXPORT]  expr -> COMPTIME braced_verb_call ; expr_braced -> COMPTIME braced_verb_call
   1  reduce/reduce  [EXPORT]  expr -> SPAWN braced_verb_call ; expr_braced -> SPAWN braced_verb_call
   1  reduce/reduce  [EXPORT]  expr -> app_braced ; expr_braced -> app_braced
   1  reduce/reduce  [EXPORT]  expr -> block_call ; expr_braced -> block_call
-  1  shift/reduce  [LBRACKET]  app -> AT LIDENT DOLLAR UIDENT DOT LIDENT
-  1  shift/reduce  [LBRACKET]  app -> LIDENT DOLLAR UIDENT DOT LIDENT
-  1  shift/reduce  [LBRACKET]  app -> UIDENT DOT LIDENT
+  1  shift/reduce  [LBRACKET]  app -> name_type DOT LIDENT
   2  shift/reduce  [LBRACKET]  primary -> LIDENT
   1  shift/reduce  [LBRACKET]  primary -> THIS
-  3  shift/reduce  [LPAREN]  type_expr -> AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LPAREN]  type_expr -> AT LIDENT DOLLAR UIDENT nonempty_loption(generics)
-  1  shift/reduce  [LPAREN]  type_expr -> CARET AT LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LPAREN]  type_expr -> CARET LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LPAREN]  type_expr -> CARET UIDENT
-  3  shift/reduce  [LPAREN]  type_expr -> LIDENT DOLLAR UIDENT
-  1  shift/reduce  [LPAREN]  type_expr -> LIDENT DOLLAR UIDENT nonempty_loption(generics)
-  4  shift/reduce  [LPAREN]  type_expr -> UIDENT
-  1  shift/reduce  [LPAREN]  type_expr -> UIDENT nonempty_loption(generics)
+  1  shift/reduce  [LPAREN]  type_expr -> CARET name_type
+  3  shift/reduce  [LPAREN]  type_expr -> name_type
+  1  shift/reduce  [LPAREN]  type_expr -> name_type nonempty_loption(generics)
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> COMPTIME braced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> COMPTIME unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> SPAWN braced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> SPAWN unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  func_callee -> unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  member_braced -> braced_verb_call
-  6  shift/reduce  [RPAREN]  loption(separated_nonempty_list(COMMA,verb_param)) ->
+  2  shift/reduce  [RPAREN]  loption(separated_nonempty_list(COMMA,verb_param)) ->
   1  shift/reduce  [RPAREN]  primary -> LIDENT
   1  shift/reduce  [STAR SLASH QSTNMARK PLUS OR LESS EQEQ AND]  expr -> type_expr

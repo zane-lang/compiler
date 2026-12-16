@@ -114,17 +114,50 @@ let member env ~flow ctx span target (field : N.Name.t) handle =
             (Messages.no_member ~owner:(Ty.to_string ty) f);
           invalid span)
 
-(* `Colors.red`: a payloadless enum member. A variant case is written with its
-   payload, and a named constructor is called. *)
+(* `Colors.red`: a payloadless enum member; `Synth.name`: an associated
+   constant, a package constant of the type's home package (types.md
+   §3.4). A variant case is written with its payload, and a named
+   constructor is called. *)
 let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
   let m = member.N.Name.text in
   let t = Type_decls.apply env (type_scope ctx) span (Type_decls.resolve_head env (type_scope ctx) type_) type_ [] in
   if Uses.is_placeholder (Env.uses env) m then Uses.probe (Env.uses env) member.N.Name.span (Uses.Type_member_of t);
+  let constant =
+    match t with
+    | Ty.Named (tid, _) -> (
+        match Verbs.associated_constant (Env.verbs env) tid m with
+        | Some { S.owner = S.Declared id; _ } -> Some (Names.decl (Env.names env) id)
+        (* Default: no such constant. *)
+        | _ -> None)
+    (* Default: only a declared type has associated constants of its own. *)
+    | _ -> None
+  in
   match (t, definition env t) with
-  | Ty.Veiled p, _ ->
-      Veiled.type_member env span m p;
-      invalid span
+  (* `T.name` through a type parameter: the constant the kind of [p]
+     requires, of the type the requirement writes; each instance reads the
+     constant of the type that fills [p] (generics.md §3.8). *)
+  | Ty.Veiled p, _ -> (
+      let wanted (s : S.t) =
+        match s.S.kind with
+        | S.Associated_constant c -> c.member = m
+        (* Default: any other requirement, a new form included, reads no constant. *)
+        | _ -> false
+      in
+      match Requirements.through env p ~wanted with
+      | r :: _ -> mk T.Expr.Invalid r.S.ret span
+      | [] ->
+          Veiled.type_member env span m p;
+          invalid span)
   | Ty.Error, _ -> invalid span
+  | _ when Option.is_some constant ->
+      let d = Option.get constant in
+      Uses.add (Env.uses env) member.N.Name.span (Uses.Decl d.id);
+      (* A `_` constant is private to its type's home package, as any
+         package constant is (packages.md §4.1). *)
+      if is_private m && not (String.equal d.package ctx.package) then
+        error env member.N.Name.span (Messages.private_to ~package:d.package (decl_name d));
+      let ty = Constants.constant_type ~walk:ctx.walk env d in
+      mk (T.Expr.Var (T.Name_ref.Global { decl = d.id; name = decl_name d })) ty span
   | _, Some (tid, Enum members) when List.mem m members ->
       Uses.add (Env.uses env) member.N.Name.span (Uses.Member (tid, m));
       mk (T.Expr.Enum_member m) t span

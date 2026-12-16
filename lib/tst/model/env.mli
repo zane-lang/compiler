@@ -14,13 +14,22 @@ type kind =
       params : N.Generic_param.t list;
       value : N.Type_or_moulded.t;
       alias : bool;
+      (* The type an associated alias is declared on (types.md §3.4); [name]
+         is then the qualified `Type.Member`. *)
+      owner : N.Name.t option;
     }
   | Constant of {
       name : N.Name.t;
       type_ : N.Type_expr.t;
       value : N.Expr.t;
       export : N.Name.t option;
+      owner : N.Name.t option;
     }
+  | Constant_requirement of { owner : N.Name.t; name : N.Name.t; type_ : N.Type_expr.t }
+  (* `alias Kind.Member = Right;`, a kind's associated alias requirement
+     (generics.md §3.11); [name] is the bare member, and [value] names a
+     kind or exactly one type. *)
+  | Alias_requirement of { owner : N.Name.t; name : N.Name.t; value : N.Alias_value.t }
   | Verb of N.Verb_decl.t
   (* `kind Name = KindExpr` (generics.md §3.3), filed among the types: a
      kind's name is uppercase-initial and lives in the types' namespace. *)
@@ -111,12 +120,39 @@ type names = {
    as met, and each check of a written type's arguments waits in [pending]
    to be run once more, with them. One compilation's tables hold its own, so
    no check of one program runs against another's requirements. *)
+(* `alias K.Member = Right;`, a kind's associated alias requirement
+   (generics.md §3.11), resolved in pass 3 so that a type's definition may
+   name `T.Member`: under `alias Shooter.Ammo = Int;` the exact type `Int`,
+   and `Weapon` in [satisfying] under `alias Shooter.Rifle =
+   Weapon;`, with [Ty.Error] for [exactly]. [exactly] is resolved when first
+   read, once every requirement is registered, since an alias it names may
+   itself read `T.Member` ([Type_decls.exact_type]). *)
+type alias_requirement = {
+  alias_member : string;
+  satisfying : Ty.kind_expr option;
+  exactly : Ty.t Lazy.t;
+  requirement_decl : decl;
+  (* The type that satisfies `Shooter`, as the requirement reads. *)
+  alias_self : Ty.param;
+}
+
 type kind_requirements = {
   (* The first requirement of the kind [tid] that a concrete type declares
      no match for, in words. *)
   mutable missing : Ty.t -> Ty.type_id -> string option;
   (* Whether a declared kind has requirements of its own. *)
   mutable has_requirements : Ty.type_id -> bool;
+  (* Whether a type parameter of a kind carries a requirement matching each
+     of the declared kind [tid]'s, whatever kind declares it. *)
+  mutable carried : Ty.kind_expr -> Ty.type_id -> bool;
+  (* `T.Rifle`, the associated alias [member] reached through the type
+     parameter [T], by the requirement of it that `Shooter`, the kind of
+     [T], carries (generics.md §3.8, §3.11): `Int` for `T.Ammo`, or a type
+     parameter of kind `Weapon` for `T.Rifle`. [None] when `Shooter` carries
+     no such requirement, or before pass 3 has built them. *)
+  mutable member_param : Ty.param -> string -> Ty.t option;
+  (* Each declared kind's alias requirements. *)
+  alias_requirements : (Ty.type_id, alias_requirement) Hashtbl.t;
   mutable ready : bool;
   pending : (unit -> unit) Queue.t;
 }
@@ -160,6 +196,7 @@ type verbs = {
   (* Each declared kind's requirements, keyed by its type id; kept apart from
      [signatures], so lookup on a concrete type never finds one. *)
   requirements : (Ty.type_id, requirement) Hashtbl.t;
+  associated_constants : (Ty.type_id * string, Signature.t) Hashtbl.t;
 }
 
 type requests = {
@@ -237,6 +274,10 @@ module Verbs : sig
   val foreign_verb : t -> int -> Nodes.Foreign.t option
   val requirements : t -> Ty.type_id -> requirement list
   val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
+
+  (* The associated constant [member] of a declared type, as a signature
+     with no parameters whose result is its type (types.md §3.4). *)
+  val associated_constant : t -> Ty.type_id -> string -> Signature.t option
 end
 
 type report = { diagnostic : Diagnostic.t; about : Span.t option; veiled : bool }

@@ -27,6 +27,7 @@ each have an `.mli` listing the values other modules use:
 | `model/env.ml` | The declaration tables, each file's import map, and what a check produces: one `Env.t` per check, passed to every pass, its tables grouped by the pass that fills them (`names`, `types`, `verbs`, `instances`) and the `counters`, the read-only views of the groups, the `per_check` group (the diagnostics and `uses`, the record of resolved names, among them), and `Env.quietly`, the one way to run a check speculatively. `Env.t`'s type parameter lists the capabilities of the pass that holds it, so each pass's read set is a type (§3) |
 | `passes/collect.ml` | Passes 1 and 2 |
 | `passes/type_decls.ml` | Type-expression resolution, and pass 3 |
+| `passes/type_kinds.ml` | The kind of a type, which `type_decls.ml` includes: whether a type is a value or a reference, where a `^` or `&` type or a concept type may stand, and whether a type satisfies a kind and its requirements |
 | `passes/introductions.ml` | The introductions a verb's signature writes, as a list that passes 2, 4 and 5 query: which parameter introduces each type parameter, which type parameters a parameter marks, and whether a method's subject is a type parameter |
 | `model/messages.ml` | The diagnostic messages that more than one module reports, such as the list of implicit constructors that make a conversion ambiguous, each worded once |
 | `model/scope.ml` | The identifiers visible at a declaration, each with the span of its declaration, and `Scope.declare`, which reports a declaration that declares an identifier twice in one list or reuses one in scope (sem-D14) |
@@ -782,7 +783,9 @@ type table as its definition. Type equality is then structural equality on
 `Ty.Error` and a veiled type equal only themselves, so a search, a
 deduplication or a lookup never matches a type that failed to resolve.
 `Ty.agrees` checks an actual type against an expected one, and accepts
-`Ty.Error` and a veiled type at any depth (sem-D4).
+`Ty.Error` at any depth (sem-D4), and a veiled type only where the expected
+type is that veiled type itself; `Ty.unify` binds an open parameter to it but matches it against no
+other type (`generics.md` §3.8).
 
 `Type_id` is the defining package's identity
 ([`separate-compilation.md`](separate-compilation.md) sep-C10) plus the name. That is also how a symbol will
@@ -1175,11 +1178,14 @@ no more instances.
 
 Every generic verb is also checked once where it is declared, with each
 type parameter standing for a **veiled** type (`Ty.Veiled`). A veiled value is
-one whose type is a type parameter (`generics.md` §3.8). Every check accepts a
-veiled type as it accepts the error type (sem-D4), except at the uses §3.8
-forbids: reading or writing a field, reading an enum map, naming an enum
-member through the parameter (`T.red`), a `match`, and calling the value as a
-function value. Each of those is reported where the body writes it, whether
+one whose type is a type parameter (`generics.md` §3.8). A veiled type is a
+type of its own, equal to no other, so a veiled value fills a parameter of
+its type `T` or of a type parameter of a kind the kind of `T` satisfies, and a
+declaration, a return or a parameter of a concrete type takes none. The
+uses §3.8 forbids besides are reported by name: reading or writing a field,
+reading an enum map, naming an enum member through the parameter
+(`T.red`), a `match`, a subscript of the value, which no kind requires
+(`Veiled.subscript`), and calling the value as a function value. Each of those is reported where the body writes it, whether
 or not anything instantiates the body. `T(...)` and `T.name(...)` resolve
 there against the constructors the kind of `T` requires, and build a veiled
 value; one the kind of `T` does not require is reported where the body writes it
@@ -1191,11 +1197,13 @@ verbs generic over a parameter; one the kind of the parameter does not require i
 where the body writes it (`Veiled.unrequired`), even when every instance
 would find a verb of the type that fills it. In each instance it resolves
 again, against the type that fills the parameter, which declares a match
-for each requirement in its home package. A function or subscript on a
-veiled value resolve in each instance without that check. A call
+for each requirement in its home package. A call
 with a veiled argument, whether of a method, a function, a constructor of
-either form, a case form, an operator, a subscript or a worker intrinsic, still resolves here when one
-overload takes it, and reports nothing when none does or several do. The
+either form, a case form, an operator, a subscript or a worker intrinsic,
+resolves here as any call does, and one that no overload takes, or that
+several take, is reported where the body writes it, whether or not
+anything instantiates the body, even when every instance would resolve it
+(`veiled_error`); a no-match names the parameter of the veiled argument. The
 call's result keeps the overload's result type. In `echoed(x).level`, with
 `T echoed(x T Type)`, the field read is therefore of a veiled value and is
 reported, and so is `(k + k).held.level` when `+` is declared on
@@ -1446,7 +1454,8 @@ is not compared with the type the name builds. It may abort, so its call owes a
 handler as a function's does, while a constructor proper takes none
 (`Constructor_calls.constructor_handler`). No member written after a type
 is a place: pass 5 reports an assignment to `Type.name` (`types.md` §3.4).
-Associated constants and aliases are not implemented (docs/spec-divergences.md).
+Associated constants and aliases are read through a type as below ("A kind's
+requirements").
 
 **A name that fixes every type argument builds that type.** An alias such as
 `alias IntPick = Pick[Int]` and a type parameter bound in an instance each
@@ -1582,7 +1591,41 @@ subscript is reported at the declaration. A requirement may introduce type
 and number parameters as any verb does, and another kind enters it only as
 the kind of one of them. A requirement
 is filed under its kind (`Env.verbs.requirements`), never among the
-signatures that lookup on a concrete type reads. A concrete type satisfies a
+signatures that lookup on a concrete type reads. A package constant
+written without a value, `K.name T;`, is an associated constant
+requirement (`Env.Constant_requirement`, `Verb_signatures.constant_requirement`):
+a signature of no parameters whose result is `T`. An associated constant,
+`Synth.name String("Synth");`, is a package constant named `Synth.name`,
+which no bare name reaches, and is filed under its type and name as a
+signature of the same form (`Env.verbs.associated_constants`), so
+`Requirements.missing` matches it as it matches a verb. Its type is
+declared in the same package, and its name differs from each case, enum
+member, named constructor and associated function of that type
+(`Verb_signatures.check_constant_names`). `Synth.name` reads it, and
+`T.name` reads the constant of the kind of `T` in a generic body, as a
+value of the type the requirement writes; each instance reads the
+constant of its own type (`Members.type_member`). An associated alias, `alias Synth.Dsp = SynthDsp;`,
+is a package alias named `Synth.Dsp` (`Env.Type_decl` with an `owner`),
+resolved, and checked for cycles, as any alias is; `Synth.Dsp` names its
+target, and its owner is a type, not an alias, of the same package
+(`Type_decls.check_alias_owners`). Written after a kind, `alias
+Shooter.Rifle = Weapon;` is an alias requirement, built in pass 3 before
+any type is defined so a type definition may write `T.Rifle` as a body
+does (`Type_decls.build_alias_requirements`): a right-hand side that names a
+kind, `Type`, `#Type` and `Either` included, requires a type that satisfies
+it, and any other is exactly the type it names. Through a parameter `T`
+of kind `Shooter`, `T.Rifle` is a type parameter of kind `Weapon`, one
+per parameter and member, and `T.Ammo` is the exact
+type (`Type_decls.associated_member`); `Ty.subst` replaces such a derived
+parameter once `T` is filled, and unification leaves it until then, so
+an argument fixes `T` before a parameter written `T.Rifle` is compared.
+Under `or`, an alias requirement is carried when both branches carry it
+with equal right-hand sides (`Type_decls.carried_aliases`); `T.Item` for
+an alias `A or B` does not carry is reported, and a requirement of a
+branch that writes it is not carried
+(`Requirements.carried_requirements`). A type matches an alias
+requirement when its home package declares the alias and the target
+satisfies `Weapon` for `Rifle` or is `Int` for `Ammo`. A concrete type satisfies a
 declared kind when it satisfies a kind expression that names it and its home
 package declares a verb of the same form, name and signature, with the type
 where the requirement writes a kind name, apart from parameter names, so an explicit `T Type` or
@@ -1610,8 +1653,12 @@ the other with the parameter in place of both kinds, apart from parameter
 names, `mut` included (`Requirements.same_requirement`). Only the place
 where `A` or `B` stands for the satisfying type is replaced; in
 `f(this A, x T A)` the `A` of `T` stays. Requirements alike in this way
-are kept once, whether `K` declares them or carries them. Passing a parameter on is judged
-by declared kind: an `or` carries a kind both branches name. Two requirements of
+are kept once, whether `K` declares them or carries them. A parameter
+of kind `A` passed on to one of kind `B` carries `B` when `A` names `B`,
+or when every requirement of `B` is alike in this way to one `A` carries,
+whichever kind declares it, so `A` fills a parameter of `B` when it
+restates the requirements of `B` under its own name (`Env.kind_requirements.carried`, which
+`Requirements.install` provides). Two requirements of
 one kind with one name are one overload set, checked as any verbs' are
 (`Verb_signatures.run`). Requirements exist only
 once pass 4 has run, so pass 3's kind checks, and pass 4's own, wait until

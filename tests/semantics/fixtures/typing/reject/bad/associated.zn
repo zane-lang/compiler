@@ -1,8 +1,18 @@
 package bad;
 
+import lib$Thing;
+
 /// Associated members (types.md §3.4). A member written after a type is
 /// fixed where its home package declares it, so none is a place.
 type Hued = enum [ amber, teal ];
+
+/// A `_` associated member of another package's type is private to it
+/// (packages.md §4.1).
+Unit glimpsed() {
+    l Int = Thing._limit;
+    h Thing._Inner = Int(1);
+    return Unit();
+}
 
 Unit repaint() {
     Hued.amber = Hued.teal;
@@ -52,5 +62,123 @@ Unit unhandledVacancy() {
     d Dialer = Dialer() ? e {
         resolve Dialer();
     }
+    return Unit();
+}
+
+/// Associated constants (types.md §3.4): each is declared in the home
+/// package of its type, after the type's own name, and its name differs
+/// from every other member of that type. A requirement names a kind of its
+/// own package, and a type satisfies it only with a constant of the same
+/// name and type (generics.md §3.11, §3.12).
+kind Strung = Type;
+Strung.courses Int;
+Kazoo.courses Int;
+
+type Harp = variant { pedal Int; lever Unit; }
+Harp.pedal Int(7);
+Harp.courses String("many");
+alias Lyre = Harp;
+Lyre.strings Int(7);
+
+type Drum = enum [ snare, bass ];
+Drum.snare Int(1);
+Int Drum.skins() => Int(2);
+Drum.skins Int(2);
+
+Int coursesOf(x T Strung) => T.courses;
+Int unstrung(x T Strung) => T.frets;
+/// Nor is `T.courses` a place in a body nothing instantiates.
+Unit restrung(x T Strung) {
+    T.courses = Int(5);
+    return Unit();
+}
+
+Unit plucked() {
+    n Int = coursesOf(Harp.lever(Unit()));
+    Harp.courses = String("few");
+    return Unit();
+}
+
+/// Associated aliases (types.md §3.4): each is declared after a type of its
+/// own package, never an alias, and names no type in terms of itself. A
+/// type satisfies a requirement of one only with an alias of that name,
+/// naming a type of kind `Gleaming` for `Lance`, or exactly `Int` for
+/// `Steed`
+/// (generics.md §3.11). A generic body names only the aliases the kind of
+/// its parameter requires, and under `A or B` an alias both branches
+/// declare differently, and every requirement that writes it, is carried
+/// by neither (§3.8).
+kind Gleaming = Type;
+Int shine(this Gleaming);
+kind Jouster = Type;
+alias Jouster.Lance = Gleaming;
+alias Jouster.Steed = Int;
+
+type Rusted = struct { flakes Int; }
+type Gilded = struct { gilt Int; }
+Int shine(this Gilded) => this.gilt;
+type Destrier = struct { gait Int; }
+Destrier() => init{ gait = Int(2); }
+alias Destrier.Lance = Rusted;
+alias Destrier.Steed = Int;
+type Charger = struct { gait Int; }
+Charger() => init{ gait = Int(1); }
+alias Charger.Lance = Gilded;
+alias Charger.Steed = String;
+alias Charger.Breed = Type;
+alias Charger.Livery = #Type;
+alias Nowhere.Tone = Int;
+alias Rusted.Front = Rusted.Back;
+alias Rusted.Back = Rusted.Front;
+
+Unit tilted(j T Jouster) => Unit();
+Unit unhorsed(j T Jouster) {
+    m T.Mount = j;
+    return Unit();
+}
+
+type Saddle[T Jouster] = struct { strap T.Bridle; }
+
+kind Mounted = Type;
+alias Mounted.Gear = Int;
+Mounted.Gear gear(this Mounted);
+kind Scabbard = Type;
+alias Scabbard.Gear = String;
+Scabbard.Gear gear(this Scabbard);
+Mounted.heft Int;
+Scabbard.heft String;
+kind Halberd = Mounted or Scabbard;
+
+type Paddock[T Halberd] = struct { kit T.Gear; }
+
+/// `Gleaming` and `Tarnished` each require a verb of their own, so
+/// `Squire.Blade` and `Page.Blade` differ, and a type definition over
+/// `Squire or Page` names no `T.Blade` either.
+kind Tarnished = Type;
+Int polish(this Tarnished);
+kind Squire = Type;
+alias Squire.Blade = Gleaming;
+kind Page = Type;
+alias Page.Blade = Tarnished;
+kind Retinue = Squire or Page;
+type Armoury[T Retinue] = struct { blade T.Blade; }
+
+/// An exact right-hand side read through a generic alias that names the
+/// requirement itself is defined in terms of itself (types.md §3.4).
+kind Noose = Type;
+alias Noose.Coil = Knot[Gilded];
+alias Knot[T Noose] = T.Coil;
+alias Gilded.Coil = Int;
+
+Unit sheathed(h T Halberd) {
+    g T.Gear = h:gear();
+    w Int = T.heft;
+    return Unit();
+}
+
+Unit charged() {
+    tilted(Charger());
+    tilted(Destrier());
+    r Rusted.Side = Charger();
     return Unit();
 }

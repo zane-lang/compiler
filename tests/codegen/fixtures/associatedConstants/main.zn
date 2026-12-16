@@ -1,0 +1,46 @@
+/// Associated constants (types.md §3.4): a package constant declared as
+/// `Type.name`, read as `Type.name`, and, through a kind that requires it
+/// (generics.md §3.11), as `T.name` in a generic body. Each check prints
+/// `yes` when it holds and `no` when it does not.
+package associatedConstants;
+
+alias Int = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+kind Voiced = Type;
+Voiced.voices Int;
+
+type Synth = struct { gain Int; }
+Synth(gain Int) => init{ gain; }
+Synth.voices Int(16);
+Synth.label String("synth");
+
+type Organ = struct { pipes Int; }
+Organ(pipes Int) => init{ pipes; }
+Organ.voices Int(61);
+
+/// The constant of the type that fills `T`.
+Int voicesOf(x T Voiced) => T.voices;
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Unit main() {
+	check(@operators$equal(Synth.voices, Int(16)));
+	check(@operators$equal(voicesOf(Synth(Int(1))), Int(16)));
+	check(@operators$equal(voicesOf(Organ(Int(2))), Int(61)));
+	@program$console!print(Synth.label);
+	@program$console!print(String.escaped("\n"));
+	return Unit();
+}

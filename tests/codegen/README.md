@@ -154,8 +154,14 @@ then run it again, read the golden diff and promote that.
   `#enum` and a `#variant` declare them as well.
 - `veiledValues` is a generic body that reaches a value of its type
   parameter only through verbs (generics.md §3.8): `T()` and `T.at(...)`
-  built at a struct, an enum and a variant, an operator and a subscript on a
-  `T`.
+  built at a struct, an enum and a variant, and an operator on a `T`.
+- `associatedConstants` is constants declared after a type (types.md §3.4):
+  `Synth.voices` read after its type, and `T.voices` read in a generic body
+  through a kind that requires it (generics.md §3.11), at two types.
+- `associatedAliases` is aliases declared after a type (types.md §3.4):
+  `Soldier.Rifle` named and read through, `T.Rifle` in a generic body and
+  a generic struct as a veiled type of kind `Weapon`, and
+  `T.Ammo` as exactly `Int` (generics.md §3.8, §3.11).
 - `typeValues` is a type passed to a call as an applied type or a
   reference (generics.md §5.3): a generic bag makes an empty
   `@primitives$ListRef(Pair[T])` over its own parameter, pushed to and read
@@ -394,8 +400,10 @@ makes of them.
   element type; then a body that builds an array of its literal's length
   `n` and reads it at a position, and a spawned call given a literal.
 - `conceptParams` lets a concept type fill a type parameter: generic verbs
-  pass on a bare literal, an array literal of literals, a nested one and
-  string elements, each converting where it meets a fixed type, a nested
+  pass on an array literal of literals, a nested one and string elements,
+  each converting where it meets a fixed type (a bare literal converts at
+  a fixed-type call directly, since a generic body passes a value of its
+  type parameter to no fixed-type parameter, generics.md §3.8), a nested
   one at every level, in place, passed on and spawned; an argument
   at a bare occurrence converts to the type a marked one fixes; a literal
   selects a generic overload over a concrete one; and map literals' keys

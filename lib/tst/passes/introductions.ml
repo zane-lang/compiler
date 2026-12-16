@@ -27,11 +27,12 @@ let is_integer_concept (n : N.Name_type.t) =
   | _ -> false
 
 (* How a type name was written, for a message about the type. *)
-let name_type_text (n : N.Name_type.t) =
+let rec name_type_text (n : N.Name_type.t) =
   match n.N.Name_type.node with
   | N.Name_type.Ident i -> i.N.Name.text
   | N.Name_type.Qualified { package; ident } -> package.N.Name.text ^ "$" ^ ident.N.Name.text
   | N.Name_type.Intrinsic { package; ident } -> "@" ^ package.N.Name.text ^ "$" ^ ident.N.Name.text
+  | N.Name_type.Member { owner; member } -> name_type_text owner ^ "." ^ member.N.Name.text
 
 let is_integer_concept_type (te : N.Type_expr.t) =
   match te.N.Type_expr.node with

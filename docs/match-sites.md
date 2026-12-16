@@ -179,7 +179,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (146)
+### With a default arm (152)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -279,6 +279,7 @@ file against the code.
 - `owners_element` in `lib/tst/model/ty.ml`
 - `prim` in `lib/tst/model/ty.ml`
 - `strip_mode` in `lib/tst/model/ty.ml`
+- `subst` in `lib/tst/model/ty.ml`
 - `unify` in `lib/tst/model/ty.ml`
 - `unknown` in `lib/tst/model/ty.ml`
 - `wildcard` in `lib/tst/model/ty.ml`
@@ -294,31 +295,36 @@ file against the code.
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
 - `home` in `lib/tst/passes/requirements.ml`
 - `introduces_alike` in `lib/tst/passes/requirements.ml`
+- `missing` in `lib/tst/passes/requirements.ml`
+- `settled_constant` in `lib/tst/passes/requirements.ml`
 - `veiled_param` in `lib/tst/passes/requirements.ml`
-- `bare_results` in `lib/tst/passes/type_decls.ml`
+- `associated_member` in `lib/tst/passes/type_decls.ml`
 - `check_distinct_cycles` in `lib/tst/passes/type_decls.ml`
 - `check_growing_arguments` in `lib/tst/passes/type_decls.ml`
-- `check_marker` in `lib/tst/passes/type_decls.ml`
 - `check_value_downstream` in `lib/tst/passes/type_decls.ml`
-- `concepts_in` in `lib/tst/passes/type_decls.ml`
-- `declared` in `lib/tst/passes/type_decls.ml`
 - `define` in `lib/tst/passes/type_decls.ml`
-- `describe_unsatisfied` in `lib/tst/passes/type_decls.ml`
-- `describe_wrong_kind` in `lib/tst/passes/type_decls.ml`
-- `filled_references` in `lib/tst/passes/type_decls.ml`
 - `generic_arg` in `lib/tst/passes/type_decls.ml`
 - `list_element_reaches` in `lib/tst/passes/type_decls.ml`
-- `modes_agree` in `lib/tst/passes/type_decls.ml`
+- `member_type` in `lib/tst/passes/type_decls.ml`
 - `reached_by` in `lib/tst/passes/type_decls.ml`
 - `reaches_in` in `lib/tst/passes/type_decls.ml`
 - `report_marks` in `lib/tst/passes/type_decls.ml`
 - `resolve_head` in `lib/tst/passes/type_decls.ml`
 - `type_argument` in `lib/tst/passes/type_decls.ml`
-- `unsatisfied_argument` in `lib/tst/passes/type_decls.ml`
-- `unsatisfied_because` in `lib/tst/passes/type_decls.ml`
 - `written_spelling` in `lib/tst/passes/type_decls.ml`
-- `wrong_kind` in `lib/tst/passes/type_decls.ml`
+- `bare_results` in `lib/tst/passes/type_kinds.ml`
+- `check_marker` in `lib/tst/passes/type_kinds.ml`
+- `concepts_in` in `lib/tst/passes/type_kinds.ml`
+- `declared` in `lib/tst/passes/type_kinds.ml`
+- `describe_unsatisfied` in `lib/tst/passes/type_kinds.ml`
+- `describe_wrong_kind` in `lib/tst/passes/type_kinds.ml`
+- `filled_references` in `lib/tst/passes/type_kinds.ml`
+- `modes_agree` in `lib/tst/passes/type_kinds.ml`
+- `unsatisfied_argument` in `lib/tst/passes/type_kinds.ml`
+- `unsatisfied_because` in `lib/tst/passes/type_kinds.ml`
+- `wrong_kind` in `lib/tst/passes/type_kinds.ml`
 - `build` in `lib/tst/passes/verb_signatures.ml`
+- `check_constant_names` in `lib/tst/passes/verb_signatures.ml`
 - `check_constructor_target` in `lib/tst/passes/verb_signatures.ml`
 - `check_modes` in `lib/tst/passes/verb_signatures.ml`
 - `check_overload_set` in `lib/tst/passes/verb_signatures.ml`
@@ -328,7 +334,7 @@ file against the code.
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (34)
+### Without a default arm (33)
 
 - `ty_` in `lib/cgt/symbol.ml`
 - `mode` in `lib/tst/analyses/bindings.ml`
@@ -348,7 +354,6 @@ file against the code.
 - `literal` in `lib/tst/model/ty.ml`
 - `map_parts` in `lib/tst/model/ty.ml`
 - `mentions` in `lib/tst/model/ty.ml`
-- `subst` in `lib/tst/model/ty.ml`
 - `to_string` in `lib/tst/model/ty.ml`
 - `definition` in `lib/tst/model/types.ml`
 - `holds_reference` in `lib/tst/model/types.ml`
@@ -356,11 +361,11 @@ file against the code.
 - `is_reference` in `lib/tst/model/types.ml`
 - `is_value` in `lib/tst/model/types.ml`
 - `members` in `lib/tst/model/types.ml`
-- `bare_reference` in `lib/tst/passes/type_decls.ml`
-- `check_function_types` in `lib/tst/passes/type_decls.ml`
-- `param_concepts` in `lib/tst/passes/type_decls.ml`
-- `satisfies` in `lib/tst/passes/type_decls.ml`
-- `stray_reference` in `lib/tst/passes/type_decls.ml`
+- `bare_reference` in `lib/tst/passes/type_kinds.ml`
+- `check_function_types` in `lib/tst/passes/type_kinds.ml`
+- `param_concepts` in `lib/tst/passes/type_kinds.ml`
+- `satisfies` in `lib/tst/passes/type_kinds.ml`
+- `stray_reference` in `lib/tst/passes/type_kinds.ml`
 - `check_implicit_source` in `lib/tst/passes/verb_signatures.ml`
 - `home` in `lib/tst/passes/verb_signatures.ml`
 - `type_key` in `lib/tst/passes/verb_signatures.ml`

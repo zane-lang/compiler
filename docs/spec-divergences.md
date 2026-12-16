@@ -126,51 +126,6 @@ the call when it fixes the value on every run before the call.
 
 ---
 
-## 18. A generic body's function calls and subscripts are held to its requirements only per instance
-
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#38-a-generic-body-reaches-a-veiled-value-only-through-the-requirements-of-the-kind-of-its-type)
-§3.8: a generic body reaches a veiled value only through the requirements of
-the kind of its type, and every call on one resolves against those requirements.
-
-**Compiler** — a method call, an operator (and so a derived operator's
-desugared operators), `~`, and `T(...)` or `T.name(...)` on a type parameter
-resolve against the requirements of the kind of the parameter, and a call
-the requirements do not declare is reported where it is written. A function
-call that passes a veiled value and a subscript are still checked per
-instance: a concrete parameter accepts a veiled argument, since the checker
-treats a veiled type as not yet known when it unifies. Reconciling needs
-every call with a veiled argument resolved against the requirements.
-
----
-
-## 19. Associated constants and associated aliases are not implemented
-
-**Spec** — [`types.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/types.md#34-associated-members) §3.4: a type may
-declare associated constants (`Synth.name String("Synth");`), associated
-functions and associated aliases (`alias Synth.Dsp = SynthDsp;`), and a
-kind's requirements may name each (`generics.md` §3.11).
-
-**Compiler** — associated functions are implemented, as named constructors
-that write a return type, and so are requirements on methods, functions,
-operators and constructors. The constant and alias forms do not parse, and a
-requirement cannot name one.
-
-```zane
-Int Synth.maxVoices() => Int(16);   // accepted
-Synth.name String("Synth");         // rejected: a syntax error
-alias Synth.Dsp = SynthDsp;         // rejected: a syntax error
-```
-
-Reconciling means adding both declaration forms, their resolution after a
-type (and through an alias), and the program's initialization of the
-constants. Under `or`, two alias or constant requirements are then one when
-their right-hand side or type is equal, and a requirement that writes an
-alias of a branch, such as `A.Item`, is carried only when the `or` kind also
-carries that alias (`generics.md` §3.11); `Requirements.same_requirement`
-compares verbs alone until then.
-
----
-
 ## 20. A library package takes no parameters
 
 **Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
@@ -181,19 +136,6 @@ import fills.
 names a package only. Reconciling needs a parameter list on `package`, its
 arguments on `import`, and one instance of the package per distinct set of
 arguments.
-
----
-
-## 21. A requirement is carried only by naming the kind of the parameter
-
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/98f186e/spec/generics.md#312-a-type-satisfies-a-kind-by-declaring-a-match-for-each-requirement)
-§3.12: a type satisfies a kind by declaring a match for each requirement in
-the home package of the kind of the requirement.
-
-**Compiler** — a concrete type satisfies a kind as the spec states. A type
-parameter satisfies a kind with requirements only when its own kind names
-the kind of the requirement (or a kind combined from it with `and`); a kind that declares the
-same requirements under another name is not taken to carry them.
 
 ---
 
@@ -225,9 +167,13 @@ copies, so that its readers stopped waiting for them, the next, the
 rest of §11 but a blocking call into C, when the pool gave every wait it
 sees a stand-in, up to 2^24 waits at once, the next, which was §15,
 when the compiler began computing the locals a `comptime` call names from
-the statements before the call, and the last when the spec forbade
+the statements before the call, and the next when the spec forbade
 shadowing for every declaration, which the compiler had forbidden for locals
-alone.
+alone, the next, which was §21, when a parameter of kind `A` began carrying
+a requirement of `B` that `A` declares under its own name, the next,
+which was §18, when the checker stopped accepting a veiled value where
+another type is expected, and the last, which was §19, when the compiler
+implemented associated aliases.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -573,3 +519,41 @@ alone.
   every binder and a type's `[ ]` header as well, with one message for
   every kind of declaration
   ([`design/semantics.md`](design/semantics.md) sem-D14).
+
+- **A requirement of `B` was carried only by a kind that names `B`.** The spec lets a
+  type parameter satisfy another kind "by the same rule, with the
+  requirements of the kind of the parameter in place of the declarations of
+  a home package"
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#312-a-type-satisfies-a-kind-by-declaring-a-match-for-each-requirement)
+  §3.12). The compiler took a parameter of kind `A` to carry the
+  requirements of `B` only when `A` named `B`, through `and` or on both
+  branches of an `or`. It now compares the requirements themselves: a parameter of kind `A`
+  fills a parameter of kind `B` when each requirement of `B`, read for the
+  parameter, equals one `A` carries apart from parameter names
+  ([`design/semantics.md`](design/semantics.md) §9, "A kind's requirements").
+
+- **A generic body's function calls and subscripts waited for an
+  instance.** The spec has a generic body reach a veiled value "only
+  through the requirements of the kind of its type"
+  ([`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#38-a-generic-body-reaches-a-veiled-value-only-through-the-requirements-of-the-kind-of-its-type)
+  §3.8), and names "a subscript, which no kind requires" among the uses a
+  body may not make. The compiler resolved methods, operators and
+  constructors against the requirements, but accepted a veiled value
+  wherever any type was expected, so `g(x)` with `g(x Int)`, and `x[i]`, were checked
+  only in each instance. A veiled type now equals only itself: a call
+  that passes one resolves, or fails to, where the body writes it, and is
+  reported there even when an instance would resolve it, and a
+  subscript of a veiled value is reported there
+  ([`design/semantics.md`](design/semantics.md) sem-D12).
+
+- **Associated aliases were not implemented.** The spec lets a type declare
+  an associated alias, `alias Synth.Dsp = SynthDsp;`, and a kind require one
+  ([`types.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/types.md#34-associated-members)
+  §3.4, `generics.md` §3.11). The compiler parsed neither. It now declares
+  and resolves the alias after its type, checks it for cycles, and reads
+  `T.Rifle` through a type parameter in a body or a type definition, under
+  `alias Shooter.Rifle = Weapon;` as a type parameter of kind `Weapon`,
+  and under `alias Shooter.Ammo = Int;` as `Int`. Under `or`, it carries an alias requirement both branches
+  declare alike, and drops a requirement that writes an alias `A or B`
+  does not carry ([`design/semantics.md`](design/semantics.md) §9, "A
+  kind's requirements").
