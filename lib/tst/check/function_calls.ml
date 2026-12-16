@@ -78,9 +78,22 @@ let intrinsic_call env ~flow ctx ?at span name cands actuals handle =
     (fun callee args handler -> T.Expr.Call { callee; args; handler })
 
 let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
-  let call_decls ~at ~name cands =
+  (* A function the kind of a veiled argument's type requires (generics.md §3.8,
+     §3.11): `plusOne(x)` on `x T Bumped` reaches `Int plusOne(x Bumped);`.
+     Each parameter's requirements are offered once, ahead of the declared
+     functions, as a method's are. *)
+  let required text =
+    List.fold_left
+      (fun kept (a : actual) ->
+        match Requirements.veiled_param a.aty with
+        | Some p when not (List.exists (fun (q : Ty.param) -> q.Ty.id = p.Ty.id) kept) -> kept @ [ p ]
+        | Some _ | None -> kept)
+      [] actuals
+    |> List.concat_map (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Function && s.S.name = text))
+  in
+  let call_decls ?(required = []) ~at ~name cands =
     let cands = List.filter_map (fun (d : decl) -> Verbs.signature (Env.verbs env) d.id) cands in
-    Call_sites.(call env ~flow ctx ~at (site Function ~callee:(quote name) ~span ~handle actuals) [ cands ])
+    Call_sites.(call env ~flow ctx ~at (site Function ~callee:(quote name) ~span ~handle actuals) [ required; cands ])
       (fun callee args handler -> T.Expr.Call { callee; args; handler })
   in
   let value_call (fn : T.Expr.t) = call_value env ~flow ctx span fn actuals handle in
@@ -102,7 +115,7 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
               error env at (Printf.sprintf "no function named %s is in scope%s" (quote text) hint);
               skip_handler env ctx handle;
               invalid span
-          | fns -> call_decls ~at:id.N.Name.span ~name:text fns))
+          | fns -> call_decls ~required:(required text) ~at:id.N.Name.span ~name:text fns))
   | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package = q; ident }; span = at } -> (
       match qualified env ctx.file q.N.Name.text ident.N.Name.text ~members:(package_values env) with
       | Error message ->

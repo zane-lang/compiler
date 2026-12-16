@@ -1191,7 +1191,8 @@ there against the constructors the kind of `T` requires, and build a veiled
 value; one the kind of `T` does not require is reported where the body writes it
 (`Veiled.unrequired_constructor`), and each instance resolves the call again
 against the type that fills `T`. A method on a veiled
-subject, and an operator or `~` on a veiled operand, resolves here against
+subject, a function called by name with a veiled argument, and an operator
+or `~` on a veiled operand, resolves here against
 the requirements of the kind of its type (`Requirements.through`) and the
 verbs generic over a parameter; one the kind of the parameter does not require is reported
 where the body writes it (`Veiled.unrequired`), even when every instance
