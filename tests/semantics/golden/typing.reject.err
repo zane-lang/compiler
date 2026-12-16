@@ -1822,6 +1822,10 @@ File "fixtures/typing/reject/bad/requirements.zn", line 157, characters 31-41:
 157 | Int lookedOut(x T Lookout) => peering(x);
     |                               ^^^^^^^^^^
 Error: this passes the type parameter `T`, of kind `Lookout`, on to the type parameter `T` of `peering`, of kind `Peering`, which `T` does not satisfy: `Lookout` requires no `@primitives$I64 peer(this T)`, a requirement of the kind `Peering` (generics.md §3.6, §3.12) (in `lookedOut`, which nothing instantiates)
+File "fixtures/typing/reject/bad/requirements.zn", line 175, characters 5-25:
+175 |     unpacking(Stowing());
+    |     ^^^^^^^^^^^^^^^^^^^^
+Error: no `unpacking` accepts (bad$Stowing); the candidate is `@primitives$Unit unpacking(T)`; `bad$Stowing` would fill `T` of `unpacking`, and does not satisfy its kind `Unpacking`: the home package of `bad$Stowing` declares no match for `bad$Twain[@primitives$I64, bad$Stowing]?@primitives$I64 unpack(this bad$Stowing)`, a requirement of the kind `Unpacking` (functions.md §5)
 File "fixtures/typing/reject/bad/rests.zn", line 36, characters 15-20:
 36 |     this!wire(local);
    |               ^^^^^

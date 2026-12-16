@@ -155,3 +155,23 @@ Int peering(x T Peering) => x:peer();
 kind Lookout = Type;
 Int glance(this Lookout);
 Int lookedOut(x T Lookout) => peering(x);
+
+/// A match's result is compared again once its parameters are fixed: the
+/// `T.Item` in `Twain[T.Item, T Packing]` is met before `T` is, and
+/// `Stowing.Item` is `Bool`, not the `Int` that `Packing` asks for.
+type Twain[A Type, B Type] = struct { a A; b B; }
+kind Packing = Type;
+alias Packing.Item = Type;
+kind Unpacking = Type;
+Twain[Int, Unpacking]?Int unpack(this Unpacking);
+type Stowing = struct { n Int; }
+Stowing() => init{ n = Int(0); }
+alias Stowing.Item = Bool;
+Twain[T.Item, T Packing]?Int unpack(this Stowing) {
+    abort Int(0);
+}
+Unit unpacking(x T Unpacking) => Unit();
+Unit stowedAway() {
+    unpacking(Stowing());
+    return Unit();
+}

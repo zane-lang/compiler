@@ -136,7 +136,11 @@ let matches ~verbs ~satisfies (wanted : S.t) (c : S.t) =
   match List.fold_left (fun s (pattern, actual) -> unify s pattern actual) explicit pairs with
   | None -> false
   | Some subst ->
-      introduces_alike ~verbs wanted c subst
+      (* A second pass over [pairs] holds each `T.Member` component that the
+         first pass deferred, met before [T] was fixed, against the member
+         of the type [T] is fixed to. *)
+      Option.is_some (List.fold_left (fun s (pattern, actual) -> unify s pattern actual) (Some subst) pairs)
+      && introduces_alike ~verbs wanted c subst
       && List.for_all
         (fun (p : Ty.param) ->
           match List.assoc_opt p.Ty.id subst with
