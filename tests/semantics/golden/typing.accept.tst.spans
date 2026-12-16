@@ -138,6 +138,8 @@ package app
           expr Construct Yeoman | Yeoman()
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Verb hafted | Int hafted(s T Hafted) => s:head():sharpness()
+  decl Verb poled | Int poled(s T Spearman) => hafted(s)
   decl Verb thrust | Int thrust(s T Spearman) { … h:sharpness(), T.reach); }
   decl Verb summed | Int summed(count Int) { ta … Int(1)); } return tally; }
     param count | count Int

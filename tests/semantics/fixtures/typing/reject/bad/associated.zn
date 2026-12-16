@@ -130,6 +130,18 @@ kind Halberd = Mounted or Scabbard;
 
 type Paddock[T Halberd] = struct { kit T.Gear; }
 
+/// `Gleaming` and `Tarnished` each require a verb of their own, so
+/// `Squire.Blade` and `Page.Blade` differ, and a type definition over
+/// `Squire or Page` names no `T.Blade` either.
+kind Tarnished = Type;
+Int polish(this Tarnished);
+kind Squire = Type;
+alias Squire.Blade = Gleaming;
+kind Page = Type;
+alias Page.Blade = Tarnished;
+kind Retinue = Squire or Page;
+type Armoury[T Retinue] = struct { blade T.Blade; }
+
 Unit sheathed(h T Halberd) {
     g T.Gear = h:gear();
     w Int = T.heft;

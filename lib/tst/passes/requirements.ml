@@ -336,13 +336,24 @@ let veiled_param (t : Ty.t) =
    for one type, whichever kind declares it (generics.md §3.12). *)
 let install env =
   let verbs = Env.verbs env in
-  let self = Env.fresh_param env ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  (* One stand-in per kind [inner], of kind [inner], so that an alias it
+     carries, such as `T.Item` under `alias A.Item = Weapon;`, reads as the
+     same derived parameter in the requirements of [inner] and of [tid]. *)
+  let stand_ins = Hashtbl.create 16 in
+  let stand_in inner =
+    match Hashtbl.find_opt stand_ins inner with
+    | Some p -> p
+    | None ->
+        let p = Env.fresh_param env ~name:"T" ~kind:Ty.Type_kind ~of_kind:inner in
+        Hashtbl.replace stand_ins inner p;
+        p
+  in
   let answers = Hashtbl.create 16 in
   let carried inner tid =
     match Hashtbl.find_opt answers (inner, tid) with
     | Some answer -> answer
     | None ->
-        let t = Ty.Veiled self in
+        let t = Ty.Veiled (stand_in inner) in
         let have = carried_requirements ~verbs inner t in
         let answer =
           List.for_all

@@ -101,6 +101,11 @@ Hafted.reach Int;
 Polearm.reach Int;
 kind Spearman = Hafted or Polearm;
 
+/// A `Spearman` parameter fills a `Hafted` one (§3.12): `head`, which
+/// returns `T.Head`, reads alike under both kinds.
+Int hafted(s T Hafted) => s:head():sharpness();
+Int poled(s T Spearman) => hafted(s);
+
 Int thrust(s T Spearman) {
     h T.Head = s:head();
     return @operators$add(h:sharpness(), T.reach);

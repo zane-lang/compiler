@@ -653,20 +653,32 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
    (generics.md §3.8). *)
 and associated_member env scope span name (t : Ty.t) (member : N.Name.t) =
   let m = member.N.Name.text in
+  let r = requirements env in
+  let no_alias (p : Ty.param) =
+    (* A kind that failed to resolve was reported at its declaration. *)
+    if not (Ty.has_error_kind p.Ty.of_kind) then
+      error env member.N.Name.span
+        (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
+           "the kind of %s, %s, requires no associated alias %s, and a generic declaration \
+            names through a parameter only the aliases its kind requires"
+           (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote m))
+  in
   let through (p : Ty.param) ~veiled =
-    match (requirements env).Env.member_param p m with
-    | Some (Ty.Param q) when veiled -> Ty.Veiled q
-    (* Default: the exact type an alias requirement names, or the derived
-       parameter outside a generic body, is the type itself. *)
-    | Some t -> t
+    match r.Env.member_param p m with
+    | Some t ->
+        (* Before pass 4 has built the requirements, `A or B` compares
+           `Weapon` in `alias A.Item = Weapon;` with the kind `B.Item`
+           names as if neither had requirements of its own, so a type definition's `T.Item` is checked again once
+           they are known. *)
+        if not r.Env.ready then
+          Queue.push (fun () -> if Option.is_none (r.Env.member_param p m) then no_alias p) r.Env.pending;
+        (match t with
+        | Ty.Param q when veiled -> Ty.Veiled q
+        (* Default: the exact type an alias requirement names, or the derived
+           parameter outside a generic body, is the type itself. *)
+        | t -> t)
     | None ->
-        (* A kind that failed to resolve was reported at its declaration. *)
-        if not (Ty.has_error_kind p.Ty.of_kind) then
-          error env member.N.Name.span
-            (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
-               "the kind of %s, %s, requires no associated alias %s, and a generic body names \
-                only the aliases the kind of a parameter requires"
-               (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote m));
+        no_alias p;
         Ty.Error
   in
   match t with
