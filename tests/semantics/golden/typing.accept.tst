@@ -758,7 +758,7 @@
     │   │   ├── signature: Pair(T, T) #97
     │   │   └── body: checked per instance
     │   ├── decls[75] > verb:
-    │   │   ├── signature: T sum(app$Pair[T]) #98
+    │   │   ├── signature: T leftHalf(app$Pair[T]) #98
     │   │   └── body: checked per instance
     │   ├── decls[76] > verb:
     │   │   ├── signature: @primitives$I64 elementCount(@primitives$Array[T, n]) #99
@@ -1060,7 +1060,7 @@
     │   │   │   ├── local: total #82 : @primitives$I64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$I64
-    │   │   │       ├── callee: sum #98 with T = @primitives$I64
+    │   │   │       ├── callee: leftHalf #98 with T = @primitives$I64
     │   │   │       └── args[0]: pair #81 : app$Pair[@primitives$I64]
     │   │   ├── body[14] > let:
     │   │   │   ├── local: floats #83 : app$Pair[@primitives$F64]
@@ -1079,7 +1079,7 @@
     │   │   │   ├── local: both #84 : @primitives$F64
     │   │   │   └── value > call:
     │   │   │       ├── type: @primitives$F64
-    │   │   │       ├── callee: sum #98 with T = @primitives$F64
+    │   │   │       ├── callee: leftHalf #98 with T = @primitives$F64
     │   │   │       └── args[0]: floats #83 : app$Pair[@primitives$F64]
     │   │   ├── body[16] > let:
     │   │   │   ├── local: grainZeros #85 : app$Pair[app$Grain]
@@ -3898,33 +3898,19 @@
     │           ├── name: right (slot 1)
     │           └── value: right #344 : @primitives$I64
     ├── instances[24] > instance:
-    │   ├── of: sum #98 with T = @primitives$F64
+    │   ├── of: leftHalf #98 with T = @primitives$F64
     │   ├── params[0]: pair #329 : app$Pair[@primitives$F64]
-    │   └── body[0] > return > call:
+    │   └── body[0] > return > field:
     │       ├── type: @primitives$F64
-    │       ├── callee: @operators$add
-    │       ├── args[0] > field:
-    │       │   ├── type: @primitives$F64
-    │       │   ├── target: pair #329 : app$Pair[@primitives$F64]
-    │       │   └── field: left (slot 0)
-    │       └── args[1] > field:
-    │           ├── type: @primitives$F64
-    │           ├── target: pair #329 : app$Pair[@primitives$F64]
-    │           └── field: right (slot 1)
+    │       ├── target: pair #329 : app$Pair[@primitives$F64]
+    │       └── field: left (slot 0)
     ├── instances[25] > instance:
-    │   ├── of: sum #98 with T = @primitives$I64
+    │   ├── of: leftHalf #98 with T = @primitives$I64
     │   ├── params[0]: pair #330 : app$Pair[@primitives$I64]
-    │   └── body[0] > return > call:
+    │   └── body[0] > return > field:
     │       ├── type: @primitives$I64
-    │       ├── callee: @operators$add
-    │       ├── args[0] > field:
-    │       │   ├── type: @primitives$I64
-    │       │   ├── target: pair #330 : app$Pair[@primitives$I64]
-    │       │   └── field: left (slot 0)
-    │       └── args[1] > field:
-    │           ├── type: @primitives$I64
-    │           ├── target: pair #330 : app$Pair[@primitives$I64]
-    │           └── field: right (slot 1)
+    │       ├── target: pair #330 : app$Pair[@primitives$I64]
+    │       └── field: left (slot 0)
     ├── instances[26] > instance:
     │   ├── of: elementCount #99 with T = @primitives$I64, n = 3
     │   ├── params[0]: values #328 : @primitives$Array[@primitives$I64, 3]

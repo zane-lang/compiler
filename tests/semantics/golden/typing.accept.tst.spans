@@ -447,7 +447,7 @@ package app
   decl Verb pick | T pick(first T Type, secon …  first; } return chosen; }
   decl Type Pair | type Pair[T Type] = struct { left T; right T; }
   decl Verb Pair | Pair[T](left T Type, right T) => init{ left; right; }
-  decl Verb sum | T sum(pair Pair[T Type]) = … add(pair.left, pair.right)
+  decl Verb leftHalf | T leftHalf(pair Pair[T Type]) => pair.left
   decl Verb elementCount | Int elementCount(values Ar …  @concepts$Int]) => Int(n)
   decl Verb measured | Int measured(values Array[ … n @concepts$Int) => Int(n)
   decl Verb relayed | Int relayed(values Array[I … nt) => measured(values, n)
@@ -645,9 +645,9 @@ package app
             expr Integer_lit | 3
           expr Construct @primitives$I64 | Int(4)
             expr Integer_lit | 4
-      stat Let | total Int = sum(pair);
+      stat Let | total Int = leftHalf(pair);
         local total | total
-        expr Call sum | sum(pair)
+        expr Call leftHalf | leftHalf(pair)
           expr Var pair | pair
       stat Let | floats Pair(Float(1.0), Float(2.0));
         local floats | floats
@@ -656,9 +656,9 @@ package app
             expr Decimal_lit | 1.0
           expr Construct @primitives$F64 | Float(2.0)
             expr Decimal_lit | 2.0
-      stat Let | both Float = sum(floats);
+      stat Let | both Float = leftHalf(floats);
         local both | both
-        expr Call sum | sum(floats)
+        expr Call leftHalf | leftHalf(floats)
           expr Var floats | floats
       stat Let | grainZeros Pair.zeros(Grain);
         local grainZeros | grainZeros
@@ -2392,24 +2392,18 @@ instances
             expr Var left | left
           field right | right
             expr Var right | right
-  instance sum with T = @primitives$F64 | T sum(pair Pair[T Type]) = … add(pair.left, pair.right)
+  instance leftHalf with T = @primitives$F64 | T leftHalf(pair Pair[T Type]) => pair.left
     param pair | pair Pair[T Type]
-    block | => @operators$add(pair.left, pair.right)
-      stat Return | => @operators$add(pair.left, pair.right)
-        expr Call @operators$add | @operators$add(pair.left, pair.right)
-          expr Field left | pair.left
-            expr Var pair | pair
-          expr Field right | pair.right
-            expr Var pair | pair
-  instance sum with T = @primitives$I64 | T sum(pair Pair[T Type]) = … add(pair.left, pair.right)
+    block | => pair.left
+      stat Return | => pair.left
+        expr Field left | pair.left
+          expr Var pair | pair
+  instance leftHalf with T = @primitives$I64 | T leftHalf(pair Pair[T Type]) => pair.left
     param pair | pair Pair[T Type]
-    block | => @operators$add(pair.left, pair.right)
-      stat Return | => @operators$add(pair.left, pair.right)
-        expr Call @operators$add | @operators$add(pair.left, pair.right)
-          expr Field left | pair.left
-            expr Var pair | pair
-          expr Field right | pair.right
-            expr Var pair | pair
+    block | => pair.left
+      stat Return | => pair.left
+        expr Field left | pair.left
+          expr Var pair | pair
   instance elementCount with T = @primitives$I64, n = 3 | Int elementCount(values Ar …  @concepts$Int]) => Int(n)
     param values | values Array[T Type, n @concepts$Int]
     block | => Int(n)

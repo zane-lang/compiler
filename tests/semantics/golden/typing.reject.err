@@ -998,10 +998,10 @@ File "fixtures/typing/reject/bad/imports.zn", line 11, characters 1-16:
 11 | import lib$hook;
    | ^^^^^^^^^^^^^^^
 Error: this import brings `hook` from `lib`, which takes the same parameter types as the `hook` declared at fixtures/typing/reject/bad/twin.zn:8; the two cannot be told apart at a call
-File "fixtures/typing/reject/bad/instances.zn", line 9, characters 19-36:
-9 |     text String = half(String("x"));
-  |                   ^^^^^^^^^^^^^^^^^
-Error: no `@operators$divide` accepts (@primitives$String, @primitives$String); the candidates are `@primitives$I32 @operators$divide(@primitives$I32, @primitives$I32)`; `@primitives$I64 @operators$divide(@primitives$I64, @primitives$I64)`; `@primitives$F32 @operators$divide(@primitives$F32, @primitives$F32)`; `@primitives$F64 @operators$divide(@primitives$F64, @primitives$F64)` (in `half` with T = @primitives$String, at fixtures/typing/reject/bad/instances.zn:5)
+File "fixtures/typing/reject/bad/instances.zn", line 5, characters 25-56:
+5 | T half(value T Type) => @operators$divide(value, value);
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@operators$divide` accepts (T, T); the candidates are `@primitives$I32 @operators$divide(@primitives$I32, @primitives$I32)`; `@primitives$I64 @operators$divide(@primitives$I64, @primitives$I64)`; `@primitives$F32 @operators$divide(@primitives$F32, @primitives$F32)`; `@primitives$F64 @operators$divide(@primitives$F64, @primitives$F64)`; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Type` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `half`)
 File "fixtures/typing/reject/bad/instances.zn", line 22, characters 5-16:
 22 |     ping(value);
    |     ^^^^^^^^^^^
@@ -2430,6 +2430,10 @@ File "fixtures/typing/reject/bad/veiled.zn", line 141, characters 5-22:
 141 |     x:whittle(Int(1));
     |     ^^^^^^^^^^^^^^^^^
 Error: no method `whittle` accepts (T, @primitives$I64); the candidate is `@primitives$Unit whittle(this T, T)`; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Whittled` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `carved`, which nothing instantiates)
+File "fixtures/typing/reject/bad/veiled.zn", line 148, characters 5-15:
+148 |     feedOne(x);
+    |     ^^^^^^^^^^
+Error: no `feedOne` accepts (T); the candidate is `@primitives$Unit feedOne(@primitives$I64)`; a veiled value, of the type parameter `T`, is of no other type: it fills a parameter of type `T` or of a type parameter of a kind `Type` satisfies, and a value of any other type fills no parameter of type `T` (generics.md §3.8) (in `fedOnce`)
 File "fixtures/typing/reject/bad/workers.zn", line 8, characters 18-30:
 8 | Unit nested(this List[T Type] Type) => Unit();
   |                  ^^^^^^^^^^^^

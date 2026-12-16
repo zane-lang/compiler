@@ -400,8 +400,10 @@ makes of them.
   element type; then a body that builds an array of its literal's length
   `n` and reads it at a position, and a spawned call given a literal.
 - `conceptParams` lets a concept type fill a type parameter: generic verbs
-  pass on a bare literal, an array literal of literals, a nested one and
-  string elements, each converting where it meets a fixed type, a nested
+  pass on an array literal of literals, a nested one and string elements,
+  each converting where it meets a fixed type (a bare literal converts at
+  a fixed-type call directly, since a generic body passes a value of its
+  type parameter to no fixed-type parameter, generics.md §3.8), a nested
   one at every level, in place, passed on and spawned; an argument
   at a bare occurrence converts to the type a marked one fixes; a literal
   selects a generic overload over a concrete one; and map literals' keys

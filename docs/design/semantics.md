@@ -1201,8 +1201,9 @@ for each requirement in its home package. A call
 with a veiled argument, whether of a method, a function, a constructor of
 either form, a case form, an operator, a subscript or a worker intrinsic,
 resolves here as any call does, and one that no overload takes, or that
-several take, is reported where the body writes it; a no-match names the
-parameter of the veiled argument. The
+several take, is reported where the body writes it, whether or not
+anything instantiates the body, even when every instance would resolve it
+(`veiled_error`); a no-match names the parameter of the veiled argument. The
 call's result keeps the overload's result type. In `echoed(x).level`, with
 `T echoed(x T Type)`, the field read is therefore of a veiled value and is
 reported, and so is `(k + k).held.level` when `+` is declared on

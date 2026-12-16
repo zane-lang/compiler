@@ -541,7 +541,8 @@ implemented associated aliases.
   constructors against the requirements, but accepted a veiled value
   wherever any type was expected, so `g(x)` with `g(x Int)`, and `x[i]`, were checked
   only in each instance. A veiled type now equals only itself: a call
-  that passes one resolves, or fails to, where the body writes it, and a
+  that passes one resolves, or fails to, where the body writes it, and is
+  reported there even when an instance would resolve it, and a
   subscript of a veiled value is reported there
   ([`design/semantics.md`](design/semantics.md) sem-D12).
 

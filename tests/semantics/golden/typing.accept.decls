@@ -200,7 +200,7 @@
     │   ├── decls[74] > verb:
     │   │   └── signature: Pair(T, T) #97
     │   ├── decls[75] > verb:
-    │   │   └── signature: T sum(app$Pair[T]) #98
+    │   │   └── signature: T leftHalf(app$Pair[T]) #98
     │   ├── decls[76] > verb:
     │   │   └── signature: @primitives$I64 elementCount(@primitives$Array[T, n]) #99
     │   ├── decls[77] > verb:

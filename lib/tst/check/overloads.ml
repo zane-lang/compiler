@@ -675,13 +675,17 @@ let request_coercions env (o : outcome) =
    one resolves, or fails to, where the generic body writes it, and [veiled],
    the parameter of the first such argument, is named when none matches. *)
 let report_resolution env ?veiled ~slots_for ~span ~what ~args result cands =
+  (* A call that a veiled argument leaves unresolved is judged by the kinds
+     of the body's parameters, never by the types an instance fills them
+     with, so it is reported even when an instance resolves it. *)
+  let report = if Option.is_some veiled then veiled_error else error in
   match result with
   | Resolved o ->
       List.iter (fun (at, message) -> error env at message) o.site_errors;
       request_coercions env o;
       Some o
   | Ambiguous several ->
-      error env span
+      report env span
         (Printf.sprintf "the call to %s is ambiguous: %s %s accept %s" what
            (list_candidates several)
            (if List.length several = 2 then "both" else "all")
@@ -751,7 +755,7 @@ let report_resolution env ?veiled ~slots_for ~span ~what ~args result cands =
                        (quote p.Ty.name) (quote p.Ty.name) (quote (Ty.kind_to_string p.Ty.of_kind)) (quote p.Ty.name))
             | None -> "")))
       in
-      error env span
+      report env span
         (Printf.sprintf "no %s accepts %s; the %s %s%s" what args
            (if List.length cands = 1 then "candidate is" else "candidates are")
            (list_candidates cands) hint);

@@ -141,3 +141,14 @@ Unit carved(x T Whittled) {
     x:whittle(Int(1));
     return Unit();
 }
+// The body is judged by the kind of its parameter, never by the types its
+// instances fill it with: `fedOnce` is reported even though its only
+// instance fills `T` with `Int`, which `feedOne` takes (§3.8).
+Unit fedOnce(x T Type) {
+    feedOne(x);
+    return Unit();
+}
+Unit feedingOnce() {
+    fedOnce(Int(1));
+    return Unit();
+}
