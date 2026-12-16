@@ -509,7 +509,7 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
   in
   List.iter
     (fun (pkg, files) ->
-      (* The kinds the package declares, which own its requirements. *)
+      (* The names of the package's `kind` declarations, which own its requirements. *)
       let kinds =
         List.concat_map
           (fun (_, (f : Assembly.file)) ->

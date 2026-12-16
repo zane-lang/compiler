@@ -951,7 +951,7 @@ let constant_requirement env (tables : verbs) ~required (d : decl) (owner : N.Na
       required := (tid, (d, s)) :: !required
 
 (* The alias requirements pass 3 built (Type_decls.build_alias_requirements),
-   filed with the kind's other requirements for [Requirements] to match
+   filed with the other requirements of each `kind` declaration for [Requirements] to match
    each type against (generics.md §3.11). *)
 let alias_requirements env (tables : verbs) ~required =
   Hashtbl.iter

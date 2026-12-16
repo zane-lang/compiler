@@ -1299,9 +1299,10 @@ and apply ?(param = false) env scope span head (name : N.Name_type.t) generics :
               Ty.Error))
 
 (* `Synth.Dsp`: the alias the home package of [t] declares on it
-   (types.md §3.4); `T.Rifle`: the type the kind of [T] requires the alias
-   to name, or a type parameter of the kind it requires the alias to
-   satisfy, veiled in a generic body as [T] is (generics.md §3.8). *)
+   (types.md §3.4); `T.Rifle`, for [T] of kind `Shooter`: `Int` under
+   `alias Shooter.Rifle = Int;`, or a type parameter of kind `Weapon` under
+   `alias Shooter.Rifle = Weapon;`, veiled in a generic body as [T] is
+   (generics.md §3.8). *)
 and associated_member env scope span name (t : Ty.t) (member : N.Name.t) =
   let m = member.N.Name.text in
   let through (p : Ty.param) ~veiled =
@@ -2125,9 +2126,10 @@ let build_alias_requirements env () =
         (package env pkg_name).decls)
     (Names.package_order (Env.names env))
 
-(* What `T.Rifle` reads (generics.md §3.8): the type the kind of [T]
-   requires the alias to name, or a type parameter of the kind it requires
-   the alias to satisfy, one for each parameter and member, which
+(* What `T.Rifle` reads for [T] of kind `Shooter` (generics.md §3.8):
+   `Int` under `alias Shooter.Rifle = Int;`, or under `alias Shooter.Rifle =
+   Weapon;` a type parameter of kind `Weapon`, one for each parameter and
+   member, which
    [Ty.subst] fills once [T] is filled. *)
 let install_aliases env =
   let derived = Hashtbl.create 8 and parents = Hashtbl.create 8 in

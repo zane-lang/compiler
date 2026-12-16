@@ -194,8 +194,9 @@ let missing env =
               match Verbs.associated_constant verbs owner member with
               | Some c -> matches ~verbs ~satisfies wanted c
               | None -> false)
-          (* An alias, by its type and name, naming a type that satisfies the
-             kind on the requirement's right, or exactly the type there. *)
+          (* An alias, by its type and name, naming a type that satisfies
+             `Weapon` under `alias Shooter.Rifle = Weapon;`, or exactly `Int`
+             under `alias Shooter.Ammo = Int;`. *)
           | S.Associated_alias { member; satisfying; _ }, Ty.Named (owner, _) -> (
               match Type_decls.associated_decl env owner member with
               | None -> false
@@ -273,7 +274,7 @@ let same_requirement ~verbs (a : S.t) (b : S.t) =
    in place of [r.self] (generics.md §3.11): those of
    each kind [k] names through `and`, and of `A or B` those that [A] and
    [B] both carry, each kept once. *)
-(* Whether [s] reads [Ty.Error] anywhere: an alias its kind does not carry. *)
+(* Whether [s] reads [Ty.Error] anywhere: an alias `A or B` does not carry. *)
 let mentions_error (s : S.t) =
   (match s.S.kind with
   | S.Associated_alias { satisfying = Some _; _ } -> false

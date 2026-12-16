@@ -244,14 +244,15 @@ type names = {
    no check of one program runs against another's requirements. *)
 (* `alias K.Member = Right;`, a kind's associated alias requirement
    (generics.md §3.11), resolved in pass 3 so that a type's definition may
-   name `T.Member`: the type it requires the alias to name exactly, or the
-   kind it requires that type to satisfy, with [Ty.Error] for [exactly]. *)
+   name `T.Member`: under `alias Shooter.Ammo = Int;` the exact type `Int`,
+   and `Weapon` in [satisfying] under `alias Shooter.Rifle =
+   Weapon;`, with [Ty.Error] for [exactly]. *)
 type alias_requirement = {
   alias_member : string;
   satisfying : Ty.kind_expr option;
   exactly : Ty.t;
   requirement_decl : decl;
-  (* The type that satisfies the kind, as the requirement reads. *)
+  (* The type that satisfies `Shooter`, as the requirement reads. *)
   alias_self : Ty.param;
 }
 
@@ -265,10 +266,10 @@ type kind_requirements = {
      of the declared kind [tid]'s, whatever kind declares it. *)
   mutable carried : Ty.kind_expr -> Ty.type_id -> bool;
   (* `T.Rifle`, the associated alias [member] reached through the type
-     parameter [T], by the requirement of it the kind of [T] carries
-     (generics.md §3.8, §3.11): exactly the type it names, or a type
-     parameter of the kind it names. [None] when that kind carries no such
-     requirement, or before pass 4 has built them. *)
+     parameter [T], by the requirement of it that `Shooter`, the kind of
+     [T], carries (generics.md §3.8, §3.11): `Int` for `T.Ammo`, or a type
+     parameter of kind `Weapon` for `T.Rifle`. [None] when `Shooter` carries
+     no such requirement, or before pass 3 has built them. *)
   mutable member_param : Ty.param -> string -> Ty.t option;
   (* Each declared kind's alias requirements. *)
   alias_requirements : (Ty.type_id, alias_requirement) Hashtbl.t;

@@ -87,7 +87,8 @@ Unit plucked() {
 /// Associated aliases (types.md §3.4): each is declared after a type of its
 /// own package, never an alias, and names no type in terms of itself. A
 /// type satisfies a requirement of one only with an alias of that name,
-/// naming a type of the kind on the right or exactly the type there
+/// naming a type of kind `Gleaming` for `Lance`, or exactly `Int` for
+/// `Steed`
 /// (generics.md §3.11). A generic body names only the aliases the kind of
 /// its parameter requires, and under `A or B` an alias both branches
 /// declare differently, and every requirement that writes it, is carried

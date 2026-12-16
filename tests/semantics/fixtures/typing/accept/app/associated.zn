@@ -47,8 +47,8 @@ Unit tuned() {
 /// for its type wherever a type is expected, and a member read through it
 /// is the named type's. A kind that requires one names a kind or exactly
 /// one type on its right (generics.md §3.11), and a generic body names it
-/// through a type parameter, as a type parameter of that kind or as the
-/// type itself (§3.8).
+/// through a type parameter: `T.Bolt` as a type parameter of kind `Pointy`,
+/// and `T.Count` as `Int` (§3.8).
 kind Pointy = Type;
 Int sharpness(this Pointy);
 
