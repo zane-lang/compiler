@@ -1109,6 +1109,11 @@ package app
           expr Type_arg @primitives$I64 | Int
           expr Construct @primitives$I64 | Int(3)
             expr Integer_lit | 3
+  decl Type Saddlebag | type Saddlebag[T Type] = s … ems @primitives$List[T]; }
+  decl Subscript [] | (this Saddlebag[T Type])[index Int] => this.items[index]
+  decl Verb tuckIn | Unit tuckIn(this Saddlebag … sh(item); return Unit(); }
+  decl Verb saddled | T saddled(this Saddlebag[T Type]) => this[Int(1)]
+  decl Verb retuck | Unit retuck(this Saddlebag … Int(1)]); return Unit(); }
   decl Type Mark | type Mark = #struct { n Int; }
   decl Verb Mark | Mark(n Int) => init{ n; }
     param n | n Int

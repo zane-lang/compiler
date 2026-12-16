@@ -42,9 +42,20 @@ let subscript_body ~walk env (d : decl) (s : S.t) subst =
 (* A subscript declares no result type: its result type is the type of the
    place its body projects (functions.md §2.9), typed per set of arguments
    like any generic body. *)
+(* Every body's `T` prints as `T`, so the key also names each parameter an
+   argument mentions by its id: the result of `this[i]` in one generic body is
+   that body's `T`, never the `T` of another body typed first. *)
+let rec param_ids (a : Ty.arg) =
+  match a with
+  | Ty.Type (Ty.Param p | Ty.Veiled p) | Ty.Number (Ty.Number_param p) -> [ p.Ty.id ]
+  (* Default: any other type mentions the parameters its parts mention. *)
+  | Ty.Type t -> List.concat_map param_ids (Ty.components t)
+  | Ty.Number (Ty.Known _) -> []
+
+let arg_key a = Ty.arg_to_string a ^ "#" ^ String.concat "." (List.map string_of_int (param_ids a))
+
 let subscript_key id subst (s : S.t) =
-  string_of_int id ^ ":"
-  ^ String.concat "," (List.map (fun (_, a) -> Ty.arg_to_string a) (binding_args s subst))
+  string_of_int id ^ ":" ^ String.concat "," (List.map (fun (_, a) -> arg_key a) (binding_args s subst))
 
 let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
   let key = subscript_key d.id subst s in
