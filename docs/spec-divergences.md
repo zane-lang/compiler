@@ -174,12 +174,12 @@ a verb's `V` is never an `&` type (§3.10). It names only `List.keys`.
 `@concepts$Map[K, V]` whose `V` is of kind `Either`, `List.keys` included,
 and fills that `V` with `X`. The compiler states the rule in one place,
 `Ty.held_as`, which pairs an argument's type with its parameter's and is
-given no verb. A verb whose `V` is `Either` can only read the keys or pass
-the map on to another such verb, since `List.values`, `ListRef.values` and
-`ListRef.refValues` each require a narrower kind. So no program that this
-rule accepts takes or writes a value through `V`. To reconcile, either the
-spec states the rule for every such verb, or the compiler checks the callee
-by name.
+given no verb. No program that this rule accepts takes or writes a value
+through `V`: `ListRef.values` and `ListRef.refValues` declare a narrower
+kind for `V`, so the rule does not reach them, and `List.values` resolves
+but its result `List[X]` then holds a reference type in a value slot, which
+the kind check rejects. To reconcile, either the spec states the rule for
+every such verb, or the compiler checks the callee by name.
 
 ---
 

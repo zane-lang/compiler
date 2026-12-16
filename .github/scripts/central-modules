@@ -83,12 +83,13 @@ LITERAL_PAYLOADS = {
         "resolves a written `@concepts$Array[T, n]` or `@concepts$Map[K, V]` into its type",
     ),
     "lib/tst/model/ty.ml": (
-        28,
+        29,
         "the type's own operations: Ty.literal, the one place that knows a literal concept "
         "type's shape, which Ty.components and Entries read (eight); to_string and canonical, "
         "which spell a concept type (eight); held_as, which retypes an array literal as `&T` "
         "elements and a map literal as `&V` values, and fills an either-kind `V` from a map of "
-        "`&` values (eleven); and fixes_no_type, which reads an array literal's element type (one)",
+        "`&` values (eleven); and fixes_no_type, which reads an array literal's element type and a map literal's "
+        "value type (two)",
     ),
     "lib/tst/check/overloads.ml": (
         12,

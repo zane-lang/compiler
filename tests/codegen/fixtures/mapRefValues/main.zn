@@ -40,6 +40,12 @@ I64 tick(label String, n I64) {
 	return n;
 }
 
+/// `j`, after printing `label`.
+&Jar pick(label String, j &Jar) {
+	@program$console!print(label);
+	return j;
+}
+
 /// The first key and the number of references of a literal whose values
 /// are passed as `&V`, as one number: the first key times 1000, plus the
 /// number of entries.
@@ -70,8 +76,8 @@ Unit main() {
 	check(same(red.beans, I64(5)));
 	// Passed on as a parameter; each entry runs once, key before value.
 	n I64 = tally({
-		tick(String("k1"), I64(3)), red;
-		tick(String("k2"), I64(4)), b;
+		tick(String("k1"), I64(3)), pick(String("v1"), red);
+		tick(String("k2"), I64(4)), pick(String("v2"), b);
 	});
 	@program$console!print(String.escaped("\n"));
 	check(same(n, I64(3002)));

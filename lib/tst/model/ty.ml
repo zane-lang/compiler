@@ -771,8 +771,9 @@ let is_bare_literal = function
   | _ -> false
 
 (* Whether a value of type [t] fixes no type for a parameter to take: an
-   array literal whose elements are owners and references both, whose
-   element type only a named `&T` determines (generics.md §8.4), or a block
+   array literal whose elements are owners and references both, or a map
+   literal whose values are, whose type only a named `&T` or `&V`
+   determines (generics.md §8.4, §8.7), a literal that holds one, or a block
    (generics.md §5.5). Every
    other type fixes a parameter to itself, a literal's concept type
    included (generics.md §5.4). *)
@@ -781,7 +782,8 @@ let rec fixes_no_type = function
   (* A block is no value, and fixes no parameter (generics.md §5.5). *)
   | Concept (Block _ | Block_arg) -> true
   | Concept (Array_lit (e, _)) -> fixes_no_type e
-  | Concept (Map_lit _ | Integer_lit | Decimal_lit | Text_lit | Type_value) -> false
+  | Concept (Map_lit (_, v)) -> fixes_no_type v
+  | Concept (Integer_lit | Decimal_lit | Text_lit | Type_value) -> false
   | Named _ | Intrinsic _ | Reference _ | Roaming _ | Verb _ | Param _ | Veiled _ | Error -> false
 
 (* Match [pattern], which mentions the parameters in [open_], against
