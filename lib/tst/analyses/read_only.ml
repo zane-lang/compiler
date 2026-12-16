@@ -180,21 +180,28 @@ type walk = {
   resolved : Taint.t By_node.t;
   (* The value of each call the call hook computed, by the call. *)
   calls : Taint.t By_node.t;
+  (* What each local held where a block argument returned from the verb or
+     lambda: the code after the call never sees it, but the summary's
+     [into_this] does. *)
+  left : (int, Taint.t) Hashtbl.t;
 }
 
-(* Whether a block argument returns or aborts in its own statements, so
-   that each run of it ends the verb. *)
-let leaves (p : Call.pass) =
-  match p.Call.arg with
-  | T.Arg.Block b ->
+(* Whether a block argument returns in its own statements, so that each run
+   of it ends the verb or lambda when a `return` there gives its result. An
+   `abort` is left out: a handler in the same body can catch it, and the
+   code after that handler runs. *)
+let leaves (fr : Flow.frame) (p : Call.pass) =
+  match (fr.Flow.ret, p.Call.arg) with
+  | Flow.Result _, T.Arg.Block b ->
       List.exists
         (fun (st : T.Stat.t) ->
           match st.T.Stat.node with
-          | T.Stat.Return _ | T.Stat.Abort _ -> true
-          | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Let _ | T.Stat.Assign _ | T.Stat.Resolve _ -> false)
+          | T.Stat.Return _ -> true
+          | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Let _ | T.Stat.Assign _ | T.Stat.Resolve _ | T.Stat.Abort _ ->
+              false)
         b.T.Block.stats
-  (* Default: only a block argument holds statements; any other argument, a new form included,
-     ends nothing. *)
+  (* Default: a `return` in a match arm gives the match's value, and the code after the match
+     runs; any other argument, a new form included, ends nothing. *)
   | _ -> false
 
 let found table (e : T.Expr.t) = Option.value ~default:Taint.empty (By_node.find_opt table e)
@@ -479,14 +486,19 @@ let hooks env w =
     List.iter (fun (b : T.Local.t) -> Hashtbl.replace w.taints b.T.Local.id Taint.empty) (Bindings.handler h);
     set w.resolved e Taint.empty
   in
-  let rec block_arg _ (call : T.Expr.t) (p : Call.pass) run =
-    let before = Hashtbl.copy w.taints in
-    runs call p run;
-    (* A block that returns or aborts in its own statements ends the verb
-       whenever it runs, so what it stored reaches nothing after it: the
-       code after the call runs only where the block did not
-       (effects.md §4.4). *)
-    if leaves p then w.taints <- before
+  let rec block_arg fr (call : T.Expr.t) (p : Call.pass) run =
+    if leaves fr p then begin
+      let before = Hashtbl.copy w.taints in
+      runs call p run;
+      (* A block that returns in its own statements ends the verb whenever
+         it runs, so what it stored reaches nothing after it: the code after
+         the call runs only where the block did not (effects.md §4.4). The
+         stores still reach the caller through `this`, so they are kept in
+         [left] for the summary. *)
+      Hashtbl.iter (fun id t -> Hashtbl.replace w.left id (Taint.union t (Option.value ~default:Taint.empty (Hashtbl.find_opt w.left id)))) w.taints;
+      w.taints <- before
+    end
+    else runs call p run
   and runs call p run =
     if Option.value ~default:true (List.nth_opt (Repeats.often w.multi call) p.Call.index) then begin
       (* A block argument run more than once sees the taints the previous run
@@ -588,6 +600,7 @@ let walk_body summaries multi ~report (b : _ body) =
       arms = By_node.create 8;
       resolved = By_node.create 8;
       calls = By_node.create 32;
+      left = Hashtbl.create 8;
     }
   in
   let writable_this =
@@ -610,7 +623,9 @@ let walk_body summaries multi ~report (b : _ body) =
   let into_this =
     match b.params with
     | this :: _ when writable_this && this.T.Parameter.subject ->
-        Taint.remove (elem 0 [] []) (to_index (taint_of w this.T.Parameter.local))
+        let id = this.T.Parameter.local.T.Local.id in
+        let left = Option.value ~default:Taint.empty (Hashtbl.find_opt w.left id) in
+        Taint.remove (elem 0 [] []) (to_index (Taint.union left (taint_by_id w id)))
     | _ -> Taint.empty
   in
   Option.iter (fun d -> Fixpoint.add w.summaries d { result = to_index w.returned; into_this }) b.decl

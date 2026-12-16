@@ -310,3 +310,30 @@ Unit swapLate(this Desk, pen &Pen, now Bool) mut {
 	this!use();
 	return Unit();
 }
+
+/// The stores of a block that returns still reach the caller through
+/// `this`: after `swapIn` the desk may hold `pen`.
+Unit swapper(pen &Pen, now Bool) {
+	own Pen(Int(5));
+	desk Desk(own);
+	desk!swapIn(pen, now);
+	desk!use();
+	return Unit();
+}
+
+/// A `return` in a match arm gives the match's value, so the code after the
+/// match runs after the block too.
+Unit swapArm(this Desk, pen &Pen, side Side) mut {
+	u Unit = match (side) {
+		near {
+			@controlflow$branch(true, {
+				this!hold(pen);
+				return Unit();
+			});
+			return Unit();
+		}
+		far => Unit();
+	}
+	this!use();
+	return Unit();
+}

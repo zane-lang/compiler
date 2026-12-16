@@ -440,9 +440,11 @@ by which parameters reach its result and which come to rest in its `this`, the
 resting places of `lifetimes.md` §1.11 without their owners. A call substitutes
 its arguments into the callee's summary; summaries are computed to a fixed
 point first, because verbs may call each other in a cycle. A block argument
-that returns or aborts in its own statements ends the verb whenever it runs,
-so the analysis drops what it stored once the block is done: the code after
-it runs only where the block did not.
+that returns in its own statements, where the `return` gives the verb's or
+lambda's result and not a match arm's value, ends that verb or lambda
+whenever it runs. The analysis drops what the block stored once it is done,
+since the code after it runs only where the block did not, but keeps what
+it stored in `this` for the summary the callers read.
 
 **Bindings** (`lib/tst/analyses/bindings.ml`). The binding table: one walk
 over every body records, for each local, the construct that binds it (a
