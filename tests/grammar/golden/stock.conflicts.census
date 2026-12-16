@@ -1,5 +1,6 @@
-30 conflict states
+23 conflict states
 
+  3  shift/reduce  [DOT]  loption(generics) ->
   1  reduce/reduce  [EXPORT]  body -> block_body ; body_braced -> block_body
   1  reduce/reduce  [EXPORT]  expr -> COMPTIME braced_verb_call ; expr_braced -> COMPTIME braced_verb_call
   1  reduce/reduce  [EXPORT]  expr -> SPAWN braced_verb_call ; expr_braced -> SPAWN braced_verb_call
@@ -7,11 +8,9 @@
   1  reduce/reduce  [EXPORT]  expr -> block_call ; expr_braced -> block_call
   1  shift/reduce  [LBRACKET]  primary -> LIDENT
   1  shift/reduce  [LBRACKET]  primary -> THIS
-  9  shift/reduce  [LPAREN]  loption(generics) ->
-  1  shift/reduce  [LPAREN]  type_expr -> AT LIDENT DOLLAR UIDENT loption(generics)
-  1  shift/reduce  [LPAREN]  type_expr -> LIDENT DOLLAR UIDENT loption(generics)
-  1  shift/reduce  [LPAREN]  type_expr -> UIDENT loption(generics)
-  3  shift/reduce  [LPAREN LCURLY DOT]  loption(generics) ->
+  3  shift/reduce  [LPAREN]  loption(generics) ->
+  1  shift/reduce  [LPAREN]  type_expr -> name_type loption(generics)
+  1  shift/reduce  [LPAREN LCURLY DOT]  loption(generics) ->
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> COMPTIME braced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> COMPTIME unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> SPAWN braced_verb_call
