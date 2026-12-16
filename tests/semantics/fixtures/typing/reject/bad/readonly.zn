@@ -288,3 +288,25 @@ Unit onceTwice(this Desk, pen &Pen) mut {
 	@controlflow$branch(true, { this!hold(pen); this!hold(pen); });
 	return Unit();
 }
+
+/// A block that returns in its own statements ends the verb whenever it
+/// runs, so what it stored reaches nothing after it: `this!use()` after the
+/// branch runs only where the block did not, when `this` reaches no
+/// read-only reference. A block that falls through hands its stores on, so
+/// the same call after it is still an error.
+Unit swapIn(this Desk, pen &Pen, now Bool) mut {
+	if(now) {
+		this!hold(pen);
+		return Unit();
+	}
+	this!use();
+	return Unit();
+}
+
+Unit swapLate(this Desk, pen &Pen, now Bool) mut {
+	if(now) {
+		this!hold(pen);
+	}
+	this!use();
+	return Unit();
+}

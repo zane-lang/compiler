@@ -160,7 +160,7 @@ file against the code.
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `stays` in `lib/tst/check/comptime_check.ml`
 
-### Without a default arm (14)
+### Without a default arm (15)
 
 - `stat` in `lib/cgt/lower.ml`
 - `of_program` in `lib/tst/analyses/bindings.ml`
@@ -172,6 +172,7 @@ file against the code.
 - `stat` in `lib/tst/analyses/flow.ml`
 - `results` in `lib/tst/analyses/pool_elements.ml`
 - `stat` in `lib/tst/analyses/pool_elements.ml`
+- `leaves` in `lib/tst/analyses/read_only.ml`
 - `ends` in `lib/tst/check/termination.ml`
 - `stat_exprs` in `lib/tst/model/traverse.ml`
 - `stat` in `lib/tst/render/to_span_text.ml`

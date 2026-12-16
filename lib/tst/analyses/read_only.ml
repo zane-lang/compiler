@@ -182,6 +182,21 @@ type walk = {
   calls : Taint.t By_node.t;
 }
 
+(* Whether a block argument returns or aborts in its own statements, so
+   that each run of it ends the verb. *)
+let leaves (p : Call.pass) =
+  match p.Call.arg with
+  | T.Arg.Block b ->
+      List.exists
+        (fun (st : T.Stat.t) ->
+          match st.T.Stat.node with
+          | T.Stat.Return _ | T.Stat.Abort _ -> true
+          | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Let _ | T.Stat.Assign _ | T.Stat.Resolve _ -> false)
+        b.T.Block.stats
+  (* Default: only a block argument holds statements; any other argument, a new form included,
+     ends nothing. *)
+  | _ -> false
+
 let found table (e : T.Expr.t) = Option.value ~default:Taint.empty (By_node.find_opt table e)
 let set table (e : T.Expr.t) t = By_node.replace table e t
 let join table e t = set table e (Taint.union (found table e) t)
@@ -464,7 +479,15 @@ let hooks env w =
     List.iter (fun (b : T.Local.t) -> Hashtbl.replace w.taints b.T.Local.id Taint.empty) (Bindings.handler h);
     set w.resolved e Taint.empty
   in
-  let block_arg _ (call : T.Expr.t) (p : Call.pass) run =
+  let rec block_arg _ (call : T.Expr.t) (p : Call.pass) run =
+    let before = Hashtbl.copy w.taints in
+    runs call p run;
+    (* A block that returns or aborts in its own statements ends the verb
+       whenever it runs, so what it stored reaches nothing after it: the
+       code after the call runs only where the block did not
+       (effects.md §4.4). *)
+    if leaves p then w.taints <- before
+  and runs call p run =
     if Option.value ~default:true (List.nth_opt (Repeats.often w.multi call) p.Call.index) then begin
       (* A block argument run more than once sees the taints the previous run
          stored, so the block is walked silently until those taints stop

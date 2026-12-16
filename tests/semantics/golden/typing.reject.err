@@ -1754,6 +1754,10 @@ File "fixtures/typing/reject/bad/readonly.zn", line 288, characters 49-53:
 288 |     @controlflow$branch(true, { this!hold(pen); this!hold(pen); });
     |                                                 ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 310, characters 5-9:
+310 |     this!use();
+    |     ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/requirements.zn", line 28, characters 21-29:
 28 | alias Odd = Battery[&Amphora];
    |                     ^^^^^^^^

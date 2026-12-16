@@ -439,7 +439,10 @@ reference through locals, fields, arguments and returns, and summarises every ve
 by which parameters reach its result and which come to rest in its `this`, the
 resting places of `lifetimes.md` §1.11 without their owners. A call substitutes
 its arguments into the callee's summary; summaries are computed to a fixed
-point first, because verbs may call each other in a cycle.
+point first, because verbs may call each other in a cycle. A block argument
+that returns or aborts in its own statements ends the verb whenever it runs,
+so the analysis drops what it stored once the block is done: the code after
+it runs only where the block did not.
 
 **Bindings** (`lib/tst/analyses/bindings.ml`). The binding table: one walk
 over every body records, for each local, the construct that binds it (a
