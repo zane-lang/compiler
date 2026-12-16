@@ -17,13 +17,18 @@ open Expressions
 let assign env ctx span target value =
   let t = expr env ctx target in
   let v = expr env ctx value in
+  let not_a_place (member : N.Name.t) =
+    error env t.T.Expr.span
+      (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf
+         "%s is written after a type, and no member written after a type is a place: a type's \
+          members are fixed where its home package declares them"
+         (quote member.N.Name.text))
+  in
   (match (place_root t, target.N.Expr.node) with
-  | (`Not_place | `Global), N.Expr.TypeMember { member; _ } ->
-      error env t.T.Expr.span
-        (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf
-           "%s is written after a type, and no member written after a type is a place: a type's \
-            members are fixed where its home package declares them"
-           (quote member.N.Name.text))
+  | (`Not_place | `Global), N.Expr.TypeMember { member; _ } -> not_a_place member
+  (* `T.pitch` in a generic body reads a required constant as a placeholder
+     of the type the requirement writes; one whose read failed was reported. *)
+  | `Invalid, N.Expr.TypeMember { member; _ } when not (Ty.contains_failure t.T.Expr.ty) -> not_a_place member
   (* Default: any other expression that is no place is reported plainly. *)
   | `Not_place, _ -> error env t.T.Expr.span "only a symbol, a field or a subscript can be assigned"
   | _ -> check_writable env ctx t ~bang:false);

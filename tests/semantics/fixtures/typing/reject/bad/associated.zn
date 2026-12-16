@@ -1,8 +1,18 @@
 package bad;
 
+import lib$Thing;
+
 /// Associated members (types.md §3.4). A member written after a type is
 /// fixed where its home package declares it, so none is a place.
 type Hued = enum [ amber, teal ];
+
+/// A `_` associated member of another package's type is private to it
+/// (packages.md §4.1).
+Unit glimpsed() {
+    l Int = Thing._limit;
+    h Thing._Inner = Int(1);
+    return Unit();
+}
 
 Unit repaint() {
     Hued.amber = Hued.teal;
@@ -77,6 +87,11 @@ Drum.skins Int(2);
 
 Int coursesOf(x T Strung) => T.courses;
 Int unstrung(x T Strung) => T.frets;
+/// Nor is `T.courses` a place in a body nothing instantiates.
+Unit restrung(x T Strung) {
+    T.courses = Int(5);
+    return Unit();
+}
 
 Unit plucked() {
     n Int = coursesOf(Harp.lever(Unit()));
@@ -100,9 +115,15 @@ alias Jouster.Lance = Gleaming;
 alias Jouster.Steed = Int;
 
 type Rusted = struct { flakes Int; }
+type Gilded = struct { gilt Int; }
+Int shine(this Gilded) => this.gilt;
+type Destrier = struct { gait Int; }
+Destrier() => init{ gait = Int(2); }
+alias Destrier.Lance = Rusted;
+alias Destrier.Steed = Int;
 type Charger = struct { gait Int; }
 Charger() => init{ gait = Int(1); }
-alias Charger.Lance = Rusted;
+alias Charger.Lance = Gilded;
 alias Charger.Steed = String;
 alias Charger.Breed = Type;
 alias Charger.Livery = #Type;
@@ -142,6 +163,13 @@ alias Page.Blade = Tarnished;
 kind Retinue = Squire or Page;
 type Armoury[T Retinue] = struct { blade T.Blade; }
 
+/// An exact right-hand side read through a generic alias that names the
+/// requirement itself is defined in terms of itself (types.md §3.4).
+kind Noose = Type;
+alias Noose.Coil = Knot[Gilded];
+alias Knot[T Noose] = T.Coil;
+alias Gilded.Coil = Int;
+
 Unit sheathed(h T Halberd) {
     g T.Gear = h:gear();
     w Int = T.heft;
@@ -150,6 +178,7 @@ Unit sheathed(h T Halberd) {
 
 Unit charged() {
     tilted(Charger());
+    tilted(Destrier());
     r Rusted.Side = Charger();
     return Unit();
 }

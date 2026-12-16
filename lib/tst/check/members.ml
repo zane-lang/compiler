@@ -152,6 +152,10 @@ let type_member env ctx span (type_ : N.Name_type.t) (member : N.Name.t) =
   | _ when Option.is_some constant ->
       let d = Option.get constant in
       Uses.add (Env.uses env) member.N.Name.span (Uses.Decl d.id);
+      (* A `_` constant is private to its type's home package, as any
+         package constant is (packages.md §4.1). *)
+      if is_private m && not (String.equal d.package ctx.package) then
+        error env member.N.Name.span (Messages.private_to ~package:d.package (decl_name d));
       let ty = Constants.constant_type ~walk:ctx.walk env d in
       mk (T.Expr.Var (T.Name_ref.Global { decl = d.id; name = decl_name d })) ty span
   | _, Some (tid, Enum members) when List.mem m members ->

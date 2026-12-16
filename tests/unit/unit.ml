@@ -32,7 +32,10 @@ let ty () =
   check "Error agrees inside a type"
     (Ty.agrees (named "Pair" ~args:[ Ty.Type Ty.Error; Ty.Type int ]) (named "Pair" ~args:[ Ty.Type float; Ty.Type int ]));
   check "a veiled type agrees only with itself"
-    (Ty.agrees (Ty.Veiled t) (Ty.Veiled t) && (not (Ty.agrees (Ty.Veiled t) int)) && not (Ty.agrees int (Ty.Veiled t)));
+    (Ty.agrees (Ty.Veiled t) (Ty.Veiled t)
+    && (not (Ty.agrees (Ty.Veiled t) (Ty.Veiled u)))
+    && (not (Ty.agrees (Ty.Veiled t) int))
+    && not (Ty.agrees int (Ty.Veiled t)));
   check "Error is the same only as Error"
     (Ty.same Ty.Error Ty.Error && not (Ty.same Ty.Error (named "Point")) && not (Ty.same (named "Point") Ty.Error));
   check "Error inside a type is the same only as Error"

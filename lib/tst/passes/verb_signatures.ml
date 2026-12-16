@@ -965,7 +965,7 @@ let alias_requirements env (tables : verbs) ~required =
           kind = S.Associated_alias { member = r.alias_member; associated = Ty.Param r.alias_self; satisfying = r.satisfying };
           generics = [];
           params = [];
-          ret = r.exactly;
+          ret = Type_decls.exact_type env r;
           abort = None;
           is_mut = false;
         }

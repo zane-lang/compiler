@@ -271,7 +271,16 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
         let entry (d : decl) =
           Option.map (fun (e : entry) -> (e.name, e.kind, e.detail)) (Hashtbl.find_opt decls d.id)
         in
-        let own = List.filter_map entry (package env file.package).decls in
+        (* A kind's constant or alias requirement keeps its entry for
+           navigation, but no bare name reaches it: a generic body writes it
+           through a type parameter, as `T.Item` (generics.md §3.8). *)
+        let reachable (d : decl) =
+          match d.kind with
+          | Constant_requirement _ | Alias_requirement _ -> false
+          (* Default: any other declaration, a new one included, is named as written. *)
+          | _ -> true
+        in
+        let own = List.filter_map entry (List.filter reachable (package env file.package).decls) in
         let bare =
           Hashtbl.fold
             (fun spelling (b : bare) acc ->

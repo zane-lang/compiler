@@ -204,7 +204,7 @@ let missing env =
                   let target = Type_decls.member_type env t member in
                   match satisfying with
                   | Some k -> satisfies target k
-                  | None -> Ty.same target wanted.S.ret))
+                  | None -> Ty.contains_failure wanted.S.ret || Ty.same target wanted.S.ret))
           (* Default: a verb, found among every signature of the package. *)
           | _ ->
           Verbs.fold_signatures

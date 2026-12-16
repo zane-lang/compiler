@@ -124,11 +124,13 @@ type names = {
    (generics.md §3.11), resolved in pass 3 so that a type's definition may
    name `T.Member`: under `alias Shooter.Ammo = Int;` the exact type `Int`,
    and `Weapon` in [satisfying] under `alias Shooter.Rifle =
-   Weapon;`, with [Ty.Error] for [exactly]. *)
+   Weapon;`, with [Ty.Error] for [exactly]. [exactly] is resolved when first
+   read, once every requirement is registered, since an alias it names may
+   itself read `T.Member` ([Type_decls.exact_type]). *)
 type alias_requirement = {
   alias_member : string;
   satisfying : Ty.kind_expr option;
-  exactly : Ty.t;
+  exactly : Ty.t Lazy.t;
   requirement_decl : decl;
   (* The type that satisfies `Shooter`, as the requirement reads. *)
   alias_self : Ty.param;

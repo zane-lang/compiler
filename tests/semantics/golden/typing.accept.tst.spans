@@ -116,6 +116,8 @@ package app
   decl Type Butt | type Butt[T Archer] = stru … t T.Bolt; count T.Count; }
   decl Verb Butt | Butt[T](a T Archer) => ini … ocked(); count = Int(1); }
   decl Verb quivered | Int quivered(b Butt[T Archer]) => b.bolt:sharpness()
+  decl Alias Lifted | alias Lifted[T Archer] = T.Count
+  decl Verb quotaOf | Int quotaOf(f T Fletcher)  … uota = Int(3); return q; }
   decl Verb mustered | Unit mustered() { t Butt[Y … eoman()); return Unit(); }
     block | { t Butt[Yeoman] = Butt(Ye … eoman()); return Unit(); }
       stat Let | t Butt[Yeoman] = Butt(Yeoman());

@@ -484,6 +484,11 @@ class CompletionTest(ServerTest):
         found = self.complete(self.main, self.text.replace("c Color", "c Co|"))
         self.assertIn("Color", found)
 
+    def test_a_kinds_alias_requirement_is_not_a_bare_name(self):
+        found = self.complete(self.main, self.text.replace("c Color", "c Ho|"))
+        self.assertIn("Holder", found)
+        self.assertNotIn("Holder.Held", found)
+
     def test_a_private_field_is_hidden_outside_its_package(self):
         found = self.complete(self.main, self.text.replace("first Float = pair.left;", "first Float = pair.|"))
         self.assertTrue({"left", "right"} <= found)

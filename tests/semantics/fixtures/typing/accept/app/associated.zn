@@ -79,6 +79,16 @@ type Butt[T Archer] = struct { bolt T.Bolt; count T.Count; }
 Butt[T](a T Archer) => init{ bolt = a:nocked(); count = Int(1); }
 Int quivered(b Butt[T Archer]) => b.bolt:sharpness();
 
+/// An exact right-hand side may name a generic alias that reads `T.Count`,
+/// once every requirement is known: `Fletcher.Quota` is `Int`.
+alias Lifted[T Archer] = T.Count;
+kind Fletcher = Type;
+alias Fletcher.Quota = Lifted[Yeoman];
+Int quotaOf(f T Fletcher) {
+    q T.Quota = Int(3);
+    return q;
+}
+
 Unit mustered() {
     t Butt[Yeoman] = Butt(Yeoman());
     q Int = quivered(t);

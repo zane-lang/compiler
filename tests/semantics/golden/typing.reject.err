@@ -1,113 +1,133 @@
-File "fixtures/typing/reject/bad/associated.zn", line 8, characters 5-15:
-8 |     Hued.amber = Hued.teal;
-  |     ^^^^^^^^^^
+File "fixtures/typing/reject/bad/associated.zn", line 12, characters 19-25:
+12 |     l Int = Thing._limit;
+   |                   ^^^^^^
+Error: `Thing._limit` is private to the package `lib` (packages.md §4.1)
+File "fixtures/typing/reject/bad/associated.zn", line 13, characters 13-19:
+13 |     h Thing._Inner = Int(1);
+   |             ^^^^^^
+Error: `Thing._Inner` is private to the package `lib` (packages.md §4.1)
+File "fixtures/typing/reject/bad/associated.zn", line 18, characters 5-15:
+18 |     Hued.amber = Hued.teal;
+   |     ^^^^^^^^^^
 Error: `amber` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 16, characters 22-46:
-16 | Int Dialer.full() => init{ _level = Int(9); }
+File "fixtures/typing/reject/bad/associated.zn", line 26, characters 22-46:
+26 | Int Dialer.full() => init{ _level = Int(9); }
    |                      ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `init{ }` is valid only in a constructor body, which is what naming a verb after a type unlocks; a verb so named that writes a return type is an associated function, and builds nothing
-File "fixtures/typing/reject/bad/associated.zn", line 20, characters 1-34:
-20 | Dialer Dialer.stale() => Dialer();
+File "fixtures/typing/reject/bad/associated.zn", line 30, characters 1-34:
+30 | Dialer Dialer.stale() => Dialer();
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `Dialer.stale` returns `bad$Dialer`, a reference type, bare; a borrow is never returned, so write `^bad$Dialer` to hand back an owner or `&bad$Dialer` to hand back a reference
-File "fixtures/typing/reject/bad/associated.zn", line 29, characters 7-23:
-29 |     q Dialer.notches();
+File "fixtures/typing/reject/bad/associated.zn", line 39, characters 7-23:
+39 |     q Dialer.notches();
    |       ^^^^^^^^^^^^^^^^
 Error: `q` is declared `bad$Dialer`, and its value is `@primitives$I64`; a declaration is not a coercion site, so a conversion is written out
-File "fixtures/typing/reject/bad/associated.zn", line 40, characters 13-32:
-40 |     n Int = FloatBindle.label();
+File "fixtures/typing/reject/bad/associated.zn", line 50, characters 13-32:
+50 |     n Int = FloatBindle.label();
    |             ^^^^^^^^^^^^^^^^^^^
 Error: `bad$Bindle[@primitives$F64]` has no constructor named `label`
-File "fixtures/typing/reject/bad/associated.zn", line 51, characters 13-28:
-51 |     n Int = Dialer.probed();
+File "fixtures/typing/reject/bad/associated.zn", line 61, characters 13-28:
+61 |     n Int = Dialer.probed();
    |             ^^^^^^^^^^^^^^^
 Error: `Dialer.probed` can abort with `@primitives$I64`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/associated.zn", line 52, characters 25-30:
-52 |     d Dialer = Dialer() ? e {
+File "fixtures/typing/reject/bad/associated.zn", line 62, characters 25-30:
+62 |     d Dialer = Dialer() ? e {
    |                         ^^^^^
 Error: a constructor cannot abort, so it takes no handler
-File "fixtures/typing/reject/bad/associated.zn", line 65, characters 1-6:
-65 | Kazoo.courses Int;
+File "fixtures/typing/reject/bad/associated.zn", line 75, characters 1-6:
+75 | Kazoo.courses Int;
    | ^^^^^
 Error: `Kazoo` is not a kind of this package, and a declaration without a value is a requirement of a kind its package declares (generics.md §3.11)
-File "fixtures/typing/reject/bad/associated.zn", line 68, characters 6-11:
-68 | Harp.pedal Int(7);
+File "fixtures/typing/reject/bad/associated.zn", line 78, characters 6-11:
+78 | Harp.pedal Int(7);
    |      ^^^^^
 Error: `pedal` is a case of `Harp`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 71, characters 1-5:
-71 | Lyre.strings Int(7);
+File "fixtures/typing/reject/bad/associated.zn", line 81, characters 1-5:
+81 | Lyre.strings Int(7);
    | ^^^^
 Error: `Lyre` is not a type declared in this package, and an associated member is declared in the home package of its type, after the type's own name (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 74, characters 6-11:
-74 | Drum.snare Int(1);
+File "fixtures/typing/reject/bad/associated.zn", line 84, characters 6-11:
+84 | Drum.snare Int(1);
    |      ^^^^^
 Error: `snare` is a member of `Drum`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 76, characters 6-11:
-76 | Drum.skins Int(2);
+File "fixtures/typing/reject/bad/associated.zn", line 86, characters 6-11:
+86 | Drum.skins Int(2);
    |      ^^^^^
 Error: `skins` is a named constructor or associated function of `Drum`, and the name of each associated constant of a type differs from the names of its other members (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 79, characters 29-36:
-79 | Int unstrung(x T Strung) => T.frets;
+File "fixtures/typing/reject/bad/associated.zn", line 89, characters 29-36:
+89 | Int unstrung(x T Strung) => T.frets;
    |                             ^^^^^^^
 Error: `T.frets` names a member through the type parameter `T`, whose kind requires no associated constant `frets`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `T.frets(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11) (in `unstrung`, which nothing instantiates)
-File "fixtures/typing/reject/bad/associated.zn", line 82, characters 13-42:
-82 |     n Int = coursesOf(Harp.lever(Unit()));
+File "fixtures/typing/reject/bad/associated.zn", line 92, characters 5-14:
+92 |     T.courses = Int(5);
+   |     ^^^^^^^^^
+Error: `courses` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4) (in `restrung`, which nothing instantiates)
+File "fixtures/typing/reject/bad/associated.zn", line 97, characters 13-42:
+97 |     n Int = coursesOf(Harp.lever(Unit()));
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `coursesOf` accepts (bad$Harp); the candidate is `@primitives$I64 coursesOf(T)`; `bad$Harp` would fill `T` of `coursesOf`, and does not satisfy its kind `Strung`: the home package of `bad$Harp` declares no match for `bad$Harp.courses @primitives$I64`, a requirement of the kind `Strung` (functions.md §5)
-File "fixtures/typing/reject/bad/associated.zn", line 83, characters 5-17:
-83 |     Harp.courses = String("few");
+File "fixtures/typing/reject/bad/associated.zn", line 98, characters 5-17:
+98 |     Harp.courses = String("few");
    |     ^^^^^^^^^^^^
 Error: `courses` is written after a type, and no member written after a type is a place: a type's members are fixed where its home package declares them (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 107, characters 23-27:
-107 | alias Charger.Breed = Type;
+File "fixtures/typing/reject/bad/associated.zn", line 128, characters 23-27:
+128 | alias Charger.Breed = Type;
     |                       ^^^^
 Error: `Charger` is not a kind of this package, and only a requirement of a kind its package declares names a kind as an alias's right-hand side; a type's alias names a type (generics.md §3.11)
-File "fixtures/typing/reject/bad/associated.zn", line 108, characters 24-29:
-108 | alias Charger.Livery = #Type;
+File "fixtures/typing/reject/bad/associated.zn", line 129, characters 24-29:
+129 | alias Charger.Livery = #Type;
     |                        ^^^^^
 Error: `Charger` is not a kind of this package, and only a requirement of a kind its package declares names a kind as an alias's right-hand side; a type's alias names a type (generics.md §3.11)
-File "fixtures/typing/reject/bad/associated.zn", line 109, characters 7-14:
-109 | alias Nowhere.Tone = Int;
+File "fixtures/typing/reject/bad/associated.zn", line 130, characters 7-14:
+130 | alias Nowhere.Tone = Int;
     |       ^^^^^^^
 Error: `Nowhere` is not a type declared in this package, and an associated member is declared in the home package of its type, after the type's own name (types.md §3.4)
-File "fixtures/typing/reject/bad/associated.zn", line 110, characters 1-33:
-110 | alias Rusted.Front = Rusted.Back;
+File "fixtures/typing/reject/bad/associated.zn", line 131, characters 1-33:
+131 | alias Rusted.Front = Rusted.Back;
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the alias `Rusted.Front` is defined in terms of itself
-File "fixtures/typing/reject/bad/associated.zn", line 115, characters 9-14:
-115 |     m T.Mount = j;
+File "fixtures/typing/reject/bad/associated.zn", line 136, characters 9-14:
+136 |     m T.Mount = j;
     |         ^^^^^
 Error: the kind of `T`, `Jouster`, requires no associated alias `Mount`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11) (in `unhorsed`, which nothing instantiates)
-File "fixtures/typing/reject/bad/associated.zn", line 119, characters 43-49:
-119 | type Saddle[T Jouster] = struct { strap T.Bridle; }
+File "fixtures/typing/reject/bad/associated.zn", line 140, characters 43-49:
+140 | type Saddle[T Jouster] = struct { strap T.Bridle; }
     |                                           ^^^^^^
 Error: the kind of `T`, `Jouster`, requires no associated alias `Bridle`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11)
-File "fixtures/typing/reject/bad/associated.zn", line 131, characters 42-46:
-131 | type Paddock[T Halberd] = struct { kit T.Gear; }
+File "fixtures/typing/reject/bad/associated.zn", line 152, characters 42-46:
+152 | type Paddock[T Halberd] = struct { kit T.Gear; }
     |                                          ^^^^
 Error: the kind of `T`, `Halberd`, requires no associated alias `Gear`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11)
-File "fixtures/typing/reject/bad/associated.zn", line 143, characters 44-49:
-143 | type Armoury[T Retinue] = struct { blade T.Blade; }
+File "fixtures/typing/reject/bad/associated.zn", line 164, characters 44-49:
+164 | type Armoury[T Retinue] = struct { blade T.Blade; }
     |                                            ^^^^^
 Error: the kind of `T`, `Retinue`, requires no associated alias `Blade`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11)
-File "fixtures/typing/reject/bad/associated.zn", line 146, characters 9-13:
-146 |     g T.Gear = h:gear();
+File "fixtures/typing/reject/bad/associated.zn", line 169, characters 1-32:
+169 | alias Noose.Coil = Knot[Gilded];
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the alias `Noose.Coil` is defined in terms of itself (types.md §3.4)
+File "fixtures/typing/reject/bad/associated.zn", line 174, characters 9-13:
+174 |     g T.Gear = h:gear();
     |         ^^^^
 Error: the kind of `T`, `Halberd`, requires no associated alias `Gear`, and a generic declaration names through a parameter only the aliases its kind requires (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
-File "fixtures/typing/reject/bad/associated.zn", line 146, characters 16-24:
-146 |     g T.Gear = h:gear();
+File "fixtures/typing/reject/bad/associated.zn", line 174, characters 16-24:
+174 |     g T.Gear = h:gear();
     |                ^^^^^^^^
 Error: this applies the method `gear` to a veiled value, whose type is the type parameter `T`, and its kind `Halberd` requires no method `gear`; a generic body applies to such a value only what the kind of its type requires, never a verb the type that fills it declares (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
-File "fixtures/typing/reject/bad/associated.zn", line 147, characters 13-19:
-147 |     w Int = T.heft;
+File "fixtures/typing/reject/bad/associated.zn", line 175, characters 13-19:
+175 |     w Int = T.heft;
     |             ^^^^^^
 Error: `T.heft` names a member through the type parameter `T`, whose kind requires no associated constant `heft`; a generic body reads only the constants the kind of a parameter requires, never an enum member, and `T.heft(...)` would call a named constructor of the type that fills it (generics.md §3.8, §3.11) (in `sheathed`, which nothing instantiates)
-File "fixtures/typing/reject/bad/associated.zn", line 152, characters 5-22:
-152 |     tilted(Charger());
+File "fixtures/typing/reject/bad/associated.zn", line 180, characters 5-22:
+180 |     tilted(Charger());
     |     ^^^^^^^^^^^^^^^^^
 Error: no `tilted` accepts (bad$Charger); the candidate is `@primitives$Unit tilted(T)`; `bad$Charger` would fill `T` of `tilted`, and does not satisfy its kind `Jouster`: the home package of `bad$Charger` declares no match for `alias bad$Charger.Steed = @primitives$I64`, a requirement of the kind `Jouster` (functions.md §5)
-File "fixtures/typing/reject/bad/associated.zn", line 153, characters 14-18:
-153 |     r Rusted.Side = Charger();
+File "fixtures/typing/reject/bad/associated.zn", line 181, characters 5-23:
+181 |     tilted(Destrier());
+    |     ^^^^^^^^^^^^^^^^^^
+Error: no `tilted` accepts (bad$Destrier); the candidate is `@primitives$Unit tilted(T)`; `bad$Destrier` would fill `T` of `tilted`, and does not satisfy its kind `Jouster`: the home package of `bad$Destrier` declares no match for `alias bad$Destrier.Lance = Gleaming`, a requirement of the kind `Jouster` (functions.md §5)
+File "fixtures/typing/reject/bad/associated.zn", line 182, characters 14-18:
+182 |     r Rusted.Side = Charger();
     |              ^^^^
 Error: `Rusted` declares no associated alias `Side` (types.md §3.4)
 File "fixtures/typing/reject/bad/binders.zn", line 17, characters 9-13:
@@ -2458,7 +2478,7 @@ File "fixtures/typing/reject/lib/lib.zn", line 7, characters 1-11:
 7 | import bad;
   | ^^^^^^^^^^
 Error: this import closes a cycle of packages, `bad` -> `lib` -> `bad`; the packages of a build import one another without a cycle (dependencies.md §10)
-File "fixtures/typing/reject/lib/lib.zn", line 27, characters 5-21:
-27 |     @program$console!print(text);
+File "fixtures/typing/reject/lib/lib.zn", line 31, characters 5-21:
+31 |     @program$console!print(text);
    |     ^^^^^^^^^^^^^^^^
 Error: only the root package reaches `@program$`; `lib` receives the console and runtime from it as an argument

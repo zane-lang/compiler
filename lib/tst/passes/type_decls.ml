@@ -689,6 +689,10 @@ and associated_member env scope span name (t : Ty.t) (member : N.Name.t) =
       match associated_decl env tid m with
       | Some d ->
           Uses.add (Env.uses env) member.N.Name.span (Uses.Decl d.id);
+          (* A `_` alias is private to its type's home package, as any
+             alias is (packages.md §4.1). *)
+          if is_private m && not (String.equal d.package scope.file.package) then
+            error env member.N.Name.span (Messages.private_to ~package:d.package (decl_name d));
           apply env scope span (Declared d) name []
       | None ->
           error env member.N.Name.span
@@ -1418,6 +1422,18 @@ let rec resolved_kind env (k : Ty.kind_expr) =
   | Ty.And_kind (a, b) -> Ty.And_kind (resolved_kind env a, resolved_kind env b)
   | Ty.Or_kind (a, b) -> Ty.Or_kind (resolved_kind env a, resolved_kind env b)
 
+(* The type [r] requires its alias to name exactly. Resolving it may read
+   `T.Member` through a generic alias, and so the requirement itself, which
+   is then defined in terms of itself (types.md §3.4). *)
+let exact_type env (r : alias_requirement) =
+  try Lazy.force r.exactly
+  with Lazy.Undefined ->
+    let d = r.requirement_decl in
+    error env d.span
+      (Cite.spec "types.md" [ "3.4" ] @@ Printf.sprintf "the alias %s is defined in terms of itself"
+         (quote (decl_name d)));
+    Ty.Error
+
 (* Whether two alias requirements are one (generics.md §3.11): of one
    member, with right-hand sides equal. *)
 let same_alias env (a : alias_requirement) (b : alias_requirement) =
@@ -1425,7 +1441,7 @@ let same_alias env (a : alias_requirement) (b : alias_requirement) =
   &&
   match (a.satisfying, b.satisfying) with
   | Some x, Some y -> same_kind (resolved_kind env x) (resolved_kind env y)
-  | None, None -> Ty.same a.exactly b.exactly
+  | None, None -> Ty.same (exact_type env a) (exact_type env b)
   | Some _, None | None, Some _ -> false
 
 (* The alias requirements a type parameter of kind [k] carries: those of
@@ -1472,11 +1488,11 @@ let build_alias_requirements env () =
               in
               let satisfying, exactly =
                 match value with
-                | N.Alias_value.Kind k -> (Some (kind_expr env sc k), Ty.Error)
+                | N.Alias_value.Kind k -> (Some (kind_expr env sc k), Lazy.from_val Ty.Error)
                 | N.Alias_value.Type { N.Type_expr.node = N.Type_expr.Path { name = n; generics = [] }; span }
                   when names_kind n ->
-                    (Some (kind_expr env sc (named n span)), Ty.Error)
-                | N.Alias_value.Type t -> (None, resolve env sc t)
+                    (Some (kind_expr env sc (named n span)), Lazy.from_val Ty.Error)
+                | N.Alias_value.Type t -> (None, lazy (resolve env sc t))
               in
               let tid = { Ty.package = d.package; name = owner.N.Name.text } in
               Hashtbl.add (requirements env).Env.alias_requirements tid
@@ -1484,7 +1500,10 @@ let build_alias_requirements env () =
           (* Default: any other declaration is no alias requirement. *)
           | _ -> ())
         (package env pkg_name).decls)
-    (Names.package_order (Env.names env))
+    (Names.package_order (Env.names env));
+  (* Every requirement is registered, so an exact right-hand side that reads
+     `T.Member` through a generic alias finds it. *)
+  Hashtbl.iter (fun _ r -> ignore (exact_type env r)) (requirements env).Env.alias_requirements
 
 (* What `T.Rifle` reads for [T] of kind `Shooter` (generics.md §3.8):
    `Int` under `alias Shooter.Rifle = Int;`, or under `alias Shooter.Rifle =
@@ -1503,7 +1522,7 @@ let install_aliases env =
             Hashtbl.replace derived (p.Ty.id, m) q;
             Hashtbl.replace parents q.Ty.id (p, m);
             Some (Ty.Param q))
-    | Some r -> Some r.exactly
+    | Some r -> Some (exact_type env r)
     | None -> None
   in
   (requirements env).Env.member_param <- member_param;
@@ -1564,8 +1583,8 @@ let run (env : reads Env.t) (tables : types) =
   Ty.member_type := member_type env;
   register env tables;
   check_kind_decls env ();
-  build_alias_requirements env ();
   install_aliases env;
+  build_alias_requirements env ();
   List.iter (define env) (infos_in_order env ());
   let aliases = Type_table.fold_alias_infos (fun _ a acc -> a :: acc) (Env.types env) [] in
   List.iter (fun a -> ignore (alias_target env a)) (List.sort (fun a b -> compare a.alias_decl.id b.alias_decl.id) aliases);
