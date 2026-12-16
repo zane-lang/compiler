@@ -104,6 +104,8 @@ type Charger = struct { gait Int; }
 Charger() => init{ gait = Int(1); }
 alias Charger.Lance = Rusted;
 alias Charger.Steed = String;
+alias Charger.Breed = Type;
+alias Charger.Livery = #Type;
 alias Nowhere.Tone = Int;
 alias Rusted.Front = Rusted.Back;
 alias Rusted.Back = Rusted.Front;

@@ -762,11 +762,11 @@ simple_decl:
     }
   | ALIAS owner=uname DOT name=uname EQUAL UTYPE {
       decl $loc (Nodes.Decl.AssociatedAlias
-        { owner; name; value = Nodes.Alias_value.Kind (kind $loc($5) Nodes.Kind.Value) })
+        { owner; name; value = Nodes.Alias_value.Kind (kind $loc($6) Nodes.Kind.Value) })
     }
   | ALIAS owner=uname DOT name=uname EQUAL HASH UTYPE {
       decl $loc (Nodes.Decl.AssociatedAlias
-        { owner; name; value = Nodes.Alias_value.Kind (kind ($startpos($5), $endpos($6)) Nodes.Kind.Reference) })
+        { owner; name; value = Nodes.Alias_value.Kind (kind ($startpos($6), $endpos($7)) Nodes.Kind.Reference) })
     }
   (* An associated constant (syntax.md §1.2, types.md §3.4): a package
      constant in the instantiation form, its name qualified by its type. *)
