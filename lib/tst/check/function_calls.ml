@@ -78,9 +78,31 @@ let intrinsic_call env ~flow ctx ?at span name cands actuals handle =
     (fun callee args handler -> T.Expr.Call { callee; args; handler })
 
 let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
+  (* A function the kind of a veiled argument's type requires (generics.md §3.8,
+     §3.11): `plusOne(x)` on `x T Bumped` reaches `Int plusOne(x Bumped);`.
+     A requirement is offered when the call's name reaches a function of its
+     package and name, so `mass(x)` after `import lib$weight as mass` and
+     `l$weight(x)` after `import lib as l` reach `weight` as `weight(x)` does.
+     Each parameter's requirements are offered once, ahead of the declared
+     functions, as a method's are. *)
+  let required (fns : decl list) =
+    let reached (s : S.t) =
+      match s.S.home with
+      | S.Package pkg -> List.exists (fun (d : decl) -> d.package = pkg && decl_name d = s.S.name) fns
+      | S.Namespace _ -> false
+    in
+    List.fold_left
+      (fun kept (a : actual) ->
+        match Requirements.veiled_param a.aty with
+        | Some p when not (List.exists (fun (q : Ty.param) -> q.Ty.id = p.Ty.id) kept) -> kept @ [ p ]
+        | Some _ | None -> kept)
+      [] actuals
+    |> List.concat_map (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Function && reached s))
+  in
   let call_decls ~at ~name cands =
+    let required = required cands in
     let cands = List.filter_map (fun (d : decl) -> Verbs.signature (Env.verbs env) d.id) cands in
-    Call_sites.(call env ~flow ctx ~at (site Function ~callee:(quote name) ~span ~handle actuals) [ cands ])
+    Call_sites.(call env ~flow ctx ~at (site Function ~callee:(quote name) ~span ~handle actuals) [ required; cands ])
       (fun callee args handler -> T.Expr.Call { callee; args; handler })
   in
   let value_call (fn : T.Expr.t) = call_value env ~flow ctx span fn actuals handle in

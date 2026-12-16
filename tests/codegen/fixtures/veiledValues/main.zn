@@ -1,6 +1,6 @@
 /// Veiled values (generics.md §3.8): a generic body reaches a value of its
-/// type parameter through the methods, operators and constructors the kind
-/// of it requires (§3.11), and each resolves per instance
+/// type parameter through the methods, functions, operators and constructors
+/// the kind of it requires (§3.11), and each resolves per instance
 /// against the match the type that fills `T` declares, whatever its mould
 /// (§3.12, types.md §3.1). Each check prints `yes` when it holds and `no`
 /// when it does not.
@@ -51,6 +51,11 @@ Readable();
 Readable.at(level Int);
 kind Summable = Type;
 Summable +(left Summable, right Summable);
+kind Weighed = Type;
+Int weight(of Weighed);
+
+Int weight(of Dial) => @operators$add(of.level, Int(10));
+Int weight(of Hue) => Int(20);
 
 Int fresh(T Readable) {
 	made T = T();
@@ -63,6 +68,8 @@ Int named(T Readable) {
 }
 
 T doubled(x T Summable) => x + x;
+
+Int weighed(x T Weighed) => weight(x);
 
 // A generic subscript reached from a generic body: the body's declaration
 // check types it at the veiled `T`, and only the instance at `Dial` is
@@ -93,5 +100,7 @@ Unit main() {
 	check(@operators$equal(named(Tick), Int(5)));
 	check(@operators$equal(doubled(Dial.at(Int(2))):read(), Int(4)));
 	check(@operators$equal(unboxed(Box(Dial.at(Int(3)))):read(), Int(3)));
+	check(@operators$equal(weighed(Dial.at(Int(1))), Int(11)));
+	check(@operators$equal(weighed(Hue.dim), Int(20)));
 	return Unit();
 }

@@ -329,3 +329,19 @@ Int spin(T Type, n Int) {
 }
 
 Int spun() => spin(Int, Int(3));
+
+/// A subscript's result is typed once for each set of arguments, and two
+/// generic bodies whose parameters share the name `T` are two sets: the
+/// element `retuck` reads is its own `T`, which `tuckIn` takes, whichever
+/// body read an element first.
+type Saddlebag[T Type] = struct { items @primitives$List[T]; }
+(this Saddlebag[T Type])[index Int] => this.items[index];
+Unit tuckIn(this Saddlebag[T Type], item T) mut {
+	this.items!push(item);
+	return Unit();
+}
+T saddled(this Saddlebag[T Type]) => this[Int(1)];
+Unit retuck(this Saddlebag[T Type]) mut {
+	this!tuckIn(this[Int(1)]);
+	return Unit();
+}

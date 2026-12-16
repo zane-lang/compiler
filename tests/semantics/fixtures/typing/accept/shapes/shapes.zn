@@ -83,3 +83,9 @@ Unit drive(this S Type, step [@primitives$Bool|this S] mut) mut {
 /// A conversion to a primitive, declared in the home of its source: an
 /// importer may also call it by name (types.md §4.1).
 implicit String(v Vec2) => String("vec2");
+
+/// A kind whose requirement is a function (generics.md §3.11). An importer's
+/// generic body calls `heft` by whatever name its imports give it.
+kind Hefty = Type;
+Float heft(of Hefty);
+Float heft(of Vec2) => of.x;

@@ -1,5 +1,8 @@
 package app;
 
+import shapes$Hefty;
+import shapes$heft as weigh;
+
 /// A kind's requirements (generics.md §3.11): declarations without a body
 /// that write the name of a kind where a type stands. A type satisfies a
 /// kind when its home package declares a match for each (§3.12), and a
@@ -227,3 +230,7 @@ Unit armed() {
     }
     return Unit();
 }
+
+/// A required function called by the name an import gives it: `weigh`
+/// reaches `shapes`'s `heft`, so it reaches the requirement `Hefty` declares.
+@primitives$F64 weighed(x T Hefty) => weigh(x);

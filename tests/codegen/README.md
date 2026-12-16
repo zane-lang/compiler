@@ -154,7 +154,8 @@ then run it again, read the golden diff and promote that.
   `#enum` and a `#variant` declare them as well.
 - `veiledValues` is a generic body that reaches a value of its type
   parameter only through verbs (generics.md §3.8): `T()` and `T.at(...)`
-  built at a struct, an enum and a variant, and an operator on a `T`.
+  built at a struct, an enum and a variant, an operator on a `T`, and a
+  function `Weighed` requires, `weight(x)`, at a struct and an enum.
 - `associatedConstants` is constants declared after a type (types.md §3.4):
   `Synth.voices` read after its type, and `T.voices` read in a generic body
   through a kind that requires it (generics.md §3.11), at two types.
