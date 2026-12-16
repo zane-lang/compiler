@@ -58,6 +58,7 @@ and concept stamp = function
   | Tty.Mixed_lit _ -> Diagnostic.bug "Symbol.concept: a mixed array literal is never a parameter's type"
   | Tty.Map_lit (k, v) ->
       namespace "concepts" ^ "$Map[" ^ ty_ stamp k ^ ", " ^ ty_ stamp v ^ "]"
+  | Tty.Mixed_map_lit _ -> Diagnostic.bug "Symbol.concept: a mixed map literal is never a parameter's type"
   | Tty.Block _ | Tty.Block_arg -> namespace "concepts" ^ "$Block"
   | Tty.Type_value -> "Type"
 

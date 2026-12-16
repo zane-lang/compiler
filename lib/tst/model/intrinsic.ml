@@ -281,8 +281,8 @@ type construct =
   | New_list
   (* `Array.fill` and `ArrayRef.fill`. *)
   | Fill
-  (* `List.keys`, and `List.values` and `ListRef.values`, of a map
-     literal. *)
+  (* `List.keys`, and `List.values`, `ListRef.values` and
+     `ListRef.refValues`, of a map literal. *)
   | Keys
   | Values
   | New_pool

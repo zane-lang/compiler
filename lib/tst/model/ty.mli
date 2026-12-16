@@ -35,6 +35,7 @@ and concept =
   | Array_lit of t * number
   | Mixed_lit of t * number
   | Map_lit of t * t
+  | Mixed_map_lit of t * t
   | Block of t
   | Block_arg
   | Type_value

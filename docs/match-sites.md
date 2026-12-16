@@ -242,7 +242,7 @@ file against the code.
 - `check_result` in `lib/tst/check/instances.ml`
 - `unsatisfied` in `lib/tst/check/instances.ml`
 - `lambda` in `lib/tst/check/lambdas.ml`
-- `array_literal` in `lib/tst/check/literals.ml`
+- `owned` in `lib/tst/check/literals.ml`
 - `match_` in `lib/tst/check/matches.ml`
 - `member` in `lib/tst/check/members.ml`
 - `type_member` in `lib/tst/check/members.ml`

@@ -49,7 +49,7 @@ and param_concepts (t : Ty.t) =
   match Ty.strip_mode t with
   (* A literal's entries are passed as parameters are, and a binder holds
      its value as a parameter does. *)
-  | Ty.Concept (Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _ | Ty.Block _) as t ->
+  | Ty.Concept (Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _ | Ty.Mixed_map_lit _ | Ty.Block _) as t ->
       List.concat_map param_concepts (Ty.children t)
   | Ty.Concept (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Block_arg | Ty.Type_value) -> []
   | (Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error) as t

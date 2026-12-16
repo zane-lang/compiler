@@ -86,6 +86,11 @@ and concept =
      reads an element type off this literal. *)
   | Mixed_lit of t * number
   | Map_lit of t * t
+  (* A map literal whose keys are of the first type and whose values are
+     owners of the second and references to it: only an `&V` parameter
+     accepts both (generics.md §8.7, syntax.md §2.10), so nothing reads a
+     value type off this literal. *)
+  | Mixed_map_lit of t * t
   (* `@concepts$Block[T]`, a block parameter: statements the callee runs,
      each run receiving one value of type [T] (control-flow.md §2.1, §2.5). *)
   | Block of t
@@ -226,6 +231,13 @@ let literal_concept (c : concept) : literal option =
           count = None;
           rebuild = (fun ~ty ~number:_ -> Concept (Map_lit (ty Part.Keys k, ty Part.Values v)));
         }
+  | Mixed_map_lit (k, v) ->
+      Some
+        {
+          types = [ (Part.Keys, k); (Part.Values, v) ];
+          count = None;
+          rebuild = (fun ~ty ~number:_ -> Concept (Mixed_map_lit (ty Part.Keys k, ty Part.Values v)));
+        }
   | Integer_lit | Decimal_lit | Text_lit | Block _ | Block_arg | Type_value -> None
 
 (* The shape of [t], or [None] when [t] is not an array or map concept
@@ -251,7 +263,7 @@ let components (t : t) : arg list =
   | Named (_, args) | Intrinsic { args; _ } -> args
   | Reference x | Roaming x -> [ Type x ]
   | Concept (Block x) -> [ Type x ]
-  | Concept ((Array_lit _ | Mixed_lit _ | Map_lit _) as c) -> (
+  | Concept ((Array_lit _ | Mixed_lit _ | Map_lit _ | Mixed_map_lit _) as c) -> (
       match literal_concept c with
       | Some l -> List.map (fun (_, x) -> Type x) l.types @ List.map (fun n -> Number n) (Option.to_list l.count)
       | None -> [])
@@ -275,7 +287,7 @@ let map_parts ~ty ~number (t : t) =
   | Reference x -> Reference (ty x)
   | Roaming x -> Roaming (ty x)
   | Concept (Block x) -> Concept (Block (ty x))
-  | Concept ((Array_lit _ | Mixed_lit _ | Map_lit _) as c) -> (
+  | Concept ((Array_lit _ | Mixed_lit _ | Map_lit _ | Mixed_map_lit _) as c) -> (
       match literal_concept c with Some l -> l.rebuild ~ty:(fun _ x -> ty x) ~number | None -> t)
   | Concept (Integer_lit | Decimal_lit | Text_lit | Block_arg | Type_value) -> t
   | Verb v ->
@@ -314,6 +326,7 @@ let same_concept_head (x : concept) (y : concept) =
   | Array_lit _, Array_lit _
   | Mixed_lit _, Mixed_lit _
   | Map_lit _, Map_lit _
+  | Mixed_map_lit _, Mixed_map_lit _
   | Block _, Block _
   | Integer_lit, Integer_lit
   | Decimal_lit, Decimal_lit
@@ -321,8 +334,9 @@ let same_concept_head (x : concept) (y : concept) =
   | Block_arg, Block_arg
   | Type_value, Type_value ->
       true
-  | (Array_lit _ | Mixed_lit _ | Map_lit _ | Block _ | Integer_lit | Decimal_lit | Text_lit | Block_arg | Type_value), _
-    ->
+  | ( ( Array_lit _ | Mixed_lit _ | Map_lit _ | Mixed_map_lit _ | Block _ | Integer_lit | Decimal_lit | Text_lit
+      | Block_arg | Type_value ),
+      _ ) ->
       false
 
 (* The children and the numbers of [a] and [b], paired in component order,
@@ -442,6 +456,7 @@ and concept_to_string = function
   | Mixed_lit (t, n) ->
       "@concepts$Array[" ^ to_string t ^ " and &" ^ to_string t ^ ", " ^ number_to_string n ^ "]"
   | Map_lit (k, v) -> "@concepts$Map[" ^ to_string k ^ ", " ^ to_string v ^ "]"
+  | Mixed_map_lit (k, v) -> "@concepts$Map[" ^ to_string k ^ ", " ^ to_string v ^ " and &" ^ to_string v ^ "]"
   | Block t -> "@concepts$Block[" ^ to_string t ^ "]"
   | Block_arg -> "@concepts$Block"
   | Type_value -> "Type"
@@ -720,8 +735,19 @@ let held_as ~dst ~src =
   | Concept (Array_lit (Reference _, _)), Concept (Array_lit (s, n) | Mixed_lit (s, n))
     when not (is_ref s) ->
       Concept (Array_lit (Reference s, n))
-  (* Default: only an `&T` array literal changes how the source is held; any other pair, a new type
-     included, keeps the source type, which [agrees] then compares exactly. *)
+  (* A map literal whose values are passed as `&V` holds each value the same
+     way (generics.md §8.7). *)
+  | Concept (Map_lit (_, Reference _)), Concept (Map_lit (k, s) | Mixed_map_lit (k, s)) when not (is_ref s) ->
+      Concept (Map_lit (k, Reference s))
+  (* A map whose values are passed as `&X` fills a `V` of either kind, as
+     `List.keys` writes it, with the reference type `X`, since a verb's `V`
+     is never an `&` type (generics.md §3.10, §8.7). Such a verb can only
+     read the keys or pass the map on to another verb of either kind. *)
+  | Concept (Map_lit (_, Param p)), Concept (Map_lit (k, Reference x)) when p.of_kind = either_kind ->
+      Concept (Map_lit (k, x))
+  (* Default: only an `&T` array literal, an `&V` map literal, and a map of `&` values against an
+     `Either` value change how the source is held; any other pair, a new type included, keeps the
+     source type, which [agrees] then compares exactly. *)
   | _, s -> s
 
 (* Whether a value of [src] may be stored where [dst] is declared, at a
@@ -751,7 +777,7 @@ let is_bare_literal = function
    other type fixes a parameter to itself, a literal's concept type
    included (generics.md §5.4). *)
 let rec fixes_no_type = function
-  | Concept (Mixed_lit _) -> true
+  | Concept (Mixed_lit _ | Mixed_map_lit _) -> true
   (* A block is no value, and fixes no parameter (generics.md §5.5). *)
   | Concept (Block _ | Block_arg) -> true
   | Concept (Array_lit (e, _)) -> fixes_no_type e
@@ -868,6 +894,7 @@ let canonical ts =
         | Array_lit (t, n) -> "@concepts$Array<" ^ go t ^ "," ^ go_number n ^ ">"
         | Mixed_lit (t, n) -> "@concepts$Array<" ^ go t ^ " and &" ^ go t ^ "," ^ go_number n ^ ">"
         | Map_lit (k, v) -> "@concepts$Map<" ^ go k ^ "," ^ go v ^ ">"
+        | Mixed_map_lit (k, v) -> "@concepts$Map<" ^ go k ^ "," ^ go v ^ " and &" ^ go v ^ ">"
         (* A block's type argument takes no part in overload identity
            (functions.md §4.1). *)
         | Block _ | Block_arg -> "@concepts$Block"

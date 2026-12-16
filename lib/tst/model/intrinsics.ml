@@ -376,6 +376,15 @@ let constructors =
       ctor ~generics:[ owners_key; owners_value ] ~member:"values" I.List_ref I.Values
         [ param "values" (entries owners_key owners_value) ]
         (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param owners_value)) ]);
+      (* The values as a `ListRef[&V]` for a reference type `V`: the
+         parameter writes `&` on `V`, so each value is passed as an
+         `ArrayRef.refs` element is, a settled place minting a reference
+         and an `&V` value copied (generics.md §8.7). *)
+      (let k = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind
+       and v = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
+       ctor ~generics:[ k; v ] ~member:"refValues" I.List_ref I.Values
+         [ param "values" (Ty.Concept (Ty.Map_lit (Ty.Param k, Ty.Reference (Ty.Param v)))) ]
+         (prim I.List_ref ~args:[ Ty.Type (Ty.Reference (Ty.Param v)) ]));
       ctor ~generics:[ roaming_element; roaming_length ] ~member:"roaming" I.Array_ref I.Array_literal
         [ param "values" (moded (fun t -> Ty.Roaming t) roaming_element roaming_length) ]
         (fixed I.Array_ref roaming_element roaming_length);

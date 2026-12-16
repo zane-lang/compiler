@@ -1712,7 +1712,8 @@ test passing.
     an optimized build can fold one whose values are all known, within
     its folding budget.
 - **Map literals.** A verb reads a map literal's entries through
-  `@primitives$List.keys`, `List.values` and `ListRef.values`
+  `@primitives$List.keys`, `List.values`, `ListRef.values` and
+  `ListRef.refValues`
   ([`generics.md`](https://github.com/zane-lang/spec/blob/main/spec/generics.md) §8.7).
   - **Each entry runs once, where the literal is written.** Where a map
     literal becomes a concept argument (`Capture.walk`), each key

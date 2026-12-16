@@ -345,6 +345,9 @@ let constructors =
     ( "@primitives$ListRef.values",
       "The values of a map literal whose values may be owners, which move in, in written order (generics.md \
        §8.7)." );
+    ( "@primitives$ListRef.refValues",
+      "The values of a map literal as references, in written order: a settled owner mints a reference, and an `&` \
+       value is copied (generics.md §8.7)." );
     ( "@primitives$ArrayRef.fill",
       "An `ArrayRef` of `n` elements, each built by calling `make` once per position, in order, with the position \
        counted from 1 (generics.md §8.4)." );

@@ -29,8 +29,9 @@ let tag : Ty.t -> int = function
   | Ty.Param _ -> 14
   | Ty.Veiled _ -> 15
   | Ty.Error -> 16
+  | Ty.Concept (Ty.Mixed_map_lit _) -> 17
 
-let count = 17
+let count = 18
 
 (* A type of its own, told apart from every other by identity. *)
 let leaf () = Ty.Param (Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind)
@@ -76,6 +77,10 @@ let samples () =
     let k, v = (t (), t ()) in
     (Ty.Concept (Ty.Map_lit (ty k, ty v)), [ k; v ])
   in
+  let mixed_map =
+    let k, v = (t (), t ()) in
+    (Ty.Concept (Ty.Mixed_map_lit (ty k, ty v)), [ k; v ])
+  in
   let verb =
     let s, p, q, r, a = (t (), t (), t (), t (), t ()) in
     ( Ty.Verb { this_ = Some (ty s); params = [ ty p; ty q ]; ret = ty r; abort = Some (ty a); is_mut = true },
@@ -93,6 +98,7 @@ let samples () =
     array;
     mixed;
     map;
+    mixed_map;
     one (fun x -> Ty.Concept (Ty.Block x));
     none (Ty.Concept Ty.Block_arg);
     none (Ty.Concept Ty.Type_value);
