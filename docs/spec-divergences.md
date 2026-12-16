@@ -139,6 +139,30 @@ arguments.
 
 ---
 
+## 22. `core`'s range operations and sorts run on integers only
+
+**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/034439e/spec/generics.md#86-operations-on-the-container-primitives)
+§8.6: `core`'s `List` declares `sameRange` and `hashRange` over `Key` and
+`sort` and `sortBy` over `Ordered`. Each body uses only the requirements of
+`Key` or `Ordered`, so it accepts every element type that satisfies them, and each call
+applies the element type's own `==`, `hash` or `<`. An implementation may
+compile an instance to one pass over the storage where that gives the same
+result.
+
+**Compiler** — `core` declares those signatures, but each body calls an
+untyped `@primitives$List` method (`sameRange`, `hashRange`, `sort`,
+`sortBy`) that reads the elements as integers. Lowering refuses `sort` on any
+element type but an integer, `sortBy` on anything but positions of `I32` into
+keys of `I64`, and `sameRange` and `hashRange` on an element that is not an
+integer or a struct around one. A struct around one integer is compared and
+hashed by its bytes, so its own `==` and `hash` are never called. A program
+whose type satisfies `Ordered` or `Key` with other fields type-checks, then
+fails to build. Reconciling needs the four bodies written over `==`, `hash`
+and `<` in `core`, with the primitive kept as the one-pass form for the
+integer instances.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on
