@@ -175,3 +175,19 @@ Unit stowedAway() {
     unpacking(Stowing());
     return Unit();
 }
+
+/// A constant whose bare generic type takes its arguments from the value is
+/// met with its settled type: `Sealed.seal` is a `Wrapped[Int]`, not the
+/// `Wrapped[String]` that `Sealing` asks for.
+type Wrapped[T Type] = struct { held T; }
+Wrapped[T](held T Type) => init{ held; }
+kind Sealing = Type;
+Sealing.seal Wrapped[String];
+type Sealed = struct { n Int; }
+Sealed() => init{ n = Int(0); }
+Sealed.seal Wrapped(Int(1));
+Unit sealedWith(x T Sealing) => Unit();
+Unit stampedSeal() {
+    sealedWith(Sealed());
+    return Unit();
+}

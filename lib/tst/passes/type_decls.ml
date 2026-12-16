@@ -655,9 +655,12 @@ and associated_member env scope span name (t : Ty.t) (member : N.Name.t) =
   let m = member.N.Name.text in
   let r = requirements env in
   let no_alias (p : Ty.param) =
-    (* A kind that failed to resolve was reported at its declaration. *)
+    (* A kind that failed to resolve was reported at its declaration. The
+       error is judged by the kind of [p], never by the type an instance
+       fills it with, so it is kept when an instance resolves the alias
+       (generics.md §3.8). *)
     if not (Ty.has_error_kind p.Ty.of_kind) then
-      error env member.N.Name.span
+      veiled_error env member.N.Name.span
         (Cite.spec "generics.md" [ "3.8"; "3.11" ] @@ Printf.sprintf
            "the kind of %s, %s, requires no associated alias %s, and a generic declaration \
             names through a parameter only the aliases its kind requires"

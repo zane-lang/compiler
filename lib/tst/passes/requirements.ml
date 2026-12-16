@@ -177,6 +177,19 @@ let introducing (wanted : S.t) =
    that [t] declares no match for, as its signature reads for [t]. A type
    is assumed to satisfy a kind while that very question is being asked,
    so a generic verb over the kind of the requirement matches itself. *)
+(* `Owner.item Box(Int(1));` writes the bare `Box`, whose arguments come from
+   the value: its signature holds [Ty.Error] until the constant is settled, and
+   the settled type, `Box[Int]`, is what a requirement meets. The flag is
+   false while the constant is not settled yet. *)
+let settled_constant ~verbs (c : S.t) =
+  match (c.S.ret, c.S.owner) with
+  | Ty.Error, S.Declared id -> (
+      match Verbs.constant_type verbs id with
+      | Some ty -> ({ c with S.ret = ty }, true)
+      | None -> (c, false))
+  (* Default: a written type was resolved where the constant was registered. *)
+  | _ -> (c, true)
+
 let missing env =
   let asking = Hashtbl.create 16 in
   let answers = Hashtbl.create 64 in
@@ -191,12 +204,17 @@ let missing env =
     | None when Hashtbl.mem asking key -> None
     | None ->
         Hashtbl.replace asking key ();
+        let provisional = ref false in
         let found_in pkg (wanted : S.t) =
           match (wanted.S.kind, t) with
           (* A constant is found by its type and name (generics.md §3.11). *)
           | S.Associated_constant { member; _ }, Ty.Named (owner, _) -> (
               match Verbs.associated_constant verbs owner member with
-              | Some c -> matches ~verbs ~satisfies wanted c
+              | Some c ->
+                  let c, settled = settled_constant ~verbs c in
+                  (* An answer given before the constant settles is not kept. *)
+                  if not settled then provisional := true;
+                  matches ~verbs ~satisfies wanted c
               | None -> false)
           (* An alias, by its type and name, naming a type that satisfies
              `Weapon` under `alias Shooter.Rifle = Weapon;`, or exactly `Int`
@@ -230,7 +248,7 @@ let missing env =
             (Verbs.requirements verbs tid)
         in
         Hashtbl.remove asking key;
-        Hashtbl.replace answers key answer;
+        if not !provisional then Hashtbl.replace answers key answer;
         answer
 
 (* ---------------------------------------------------------------------- *)

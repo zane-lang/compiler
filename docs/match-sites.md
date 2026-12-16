@@ -179,7 +179,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (151)
+### With a default arm (152)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -296,6 +296,7 @@ file against the code.
 - `home` in `lib/tst/passes/requirements.ml`
 - `introduces_alike` in `lib/tst/passes/requirements.ml`
 - `missing` in `lib/tst/passes/requirements.ml`
+- `settled_constant` in `lib/tst/passes/requirements.ml`
 - `veiled_param` in `lib/tst/passes/requirements.ml`
 - `associated_member` in `lib/tst/passes/type_decls.ml`
 - `check_distinct_cycles` in `lib/tst/passes/type_decls.ml`

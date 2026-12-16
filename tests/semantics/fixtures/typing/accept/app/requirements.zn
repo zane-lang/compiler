@@ -192,6 +192,17 @@ Int?Int Inn.vacancy() {
     abort Int(0);
 }
 
+/// A match names its own explicit slot: `U K` pairs with the requirement's
+/// `T K`, so `U.Item` and `T.Item` are the same alias of the same parameter.
+kind Shelving = Type;
+alias Shelving.Item = Type;
+kind Restocking = Type;
+Unit restockFrom(this Restocking, T Shelving, y T.Item);
+type Larder = struct { n Int; }
+Larder() => init{ n = Int(0); }
+Unit restockFrom(this Larder, U Shelving, y U.Item) => Unit();
+Unit stockedUp(x T Restocking) => Unit();
+
 Unit armed() {
     bow Bow();
     bow!volley();
@@ -210,6 +221,7 @@ Unit armed() {
     glazed(Brooch());
     varnished(Brooch());
     grained(Plank());
+    stockedUp(Larder());
     rooms Int = Inn.vacancy() ? full {
         resolve full;
     }

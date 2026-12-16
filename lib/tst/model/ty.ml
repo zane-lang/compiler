@@ -815,8 +815,12 @@ let rec unify ~open_ (s : subst) pattern actual : subst option =
      (control-flow.md §2.5), so `Block[&T]`, whose binder holds a
      reference, is not `Block[T]`, whose binder borrows. *)
   | Concept (Block _), Concept Block_arg -> Some s
+  (* A parameter this match does not solve for matches only itself: an
+     explicit slot pairs `U K` with `T K`, so `U.Item` and `T.Item` are one
+     derived parameter. *)
+  | Param p, Param q when p.id = q.id -> Some s
   (* Default: a parameter this match does not solve for is fixed elsewhere, so no
-     argument matches it here, whatever the argument's type. *)
+     other argument matches it here, whatever the argument's type. *)
   | Param _, _ -> None
   (* Default: the pattern's head is listed; when [zip] cannot pair it with the argument, a new type
      included, the arm falls back to [agrees], which compares exactly. *)

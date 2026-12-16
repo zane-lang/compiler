@@ -152,3 +152,16 @@ Unit feedingOnce() {
     fedOnce(Int(1));
     return Unit();
 }
+// An alias the kind of a parameter does not require is reported in the body
+// even though the only instance fills `T` with `Crater`, which declares it.
+type Crater = struct { n Int; }
+Crater() => init{ n = Int(0); }
+alias Crater.Item = Int;
+Unit reachItem(x T Type) {
+    y T.Item = Int(0);
+    return Unit();
+}
+Unit reachingItem() {
+    reachItem(Crater());
+    return Unit();
+}
