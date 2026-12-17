@@ -37,8 +37,8 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   (* The analyses over the finished tree (sem-D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
-  (* The verbs that can exit, which the read-only analysis and the
-     `comptime` locals read. *)
+  (* The verbs and the entry defaults that can exit, which the read-only
+     analysis and the `comptime` locals read. *)
   let exiting = Exits.run (env :> Exits.reads Env.t) program in
   Read_only.run (env :> Read_only.reads Env.t) ~multi ~exiting program;
   (* The place states, from the program's one binding table, which the
@@ -54,7 +54,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   Borrows.run (env :> Borrows.reads Env.t) program;
   (* The statements each call marked `comptime` runs before it, which
      lowering copies into the function the call is lifted into. *)
-  let comptime = Comptime_locals.run (env :> Comptime_locals.reads Env.t) ~multi ~exiting program in
+  let comptime = Comptime_locals.run (env :> Comptime_locals.reads Env.t) ~multi ~exiting:exiting.Exits.verbs program in
   let program = { program with Nodes.Program.comptime } in
   let diagnostics =
     List.sort_uniq

@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (117)
+### With a default arm (118)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -72,6 +72,7 @@ file against the code.
 - `free` in `lib/tst/analyses/comptime_locals.ml`
 - `root` in `lib/tst/analyses/comptime_locals.ml`
 - `subject` in `lib/tst/analyses/comptime_locals.ml`
+- `call_exits` in `lib/tst/analyses/exits.ml`
 - `declared` in `lib/tst/analyses/exits.ml`
 - `expr_exits` in `lib/tst/analyses/exits.ml`
 - `run` in `lib/tst/analyses/exits.ml`

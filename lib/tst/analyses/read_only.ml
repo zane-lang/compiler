@@ -163,8 +163,8 @@ type walk = {
   summaries : summary Fixpoint.t;
   (* The block parameters each verb runs more than once. *)
   multi : (int * int, unit) Hashtbl.t;
-  (* The verbs that can exit, by declaration (Exits.run). *)
-  exiting : (int, unit) Hashtbl.t;
+  (* The verbs and the defaults that can exit (Exits.run). *)
+  exiting : Exits.t;
   (* The taint of each local in the body or lambda being walked: a lambda
      captures nothing (concurrency.md §5.2), so its body has a table of its
      own. *)
@@ -190,8 +190,9 @@ type walk = {
 
 (* Whether running [e] can leave the block it is written in other than by
    a `return`: an `@controlflow$exitFromCall`, a call to a verb that can
-   exit, which ends the block its call is written in (control-flow.md
-   §4.2), or an abort that no handler on the call itself takes, which a
+   exit or a constructor call that omits an entry whose default exits,
+   which ends the block its call is written in (control-flow.md §4.2), or
+   an abort that no handler on the call itself takes, which a
    handler in the same body can catch, so the code after that handler
    runs. A lambda's body is its own frame. *)
 let rec bypasses exiting (e : T.Expr.t) =
@@ -213,7 +214,7 @@ let rec bypasses exiting (e : T.Expr.t) =
     | _ -> false
   in
   own
-  || (match Exits.declared e with Some (id, _) -> Hashtbl.mem exiting id | None -> false)
+  || Exits.call_exits exiting e
   || List.exists
        (function
          | Traverse.Same x -> bypasses exiting x

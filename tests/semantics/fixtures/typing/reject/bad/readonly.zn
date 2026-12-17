@@ -351,3 +351,16 @@ Unit swapGuarded(this Desk, pen &Pen, flag Bool) mut {
 	this!use();
 	return Unit();
 }
+
+/// A constructor call that omits an entry whose default exits ends the run
+/// of the block it is written in in the same way, so `this!use()` after the
+/// branch runs with `pen` stored.
+Unit swapDefaulted(this Desk, pen &Pen) mut {
+	@controlflow$branch(true, {
+		this!hold(pen);
+		omitted Bushel = Bushel{ n = Int(2); }
+		return Unit();
+	});
+	this!use();
+	return Unit();
+}
