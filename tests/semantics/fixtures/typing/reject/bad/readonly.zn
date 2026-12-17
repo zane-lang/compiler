@@ -288,3 +288,79 @@ Unit onceTwice(this Desk, pen &Pen) mut {
 	@controlflow$branch(true, { this!hold(pen); this!hold(pen); });
 	return Unit();
 }
+
+/// A block that returns in its own statements ends the verb whenever it
+/// runs, so what it stored reaches nothing after it: `this!use()` after the
+/// branch runs only where the block did not, when `this` reaches no
+/// read-only reference. A block that falls through hands its stores on, so
+/// the same call after it is still an error.
+Unit swapIn(this Desk, pen &Pen, now Bool) mut {
+	if(now) {
+		this!hold(pen);
+		return Unit();
+	}
+	this!use();
+	return Unit();
+}
+
+Unit swapLate(this Desk, pen &Pen, now Bool) mut {
+	if(now) {
+		this!hold(pen);
+	}
+	this!use();
+	return Unit();
+}
+
+/// The stores of a block that returns still reach the caller through
+/// `this`: after `swapIn` the desk may hold `pen`.
+Unit swapper(pen &Pen, now Bool) {
+	own Pen(Int(5));
+	desk Desk(own);
+	desk!swapIn(pen, now);
+	desk!use();
+	return Unit();
+}
+
+/// A `return` in a match arm gives the match's value, so the code after the
+/// match runs after the block too.
+Unit swapArm(this Desk, pen &Pen, side Side) mut {
+	u Unit = match (side) {
+		near {
+			@controlflow$branch(true, {
+				this!hold(pen);
+				return Unit();
+			});
+			return Unit();
+		}
+		far => Unit();
+	}
+	this!use();
+	return Unit();
+}
+
+/// A block that can end before its `return` hands its stores on too:
+/// `guard` exits, which ends the run of the block its call is written in
+/// (control-flow.md §4.2), and `this!use()` after the branch then runs
+/// with `pen` stored.
+Unit swapGuarded(this Desk, pen &Pen, flag Bool) mut {
+	@controlflow$branch(true, {
+		this!hold(pen);
+		guard(flag);
+		return Unit();
+	});
+	this!use();
+	return Unit();
+}
+
+/// A constructor call that omits an entry whose default exits ends the run
+/// of the block it is written in in the same way, so `this!use()` after the
+/// branch runs with `pen` stored.
+Unit swapDefaulted(this Desk, pen &Pen) mut {
+	@controlflow$branch(true, {
+		this!hold(pen);
+		omitted Bushel = Bushel{ n = Int(2); }
+		return Unit();
+	});
+	this!use();
+	return Unit();
+}

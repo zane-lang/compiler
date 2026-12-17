@@ -662,6 +662,10 @@ File "fixtures/typing/reject/bad/comptime.zn", line 147, characters 26-33:
 147 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
+File "fixtures/typing/reject/bad/comptime.zn", line 153, characters 37-41:
+153 |         k Int = comptime markedSame(sack.n);
+    |                                     ^^^^
+Error: a `comptime` call is evaluated at compile time, and `sack` is computed by a call to `Bushel`, which can exit and end a block the `comptime` call is not in
 File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 13-35:
 16 | Unit shelve(tin Tin[@concepts$Int]) => Unit();
    |             ^^^^^^^^^^^^^^^^^^^^^^
@@ -1797,6 +1801,26 @@ Error: a `!` call writes its subject, and it reaches a reference taken from `pen
 File "fixtures/typing/reject/bad/readonly.zn", line 288, characters 49-53:
 288 |     @controlflow$branch(true, { this!hold(pen); this!hold(pen); });
     |                                                 ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 310, characters 5-9:
+310 |     this!use();
+    |     ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 320, characters 5-9:
+320 |     desk!use();
+    |     ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 337, characters 5-9:
+337 |     this!use();
+    |     ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 351, characters 5-9:
+351 |     this!use();
+    |     ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 364, characters 5-9:
+364 |     this!use();
+    |     ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/requirements.zn", line 28, characters 21-29:
 28 | alias Odd = Battery[&Amphora];

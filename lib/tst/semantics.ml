@@ -37,14 +37,16 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   (* The analyses over the finished tree (sem-D1). The blocks that run more than
      once are computed here, once, for the two analyses that need them. *)
   let multi = Repeats.compute program in
-  Read_only.run (env :> Read_only.reads Env.t) ~multi program;
+  (* The verbs and the entry defaults that can exit, which the read-only
+     analysis and the `comptime` locals read. *)
+  let exiting = Exits.run (env :> Exits.reads Env.t) program in
+  Read_only.run (env :> Read_only.reads Env.t) ~multi ~exiting program;
   (* The place states, from the program's one binding table, which the
      reference and move analyses share. *)
   let states = States.of_program program in
   References.run (env :> References.reads Env.t) states program;
   Moves.run (env :> Moves.reads Env.t) states program;
   Scopes.run (env :> Scopes.reads Env.t) program;
-  let exiting = Exits.run (env :> Exits.reads Env.t) program in
   Expansions.run (env :> Expansions.reads Env.t) program;
   Literal_ranges.run (env :> Literal_ranges.reads Env.t) program;
   Spawns.run (env :> Spawns.reads Env.t) ~multi program;
