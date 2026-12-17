@@ -359,6 +359,27 @@ let spawn_call w st ctx span v fn ~writes passed handler =
     let at = if o.ok = Nodes.Ty.Void then None else Some (payload done_) in
     (pre @ [ first; spawned ], Future { settle; at })
 
+(* A map literal given to a spawned call is grouped by key here, where it
+   is written, before the call starts (generics.md §8.7): its entries are
+   held in slots of this scope and grouped (Lower_calls.captured), and the
+   function the call runs on takes each slot's value, its flags among them,
+   as a parameter. A literal holding no map literal the checker groups is
+   passed as it is. *)
+let grouped_here w st ctx span (arg : T.Arg.t) =
+  let rec grouping (e : T.Expr.t) =
+    (match Tst.Entries.grouping e with
+    | T.Expr.By _ -> true
+    (* Default: a literal not grouped, or grouped already, has nothing to group here. *)
+    | T.Expr.Grouped _ | T.Expr.Ungrouped -> false)
+    || List.exists (fun (_, entry) -> grouping (literal_of ctx entry)) (Tst.Entries.entries e)
+  in
+  match arg with
+  | T.Arg.Value a when grouping (literal_of ctx a) ->
+      let lets, lit = Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) (literal_of ctx a) in
+      (lets, T.Arg.Value lit)
+  (* Default: a value with no map literal to group, or a block, passes unchanged, with no statements. *)
+  | _ -> ([], arg)
+
 (* concurrency.md §3. A spawned call's arguments run here, as any call's do
    (low-L6), and are stored in a frame in this block's arena. A function of its
    own reads them from there on a thread of the pool, calls the verb, and
@@ -380,8 +401,10 @@ let rec spawn w st ctx span (e : T.Expr.t) =
       match verb_of st id instance with
       | None -> no_body span
       | Some v when expands v ->
+          let lets, args = List.split (List.map (grouped_here w st ctx span) args) in
           let v, args = specialized st ctx span v args in
-          spawn_call w st ctx span v None ~writes:v.signature.S.is_mut args handler
+          let stats, future = spawn_call w st ctx span v None ~writes:v.signature.S.is_mut args handler in
+          (List.concat lets @ stats, future)
       | Some v -> (
           match args with
           | T.Arg.Value subject :: rest

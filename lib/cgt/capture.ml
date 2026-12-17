@@ -127,11 +127,16 @@ let rec walk ctx span ~store (lit : T.Expr.t) =
       match Tst.Entries.grouping lit with
       (* A map literal grouped where it was held passes on its flags as
          leaves too, after its entries (Lower_calls.grouped). *)
-      | T.Expr.Grouped flags ->
-          let flag (l : T.Local.t) =
-            store (leaf kept_name l.T.Local.ty { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty; span = l.T.Local.span })
+      | T.Expr.Grouped rows ->
+          let local name (l : T.Local.t) =
+            store (leaf name l.T.Local.ty { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty; span = l.T.Local.span })
           in
-          let held = List.rev (List.fold_left (fun acc l -> flag l :: acc) [] flags) in
+          let row acc { T.Expr.kept; source } =
+            let k = local kept_name kept in
+            let s = local source_name source in
+            (fst k @ fst s, { T.Expr.kept = snd k; source = snd s }) :: acc
+          in
+          let held = List.rev (List.fold_left row [] rows) in
           (out @ List.concat_map fst held, Tst.Entries.regrouped lit (T.Expr.Grouped (List.map snd held)))
       (* An array literal, or a map literal not grouped yet, has only its entries. *)
       | T.Expr.By _ | T.Expr.Ungrouped -> (out, lit))

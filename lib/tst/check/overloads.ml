@@ -95,7 +95,19 @@ let grouping env span (k : Ty.t) =
     (* Default: an operator of another arity or package applies to no key. *)
     | _ -> None
   in
+  let lambda left right equal =
+    let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return equal; span } ]; span } in
+    let v = { Ty.this_ = None; params = [ k; k ]; ret = Ty.bool_primitive; abort = None; is_mut = false } in
+    T.Expr.By (mk (T.Expr.Lambda { params = [ left; right ]; body }) (Ty.Verb v) span)
+  in
   match k with
+  (* Literal keys, by the compiler's own `==` over their concept type. *)
+  | Ty.Concept c when List.mem_assoc c Intrinsics.equal_signatures ->
+      let s = List.assoc c Intrinsics.equal_signatures in
+      let left = fresh_local env "left" k span and right = fresh_local env "right" k span in
+      let read (l : T.Local.t) = T.Arg.Value (mk (T.Expr.Var (T.Name_ref.Local l)) k span) in
+      lambda left right
+        (mk (T.Expr.Call { callee = verb_ref s []; args = [ read left; read right ]; handler = None }) Ty.bool_primitive span)
   | Ty.Named _ when Type_decls.satisfies env k Ty.equal_kind -> (
       match List.filter_map applies (Verbs.operators (Env.verbs env) N.Operator.Eq) with
       | [ (s, subst) ] ->
@@ -119,12 +131,10 @@ let grouping env span (k : Ty.t) =
                  constructor (Requirements). *)
               | _ -> op
           in
-          let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return equal; span } ]; span } in
-          let v = { Ty.this_ = None; params = [ k; k ]; ret = Ty.bool_primitive; abort = None; is_mut = false } in
-          T.Expr.By (mk (T.Expr.Lambda { params = [ left; right ]; body }) (Ty.Verb v) span)
+          lambda left right equal
       (* Default: a type that satisfies `Equal` declares one `==` over two of its values. *)
       | _ -> T.Expr.Ungrouped)
-  (* Default: a compiler-provided, concept or veiled key satisfies no `Equal` a literal groups by. *)
+  (* Default: a compiler-provided, other concept or veiled key satisfies no `Equal` a literal groups by. *)
   | _ -> T.Expr.Ungrouped
 
 (* A map literal's node, grouped by the type of its keys. *)

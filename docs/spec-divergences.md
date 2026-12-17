@@ -181,30 +181,6 @@ but its result `List[X]` then holds a reference type in a value slot, which
 the kind check rejects. To reconcile, either the spec states the rule for
 every such verb, or the compiler checks the callee by name.
 
-## 24. Two map literals are not grouped where they are written
-
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/03a6be4/spec/generics.md#87-a-map-literals-entries-are-read-into-lists)
-§8.7, as spec pull request #324 words it: the program groups a map
-literal's entries by `K`'s `==` once, where the literal is written, and
-every reader reads that one grouping.
-
-**Compiler** — the checker groups a literal by the key type of the
-parameter it is given to, and lowering runs the comparison where the
-literal's entries are held. Two literals depart from that:
-
-- A literal whose keys reach a reader only through a parameter that
-  converts them, such as a concept parameter passed on to a `Map[Num, V]`
-  whose keys convert from `@concepts$Int`, is not grouped at all: the key
-  type is fixed only past the conversion (`Coerce_elements`), so a key
-  written twice is read twice.
-- A literal passed to a spawned call is grouped in the spawned call's
-  function, where a reader there reads it, so an `==` with an effect runs
-  on that thread rather than where the literal is written.
-
-To reconcile, the checker groups a literal through `Coerce_elements` by
-the converted key type, and a spawned call groups the literal before it
-starts.
-
 ---
 
 ## Closed

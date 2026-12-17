@@ -1,0 +1,111 @@
+/// `==` over two literals of one concept type (generics.md §3.3): integer
+/// and decimal literals by value, string literals by their text as
+/// written, with the values they interpolate in place, and `~=` its
+/// negation; a concept type satisfies `Equal`. A map literal whose keys are
+/// literals is grouped by that `==` where it is written (§8.7), though a
+/// concept parameter passes it on to a reader whose keys convert, and the
+/// later value of a key written twice is read at the first key's place. A
+/// map literal given to a spawned call is grouped before the call starts:
+/// the key type's `==` prints `=` before the spawned call runs. Each check
+/// prints `yes` when it holds and `no` when it does not.
+package mapConceptKeys;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+alias List[T Type] = @primitives$List[T];
+
+type Num = struct { value I64; }
+implicit Num(value @concepts$Int) => init{ value = I64(value); }
+Bool ==(left Num, right Num) => @operators$equal(left.value, right.value);
+type Word = struct { text String; }
+implicit Word(text @concepts$String) => init{ text = String(text); }
+Bool ==(left Word, right Word) => @operators$equal(left.text, right.text);
+
+/// A key whose `==` prints `=`.
+type Key = struct { n I64; }
+Key(n I64) => init{ n; }
+Bool ==(left Key, right Key) {
+	@program$console!print(String("="));
+	return @operators$equal(left.n, right.n);
+}
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Bool same(a I64, b I64) => @operators$equal(a, b);
+Bool alike(a T Equal, b T) => a == b;
+Bool apart(a T Equal, b T) => a ~= b;
+Bool literal(a @concepts$Int, b @concepts$Int) => a == b;
+
+/// The number of keys times 1000, plus the values as digits, in order.
+I64 numbers(values @concepts$Map[Num, Num]) {
+	keys List[Num] = @primitives$List.keys(values);
+	items List[Num] = @primitives$List.values(values);
+	total I64 = keys:size();
+	i I64 = I64(1);
+	@controlflow$repeat(items:size(), {
+		total = @operators$add(@operators$multiply(total, I64(10)), items[i].value);
+		i = @operators$add(i, I64(1));
+	});
+	return total;
+}
+I64 forwardNumbers(values @concepts$Map[@concepts$Int, @concepts$Int]) => numbers(values);
+
+/// The keys, joined, then the values as digits.
+String words(values @concepts$Map[Word, Num]) {
+	keys List[Word] = @primitives$List.keys(values);
+	items List[Num] = @primitives$List.values(values);
+	out String = String("");
+	i I64 = I64(1);
+	@controlflow$repeat(keys:size(), {
+		out = @operators$concat(out, keys[i].text);
+		out = @operators$concat(out, String(items[i].value));
+		i = @operators$add(i, I64(1));
+	});
+	return out;
+}
+String forwardWords(values @concepts$Map[@concepts$String, @concepts$Int]) => words(values);
+
+/// The number of keys times 10, plus the last value.
+I64 keyed(values @concepts$Map[Key, I64]) {
+	keys List[Key] = @primitives$List.keys(values);
+	items List[I64] = @primitives$List.values(values);
+	return @operators$add(@operators$multiply(keys:size(), I64(10)), items[items:size()]);
+}
+
+Unit main() {
+	check(1 == 1);
+	check(1'000 == 01000);
+	check(1 ~= 2);
+	check(2.50 == 2.5);
+	check("a" == "a");
+	check("a" ~= "b");
+	check(alike(3, 3));
+	check(apart("x", "y"));
+	check(literal(4, 4));
+	who String("x");
+	check("k\%who" == "kx");
+	check("k\%who" ~= "ky");
+	// 1, 2 and 01: keys 1 and 2, the first reading the third value.
+	check(same(forwardNumbers({ 1, 5; 2, 6; 01, 7; }), I64(276)));
+	// "kx" written twice, once interpolated.
+	check(@operators$equal(forwardWords({ "k\%who", 1; "y", 2; "kx", 3; }), String("kx3y2")));
+	// Grouped before the spawned call runs: `=` prints once, first.
+	later I64 = spawn keyed({ Key(I64(1)), I64(4); Key(I64(1)), I64(8); });
+	@program$console!print(String.escaped("\n"));
+	check(same(later, I64(18)));
+	spawnedWords String = spawn forwardWords({ "a", 1; "a", 2; });
+	check(@operators$equal(spawnedWords, String("a2")));
+	return Unit();
+}

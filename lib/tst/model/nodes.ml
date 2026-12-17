@@ -174,10 +174,13 @@ module rec Expr : sig
      checker's `(left K, right K) => @primitives$Bool`, applying `K`'s `==`,
      on a literal whose `K` satisfies `Equal`; lowering groups the entries
      once, where the literal's entries are held, and leaves [Grouped] with
-     one `@primitives$Bool` local per entry, true for each entry kept. A
-     literal whose `K` does not satisfy `Equal` is [Ungrouped]: no reader
-     takes it. *)
-  and grouping = Ungrouped | By of t | Grouped of Local.t list
+     two locals per entry: [kept], a `@primitives$Bool` true for each entry
+     kept, and [source], the position, from 0, of the entry whose value a
+     kept entry reads, its own unless a later entry replaced it. A literal
+     whose `K` does not satisfy `Equal` is [Ungrouped]: no reader takes it. *)
+  and grouping = Ungrouped | By of t | Grouped of grouped list
+
+  and grouped = { kept : Local.t; source : Local.t }
 end =
   Expr
 

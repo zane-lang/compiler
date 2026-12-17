@@ -204,6 +204,44 @@ let negate_signature =
     [ param "value" (Ty.Concept Ty.Integer_lit) ]
     (Ty.Concept Ty.Integer_lit)
 
+(* The concept types `==` compares (generics.md §3.3): two integer
+   literals, two decimal literals or two string literals. *)
+let compared_concepts = [ Ty.Integer_lit; Ty.Decimal_lit; Ty.Text_lit ]
+
+(* `==` over two literals of one concept type, as [equal_literal] spells
+   it: each signature takes two literals of its concept type and gives
+   `@primitives$Bool`. No program names it; `a == b` over two literals of
+   one concept type calls it. *)
+let equal_literal = "@concepts$equal"
+
+let equal_signatures =
+  List.map
+    (fun c ->
+      ( c,
+        verb ~namespace:"concepts" ~kind:S.Operator ~name:"==" ~row:(I.make equal_literal I.Equal_literal)
+          [ param "left" (Ty.Concept c); param "right" (Ty.Concept c) ]
+          (prim I.Bool) ))
+    compared_concepts
+
+(* A numeric literal's digits as one spelling per value: no digit
+   separator or leading zero before the `.`, no trailing zero after it,
+   and a `-` only on a value other than zero, so `~0'010.50` and `~10.5`
+   give one spelling. *)
+let canonical_digits s =
+  let s = String.concat "" (String.split_on_char '\'' s) in
+  let negative = String.length s > 0 && s.[0] = '-' in
+  let s = if negative then String.sub s 1 (String.length s - 1) else s in
+  let whole, fraction =
+    match String.index_opt s '.' with
+    | Some i -> (String.sub s 0 i, String.sub s (i + 1) (String.length s - i - 1))
+    | None -> (s, "")
+  in
+  let rec drop_lead w = if String.length w > 1 && w.[0] = '0' then drop_lead (String.sub w 1 (String.length w - 1)) else w in
+  let rec drop_trail f = if f <> "" && f.[String.length f - 1] = '0' then drop_trail (String.sub f 0 (String.length f - 1)) else f in
+  let whole = drop_lead whole and fraction = drop_trail fraction in
+  let magnitude = if fraction = "" then whole else whole ^ "." ^ fraction in
+  if negative && magnitude <> "0" then "-" ^ magnitude else magnitude
+
 let negated_digits s =
   if String.length s > 0 && s.[0] = '-' then String.sub s 1 (String.length s - 1) else "-" ^ s
 

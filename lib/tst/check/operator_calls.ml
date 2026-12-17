@@ -45,10 +45,21 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
       (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Operator && s.S.name = token))
       veiled
   in
+  (* `==` over two literals of one concept type, which has no home
+     package: the compiler's own (generics.md §3.3). *)
+  let literal_equal =
+    match (op.N.Operator.node, passed) with
+    | N.Operator.Eq, [ l; r ] ->
+        List.filter_map
+          (fun (c, s) -> if Ty.same l.T.Expr.ty (Ty.Concept c) && Ty.same r.T.Expr.ty (Ty.Concept c) then Some s else None)
+          Intrinsics.equal_signatures
+    (* Default: the compiler declares no other operator over concept types. *)
+    | _ -> []
+  in
   let cands =
     (Verbs.operators (Env.verbs env) op.N.Operator.node |> List.rev
     |> List.filter (fun (s : S.t) -> List.mem s.home homes))
-    @ required
+    @ required @ literal_equal
   in
   let missing () =
     match veiled with
@@ -71,6 +82,11 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
      converted through its implicit constructor. *)
   let equals = (Env.instances env).equal_operators in
   match e.T.Expr.node with
+  (* The compiler's `==` over two literals is a call lowering folds, and
+     `~` negates it as it does `Equal`'s. *)
+  | T.Expr.Op { impl; left; right; handler; _ } when List.exists (fun s -> s == impl.T.Verb_ref.signature) literal_equal ->
+      Hashtbl.replace equals span ();
+      { e with T.Expr.node = T.Expr.Call { callee = impl; args = [ T.Arg.Value left; T.Arg.Value right ]; handler } }
   | T.Expr.Op { impl; _ } when Requirements.is_equal_requirement impl.T.Verb_ref.signature ->
       Hashtbl.replace equals span ();
       e

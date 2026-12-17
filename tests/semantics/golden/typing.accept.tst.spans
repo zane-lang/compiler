@@ -417,8 +417,8 @@ package app
   decl Verb matched | Bool matched(a T Equal, b T) => a == b
   decl Verb unmatched | Bool unmatched(a T Equal, b T) => a ~= b
   decl Verb alike | Bool alike(a T Hashed, b T) => matched(a, b)
-  decl Verb compared | Unit compared() { coins Bo … Int(2))); return Unit(); }
-    block | { coins Bool = alike(Coin( … Int(2))); return Unit(); }
+  decl Verb compared | Unit compared() { coins Bo … a", "b"); return Unit(); }
+    block | { coins Bool = alike(Coin( … a", "b"); return Unit(); }
       stat Let | coins Bool = alike(Coin(Int(1)), Coin(Int(1)));
         local coins | coins
         expr Call alike | alike(Coin(Int(1)), Coin(Int(1)))
@@ -446,6 +446,32 @@ package app
           expr Construct Coin | Coin(Int(2))
             expr Construct @primitives$I64 | Int(2)
               expr Integer_lit | 2
+      stat Let | ones Bool = 1 == 01;
+        local ones | ones
+        expr Call == | 1 == 01
+          expr Integer_lit | 1
+          expr Integer_lit | 01
+      stat Let | halves Bool = 0.5 ~= 0.50;
+        local halves | halves
+        expr Call @operators$not | 0.5 ~= 0.50
+          expr Call == | 0.5 ~= 0.50
+            expr Decimal_lit | 0.5
+            expr Decimal_lit | 0.50
+      stat Let | texts Bool = "a" == "b";
+        local texts | texts
+        expr Call == | "a" == "b"
+          expr Text_lit | "a"
+          expr Text_lit | "b"
+      stat Let | literals Bool = matched(1, 2);
+        local literals | literals
+        expr Call matched | matched(1, 2)
+          expr Integer_lit | 1
+          expr Integer_lit | 2
+      stat Let | strings Bool = unmatched("a", "b");
+        local strings | strings
+        expr Call unmatched | unmatched("a", "b")
+          expr Text_lit | "a"
+          expr Text_lit | "b"
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Alias Int | alias Int = @primitives$I64
@@ -2447,6 +2473,14 @@ instances
       stat Return | => Int(1)
         expr Construct @primitives$I64 | Int(1)
           expr Integer_lit | 1
+  instance matched with T = @concepts$Int | Bool matched(a T Equal, b T) => a == b
+    param a | a T Equal
+    param b | b T
+    block | => a == b
+      stat Return | => a == b
+        expr Call == | a == b
+          expr Var a | a
+          expr Var b | b
   instance matched with T = app$Coin | Bool matched(a T Equal, b T) => a == b
     param a | a T Equal
     param b | b T
@@ -2464,6 +2498,15 @@ instances
         expr Op == | a == b
           expr Var a | a
           expr Var b | b
+  instance unmatched with T = @concepts$String | Bool unmatched(a T Equal, b T) => a ~= b
+    param a | a T Equal
+    param b | b T
+    block | => a ~= b
+      stat Return | => a ~= b
+        expr Call @operators$not | a ~= b
+          expr Call == | a ~= b
+            expr Var a | a
+            expr Var b | b
   instance unmatched with T = app$Coin | Bool unmatched(a T Equal, b T) => a ~= b
     param a | a T Equal
     param b | b T

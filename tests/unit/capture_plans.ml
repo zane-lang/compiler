@@ -260,9 +260,19 @@ let run () =
                   | None -> ([], { T.Expr.node = T.Expr.Integer_lit "0"; ty = Ty.Error; span })
                 in
                 let read = if literal = None then [] else Capture.leaves ctx span rewritten in
-                check (label ^ ": a slot per leaf") (List.length lets = List.length plan);
+                (* A map literal grouped by key also holds two locals per
+                   entry, after its entries (Lower_calls.grouped). *)
+                let grouping (l : Capture.leaf) =
+                  l.Capture.name = Cgt__Literals.kept_name || l.Capture.name = Cgt__Literals.source_name
+                in
+                let entries_read = List.filter (fun l -> not (grouping l)) read in
+                let slot_lets =
+                  List.filter (function Cgt__Nodes.Stat.Hold _ | Cgt__Nodes.Stat.Let _ -> true | _ -> false) lets
+                in
+                check (label ^ ": a slot per leaf")
+                  (List.length slot_lets = List.length plan + List.length (List.filter grouping read));
                 check (label ^ ": the literal reads the slots, of the leaves' names and types")
-                  (same_shapes (List.map shape read) (List.map shape plan));
+                  (same_shapes (List.map shape entries_read) (List.map shape plan));
                 check (label ^ ": each slot holds its leaf's source, in written order")
                   (let written = match literal with Some lit -> written_leaves lit | None -> [] in
                    List.length written = List.length plan

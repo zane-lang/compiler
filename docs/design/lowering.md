@@ -1727,18 +1727,28 @@ test passing.
     gives a map literal whose keys reach a reader the comparison it is
     grouped by: a lambda `(left K, right K)` that calls `K`'s `==` and
     gives `@primitives$Bool`, through `K`'s implicit constructor when `==`
-    returns another type (`Overloads.grouping`). Where the literal's entries
-    are held (`Lower_calls.captured`), lowering adds a flag per entry, set,
-    and compares each entry's key with each earlier kept key, in written
-    order; the first that `==` finds equal takes the later value, and the
-    later entry's flag is cleared. The flags are held beside the entries,
-    so a callee the literal is passed on to, and a spawned call's function,
-    read the same grouping.
+    returns another type (`Overloads.grouping`). Keys that are literals,
+    integer, decimal or string, are compared by the compiler's own `==`
+    over their concept type, which lowering folds once both literals are
+    known and runs on the joined text when a string interpolates a value
+    (`Lower_data.equal_literal`). The literal is grouped by the type its
+    keys have where it is written, so a concept parameter that passes it on
+    to a reader whose keys convert passes it grouped. Where the literal's
+    entries are held (`Lower_calls.captured`), lowering adds two locals per
+    entry: a flag that it is kept, set, and the position of the entry whose
+    value it reads, its own. It compares each entry's key with each earlier
+    kept key, in written order; the first that `==` finds equal reads the
+    later entry's value from then on, and the later entry's flag is
+    cleared. A literal given to a spawned call is held and grouped this way
+    before the call starts (`Lower_spawn.grouped_here`). The locals are held
+    beside the entries, so a callee the literal is passed on to, and a
+    spawned call's function, read the same grouping.
   - **The constructor pushes the kept entries.** `Lower_data.entries`
-    makes an empty list and pushes each entry whose flag is set, in written
-    order. A literal written straight into the constructor was held by no
-    caller, so the constructor holds and groups it in its own scope first.
-    A replaced value stays in the slot it was held in, which drops it.
+    makes an empty list and pushes, in written order, each kept entry's key,
+    or the value of the entry its position names. A literal written
+    straight into the constructor was held by no caller, so the constructor
+    holds and groups it in its own scope first. A replaced value stays in
+    the slot it was held in, which drops it.
 - **How a value crosses a call.** low-L6 lends a value parameter by the address
   of the caller's slot and low-L7 has a result written into a destination the
   caller names. Lowering passes and returns value types, a reference-type

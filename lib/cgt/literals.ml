@@ -55,9 +55,11 @@ let interpolated_name = "\\%"
    (Capture.walk). *)
 let entry_name = "{}"
 
-(* The name of a grouped map literal's flag that an entry is kept
-   (Lower_calls.grouped), which [Capture.walk] passes on as a leaf. *)
+(* The names of a grouped map literal's locals for each entry, whether it
+   is kept and whose value it reads (Lower_calls.grouped), which
+   [Capture.walk] passes on as leaves. *)
 let kept_name = "kept"
+let source_name = "source"
 
 let interpolates (e : T.Expr.t) =
   (* Default: only a text literal can interpolate; any other node, a new one included, does not. *)

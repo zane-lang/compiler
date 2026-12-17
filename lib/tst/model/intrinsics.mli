@@ -46,6 +46,9 @@ val concept : I.prim -> Ty.concept
 val operator_token : Sst.Nodes.Operator.node -> string
 val negate_signature : S.t
 val negated_digits : string -> string
+val compared_concepts : Ty.concept list
+val equal_signatures : (Ty.concept * S.t) list
+val canonical_digits : string -> string
 val conversions : (I.prim * string option * I.prim) list
 val constructors : ((string * string) * S.t) list
 val subscripts : S.t list

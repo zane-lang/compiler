@@ -7767,6 +7767,128 @@
   (diff golden/mainAbortsEmpty.out mainAbortsEmpty.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapConceptKeys.exe --package fixtures/mapConceptKeys)))
+
+(rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapConceptKeys.optimized.exe --optimize --package fixtures/mapConceptKeys)))
+
+(rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapConceptKeys.tiered.exe --tiered --package fixtures/mapConceptKeys)))
+
+(rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up mapConceptKeys.tier1 --package fixtures/mapConceptKeys)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapConceptKeys.checked.out.actual
+    (run ./mapConceptKeys.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapConceptKeys.unchecked.out.actual
+    (run ./mapConceptKeys.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapConceptKeys.optimized.checked.out.actual
+    (run ./mapConceptKeys.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapConceptKeys.optimized.unchecked.out.actual
+    (run ./mapConceptKeys.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.optimized.unchecked.out.actual)))
+
+(rule
+ (deps mapConceptKeys.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapConceptKeys.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapConceptKeys.tiered.checked.out.actual
+    (run ./mapConceptKeys.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.tiered.checked.out.actual)))
+
+(rule
+ (deps mapConceptKeys.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapConceptKeys.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapConceptKeys.tiered.unchecked.out.actual
+    (run ./mapConceptKeys.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/mapEntries))
  (targets mapEntries.exe)
  (action

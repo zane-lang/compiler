@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (122)
+### With a default arm (123)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -46,6 +46,7 @@ file against the code.
 - `returns_path` in `lib/cgt/lower_calls.ml`
 - `subscripted` in `lib/cgt/lower_calls.ml`
 - `entries` in `lib/cgt/lower_data.ml`
+- `equal_literal` in `lib/cgt/lower_data.ml`
 - `fill` in `lib/cgt/lower_data.ml`
 - `listed` in `lib/cgt/lower_data.ml`
 - `primitive` in `lib/cgt/lower_data.ml`
@@ -186,7 +187,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (155)
+### With a default arm (156)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -196,6 +197,7 @@ file against the code.
 - `stat` in `lib/cgt/lower.ml`
 - `worker_step` in `lib/cgt/lower.ml`
 - `call_value` in `lib/cgt/lower_calls.ml`
+- `grouped` in `lib/cgt/lower_calls.ml`
 - `inert` in `lib/cgt/lower_calls.ml`
 - `plain_value` in `lib/cgt/lower_calls.ml`
 - `fill` in `lib/cgt/lower_data.ml`

@@ -1126,30 +1126,38 @@ File "fixtures/typing/reject/bad/kinds.zn", line 81, characters 16-23:
 81 | kind Smudged = Inkless;
    |                ^^^^^^^
 Error: no type named `Inkless` is in scope
-File "fixtures/typing/reject/bad/kinds.zn", line 101, characters 6-11:
-101 | kind Equal = Type;
+File "fixtures/typing/reject/bad/kinds.zn", line 102, characters 6-11:
+102 | kind Equal = Type;
     |      ^^^^^
 Error: `Equal` names a kind the compiler provides beside `Type` and `#Type`, and a kind may not reuse an identifier in scope (lexical.md §4.5)
-File "fixtures/typing/reject/bad/kinds.zn", line 102, characters 6-11:
-102 | type Equal = struct { first Int; }
+File "fixtures/typing/reject/bad/kinds.zn", line 103, characters 6-11:
+103 | type Equal = struct { first Int; }
     |      ^^^^^
 Error: `Equal` names a kind the compiler provides beside `Type` and `#Type`, and a type may not reuse an identifier in scope (lexical.md §4.5)
-File "fixtures/typing/reject/bad/kinds.zn", line 103, characters 17-22:
-103 | Unit compared(x Equal) => Unit();
+File "fixtures/typing/reject/bad/kinds.zn", line 104, characters 17-22:
+104 | Unit compared(x Equal) => Unit();
     |                 ^^^^^
 Error: `Equal` is a kind, a concept type whose values are types, and a kind is never storage; a verb introduces a parameter of it, as in `x T Equal` (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 111, characters 5-44:
-111 |     equated(Pebble(Int(1)), Pebble(Int(2)));
+File "fixtures/typing/reject/bad/kinds.zn", line 112, characters 5-44:
+112 |     equated(Pebble(Int(1)), Pebble(Int(2)));
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `equated` accepts (bad$Pebble, bad$Pebble); the candidate is `@primitives$Bool equated(T, T)`; `bad$Pebble` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Pebble` declares no match for `@primitives$Bool ==(bad$Pebble, bad$Pebble)`, a requirement of the kind `Equal` (functions.md §5)
-File "fixtures/typing/reject/bad/kinds.zn", line 112, characters 5-42:
-112 |     equated(Shell(Int(1)), Shell(Int(2)));
+File "fixtures/typing/reject/bad/kinds.zn", line 113, characters 5-42:
+113 |     equated(Shell(Int(1)), Shell(Int(2)));
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `equated` accepts (bad$Shell, bad$Shell); the candidate is `@primitives$Bool equated(T, T)`; `bad$Shell` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Shell` declares no match for `@primitives$Bool ==(bad$Shell, bad$Shell)`, a requirement of the kind `Equal` (functions.md §5)
-File "fixtures/typing/reject/bad/kinds.zn", line 113, characters 5-28:
-113 |     equated(Int(1), Int(2));
+File "fixtures/typing/reject/bad/kinds.zn", line 114, characters 5-28:
+114 |     equated(Int(1), Int(2));
     |     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `equated` accepts (@primitives$I64, @primitives$I64); the candidate is `@primitives$Bool equated(T, T)`; `@primitives$I64` would fill `T` of `equated`, and does not satisfy its kind `Equal`: `@primitives$I64` has no home package, so it satisfies no kind that carries a requirement, as `Equal` does, and the compiler's own verbs on it are no matches; declare a type around it (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 115, characters 30-38:
+115 |     mixed @primitives$Bool = 1 == 1.0;
+    |                              ^^^^^^^^
+Error: no operator `==` is declared for (@concepts$Int, @concepts$Float) in the home package of either operand
+File "fixtures/typing/reject/bad/kinds.zn", line 116, characters 31-36:
+116 |     ranked @primitives$Bool = 1 < 2;
+    |                               ^^^^^
+Error: no operator `<` is declared for (@concepts$Int, @concepts$Int) in the home package of either operand
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:
 5 |     reads Int() => outer;
   |                    ^^^^^
