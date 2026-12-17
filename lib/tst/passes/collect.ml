@@ -310,6 +310,10 @@ let import_file env (file : file) (decls : N.Decl.t list) =
       | N.Decl.Import { N.Import.node; span } -> (
           match node with
           | N.Import.Package { package = p; alias } -> bring_package p alias span
+          (* An alias that names a kind the compiler provides would hide it
+             from the file, so it is reported and brings nothing. *)
+          | N.Import.Member { alias = Some a; _ } when List.mem_assoc a.N.Import_member.name Ty.provided_kinds ->
+              provided_kind env a.N.Import_member.span ~name:a.N.Import_member.name ~what:"an import's alias"
           | N.Import.Member { package = p; member; alias } ->
               Option.iter
                 (fun id -> bring id member (Option.value ~default:member alias) span)

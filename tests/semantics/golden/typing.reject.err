@@ -1002,6 +1002,10 @@ File "fixtures/typing/reject/bad/imports.zn", line 11, characters 1-16:
 11 | import lib$hook;
    | ^^^^^^^^^^^^^^^
 Error: this import brings `hook` from `lib`, which takes the same parameter types as the `hook` declared at fixtures/typing/reject/bad/twin.zn:8; the two cannot be told apart at a call
+File "fixtures/typing/reject/bad/imports.zn", line 13, characters 21-26:
+13 | import lib$Thing as Equal;
+   |                     ^^^^^
+Error: `Equal` names a kind the compiler provides beside `Type` and `#Type`, and an import's alias may not reuse an identifier in scope (lexical.md §4.5)
 File "fixtures/typing/reject/bad/instances.zn", line 5, characters 25-56:
 5 | T half(value T Type) => @operators$divide(value, value);
   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

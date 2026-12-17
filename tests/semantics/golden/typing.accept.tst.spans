@@ -539,6 +539,103 @@ package app
                 expr Integer_lit | 2
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
+  decl Type Score | type Score[T Type] = struct { held Bool; tag T; }
+  decl Verb Score | Score[T](held Bool, tag T Type) => init{ held; tag; }
+  decl Verb @primitives$Bool | implicit Bool(v Score[T Type]) => v.held
+  decl Type Tab | type Tab = struct { n Int; }
+  decl Verb Tab | Tab(n Int) => init{ n; }
+    param n | n Int
+    block | => init{ n; }
+      stat Return | => init{ n; }
+        expr Init | init{ n; }
+          field n | n
+            expr Var n | n
+  decl Verb == | Score[Int] ==(left Tab, ri … (left.n, right.n), Int(0))
+    param left | left Tab
+    param right | right Tab
+    block | => Score(@operators$equal(left.n, right.n), Int(0))
+      stat Return | => Score(@operators$equal(left.n, right.n), Int(0))
+        expr Construct Score | Score(@operators$equal(left.n, right.n), Int(0))
+          expr Call @operators$equal | @operators$equal(left.n, right.n)
+            expr Field n | left.n
+              expr Var left | left
+            expr Field n | right.n
+              expr Var right | right
+          expr Construct @primitives$I64 | Int(0)
+            expr Integer_lit | 0
+  decl Type Bag | type Bag[T Type] = struct { item T; }
+  decl Verb Bag | Bag[T](item T Type) => init{ item; }
+  decl Verb == | T ==(left Bag[T Type], right Bag[T]) => left.item
+  decl Type Till | type Till = struct { coin Coin; }
+  decl Verb Till | Till(coin Coin) => init{ coin; }
+    param coin | coin Coin
+    block | => init{ coin; }
+      stat Return | => init{ coin; }
+        expr Init | init{ coin; }
+          field coin | coin
+            expr Var coin | coin
+  decl Alias Till.Item | alias Till.Item = Coin
+  decl Verb differ | Bool differ(s T Drawer, a T.Item, b T.Item) => a ~= b
+  decl Type Pocket | type Pocket[T Equal] = str …  Array[Int, 2]; probe T; }
+  decl Verb Pocket | Pocket[T](probe T Equal) = … Int(1), Int(2)]); probe; }
+  decl Verb pick | Int pick(moved Bool) => Int(1)
+    param moved | moved Bool
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  decl Subscript [] | (this Pocket[T Equal])[a T … > this.slots[pick(a ~= b)]
+  decl Verb scored | Unit scored() { tabs Bool  … Int(2))]; return Unit(); }
+    block | { tabs Bool = matched(Tab( … Int(2))]; return Unit(); }
+      stat Let | tabs Bool = matched(Tab(Int(1)), Tab(Int(1)));
+        local tabs | tabs
+        expr Call matched | matched(Tab(Int(1)), Tab(Int(1)))
+          expr Construct Tab | Tab(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+          expr Construct Tab | Tab(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | bags Bool = unmatched(Bag( … e)), Bag(Verdict(false)));
+        local bags | bags
+        expr Call unmatched | unmatched(Bag(Verdict(true)), Bag(Verdict(false)))
+          expr Construct Bag | Bag(Verdict(true))
+            expr Construct Verdict | Verdict(true)
+              expr Bool_lit | true
+          expr Construct Bag | Bag(Verdict(false))
+            expr Construct Verdict | Verdict(false)
+              expr Bool_lit | false
+      stat Let | tills Bool = differ(Till(C … in(Int(1)), Coin(Int(2)));
+        local tills | tills
+        expr Call differ | differ(Till(Coin(Int(1))), Coin(Int(1)), Coin(Int(2)))
+          expr Construct Till | Till(Coin(Int(1)))
+            expr Construct Coin | Coin(Int(1))
+              expr Construct @primitives$I64 | Int(1)
+                expr Integer_lit | 1
+          expr Construct Coin | Coin(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+          expr Construct Coin | Coin(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | pocket Pocket[Coin] = Pocket(Coin(Int(1)));
+        local pocket | pocket
+        expr Construct Pocket | Pocket(Coin(Int(1)))
+          expr Construct Coin | Coin(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+      stat Let | picked Int = pocket[Coin(Int(1)), Coin(Int(2))];
+        local picked | picked
+        expr Subscript | pocket[Coin(Int(1)), Coin(Int(2))]
+          expr Var pocket | pocket
+          expr Construct Coin | Coin(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+          expr Construct Coin | Coin(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
   decl Alias Int | alias Int = @primitives$I64
   decl Alias Float | alias Float = @primitives$F64
   decl Alias Bool | alias Bool = @primitives$Bool
@@ -2563,6 +2660,15 @@ instances
         expr Op == | a == b
           expr Var a | a
           expr Var b | b
+  instance matched with T = app$Tab | Bool matched(a T Equal, b T) => a == b
+    param a | a T Equal
+    param b | b T
+    block | => a == b
+      stat Return | => a == b
+        expr Coerce @primitives$Bool | a == b
+          expr Op == | a == b
+            expr Var a | a
+            expr Var b | b
   instance unmatched with T = @concepts$String | Bool unmatched(a T Equal, b T) => a ~= b
     param a | a T Equal
     param b | b T
@@ -2572,6 +2678,16 @@ instances
           expr Call == | a ~= b
             expr Var a | a
             expr Var b | b
+  instance unmatched with T = app$Bag[app$Verdict] | Bool unmatched(a T Equal, b T) => a ~= b
+    param a | a T Equal
+    param b | b T
+    block | => a ~= b
+      stat Return | => a ~= b
+        expr Call ~ | a ~= b
+          expr Coerce @primitives$Bool | a ~= b
+            expr Op == | a ~= b
+              expr Var a | a
+              expr Var b | b
   instance unmatched with T = app$Coin | Bool unmatched(a T Equal, b T) => a ~= b
     param a | a T Equal
     param b | b T
@@ -2600,6 +2716,74 @@ instances
         expr Call matched | matched(a, b)
           expr Var a | a
           expr Var b | b
+  instance Score with T = @primitives$I64 | Score[T](held Bool, tag T Type) => init{ held; tag; }
+    param held | held Bool
+    param tag | tag T Type
+    block | => init{ held; tag; }
+      stat Return | => init{ held; tag; }
+        expr Init | init{ held; tag; }
+          field held | held
+            expr Var held | held
+          field tag | tag
+            expr Var tag | tag
+  instance @primitives$Bool with T = @primitives$I64 | implicit Bool(v Score[T Type]) => v.held
+    param v | v Score[T Type]
+    block | => v.held
+      stat Return | => v.held
+        expr Field held | v.held
+          expr Var v | v
+  instance Bag with T = app$Verdict | Bag[T](item T Type) => init{ item; }
+    param item | item T Type
+    block | => init{ item; }
+      stat Return | => init{ item; }
+        expr Init | init{ item; }
+          field item | item
+            expr Var item | item
+  instance == with T = app$Verdict | T ==(left Bag[T Type], right Bag[T]) => left.item
+    param left | left Bag[T Type]
+    param right | right Bag[T]
+    block | => left.item
+      stat Return | => left.item
+        expr Field item | left.item
+          expr Var left | left
+  instance differ with T = app$Till | Bool differ(s T Drawer, a T.Item, b T.Item) => a ~= b
+    param s | s T Drawer
+    param a | a T.Item
+    param b | b T.Item
+    block | => a ~= b
+      stat Return | => a ~= b
+        expr Call ~ | a ~= b
+          expr Coerce @primitives$Bool | a ~= b
+            expr Op == | a ~= b
+              expr Var a | a
+              expr Var b | b
+  instance Pocket with T = app$Coin | Pocket[T](probe T Equal) = … Int(1), Int(2)]); probe; }
+    param probe | probe T Equal
+    block | => init{ slots = @primitiv … Int(1), Int(2)]); probe; }
+      stat Return | => init{ slots = @primitiv … Int(1), Int(2)]); probe; }
+        expr Init | init{ slots = @primitives$ … Int(1), Int(2)]); probe; }
+          field slots | slots = @primitives$Array([Int(1), Int(2)])
+            expr Construct @primitives$Array | @primitives$Array([Int(1), Int(2)])
+              expr Array_lit | [Int(1), Int(2)]
+                expr Construct @primitives$I64 | Int(1)
+                  expr Integer_lit | 1
+                expr Construct @primitives$I64 | Int(2)
+                  expr Integer_lit | 2
+          field probe | probe
+            expr Var probe | probe
+  instance [] with T = app$Coin | (this Pocket[T Equal])[a T … > this.slots[pick(a ~= b)]
+    param this | Pocket[T Equal]
+    param a | a T
+    param b | b T
+    expr Subscript | this.slots[pick(a ~= b)]
+      expr Field slots | this.slots
+        expr Var this | this
+      expr Call pick | pick(a ~= b)
+        expr Call ~ | a ~= b
+          expr Coerce @primitives$Bool | a ~= b
+            expr Op == | a ~= b
+              expr Var a | a
+              expr Var b | b
   instance pick with T = @primitives$F64 | T pick(first T Type, secon …  first; } return chosen; }
     param first | first T Type
     param second | second T

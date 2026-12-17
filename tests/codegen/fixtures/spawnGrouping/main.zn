@@ -1,0 +1,57 @@
+/// A map literal given to a spawned call is grouped where the call is
+/// written, before the call starts (generics.md §8.7, concurrency.md §3),
+/// and the arguments written before it run first, as any call's arguments
+/// do: `a` prints before the literal's `b`, and the key type's `==` prints
+/// `=` after both, all on the caller's thread before the spawned call
+/// runs. The tree shows the comparison ahead of the spawn. Each check
+/// prints `yes` when it holds and `no` when it does not.
+package spawnGrouping;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+alias List[T Type] = @primitives$List[T];
+
+/// A key whose `==` prints `=`.
+type Key = struct { n I64; }
+Key(n I64) => init{ n; }
+Bool ==(left Key, right Key) {
+	@program$console!print(String("="));
+	return @operators$equal(left.n, right.n);
+}
+
+/// [n], once [said] is printed.
+I64 noted(n I64, said String) {
+	@program$console!print(said);
+	return n;
+}
+
+/// [first] times 100, plus the number of keys times 10, plus the last
+/// value.
+I64 keyed(first I64, values @concepts$Map[Key, I64]) {
+	keys List[Key] = @primitives$List.keys(values);
+	items List[I64] = @primitives$List.values(values);
+	return @operators$add(
+		@operators$multiply(first, I64(100)),
+		@operators$add(@operators$multiply(keys:size(), I64(10)), items[items:size()]));
+}
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Unit main() {
+	later I64 = spawn keyed(noted(I64(1), String("a")), { Key(noted(I64(1), String("b"))), I64(4); Key(I64(1)), I64(8); });
+	@program$console!print(String.escaped("\n"));
+	check(@operators$equal(later, I64(118)));
+	return Unit();
+}

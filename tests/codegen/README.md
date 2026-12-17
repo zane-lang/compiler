@@ -306,6 +306,11 @@ then run it again, read the golden diff and promote that.
   intrinsic method, verbs expanded where they are called because they take
   literals, an array literal among them, one that aborts, and one with a
   `mut` subject; and a spawned call bound to a `mut` function type.
+- `spawnGrouping` is a map literal given to a spawned call after another
+  argument: the earlier argument runs first, then the literal's entries,
+  then the grouping by the key type's `==`, all on the caller's thread
+  before the call starts (generics.md §8.7). `spawnGrouping.cgt` shows the
+  comparison ahead of the spawn, which the printed order alone cannot.
 - `spawnSubjects` is spawned `mut` calls whose subjects own blocks, in the
   shapes `spawns` does not reach: a list's element, a subject passed to a
   function value, a spawned call that spawns on its own subject and on a

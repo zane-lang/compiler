@@ -1075,7 +1075,8 @@ both convert is two of them. An entry that is itself a literal converts
 entry by entry, at every level of a nested literal. A map literal given to a parameter
 whose key type `K` satisfies `Equal` also carries the comparison it is
 grouped by (`T.Expr.grouping`, `Overloads.grouping`, `generics.md` §8.7): a
-lambda over two `K`s that calls `K`'s `==` and gives `@primitives$Bool`,
+lambda over two `K`s that calls the `==` an ordinary comparison of two
+`K`s selects, a direct one before a generic one, and gives `@primitives$Bool`,
 which lowering runs once where the literal is written. A
 `Coerce_elements` whose path ends at a map literal's keys carries such a
 lambda too, as `regroup`, over the type the keys convert to: lowering groups
@@ -1578,9 +1579,12 @@ is `Type or #Type`, and `Equal` is a value kind that carries one
 requirement, `@primitives$Bool ==(left Equal, right Equal)`, which pass 4
 files with no declaration behind it (`Verb_signatures.equal_requirement`).
 A type satisfies `Equal` when its home package declares `==` over two of
-its values that returns `@primitives$Bool` or a type with an implicit
-constructor to it (`Requirements.converts_to_bool`); a compiler-provided
-type has no home and never does. The concept types of integer, decimal and
+its values that returns `@primitives$Bool` or a type with exactly one
+implicit constructor to it, a generic constructor binding its parameters
+from that type as any conversion does, and a generic `==` giving its
+result at the operand types (`Requirements.converts_to_bool`,
+`Requirements.result_at`); a compiler-provided type has no home and never
+does. The concept types of integer, decimal and
 string literals satisfy it by the compiler's own `==` (`operators.md`
 §2.7, `Intrinsics.equal_signatures`), which `Operator_calls.operator` offers
 for two operands of one of those concept types and records as a call to
@@ -1594,11 +1598,15 @@ candidate of every `~` on one and recorded as a call to `@operators$not`
 `a ~= b`, `a <= b` and `a >= b` apply (§2.3) both find it, so `~(a == b)`
 over an `Equal` parameter is legal as `a ~= b` is. No other operator over a
 storage primitive is provided: `==` over two `@primitives$Bool` finds
-none. A quiet veiled check of each such
-generic body, before its first instance, marks which `==` calls the
-requirement gave (`Program.equal_operators`). No declaration reuses
+none. A quiet veiled check of each generic body with a type parameter of a
+declared kind (`Equal`, a kind naming it, or a kind with an associated
+alias that reaches it), before its first instance, marks which `==`
+calls the requirement gave (`Program.equal_operators`); a subscript's
+instance is typed where its call is, and the check runs there first
+(`Subscripts.subscript_result`). No declaration reuses
 `Either`, `Equal` or `Type` (`lexical.md` §4.5): a type, alias or kind named
-`Either` or `Equal` is reported and never filed (`Collect.provided_kind`), and one
+`Either` or `Equal` is reported and never filed (`Collect.provided_kind`), as is an
+import alias of either name, and one
 named `Type` is a parse error, since `Type` is a keyword token. Only a `kind`
 declaration's right-hand side combines kinds with `and` and `or`: the
 grammar reads an expression after a parameter's name only to reject it

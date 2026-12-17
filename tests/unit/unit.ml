@@ -158,6 +158,14 @@ let entries () =
     | Some { T.Expr.node = T.Expr.Map_lit { entries = [ (k1, v1); (k2, v2) ]; _ }; _ } ->
         List.map text [ k1; v1; k2; v2 ] = [ "1"; "22"; "3"; "44" ]
     | _ -> false);
+  let local id = { T.Local.id; name = "kept"; ty = c Ty.Integer_lit; span } in
+  let rows = [ { T.Expr.kept = local 1; source = local 2 }; { T.Expr.kept = local 3; source = local 4 } ] in
+  let grouped = { m with T.Expr.node = T.Expr.Map_lit { entries = E.pairs m; grouping = T.Expr.Grouped rows } } in
+  check "map rewrites a grouped literal's values and keeps its flags, in order"
+    (match E.map T.Part.Values (fun e -> num (text e ^ text e)) grouped with
+    | Some ({ T.Expr.node = T.Expr.Map_lit { entries = [ (k1, v1); (k2, v2) ]; _ }; _ } as e) ->
+        List.map text [ k1; v1; k2; v2 ] = [ "1"; "22"; "3"; "44" ] && E.grouping e = T.Expr.Grouped rows
+    | _ -> false);
   check "map of a part the literal lacks" (E.map T.Part.Elements Fun.id m = None);
   check "map_opt fails when an entry fails"
     (E.map_opt (fun part e -> if part = T.Part.Values && text e = "4" then None else Some e) m = None);

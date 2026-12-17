@@ -206,26 +206,17 @@ let declaration env (d : decl) : T.Decl.t option =
 
 (* One requested instance: its field-constructor defaults and its body,
    typed at its arguments, into the instances the program carries. *)
-(* Each of [s]'s type parameters standing for itself, veiled: the
-   substitution a generic body is checked once with where it is declared. *)
-let veiled_subst (s : S.t) =
-  List.filter_map
-    (fun (p : Ty.param) ->
-      match p.Ty.kind with
-      | Ty.Type_kind -> Some (p.Ty.id, Ty.Type (Ty.Veiled p))
-      | Ty.Number_kind -> None)
-    s.S.generics
+let veiled_subst = Subscripts.veiled_subst
 
 (* The `==` operators [d]'s body applies through `Equal`'s requirement,
    which give `@primitives$Bool` in each instance too (generics.md §3.3):
    the body is checked veiled, quietly and without requests, before its
-   first instance, and [Operator_calls] files each such operator. Only a
-   body with a type parameter of kind `Equal` can apply it. *)
+   first instance, and [Operator_calls] files each such operator
+   ([Subscripts.equal_unread]). A subscript's instance is read where its
+   call site types it ([Subscripts.subscript_result]). *)
 let equal_operators env (d : decl) (s : S.t) =
-  let read = (Env.instances env).equal_read in
-  let over_equal (p : Ty.param) = p.Ty.kind = Ty.Type_kind && List.mem Ty.equal_id (Requirements.carried p.Ty.of_kind) in
-  if List.exists over_equal s.S.generics && not (Hashtbl.mem read d.id) then begin
-    Hashtbl.replace read d.id ();
+  if Subscripts.equal_unread env d s then begin
+    Hashtbl.replace (Env.instances env).equal_read d.id ();
     Env.quietly (Env.without_requests env) (fun quiet -> ignore (check_body quiet d s (veiled_subst s)))
   end
 

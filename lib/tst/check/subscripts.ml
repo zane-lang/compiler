@@ -57,6 +57,26 @@ let arg_key a = Ty.arg_to_string a ^ "#" ^ String.concat "." (List.map string_of
 let subscript_key id subst (s : S.t) =
   string_of_int id ^ ":" ^ String.concat "," (List.map (fun (_, a) -> arg_key a) (binding_args s subst))
 
+(* Each of [s]'s type parameters standing for itself, veiled: the
+   substitution a generic body is checked once with where it is declared. *)
+let veiled_subst (s : S.t) =
+  List.filter_map
+    (fun (p : Ty.param) ->
+      match p.Ty.kind with
+      | Ty.Type_kind -> Some (p.Ty.id, Ty.Type (Ty.Veiled p))
+      | Ty.Number_kind -> None)
+    s.S.generics
+
+(* Whether [d]'s body, of signature [s], is to be read for the `==`
+   operators it applies through `Equal`'s requirement before its first
+   instance is typed, and is not read yet ([Program.equal_operators]). A
+   body applies that requirement only through a type parameter of a
+   declared kind: `Equal` itself, a kind that names it, or a kind with an
+   associated alias that reaches it. *)
+let equal_unread env (d : decl) (s : S.t) =
+  let carries (p : Ty.param) = p.Ty.kind = Ty.Type_kind && Requirements.carried p.Ty.of_kind <> [] in
+  List.exists carries s.S.generics && not (Hashtbl.mem (Env.instances env).equal_read d.id)
+
 let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
   let key = subscript_key d.id subst s in
   match Hashtbl.find_opt (Env.instances env).subscript_results key with
@@ -66,6 +86,13 @@ let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
       Ty.Error
   | None -> (
       Hashtbl.replace (Env.instances env).subscript_results key None;
+      (* An instance is typed here, as its call site is, so the `==`
+         operators the body applies through `Equal` are read first, as
+         for a verb's instance ([Program.equal_operators]). *)
+      if subst <> [] && equal_unread env d s then begin
+        Hashtbl.replace (Env.instances env).equal_read d.id ();
+        Env.quietly (Env.without_requests env) (fun quiet -> ignore (subscript_body ~walk quiet d s (veiled_subst s)))
+      end;
       let provenance = if subst <> [] then instance_provenance env ?args s subst at else Env.provenance env in
       let checked = subscript_body ~walk (Env.within env provenance) d s subst in
       match checked with

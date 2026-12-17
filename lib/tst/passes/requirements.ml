@@ -190,26 +190,52 @@ let settled_constant ~verbs (c : S.t) =
   (* Default: a written type was resolved where the constant was registered. *)
   | _ -> (c, true)
 
-(* Whether [r] reaches `@primitives$Bool` through an implicit constructor
-   that the home package of [r] declares, as core's `Bool` does: the
-   result `Equal`'s requirement also accepts (generics.md §3.3). *)
+(* Whether [r] reaches `@primitives$Bool` through exactly one implicit
+   constructor that the home package of [r] declares, as core's `Bool`
+   does: the result `Equal`'s requirement also accepts (generics.md §3.3).
+   A generic constructor binds its parameters from [r], as a conversion
+   does (Overloads.implicit_constructors), and two constructors make the
+   conversion ambiguous, so neither converts. *)
 let converts_to_bool ~verbs (r : Ty.t) =
   match (Ty.bool_primitive, home r) with
   | Ty.Intrinsic { namespace; name; _ }, Some home ->
       let key = Intrinsic_type (namespace, name) in
-      List.exists
-        (fun (s : S.t) ->
-          S.is_implicit s && s.S.home = home
-          && match s.S.params with [ p ] -> Ty.same (Ty.strip_mode p.S.ty) r | _ -> false)
-        (Verbs.constructors verbs key)
+      let converts (s : S.t) =
+        S.is_implicit s && s.S.home = home
+        &&
+        match s.S.params with
+        | [ p ] -> (
+            match Ty.unify ~open_:s.S.generics [] (Ty.strip_mode p.S.ty) (Ty.strip_mode r) with
+            | Some subst -> List.for_all (fun (q : Ty.param) -> List.mem_assoc q.Ty.id subst) s.S.generics
+            | None -> false)
+        (* Default: a constructor of any other arity converts nothing. *)
+        | _ -> false
+      in
+      List.length (List.filter converts (Verbs.constructors verbs key)) = 1
   (* Default: an intrinsic or a concept type declares no constructor. *)
   | _ -> false
+
+(* The result of [c], an `==` that may answer [wanted], at the operand
+   types of [wanted]: a generic `==` over `Box[T]` that gives `T` gives
+   `Truth` for `Box[Truth]`. *)
+let result_at (wanted : S.t) (c : S.t) =
+  if List.length wanted.S.params <> List.length c.S.params then c.S.ret
+  else
+    let unify subst (w : S.param) (p : S.param) =
+      Option.bind subst (fun subst -> Ty.unify ~open_:c.S.generics subst (Ty.strip_mode p.S.ty) (Ty.strip_mode w.S.ty))
+    in
+    match List.fold_left2 unify (Some []) wanted.S.params c.S.params with
+    | Some subst -> Ty.subst subst c.S.ret
+    | None -> c.S.ret
 
 (* Whether [c] answers [wanted], a requirement of [tid]: by [matches], or,
    for `Equal`'s `==`, with a result that converts to `@primitives$Bool`. *)
 let answers_requirement ~verbs ~satisfies (tid : Ty.type_id) (wanted : S.t) (c : S.t) =
   matches ~verbs ~satisfies wanted c
-  || (tid = Ty.equal_id && converts_to_bool ~verbs c.S.ret && matches ~verbs ~satisfies { wanted with S.ret = c.S.ret } c)
+  || tid = Ty.equal_id
+     &&
+     let result = result_at wanted c in
+     converts_to_bool ~verbs result && matches ~verbs ~satisfies { wanted with S.ret = result } c
 
 (* Whether [s] is `Equal`'s requirement, as a generic body applies it. *)
 let is_equal_requirement (s : S.t) = s.S.kind = S.Operator && s.S.name = "==" && s.S.home = S.Package ""

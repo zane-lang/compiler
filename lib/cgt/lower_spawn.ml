@@ -363,9 +363,12 @@ let spawn_call w st ctx span v fn ~writes passed handler =
    is written, before the call starts (generics.md §8.7): its entries are
    held in slots of this scope and grouped (Lower_calls.captured), and the
    function the call runs on takes each slot's value, its flags among them,
-   as a parameter. A literal holding no map literal the checker groups is
-   passed as it is. *)
-let grouped_here w st ctx span (arg : T.Arg.t) =
+   as a parameter. The arguments written before it run first, as a call's
+   arguments do, so each argument up to the last such literal is held in
+   a slot of its own, in written order (Lower_calls.held_argument), and
+   those after it run with the call. Arguments holding no map literal the
+   checker groups are passed as they are. *)
+let grouped_here w st ctx span v (args : T.Arg.t list) =
   let rec grouping (e : T.Expr.t) =
     (match Tst.Entries.grouping e with
     | T.Expr.By _ | T.Expr.Again _ -> true
@@ -373,12 +376,22 @@ let grouped_here w st ctx span (arg : T.Arg.t) =
     | T.Expr.Grouped _ | T.Expr.Ungrouped -> false)
     || List.exists (fun (_, entry) -> grouping (literal_of ctx entry)) (Tst.Entries.entries e)
   in
-  match arg with
-  | T.Arg.Value a when grouping (literal_of ctx a) ->
-      let lets, lit = Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) (literal_of ctx a) in
-      (lets, T.Arg.Value lit)
-  (* Default: a value with no map literal to group, or a block, passes unchanged, with no statements. *)
-  | _ -> ([], arg)
+  let groups = function
+    | T.Arg.Value a -> grouping (literal_of ctx a)
+    (* Default: a block holds no map literal argument. *)
+    | T.Arg.Block _ -> false
+  in
+  let last = List.fold_left (fun (i, found) a -> (i + 1, if groups a then i else found)) (0, -1) args |> snd in
+  if last < 0 then ([], args)
+  else
+    let _, lets, passed =
+      List.fold_left
+        (fun (i, lets, passed) ((p : T.Parameter.t), a) ->
+          let more, a = if i <= last then Lower_calls.held_argument w st ctx span v p.T.Parameter.local a else ([], a) in
+          (i + 1, lets @ more, a :: passed))
+        (0, [], []) (bound span v args)
+    in
+    (lets, List.rev passed)
 
 (* concurrency.md §3. A spawned call's arguments run here, as any call's do
    (low-L6), and are stored in a frame in this block's arena. A function of its
@@ -401,10 +414,10 @@ let rec spawn w st ctx span (e : T.Expr.t) =
       match verb_of st id instance with
       | None -> no_body span
       | Some v when expands v ->
-          let lets, args = List.split (List.map (grouped_here w st ctx span) args) in
+          let lets, args = grouped_here w st ctx span v args in
           let v, args = specialized st ctx span v args in
           let stats, future = spawn_call w st ctx span v None ~writes:v.signature.S.is_mut args handler in
-          (List.concat lets @ stats, future)
+          (lets @ stats, future)
       | Some v -> (
           match args with
           | T.Arg.Value subject :: rest

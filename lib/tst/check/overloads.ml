@@ -109,7 +109,21 @@ let grouping env span (k : Ty.t) =
       lambda left right
         (mk (T.Expr.Call { callee = verb_ref s []; args = [ read left; read right ]; handler = None }) Ty.bool_primitive span)
   | Ty.Named _ when Type_decls.satisfies env k Ty.equal_kind -> (
-      match List.filter_map applies (Verbs.operators (Env.verbs env) N.Operator.Eq) with
+      (* The `==` an ordinary `a == b` over two keys selects: a direct
+         operator before a generic one, whose inferred types satisfy the
+         kinds of its parameters ([resolve]). *)
+      let viable ((s : S.t), subst) =
+        List.for_all
+          (fun (q : Ty.param) ->
+            match List.assoc_opt q.Ty.id subst with
+            | Some (Ty.Type t) -> Type_decls.satisfies env t q.Ty.of_kind
+            (* Default: a number parameter, or one the operands leave unbound, has no kind to check. *)
+            | _ -> true)
+          s.S.generics
+      in
+      let found = List.filter viable (List.filter_map applies (Verbs.operators (Env.verbs env) N.Operator.Eq)) in
+      let direct, generic = List.partition (fun ((s : S.t), _) -> s.S.generics = []) found in
+      match if direct <> [] then direct else generic with
       | [ (s, subst) ] ->
           ignore (request env s subst span);
           let left = fresh_local env "left" k span and right = fresh_local env "right" k span in
@@ -132,7 +146,8 @@ let grouping env span (k : Ty.t) =
               | _ -> op
           in
           lambda left right equal
-      (* Default: a type that satisfies `Equal` declares one `==` over two of its values. *)
+      (* Default: a type that satisfies `Equal` declares an `==` over two of its values that
+         an ordinary comparison selects; two in one phase make that comparison ambiguous. *)
       | _ -> T.Expr.Ungrouped)
   (* Default: a compiler-provided, other concept or veiled key satisfies no `Equal` a literal groups by. *)
   | _ -> T.Expr.Ungrouped

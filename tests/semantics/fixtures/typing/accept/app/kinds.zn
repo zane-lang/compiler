@@ -103,3 +103,41 @@ Unit compared() {
 	above Bool = Dial(Int(1)) >= Dial(Int(2));
 	return Unit();
 }
+
+/// A generic conversion to `@primitives$Bool` binds its parameter from the
+/// result it converts, as any implicit conversion does (types.md §4.2), and
+/// a generic `==` gives its result at the operand types: `Tab`'s `==`
+/// gives a `Score[Int]`, and `Bag[Verdict]`'s gives a `Verdict`. Both keys
+/// satisfy `Equal` (generics.md §3.3).
+type Score[T Type] = struct { held Bool; tag T; }
+Score[T](held Bool, tag T Type) => init{ held; tag; }
+implicit Bool(v Score[T Type]) => v.held;
+type Tab = struct { n Int; }
+Tab(n Int) => init{ n; }
+Score[Int] ==(left Tab, right Tab) => Score(@operators$equal(left.n, right.n), Int(0));
+type Bag[T Type] = struct { item T; }
+Bag[T](item T Type) => init{ item; }
+T ==(left Bag[T Type], right Bag[T]) => left.item;
+
+/// A kind whose associated alias names `Equal` lets a body compare two
+/// values of that alias, and each instance converts the comparison as one
+/// over `T Equal` does. A subscript's instance, typed where its call is,
+/// converts it too.
+kind Drawer = Type;
+alias Drawer.Item = Equal;
+type Till = struct { coin Coin; }
+Till(coin Coin) => init{ coin; }
+alias Till.Item = Coin;
+Bool differ(s T Drawer, a T.Item, b T.Item) => a ~= b;
+type Pocket[T Equal] = struct { slots Array[Int, 2]; probe T; }
+Pocket[T](probe T Equal) => init{ slots = @primitives$Array([Int(1), Int(2)]); probe; }
+Int pick(moved Bool) => Int(1);
+(this Pocket[T Equal])[a T, b T] => this.slots[pick(a ~= b)];
+Unit scored() {
+	tabs Bool = matched(Tab(Int(1)), Tab(Int(1)));
+	bags Bool = unmatched(Bag(Verdict(true)), Bag(Verdict(false)));
+	tills Bool = differ(Till(Coin(Int(1))), Coin(Int(1)), Coin(Int(2)));
+	pocket Pocket[Coin] = Pocket(Coin(Int(1)));
+	picked Int = pocket[Coin(Int(1)), Coin(Int(2))];
+	return Unit();
+}

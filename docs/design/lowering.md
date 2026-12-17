@@ -1739,7 +1739,8 @@ test passing.
     kept key, in written order; the first that `==` finds equal reads the
     later entry's value from then on, and the later entry's flag is
     cleared. A literal given to a spawned call is held and grouped this way
-    before the call starts (`Lower_spawn.grouped_here`). The locals are held
+    before the call starts, each argument written before it held first, in
+    written order (`Lower_spawn.grouped_here`). The locals are held
     beside the entries, so a callee the literal is passed on to, and a
     spawned call's function, read the same grouping. A parameter that the
     literal is passed on to and that converts its keys groups the kept
