@@ -120,7 +120,7 @@ let rec entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Ex
       in
       { Expr.node = Expr.Make_list { list = made; body = List.map2 kept (Tst.Entries.pairs lit) flags }; ty = ty st span t }
   (* Written straight into the call: every entry is held and grouped here,
-     where it is written, and then read as above. *)
+     where it is written, and then only its kept entries are pushed. *)
   | T.Expr.Map_lit _, T.Expr.By _ -> (
       let lets, grouped = Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) lit in
       let read = entries w st ctx span grouped ~read t in

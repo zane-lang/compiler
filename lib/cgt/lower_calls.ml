@@ -431,7 +431,7 @@ and grouped_all w st ctx span ~into (lit : T.Expr.t) =
 (* A map literal grouped by key once, where its entries are held
    (generics.md §8.7): a flag per entry, set, and then each entry, from the
    second, compared by `K`'s `==` with each entry before it still kept, in
-   written order, until one equals it. The one it equals takes its value in
+   written order, until one equals it. That earlier entry takes its value in
    place and keeps its position, and the later entry is no longer kept: its
    key and the value it replaced stay in their slots, which this scope
    drops. `==` runs only between two kept entries. Returns the statements,
@@ -497,7 +497,7 @@ and grouped w st ctx span ~into (lit : T.Expr.t) =
       let compares = List.concat (List.mapi (fun i row -> List.map (against row) (List.filteri (fun j _ -> j < i) rows)) rows) in
       let lowered = if compares = [] then [] else w.block st ctx (block compares) in
       (List.map snd flags @ lowered, Tst.Entries.regrouped lit (T.Expr.Grouped (List.map fst flags)))
-  (* Default: a literal grouped already, not grouped, or not a map literal, stands as it is. *)
+  (* Default: a literal grouped already, not grouped, or not a map literal, is returned unchanged with no statements. *)
   | T.Expr.By _ | T.Expr.Grouped _ | T.Expr.Ungrouped -> ([], lit)
 
 (* One leaf of a literal, held in a slot of this scope, which [into] names

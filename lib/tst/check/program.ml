@@ -220,7 +220,7 @@ let veiled_subst (s : S.t) =
    which give `@primitives$Bool` in each instance too (generics.md §3.3):
    the body is checked veiled, quietly and without requests, before its
    first instance, and [Operator_calls] files each such operator. Only a
-   body with a parameter whose kind carries `Equal` can apply it. *)
+   body with a type parameter of kind `Equal` can apply it. *)
 let equal_operators env (d : decl) (s : S.t) =
   let read = (Env.instances env).equal_read in
   let over_equal (p : Ty.param) = p.Ty.kind = Ty.Type_kind && List.mem Ty.equal_id (Requirements.carried p.Ty.of_kind) in

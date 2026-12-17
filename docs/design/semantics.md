@@ -1063,7 +1063,11 @@ converted. `path` steps into the literal from the outside, through
 elements, keys or values, so `[Elements; Elements]` converts each element
 of each element of `[[1, 2], [3, 4]]`; a map literal whose keys and values
 both convert is two of them. An entry that is itself a literal converts
-entry by entry, at every level of a nested literal. Lowering wraps each entry of the
+entry by entry, at every level of a nested literal. A map literal given to a parameter
+whose key type `K` satisfies `Equal` also carries the comparison it is
+grouped by (`T.Expr.grouping`, `Overloads.grouping`, `generics.md` §8.7): a
+lambda over two `K`s that calls `K`'s `==` and gives `@primitives$Bool`,
+which lowering runs once where the literal is written. Lowering wraps each entry of the
 literal the parameter names (`Literals.literal_of`). `Tst.Entries` pairs
 each step with the entries and the entry type it reaches: the checker
 builds paths and their types through it, and
@@ -1554,11 +1558,23 @@ supplied a type, for a wrong-kind type and a concept type alike
 a type that holds it.
 
 **Kinds** (`generics.md` §3.3, §3.6, §3.12). A type parameter carries a
-kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either` or a
-declared kind. `Either` is the compiler's, `Ty.either_kind`, a declared kind
-of no package whose expression is `Type or #Type`. No declaration reuses
-`Either` or `Type` (`lexical.md` §4.5): a type, alias or kind named
-`Either` is reported and never filed (`Collect.provided_kind`), and one
+kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either`,
+`Equal` or a declared kind. `Either` and `Equal` are the compiler's
+(`Ty.provided_kinds`), declared kinds of no package: `Either`'s expression
+is `Type or #Type`, and `Equal` is a value kind that carries one
+requirement, `@primitives$Bool ==(left Equal, right Equal)`, which pass 4
+files with no declaration behind it (`Verb_signatures.equal_requirement`).
+A type satisfies `Equal` when its home package declares `==` over two of
+its values that returns `@primitives$Bool` or a type with an implicit
+constructor to it (`Requirements.converts_to_bool`); a compiler-provided
+type has no home and never does. In an instance, an `==` the requirement
+gave whose result is not `@primitives$Bool` is coerced through that
+constructor (`Operator_calls.operator`), and `a ~= b` over it is
+`@operators$not` of the comparison. A quiet veiled check of each such
+generic body, before its first instance, marks which `==` calls the
+requirement gave (`Program.equal_operators`). No declaration reuses
+`Either`, `Equal` or `Type` (`lexical.md` §4.5): a type, alias or kind named
+`Either` or `Equal` is reported and never filed (`Collect.provided_kind`), and one
 named `Type` is a parse error, since `Type` is a keyword token. Only a `kind`
 declaration's right-hand side combines kinds with `and` and `or`: the
 grammar reads an expression after a parameter's name only to reject it
