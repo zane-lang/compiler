@@ -109,11 +109,29 @@ Pebble(grain Int) => init{ grain; }
 type Shell = struct { ridge Int; }
 Shell(ridge Int) => init{ ridge; }
 Int ==(left Shell, right Shell) => Int(1);
+/// `Equal` is satisfied by the `==` a comparison of two values selects, a
+/// direct one before a generic one: `Husk[Int]`'s direct `==` gives `Int`,
+/// though its generic `==` gives `@primitives$Bool`. `Seed`'s result
+/// `Twofold[Int]` converts to `@primitives$Bool` through two implicit
+/// constructors, which is no conversion.
+type Husk[T Type] = struct { kernel T; }
+Husk[T](kernel T Type) => init{ kernel; }
+Int ==(left Husk[Int], right Husk[Int]) => Int(1);
+@primitives$Bool ==(left Husk[T Type], right Husk[T]) => 1 == 2;
+type Twofold[T Type] = struct { held @primitives$Bool; tag T; }
+Twofold[T](held @primitives$Bool, tag T Type) => init{ held; tag; }
+implicit @primitives$Bool(v Twofold[T Type]) => v.held;
+implicit @primitives$Bool(v Twofold[Int]) => v.held;
+type Seed = struct { pip Int; }
+Seed(pip Int) => init{ pip; }
+Twofold[Int] ==(left Seed, right Seed) => Twofold(1 == 2, Int(0));
 @primitives$Bool equated(a T Equal, b T) => a == b;
 Unit unmatched() {
     equated(Pebble(Int(1)), Pebble(Int(2)));
     equated(Shell(Int(1)), Shell(Int(2)));
     equated(Int(1), Int(2));
+    equated(Husk(Int(1)), Husk(Int(2)));
+    equated(Seed(Int(1)), Seed(Int(2)));
     mixed @primitives$Bool = 1 == 1.0;
     ranked @primitives$Bool = 1 < 2;
     twinned @primitives$Bool = (1 == 2) == (2 == 3);

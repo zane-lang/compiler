@@ -1146,32 +1146,40 @@ File "fixtures/typing/reject/bad/kinds.zn", line 106, characters 17-22:
 106 | Unit compared(x Equal) => Unit();
     |                 ^^^^^
 Error: `Equal` is a kind, a concept type whose values are types, and a kind is never storage; a verb introduces a parameter of it, as in `x T Equal` (generics.md §3.3)
-File "fixtures/typing/reject/bad/kinds.zn", line 114, characters 5-44:
-114 |     equated(Pebble(Int(1)), Pebble(Int(2)));
+File "fixtures/typing/reject/bad/kinds.zn", line 130, characters 5-44:
+130 |     equated(Pebble(Int(1)), Pebble(Int(2)));
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `equated` accepts (bad$Pebble, bad$Pebble); the candidate is `@primitives$Bool equated(T, T)`; `bad$Pebble` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Pebble` declares no match for `@primitives$Bool ==(bad$Pebble, bad$Pebble)`, a requirement of the kind `Equal` (functions.md §5)
-File "fixtures/typing/reject/bad/kinds.zn", line 115, characters 5-42:
-115 |     equated(Shell(Int(1)), Shell(Int(2)));
+File "fixtures/typing/reject/bad/kinds.zn", line 131, characters 5-42:
+131 |     equated(Shell(Int(1)), Shell(Int(2)));
     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `equated` accepts (bad$Shell, bad$Shell); the candidate is `@primitives$Bool equated(T, T)`; `bad$Shell` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Shell` declares no match for `@primitives$Bool ==(bad$Shell, bad$Shell)`, a requirement of the kind `Equal` (functions.md §5)
-File "fixtures/typing/reject/bad/kinds.zn", line 116, characters 5-28:
-116 |     equated(Int(1), Int(2));
+File "fixtures/typing/reject/bad/kinds.zn", line 132, characters 5-28:
+132 |     equated(Int(1), Int(2));
     |     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: no `equated` accepts (@primitives$I64, @primitives$I64); the candidate is `@primitives$Bool equated(T, T)`; `@primitives$I64` would fill `T` of `equated`, and does not satisfy its kind `Equal`: `@primitives$I64` has no home package, so it satisfies no kind that carries a requirement, as `Equal` does, and the compiler's own verbs on it are no matches; declare a type around it (functions.md §5)
-File "fixtures/typing/reject/bad/kinds.zn", line 117, characters 30-38:
-117 |     mixed @primitives$Bool = 1 == 1.0;
+File "fixtures/typing/reject/bad/kinds.zn", line 133, characters 5-40:
+133 |     equated(Husk(Int(1)), Husk(Int(2)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `equated` accepts (bad$Husk[@primitives$I64], bad$Husk[@primitives$I64]); the candidate is `@primitives$Bool equated(T, T)`; `bad$Husk[@primitives$I64]` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Husk[@primitives$I64]` declares no match for `@primitives$Bool ==(bad$Husk[@primitives$I64], bad$Husk[@primitives$I64])`, a requirement of the kind `Equal` (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 134, characters 5-40:
+134 |     equated(Seed(Int(1)), Seed(Int(2)));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `equated` accepts (bad$Seed, bad$Seed); the candidate is `@primitives$Bool equated(T, T)`; `bad$Seed` would fill `T` of `equated`, and does not satisfy its kind `Equal`: the home package of `bad$Seed` declares no match for `@primitives$Bool ==(bad$Seed, bad$Seed)`, a requirement of the kind `Equal` (functions.md §5)
+File "fixtures/typing/reject/bad/kinds.zn", line 135, characters 30-38:
+135 |     mixed @primitives$Bool = 1 == 1.0;
     |                              ^^^^^^^^
 Error: no operator `==` is declared for (@concepts$Int, @concepts$Float) in the home package of either operand
-File "fixtures/typing/reject/bad/kinds.zn", line 118, characters 31-36:
-118 |     ranked @primitives$Bool = 1 < 2;
+File "fixtures/typing/reject/bad/kinds.zn", line 136, characters 31-36:
+136 |     ranked @primitives$Bool = 1 < 2;
     |                               ^^^^^
 Error: no operator `<` is declared for (@concepts$Int, @concepts$Int) in the home package of either operand
-File "fixtures/typing/reject/bad/kinds.zn", line 119, characters 32-52:
-119 |     twinned @primitives$Bool = (1 == 2) == (2 == 3);
+File "fixtures/typing/reject/bad/kinds.zn", line 137, characters 32-52:
+137 |     twinned @primitives$Bool = (1 == 2) == (2 == 3);
     |                                ^^^^^^^^^^^^^^^^^^^^
 Error: no operator `==` is declared for (@primitives$Bool, @primitives$Bool) in the home package of either operand
-File "fixtures/typing/reject/bad/kinds.zn", line 126, characters 1-38:
-126 | implicit Counted(value @concepts$Int);
+File "fixtures/typing/reject/bad/kinds.zn", line 144, characters 1-38:
+144 | implicit Counted(value @concepts$Int);
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a kind requires no `implicit` constructor: a requirement is a type's own declaration form with no body, and a generic body calls a required constructor by name, as `T(...)`; drop `implicit` to require a constructor (syntax.md §1.6, generics.md §3.8)
 File "fixtures/typing/reject/bad/lambdas.zn", line 5, characters 20-25:

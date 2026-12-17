@@ -86,15 +86,6 @@ let coerce_value (e : T.Expr.t) (s, subst) =
    no reader takes a literal of it. *)
 let grouping env span (k : Ty.t) =
   let k = Ty.strip_mode k in
-  let homes = Option.to_list (Verb_signatures.home k) in
-  let applies (s : S.t) =
-    match s.S.params with
-    | [ l; r ] when List.mem s.S.home homes ->
-        let unify subst t = Option.bind subst (fun subst -> Ty.unify ~open_:s.S.generics subst (Ty.strip_mode t) k) in
-        Option.map (fun subst -> (s, subst)) (unify (unify (Some []) l.S.ty) r.S.ty)
-    (* Default: an operator of another arity or package applies to no key. *)
-    | _ -> None
-  in
   let lambda left right equal =
     let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return equal; span } ]; span } in
     let v = { Ty.this_ = None; params = [ k; k ]; ret = Ty.bool_primitive; abort = None; is_mut = false } in
@@ -109,22 +100,11 @@ let grouping env span (k : Ty.t) =
       lambda left right
         (mk (T.Expr.Call { callee = verb_ref s []; args = [ read left; read right ]; handler = None }) Ty.bool_primitive span)
   | Ty.Named _ when Type_decls.satisfies env k Ty.equal_kind -> (
-      (* The `==` an ordinary `a == b` over two keys selects: a direct
-         operator before a generic one, whose inferred types satisfy the
-         kinds of its parameters ([resolve]). *)
-      let viable ((s : S.t), subst) =
-        List.for_all
-          (fun (q : Ty.param) ->
-            match List.assoc_opt q.Ty.id subst with
-            | Some (Ty.Type t) -> Type_decls.satisfies env t q.Ty.of_kind
-            (* Default: a number parameter, or one the operands leave unbound, has no kind to check. *)
-            | _ -> true)
-          s.S.generics
-      in
-      let found = List.filter viable (List.filter_map applies (Verbs.operators (Env.verbs env) N.Operator.Eq)) in
-      let direct, generic = List.partition (fun ((s : S.t), _) -> s.S.generics = []) found in
-      match if direct <> [] then direct else generic with
-      | [ (s, subst) ] ->
+      (* The `==` an ordinary `a == b` over two keys selects, which is the
+         operator that satisfies `Equal` (Requirements.equal_operator). *)
+      let satisfies t kind = Type_decls.satisfies env t kind in
+      match Requirements.equal_operator ~verbs:(Env.verbs env) ~satisfies k with
+      | Some (s, subst) ->
           ignore (request env s subst span);
           let left = fresh_local env "left" k span and right = fresh_local env "right" k span in
           let read (l : T.Local.t) = mk (T.Expr.Var (T.Name_ref.Local l)) k span in
@@ -146,9 +126,8 @@ let grouping env span (k : Ty.t) =
               | _ -> op
           in
           lambda left right equal
-      (* Default: a type that satisfies `Equal` declares an `==` over two of its values that
-         an ordinary comparison selects; two in one phase make that comparison ambiguous. *)
-      | _ -> T.Expr.Ungrouped)
+      (* A type that satisfies `Equal` has the `==` a comparison selects. *)
+      | None -> T.Expr.Ungrouped)
   (* Default: a compiler-provided, other concept or veiled key satisfies no `Equal` a literal groups by. *)
   | _ -> T.Expr.Ungrouped
 

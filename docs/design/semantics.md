@@ -1578,13 +1578,17 @@ kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either`,
 is `Type or #Type`, and `Equal` is a value kind that carries one
 requirement, `@primitives$Bool ==(left Equal, right Equal)`, which pass 4
 files with no declaration behind it (`Verb_signatures.equal_requirement`).
-A type satisfies `Equal` when its home package declares `==` over two of
-its values that returns `@primitives$Bool` or a type with exactly one
+A type satisfies `Equal` when the `==` an ordinary comparison of two of
+its values selects among those its home package declares, a direct one
+before a generic one (`Requirements.equal_operator`, which map grouping
+uses too), returns `@primitives$Bool` or a type with exactly one
 implicit constructor to it, a generic constructor binding its parameters
 from that type as any conversion does, and a generic `==` giving its
 result at the operand types (`Requirements.converts_to_bool`,
-`Requirements.result_at`); a compiler-provided type has no home and never
-does. The concept types of integer, decimal and
+`Requirements.result_at`). A generic `==` that would answer does not
+stand in for a selected direct one that does not, and a type with two
+`==` in one phase is ambiguous and satisfies nothing; a compiler-provided
+type has no home and never does. The concept types of integer, decimal and
 string literals satisfy it by the compiler's own `==` (`operators.md`
 §2.7, `Intrinsics.equal_signatures`), which `Operator_calls.operator` offers
 for two operands of one of those concept types and records as a call to

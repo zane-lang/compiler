@@ -237,6 +237,43 @@ let answers_requirement ~verbs ~satisfies (tid : Ty.type_id) (wanted : S.t) (c :
      let result = result_at wanted c in
      converts_to_bool ~verbs result && matches ~verbs ~satisfies { wanted with S.ret = result } c
 
+(* The `==` that an ordinary `a == b` over two values of [t] selects
+   (operators.md §2.7, Overloads.resolve): among the operators the home
+   package of [t] declares over two of its values, a direct one before a
+   generic one, whose inferred types satisfy the kinds of its parameters,
+   with the bindings that fill it. [None] when no `==` takes two [t]s or
+   two in one phase do, which makes such a comparison ambiguous. `Equal` is
+   satisfied by that operator alone, and a map literal is grouped by it
+   (Overloads.grouping), so the two agree. *)
+let equal_operator ~verbs ~satisfies (t : Ty.t) =
+  let t = Ty.strip_mode t in
+  let applies (s : S.t) =
+    match s.S.params with
+    | [ l; r ] when Some s.S.home = home t -> (
+        let unify subst (p : S.param) = Option.bind subst (fun subst -> Ty.unify ~open_:s.S.generics subst (Ty.strip_mode p.S.ty) t) in
+        match unify (unify (Some []) l) r with
+        | Some subst
+          when List.for_all
+                 (fun (q : Ty.param) ->
+                   match List.assoc_opt q.Ty.id subst with
+                   | Some (Ty.Type u) -> satisfies u q.Ty.of_kind
+                   | Some (Ty.Number _) -> true
+                   | None -> false)
+                 s.S.generics ->
+            Some (s, subst)
+        (* Default: an operator whose parameters do not both take [t], or whose inferred types miss
+           their kinds, takes no two [t]s. *)
+        | _ -> None)
+    (* Default: an operator of another arity or package takes no two [t]s. *)
+    | _ -> None
+  in
+  let found = List.filter_map applies (Verbs.operators verbs Sst.Nodes.Operator.Eq) in
+  let direct, generic = List.partition (fun ((s : S.t), _) -> s.S.generics = []) found in
+  match if direct <> [] then direct else generic with
+  | [ one ] -> Some one
+  (* Default: no `==` in the phase, or two, select nothing. *)
+  | _ -> None
+
 (* Whether [s] is `Equal`'s requirement, as a generic body applies it. *)
 let is_equal_requirement (s : S.t) = s.S.kind = S.Operator && s.S.name = "==" && s.S.home = S.Package ""
 
@@ -280,6 +317,12 @@ let missing env =
                   match satisfying with
                   | Some k -> satisfies target k
                   | None -> Ty.contains_failure wanted.S.ret || Ty.same target wanted.S.ret))
+          (* `Equal`'s `==` is answered by the operator a comparison of two
+             values of [t] selects, and by no other. *)
+          | S.Operator, _ when tid = Ty.equal_id -> (
+              match equal_operator ~verbs ~satisfies t with
+              | Some (c, _) -> answers_requirement ~verbs ~satisfies tid wanted c
+              | None -> false)
           (* Default: a verb, found among every signature of the package. *)
           | _ ->
           Verbs.fold_signatures

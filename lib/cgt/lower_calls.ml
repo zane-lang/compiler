@@ -500,14 +500,17 @@ and by_key w st ctx span ~into lit ~init left right body =
     Hashtbl.replace into l.T.Local.id b;
     (l, Stat.Let { id; value })
   in
+  (* A fold, so each entry's locals take their fresh ids in written order. *)
   let rows =
-    List.mapi
-      (fun i (k, _) ->
-        let k0, s0 = init i in
-        let kept, set = local kept_name bool k0 in
-        let source, own = local source_name index s0 in
-        (k, { T.Expr.kept; source }, [ set; own ]))
-      entries
+    List.rev
+      (snd
+         (List.fold_left
+            (fun (i, acc) (k, _) ->
+              let k0, s0 = init i in
+              let kept, set = local kept_name bool k0 in
+              let source, own = local source_name index s0 in
+              (i + 1, (k, { T.Expr.kept; source }, [ set; own ]) :: acc))
+            (0, []) entries))
   in
   let intrinsic key = List.assoc key Tst.Intrinsics.functions in
   let call key args ty =
