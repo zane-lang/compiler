@@ -181,32 +181,6 @@ but its result `List[X]` then holds a reference type in a value slot, which
 the kind check rejects. To reconcile, either the spec states the rule for
 every such verb, or the compiler checks the callee by name.
 
-## 25. Nothing converts to a type parameter, so no literal is grouped again by one
-
-**Spec** — [`generics.md`](https://github.com/zane-lang/spec/blob/4b8a604/spec/generics.md#87-a-map-literals-entries-are-read-into-lists)
-§8.7: where a parameter that a map literal is passed on to converts its
-keys, the program groups the kept entries again by the `==` of the type
-the keys convert to, with no exception for a type parameter. §5.2: an
-argument at a bare occurrence converts to the type fixed elsewhere through
-an implicit constructor
-([`types.md`](https://github.com/zane-lang/spec/blob/4b8a604/spec/types.md#42-coercion-sites)
-§4.2). Neither section states whether a kind may require an `implicit`
-constructor, which a generic body would need to convert a literal to a
-type parameter.
-
-**Compiler** — in a generic body, an argument whose parameter is fixed to
-a type parameter `K` converts to nothing, even when the kind of `K`
-declares an `implicit K(value @concepts$Int);` requirement: `both(seed, n)`,
-with `seed` of type `K`, `n` an `@concepts$Int` and `both` taking two `K`s,
-is a no-match. So the
-keys of a map literal never convert to a type parameter, and the second
-grouping has no such case to run (`Overloads.convert_expr`, whose
-`regroup` is set only for a key type that satisfies `Equal` through its
-own `==`). To reconcile, the spec
-states whether a kind may require an `implicit` constructor; if it may, the
-compiler converts through it and groups again by the `==` of the type the
-parameter takes in each instance.
-
 ---
 
 ## Closed
