@@ -49,7 +49,7 @@ let call_expr span node = expr span (S.Expr.VerbCall (verb_call span node))
 
 (* `~value`, as a whole expression. *)
 let flip span value =
-  call_expr span (S.Verb_call.Flip { value; abort_handle = None })
+  call_expr span (S.Verb_call.Flip { value; abort_handle = None; derived = false })
 
 (* ---------------------------------------------------------------------- *)
 (* Types                                                                   *)
@@ -297,6 +297,7 @@ and verb_call_of (x : C.Verb_call.t) : S.Verb_call.t =
            {
              value = expression value;
              abort_handle = option handler abort_handle;
+             derived = false;
            })
   | C.Verb_call.Op { op; left; right; abort_handle } ->
       derived_op span op (expression left) (expression right)
@@ -351,7 +352,7 @@ and derived_op span (op : C.Operator.t) left right ~written_right abort_handle
   | C.Operator.NotEq ->
       let equal = call_expr span (binop ~handle:None S.Operator.Eq left right) in
       verb_call span
-        (S.Verb_call.Flip { value = equal; abort_handle })
+        (S.Verb_call.Flip { value = equal; abort_handle; derived = true })
   (* `a > b` is `b < a`. *)
   | C.Operator.More ->
       verb_call span (binop ~swapped:true S.Operator.Less left right)
@@ -361,11 +362,11 @@ and derived_op span (op : C.Operator.t) left right ~written_right abort_handle
         call_expr span
           (binop ~handle:None ~swapped:true S.Operator.Less left right)
       in
-      verb_call span (S.Verb_call.Flip { value = less; abort_handle })
+      verb_call span (S.Verb_call.Flip { value = less; abort_handle; derived = true })
   (* `a >= b` is `~(a < b)`. *)
   | C.Operator.MoreEq ->
       let less = call_expr span (binop ~handle:None S.Operator.Less left right) in
-      verb_call span (S.Verb_call.Flip { value = less; abort_handle })
+      verb_call span (S.Verb_call.Flip { value = less; abort_handle; derived = true })
 
 (* ---------------------------------------------------------------------- *)
 (* Match                                                                   *)

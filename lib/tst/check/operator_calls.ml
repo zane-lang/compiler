@@ -150,10 +150,11 @@ let negated_literal span concept (value : T.Expr.t) =
   in
   mk node (Ty.Concept concept) span
 
-(* `~` on `a == b` that `Equal`'s requirement gave, as `a ~= b` is written
-   (generics.md §3.3, §3.8): its value is `@primitives$Bool`, which `~`
-   negates by `@operators$not`. *)
-let not_equal span (value : T.Expr.t) =
+(* The `~` that `a ~= b`, `a <= b` or `a >= b` applies to a result of
+   type `@primitives$Bool` (operators.md §2.3): a storage primitive has no
+   operators, so that `~` is `@operators$not`, and the derived operator
+   gives `@primitives$Bool` too. *)
+let negated_bool span (value : T.Expr.t) =
   let is_not (_, s) =
     match Intrinsics.row s with
     | Some { Intrinsic.lowering = Intrinsic.Operation Intrinsic.Not; _ } -> true
@@ -164,12 +165,11 @@ let not_equal span (value : T.Expr.t) =
   let callee = { T.Verb_ref.owner = s.S.owner; name = s.S.name; signature = s; instance = [] } in
   mk (T.Expr.Call { callee; args = [ T.Arg.Value value ]; handler = None }) Ty.bool_primitive span
 
-let flip env ~flow ctx span value handle =
+let flip env ~flow ctx span ~derived value handle =
   let value = expr env ctx value in
   match (value.T.Expr.ty, handle) with
   | Ty.Concept ((Ty.Integer_lit | Ty.Decimal_lit) as c), None -> negated_literal span c value
-  | t, None when Ty.same t Ty.bool_primitive && Hashtbl.mem (Env.instances env).equal_operators value.T.Expr.span ->
-      not_equal span value
+  | t, None when derived && Ty.same t Ty.bool_primitive -> negated_bool span value
   (* Default: only an unhandled number literal is negated in place; any other value, a new type
      included, calls the flip verb. *)
   | _ -> flip_call env ~flow ctx span value handle

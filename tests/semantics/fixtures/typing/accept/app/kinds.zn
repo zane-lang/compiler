@@ -72,6 +72,7 @@ Verdict ==(left Coin, right Coin) => Verdict(@operators$equal(left.face, right.f
 type Dial = struct { notch Int; }
 Dial(notch Int) => init{ notch; }
 Bool ==(left Dial, right Dial) => @operators$equal(left.notch, right.notch);
+Bool <(left Dial, right Dial) => @operators$lessThan(left.notch, right.notch);
 Bool matched(a T Equal, b T) => a == b;
 /// `a ~= b` is `~(a == b)`, and `~` on that `@primitives$Bool` is
 /// `@operators$not` (§3.8).
@@ -87,5 +88,10 @@ Unit compared() {
 	texts Bool = "a" == "b";
 	literals Bool = matched(1, 2);
 	strings Bool = unmatched("a", "b");
+	// A package's own `==` and `<` that give `@primitives$Bool` have their
+	// derived operators, each `~` `@operators$not` (operators.md §2.3).
+	turned Bool = Dial(Int(1)) ~= Dial(Int(2));
+	below Bool = Dial(Int(1)) <= Dial(Int(2));
+	above Bool = Dial(Int(1)) >= Dial(Int(2));
 	return Unit();
 }

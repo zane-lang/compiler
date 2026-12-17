@@ -28,7 +28,7 @@ and verb_call_in env ~flow ctx (vc : N.Verb_call.t) : T.Expr.t =
   | N.Verb_call.Constructor { name; args; abort_handle } -> constructor_call env ~flow ctx span name args abort_handle
   | N.Verb_call.Op { op; left; right; swapped; abort_handle } ->
       operator env ~flow ctx span op left right ~swapped abort_handle
-  | N.Verb_call.Flip { value; abort_handle } -> flip env ~flow ctx span value abort_handle
+  | N.Verb_call.Flip { value; abort_handle; derived } -> flip env ~flow ctx span ~derived value abort_handle
 
 (* A spawned call and a call marked `comptime` both run apart from the block
    they are written in, so neither takes a block argument (concurrency.md

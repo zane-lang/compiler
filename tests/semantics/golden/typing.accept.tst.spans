@@ -414,11 +414,21 @@ package app
             expr Var left | left
           expr Field notch | right.notch
             expr Var right | right
+  decl Verb < | Bool <(left Dial, right Di … n(left.notch, right.notch)
+    param left | left Dial
+    param right | right Dial
+    block | => @operators$lessThan(left.notch, right.notch)
+      stat Return | => @operators$lessThan(left.notch, right.notch)
+        expr Call @operators$lessThan | @operators$lessThan(left.notch, right.notch)
+          expr Field notch | left.notch
+            expr Var left | left
+          expr Field notch | right.notch
+            expr Var right | right
   decl Verb matched | Bool matched(a T Equal, b T) => a == b
   decl Verb unmatched | Bool unmatched(a T Equal, b T) => a ~= b
   decl Verb alike | Bool alike(a T Hashed, b T) => matched(a, b)
-  decl Verb compared | Unit compared() { coins Bo … a", "b"); return Unit(); }
-    block | { coins Bool = alike(Coin( … a", "b"); return Unit(); }
+  decl Verb compared | Unit compared() { coins Bo … (Int(2)); return Unit(); }
+    block | { coins Bool = alike(Coin( … (Int(2)); return Unit(); }
       stat Let | coins Bool = alike(Coin(Int(1)), Coin(Int(1)));
         local coins | coins
         expr Call alike | alike(Coin(Int(1)), Coin(Int(1)))
@@ -472,6 +482,36 @@ package app
         expr Call unmatched | unmatched("a", "b")
           expr Text_lit | "a"
           expr Text_lit | "b"
+      stat Let | turned Bool = Dial(Int(1)) ~= Dial(Int(2));
+        local turned | turned
+        expr Call @operators$not | Dial(Int(1)) ~= Dial(Int(2))
+          expr Op == | Dial(Int(1)) ~= Dial(Int(2))
+            expr Construct Dial | Dial(Int(1))
+              expr Construct @primitives$I64 | Int(1)
+                expr Integer_lit | 1
+            expr Construct Dial | Dial(Int(2))
+              expr Construct @primitives$I64 | Int(2)
+                expr Integer_lit | 2
+      stat Let | below Bool = Dial(Int(1)) <= Dial(Int(2));
+        local below | below
+        expr Call @operators$not | Dial(Int(1)) <= Dial(Int(2))
+          expr Op < swapped | Dial(Int(1)) <= Dial(Int(2))
+            expr Construct Dial | Dial(Int(1))
+              expr Construct @primitives$I64 | Int(1)
+                expr Integer_lit | 1
+            expr Construct Dial | Dial(Int(2))
+              expr Construct @primitives$I64 | Int(2)
+                expr Integer_lit | 2
+      stat Let | above Bool = Dial(Int(1)) >= Dial(Int(2));
+        local above | above
+        expr Call @operators$not | Dial(Int(1)) >= Dial(Int(2))
+          expr Op < | Dial(Int(1)) >= Dial(Int(2))
+            expr Construct Dial | Dial(Int(1))
+              expr Construct @primitives$I64 | Int(1)
+                expr Integer_lit | 1
+            expr Construct Dial | Dial(Int(2))
+              expr Construct @primitives$I64 | Int(2)
+                expr Integer_lit | 2
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Alias Int | alias Int = @primitives$I64
