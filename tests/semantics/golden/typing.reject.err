@@ -662,6 +662,10 @@ File "fixtures/typing/reject/bad/comptime.zn", line 147, characters 26-33:
 147 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
+File "fixtures/typing/reject/bad/comptime.zn", line 153, characters 37-41:
+153 |         k Int = comptime markedSame(sack.n);
+    |                                     ^^^^
+Error: a `comptime` call is evaluated at compile time, and `sack` is computed by a call to `Bushel`, which can exit and end a block the `comptime` call is not in
 File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 13-35:
 16 | Unit shelve(tin Tin[@concepts$Int]) => Unit();
    |             ^^^^^^^^^^^^^^^^^^^^^^

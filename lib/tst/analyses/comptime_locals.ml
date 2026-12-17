@@ -29,9 +29,10 @@
      other than in the blocks the path enters, since that write's place
      relative to the call is decided by the callee.
    A statement taken may not read capability-backed state, return from or
-   abort the verb, or call an exiting verb outside a block it holds. Whether
-   it writes is judged with the marked call's own writes, from the lifted
-   function (Optimize.Comptime_writes). *)
+   abort the verb, or, outside a block it holds, call an exiting verb or a
+   constructor omitting an entry whose default exits. Whether it writes is
+   judged with the marked call's own writes, from the lifted function
+   (Optimize.Comptime_writes). *)
 
 module T = Nodes
 module S = Signature
@@ -205,14 +206,15 @@ let leaves (s : T.Stat.t) =
   stat ~arm:false ~handler:false s
 
 (* The verb that [s] calls in its own frame, outside any block it holds, and
-   that can exit (Exits): its exit would end no block in the lifted
+   that can exit, or the constructor it calls there omitting an entry whose
+   default exits (Exits): its exit would end no block in the lifted
    function. *)
 let exiting_call exiting (s : T.Stat.t) =
   let rec expr (e : T.Expr.t) =
     match (e.T.Expr.node, Exits.callee e) with
     | T.Expr.Call { callee = { owner = S.Intrinsic ({ Intrinsic.exits = true; _ } as r); _ }; _ }, _ ->
         Some r.Intrinsic.spelling
-    | _, Some (id, name) when Hashtbl.mem exiting id -> Some name
+    | _, Some (_, name) when Exits.call_exits exiting e -> Some name
     (* Default: any other node, a new one included, exits only through a part that does, which the
        search below finds. *)
     | _ ->
