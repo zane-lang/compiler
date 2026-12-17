@@ -46,7 +46,7 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
       veiled
   in
   (* `==` over two literals of one concept type, which has no home
-     package: the compiler's own (generics.md §3.3). *)
+     package: the compiler's own (operators.md §2.7). *)
   let literal_equal =
     match (op.N.Operator.node, passed) with
     | N.Operator.Eq, [ l; r ] ->

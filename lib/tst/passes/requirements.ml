@@ -226,7 +226,7 @@ let missing env =
     match Hashtbl.find_opt answers key with
     | Some answer -> answer
     (* A concept type `==` compares answers `Equal` with the compiler's own
-       `==` (generics.md §3.3, Intrinsics.equal_signatures). *)
+       `==` (generics.md §3.3, §3.12, Intrinsics.equal_signatures). *)
     | None when tid = Ty.equal_id && List.exists (fun c -> Ty.same t (Ty.Concept c)) Intrinsics.compared_concepts -> None
     | None when Hashtbl.mem asking key -> None
     | None ->

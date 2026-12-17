@@ -545,9 +545,9 @@ let unsatisfied_because env (t : Ty.t) k =
       match ((if is_reference env o then r else v), missing_requirement env o k) with
       | true, Some (tid, _) when Ty.is_bare_literal o ->
           Printf.sprintf
-            "a bare literal fixes the parameter to its concept type, which has no home package, \
-             so it satisfies no kind that carries a requirement, as %s does; wrap the literal in \
-             a type that satisfies it, as `Int(0)` wraps `0`"
+            "a bare literal fixes the parameter to its concept type, which has no home package \
+             to declare what %s requires, and the compiler answers only `Equal` for a literal; \
+             wrap the literal in a type that satisfies it, as `Int(0)` wraps `0`"
             (quote tid.Ty.name)
       | true, Some (tid, _) when not (declared o) ->
           Printf.sprintf

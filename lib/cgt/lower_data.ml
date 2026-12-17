@@ -151,7 +151,7 @@ let rec entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Ex
      compiler bug and stops the build. *)
   | _ -> expected span "a map literal"
 
-(* `==` over two literals of one concept type (generics.md §3.3), as
+(* `==` over two literals of one concept type (operators.md §2.7), as
    lowering reads them through the parameters that name them: two numbers
    by value, folded; two strings by their text as written, folded when
    neither interpolates a value, and otherwise each joined in this scope

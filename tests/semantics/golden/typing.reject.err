@@ -1809,7 +1809,7 @@ Error: no method `barrage` accepts (bad$Catapult); the candidate is `@primitives
 File "fixtures/typing/reject/bad/requirements.zn", line 52, characters 5-6:
 52 |     0:tallied();
    |     ^
-Error: `@concepts$Int` fills the type parameter `T` of `tallied`, read from the argument for the parameter `this`, and does not satisfy its kind `Tallying`: a bare literal fixes the parameter to its concept type, which has no home package, so it satisfies no kind that carries a requirement, as `Tallying` does; wrap the literal in a type that satisfies it, as `Int(0)` wraps `0` (generics.md §3.6, §3.12)
+Error: `@concepts$Int` fills the type parameter `T` of `tallied`, read from the argument for the parameter `this`, and does not satisfy its kind `Tallying`: a bare literal fixes the parameter to its concept type, which has no home package to declare what `Tallying` requires, and the compiler answers only `Equal` for a literal; wrap the literal in a type that satisfies it, as `Int(0)` wraps `0` (generics.md §3.6, §3.12)
 File "fixtures/typing/reject/bad/requirements.zn", line 53, characters 5-21:
 53 |     Int(0):tallied();
    |     ^^^^^^^^^^^^^^^^

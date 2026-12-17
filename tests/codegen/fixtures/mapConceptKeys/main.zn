@@ -1,7 +1,7 @@
-/// `==` over two literals of one concept type (generics.md §3.3): integer
+/// `==` over two literals of one concept type (operators.md §2.7): integer
 /// and decimal literals by value, string literals by their text as
 /// written, with the values they interpolate in place, and `~=` its
-/// negation; a concept type satisfies `Equal`. A map literal whose keys are
+/// negation; those concept types satisfy `Equal` (generics.md §3.3). A map literal whose keys are
 /// literals is grouped by that `==` where it is written (§8.7), though a
 /// concept parameter passes it on to a reader whose keys convert, and the
 /// later value of a key written twice is read at the first key's place. A

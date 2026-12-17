@@ -204,7 +204,7 @@ let negate_signature =
     [ param "value" (Ty.Concept Ty.Integer_lit) ]
     (Ty.Concept Ty.Integer_lit)
 
-(* The concept types `==` compares (generics.md §3.3): two integer
+(* The concept types `==` compares (operators.md §2.7): two integer
    literals, two decimal literals or two string literals. *)
 let compared_concepts = [ Ty.Integer_lit; Ty.Decimal_lit; Ty.Text_lit ]
 
