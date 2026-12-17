@@ -146,5 +146,11 @@ Int markedLocals(n Int) {
 		stopper!markedStop();
 		i Int = comptime stopper:markedPeek();
 	});
+	// A local computed by a constructor call that omits an entry whose
+	// default exits (`Bushel`, values.zn), outside a block of its own.
+	markedEach(Int(1), {
+		sack Bushel = Bushel{ n = Int(4); }
+		k Int = comptime markedSame(sack.n);
+	});
 	return a;
 }

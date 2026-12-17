@@ -59,8 +59,34 @@ let callee e = Option.map (fun (id, (r : T.Verb_ref.t)) -> (id, r.T.Verb_ref.nam
 type reads =
   [ `Diagnostics ]
 
+(* What the analysis finds: the verbs that can exit, by declaration, and
+   the entry slots whose default exits, by constructor and slot. *)
+type t = { verbs : (int, unit) Hashtbl.t; defaults : (int * int, unit) Hashtbl.t }
+
+(* The slots of the constructor [id] whose default exits and that a call
+   writing the entries [fields] omits. *)
+let omitted_exits defaults id (fields : T.Field_value.t list) =
+  Hashtbl.fold
+    (fun (d, slot) () acc ->
+      if d = id && not (List.exists (fun (f : T.Field_value.t) -> f.T.Field_value.slot = slot) fields) then
+        slot :: acc
+      else acc)
+    defaults []
+
+(* Whether [e] itself is a call that can exit: a call to an exiting verb,
+   or a constructor call that omits an entry whose default exits. *)
+let call_exits t (e : T.Expr.t) =
+  (match callee e with Some (id, _) -> Hashtbl.mem t.verbs id | None -> false)
+  ||
+  match e.T.Expr.node with
+  | T.Expr.Construct_fields { ctor = { owner = S.Declared id; _ }; fields; _ } ->
+      omitted_exits t.defaults id fields <> []
+  (* Default: only a constructor call omits a default; any other node, a new one included, omits
+     none. *)
+  | _ -> false
+
 (* Reports each call to an exiting verb written in no block, and gives the
-   exiting verbs, by declaration. *)
+   exiting verbs and the exiting defaults ([t]). *)
 let run (env : reads Env.t) (p : T.Program.t) =
   let exiting = Hashtbl.create 8 in
   (* The entry slots whose default exits, by constructor: a default runs
@@ -80,16 +106,6 @@ let run (env : reads Env.t) (p : T.Program.t) =
           if List.exists (fun v -> expr_exits v <> []) (Bodies.values b) then
             Hashtbl.replace exiting b.Bodies.decl ())
     bodies;
-  (* The slots of [ctor] whose default exits and that a call writing the
-     entries [fields] omits. *)
-  let omitted_exits id (fields : T.Field_value.t list) =
-    Hashtbl.fold
-      (fun (d, slot) () acc ->
-        if d = id && not (List.exists (fun (f : T.Field_value.t) -> f.T.Field_value.slot = slot) fields) then
-          slot :: acc
-        else acc)
-      exiting_defaults []
-  in
   let report (e : T.Expr.t) message = Env.error env e.T.Expr.span message in
   (* [in_block]: whether the call is written in a block argument.
      [escape] receives each call in no block that can exit, with the error
@@ -108,7 +124,7 @@ let run (env : reads Env.t) (p : T.Program.t) =
     | _ -> ());
     (match e.T.Expr.node with
     | T.Expr.Construct_fields { ctor = { owner = S.Declared id; name; _ }; fields; _ }
-      when (not in_block) && omitted_exits id fields <> [] ->
+      when (not in_block) && omitted_exits exiting_defaults id fields <> [] ->
         escape e
           (Printf.sprintf
              "`%s` can exit through the default of an entry this call omits, which ends the \
@@ -182,4 +198,4 @@ let run (env : reads Env.t) (p : T.Program.t) =
           | _ -> ())
         root.T.Package.decls
   | [] -> ());
-  exiting
+  { verbs = exiting; defaults = exiting_defaults }

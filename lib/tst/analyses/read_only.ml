@@ -163,6 +163,8 @@ type walk = {
   summaries : summary Fixpoint.t;
   (* The block parameters each verb runs more than once. *)
   multi : (int * int, unit) Hashtbl.t;
+  (* The verbs and the defaults that can exit (Exits.run). *)
+  exiting : Exits.t;
   (* The taint of each local in the body or lambda being walked: a lambda
      captures nothing (concurrency.md §5.2), so its body has a table of its
      own. *)
@@ -180,7 +182,74 @@ type walk = {
   resolved : Taint.t By_node.t;
   (* The value of each call the call hook computed, by the call. *)
   calls : Taint.t By_node.t;
+  (* What each local held where a block argument returned from the verb or
+     lambda: the code after the call never sees it, but the summary's
+     [into_this] does. *)
+  left : (int, Taint.t) Hashtbl.t;
 }
+
+(* Whether running [e] can leave the block it is written in other than by
+   a `return`: an `@controlflow$exitFromCall`, a call to a verb that can
+   exit or a constructor call that omits an entry whose default exits,
+   which ends the block its call is written in (control-flow.md §4.2), or
+   an abort that no handler on the call itself takes, which a
+   handler in the same body can catch, so the code after that handler
+   runs. A lambda's body is its own frame. *)
+let rec bypasses exiting (e : T.Expr.t) =
+  let aborts (s : S.t) handler = s.S.abort <> None && handler = None in
+  let own =
+    match e.T.Expr.node with
+    | T.Expr.Call { callee = { owner = S.Intrinsic { Intrinsic.exits = true; _ }; _ }; _ } -> true
+    | T.Expr.Call { callee = r; handler; _ }
+    | T.Expr.Construct { ctor = r; handler; _ }
+    | T.Expr.Construct_fields { ctor = r; handler; _ }
+    | T.Expr.Op { impl = r; handler; _ }
+    | T.Expr.Flip { impl = r; handler; _ } ->
+        aborts r.T.Verb_ref.signature handler
+    | T.Expr.Call_value { callee; handler; _ } -> (
+        match callee.T.Expr.ty with Ty.Verb v -> v.Ty.abort <> None && handler = None
+        (* Default: a callee of no function type is a checker error, reported there. *)
+        | _ -> false)
+    (* Default: any other node, a new one included, leaves no block by itself. *)
+    | _ -> false
+  in
+  own
+  || Exits.call_exits exiting e
+  || List.exists
+       (function
+         | Traverse.Same x -> bypasses exiting x
+         | Traverse.Arm b | Traverse.Handler b | Traverse.Block b -> stats_bypass exiting b.T.Block.stats
+         | Traverse.Lambda _ -> false)
+       (Traverse.parts e)
+
+and stats_bypass exiting stats =
+  List.exists
+    (fun (st : T.Stat.t) ->
+      (match st.T.Stat.node with T.Stat.Abort _ -> true
+       (* Default: any other statement leaves only through the expressions it runs. *)
+       | _ -> false)
+      || List.exists (bypasses exiting) (Traverse.stat_exprs st))
+    stats
+
+(* Whether a block argument returns in its own statements, so that each run
+   of it ends the verb or lambda when a `return` there gives its result:
+   nothing it runs before that `return`, or in it, can leave the block
+   without returning and resume the code after the call ([bypasses]). *)
+let leaves exiting (fr : Flow.frame) (p : Call.pass) =
+  match (fr.Flow.ret, p.Call.arg) with
+  | Flow.Result _, T.Arg.Block b -> (
+      let rec upto acc = function
+        | [] -> None
+        | ({ T.Stat.node = T.Stat.Return _; _ } as st) :: _ -> Some (List.rev (st :: acc))
+        (* Default: every statement before the first `return` runs ahead of it. *)
+        | st :: rest -> upto (st :: acc) rest
+      in
+      match upto [] b.T.Block.stats with
+      | Some run -> not (stats_bypass exiting run)
+      | None -> false)
+  (* Default: a `return` in a match arm gives the match's value, and the code after the match
+     runs; any other argument, a new form included, ends nothing. *)
+  | _ -> false
 
 let found table (e : T.Expr.t) = Option.value ~default:Taint.empty (By_node.find_opt table e)
 let set table (e : T.Expr.t) t = By_node.replace table e t
@@ -464,7 +533,20 @@ let hooks env w =
     List.iter (fun (b : T.Local.t) -> Hashtbl.replace w.taints b.T.Local.id Taint.empty) (Bindings.handler h);
     set w.resolved e Taint.empty
   in
-  let block_arg _ (call : T.Expr.t) (p : Call.pass) run =
+  let rec block_arg fr (call : T.Expr.t) (p : Call.pass) run =
+    if leaves w.exiting fr p then begin
+      let before = Hashtbl.copy w.taints in
+      runs call p run;
+      (* A block that returns in its own statements ends the verb whenever
+         it runs, so what it stored reaches nothing after it: the code after
+         the call runs only where the block did not (effects.md §4.4). The
+         stores still reach the caller through `this`, so they are kept in
+         [left] for the summary. *)
+      Hashtbl.iter (fun id t -> Hashtbl.replace w.left id (Taint.union t (Option.value ~default:Taint.empty (Hashtbl.find_opt w.left id)))) w.taints;
+      w.taints <- before
+    end
+    else runs call p run
+  and runs call p run =
     if Option.value ~default:true (List.nth_opt (Repeats.often w.multi call) p.Call.index) then begin
       (* A block argument run more than once sees the taints the previous run
          stored, so the block is walked silently until those taints stop
@@ -552,12 +634,13 @@ type 'env body = {
   run : Taint.t Flow.hooks -> unit;
 }
 
-let walk_body summaries multi ~report (b : _ body) =
+let walk_body summaries multi exiting ~report (b : _ body) =
   let w =
     {
       report = ref report;
       summaries;
       multi;
+      exiting;
       taints = Hashtbl.create 32;
       origins = Hashtbl.create 8;
       returned = Taint.empty;
@@ -565,6 +648,7 @@ let walk_body summaries multi ~report (b : _ body) =
       arms = By_node.create 8;
       resolved = By_node.create 8;
       calls = By_node.create 32;
+      left = Hashtbl.create 8;
     }
   in
   let writable_this =
@@ -587,7 +671,9 @@ let walk_body summaries multi ~report (b : _ body) =
   let into_this =
     match b.params with
     | this :: _ when writable_this && this.T.Parameter.subject ->
-        Taint.remove (elem 0 [] []) (to_index (taint_of w this.T.Parameter.local))
+        let id = this.T.Parameter.local.T.Local.id in
+        let left = Option.value ~default:Taint.empty (Hashtbl.find_opt w.left id) in
+        Taint.remove (elem 0 [] []) (to_index (Taint.union left (taint_by_id w id)))
     | _ -> Taint.empty
   in
   Option.iter (fun d -> Fixpoint.add w.summaries d { result = to_index w.returned; into_this }) b.decl
@@ -622,10 +708,10 @@ type reads =
   | `Provenance
   | `Types ]
 
-let run (env : reads Env.t) ~multi (p : T.Program.t) =
+let run (env : reads Env.t) ~multi ~exiting (p : T.Program.t) =
   let summaries = summaries () in
   let bodies = bodies env p in
   (* Every body's summary starts empty, so a callee not yet walked is not
      mistaken for a callee that has no body to walk. *)
   List.iter (fun (b : _ body) -> Option.iter (Fixpoint.start summaries) b.decl) bodies;
-  Fixpoint.settle summaries bodies (walk_body summaries multi)
+  Fixpoint.settle summaries bodies (walk_body summaries multi exiting)

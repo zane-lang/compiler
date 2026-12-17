@@ -94,9 +94,10 @@ other statements. A write after the call changes nothing the call sees.
 
 A statement taken is held to the rules the marked call's arguments are: no
 call in it, other than a marked call, is given a value that reaches a
-capability, and nothing in it returns from or aborts the verb. Nor may it
-call an exiting verb outside a block of its own, since the exit would end
-no block in the lifted function. Whether a statement taken writes
+capability, and nothing in it returns from or aborts the verb. Nor may it,
+outside a block of its own, call an exiting verb or a constructor that
+omits an entry whose default exits, since the exit would end no block in
+the lifted function. Whether a statement taken writes
 capability-backed state is judged with the marked call's own writes (ct-K7).
 
 A foreign variable is fixed where it is declared, since a foreign
