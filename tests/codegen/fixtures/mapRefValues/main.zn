@@ -1,0 +1,85 @@
+/// A map literal's values read as references (generics.md §8.7): settled
+/// owners mint references, `&` values are copied, and one literal may hold
+/// both; the owners stay where they are, so a write to one after the list is
+/// built shows through it. A `@concepts$Map[K, &V]` parameter passes on to
+/// `List.keys`, with `V` the reference type, and to `ListRef.refValues`.
+/// Each entry runs once, in written order. Each check prints `yes` when it
+/// holds and `no` when it does not, after the labels the entries print as
+/// they run.
+package mapRefValues;
+
+alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
+alias String = @primitives$String;
+alias Unit = @primitives$Unit;
+alias List[T Type] = @primitives$List[T];
+alias ListRef[T Either] = @primitives$ListRef[T];
+
+type Jar = #struct {
+	beans I64;
+}
+Jar(beans I64) => init{ beans; }
+
+Unit check(ok Bool) {
+	yes String.escaped("yes\n");
+	no String.escaped("no\n");
+	@controlflow$branch(ok, {
+		@program$console!print(yes);
+	});
+	@controlflow$branch(@operators$not(ok), {
+		@program$console!print(no);
+	});
+	return Unit();
+}
+
+Bool same(a I64, b I64) => @operators$equal(a, b);
+
+/// `n`, after printing `label`.
+I64 tick(label String, n I64) {
+	@program$console!print(label);
+	return n;
+}
+
+/// `j`, after printing `label`.
+&Jar pick(label String, j &Jar) {
+	@program$console!print(label);
+	return j;
+}
+
+/// The first key and the number of references of a literal whose values
+/// are passed as `&V`, as one number: the first key times 1000, plus the
+/// number of entries.
+I64 tally(values @concepts$Map[I64, &V #Type]) {
+	keys List[I64] = @primitives$List.keys(values);
+	refs ListRef[&V] = @primitives$ListRef.refValues(values);
+	return @operators$add(@operators$multiply(keys[I64(1)], I64(1000)), refs:size());
+}
+
+/// The beans of each value, the first times 10 plus the last.
+I64 firstLast(values @concepts$Map[I64, &Jar]) {
+	refs ListRef[&Jar] = @primitives$ListRef.refValues(values);
+	return @operators$add(@operators$multiply(refs[I64(1)].beans, I64(10)), refs[refs:size()].beans);
+}
+
+Unit main() {
+	red Jar(I64(1));
+	blue Jar(I64(2));
+	b &Jar = blue;
+	// Settled owners, `&` values, and both in one literal.
+	check(same(firstLast({ I64(1), red; I64(2), blue; }), I64(12)));
+	check(same(firstLast({ I64(1), b; I64(2), b; }), I64(22)));
+	check(same(firstLast({ I64(1), red; I64(2), b; }), I64(12)));
+	// The references name the owners, which stay where they are.
+	held ListRef[&Jar] = @primitives$ListRef.refValues({ I64(1), red; I64(2), b; });
+	red.beans = I64(5);
+	check(same(@operators$add(@operators$multiply(held[I64(1)].beans, I64(10)), held[I64(2)].beans), I64(52)));
+	check(same(red.beans, I64(5)));
+	// Passed on as a parameter; each entry runs once, key before value.
+	n I64 = tally({
+		tick(String("k1"), I64(3)), pick(String("v1"), red);
+		tick(String("k2"), I64(4)), pick(String("v2"), b);
+	});
+	@program$console!print(String.escaped("\n"));
+	check(same(n, I64(3002)));
+	return Unit();
+}

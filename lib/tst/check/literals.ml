@@ -89,11 +89,16 @@ let text_literal env ctx span written =
    nothing searches for a common type. The exception is a literal that mixes
    owners of one type and references to that type, which only `&T` elements
    accept (generics.md §8.4). *)
+(* The type that owns an entry: a reference's target, or the entry's own type. *)
+let owned (i : T.Expr.t) =
+  match i.T.Expr.ty with
+  | Ty.Reference t -> t
+  (* Default: only a reference entry is owned through its target; every other type, a new one
+     included, is its own owner type. *)
+  | t -> t
+
 let array_literal env ctx span items =
   let items = List.map (expr env ctx) items in
-  (* Default: only a reference element is owned through its target; every other type, a new one
-     included, is its own owner type. *)
-  let owned (i : T.Expr.t) = match i.T.Expr.ty with Ty.Reference t -> t | t -> t in
   match items with
   | [] ->
       error env span "an array literal holds at least one element; name the type to build an empty one";
@@ -121,12 +126,24 @@ let array_literal env ctx span items =
         (Ty.Concept (Ty.Array_lit (first.T.Expr.ty, Ty.Known (List.length items))))
         span
 
+(* syntax.md §2.10: every key has one type and every value has one type. As
+   for an array literal, the exception is a literal whose values are owners
+   of one type and references to that type, which only an `&V` parameter
+   accepts (generics.md §8.7). *)
 let map_literal env ctx span entries =
   let entries = List.map (fun (k, v) -> (expr env ctx k, expr env ctx v)) entries in
+  let values = List.map snd entries in
   match entries with
   | [] ->
       error env span "a map literal holds at least one entry";
       invalid span
+  | (k0, v0) :: _
+    when (not (Ty.is_ref (owned v0)))
+         && List.exists (fun (v : T.Expr.t) -> Ty.is_ref v.T.Expr.ty) values
+         && List.exists (fun (v : T.Expr.t) -> not (Ty.is_ref v.T.Expr.ty)) values
+         && List.for_all (fun v -> Ty.agrees (owned v) (owned v0)) values
+         && List.for_all (fun ((k : T.Expr.t), _) -> Ty.agrees k.T.Expr.ty k0.T.Expr.ty) entries ->
+      mk (T.Expr.Map_lit entries) (Ty.Concept (Ty.Mixed_map_lit (k0.T.Expr.ty, owned v0))) span
   | (k0, v0) :: rest ->
       List.iter
         (fun ((k : T.Expr.t), (v : T.Expr.t)) ->

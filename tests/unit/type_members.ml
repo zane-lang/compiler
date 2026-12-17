@@ -41,8 +41,9 @@ let tag : Ty.t -> int = function
   | Ty.Param _ -> 14
   | Ty.Veiled _ -> 15
   | Ty.Error -> 16
+  | Ty.Concept (Ty.Mixed_map_lit _) -> 17
 
-let count = 17
+let count = 18
 let leaf () = Ty.Param (Ty.fresh_param Test_params.counter ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind)
 let id name = { Ty.package = "app"; name }
 
@@ -80,6 +81,7 @@ let constructors check =
       (Ty.Concept (Ty.Array_lit (a, Ty.Known 2)), [ (Types.Entry, a) ]);
       (Ty.Concept (Ty.Mixed_lit (a, Ty.Known 2)), [ (Types.Entry, a) ]);
       (Ty.Concept (Ty.Map_lit (a, b)), [ (Types.Entry, a); (Types.Entry, b) ]);
+      (Ty.Concept (Ty.Mixed_map_lit (a, b)), [ (Types.Entry, a); (Types.Entry, b) ]);
       (Ty.Concept (Ty.Block a), [ (Types.Block_value, a) ]);
       (Ty.Concept Ty.Block_arg, []);
       (Ty.Concept Ty.Type_value, []);

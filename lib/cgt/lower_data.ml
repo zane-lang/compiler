@@ -91,9 +91,10 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
      compiler bug and stops the build. *)
   | _ -> no_array ()
 
-(* `List.keys`, `List.values` or `ListRef.values` of a map literal
-   (generics.md §8.7): a new list, and one `push` per entry written, in
-   written order, of the entry's key or value; then the list moves out into
+(* `List.keys`, `List.values`, `ListRef.values` or `ListRef.refValues` of a
+   map literal (generics.md §8.7): a new list, and one `push` per entry
+   written, in written order, of the entry's key or value, a value pushed
+   onto a `ListRef[&V]` as a reference; then the list moves out into
    wherever the call's value goes. The literal's entries were held in slots
    where it is written (Capture.walk), so reading the keys and the
    values of one literal evaluates no entry twice. A literal written

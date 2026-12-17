@@ -576,8 +576,10 @@ let check_overload_set env what (sigs : (decl * S.t) list) =
     | _ ->
     match Ty.strip_mode t with
     | Ty.Concept (Ty.Array_lit _) as t -> Entries.map_ty Nodes.Part.Elements Ty.strip_mode t
-    (* Default: only an array literal's elements are passed without their mode; any other type, a
-       new one included, is passed as written. *)
+    (* A map literal of owners matches `&V` values too (generics.md §8.7). *)
+    | Ty.Concept (Ty.Map_lit _) as t -> Entries.map_ty Nodes.Part.Values Ty.strip_mode t
+    (* Default: only an array literal's elements and a map literal's values are passed without
+       their mode; any other type, a new one included, is passed as written. *)
     | t -> t
   in
   let modes t = Ty.without_mut (passing t) in

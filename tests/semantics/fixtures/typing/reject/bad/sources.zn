@@ -116,6 +116,27 @@ Unit typed() {
 	return Unit();
 }
 
+/// A map literal's values passed as `&V` arrive as `ArrayRef.refs` elements
+/// do (generics.md §8.7): a settled owner mints a reference and an `&` value
+/// is copied, but a roaming owner, a made value and a value type do not. A
+/// literal of owners and references both is legal only there (syntax.md
+/// §2.10): `List.keys`, `List.values` and `ListRef.values` take its values,
+/// and so refuse it.
+Unit mapped() {
+	bell Bell(Int(6));
+	spare ^Bell = Bell(Int(7));
+	rung &Bell = bell;
+	count Int(1);
+	held @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), bell; Int(2), rung; });
+	moving @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), spare; });
+	made @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), Bell(Int(8)); });
+	counts @primitives$ListRef.refValues({ Int(1), count; });
+	bellKeys @primitives$List[Int] = @primitives$List.keys({ Int(1), bell; Int(2), rung; });
+	valued @primitives$List[Int] = @primitives$List.values({ Int(1), bell; Int(2), rung; });
+	owned @primitives$ListRef[^Bell] = @primitives$ListRef.values({ Int(1), bell; Int(2), rung; });
+	return Unit();
+}
+
 /// A constructor's own `@concepts$Array` parameter may write the mode of its
 /// elements as `^T Type` or `&T Type`, and the elements are checked as at
 /// `ArrayRef.roaming` and `ArrayRef.refs`. Elsewhere in a signature a marked

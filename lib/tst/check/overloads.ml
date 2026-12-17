@@ -130,7 +130,14 @@ let held_literal dst (arg : Pending.t) =
     )
     when not (Ty.is_ref t) ->
       Pending.Value { e with T.Expr.ty = Ty.Concept (Ty.Array_lit (element, n)) }
-  (* Default: only an array literal of owners passed to `&T` elements changes its type; any other
+  (* A map literal whose values are passed as `&V` likewise (generics.md
+     §8.7). *)
+  | ( Ty.Concept (Ty.Map_lit (_, (Ty.Reference _ as value))),
+      Pending.Value
+        ({ T.Expr.node = T.Expr.Map_lit _; ty = Ty.Concept (Ty.Map_lit (k, t) | Ty.Mixed_map_lit (k, t)); _ } as e) )
+    when not (Ty.is_ref t) ->
+      Pending.Value { e with T.Expr.ty = Ty.Concept (Ty.Map_lit (k, value)) }
+  (* Default: only an array or map literal of owners passed as `&` changes its type; any other
      argument, a new node or type included, keeps its type. *)
   | _ -> arg
 

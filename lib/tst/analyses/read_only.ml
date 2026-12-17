@@ -91,7 +91,7 @@ let carries env (t : Ty.t) =
          takes a literal's taint from its entries, and calls [carries] on a
          parameter's, a field's or a result's type, which no program writes
          as a mixed literal. *)
-      | Ty.Concept (Ty.Mixed_lit _) -> true
+      | Ty.Concept (Ty.Mixed_lit _ | Ty.Mixed_map_lit _) -> true
       (* A function value captures nothing, and a type that failed to type
          holds no value. The members of the rest are followed. *)
       | Ty.Named _ | Ty.Roaming _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Error | Ty.Veiled _ | Ty.Verb _ -> false)

@@ -131,7 +131,7 @@ the class of the machine operation it is (`Cgt.Machine.folds` of what
 | `@math$` approximate functions, and `fma` on an `F32` | `Math` | input |
 | `String` `+ ==`, `String(…)` | `Text_join`, `Text_equal`, `Text` | computed |
 | `parseI64`, `parseF64`, `parseF64At` | `Parse_i64`, `Parse_f64`, `Parse_f64_at` | computed |
-| `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `push`, `size`, `[]` | `List_new`, `Make_list`, `Push`, `Member`, `List_at` | computed |
+| `List(T)`, `ListRef(T)`, `List.keys`, `List.values`, `ListRef.values`, `ListRef.refValues`, `push`, `size`, `[]` | `List_new`, `Make_list`, `Push`, `Member`, `List_at` | computed |
 | `remove`, `swapRemove` | `List_at` and a `Take`, then `List_remove` or `List_swap_remove` | computed |
 | `appendRange`, `appendOwn`, `copyRange`, `sort`, `sortBy`, `sameRange`, `hashRange` | `List_append`, `List_copy`, `List_sort`, `List_sort_by`, `List_same`, `List_hash` | input |
 | `hashBytes`, `ByteSet(flags)`, `findAny`, `findPair` | `Text_hash`, `Byte_set`, `Text_find_any`, `Text_find_pair` | input |

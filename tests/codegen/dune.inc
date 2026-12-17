@@ -7889,6 +7889,128 @@
   (diff golden/mapEntries.out mapEntries.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/mapRefValues))
+ (targets mapRefValues.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapRefValues.exe --package fixtures/mapRefValues)))
+
+(rule
+ (deps (source_tree fixtures/mapRefValues))
+ (targets mapRefValues.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapRefValues.optimized.exe --optimize --package fixtures/mapRefValues)))
+
+(rule
+ (deps (source_tree fixtures/mapRefValues))
+ (targets mapRefValues.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapRefValues.tiered.exe --tiered --package fixtures/mapRefValues)))
+
+(rule
+ (deps (source_tree fixtures/mapRefValues))
+ (targets mapRefValues.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up mapRefValues.tier1 --package fixtures/mapRefValues)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapRefValues.checked.out.actual
+    (run ./mapRefValues.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapRefValues.out mapRefValues.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapRefValues.unchecked.out.actual
+    (run ./mapRefValues.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapRefValues.out mapRefValues.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapRefValues.optimized.checked.out.actual
+    (run ./mapRefValues.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapRefValues.out mapRefValues.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapRefValues.optimized.unchecked.out.actual
+    (run ./mapRefValues.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapRefValues.out mapRefValues.optimized.unchecked.out.actual)))
+
+(rule
+ (deps mapRefValues.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapRefValues.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapRefValues.tiered.checked.out.actual
+    (run ./mapRefValues.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapRefValues.out mapRefValues.tiered.checked.out.actual)))
+
+(rule
+ (deps mapRefValues.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapRefValues.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapRefValues.tiered.unchecked.out.actual
+    (run ./mapRefValues.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapRefValues.out mapRefValues.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/math))
  (action
   (with-stdout-to

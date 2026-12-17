@@ -12,6 +12,10 @@ Unit consume(engine &Engine) => Unit();
 Unit fleet(engines @concepts$Array[^T Type, n @concepts$Int]) => Unit();
 Unit fleet(engines @concepts$Array[T Type, n @concepts$Int]) => Unit();
 
+/// So is a map literal's value mode (generics.md §8.7).
+Unit garage(engines @concepts$Map[Int, Engine]) => Unit();
+Unit garage(engines @concepts$Map[Int, &Engine]) => Unit();
+
 /// A function value that does not declare `mut` would match both.
 Unit tune(f [Unit|this Engine]) => Unit();
 Unit tune(f [Unit|this Engine] mut) => Unit();

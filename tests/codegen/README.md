@@ -457,6 +457,12 @@ makes of them.
   included, in written order; each entry run once, key before value, though
   the body reads the literal twice; string keys; owners moving into a
   `ListRef`; and a spawned call, whose entries become its arguments.
+- `mapRefValues` reads a map literal's values as references with
+  `ListRef.refValues` (generics.md §8.7): settled owners, `&` values, and
+  both in one literal (syntax.md §2.10); the owners stay put, so a later
+  write to one shows through the list; and a `@concepts$Map[K, &V]`
+  parameter passed on to `List.keys` and `ListRef.refValues`, each entry
+  run once, key before value.
 - `workers` runs workers (control-flow.md §3.7) through methods on a
   subject of any type: a step run until it returns false, with a limit
   read from the arguments so that no build folds it, one that returns false

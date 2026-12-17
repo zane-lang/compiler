@@ -348,7 +348,7 @@ let members t (ty : Ty.t) =
   | Ty.Roaming x -> [ plain Owned x ]
   | Ty.Concept (Ty.Block _) -> List.map (plain Block_value) (Ty.children ty)
   | Ty.Concept
-      (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _ | Ty.Block_arg | Ty.Type_value)
+      (Ty.Integer_lit | Ty.Decimal_lit | Ty.Text_lit | Ty.Array_lit _ | Ty.Mixed_lit _ | Ty.Map_lit _ | Ty.Mixed_map_lit _ | Ty.Block_arg | Ty.Type_value)
     ->
       List.map (plain Entry) (Ty.children ty)
   | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> []

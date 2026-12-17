@@ -14,8 +14,9 @@ fewer, so that the count follows the code down and a removed exception does
 not stay listed.
 
 1. Tst.Entries (lib/tst/model/entries.ml). Outside the files listed in
-   LITERAL_PAYLOADS, the constructors of a literal, `Array_lit`, `Map_lit`
-   and `Mixed_lit`, as a typed expression or as a concept type, are written
+   LITERAL_PAYLOADS, the constructors of a literal, `Array_lit`, `Map_lit`,
+   `Mixed_lit` and `Mixed_map_lit`, as a typed expression or as a concept
+   type, are written
    only with a wildcard payload (`T.Expr.Array_lit _`), which tells the
    kinds apart. A pass that needs a literal's entries or entry types asks
    Tst.Entries for them.
@@ -75,22 +76,25 @@ LITERAL_PAYLOADS = {
         "the module itself: the one place that knows a literal expression's entries "
         "and builds an array literal from them (the concept type's shape lives in Ty.literal)",
     ),
-    "lib/tst/check/literals.ml": (6, "the literal checker builds each literal and its concept type"),
-    "lib/tst/model/intrinsics.ml": (3, "builds the concept types that intrinsic signatures take"),
+    "lib/tst/check/literals.ml": (8, "the literal checker builds each literal and its concept type"),
+    "lib/tst/model/intrinsics.ml": (4, "builds the concept types that intrinsic signatures take"),
     "lib/tst/passes/type_decls.ml": (
         2,
         "resolves a written `@concepts$Array[T, n]` or `@concepts$Map[K, V]` into its type",
     ),
     "lib/tst/model/ty.ml": (
-        17,
+        29,
         "the type's own operations: Ty.literal, the one place that knows a literal concept "
-        "type's shape, which Ty.components and Entries read (six); to_string and canonical, "
-        "which spell a concept type (six); held_as, which retypes a mixed array literal as "
-        "`&T` elements (four); and fixes_no_type, which reads an array literal's element type (one)",
+        "type's shape, which Ty.components and Entries read (eight); to_string and canonical, "
+        "which spell a concept type (eight); held_as, which retypes an array literal as `&T` "
+        "elements and a map literal as `&V` values, and fills an either-kind `V` from a map of "
+        "`&` values (eleven); and fixes_no_type, which reads an array literal's element type and a map literal's "
+        "value type (two)",
     ),
     "lib/tst/check/overloads.ml": (
-        8,
-        "held_literal retypes a mixed array literal as `&T` elements, and literal_length and "
+        12,
+        "held_literal retypes an array literal as `&T` elements and a map literal as `&V` "
+        "values, and literal_length and "
         "entry_parts compare two literal types' kinds and lengths, where a mixed array differs "
         "from an array; they read the payload for what it is, not for its entries",
     ),
@@ -158,7 +162,7 @@ NAMESPACES = "primitives|concepts|operators|math|controlflow|runtime|filesystem|
 # line. A keyword after a constructor that takes no payload here is no name.
 KEYWORDS = "of|as|let|in|when|with|then|else|and|or|match|fun|function|if|begin|end|mod|land|lor"
 LITERAL = re.compile(
-    r"\b(?:Array_lit|Map_lit|Mixed_lit)\b\s*"
+    r"\b(?:Array_lit|Map_lit|Mixed_lit|Mixed_map_lit)\b\s*"
     rf"(?!(?:{KEYWORDS})\b)"
     r"(?:\(|\[|\{|[a-z][A-Za-z0-9_']*|_[A-Za-z0-9_']+)"
 )
