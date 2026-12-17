@@ -1723,12 +1723,40 @@ test passing.
     parameter for each key and each value instead
     (`Lower_spawn.specialized`), and is specialized for the number of
     entries.
-  - **The constructor pushes.** `Lower_data.entries` makes an empty list
-    and lowers one `push` per entry written, so a key written twice is in
-    the list twice; deciding which value a repeated key keeps is the
-    library's. A literal written straight into the constructor was held
-    by no caller, so the constructor evaluates each entry's other half in
-    its place, in written order, and holds it in a slot that drops it.
+  - **The literal is grouped once, where it is written.** The checker
+    gives a map literal whose keys reach a reader the comparison it is
+    grouped by: a lambda `(left K, right K)` that calls `K`'s `==` and
+    gives `@primitives$Bool`, through `K`'s implicit constructor when `==`
+    returns another type (`Overloads.grouping`). Keys that are literals,
+    integer, decimal or string, are compared by the compiler's own `==`
+    over their concept type, which lowering folds once both literals are
+    known and runs on the joined text when a string interpolates a value
+    (`Lower_data.equal_literal`). The literal is grouped by the type its
+    keys have where it is written. Where the literal's
+    entries are held (`Lower_calls.captured`), lowering adds two locals per
+    entry: a flag that it is kept, set, and the position of the entry whose
+    value it reads, its own. It compares each entry's key with each earlier
+    kept key, in written order; the first that `==` finds equal reads the
+    later entry's value from then on, and the later entry's flag is
+    cleared. A literal given to a spawned call is held and grouped this way
+    before the call starts, each argument written before it held first, in
+    written order (`Lower_spawn.grouped_here`). The locals are held
+    beside the entries, so a callee the literal is passed on to, and a
+    spawned call's function, read the same grouping. A parameter that the
+    literal is passed on to and that converts its keys groups the kept
+    entries again, by the `==` of the type the keys convert to
+    (generics.md §8.7): the checker records that comparison on the
+    conversion (`Coerce_elements`'s `regroup`), lowering marks the
+    converted literal to be grouped again (`T.Expr.Again`), and where its
+    converted keys are held, two new locals per entry start as the first
+    grouping's and the comparison runs among the entries still kept, the
+    same way. A value replaced there is dropped there.
+  - **The constructor pushes the kept entries.** `Lower_data.entries`
+    makes an empty list and pushes, in written order, each kept entry's key,
+    or the value of the entry its position names. A literal written
+    straight into the constructor was held by no caller, so the constructor
+    holds and groups it in its own scope first. A replaced value stays in
+    the slot it was held in, which drops it.
 - **How a value crosses a call.** low-L6 lends a value parameter by the address
   of the caller's slot and low-L7 has a result written into a destination the
   caller names. Lowering passes and returns value types, a reference-type

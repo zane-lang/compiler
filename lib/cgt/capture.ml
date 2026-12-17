@@ -109,6 +109,20 @@ let leaf name ty (source : T.Expr.t) =
      elements of a map's value `[effect(), I64(2)]`, run where the outer
      literal is written.
    - Any other literal has no leaves. *)
+(* A grouping's flags, each stored as a leaf of its own after the
+   entries (Lower_calls.grouped). *)
+let held_rows ~store rows =
+  let local name (l : T.Local.t) =
+    store (leaf name l.T.Local.ty { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty; span = l.T.Local.span })
+  in
+  let row acc { T.Expr.kept; source } =
+    let k = local kept_name kept in
+    let s = local source_name source in
+    (fst k @ fst s, { T.Expr.kept = snd k; source = snd s }) :: acc
+  in
+  let held = List.rev (List.fold_left row [] rows) in
+  (List.concat_map fst held, List.map snd held)
+
 let rec walk ctx span ~store (lit : T.Expr.t) =
   match lit.T.Expr.node with
   | T.Expr.Text_lit pieces ->
@@ -122,8 +136,22 @@ let rec walk ctx span ~store (lit : T.Expr.t) =
       (* A fold, so each piece runs [store] in written order. *)
       let held = List.rev (List.fold_left (fun acc p -> piece p :: acc) [] pieces) in
       (List.concat_map fst held, { lit with T.Expr.node = T.Expr.Text_lit (List.map snd held) })
-  | T.Expr.Array_lit _ | T.Expr.Map_lit _ ->
-      Option.value ~default:([], lit) (Tst.Entries.fold_map (entry ctx span ~store lit.T.Expr.ty) lit)
+  | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> (
+      let out, lit = Option.value ~default:([], lit) (Tst.Entries.fold_map (entry ctx span ~store lit.T.Expr.ty) lit) in
+      match Tst.Entries.grouping lit with
+      (* A map literal grouped where it was held passes on its flags as
+         leaves too, after its entries (Lower_calls.grouped). *)
+      | T.Expr.Grouped rows ->
+          let flags, rows = held_rows ~store rows in
+          (out @ flags, Tst.Entries.regrouped lit (T.Expr.Grouped rows))
+      (* A map literal grouped again on conversion passes on the flags of
+         its first grouping the same way. *)
+      | T.Expr.Again { by; first = T.Expr.Grouped rows } ->
+          let flags, rows = held_rows ~store rows in
+          (out @ flags, Tst.Entries.regrouped lit (T.Expr.Again { by; first = T.Expr.Grouped rows }))
+      (* An array literal, or a map literal not grouped yet, has only its entries. *)
+      | T.Expr.By _ | T.Expr.Ungrouped | T.Expr.Again { first = T.Expr.By _ | T.Expr.Ungrouped | T.Expr.Again _; _ } ->
+          (out, lit))
   (* Default: only a text, array or map literal has entries to walk; any other literal stands as it
      is. *)
   | _ -> ([], lit)

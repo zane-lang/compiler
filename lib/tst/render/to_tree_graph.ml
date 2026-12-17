@@ -61,7 +61,7 @@ let rec expr (e : Expr.t) : node =
   | Expr.Enum_member m -> leaf ("." ^ m)
   | Expr.Invalid -> leaf "<invalid>"
   | Expr.Array_lit items -> node "array" [ ("items", map_seq expr items) ]
-  | Expr.Map_lit entries ->
+  | Expr.Map_lit { entries; _ } ->
       node "map"
         [ ("entries", map_seq (fun (k, v) -> fields [ ("key", expr k); ("value", expr v) ]) entries) ]
   | Expr.Case { case; payload } -> node "case" [ ("case", Leaf case); ("payload", expr payload) ]

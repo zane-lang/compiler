@@ -81,6 +81,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       | Ti.Math fn, None -> Lower_intrinsics.math walk st ctx span fn args e.T.Expr.ty
       | Ti.Pool p, None -> Lower_workers.call walk st ctx span spelling p args e.T.Expr.ty
       | Ti.Runtime_call rt, handler -> Lower_intrinsics.call walk st ctx span r rt args handler
+      | Ti.Equal_literal, None -> Lower_data.equal_literal walk st ctx span args
       (* A worker's `Unit` as a value, as a spawned call's frame reads it: the
          worker's loop, then no value. *)
       | Ti.Control (Ti.Work | Ti.Register), _ ->
@@ -88,7 +89,7 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
           { Expr.node = Expr.Expand { label = fresh st; body; result = None }; ty = Nodes.Ty.Void }
       | Ti.Control (Ti.Branch | Ti.Repeat | Ti.Run | Ti.Exit_from_call), _ ->
           refuse span (Printf.sprintf "lowering does not handle `%s` used as a value yet" spelling)
-      | (Ti.Operation _ | Ti.Math _ | Ti.Pool _), Some _
+      | (Ti.Operation _ | Ti.Math _ | Ti.Pool _ | Ti.Equal_literal), Some _
       | (Ti.Construct _ | Ti.Subscript | Ti.Negate_literal | Ti.Stand_in), _ ->
           no_case span)
   | T.Expr.Subscript _ -> (

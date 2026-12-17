@@ -54,3 +54,90 @@ Unit kinds() {
 	j Int = Int(5):weighed();
 	return Unit();
 }
+
+/// `Equal`, which the compiler provides too, holds each value type whose
+/// home package declares `==` over two of its values, returning
+/// `@primitives$Bool` or a type that converts to it (generics.md §3.3).
+/// Over `T Equal`, `a == b` is `@primitives$Bool`, in each instance too,
+/// where a match that returns another type is converted; a
+/// compiler-provided type never satisfies it. The concept types of integer,
+/// decimal and string literals do, by the compiler's own `==`, which
+/// compares two literals of one concept type by value or by text.
+type Verdict = struct { held Bool; }
+implicit Verdict(held Bool) => init{ held; }
+implicit Bool(v Verdict) => v.held;
+type Coin = struct { face Int; }
+Coin(face Int) => init{ face; }
+Verdict ==(left Coin, right Coin) => Verdict(@operators$equal(left.face, right.face));
+type Dial = struct { notch Int; }
+Dial(notch Int) => init{ notch; }
+Bool ==(left Dial, right Dial) => @operators$equal(left.notch, right.notch);
+Bool <(left Dial, right Dial) => @operators$lessThan(left.notch, right.notch);
+Bool matched(a T Equal, b T) => a == b;
+/// `a ~= b` is `~(a == b)`, and `~` on that `@primitives$Bool` is the
+/// compiler's, `@operators$not` (§3.8, operators.md §2.2).
+Bool unmatched(a T Equal, b T) => a ~= b;
+/// The same `~`, written.
+Bool reversed(a T Equal, b T) => ~(a == b);
+kind Hashed = Equal;
+Bool alike(a T Hashed, b T) => matched(a, b);
+Unit compared() {
+	coins Bool = alike(Coin(Int(1)), Coin(Int(1)));
+	dials Bool = matched(Dial(Int(1)), Dial(Int(2)));
+	apart Bool = unmatched(Coin(Int(1)), Coin(Int(2)));
+	ones Bool = 1 == 01;
+	halves Bool = 0.5 ~= 0.50;
+	texts Bool = "a" == "b";
+	literals Bool = matched(1, 2);
+	strings Bool = unmatched("a", "b");
+	flipped Bool = reversed(Coin(Int(1)), Coin(Int(2)));
+	// A `~` written on a `@primitives$Bool` is the compiler's
+	// (operators.md §2.2).
+	raw @primitives$Bool = 1 == 2;
+	unraw @primitives$Bool = ~raw;
+	negated @primitives$Bool = ~(1 == 2);
+	// A package's own `==` and `<` that give `@primitives$Bool` have their
+	// derived operators, whose `~` finds the compiler's (operators.md §2.3).
+	turned Bool = Dial(Int(1)) ~= Dial(Int(2));
+	below Bool = Dial(Int(1)) <= Dial(Int(2));
+	above Bool = Dial(Int(1)) >= Dial(Int(2));
+	return Unit();
+}
+
+/// A generic conversion to `@primitives$Bool` binds its parameter from the
+/// result it converts, as any implicit conversion does (types.md §4.2), and
+/// a generic `==` gives its result at the operand types: `Tab`'s `==`
+/// gives a `Score[Int]`, and `Bag[Verdict]`'s gives a `Verdict`. Both keys
+/// satisfy `Equal` (generics.md §3.3).
+type Score[T Type] = struct { held Bool; tag T; }
+Score[T](held Bool, tag T Type) => init{ held; tag; }
+implicit Bool(v Score[T Type]) => v.held;
+type Tab = struct { n Int; }
+Tab(n Int) => init{ n; }
+Score[Int] ==(left Tab, right Tab) => Score(@operators$equal(left.n, right.n), Int(0));
+type Bag[T Type] = struct { item T; }
+Bag[T](item T Type) => init{ item; }
+T ==(left Bag[T Type], right Bag[T]) => left.item;
+
+/// A kind whose associated alias names `Equal` lets a body compare two
+/// values of that alias, and each instance converts the comparison as one
+/// over `T Equal` does. A subscript's instance, typed where its call is,
+/// converts it too.
+kind Drawer = Type;
+alias Drawer.Item = Equal;
+type Till = struct { coin Coin; }
+Till(coin Coin) => init{ coin; }
+alias Till.Item = Coin;
+Bool differ(s T Drawer, a T.Item, b T.Item) => a ~= b;
+type Pocket[T Equal] = struct { slots Array[Int, 2]; probe T; }
+Pocket[T](probe T Equal) => init{ slots = @primitives$Array([Int(1), Int(2)]); probe; }
+Int pick(moved Bool) => Int(1);
+(this Pocket[T Equal])[a T, b T] => this.slots[pick(a ~= b)];
+Unit scored() {
+	tabs Bool = matched(Tab(Int(1)), Tab(Int(1)));
+	bags Bool = unmatched(Bag(Verdict(true)), Bag(Verdict(false)));
+	tills Bool = differ(Till(Coin(Int(1))), Coin(Int(1)), Coin(Int(2)));
+	pocket Pocket[Coin] = Pocket(Coin(Int(1)));
+	picked Int = pocket[Coin(Int(1)), Coin(Int(2))];
+	return Unit();
+}

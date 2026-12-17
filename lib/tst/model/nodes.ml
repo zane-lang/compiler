@@ -90,7 +90,9 @@ module rec Expr : sig
     | Text_lit of piece list
     | Bool_lit of bool
     | Array_lit of t list
-    | Map_lit of (t * t) list
+    (* A map literal's entries in written order, and how they are grouped
+       by key (generics.md §8.7, [grouping]). *)
+    | Map_lit of { entries : (t * t) list; grouping : grouping }
     | Var of Name_ref.t
     (* A type written where a value goes, passed to an explicit `Type`
        parameter (generics.md §5.3). *)
@@ -150,8 +152,11 @@ module rec Expr : sig
        map literal whose keys and values both convert is two of these. A
        literal written in place has each entry wrapped in a [Coerce]
        instead, except an entry that is itself a literal passed on by a
-       concept parameter, which gets a [Coerce_elements] of its own. *)
-    | Coerce_elements of { ctor : Verb_ref.t; path : Part.t list; value : t }
+       concept parameter, which gets a [Coerce_elements] of its own. Where
+       [path] ends at a map literal's keys, [regroup] is the comparison that
+       groups the literal's kept entries again by the type its keys convert
+       to (generics.md §8.7, [grouping]), when that type satisfies `Equal`. *)
+    | Coerce_elements of { ctor : Verb_ref.t; path : Part.t list; value : t; regroup : t option }
     | Lambda of Lambda.t
     (* A foreign variable's value (ffi.md §5.1): a handle to the C global
        [symbol] of [package], the package that declares the capability's
@@ -165,6 +170,23 @@ module rec Expr : sig
      symbol the site names, or that symbol converted by an implicit
      constructor. *)
   and piece = Fragment of string | Interpolation of t
+
+  (* A map literal's grouping by key, which the readers of generics.md §8.7
+     read: one entry per key, the first written kept in place and its value
+     replaced by each later entry whose key equals it. [By] holds the
+     checker's `(left K, right K) => @primitives$Bool`, applying `K`'s `==`,
+     on a literal whose `K` satisfies `Equal`; lowering groups the entries
+     once, where the literal's entries are held, and leaves [Grouped] with
+     two locals per entry: [kept], a `@primitives$Bool` true for each entry
+     kept, and [source], the position, from 0, of the entry whose value a
+     kept entry reads, its own unless a later entry replaced it. A literal
+     whose `K` does not satisfy `Equal` is [Ungrouped]: no reader takes it.
+     [Again] is a literal whose keys a parameter converted, grouped [first]
+     and then, among the entries kept, by [by], the comparison of the type
+     its keys convert to; lowering reads it from a [Coerce_elements]. *)
+  and grouping = Ungrouped | By of t | Grouped of grouped list | Again of { by : t; first : grouping }
+
+  and grouped = { kept : Local.t; source : Local.t }
 end =
   Expr
 

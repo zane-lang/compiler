@@ -7767,6 +7767,128 @@
   (diff golden/mainAbortsEmpty.out mainAbortsEmpty.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapConceptKeys.exe --package fixtures/mapConceptKeys)))
+
+(rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapConceptKeys.optimized.exe --optimize --package fixtures/mapConceptKeys)))
+
+(rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build mapConceptKeys.tiered.exe --tiered --package fixtures/mapConceptKeys)))
+
+(rule
+ (deps (source_tree fixtures/mapConceptKeys))
+ (targets mapConceptKeys.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up mapConceptKeys.tier1 --package fixtures/mapConceptKeys)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapConceptKeys.checked.out.actual
+    (run ./mapConceptKeys.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapConceptKeys.unchecked.out.actual
+    (run ./mapConceptKeys.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapConceptKeys.optimized.checked.out.actual
+    (run ./mapConceptKeys.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapConceptKeys.optimized.unchecked.out.actual
+    (run ./mapConceptKeys.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.optimized.unchecked.out.actual)))
+
+(rule
+ (deps mapConceptKeys.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapConceptKeys.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    mapConceptKeys.tiered.checked.out.actual
+    (run ./mapConceptKeys.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.tiered.checked.out.actual)))
+
+(rule
+ (deps mapConceptKeys.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./mapConceptKeys.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    mapConceptKeys.tiered.unchecked.out.actual
+    (run ./mapConceptKeys.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/mapConceptKeys.out mapConceptKeys.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/mapEntries))
  (targets mapEntries.exe)
  (action
@@ -11885,6 +12007,140 @@
  (alias runtest)
  (action
   (diff golden/sortByRange.out sortByRange.tiered.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/spawnGrouping))
+ (action
+  (with-stdout-to
+   spawnGrouping.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/spawnGrouping))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/spawnGrouping.cgt spawnGrouping.cgt.actual)))
+
+(rule
+ (deps (source_tree fixtures/spawnGrouping))
+ (targets spawnGrouping.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build spawnGrouping.exe --package fixtures/spawnGrouping)))
+
+(rule
+ (deps (source_tree fixtures/spawnGrouping))
+ (targets spawnGrouping.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build spawnGrouping.optimized.exe --optimize --package fixtures/spawnGrouping)))
+
+(rule
+ (deps (source_tree fixtures/spawnGrouping))
+ (targets spawnGrouping.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build spawnGrouping.tiered.exe --tiered --package fixtures/spawnGrouping)))
+
+(rule
+ (deps (source_tree fixtures/spawnGrouping))
+ (targets spawnGrouping.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up spawnGrouping.tier1 --package fixtures/spawnGrouping)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    spawnGrouping.checked.out.actual
+    (run ./spawnGrouping.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/spawnGrouping.out spawnGrouping.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    spawnGrouping.unchecked.out.actual
+    (run ./spawnGrouping.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/spawnGrouping.out spawnGrouping.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    spawnGrouping.optimized.checked.out.actual
+    (run ./spawnGrouping.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/spawnGrouping.out spawnGrouping.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    spawnGrouping.optimized.unchecked.out.actual
+    (run ./spawnGrouping.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/spawnGrouping.out spawnGrouping.optimized.unchecked.out.actual)))
+
+(rule
+ (deps spawnGrouping.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./spawnGrouping.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    spawnGrouping.tiered.checked.out.actual
+    (run ./spawnGrouping.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/spawnGrouping.out spawnGrouping.tiered.checked.out.actual)))
+
+(rule
+ (deps spawnGrouping.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./spawnGrouping.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    spawnGrouping.tiered.unchecked.out.actual
+    (run ./spawnGrouping.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/spawnGrouping.out spawnGrouping.tiered.unchecked.out.actual)))
 
 (rule
  (deps (source_tree fixtures/spawnSubjects))

@@ -117,7 +117,7 @@ let tst_samples () =
     (T.Expr.Text_lit [ T.Expr.Fragment "t"; T.Expr.Interpolation a; T.Expr.Interpolation c ], [ pa; pc ]);
     none (T.Expr.Bool_lit true);
     (T.Expr.Array_lit [ a; c ], [ pa; pc ]);
-    (T.Expr.Map_lit [ (a, c); (k, v) ], [ pa; pc; pk; pv ]);
+    (T.Expr.Map_lit { entries = [ (a, c); (k, v) ]; grouping = T.Expr.Ungrouped }, [ pa; pc; pk; pv ]);
     none (T.Expr.Var (T.Name_ref.Intrinsic "x"));
     none (T.Expr.Type_arg Tst.Ty.Error);
     none (T.Expr.Enum_member "e");
@@ -147,7 +147,7 @@ let tst_samples () =
       [ pa; pc; ph ] );
     (T.Expr.Flip { impl = verb; value = a; handler = Some hh }, [ pa; ph ]);
     (T.Expr.Coerce { ctor = verb; value = a }, [ pa ]);
-    (T.Expr.Coerce_elements { ctor = verb; path = [ T.Part.Elements ]; value = a }, [ pa ]);
+    (T.Expr.Coerce_elements { ctor = verb; path = [ T.Part.Elements ]; value = a; regroup = None }, [ pa ]);
     (T.Expr.Lambda { params = []; body = lam }, [ P.Lambda lam ]);
     none T.Expr.Invalid;
     none (T.Expr.Foreign_global { symbol = "zane_fs"; package = "fs" });

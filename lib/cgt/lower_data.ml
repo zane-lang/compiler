@@ -101,7 +101,7 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
    straight into the call still runs the side it does not read: each entry's
    other half is evaluated in its place and held in a slot of this scope,
    which drops it. *)
-let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t =
+let rec entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t =
   let lit = literal_of ctx v in
   (* The leaves of an entry not read (Capture.walk), each held in a slot of
      this scope, which drops it: a leaf held in a slot already has run, and
@@ -110,8 +110,40 @@ let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t
   let run part (e : T.Expr.t) =
     fst (Capture.entry ctx span ~store:(Lower_calls.hold w st ctx span ~into:(Hashtbl.create 4)) lit.T.Expr.ty part e)
   in
-  match lit.T.Expr.node with
-  | T.Expr.Map_lit _ ->
+  match (lit.T.Expr.node, Tst.Entries.grouping lit) with
+  (* Grouped where its entries were held: the kept entries, in place. *)
+  | T.Expr.Map_lit _, T.Expr.Grouped rows ->
+      let made, push = new_list w st ctx span "entries" t in
+      let local (l : T.Local.t) = w.expr st ctx { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty; span } in
+      let pairs = Tst.Entries.pairs lit in
+      let values = List.map snd pairs in
+      (* A kept entry pushes its key, or the value of the entry its source
+         names: its own, or a later one's that replaced it. *)
+      let kept i (k, _) { T.Expr.kept; source } =
+        let flag = local kept in
+        match read with
+        | T.Part.Keys -> [ Stat.If { cond = flag; body = [ push k ] } ]
+        (* Default: the values, of a later entry when one replaced it. *)
+        | _ ->
+            List.filteri (fun m _ -> m >= i) values
+            |> List.mapi (fun d v ->
+                   let at = { Expr.node = Expr.Int (Int64.of_int (i + d)); ty = Nodes.Ty.I64 } in
+                   let named = { Expr.node = Expr.Binary { op = Expr.Eq; left = local source; right = at }; ty = Nodes.Ty.I1 } in
+                   let cond = { Expr.node = Expr.Binary { op = Expr.Mul; left = flag; right = named }; ty = Nodes.Ty.I1 } in
+                   Stat.If { cond; body = [ push v ] })
+      in
+      { Expr.node = Expr.Make_list { list = made; body = List.concat (List.mapi (fun i (p, r) -> kept i p r) (List.combine pairs rows)) }; ty = ty st span t }
+  (* Written straight into the call, or grouped again here as its keys
+     convert: every entry is held and grouped here, and then only its kept
+     entries are pushed. *)
+  | T.Expr.Map_lit _, (T.Expr.By _ | T.Expr.Again _) -> (
+      let lets, grouped = Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) lit in
+      let read = entries w st ctx span grouped ~read t in
+      match (Tst.Entries.grouping grouped, read.Expr.node) with
+      | T.Expr.Grouped _, Expr.Make_list { list; body } -> { read with Expr.node = Expr.Make_list { list; body = lets @ body } }
+      (* Default: a literal the checker groups is held and grouped by [Lower_calls.captured]. *)
+      | _ -> Diagnostic.bug ~span "lowering could not group a map literal a reader takes")
+  | T.Expr.Map_lit _, T.Expr.Ungrouped ->
       let made, push = new_list w st ctx span "entries" t in
       let entry part e = ((if part = read then [ push e ] else run part e), e) in
       let pushes = match Tst.Entries.fold_map entry lit with Some (stats, _) -> stats | None -> [] in
@@ -119,6 +151,42 @@ let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t
   (* Default: the checker gives this constructor only a map literal, so any other argument is a
      compiler bug and stops the build. *)
   | _ -> expected span "a map literal"
+
+(* `==` over two literals of one concept type (operators.md §2.7), as
+   lowering reads them through the parameters that name them: two numbers
+   by value, folded; two strings by their text as written, folded when
+   neither interpolates a value, and otherwise each joined in this scope
+   from its fragments and the values it borrows, and compared in the
+   runtime. *)
+let equal_literal w st ctx span args : Expr.t =
+  let bool b = { Expr.node = Expr.Bool b; ty = Nodes.Ty.I1 } in
+  let handle node = { Expr.node; ty = Nodes.Ty.Handle } in
+  let prim = Tst.Intrinsics.prim Tst.Intrinsic.String in
+  let held value =
+    let id = fresh st and label = fresh st and result = fresh st in
+    let body = [ bind st ctx.scope span prim id value; Stat.assign result (handle (Expr.Local id)) ] in
+    handle (Expr.Expand { label; body; result = Some result })
+  in
+  let joined pieces =
+    let part = function
+      | T.Expr.Fragment s -> handle (Expr.Text s)
+      | T.Expr.Interpolation v -> w.borrow st ctx span v
+    in
+    match List.map part (List.filter (function T.Expr.Fragment "" -> false | _ -> true) pieces) with
+    | [] -> handle (Expr.Text "")
+    | first :: rest ->
+        List.fold_left (fun l r -> held (handle (Expr.Runtime { fn = Runtime.Text_join; args = [ l; r ] }))) first rest
+  in
+  let values = List.filter_map (function T.Arg.Value v -> Some (literal_of ctx v) | T.Arg.Block _ -> None) args in
+  match List.map (fun (v : T.Expr.t) -> v.T.Expr.node) values with
+  | [ T.Expr.Integer_lit a; T.Expr.Integer_lit b ] | [ T.Expr.Decimal_lit a; T.Expr.Decimal_lit b ] ->
+      bool (Tst.Intrinsics.canonical_digits a = Tst.Intrinsics.canonical_digits b)
+  | [ T.Expr.Text_lit a; T.Expr.Text_lit b ] -> (
+      match (text_of a, text_of b) with
+      | Some a, Some b -> bool (String.equal a b)
+      | _ -> primitive_op span Sst.Nodes.Operator.Eq Nodes.Ty.I1 (joined a) (joined b))
+  (* Default: the checker calls `@concepts$equal` only on two literals of one concept type. *)
+  | _ -> expected span "two literals of one concept type"
 
 (* `ArrayRef.fill(n, make, index)` (generics.md §8.4): a slot this scope
    holds, each element made by `make(index(position))`, the position counted
@@ -260,6 +328,7 @@ let primitive w st ctx span (s : S.t) args (t : Tty.t) : Expr.t =
     match r.Ti.lowering with
     | Ti.Construct c -> c
     | Ti.Operation _ | Ti.Math _ | Ti.Control _ | Ti.Runtime_call _ | Ti.Pool _ | Ti.Subscript | Ti.Negate_literal
+    | Ti.Equal_literal
     | Ti.Stand_in ->
         Diagnostic.bug ~span (Printf.sprintf "lowering: `%s` built as a primitive" spelling)
   in

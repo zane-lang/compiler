@@ -143,7 +143,7 @@ let entries () =
   check "a path that leaves the literal types changes nothing"
     (E.replace_ty [ T.Part.Keys; T.Part.Elements ] int map_ty = map_ty);
   check "a map literal has keys and values" (E.parts map_ty = [ T.Part.Keys; T.Part.Values ]);
-  let m = lit (T.Expr.Map_lit [ (num "1", num "2"); (num "3", num "4") ]) map_ty in
+  let m = lit (T.Expr.Map_lit { entries = [ (num "1", num "2"); (num "3", num "4") ]; grouping = T.Expr.Ungrouped }) map_ty in
   let text (e : T.Expr.t) = match e.T.Expr.node with T.Expr.Integer_lit s -> s | _ -> "?" in
   let order = match E.fold_map (fun part e -> ([ (part, text e) ], e)) m with Some (seen, _) -> seen | None -> [] in
   check "typed pairs each entry with its part's entry type"
@@ -155,8 +155,16 @@ let entries () =
   let doubled = E.map T.Part.Values (fun e -> num (text e ^ text e)) m in
   check "map rewrites only the part it names"
     (match doubled with
-    | Some { T.Expr.node = T.Expr.Map_lit [ (k1, v1); (k2, v2) ]; _ } ->
+    | Some { T.Expr.node = T.Expr.Map_lit { entries = [ (k1, v1); (k2, v2) ]; _ }; _ } ->
         List.map text [ k1; v1; k2; v2 ] = [ "1"; "22"; "3"; "44" ]
+    | _ -> false);
+  let local id = { T.Local.id; name = "kept"; ty = c Ty.Integer_lit; span } in
+  let rows = [ { T.Expr.kept = local 1; source = local 2 }; { T.Expr.kept = local 3; source = local 4 } ] in
+  let grouped = { m with T.Expr.node = T.Expr.Map_lit { entries = E.pairs m; grouping = T.Expr.Grouped rows } } in
+  check "map rewrites a grouped literal's values and keeps its flags, in order"
+    (match E.map T.Part.Values (fun e -> num (text e ^ text e)) grouped with
+    | Some ({ T.Expr.node = T.Expr.Map_lit { entries = [ (k1, v1); (k2, v2) ]; _ }; _ } as e) ->
+        List.map text [ k1; v1; k2; v2 ] = [ "1"; "22"; "3"; "44" ] && E.grouping e = T.Expr.Grouped rows
     | _ -> false);
   check "map of a part the literal lacks" (E.map T.Part.Elements Fun.id m = None);
   check "map_opt fails when an entry fails"

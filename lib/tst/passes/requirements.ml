@@ -190,6 +190,98 @@ let settled_constant ~verbs (c : S.t) =
   (* Default: a written type was resolved where the constant was registered. *)
   | _ -> (c, true)
 
+(* Whether [r] reaches `@primitives$Bool` through exactly one implicit
+   constructor that the home package of [r] declares, as core's `Bool`
+   does: the result `Equal`'s requirement also accepts (generics.md §3.3).
+   A generic constructor binds its parameters from [r], as a conversion
+   does (Overloads.implicit_constructors), and two constructors make the
+   conversion ambiguous, so neither converts. *)
+let converts_to_bool ~verbs (r : Ty.t) =
+  match (Ty.bool_primitive, home r) with
+  | Ty.Intrinsic { namespace; name; _ }, Some home ->
+      let key = Intrinsic_type (namespace, name) in
+      let converts (s : S.t) =
+        S.is_implicit s && s.S.home = home
+        &&
+        match s.S.params with
+        | [ p ] -> (
+            match Ty.unify ~open_:s.S.generics [] (Ty.strip_mode p.S.ty) (Ty.strip_mode r) with
+            | Some subst -> List.for_all (fun (q : Ty.param) -> List.mem_assoc q.Ty.id subst) s.S.generics
+            | None -> false)
+        (* Default: a constructor of any other arity converts nothing. *)
+        | _ -> false
+      in
+      List.length (List.filter converts (Verbs.constructors verbs key)) = 1
+  (* Default: an intrinsic or a concept type declares no constructor. *)
+  | _ -> false
+
+(* The result of [c], an `==` that may answer [wanted], at the operand
+   types of [wanted]: a generic `==` over `Box[T]` that gives `T` gives
+   `Truth` for `Box[Truth]`. *)
+let result_at (wanted : S.t) (c : S.t) =
+  if List.length wanted.S.params <> List.length c.S.params then c.S.ret
+  else
+    let unify subst (w : S.param) (p : S.param) =
+      Option.bind subst (fun subst -> Ty.unify ~open_:c.S.generics subst (Ty.strip_mode p.S.ty) (Ty.strip_mode w.S.ty))
+    in
+    match List.fold_left2 unify (Some []) wanted.S.params c.S.params with
+    | Some subst -> Ty.subst subst c.S.ret
+    | None -> c.S.ret
+
+(* Whether [c] answers [wanted], a requirement of [tid]: by [matches], or,
+   for `Equal`'s `==`, with a result that converts to `@primitives$Bool`. *)
+let answers_requirement ~verbs ~satisfies (tid : Ty.type_id) (wanted : S.t) (c : S.t) =
+  matches ~verbs ~satisfies wanted c
+  || tid = Ty.equal_id
+     &&
+     let result = result_at wanted c in
+     converts_to_bool ~verbs result && matches ~verbs ~satisfies { wanted with S.ret = result } c
+
+(* The `==` that an ordinary `a == b` over two values of [t] selects
+   (operators.md §2.7, Overloads.resolve): among the operators the home
+   package of [t] declares over two of its values, a direct one before a
+   generic one, whose inferred types satisfy the kinds of its parameters,
+   with the bindings that fill it. [None] when no `==` takes two [t]s or
+   two in one phase do, which makes such a comparison ambiguous. `Equal` is
+   satisfied by that operator alone, and a map literal is grouped by it
+   (Overloads.grouping), so the two agree. *)
+let equal_operator ~verbs ~satisfies (t : Ty.t) =
+  let t = Ty.strip_mode t in
+  let applies (s : S.t) =
+    match s.S.params with
+    | [ l; r ] when Some s.S.home = home t -> (
+        let unify subst (p : S.param) = Option.bind subst (fun subst -> Ty.unify ~open_:s.S.generics subst (Ty.strip_mode p.S.ty) t) in
+        (* Again with the bindings found, as overload resolution holds each
+           argument against its parameter once every one has fixed the
+           generics: `Box[T.Item]` met before `T` is bound is checked once it
+           is. *)
+        let both subst = unify (unify subst l) r in
+        match Option.bind (both (Some [])) (fun subst -> both (Some subst)) with
+        | Some subst
+          when List.for_all
+                 (fun (q : Ty.param) ->
+                   match List.assoc_opt q.Ty.id subst with
+                   | Some (Ty.Type u) -> satisfies u q.Ty.of_kind
+                   | Some (Ty.Number _) -> true
+                   | None -> false)
+                 s.S.generics ->
+            Some (s, subst)
+        (* Default: an operator whose parameters do not both take [t], or whose inferred type
+           for a generic misses that generic's `of_kind`, takes no two [t]s. *)
+        | _ -> None)
+    (* Default: an operator of another arity or package takes no two [t]s. *)
+    | _ -> None
+  in
+  let found = List.filter_map applies (Verbs.operators verbs Sst.Nodes.Operator.Eq) in
+  let direct, generic = List.partition (fun ((s : S.t), _) -> s.S.generics = []) found in
+  match if direct <> [] then direct else generic with
+  | [ one ] -> Some one
+  (* Default: no `==` in the phase, or two, select nothing. *)
+  | _ -> None
+
+(* Whether [s] is `Equal`'s requirement, as a generic body applies it. *)
+let is_equal_requirement (s : S.t) = s.S.kind = S.Operator && s.S.name = "==" && s.S.home = S.Package ""
+
 let missing env =
   let asking = Hashtbl.create 16 in
   let answers = Hashtbl.create 64 in
@@ -201,11 +293,14 @@ let missing env =
     let key = (t, tid) in
     match Hashtbl.find_opt answers key with
     | Some answer -> answer
+    (* A concept type `==` compares answers `Equal` with the compiler's own
+       `==` (generics.md §3.3, §3.12, Intrinsics.equal_signatures). *)
+    | None when tid = Ty.equal_id && List.exists (fun c -> Ty.same t (Ty.Concept c)) Intrinsics.compared_concepts -> None
     | None when Hashtbl.mem asking key -> None
     | None ->
         Hashtbl.replace asking key ();
         let provisional = ref false in
-        let found_in pkg (wanted : S.t) =
+        let found_in tid pkg (wanted : S.t) =
           match (wanted.S.kind, t) with
           (* A constant is found by its type and name (generics.md §3.11). *)
           | S.Associated_constant { member; _ }, Ty.Named (owner, _) -> (
@@ -227,6 +322,12 @@ let missing env =
                   match satisfying with
                   | Some k -> satisfies target k
                   | None -> Ty.contains_failure wanted.S.ret || Ty.same target wanted.S.ret))
+          (* `Equal`'s `==` is answered by the operator a comparison of two
+             values of [t] selects, and by no other. *)
+          | S.Operator, _ when tid = Ty.equal_id -> (
+              match equal_operator ~verbs ~satisfies t with
+              | Some (c, _) -> answers_requirement ~verbs ~satisfies tid wanted c
+              | None -> false)
           (* Default: a verb, found among every signature of the package. *)
           | _ ->
           Verbs.fold_signatures
@@ -234,7 +335,7 @@ let missing env =
               found
               || c.S.home = pkg && same_form wanted.S.kind c.S.kind && same_name wanted c
                  && List.length c.S.params = List.length wanted.S.params
-                 && matches ~verbs ~satisfies wanted c)
+                 && answers_requirement ~verbs ~satisfies tid wanted c)
             verbs false
         in
         let answer =
@@ -242,7 +343,7 @@ let missing env =
             (fun (r : requirement) ->
               let wanted = instantiated r t in
               match home t with
-              | Some pkg when found_in pkg wanted -> None
+              | Some pkg when found_in tid pkg wanted -> None
               (* Default: no match, or no home package to declare one. *)
               | _ -> Some (quote (S.to_string wanted) ^ introducing wanted))
             (Verbs.requirements verbs tid)

@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (118)
+### With a default arm (125)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -36,6 +36,8 @@ file against the code.
 - `worker_held` in `lib/cgt/lower.ml`
 - `bind_argument` in `lib/cgt/lower_calls.ml`
 - `bind_value` in `lib/cgt/lower_calls.ml`
+- `grouped` in `lib/cgt/lower_calls.ml`
+- `grouped_all` in `lib/cgt/lower_calls.ml`
 - `inert` in `lib/cgt/lower_calls.ml`
 - `lent` in `lib/cgt/lower_calls.ml`
 - `owner_path` in `lib/cgt/lower_calls.ml`
@@ -44,6 +46,7 @@ file against the code.
 - `returns_path` in `lib/cgt/lower_calls.ml`
 - `subscripted` in `lib/cgt/lower_calls.ml`
 - `entries` in `lib/cgt/lower_data.ml`
+- `equal_literal` in `lib/cgt/lower_data.ml`
 - `fill` in `lib/cgt/lower_data.ml`
 - `listed` in `lib/cgt/lower_data.ml`
 - `primitive` in `lib/cgt/lower_data.ml`
@@ -126,6 +129,7 @@ file against the code.
 - `call_value` in `lib/tst/check/function_calls.ml`
 - `method_call` in `lib/tst/check/method_calls.ml`
 - `negated_literal` in `lib/tst/check/operator_calls.ml`
+- `operator` in `lib/tst/check/operator_calls.ml`
 - `bind_explicit` in `lib/tst/check/overloads.ml`
 - `convert_expr` in `lib/tst/check/overloads.ml`
 - `describe_args` in `lib/tst/check/overloads.ml`
@@ -133,6 +137,9 @@ file against the code.
 - `request_coercions` in `lib/tst/check/overloads.ml`
 - `place_root` in `lib/tst/check/places.ml`
 - `subscript_body` in `lib/tst/check/subscripts.ml`
+- `grouping` in `lib/tst/model/entries.ml`
+- `pairs` in `lib/tst/model/entries.ml`
+- `regrouped` in `lib/tst/model/entries.ml`
 
 ### Without a default arm (7)
 
@@ -146,9 +153,10 @@ file against the code.
 
 ## `Tst.Nodes.Stat.node`
 
-### With a default arm (15)
+### With a default arm (16)
 
 - `payload_pieces` in `lib/cgt/lower.ml`
+- `by_key` in `lib/cgt/lower_calls.ml`
 - `returns_path` in `lib/cgt/lower_calls.ml`
 - `subscript` in `lib/cgt/lower_calls.ml`
 - `fill` in `lib/cgt/lower_data.ml`
@@ -183,7 +191,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (154)
+### With a default arm (158)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -192,7 +200,9 @@ file against the code.
 - `element_reads` in `lib/cgt/literals.ml`
 - `stat` in `lib/cgt/lower.ml`
 - `worker_step` in `lib/cgt/lower.ml`
+- `by_key` in `lib/cgt/lower_calls.ml`
 - `call_value` in `lib/cgt/lower_calls.ml`
+- `grouped` in `lib/cgt/lower_calls.ml`
 - `inert` in `lib/cgt/lower_calls.ml`
 - `plain_value` in `lib/cgt/lower_calls.ml`
 - `fill` in `lib/cgt/lower_data.ml`
@@ -260,6 +270,7 @@ file against the code.
 - `convert_elements` in `lib/tst/check/overloads.ml`
 - `entry_parts` in `lib/tst/check/overloads.ml`
 - `finish_blocks` in `lib/tst/check/overloads.ml`
+- `grouping` in `lib/tst/check/overloads.ml`
 - `held_literal` in `lib/tst/check/overloads.ml`
 - `literal_length` in `lib/tst/check/overloads.ml`
 - `marked_nested` in `lib/tst/check/overloads.ml`
@@ -299,6 +310,7 @@ file against the code.
 - `function_param` in `lib/tst/passes/foreign_decls.ml`
 - `handle_of` in `lib/tst/passes/foreign_decls.ml`
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
+- `converts_to_bool` in `lib/tst/passes/requirements.ml`
 - `home` in `lib/tst/passes/requirements.ml`
 - `introduces_alike` in `lib/tst/passes/requirements.ml`
 - `missing` in `lib/tst/passes/requirements.ml`
@@ -378,9 +390,10 @@ file against the code.
 
 ## `Cgt.Nodes.Expr.node`
 
-### With a default arm (104)
+### With a default arm (105)
 
 - `expand` in `lib/cgt/lower_calls.ml`
+- `entries` in `lib/cgt/lower_data.ml`
 - `body` in `lib/cgt/lower_foreign.ml`
 - `alone` in `lib/cgt/memo.ml`
 - `called_in` in `lib/cgt/memo.ml`

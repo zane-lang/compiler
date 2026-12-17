@@ -9,3 +9,5 @@ import lib$Thing;
 import lib;
 import lib$twin;
 import lib$hook;
+// An alias may not name a kind the compiler provides, which it would hide.
+import lib$Thing as Equal;

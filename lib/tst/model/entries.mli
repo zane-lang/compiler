@@ -28,3 +28,7 @@ val fold_map :
 val map_opt : (T.Part.t -> T.Expr.t -> T.Expr.t option) -> T.Expr.t -> T.Expr.t option
 val array : T.Expr.t -> T.Expr.t list -> T.Expr.t
 val map : T.Part.t -> (T.Expr.t -> T.Expr.t) -> T.Expr.t -> T.Expr.t option
+val map_literal : (T.Expr.t * T.Expr.t) list -> T.Expr.grouping -> T.Expr.node
+val grouping : T.Expr.t -> T.Expr.grouping
+val regrouped : T.Expr.t -> T.Expr.grouping -> T.Expr.t
+val pairs : T.Expr.t -> (T.Expr.t * T.Expr.t) list

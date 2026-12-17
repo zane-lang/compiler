@@ -204,6 +204,44 @@ let negate_signature =
     [ param "value" (Ty.Concept Ty.Integer_lit) ]
     (Ty.Concept Ty.Integer_lit)
 
+(* The concept types `==` compares (operators.md §2.7): two integer
+   literals, two decimal literals or two string literals. *)
+let compared_concepts = [ Ty.Integer_lit; Ty.Decimal_lit; Ty.Text_lit ]
+
+(* `==` over two literals of one concept type, as [equal_literal] spells
+   it: each signature takes two literals of its concept type and gives
+   `@primitives$Bool`. No program names it; `a == b` over two literals of
+   one concept type calls it. *)
+let equal_literal = "@concepts$equal"
+
+let equal_signatures =
+  List.map
+    (fun c ->
+      ( c,
+        verb ~namespace:"concepts" ~kind:S.Operator ~name:"==" ~row:(I.make equal_literal I.Equal_literal)
+          [ param "left" (Ty.Concept c); param "right" (Ty.Concept c) ]
+          (prim I.Bool) ))
+    compared_concepts
+
+(* A numeric literal's digits as one spelling per value: no digit
+   separator or leading zero before the `.`, no trailing zero after it,
+   and a `-` only on a value other than zero, so `~0'010.50` and `~10.5`
+   give one spelling. *)
+let canonical_digits s =
+  let s = String.concat "" (String.split_on_char '\'' s) in
+  let negative = String.length s > 0 && s.[0] = '-' in
+  let s = if negative then String.sub s 1 (String.length s - 1) else s in
+  let whole, fraction =
+    match String.index_opt s '.' with
+    | Some i -> (String.sub s 0 i, String.sub s (i + 1) (String.length s - i - 1))
+    | None -> (s, "")
+  in
+  let rec drop_lead w = if String.length w > 1 && w.[0] = '0' then drop_lead (String.sub w 1 (String.length w - 1)) else w in
+  let rec drop_trail f = if f <> "" && f.[String.length f - 1] = '0' then drop_trail (String.sub f 0 (String.length f - 1)) else f in
+  let whole = drop_lead whole and fraction = drop_trail fraction in
+  let magnitude = if fraction = "" then whole else whole ^ "." ^ fraction in
+  if negative && magnitude <> "0" then "-" ^ magnitude else magnitude
+
 let negated_digits s =
   if String.length s > 0 && s.[0] = '-' then String.sub s 1 (String.length s - 1) else "-" ^ s
 
@@ -314,11 +352,11 @@ let constructors =
   let literal_refs_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
   let literal_roaming_element = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
   let literal_roaming_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
-  let keys_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let keys_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind in
   let keys_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-  let values_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let values_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind in
   let values_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
-  let owners_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  let owners_key = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind in
   let owners_value = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
   let entries k v = Ty.Concept (Ty.Map_lit (Ty.Param k, Ty.Param v)) in
   let fill_length = Ty.fresh_param params ~name:"n" ~kind:Ty.Number_kind ~of_kind:Ty.Value_kind in
@@ -355,10 +393,11 @@ let constructors =
         [ param "values" (moded (fun t -> Ty.Reference t) refs_element refs_length) ]
         (prim I.Array_ref
            ~args:[ Ty.Type (Ty.Reference (Ty.Param refs_element)); Ty.Number (Ty.Number_param refs_length) ]);
-      (* A map literal's keys and its values, each in written order, one
-         element per entry written, so a key written twice is in the list
-         twice (generics.md §8.7). The entries are evaluated once, where the
-         literal is written. *)
+      (* A map literal's keys and its values, one element per key: the
+         entries are grouped once, where the literal is written, and an
+         entry whose key equals, by `K`'s `==`, one kept before it replaces
+         that entry's value in its place (generics.md §8.7). Every entry is
+         evaluated, once, where the literal is written. *)
       ctor ~generics:[ keys_key; keys_value ] ~member:"keys" I.List I.Keys
         [ param "values" (entries keys_key keys_value) ]
         (prim I.List ~args:[ Ty.Type (Ty.Param keys_key) ]);
@@ -368,7 +407,7 @@ let constructors =
       (* The values as a `ListRef[V]` for a value type `V`, copied in, and
          as a `ListRef[^V]` for a reference type, whose owners move in
          (generics.md §8.7). *)
-      (let k = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind
+      (let k = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind
        and v = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind in
        ctor ~generics:[ k; v ] ~member:"values" I.List_ref I.Values
          [ param "values" (entries k v) ]
@@ -380,7 +419,7 @@ let constructors =
          parameter writes `&` on `V`, so each value is passed as an
          `ArrayRef.refs` element is, a settled place minting a reference
          and an `&V` value copied (generics.md §8.7). *)
-      (let k = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.Value_kind
+      (let k = Ty.fresh_param params ~name:"K" ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind
        and v = Ty.fresh_param params ~name:"V" ~kind:Ty.Type_kind ~of_kind:Ty.Reference_kind in
        ctor ~generics:[ k; v ] ~member:"refValues" I.List_ref I.Values
          [ param "values" (Ty.Concept (Ty.Map_lit (Ty.Param k, Ty.Reference (Ty.Param v)))) ]
@@ -1059,3 +1098,17 @@ let named_constructors namespace name =
    every intrinsic is built; a check numbers its own type parameters after
    it ([Env.start]). *)
 let last_param = Fresh.last params
+
+(* `~` over `@primitives$Bool`, which the compiler provides (operators.md
+   §2.2): `~b` and the `~` of a derived operator over a `@primitives$Bool`
+   result both find it, and it is lowered as `@operators$not`, whose row it
+   shares. No other operator over a storage primitive is provided. *)
+let flip_bool =
+  let is_not (_, s) =
+    match row s with
+    | Some { I.lowering = I.Operation I.Not; _ } -> true
+    (* Default: every other function is not `~`'s. *)
+    | Some _ | None -> false
+  in
+  let s = snd (List.find is_not functions) in
+  { s with S.name = "~"; kind = S.Flip; home = S.Namespace "primitives" }

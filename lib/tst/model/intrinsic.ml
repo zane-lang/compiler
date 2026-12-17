@@ -301,6 +301,9 @@ type lowering =
   | Subscript
   (* `@concepts$negate`, which lowering folds into its literal. *)
   | Negate_literal
+  (* `@concepts$equal`, `==` over two literals of one concept type, which
+     lowering folds when both are known and compares as text otherwise. *)
+  | Equal_literal
   (* A signature the checker or lowering makes for a call that names no
      verb: a function value's call (`<value>`), a case's construction
      (`<case>`) and a lambda's own verb (`<lambda>`). No program names one,

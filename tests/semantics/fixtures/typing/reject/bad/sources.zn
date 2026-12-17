@@ -121,19 +121,22 @@ Unit typed() {
 /// is copied, but a roaming owner, a made value and a value type do not. A
 /// literal of owners and references both is legal only there (syntax.md
 /// §2.10): `List.keys`, `List.values` and `ListRef.values` take its values,
-/// and so refuse it.
+/// and so refuse it. A key is a `Notch`, whose `==` satisfies `Equal`.
+type Notch = struct { n Int; }
+Notch(n Int) => init{ n; }
+Bool ==(left Notch, right Notch) => @operators$equal(left.n, right.n);
 Unit mapped() {
 	bell Bell(Int(6));
 	spare ^Bell = Bell(Int(7));
 	rung &Bell = bell;
 	count Int(1);
-	held @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), bell; Int(2), rung; });
-	moving @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), spare; });
-	made @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), Bell(Int(8)); });
-	counts @primitives$ListRef.refValues({ Int(1), count; });
-	bellKeys @primitives$List[Int] = @primitives$List.keys({ Int(1), bell; Int(2), rung; });
-	valued @primitives$List[Int] = @primitives$List.values({ Int(1), bell; Int(2), rung; });
-	owned @primitives$ListRef[^Bell] = @primitives$ListRef.values({ Int(1), bell; Int(2), rung; });
+	held @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
+	moving @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Notch(Int(1)), spare; });
+	made @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Notch(Int(1)), Bell(Int(8)); });
+	counts @primitives$ListRef.refValues({ Notch(Int(1)), count; });
+	bellKeys @primitives$List[Notch] = @primitives$List.keys({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
+	valued @primitives$List[Int] = @primitives$List.values({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
+	owned @primitives$ListRef[^Bell] = @primitives$ListRef.values({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
 	return Unit();
 }
 

@@ -121,6 +121,18 @@ let fresh_param counter ~name ~kind ~of_kind = { id = Fresh.next counter; name; 
 let either_id = { package = ""; name = "Either" }
 let either_kind = Declared_kind (either_id, Or_kind (Value_kind, Reference_kind))
 
+(* `Equal`, which the compiler provides too (generics.md §3.3): a value
+   type whose home package declares `==` over two values of it, returning
+   `@primitives$Bool` or a type with an implicit constructor to it. Unlike
+   `Either`, `Type` and `#Type`, `Equal` carries a requirement, which
+   [Verb_signatures] files under [equal_id]. *)
+let equal_id = { package = ""; name = "Equal" }
+let equal_kind = Declared_kind (equal_id, Value_kind)
+
+(* `Either` and `Equal` by name, each with its [Declared_kind]: the
+   compiler provides both besides `Type` and `#Type`. *)
+let provided_kinds = [ ("Either", either_kind); ("Equal", equal_kind) ]
+
 (* Whether a value type, and whether a reference type, can satisfy [k]:
    `and` keeps what both sides can, `or` what either can (§3.3). *)
 let rec kind_sides = function

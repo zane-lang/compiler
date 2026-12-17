@@ -45,10 +45,21 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
       (fun p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Operator && s.S.name = token))
       veiled
   in
+  (* `==` over two literals of one concept type, which has no home
+     package: the compiler's own (operators.md §2.7). *)
+  let literal_equal =
+    match (op.N.Operator.node, passed) with
+    | N.Operator.Eq, [ l; r ] ->
+        List.filter_map
+          (fun (c, s) -> if Ty.same l.T.Expr.ty (Ty.Concept c) && Ty.same r.T.Expr.ty (Ty.Concept c) then Some s else None)
+          Intrinsics.equal_signatures
+    (* Default: the compiler declares no other operator over concept types. *)
+    | _ -> []
+  in
   let cands =
     (Verbs.operators (Env.verbs env) op.N.Operator.node |> List.rev
     |> List.filter (fun (s : S.t) -> List.mem s.home homes))
-    @ required
+    @ required @ literal_equal
   in
   let missing () =
     match veiled with
@@ -58,10 +69,36 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
             (Printf.sprintf "no operator %s is declared for %s in the home package of either operand"
                (quote token) (describe_args actuals))
   in
-  Call_sites.(
-    call env ~flow ctx ~at:op.N.Operator.span ~missing (site Operator ~callee:(quote token) ~span ~handle actuals)
-      [ cands ])
-    op_node
+  let e =
+    Call_sites.(
+      call env ~flow ctx ~at:op.N.Operator.span ~missing (site Operator ~callee:(quote token) ~span ~handle actuals)
+        [ cands ])
+      op_node
+  in
+  (* `a == b` over a type parameter of a kind that carries `Equal` gives
+     `@primitives$Bool` (generics.md §3.3). A generic body applies `Equal`'s
+     requirement and files the operator; each instance applies the
+     argument's own `==`, whose result, when it is another type, is
+     converted through its implicit constructor. *)
+  let equals = (Env.instances env).equal_operators in
+  match e.T.Expr.node with
+  (* The compiler's `==` over two literals is a call lowering folds, and
+     `~` negates it as it does `Equal`'s. *)
+  | T.Expr.Op { impl; left; right; handler; _ } when List.exists (fun s -> s == impl.T.Verb_ref.signature) literal_equal ->
+      Hashtbl.replace equals span ();
+      { e with T.Expr.node = T.Expr.Call { callee = impl; args = [ T.Arg.Value left; T.Arg.Value right ]; handler } }
+  | T.Expr.Op { impl; _ } when Requirements.is_equal_requirement impl.T.Verb_ref.signature ->
+      Hashtbl.replace equals span ();
+      e
+  | T.Expr.Op _ when Hashtbl.mem equals span && not (Ty.same e.T.Expr.ty Ty.bool_primitive) -> (
+      match implicit_constructors env ~src:e.T.Expr.ty ~dst:Ty.bool_primitive with
+      | [ ((s, subst) as found) ] ->
+          ignore (Instances.request env s subst span);
+          coerce_value e found
+      (* Default: a match of the requirement converts by exactly one constructor (Requirements). *)
+      | _ -> e)
+  (* Default: any other operator gives its own result. *)
+  | _ -> e
 
 let flip_call env ~flow ctx span value handle =
   let actual = value_actual value in
@@ -72,7 +109,10 @@ let flip_call env ~flow ctx span value handle =
     | Some p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Flip)
     | None -> []
   in
-  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) @ required in
+  (* `~` over `@primitives$Bool`, which has no home package: the
+     compiler's own (operators.md §2.2). *)
+  let provided = if Ty.same value.T.Expr.ty Ty.bool_primitive then [ Intrinsics.flip_bool ] else [] in
+  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) @ required @ provided in
   let missing () =
     match veiled with
     | Some p -> Veiled.unrequired env span ~form:"operator" ~name:"`~`" p
@@ -84,6 +124,9 @@ let flip_call env ~flow ctx span value handle =
   Call_sites.(call env ~flow ctx ~missing (site Flip ~callee:"`~`" ~span ~handle [ actual ]) [ cands ])
     (fun impl args handler ->
       match List.filter_map (function T.Arg.Value e -> Some e | T.Arg.Block _ -> None) args with
+      (* The compiler's `~` is a call to `@operators$not`. *)
+      | [ v ] when impl.T.Verb_ref.signature == Intrinsics.flip_bool ->
+          T.Expr.Call { callee = impl; args = [ T.Arg.Value v ]; handler }
       | [ v ] -> T.Expr.Flip { impl; value = v; handler }
       | _ -> T.Expr.Invalid)
 

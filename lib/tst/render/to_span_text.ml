@@ -65,7 +65,7 @@ let rec expr d (e : Expr.t) =
   | Expr.Array_lit items ->
       at "Array_lit";
       each d expr items
-  | Expr.Map_lit entries ->
+  | Expr.Map_lit { entries; _ } ->
       at "Map_lit";
       List.iter
         (fun (k, v) ->

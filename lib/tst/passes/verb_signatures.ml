@@ -857,6 +857,15 @@ let requirement env (tables : verbs) ~required (d : decl) (v : N.Verb_decl.t) =
   | _ -> (
       match build ~kinds:bound env tables d v with
       | None -> ()
+      (* No requirement form is `implicit`: a body converts to a type
+         parameter only by calling a required constructor by name. *)
+      | Some s when S.is_implicit s ->
+          error env d.span
+            (Cite.specs
+               [ ("syntax.md", [ "1.6" ]); ("generics.md", [ "3.8" ]) ]
+               "a kind requires no `implicit` constructor: a requirement is a type's own declaration form with no \
+                body, and a generic body calls a required constructor by name, as `T(...)`; drop `implicit` to \
+                require a constructor")
       | Some s -> (
           let mentions (self : Ty.param) =
             List.exists
@@ -1031,8 +1040,31 @@ type reads =
 
 (* Fills [tables], which [Semantics.check] has already installed as the
    environment's view of this pass's group. *)
+(* The requirement of `Equal`, a kind the compiler provides (generics.md
+   §3.3): `@primitives$Bool ==(left Equal, right Equal);`. No declaration
+   writes it, so it names none, and [Requirements] lets a match return a
+   type that converts to `@primitives$Bool` too. *)
+let equal_requirement env (tables : verbs) =
+  let self = Env.fresh_param env ~name:"Equal" ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind in
+  let operand name = S.param name (Ty.Param self) in
+  let signature =
+    {
+      S.owner = S.Declared (-1);
+      name = "==";
+      home = S.Package "";
+      kind = S.Operator;
+      generics = [];
+      params = [ operand "left"; operand "right" ];
+      ret = Ty.bool_primitive;
+      abort = None;
+      is_mut = false;
+    }
+  in
+  Hashtbl.add tables.requirements Ty.equal_id { self; signature; span = Span.none }
+
 let run (env : reads Env.t) (tables : verbs) =
   promote env tables;
+  equal_requirement env tables;
   let built = ref [] and required = ref [] in
   alias_requirements env tables ~required;
   List.iter

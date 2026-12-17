@@ -998,7 +998,7 @@ Where the typing rules need care:
 | Method call | Candidates from the subject type's home package, then the current package, then, when neither has one that applies, the methods for a subject of any type that the file writes bare: the current package's and those an import brings (`functions.md` §6.1, `generics.md` §3.7). A method for any type is in no type's home, so only that third stage and a qualified callee reach it; a qualified callee names its package. The subject is never coerced (`types.md` §4.6): `Overloads.try_candidate` converts no argument at a method's first parameter (`Call.is_subject`). `:` must call a non-`mut` method and `!` a `mut` one (§2.5). |
 | Worker | `subject!@controlflow$work(step)` and `subject!@controlflow$register(source, step)` are `mut` methods over a generic subject `S` in the intrinsic table, named with their namespace (`functions.md` §6.2). `Method_calls.method_call` sends them to `Function_calls.worker_call`, and the function form is rejected. Every check and analysis that follows a `!` call's write follows theirs: the subject is never coerced and must be writable. The step is `[R|this S] mut`; the checker reads `R` off it and appends a last argument, `test`, a lambda `@primitives$Bool(result R)` returning `result` through the implicit constructor to `@primitives$Bool`, so the conversion a condition gets at `branch` is made of the step's result (`control-flow.md` §4.1). |
 | Worker pool | `@primitives$WorkerPool[T, S, E]` is a reference primitive and `@primitives$EventSource` a value primitive, a timer's interval as an `I64` (`concurrency.md` §6). The constructor's funnel is `[F|this S, E] mut`, so `E` is read off its parameter, and `F` is any type, so that `core` passes a funnel returning its own `Unit`. `start` has four overloads, with state or without and with sources or without, each spelled apart (`@primitives$start`, `startOn`, `startAlone`, `startAloneOn`). A call resolves against the overload without its last parameters, and `Supplied.pool_method` then appends what the checker supplies: `test`, as for a worker, and for a pool with state `publish`, a lambda `P(event E) { return @primitives$publish(event); }` whose return converts the `@primitives$Unit` to the `P` the step's publish function returns, through the implicit constructor. No program names `@primitives$publish`. The stateless overloads take a pool of any `S` and `E`, which `core` narrows. `elements` is rejected on a pool of reference-typed elements, since a copy of an owner would be a second owner. |
-| Operator | Candidates from the operand types' home packages only; imports add none (`operators.md` §2.2). A type operand has no home package, so the other operand's home supplies the candidate, and two type operands find none (`operators.md` §2.8). An operand is passed as written, so resolution stops after the generic phase and a literal operand needs an overload declaring its concept type (§2.7). `~` on a numeric literal calls nothing: it is typed as the literal of the opposite sign, and on a literal parameter as an internal `@concepts$negate` call that lowering folds once the literal is known. A swapped `Op` is resolved as the primitive with operands in passed order (see sem-D8). |
+| Operator | Candidates from the operand types' home packages only; imports add none (`operators.md` §2.2), apart from `==` over two literals of one concept type, the compiler's own (`operators.md` §2.7). A type operand has no home package, so the other operand's home supplies the candidate, and two type operands find none (`operators.md` §2.8). An operand is passed as written, so resolution stops after the generic phase and a literal operand needs an overload declaring its concept type (§2.7). `~` on a numeric literal calls nothing: it is typed as the literal of the opposite sign, and on a literal parameter as an internal `@concepts$negate` call that lowering folds once the literal is known. A swapped `Op` is resolved as the primitive with operands in passed order (see sem-D8). |
 | Abort handler | Required on every abortable call and on every member read of a variant, rejected on a total member read (sem-D13); the handler's `resolve` values must have the handled operation's success type; every path ends in `resolve`, `return` or `abort` (`error-handling.md` §3.1–§3.2). |
 | `comptime` | The marked call is typed as an ordinary call and becomes `Expr.Comptime` around it; `Comptime_check` then holds its form, its result's type, what its arguments pass, and that nothing in it leaves the verb, and the analysis `Comptime_locals` later checks the locals it names ([`comptime.md`](comptime.md) ct-K1, ct-K2, `effects.md` §5.6). A statement that is a marked call is the expression with its value dropped. A marked call, like a spawned one, takes no block: `Calls.takes_no_block` reads the checked call's view (`Call.takes_block`), so the rule sees the parameter types at the instance the call names, and holds for a constructor as for a verb. |
 | `match` | Every case covered by exactly one arm; every arm yields the same type — no arm is a coercion site, so "the same" is exact (`adt.md` §5). |
@@ -1067,12 +1067,21 @@ can point at the argument that caused it. An array literal whose elements
 convert has each element wrapped in a `Coerce`, and a map literal each key
 and value that converts. A concept parameter that passes a literal on has
 no entries to wrap, so the argument becomes `Coerce_elements { ctor; path;
-value }`, whose type is `value`'s with the entries that `path` reaches
+value; regroup }`, whose type is `value`'s with the entries that `path` reaches
 converted. `path` steps into the literal from the outside, through
 elements, keys or values, so `[Elements; Elements]` converts each element
 of each element of `[[1, 2], [3, 4]]`; a map literal whose keys and values
 both convert is two of them. An entry that is itself a literal converts
-entry by entry, at every level of a nested literal. Lowering wraps each entry of the
+entry by entry, at every level of a nested literal. A map literal given to a parameter
+whose key type `K` satisfies `Equal` also carries the comparison it is
+grouped by (`T.Expr.grouping`, `Overloads.grouping`, `generics.md` §8.7): a
+lambda over two `K`s that calls the `==` an ordinary comparison of two
+`K`s selects, a direct one before a generic one, and gives `@primitives$Bool`,
+which lowering runs once where the literal is written. A
+`Coerce_elements` whose path ends at a map literal's keys carries such a
+lambda too, as `regroup`, over the type the keys convert to: lowering groups
+the kept entries again by it where the converted keys are held
+(`T.Expr.Again`). Lowering wraps each entry of the
 literal the parameter names (`Literals.literal_of`). `Tst.Entries` pairs
 each step with the entries and the entry type it reaches: the checker
 builds paths and their types through it, and
@@ -1563,11 +1572,48 @@ supplied a type, for a wrong-kind type and a concept type alike
 a type that holds it.
 
 **Kinds** (`generics.md` §3.3, §3.6, §3.12). A type parameter carries a
-kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either` or a
-declared kind. `Either` is the compiler's, `Ty.either_kind`, a declared kind
-of no package whose expression is `Type or #Type`. No declaration reuses
-`Either` or `Type` (`lexical.md` §4.5): a type, alias or kind named
-`Either` is reported and never filed (`Collect.provided_kind`), and one
+kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either`,
+`Equal` or a declared kind. `Either` and `Equal` are the compiler's
+(`Ty.provided_kinds`), declared kinds of no package: `Either`'s expression
+is `Type or #Type`, and `Equal` is a value kind that carries one
+requirement, `@primitives$Bool ==(left Equal, right Equal)`, which pass 4
+files with no declaration behind it (`Verb_signatures.equal_requirement`).
+A type satisfies `Equal` when the `==` an ordinary comparison of two of
+its values selects among those its home package declares, a direct one
+before a generic one (`Requirements.equal_operator`, which map grouping
+uses too), returns `@primitives$Bool` or a type with exactly one
+implicit constructor to it, a generic constructor binding its parameters
+from that type as any conversion does, and a generic `==` giving its
+result at the operand types (`Requirements.converts_to_bool`,
+`Requirements.result_at`). A generic `==` that would answer does not
+stand in for a selected direct one that does not, and a type with two
+`==` in one phase is ambiguous and satisfies nothing; a compiler-provided
+type has no home and never does. The concept types of integer, decimal and
+string literals satisfy it by the compiler's own `==` (`operators.md`
+§2.7, `Intrinsics.equal_signatures`), which `Operator_calls.operator` offers
+for two operands of one of those concept types and records as a call to
+`@concepts$equal`: lowering compares numbers by value and strings by their
+text as written, folded when both are known. In an instance, an `==` the requirement
+gave whose result is not `@primitives$Bool` is coerced through that
+constructor (`Operator_calls.operator`). The compiler provides `~` over
+`@primitives$Bool` (`operators.md` §2.2, `Intrinsics.flip_bool`), a
+candidate of every `~` on one and recorded as a call to `@operators$not`
+(`Operator_calls.flip_call`). A `~` the author writes and the `~` that
+`a ~= b`, `a <= b` and `a >= b` apply (§2.3) both find it, so `~(a == b)`
+over an `Equal` parameter is legal as `a ~= b` is. No other operator over a
+storage primitive is provided: `==` over two `@primitives$Bool` finds
+none. A quiet veiled check of each generic body with a type parameter of a
+declared kind (`Equal`, a kind naming it, or a kind with an associated
+alias that reaches it), before its first instance, marks which `==`
+calls the requirement gave (`Program.equal_operators`); a subscript's
+instance is typed where its call is, and the check runs there first
+(`Subscripts.subscript_result`). That check keeps none of the subscript
+results it types (`Subscripts.preread_equal`): typed without requests,
+they hold no instance, so the call site that types one for the program
+types it again and records its body. No declaration reuses
+`Either`, `Equal` or `Type` (`lexical.md` §4.5): a type, alias or kind named
+`Either` or `Equal` is reported and never filed (`Collect.provided_kind`), as is an
+import alias of either name, and one
 named `Type` is a parse error, since `Type` is a keyword token. Only a `kind`
 declaration's right-hand side combines kinds with `and` and `or`: the
 grammar reads an expression after a parameter's name only to reject it
