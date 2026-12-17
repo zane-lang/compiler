@@ -345,7 +345,8 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
                   let map = List.fold_left reach (Some ty) (List.rev outer) in
                   match Option.map (grouping env span) (Option.bind map (Entries.ty T.Part.Keys)) with
                   | Some (T.Expr.By by) -> Some by
-                  (* Default: a key type that satisfies no `Equal` groups nothing again. *)
+                  (* Default: a key type that satisfies no `Equal` groups nothing again; nothing converts to a
+                     type parameter (spec-divergences.md §25). *)
                   | Some (T.Expr.Ungrouped | T.Expr.Grouped _ | T.Expr.Again _) | None -> None)
               (* Default: a path to elements or values converts no keys. *)
               | _ -> None
