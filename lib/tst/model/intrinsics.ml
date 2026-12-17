@@ -1098,3 +1098,17 @@ let named_constructors namespace name =
    every intrinsic is built; a check numbers its own type parameters after
    it ([Env.start]). *)
 let last_param = Fresh.last params
+
+(* `~` over `@primitives$Bool`, which the compiler provides (operators.md
+   §2.2): `~b` and the `~` of a derived operator over a `@primitives$Bool`
+   result both find it, and it is lowered as `@operators$not`, whose row it
+   shares. No other operator over a storage primitive is provided. *)
+let flip_bool =
+  let is_not (_, s) =
+    match row s with
+    | Some { I.lowering = I.Operation I.Not; _ } -> true
+    (* Default: every other function is not `~`'s. *)
+    | Some _ | None -> false
+  in
+  let s = snd (List.find is_not functions) in
+  { s with S.name = "~"; kind = S.Flip; home = S.Namespace "primitives" }

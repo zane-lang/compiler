@@ -45,6 +45,9 @@ val name_of : I.prim -> string
 val concept : I.prim -> Ty.concept
 val operator_token : Sst.Nodes.Operator.node -> string
 val negate_signature : S.t
+
+(* `~` over `@primitives$Bool` (operators.md §2.2), lowered as `@operators$not`. *)
+val flip_bool : S.t
 val negated_digits : string -> string
 val compared_concepts : Ty.concept list
 val equal_signatures : (Ty.concept * S.t) list

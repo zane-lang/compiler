@@ -74,9 +74,11 @@ Dial(notch Int) => init{ notch; }
 Bool ==(left Dial, right Dial) => @operators$equal(left.notch, right.notch);
 Bool <(left Dial, right Dial) => @operators$lessThan(left.notch, right.notch);
 Bool matched(a T Equal, b T) => a == b;
-/// `a ~= b` is `~(a == b)`, and `~` on that `@primitives$Bool` is
-/// `@operators$not` (§3.8).
+/// `a ~= b` is `~(a == b)`, and `~` on that `@primitives$Bool` is the
+/// compiler's, `@operators$not` (§3.8, operators.md §2.2).
 Bool unmatched(a T Equal, b T) => a ~= b;
+/// The same `~`, written.
+Bool reversed(a T Equal, b T) => ~(a == b);
 kind Hashed = Equal;
 Bool alike(a T Hashed, b T) => matched(a, b);
 Unit compared() {
@@ -88,8 +90,14 @@ Unit compared() {
 	texts Bool = "a" == "b";
 	literals Bool = matched(1, 2);
 	strings Bool = unmatched("a", "b");
+	flipped Bool = reversed(Coin(Int(1)), Coin(Int(2)));
+	// A `~` written on a `@primitives$Bool` is the compiler's
+	// (operators.md §2.2).
+	raw @primitives$Bool = 1 == 2;
+	unraw @primitives$Bool = ~raw;
+	negated @primitives$Bool = ~(1 == 2);
 	// A package's own `==` and `<` that give `@primitives$Bool` have their
-	// derived operators, each `~` `@operators$not` (operators.md §2.3).
+	// derived operators, whose `~` finds the compiler's (operators.md §2.3).
 	turned Bool = Dial(Int(1)) ~= Dial(Int(2));
 	below Bool = Dial(Int(1)) <= Dial(Int(2));
 	above Bool = Dial(Int(1)) >= Dial(Int(2));

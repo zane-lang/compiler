@@ -1,7 +1,9 @@
 /// `==` over two literals of one concept type (operators.md §2.7): integer
 /// and decimal literals by value, string literals by their text as
 /// written, with the values they interpolate in place, and `~=` its
-/// negation; those concept types satisfy `Equal` (generics.md §3.3). A map literal whose keys are
+/// negation; `~` on a `@primitives$Bool` is the compiler's, written or
+/// derived (operators.md §2.2). Those concept types satisfy `Equal`
+/// (generics.md §3.3). A map literal whose keys are
 /// literals is grouped by that `==` where it is written (§8.7), though a
 /// concept parameter passes it on to a reader whose keys convert, and the
 /// later value of a key written twice is read at the first key's place. A
@@ -54,6 +56,7 @@ Unit check(ok Bool) {
 Bool same(a I64, b I64) => @operators$equal(a, b);
 Bool alike(a T Equal, b T) => a == b;
 Bool apart(a T Equal, b T) => a ~= b;
+Bool unlike(a T Equal, b T) => ~(a == b);
 Bool literal(a @concepts$Int, b @concepts$Int) => a == b;
 
 /// The number of keys times 1000, plus the values as digits, in order.
@@ -116,6 +119,11 @@ Unit main() {
 	check(alike(3, 3));
 	check(apart("x", "y"));
 	check(literal(4, 4));
+	// `~` written on a `@primitives$Bool`, the compiler's own.
+	check(~(1 == 2));
+	check(unlike(3, 4));
+	check(unlike(Num(5), Num(6)));
+	check(~unlike("z", "z"));
 	who String("x");
 	check("k\%who" == "kx");
 	check("k\%who" ~= "ky");

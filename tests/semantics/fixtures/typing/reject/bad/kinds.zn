@@ -99,8 +99,8 @@ Unit inkless() {
 /// a type with an implicit constructor to it; a compiler-provided type
 /// declares nothing (generics.md §3.3, §3.12). The compiler's `==` over
 /// literals compares two of one concept type only, and no other operator.
-/// Only a derived operator's `~` on `@primitives$Bool` is `@operators$not`:
-/// a `~` written on one finds no operator (operators.md §2.3).
+/// The compiler provides `~` on `@primitives$Bool` and no other operator
+/// on it, so `==` over two finds none (operators.md §2.2).
 kind Equal = Type;
 type Equal = struct { first Int; }
 Unit compared(x Equal) => Unit();
@@ -116,7 +116,7 @@ Unit unmatched() {
     equated(Int(1), Int(2));
     mixed @primitives$Bool = 1 == 1.0;
     ranked @primitives$Bool = 1 < 2;
-    negated @primitives$Bool = ~(1 == 2);
+    twinned @primitives$Bool = (1 == 2) == (2 == 3);
     return Unit();
 }
 

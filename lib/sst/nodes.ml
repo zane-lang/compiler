@@ -236,13 +236,9 @@ and Verb_call : sig
         swapped : bool;
         abort_handle : Abort_handle.t option;
       }
-    (* [derived] is set on the `~` that `a ~= b`, `a <= b` and `a >= b` are
-       written out with (operators.md §2.3), which on a `@primitives$Bool`
-       result is `@operators$not`; a `~` the author wrote is not. *)
     | Flip of {
         value : Expr.t;
         abort_handle : Abort_handle.t option;
-        derived : bool;
       }
 end = Verb_call
 

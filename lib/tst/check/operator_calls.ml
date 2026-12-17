@@ -109,7 +109,10 @@ let flip_call env ~flow ctx span value handle =
     | Some p -> Requirements.through env p ~wanted:(fun s -> s.S.kind = S.Flip)
     | None -> []
   in
-  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) @ required in
+  (* `~` over `@primitives$Bool`, which has no home package: the
+     compiler's own (operators.md §2.2). *)
+  let provided = if Ty.same value.T.Expr.ty Ty.bool_primitive then [ Intrinsics.flip_bool ] else [] in
+  let cands = List.filter (fun (s : S.t) -> List.mem s.home homes) (Verbs.flips (Env.verbs env)) @ required @ provided in
   let missing () =
     match veiled with
     | Some p -> Veiled.unrequired env span ~form:"operator" ~name:"`~`" p
@@ -121,6 +124,9 @@ let flip_call env ~flow ctx span value handle =
   Call_sites.(call env ~flow ctx ~missing (site Flip ~callee:"`~`" ~span ~handle [ actual ]) [ cands ])
     (fun impl args handler ->
       match List.filter_map (function T.Arg.Value e -> Some e | T.Arg.Block _ -> None) args with
+      (* The compiler's `~` is a call to `@operators$not`. *)
+      | [ v ] when impl.T.Verb_ref.signature == Intrinsics.flip_bool ->
+          T.Expr.Call { callee = impl; args = [ T.Arg.Value v ]; handler }
       | [ v ] -> T.Expr.Flip { impl; value = v; handler }
       | _ -> T.Expr.Invalid)
 
@@ -150,26 +156,10 @@ let negated_literal span concept (value : T.Expr.t) =
   in
   mk node (Ty.Concept concept) span
 
-(* The `~` that `a ~= b`, `a <= b` or `a >= b` applies to a result of
-   type `@primitives$Bool` (operators.md §2.3): a storage primitive has no
-   operators, so that `~` is `@operators$not`, and the derived operator
-   gives `@primitives$Bool` too. *)
-let negated_bool span (value : T.Expr.t) =
-  let is_not (_, s) =
-    match Intrinsics.row s with
-    | Some { Intrinsic.lowering = Intrinsic.Operation Intrinsic.Not; _ } -> true
-    (* Default: every other function is not `~`'s. *)
-    | Some _ | None -> false
-  in
-  let s = snd (List.find is_not Intrinsics.functions) in
-  let callee = { T.Verb_ref.owner = s.S.owner; name = s.S.name; signature = s; instance = [] } in
-  mk (T.Expr.Call { callee; args = [ T.Arg.Value value ]; handler = None }) Ty.bool_primitive span
-
-let flip env ~flow ctx span ~derived value handle =
+let flip env ~flow ctx span value handle =
   let value = expr env ctx value in
   match (value.T.Expr.ty, handle) with
   | Ty.Concept ((Ty.Integer_lit | Ty.Decimal_lit) as c), None -> negated_literal span c value
-  | t, None when derived && Ty.same t Ty.bool_primitive -> negated_bool span value
   (* Default: only an unhandled number literal is negated in place; any other value, a new type
      included, calls the flip verb. *)
   | _ -> flip_call env ~flow ctx span value handle

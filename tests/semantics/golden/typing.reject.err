@@ -1158,10 +1158,10 @@ File "fixtures/typing/reject/bad/kinds.zn", line 118, characters 31-36:
 118 |     ranked @primitives$Bool = 1 < 2;
     |                               ^^^^^
 Error: no operator `<` is declared for (@concepts$Int, @concepts$Int) in the home package of either operand
-File "fixtures/typing/reject/bad/kinds.zn", line 119, characters 32-41:
-119 |     negated @primitives$Bool = ~(1 == 2);
-    |                                ^^^^^^^^^
-Error: no operator `~` is declared for `@primitives$Bool` in its home package
+File "fixtures/typing/reject/bad/kinds.zn", line 119, characters 32-52:
+119 |     twinned @primitives$Bool = (1 == 2) == (2 == 3);
+    |                                ^^^^^^^^^^^^^^^^^^^^
+Error: no operator `==` is declared for (@primitives$Bool, @primitives$Bool) in the home package of either operand
 File "fixtures/typing/reject/bad/kinds.zn", line 126, characters 1-38:
 126 | implicit Counted(value @concepts$Int);
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

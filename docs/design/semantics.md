@@ -1578,12 +1578,14 @@ for two operands of one of those concept types and records as a call to
 `@concepts$equal`: lowering compares numbers by value and strings by their
 text as written, folded when both are known. In an instance, an `==` the requirement
 gave whose result is not `@primitives$Bool` is coerced through that
-constructor (`Operator_calls.operator`). The `~` that `a ~= b`, `a <= b`
-and `a >= b` apply to a `@primitives$Bool` result is `@operators$not`
-wherever the `==` or `<` is declared (`operators.md` §2.3,
-`Operator_calls.negated_bool`): the syntax tree marks that `~` as derived
-(`Verb_call.Flip.derived`), and a `~` the author writes on a
-`@primitives$Bool` finds no operator. A quiet veiled check of each such
+constructor (`Operator_calls.operator`). The compiler provides `~` over
+`@primitives$Bool` (`operators.md` §2.2, `Intrinsics.flip_bool`), a
+candidate of every `~` on one and recorded as a call to `@operators$not`
+(`Operator_calls.flip_call`). A `~` the author writes and the `~` that
+`a ~= b`, `a <= b` and `a >= b` apply (§2.3) both find it, so `~(a == b)`
+over an `Equal` parameter is legal as `a ~= b` is. No other operator over a
+storage primitive is provided: `==` over two `@primitives$Bool` finds
+none. A quiet veiled check of each such
 generic body, before its first instance, marks which `==` calls the
 requirement gave (`Program.equal_operators`). No declaration reuses
 `Either`, `Equal` or `Type` (`lexical.md` §4.5): a type, alias or kind named
