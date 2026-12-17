@@ -261,8 +261,8 @@ let equal_operator ~verbs ~satisfies (t : Ty.t) =
                    | None -> false)
                  s.S.generics ->
             Some (s, subst)
-        (* Default: an operator whose parameters do not both take [t], or whose inferred types miss
-           their kinds, takes no two [t]s. *)
+        (* Default: an operator whose parameters do not both take [t], or whose inferred type
+           for a generic misses that generic's `of_kind`, takes no two [t]s. *)
         | _ -> None)
     (* Default: an operator of another arity or package takes no two [t]s. *)
     | _ -> None
