@@ -215,10 +215,8 @@ let veiled_subst = Subscripts.veiled_subst
    ([Subscripts.equal_unread]). A subscript's instance is read where its
    call site types it ([Subscripts.subscript_result]). *)
 let equal_operators env (d : decl) (s : S.t) =
-  if Subscripts.equal_unread env d s then begin
-    Hashtbl.replace (Env.instances env).equal_read d.id ();
-    Env.quietly (Env.without_requests env) (fun quiet -> ignore (check_body quiet d s (veiled_subst s)))
-  end
+  if Subscripts.equal_unread env d s then
+    Subscripts.preread_equal env d (fun quiet -> ignore (check_body quiet d s (veiled_subst s)))
 
 let check_instance env (p : pending) =
   match p.p_sig.kind with

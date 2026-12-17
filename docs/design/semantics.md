@@ -1607,7 +1607,10 @@ declared kind (`Equal`, a kind naming it, or a kind with an associated
 alias that reaches it), before its first instance, marks which `==`
 calls the requirement gave (`Program.equal_operators`); a subscript's
 instance is typed where its call is, and the check runs there first
-(`Subscripts.subscript_result`). No declaration reuses
+(`Subscripts.subscript_result`). That check keeps none of the subscript
+results it types (`Subscripts.preread_equal`): typed without requests,
+they hold no instance, so the call site that types one for the program
+types it again and records its body. No declaration reuses
 `Either`, `Equal` or `Type` (`lexical.md` §4.5): a type, alias or kind named
 `Either` or `Equal` is reported and never filed (`Collect.provided_kind`), as is an
 import alias of either name, and one

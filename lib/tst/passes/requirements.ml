@@ -251,7 +251,12 @@ let equal_operator ~verbs ~satisfies (t : Ty.t) =
     match s.S.params with
     | [ l; r ] when Some s.S.home = home t -> (
         let unify subst (p : S.param) = Option.bind subst (fun subst -> Ty.unify ~open_:s.S.generics subst (Ty.strip_mode p.S.ty) t) in
-        match unify (unify (Some []) l) r with
+        (* Again with the bindings found, as overload resolution holds each
+           argument against its parameter once every one has fixed the
+           generics: `Box[T.Item]` met before `T` is bound is checked once it
+           is. *)
+        let both subst = unify (unify subst l) r in
+        match Option.bind (both (Some [])) (fun subst -> both (Some subst)) with
         | Some subst
           when List.for_all
                  (fun (q : Ty.param) ->

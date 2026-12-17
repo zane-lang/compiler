@@ -77,6 +77,21 @@ let equal_unread env (d : decl) (s : S.t) =
   let carries (p : Ty.param) = p.Ty.kind = Ty.Type_kind && Requirements.carried p.Ty.of_kind <> [] in
   List.exists carries s.S.generics && not (Hashtbl.mem (Env.instances env).equal_read d.id)
 
+(* Reads [d]'s body by [read], quietly and without requests, for the
+   `==` operators it applies through `Equal` ([equal_unread]). The subscript
+   results that read types are dropped after it: typed without requests,
+   they hold no instance, and the call site that types one for the program
+   must type it again to record its body. *)
+let preread_equal env (d : decl) read =
+  Hashtbl.replace (Env.instances env).equal_read d.id ();
+  let results = (Env.instances env).subscript_results in
+  let saved = Hashtbl.copy results in
+  Fun.protect
+    ~finally:(fun () ->
+      Hashtbl.reset results;
+      Hashtbl.iter (Hashtbl.replace results) saved)
+    (fun () -> Env.quietly (Env.without_requests env) read)
+
 let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
   let key = subscript_key d.id subst s in
   match Hashtbl.find_opt (Env.instances env).subscript_results key with
@@ -89,10 +104,8 @@ let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
       (* An instance is typed here, as its call site is, so the `==`
          operators the body applies through `Equal` are read first, as
          for a verb's instance ([Program.equal_operators]). *)
-      if subst <> [] && equal_unread env d s then begin
-        Hashtbl.replace (Env.instances env).equal_read d.id ();
-        Env.quietly (Env.without_requests env) (fun quiet -> ignore (subscript_body ~walk quiet d s (veiled_subst s)))
-      end;
+      if subst <> [] && equal_unread env d s then
+        preread_equal env d (fun quiet -> ignore (subscript_body ~walk quiet d s (veiled_subst s)));
       let provenance = if subst <> [] then instance_provenance env ?args s subst at else Env.provenance env in
       let checked = subscript_body ~walk (Env.within env provenance) d s subst in
       match checked with

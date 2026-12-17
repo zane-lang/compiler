@@ -124,11 +124,42 @@ I64 pairs(values @concepts$Map[Pair[I64], I64]) {
 	return @operators$add(@operators$multiply(keys:size(), I64(10)), items[items:size()]);
 }
 
+/// A `==` whose first parameter names an associated alias of the type
+/// parameter the second fixes is checked once that parameter is bound, as
+/// a comparison checks it: `Crate[Bead]`'s only `==` that takes two of it
+/// is the first, so it satisfies `Equal`.
+kind Holder = Type;
+alias Holder.Item = Type;
+type Bead = struct { v I64; }
+Bead(v I64) => init{ v; }
+alias Bead.Item = I64;
+type Crate[T Type] = struct { a T; }
+Crate[T](a T Type) => init{ a; }
+Bool ==(left Crate[U Type], right Crate[U]) => @operators$equal(I64(1), I64(1));
+Bool ==(left Crate[T.Item], right Crate[T Holder]) => @operators$equal(I64(1), I64(2));
+
+/// A subscript over an `Equal` parameter, first reached from a generic
+/// body whose own `Equal` parameter is read before its instance is: the
+/// instance still holds the subscript's body.
+type Coin = struct { face I64; }
+Coin(face I64) => init{ face; }
+Bool ==(left Coin, right Coin) => @operators$equal(left.face, right.face);
+type Pocket[T Equal] = struct { slots @primitives$Array[I64, 2]; probe T; }
+Pocket[T](probe T Equal) => init{ slots = @primitives$Array([I64(1), I64(2)]); probe; }
+I64 pick(moved Bool) {
+	@controlflow$branch(moved, { return I64(2); });
+	return I64(1);
+}
+(this Pocket[T Equal])[a T, b T] => this.slots[pick(a ~= b)];
+I64 readPocket(p Pocket[Coin], witness U Equal) => p[Coin(I64(1)), Coin(I64(2))];
+
 Unit main() {
 	check(1 == 1);
 	check(1'000 == 01000);
 	check(1 ~= 2);
 	check(2.50 == 2.5);
+	// Apart, though both round to one `F64`.
+	check(9007199254740992.0 ~= 9007199254740993.0);
 	check("a" == "a");
 	check("a" ~= "b");
 	check(alike(3, 3));
@@ -159,5 +190,7 @@ Unit main() {
 	check(same(later, I64(18)));
 	spawnedWords String = spawn forwardWords({ "a", 1; "a", 2; });
 	check(@operators$equal(spawnedWords, String("a2")));
+	check(alike(Crate(Bead(I64(1))), Crate(Bead(I64(1)))));
+	check(same(readPocket(Pocket(Coin(I64(1))), Coin(I64(5))), I64(2)));
 	return Unit();
 }
