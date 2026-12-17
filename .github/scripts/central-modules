@@ -72,11 +72,11 @@ from pathlib import Path
 # removes it, if one does).
 LITERAL_PAYLOADS = {
     "lib/tst/model/entries.ml": (
-        5,
+        9,
         "the module itself: the one place that knows a literal expression's entries "
         "and builds an array literal from them (the concept type's shape lives in Ty.literal)",
     ),
-    "lib/tst/check/literals.ml": (8, "the literal checker builds each literal and its concept type"),
+    "lib/tst/check/literals.ml": (6, "the literal checker builds each literal and its concept type"),
     "lib/tst/model/intrinsics.ml": (4, "builds the concept types that intrinsic signatures take"),
     "lib/tst/passes/type_decls.ml": (
         2,

@@ -59,7 +59,8 @@ Unit kinds() {
 /// home package declares `==` over two of its values, returning
 /// `@primitives$Bool` or a type that converts to it (generics.md §3.3).
 /// Over `T Equal`, `a == b` is `@primitives$Bool`, in each instance too,
-/// where a match that returns another type is converted.
+/// where a match that returns another type is converted; a type with no
+/// home package never satisfies it.
 type Verdict = struct { held Bool; }
 implicit Verdict(held Bool) => init{ held; }
 implicit Bool(v Verdict) => v.held;
@@ -70,10 +71,14 @@ type Dial = struct { notch Int; }
 Dial(notch Int) => init{ notch; }
 Bool ==(left Dial, right Dial) => @operators$equal(left.notch, right.notch);
 Bool matched(a T Equal, b T) => a == b;
+/// `a ~= b` is `~(a == b)`, and `~` on that `@primitives$Bool` is
+/// `@operators$not` (§3.8).
+Bool unmatched(a T Equal, b T) => a ~= b;
 kind Hashed = Equal;
 Bool alike(a T Hashed, b T) => matched(a, b);
 Unit compared() {
 	coins Bool = alike(Coin(Int(1)), Coin(Int(1)));
 	dials Bool = matched(Dial(Int(1)), Dial(Int(2)));
+	apart Bool = unmatched(Coin(Int(1)), Coin(Int(2)));
 	return Unit();
 }

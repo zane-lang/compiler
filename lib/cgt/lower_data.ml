@@ -101,7 +101,7 @@ let listed w st ctx span spelling (v : T.Expr.t) (t : Tty.t) : Expr.t =
    straight into the call still runs the side it does not read: each entry's
    other half is evaluated in its place and held in a slot of this scope,
    which drops it. *)
-let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t =
+let rec entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t =
   let lit = literal_of ctx v in
   (* The leaves of an entry not read (Capture.walk), each held in a slot of
      this scope, which drops it: a leaf held in a slot already has run, and
@@ -110,8 +110,25 @@ let entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Expr.t
   let run part (e : T.Expr.t) =
     fst (Capture.entry ctx span ~store:(Lower_calls.hold w st ctx span ~into:(Hashtbl.create 4)) lit.T.Expr.ty part e)
   in
-  match lit.T.Expr.node with
-  | T.Expr.Map_lit _ ->
+  match (lit.T.Expr.node, Tst.Entries.grouping lit) with
+  (* Grouped where its entries were held: the kept entries, in place. *)
+  | T.Expr.Map_lit _, T.Expr.Grouped flags ->
+      let made, push = new_list w st ctx span "entries" t in
+      let kept (k, v) (flag : T.Local.t) =
+        let cond = w.expr st ctx { T.Expr.node = T.Expr.Var (T.Name_ref.Local flag); ty = flag.T.Local.ty; span } in
+        Stat.If { cond; body = [ push (if read = T.Part.Keys then k else v) ] }
+      in
+      { Expr.node = Expr.Make_list { list = made; body = List.map2 kept (Tst.Entries.pairs lit) flags }; ty = ty st span t }
+  (* Written straight into the call: every entry is held and grouped here,
+     where it is written, and then read as above. *)
+  | T.Expr.Map_lit _, T.Expr.By _ -> (
+      let lets, grouped = Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) lit in
+      let read = entries w st ctx span grouped ~read t in
+      match (Tst.Entries.grouping grouped, read.Expr.node) with
+      | T.Expr.Grouped _, Expr.Make_list { list; body } -> { read with Expr.node = Expr.Make_list { list; body = lets @ body } }
+      (* Default: a literal the checker groups is held and grouped by [Lower_calls.captured]. *)
+      | _ -> Diagnostic.bug ~span "lowering could not group a map literal a reader takes")
+  | T.Expr.Map_lit _, T.Expr.Ungrouped ->
       let made, push = new_list w st ctx span "entries" t in
       let entry part e = ((if part = read then [ push e ] else run part e), e) in
       let pushes = match Tst.Entries.fold_map entry lit with Some (stats, _) -> stats | None -> [] in

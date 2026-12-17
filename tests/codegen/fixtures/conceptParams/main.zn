@@ -16,8 +16,10 @@ alias String = @primitives$String;
 
 type Num = struct { value Int; }
 implicit Num(value @concepts$Int) => init{ value = Int(value); }
+@primitives$Bool ==(left Num, right Num) => @operators$equal(left.value, right.value);
 type Word = struct { value String; }
 implicit Word(text @concepts$String) => init{ value = String.escaped(text); }
+@primitives$Bool ==(left Word, right Word) => @operators$equal(left.value, right.value);
 
 Unit say(text String) {
 	@program$console!print(text);
@@ -79,9 +81,9 @@ Int counted() {
 	return Int(1);
 }
 Unit unread(entries @concepts$Map[Int, @concepts$Array[Int, 2]]) => Unit();
-Unit firstKey(entries @concepts$Map[Int, @concepts$Int]) {
-	keys @primitives$List[Int] = @primitives$List.keys(entries);
-	return sayInt(keys[Int(1)]);
+Unit firstKey(entries @concepts$Map[Num, @concepts$Int]) {
+	keys @primitives$List[Num] = @primitives$List.keys(entries);
+	return sayInt(keys[Int(1)].value);
 }
 Unit generic(values @concepts$Map[K Type, V Type]) => lookup(values);
 
@@ -141,7 +143,7 @@ Unit main() {
 	forward({ "g\n", 7; "h \%who\n", 8; });
 	onlyValues({ Word("i\n"), 9; Word("j\n"), 10; });
 	unread({ Int(1), [counted(), Int(2)]; });
-	firstKey({ Int(13), 2; });
+	firstKey({ 13, 2; });
 	sayInt(stored([counted(), Int(14)]));
 	spawned Unit = spawn forward({ "k\n", 11; "l\n", 12; });
 	element Int(3);

@@ -2034,48 +2034,48 @@ File "fixtures/typing/reject/bad/sources.zn", line 114, characters 38-45:
 114 |     counts @primitives$ArrayRef.refs([count]);
     |                                      ^^^^^^^
 Error: `@primitives$I64` is a value type, and it fills an `&` at the result of `@primitives$ArrayRef.refs`; `&` marks only a reference type, since a value is never referenced, only copied
-File "fixtures/typing/reject/bad/sources.zn", line 131, characters 81-86:
-131 |     moving @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), spare; });
-    |                                                                                 ^^^^^
+File "fixtures/typing/reject/bad/sources.zn", line 134, characters 88-93:
+134 |     moving @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Notch(Int(1)), spare; });
+    |                                                                                        ^^^^^
 Error: a new reference must come from a settled place, and this is a roaming owner, which may still move; settle it first by moving it into an owner declared without `^`
-File "fixtures/typing/reject/bad/sources.zn", line 132, characters 79-91:
-132 |     made @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Int(1), Bell(Int(8)); });
-    |                                                                               ^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/sources.zn", line 135, characters 86-98:
+135 |     made @primitives$ListRef[&Bell] = @primitives$ListRef.refValues({ Notch(Int(1)), Bell(Int(8)); });
+    |                                                                                      ^^^^^^^^^^^^
 Error: a new reference names a place, and this is a temporary value
-File "fixtures/typing/reject/bad/sources.zn", line 133, characters 12-61:
-133 |     counts @primitives$ListRef.refValues({ Int(1), count; });
-    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: no `@primitives$ListRef[_].refValues` accepts (@concepts$Map[@primitives$I64, @primitives$I64]); the candidate is `@primitives$ListRef.refValues(@concepts$Map[K, &V])`; `@primitives$I64` would fill `V` of `@primitives$ListRef.refValues`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (functions.md §5)
-File "fixtures/typing/reject/bad/sources.zn", line 134, characters 38-92:
-134 |     bellKeys @primitives$List[Int] = @primitives$List.keys({ Int(1), bell; Int(2), rung; });
-    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: no `@primitives$List[_].keys` accepts (@concepts$Map[@primitives$I64, bad$Bell and &bad$Bell]); the candidate is `@primitives$List.keys(@concepts$Map[K, V])`
-File "fixtures/typing/reject/bad/sources.zn", line 135, characters 36-92:
-135 |     valued @primitives$List[Int] = @primitives$List.values({ Int(1), bell; Int(2), rung; });
-    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: no `@primitives$List[_].values` accepts (@concepts$Map[@primitives$I64, bad$Bell and &bad$Bell]); the candidate is `@primitives$List.values(@concepts$Map[K, V])`
-File "fixtures/typing/reject/bad/sources.zn", line 136, characters 40-99:
-136 |     owned @primitives$ListRef[^Bell] = @primitives$ListRef.values({ Int(1), bell; Int(2), rung; });
-    |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: no `@primitives$ListRef[_].values` accepts (@concepts$Map[@primitives$I64, bad$Bell and &bad$Bell]); the candidates are `@primitives$ListRef.values(@concepts$Map[K, V])`; `@primitives$ListRef.values(@concepts$Map[K, V])`
-File "fixtures/typing/reject/bad/sources.zn", line 151, characters 39-46:
-151 | Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
+File "fixtures/typing/reject/bad/sources.zn", line 136, characters 12-68:
+136 |     counts @primitives$ListRef.refValues({ Notch(Int(1)), count; });
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$ListRef[_].refValues` accepts (@concepts$Map[bad$Notch, @primitives$I64]); the candidate is `@primitives$ListRef.refValues(@concepts$Map[K, &V])`; `@primitives$I64` would fill `V` of `@primitives$ListRef.refValues`, and does not satisfy its kind `#Type`: `@primitives$I64` is a value type, and `#Type` takes only reference types (functions.md §5)
+File "fixtures/typing/reject/bad/sources.zn", line 137, characters 40-108:
+137 |     bellKeys @primitives$List[Notch] = @primitives$List.keys({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
+    |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$List[_].keys` accepts (@concepts$Map[bad$Notch, bad$Bell and &bad$Bell]); the candidate is `@primitives$List.keys(@concepts$Map[K, V])`
+File "fixtures/typing/reject/bad/sources.zn", line 138, characters 36-106:
+138 |     valued @primitives$List[Int] = @primitives$List.values({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
+    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$List[_].values` accepts (@concepts$Map[bad$Notch, bad$Bell and &bad$Bell]); the candidate is `@primitives$List.values(@concepts$Map[K, V])`
+File "fixtures/typing/reject/bad/sources.zn", line 139, characters 40-113:
+139 |     owned @primitives$ListRef[^Bell] = @primitives$ListRef.values({ Notch(Int(1)), bell; Notch(Int(2)), rung; });
+    |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no `@primitives$ListRef[_].values` accepts (@concepts$Map[bad$Notch, bad$Bell and &bad$Bell]); the candidates are `@primitives$ListRef.values(@concepts$Map[K, V])`; `@primitives$ListRef.values(@concepts$Map[K, V])`
+File "fixtures/typing/reject/bad/sources.zn", line 154, characters 39-46:
+154 | Unit carried(row @primitives$ArrayRef[^T Type, 1]) {
     |                                       ^^^^^^^
 Error: `^T` marks the type parameter `T`, whose kind `Type` a value type satisfies; a `^` or `&` in a type argument marks only a reference type, so the parameter's kind is within `#Type` (generics.md §3.10)
-File "fixtures/typing/reject/bad/sources.zn", line 155, characters 14-84:
-155 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
+File "fixtures/typing/reject/bad/sources.zn", line 158, characters 14-84:
+158 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `@primitives$ArrayRef[@concepts$Array[&T, n], 1]` holds `@concepts$Array[&T, n]`, a concept type, which is never storage, so it cannot be in the type of the parameter `row`
-File "fixtures/typing/reject/bad/sources.zn", line 155, characters 55-62:
-155 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
+File "fixtures/typing/reject/bad/sources.zn", line 158, characters 55-62:
+158 | Unit wrapped(row @primitives$ArrayRef[@concepts$Array[&T Type, n @concepts$Int], 1]) {
     |                                                       ^^^^^^^
 Error: `&T` marks the type parameter `T`, whose kind `Type` a value type satisfies; a `^` or `&` in a type argument marks only a reference type, so the parameter's kind is within `#Type` (generics.md §3.10)
-File "fixtures/typing/reject/bad/sources.zn", line 162, characters 19-23:
-162 |     settled Peal([bell]);
+File "fixtures/typing/reject/bad/sources.zn", line 165, characters 19-23:
+165 |     settled Peal([bell]);
     |                   ^^^^
 Error: `bell` is a settled owner, which may be referenced and so never moves; an owner that is to move is declared `^T`
-File "fixtures/typing/reject/bad/sources.zn", line 163, characters 18-30:
-163 |     fresh Chime([Bell(Int(9))]);
+File "fixtures/typing/reject/bad/sources.zn", line 166, characters 18-30:
+166 |     fresh Chime([Bell(Int(9))]);
     |                  ^^^^^^^^^^^^
 Error: a new reference names a place, and this is a temporary value
 File "fixtures/typing/reject/bad/spawns.zn", line 44, characters 11-15:

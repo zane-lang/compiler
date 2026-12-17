@@ -143,7 +143,7 @@ let map_literal env ctx span entries =
          && List.exists (fun (v : T.Expr.t) -> not (Ty.is_ref v.T.Expr.ty)) values
          && List.for_all (fun v -> Ty.agrees (owned v) (owned v0)) values
          && List.for_all (fun ((k : T.Expr.t), _) -> Ty.agrees k.T.Expr.ty k0.T.Expr.ty) entries ->
-      mk (T.Expr.Map_lit entries) (Ty.Concept (Ty.Mixed_map_lit (k0.T.Expr.ty, owned v0))) span
+      mk (map_node env span entries k0.T.Expr.ty) (Ty.Concept (Ty.Mixed_map_lit (k0.T.Expr.ty, owned v0))) span
   | (k0, v0) :: rest ->
       List.iter
         (fun ((k : T.Expr.t), (v : T.Expr.t)) ->
@@ -156,4 +156,4 @@ let map_literal env ctx span entries =
               (Printf.sprintf "every value of a map literal has one type: this one is %s, and the first is %s"
                  (quote (Ty.to_string v.T.Expr.ty)) (quote (Ty.to_string v0.T.Expr.ty))))
         rest;
-      mk (T.Expr.Map_lit entries) (Ty.Concept (Ty.Map_lit (k0.T.Expr.ty, v0.T.Expr.ty))) span
+      mk (map_node env span entries k0.T.Expr.ty) (Ty.Concept (Ty.Map_lit (k0.T.Expr.ty, v0.T.Expr.ty))) span

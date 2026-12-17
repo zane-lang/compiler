@@ -47,11 +47,11 @@ let rows (e : T.Expr.t) =
         ( [ T.Part.Elements ],
           List.map (fun x -> [ (T.Part.Elements, x) ]) items,
           fun rows -> rebuilt (T.Expr.Array_lit (List.map single rows)) )
-  | T.Expr.Map_lit entries ->
+  | T.Expr.Map_lit { entries; grouping } ->
       Some
         ( [ T.Part.Keys; T.Part.Values ],
           List.map (fun (k, v) -> [ (T.Part.Keys, k); (T.Part.Values, v) ]) entries,
-          fun rows -> rebuilt (T.Expr.Map_lit (List.map pair rows)) )
+          fun rows -> rebuilt (T.Expr.Map_lit { entries = List.map pair rows; grouping }) )
   | T.Expr.Integer_lit _ | T.Expr.Decimal_lit _ | T.Expr.Text_lit _ | T.Expr.Bool_lit _ | T.Expr.Var _
   | T.Expr.Type_arg _ | T.Expr.Enum_member _ | T.Expr.Case _ | T.Expr.Construct _ | T.Expr.Construct_fields _
   | T.Expr.Map_read _ | T.Expr.Init _ | T.Expr.Spawn _ | T.Expr.Match _ | T.Expr.Call _ | T.Expr.Call_value _
@@ -168,3 +168,28 @@ let map part f (e : T.Expr.t) =
   | Some (parts, rows, rebuild) when List.mem part parts ->
       Some (rebuild (List.map (List.map (fun (p, x) -> if p = part then f x else x)) rows))
   | _ -> None
+
+(* A map literal's grouping by key (generics.md §8.7, [T.Expr.grouping]):
+   [map_literal] builds the node of a map literal of [entries] grouped as
+   [grouping], [grouping] reads a literal's, [Ungrouped] for any other
+   expression, and [regrouped] gives a map literal another grouping. *)
+let map_literal entries grouping = T.Expr.Map_lit { entries; grouping }
+
+let grouping (e : T.Expr.t) =
+  match e.T.Expr.node with
+  | T.Expr.Map_lit { grouping; _ } -> grouping
+  (* Default: only a map literal is grouped by key. *)
+  | _ -> T.Expr.Ungrouped
+
+let regrouped (e : T.Expr.t) grouping =
+  match e.T.Expr.node with
+  | T.Expr.Map_lit { entries; _ } -> { e with T.Expr.node = map_literal entries grouping }
+  (* Default: any other expression has no grouping to replace. *)
+  | _ -> e
+
+(* A map literal's entries, each key with its value, in written order. *)
+let pairs (e : T.Expr.t) =
+  match e.T.Expr.node with
+  | T.Expr.Map_lit { entries; _ } -> entries
+  (* Default: an array literal, or any other value, has no key and value pairs. *)
+  | _ -> []

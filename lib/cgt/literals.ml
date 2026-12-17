@@ -55,6 +55,10 @@ let interpolated_name = "\\%"
    (Capture.walk). *)
 let entry_name = "{}"
 
+(* The name of a grouped map literal's flag that an entry is kept
+   (Lower_calls.grouped), which [Capture.walk] passes on as a leaf. *)
+let kept_name = "kept"
+
 let interpolates (e : T.Expr.t) =
   (* Default: only a text literal can interpolate; any other node, a new one included, does not. *)
   match e.T.Expr.node with T.Expr.Text_lit pieces -> Option.is_none (text_of pieces) | _ -> false

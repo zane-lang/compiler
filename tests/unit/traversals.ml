@@ -117,7 +117,7 @@ let tst_samples () =
     (T.Expr.Text_lit [ T.Expr.Fragment "t"; T.Expr.Interpolation a; T.Expr.Interpolation c ], [ pa; pc ]);
     none (T.Expr.Bool_lit true);
     (T.Expr.Array_lit [ a; c ], [ pa; pc ]);
-    (T.Expr.Map_lit [ (a, c); (k, v) ], [ pa; pc; pk; pv ]);
+    (T.Expr.Map_lit { entries = [ (a, c); (k, v) ]; grouping = T.Expr.Ungrouped }, [ pa; pc; pk; pv ]);
     none (T.Expr.Var (T.Name_ref.Intrinsic "x"));
     none (T.Expr.Type_arg Tst.Ty.Error);
     none (T.Expr.Enum_member "e");

@@ -78,6 +78,58 @@ let implicit_constructors env ~src ~dst =
 let coerce_value (e : T.Expr.t) (s, subst) =
   mk (T.Expr.Coerce { ctor = verb_ref s subst; value = e }) (Ty.subst subst s.S.ret) e.T.Expr.span
 
+(* How a map literal whose keys are of type [k] is grouped (generics.md
+   §8.7): by `K`'s own `==`, when [k] is a declared type that satisfies
+   `Equal`, through `(left K, right K) => @primitives$Bool`, whose body
+   applies that operator and converts its result as an instance of a body
+   over `Equal` does (generics.md §3.3). Any other key type groups nothing:
+   no reader takes a literal of it. *)
+let grouping env span (k : Ty.t) =
+  let k = Ty.strip_mode k in
+  let homes = Option.to_list (Verb_signatures.home k) in
+  let applies (s : S.t) =
+    match s.S.params with
+    | [ l; r ] when List.mem s.S.home homes ->
+        let unify subst t = Option.bind subst (fun subst -> Ty.unify ~open_:s.S.generics subst (Ty.strip_mode t) k) in
+        Option.map (fun subst -> (s, subst)) (unify (unify (Some []) l.S.ty) r.S.ty)
+    (* Default: an operator of another arity or package applies to no key. *)
+    | _ -> None
+  in
+  match k with
+  | Ty.Named _ when Type_decls.satisfies env k Ty.equal_kind -> (
+      match List.filter_map applies (Verbs.operators (Env.verbs env) N.Operator.Eq) with
+      | [ (s, subst) ] ->
+          ignore (request env s subst span);
+          let left = fresh_local env "left" k span and right = fresh_local env "right" k span in
+          let read (l : T.Local.t) = mk (T.Expr.Var (T.Name_ref.Local l)) k span in
+          let op =
+            mk
+              (T.Expr.Op
+                 { op = N.Operator.Eq; impl = verb_ref s subst; left = read left; right = read right; swapped = false; handler = None })
+              (Ty.subst subst s.S.ret) span
+          in
+          let equal =
+            if Ty.same op.T.Expr.ty Ty.bool_primitive then op
+            else
+              match implicit_constructors env ~src:op.T.Expr.ty ~dst:Ty.bool_primitive with
+              | [ ((c, csubst) as found) ] ->
+                  ignore (request env c csubst span);
+                  coerce_value op found
+              (* Default: `Equal`'s requirement holds a result that converts by exactly one
+                 constructor (Requirements). *)
+              | _ -> op
+          in
+          let body = { T.Block.binder = None; stats = [ { T.Stat.node = T.Stat.Return equal; span } ]; span } in
+          let v = { Ty.this_ = None; params = [ k; k ]; ret = Ty.bool_primitive; abort = None; is_mut = false } in
+          T.Expr.By (mk (T.Expr.Lambda { params = [ left; right ]; body }) (Ty.Verb v) span)
+      (* Default: a type that satisfies `Equal` declares one `==` over two of its values. *)
+      | _ -> T.Expr.Ungrouped)
+  (* Default: a compiler-provided, concept or veiled key satisfies no `Equal` a literal groups by. *)
+  | _ -> T.Expr.Ungrouped
+
+(* A map literal's node, grouped by the type of its keys. *)
+let map_node env span entries (k : Ty.t) = Entries.map_literal entries (grouping env span k)
+
 (* Bind an explicit `T Type` or `n @concepts$Int` parameter from its
    argument. Another argument may already have fixed it -- `n` in
    `measured(values Array[Int, n], n @concepts$Int)` -- and then the two
@@ -262,6 +314,8 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
         convert_expr env site_errors a ~what:(Entries.noun part) ~src ~dst x
       in
       let* e = Entries.map_opt entry e in
+      (* A map literal is grouped again, by the type its keys convert to. *)
+      let e = match Entries.ty T.Part.Keys dst with Some k -> Entries.regrouped e (grouping env span k) | None -> e in
       Some { e with T.Expr.ty = dst }
   (* Default: any other value, a new node or type included, converts only through the conversions
      [conversions] finds. *)

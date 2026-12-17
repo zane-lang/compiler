@@ -407,7 +407,98 @@ and held_argument w ?direct st ctx span v (p : T.Local.t) a =
    entry twice: returns the statements that hold the copies, and the
    literal rewritten to read the slots. The slots are also named in [into],
    where the body reads the literal. *)
-and captured w st ctx span ~into (lit : T.Expr.t) = Capture.walk ctx span ~store:(hold w st ctx span ~into) lit
+and captured w st ctx span ~into (lit : T.Expr.t) =
+  let lets, lit = Capture.walk ctx span ~store:(hold w st ctx span ~into) lit in
+  let grouping, lit = grouped_all w st ctx span ~into lit in
+  (lets @ grouping, lit)
+
+(* [lit] with each map literal in it grouped ([grouped]), those it holds as
+   entries before it, in written order. *)
+and grouped_all w st ctx span ~into (lit : T.Expr.t) =
+  let inner =
+    Tst.Entries.fold_map
+      (fun _ (e : T.Expr.t) ->
+        match e.T.Expr.node with
+        | T.Expr.Array_lit _ | T.Expr.Map_lit _ -> grouped_all w st ctx span ~into e
+        (* Default: an entry held in a local, or a literal with no entries, groups nothing. *)
+        | _ -> ([], e))
+      lit
+  in
+  let stats, lit = Option.value ~default:([], lit) inner in
+  let more, lit = grouped w st ctx span ~into lit in
+  (stats @ more, lit)
+
+(* A map literal grouped by key once, where its entries are held
+   (generics.md §8.7): a flag per entry, set, and then each entry, from the
+   second, compared by `K`'s `==` with each entry before it still kept, in
+   written order, until one equals it. The one it equals takes its value in
+   place and keeps its position, and the later entry is no longer kept: its
+   key and the value it replaced stay in their slots, which this scope
+   drops. `==` runs only between two kept entries. Returns the statements,
+   and the literal with its flags ([T.Expr.Grouped]), which readers push
+   the kept entries by (Lower_data.entries). A literal whose entries are
+   not each read through a local, or that is grouped already or not at
+   all, is returned unchanged. *)
+and grouped w st ctx span ~into (lit : T.Expr.t) =
+  let local_of (e : T.Expr.t) =
+    match e.T.Expr.node with
+    | T.Expr.Var (T.Name_ref.Local l) -> Some l
+    (* Default: an entry that is a literal itself is held in no local. *)
+    | _ -> None
+  in
+  let entries = Tst.Entries.pairs lit in
+  match Tst.Entries.grouping lit with
+  | T.Expr.By { T.Expr.node = T.Expr.Lambda { params = [ left; right ]; body }; _ }
+    when List.for_all (fun (k, _) -> local_of k <> None) entries ->
+      let bool = Tty.bool_primitive in
+      let read (l : T.Local.t) = { T.Expr.node = T.Expr.Var (T.Name_ref.Local l); ty = l.T.Local.ty; span } in
+      let flags =
+        List.map
+          (fun _ ->
+            let id = fresh st in
+            let l = { T.Local.id = -id; name = kept_name; ty = bool; span } in
+            let b = slot st bool id in
+            Hashtbl.replace ctx.env l.T.Local.id b;
+            Hashtbl.replace into l.T.Local.id b;
+            (l, Stat.Let { id; value = { Expr.node = Expr.Bool true; ty = Nodes.Ty.I1 } }))
+          entries
+      in
+      let intrinsic key = List.assoc key Tst.Intrinsics.functions in
+      let call key args ty =
+        let s = intrinsic key in
+        { T.Expr.node = T.Expr.Call { callee = { T.Verb_ref.owner = s.S.owner; name = s.S.name; signature = s; instance = [] }; args; handler = None }; ty; span }
+      in
+      let stat node = { T.Stat.node; span } in
+      let block stats = { T.Block.binder = None; stats; span } in
+      let branch cond stats = stat (T.Stat.Expr (call ("controlflow", "branch") [ T.Arg.Value cond; T.Arg.Block (block stats) ] Tty.unit_primitive)) in
+      let equal =
+        match body.T.Block.stats with
+        | [ { T.Stat.node = T.Stat.Return e; _ } ] -> e
+        (* Default: the checker writes the lambda as one returned value (Overloads.grouping). *)
+        | _ -> Diagnostic.bug ~span "lowering found a map literal's `==` that is not one returned value"
+      in
+      let rows = List.map2 (fun (k, v) (flag, _) -> (Option.get (local_of k), local_of v, flag)) entries flags in
+      (* Entry [i] against each kept entry [j] before it. *)
+      let against (ki, vi, fi) (kj, vj, fj) =
+        branch
+          (call ("operators", "conjoin") [ T.Arg.Value (read fi); T.Arg.Value (read fj) ] bool)
+          [
+            stat (T.Stat.Let { local = left; value = read kj });
+            stat (T.Stat.Let { local = right; value = read ki });
+            branch equal
+              ((* A value that is a literal itself has no storage to move: no
+                  reader reads such values, only the keys. *)
+               (match (vj, vi) with
+               | Some vj, Some vi -> [ stat (T.Stat.Assign { target = read vj; value = read vi }) ]
+               | _ -> [])
+              @ [ stat (T.Stat.Assign { target = read fi; value = { T.Expr.node = T.Expr.Bool_lit false; ty = bool; span } }) ]);
+          ]
+      in
+      let compares = List.concat (List.mapi (fun i row -> List.map (against row) (List.filteri (fun j _ -> j < i) rows)) rows) in
+      let lowered = if compares = [] then [] else w.block st ctx (block compares) in
+      (List.map snd flags @ lowered, Tst.Entries.regrouped lit (T.Expr.Grouped (List.map fst flags)))
+  (* Default: a literal grouped already, not grouped, or not a map literal, stands as it is. *)
+  | T.Expr.By _ | T.Expr.Grouped _ | T.Expr.Ungrouped -> ([], lit)
 
 (* One leaf of a literal, held in a slot of this scope, which [into] names
    too: returns the statement that holds it, and the local that reads the

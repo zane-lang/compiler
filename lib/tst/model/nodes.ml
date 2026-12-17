@@ -90,7 +90,9 @@ module rec Expr : sig
     | Text_lit of piece list
     | Bool_lit of bool
     | Array_lit of t list
-    | Map_lit of (t * t) list
+    (* A map literal's entries in written order, and how they are grouped
+       by key (generics.md §8.7, [grouping]). *)
+    | Map_lit of { entries : (t * t) list; grouping : grouping }
     | Var of Name_ref.t
     (* A type written where a value goes, passed to an explicit `Type`
        parameter (generics.md §5.3). *)
@@ -165,6 +167,17 @@ module rec Expr : sig
      symbol the site names, or that symbol converted by an implicit
      constructor. *)
   and piece = Fragment of string | Interpolation of t
+
+  (* A map literal's grouping by key, which the readers of generics.md §8.7
+     read: one entry per key, the first written kept in place and its value
+     replaced by each later entry whose key equals it. [By] holds the
+     checker's `(left K, right K) => @primitives$Bool`, applying `K`'s `==`,
+     on a literal whose `K` satisfies `Equal`; lowering groups the entries
+     once, where the literal's entries are held, and leaves [Grouped] with
+     one `@primitives$Bool` local per entry, true for each entry kept. A
+     literal whose `K` does not satisfy `Equal` is [Ungrouped]: no reader
+     takes it. *)
+  and grouping = Ungrouped | By of t | Grouped of Local.t list
 end =
   Expr
 
