@@ -441,8 +441,12 @@ resting places of `lifetimes.md` §1.11 without their owners. A call substitutes
 its arguments into the callee's summary; summaries are computed to a fixed
 point first, because verbs may call each other in a cycle. A block argument
 that returns in its own statements, where the `return` gives the verb's or
-lambda's result and not a match arm's value, ends that verb or lambda
-whenever it runs. The analysis drops what the block stored once it is done,
+lambda's result and not a match arm's value, and that nothing it runs up to
+that `return` can leave the block without returning, ends that verb or lambda whenever it
+runs. An exit, a call to a verb that can exit, an `abort`, and a call that
+can abort with no handler of its own each leave the block without
+returning (`Read_only.bypasses`), since the code after the call, or after a handler
+in the same body, then runs with the block's stores. The analysis drops what the block stored once it is done,
 since the code after it runs only where the block did not, but keeps what
 it stored in `this` for the summary the callers read.
 

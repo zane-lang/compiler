@@ -337,3 +337,17 @@ Unit swapArm(this Desk, pen &Pen, side Side) mut {
 	this!use();
 	return Unit();
 }
+
+/// A block that can end before its `return` hands its stores on too:
+/// `guard` exits, which ends the run of the block its call is written in
+/// (control-flow.md §4.2), and `this!use()` after the branch then runs
+/// with `pen` stored.
+Unit swapGuarded(this Desk, pen &Pen, flag Bool) mut {
+	@controlflow$branch(true, {
+		this!hold(pen);
+		guard(flag);
+		return Unit();
+	});
+	this!use();
+	return Unit();
+}

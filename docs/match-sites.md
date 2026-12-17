@@ -13,7 +13,7 @@ file against the code.
 
 ## `Tst.Nodes.Expr.node`
 
-### With a default arm (116)
+### With a default arm (117)
 
 - `classify` in `lib/cgt/capture.ml`
 - `leaf` in `lib/cgt/capture.ml`
@@ -92,6 +92,7 @@ file against the code.
 - `node` in `lib/tst/analyses/pool_elements.ml`
 - `root` in `lib/tst/analyses/pool_elements.ml`
 - `taken` in `lib/tst/analyses/pool_elements.ml`
+- `bypasses` in `lib/tst/analyses/read_only.ml`
 - `hooks` in `lib/tst/analyses/read_only.ml`
 - `place` in `lib/tst/analyses/read_only.ml`
 - `mint` in `lib/tst/analyses/references.ml`
@@ -144,7 +145,7 @@ file against the code.
 
 ## `Tst.Nodes.Stat.node`
 
-### With a default arm (13)
+### With a default arm (15)
 
 - `payload_pieces` in `lib/cgt/lower.ml`
 - `returns_path` in `lib/cgt/lower_calls.ml`
@@ -156,11 +157,13 @@ file against the code.
 - `tally` in `lib/cgt/verbs.ml`
 - `bindings` in `lib/tst/analyses/borrows.ml`
 - `walk` in `lib/tst/analyses/borrows.ml`
+- `leaves` in `lib/tst/analyses/read_only.ml`
+- `stats_bypass` in `lib/tst/analyses/read_only.ml`
 - `rebinding` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `stays` in `lib/tst/check/comptime_check.ml`
 
-### Without a default arm (15)
+### Without a default arm (14)
 
 - `stat` in `lib/cgt/lower.ml`
 - `of_program` in `lib/tst/analyses/bindings.ml`
@@ -172,7 +175,6 @@ file against the code.
 - `stat` in `lib/tst/analyses/flow.ml`
 - `results` in `lib/tst/analyses/pool_elements.ml`
 - `stat` in `lib/tst/analyses/pool_elements.ml`
-- `leaves` in `lib/tst/analyses/read_only.ml`
 - `ends` in `lib/tst/check/termination.ml`
 - `stat_exprs` in `lib/tst/model/traverse.ml`
 - `stat` in `lib/tst/render/to_span_text.ml`
@@ -180,7 +182,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (153)
+### With a default arm (154)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -220,6 +222,7 @@ file against the code.
 - `lambda_frame` in `lib/tst/analyses/flow.ml`
 - `owning` in `lib/tst/analyses/moves.ml`
 - `expr` in `lib/tst/analyses/pool_elements.ml`
+- `bypasses` in `lib/tst/analyses/read_only.ml`
 - `hooks` in `lib/tst/analyses/read_only.ml`
 - `carries` in `lib/tst/analyses/scopes.ml`
 - `hooks` in `lib/tst/analyses/scopes.ml`

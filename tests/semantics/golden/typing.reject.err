@@ -1766,6 +1766,10 @@ File "fixtures/typing/reject/bad/readonly.zn", line 337, characters 5-9:
 337 |     this!use();
     |     ^^^^
 Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
+File "fixtures/typing/reject/bad/readonly.zn", line 351, characters 5-9:
+351 |     this!use();
+    |     ^^^^
+Error: a `!` call writes its subject, and it reaches a reference taken from `pen`, a read-only parameter
 File "fixtures/typing/reject/bad/requirements.zn", line 28, characters 21-29:
 28 | alias Odd = Battery[&Amphora];
    |                     ^^^^^^^^
