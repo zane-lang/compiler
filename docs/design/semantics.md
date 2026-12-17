@@ -1058,7 +1058,7 @@ can point at the argument that caused it. An array literal whose elements
 convert has each element wrapped in a `Coerce`, and a map literal each key
 and value that converts. A concept parameter that passes a literal on has
 no entries to wrap, so the argument becomes `Coerce_elements { ctor; path;
-value }`, whose type is `value`'s with the entries that `path` reaches
+value; regroup }`, whose type is `value`'s with the entries that `path` reaches
 converted. `path` steps into the literal from the outside, through
 elements, keys or values, so `[Elements; Elements]` converts each element
 of each element of `[[1, 2], [3, 4]]`; a map literal whose keys and values
@@ -1067,7 +1067,11 @@ entry by entry, at every level of a nested literal. A map literal given to a par
 whose key type `K` satisfies `Equal` also carries the comparison it is
 grouped by (`T.Expr.grouping`, `Overloads.grouping`, `generics.md` §8.7): a
 lambda over two `K`s that calls `K`'s `==` and gives `@primitives$Bool`,
-which lowering runs once where the literal is written. Lowering wraps each entry of the
+which lowering runs once where the literal is written. A
+`Coerce_elements` whose path ends at a map literal's keys carries such a
+lambda too, as `regroup`, over the type the keys convert to: lowering groups
+the kept entries again by it where the converted keys are held
+(`T.Expr.Again`). Lowering wraps each entry of the
 literal the parameter names (`Literals.literal_of`). `Tst.Entries` pairs
 each step with the entries and the entry type it reaches: the checker
 builds paths and their types through it, and

@@ -368,7 +368,7 @@ let spawn_call w st ctx span v fn ~writes passed handler =
 let grouped_here w st ctx span (arg : T.Arg.t) =
   let rec grouping (e : T.Expr.t) =
     (match Tst.Entries.grouping e with
-    | T.Expr.By _ -> true
+    | T.Expr.By _ | T.Expr.Again _ -> true
     (* Default: a literal not grouped, or grouped already, has nothing to group here. *)
     | T.Expr.Grouped _ | T.Expr.Ungrouped -> false)
     || List.exists (fun (_, entry) -> grouping (literal_of ctx entry)) (Tst.Entries.entries e)

@@ -336,7 +336,21 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
         | [] -> coerce_value value found
         | _ ->
             let ty = Entries.replace_ty path leaf value.T.Expr.ty in
-            mk (T.Expr.Coerce_elements { ctor = verb_ref s subst; path; value }) ty span
+            (* Keys that convert group the literal's kept entries again,
+               by the type they convert to (generics.md §8.7). *)
+            let regroup =
+              match List.rev path with
+              | T.Part.Keys :: outer -> (
+                  let reach t part = Option.bind t (Entries.ty part) in
+                  let map = List.fold_left reach (Some ty) (List.rev outer) in
+                  match Option.map (grouping env span) (Option.bind map (Entries.ty T.Part.Keys)) with
+                  | Some (T.Expr.By by) -> Some by
+                  (* Default: a key type that satisfies no `Equal` groups nothing again. *)
+                  | Some (T.Expr.Ungrouped | T.Expr.Grouped _ | T.Expr.Again _) | None -> None)
+              (* Default: a path to elements or values converts no keys. *)
+              | _ -> None
+            in
+            mk (T.Expr.Coerce_elements { ctor = verb_ref s subst; path; value; regroup }) ty span
       in
       Some (List.fold_left wrap e convs)
 

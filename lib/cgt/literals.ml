@@ -95,16 +95,20 @@ let rec literal_of ctx (e : T.Expr.t) =
       | _ -> e)
   (* The caller's literal, each entry [path] reaches wrapped in the
      conversion. [ty] is the converted type of the literal at each level. *)
-  | T.Expr.Coerce_elements { ctor; path; value } ->
+  | T.Expr.Coerce_elements { ctor; path; value; regroup } ->
       let rec apply path ty (lit : T.Expr.t) =
         match path with
         | [] -> { lit with T.Expr.node = T.Expr.Coerce { ctor; value = lit }; ty }
         | part :: rest -> (
             let lit = element_reads ctx (literal_of ctx lit) in
             let converted = Option.bind (Tst.Entries.ty part ty) (fun t -> Tst.Entries.map part (apply rest t) lit) in
-            match converted with
-            | Some lit -> { lit with T.Expr.ty }
-            | None -> expected e.T.Expr.span "an array or map literal")
+            match (converted, regroup) with
+            (* The map whose keys convert, grouped again by the type they
+               convert to (generics.md §8.7). *)
+            | Some lit, Some by when part = T.Part.Keys && rest = [] ->
+                { (Tst.Entries.regrouped lit (T.Expr.Again { by; first = Tst.Entries.grouping lit })) with T.Expr.ty }
+            | Some lit, _ -> { lit with T.Expr.ty }
+            | None, _ -> expected e.T.Expr.span "an array or map literal")
       in
       apply path e.T.Expr.ty value
   (* Default: any other expression, a new one included, is not a literal and stays itself. *)

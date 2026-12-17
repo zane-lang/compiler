@@ -1732,8 +1732,7 @@ test passing.
     over their concept type, which lowering folds once both literals are
     known and runs on the joined text when a string interpolates a value
     (`Lower_data.equal_literal`). The literal is grouped by the type its
-    keys have where it is written, so a concept parameter that passes it on
-    to a reader whose keys convert passes it grouped. Where the literal's
+    keys have where it is written. Where the literal's
     entries are held (`Lower_calls.captured`), lowering adds two locals per
     entry: a flag that it is kept, set, and the position of the entry whose
     value it reads, its own. It compares each entry's key with each earlier
@@ -1742,7 +1741,15 @@ test passing.
     cleared. A literal given to a spawned call is held and grouped this way
     before the call starts (`Lower_spawn.grouped_here`). The locals are held
     beside the entries, so a callee the literal is passed on to, and a
-    spawned call's function, read the same grouping.
+    spawned call's function, read the same grouping. A parameter that the
+    literal is passed on to and that converts its keys groups the kept
+    entries again, by the `==` of the type the keys convert to
+    (generics.md §8.7): the checker records that comparison on the
+    conversion (`Coerce_elements`'s `regroup`), lowering marks the
+    converted literal to be grouped again (`T.Expr.Again`), and where its
+    converted keys are held, two new locals per entry start as the first
+    grouping's and the comparison runs among the entries still kept, the
+    same way. A value replaced there is dropped there.
   - **The constructor pushes the kept entries.** `Lower_data.entries`
     makes an empty list and pushes, in written order, each kept entry's key,
     or the value of the entry its position names. A literal written

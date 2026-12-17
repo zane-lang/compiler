@@ -133,9 +133,10 @@ let rec entries w st ctx span (v : T.Expr.t) ~(read : T.Part.t) (t : Tty.t) : Ex
                    Stat.If { cond; body = [ push v ] })
       in
       { Expr.node = Expr.Make_list { list = made; body = List.concat (List.mapi (fun i (p, r) -> kept i p r) (List.combine pairs rows)) }; ty = ty st span t }
-  (* Written straight into the call: every entry is held and grouped here,
-     where it is written, and then only its kept entries are pushed. *)
-  | T.Expr.Map_lit _, T.Expr.By _ -> (
+  (* Written straight into the call, or grouped again here as its keys
+     convert: every entry is held and grouped here, and then only its kept
+     entries are pushed. *)
+  | T.Expr.Map_lit _, (T.Expr.By _ | T.Expr.Again _) -> (
       let lets, grouped = Lower_calls.captured w st ctx span ~into:(Hashtbl.create 4) lit in
       let read = entries w st ctx span grouped ~read t in
       match (Tst.Entries.grouping grouped, read.Expr.node) with

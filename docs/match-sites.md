@@ -154,7 +154,7 @@ file against the code.
 ### With a default arm (14)
 
 - `payload_pieces` in `lib/cgt/lower.ml`
-- `grouped` in `lib/cgt/lower_calls.ml`
+- `by_key` in `lib/cgt/lower_calls.ml`
 - `returns_path` in `lib/cgt/lower_calls.ml`
 - `subscript` in `lib/cgt/lower_calls.ml`
 - `fill` in `lib/cgt/lower_data.ml`
@@ -187,7 +187,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (156)
+### With a default arm (157)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -196,6 +196,7 @@ file against the code.
 - `element_reads` in `lib/cgt/literals.ml`
 - `stat` in `lib/cgt/lower.ml`
 - `worker_step` in `lib/cgt/lower.ml`
+- `by_key` in `lib/cgt/lower_calls.ml`
 - `call_value` in `lib/cgt/lower_calls.ml`
 - `grouped` in `lib/cgt/lower_calls.ml`
 - `inert` in `lib/cgt/lower_calls.ml`

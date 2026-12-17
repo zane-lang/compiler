@@ -6,7 +6,10 @@
 /// concept parameter passes it on to a reader whose keys convert, and the
 /// later value of a key written twice is read at the first key's place. A
 /// map literal given to a spawned call is grouped before the call starts:
-/// the key type's `==` prints `=` before the spawned call runs. Each check
+/// the key type's `==` prints `=` before the spawned call runs. A literal
+/// passed on to a reader whose keys convert is grouped again there, by the
+/// `==` of the type they convert to, its kept entries in the order the
+/// first grouping kept them. Each check
 /// prints `yes` when it holds and `no` when it does not.
 package mapConceptKeys;
 
@@ -22,6 +25,11 @@ Bool ==(left Num, right Num) => @operators$equal(left.value, right.value);
 type Word = struct { text String; }
 implicit Word(text @concepts$String) => init{ text = String(text); }
 Bool ==(left Word, right Word) => @operators$equal(left.text, right.text);
+
+/// A number whose `==` compares its tens.
+type Tens = struct { value I64; }
+implicit Tens(value @concepts$Int) => init{ value = I64(value); }
+Bool ==(left Tens, right Tens) => @operators$equal(@operators$divide(left.value, I64(10)), @operators$divide(right.value, I64(10)));
 
 /// A key whose `==` prints `=`.
 type Key = struct { n I64; }
@@ -62,6 +70,20 @@ I64 numbers(values @concepts$Map[Num, Num]) {
 }
 I64 forwardNumbers(values @concepts$Map[@concepts$Int, @concepts$Int]) => numbers(values);
 
+/// The number of keys, then the values as digits, in order.
+I64 tens(values @concepts$Map[Tens, Num]) {
+	keys List[Tens] = @primitives$List.keys(values);
+	items List[Num] = @primitives$List.values(values);
+	total I64 = keys:size();
+	i I64 = I64(1);
+	@controlflow$repeat(items:size(), {
+		total = @operators$add(@operators$multiply(total, I64(10)), items[i].value);
+		i = @operators$add(i, I64(1));
+	});
+	return total;
+}
+I64 forwardTens(values @concepts$Map[@concepts$Int, @concepts$Int]) => tens(values);
+
 /// The keys, joined, then the values as digits.
 String words(values @concepts$Map[Word, Num]) {
 	keys List[Word] = @primitives$List.keys(values);
@@ -99,6 +121,9 @@ Unit main() {
 	check("k\%who" ~= "ky");
 	// 1, 2 and 01: keys 1 and 2, the first reading the third value.
 	check(same(forwardNumbers({ 1, 5; 2, 6; 01, 7; }), I64(276)));
+	// 10 and 15 are one key only as `Tens`: 10 first reads 8, the value
+	// of the 10 written later, and then 6, the value of 15 kept after it.
+	check(same(forwardTens({ 10, 5; 15, 6; 20, 7; 10, 8; }), I64(267)));
 	// "kx" written twice, once interpolated.
 	check(@operators$equal(forwardWords({ "k\%who", 1; "y", 2; "kx", 3; }), String("kx3y2")));
 	// Grouped before the spawned call runs: `=` prints once, first.
