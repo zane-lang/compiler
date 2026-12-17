@@ -857,6 +857,15 @@ let requirement env (tables : verbs) ~required (d : decl) (v : N.Verb_decl.t) =
   | _ -> (
       match build ~kinds:bound env tables d v with
       | None -> ()
+      (* No requirement form is `implicit`: a body converts to a type
+         parameter only by calling a required constructor by name. *)
+      | Some s when S.is_implicit s ->
+          error env d.span
+            (Cite.specs
+               [ ("syntax.md", [ "1.6" ]); ("generics.md", [ "3.8" ]) ]
+               "a kind requires no `implicit` constructor: a requirement is a type's own declaration form with no \
+                body, and a generic body calls a required constructor by name, as `T(...)`; drop `implicit` to \
+                require a constructor")
       | Some s -> (
           let mentions (self : Ty.param) =
             List.exists

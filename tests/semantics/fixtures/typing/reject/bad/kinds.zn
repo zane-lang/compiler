@@ -119,3 +119,8 @@ Unit unmatched() {
     negated @primitives$Bool = ~(1 == 2);
     return Unit();
 }
+
+/// No requirement form is `implicit`: a kind requires a constructor that a
+/// generic body calls by name (syntax.md §1.6, generics.md §3.8).
+kind Counted = Type;
+implicit Counted(value @concepts$Int);
