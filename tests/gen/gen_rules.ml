@@ -135,14 +135,14 @@ let program_rules ~goldens ~packages name =
   begin
       if has ".cgt" then begin
         Printf.printf
-          "(rule\n (deps %s)\n (action\n  (with-stdout-to\n   %s.cgt.actual\n   (run %s --cgt%s))))\n\n"
-          deps name zanec packages;
+          "(rule\n (deps %s)\n (action\n  (with-stdout-to\n   %s.cgt.actual\n   (run %s --cgt%s%s))))\n\n"
+          deps name zanec (flags name) packages;
         diff (name ^ ".cgt") (name ^ ".cgt.actual")
       end;
       if has ".optimized.cgt" then begin
         Printf.printf
-          "(rule\n (deps %s)\n (action\n  (with-stdout-to\n   %s.optimized.cgt.actual\n   (run %s --cgt --optimize%s))))\n\n"
-          deps name zanec packages;
+          "(rule\n (deps %s)\n (action\n  (with-stdout-to\n   %s.optimized.cgt.actual\n   (run %s --cgt --optimize%s%s))))\n\n"
+          deps name zanec (flags name) packages;
         diff (name ^ ".optimized.cgt") (name ^ ".optimized.cgt.actual")
       end;
       if has ".out" then begin

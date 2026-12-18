@@ -1,0 +1,28 @@
+/// Wrapper parameters of `main` (effects.md §6.1) whose one constructor is
+/// written in another form than a positional one: one that takes fields,
+/// and a named one. The start of `main`'s body calls each in the form it is
+/// declared in.
+package wrapperForms;
+
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+
+/// A wrapper of the console, made from its field.
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out{ console &@runtime$Console; } => init{ console; }
+
+/// A wrapper of the runtime, made by a named constructor.
+type Args = #struct {
+	runtime &@runtime$Runtime;
+}
+
+Args.from(runtime &@runtime$Runtime) => init{ runtime; }
+
+Unit main(out Out, args Args) {
+	out.console!print(String(args.runtime:arguments():size()));
+	out.console!print(String.escaped("\n"));
+	return Unit();
+}

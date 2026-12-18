@@ -15,6 +15,10 @@ import lib;
 
 type Data = #handle{ cType = "data_t"; free = "data_free"; }
 
+/// A global of the same name as `lib`'s `io_global`, which is another C
+/// object: a package's C symbols belong to it (ffi.md §2.5).
+type AppIo = #extern{ cType = "app_io_t"; global = "io_global"; }
+
 /// A wrapper of the console.
 type Out = #struct {
 	console &@runtime$Console;

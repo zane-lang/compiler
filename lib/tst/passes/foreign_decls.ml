@@ -317,21 +317,22 @@ and check_extern env (info : type_info) (h : Nodes.Handle.t) record =
     h.Nodes.Handle.extern
 
 (* Two foreign capability types whose globals are one C object (§5.1): the
-   same symbol, which the link makes one object however many packages name
-   it. *)
+   same symbol in one package. A package's C symbols belong to it (§2.5), so
+   another package's global of that name is another object. *)
 let check_globals env =
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (info : type_info) ->
       match info.definition with
       | Some (Handle { Nodes.Handle.extern = Some { global; _ }; _ }) -> (
-          match Hashtbl.find_opt seen global with
+          let key = (info.tid.Ty.package, global) in
+          match Hashtbl.find_opt seen key with
           | Some (earlier : type_info) ->
               error env info.decl.span
                 (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf
                    "%s names the global %s, which the foreign capability %s already names: two capability types would reach one C object"
                    (quote info.tid.Ty.name) (quote global) (quote earlier.tid.Ty.name))
-          | None -> Hashtbl.replace seen global info)
+          | None -> Hashtbl.replace seen key info)
       | _ -> ())
     (Type_table.fold_type_infos (fun _ info acc -> info :: acc) (Env.types env) []
     |> List.sort (fun (a : type_info) b -> compare a.decl.id b.decl.id))

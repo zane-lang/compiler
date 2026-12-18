@@ -34,6 +34,14 @@ File "fixtures/reject/positions/app/main.zn", line 57, characters 5-8:
 57 |     box!poke();
    |     ^^^
 Error: a `!` call writes its subject, and `box` holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 68, characters 17-27:
+68 |     s ^io$Sub = pass(port)!io$sub();
+   |                 ^^^^^^^^^^
+Error: a `!` call writes its subject, and the temporary it is called on holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 73, characters 5-14:
+73 |     Box(port)!poke();
+   |     ^^^^^^^^^
+Error: a `!` call writes its subject, and the temporary it is called on holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
 File "fixtures/reject/positions/io/io.zn", line 18, characters 1-63:
 18 | type Mixed = #handle{ cType = "port_t"; free = "port_close"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

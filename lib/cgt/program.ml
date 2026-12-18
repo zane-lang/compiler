@@ -734,6 +734,11 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
         (fun (pkg : T.Package.t) -> if stamped pkg.T.Package.name then roots_of_glue st pkg)
         p.T.Program.packages;
     if library then begin
+      (* A library makes no start-up calls, since the program or plugin it is
+         linked into makes them, but a `comptime` call in an exported lambda
+         still starts the capability it reads through, by the thunk
+         [startups] records (spec ffi.md §5.1). *)
+      ignore (startups st p);
       List.iter
         (fun (pkg : T.Package.t) -> if own pkg.T.Package.name then library_roots st pkg)
         p.T.Program.packages;

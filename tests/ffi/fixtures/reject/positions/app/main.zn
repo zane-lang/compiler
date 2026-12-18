@@ -58,8 +58,25 @@ Unit boxed(port ^io$Port) {
 	return Unit();
 }
 
+/// A temporary a call made is the verb's own, as a local is, so the same
+/// holds for the outside handles it holds.
+^io$Port pass(port ^io$Port) {
+	return port;
+}
+
+Unit passed(port ^io$Port) {
+	s ^io$Sub = pass(port)!io$sub();
+	return Unit();
+}
+
+Unit boxedTemporary(port ^io$Port) {
+	Box(port)!poke();
+	return Unit();
+}
+
 Unit main(io io$Io) {
 	port ^io$Port = io!io$made();
 	s ^io$Sub = port!io$sub();
+	t ^io$Sub = pass(io!io$made())!io$sub();
 	return Unit();
 }

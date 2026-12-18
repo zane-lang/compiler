@@ -15,8 +15,10 @@ type resolution =
   | Capability of Ty.t
   (* A wrapper of a capability type: a type with exactly one constructor
      that is not an associated function, whose only parameter is an `&` to
-     the capability type and which declares no abort type. *)
-  | Wrapper of { wrapper : Ty.t; capability : Ty.t }
+     the capability type and which declares no abort type. [constructor] is
+     that constructor, which the body's start calls in the form it is
+     declared in. *)
+  | Wrapper of { wrapper : Ty.t; capability : Ty.t; constructor : S.t }
   (* A type with constructors from `&`s to two capability types, which
      resolves to neither. *)
   | Ambiguous of Ty.t * Ty.t
@@ -49,7 +51,7 @@ let resolve env (t : Ty.t) =
       let ctors = constructors env t in
       match (ctors, List.sort_uniq compare (List.filter_map (from_capability env) ctors)) with
       | [ ({ S.abort = None; _ } as s) ], _ -> (
-          match from_capability env s with Some c -> Wrapper { wrapper = t; capability = c } | None -> Not_capability)
+          match from_capability env s with Some c -> Wrapper { wrapper = t; capability = c; constructor = s } | None -> Not_capability)
       | _, a :: b :: _ -> Ambiguous (a, b)
       | _ -> Not_capability)
   (* Default: an `&`, a `^`, a function value or any other type, a new one included, is no capability

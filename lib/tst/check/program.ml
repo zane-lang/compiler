@@ -49,8 +49,13 @@ let main_capabilities env (d : decl) =
 
 (* The start-up functions of the foreign capabilities that the build's
    entry points, its `main` and [exports], have capability parameters
-   resolving to (ffi.md §5.1), each once. *)
+   resolving to (ffi.md §5.1), each once. A build with no root, a library's,
+   makes no start-up calls, but a `comptime` call in any of its exported
+   lambdas starts the capability it reads through (§5.4), so its every
+   exported lambda counts. *)
 let startups env (exports : T.Export.t list) =
+  let decls = List.concat_map (fun name -> (package env name).decls) (Names.package_order (Env.names env)) in
+  let library = if Option.is_none (Exports.root env) then List.concat_map (Constants.capabilities env) decls else [] in
   let received =
     List.concat_map
       (fun (d : decl) ->
@@ -62,8 +67,9 @@ let startups env (exports : T.Export.t list) =
                 (Option.value ~default:[] (main_capabilities env d))
           | _ -> []
         else [])
-      (List.concat_map (fun name -> (package env name).decls) (Names.package_order (Env.names env)))
+      decls
     @ List.concat_map (fun (e : T.Export.t) -> Constants.capabilities env (Names.decl (Env.names env) e.T.Export.decl)) exports
+    @ library
   in
   List.fold_left
     (fun acc t ->

@@ -102,7 +102,7 @@
     │       │   └── args[0]: address of #4 : ptr
     │       ├── body[2] > let:
     │       │   ├── local: #6
-    │       │   └── value: 0 : i64
+    │       │   └── value: 2 : i64
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeCalls$check(this comptimeCalls$Out, %primitives$Bool)
@@ -110,7 +110,7 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: 0 : i64
+    │       │       ├── left: 4 : i64
     │       │       └── right: 4 : i64
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
@@ -599,7 +599,7 @@
     │       │       │   ├── args[0] > held:
     │       │       │   │   ├── local: #40
     │       │       │   │   ├── scope: %5
-    │       │       │   │   ├── value: "" : handle
+    │       │       │   │   ├── value: "alpha,beta gamma" : handle
     │       │       │   │   └── layout: %primitives$String
     │       │       │   └── args[1] > held:
     │       │       │       ├── local: #41
@@ -614,7 +614,7 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: 0 : i64
+    │       │       ├── left: 2 : i64
     │       │       └── right: 2 : i64
     │       ├── body[39] > eval > call:
     │       │   ├── type: void
@@ -649,7 +649,7 @@
     │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: 1 : i64
+    │       │       ├── left: 5 : i64
     │       │       └── right: 5 : i64
     │       ├── body[42] > eval > call:
     │       │   ├── type: void

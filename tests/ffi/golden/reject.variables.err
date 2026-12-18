@@ -1,21 +1,21 @@
-File "fixtures/reject/variables/app/main.zn", line 34, characters 1-99:
-34 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+File "fixtures/reject/variables/app/main.zn", line 38, characters 1-99:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: every parameter of `main` is a capability parameter, and `data` is of type `app$Data`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 34, characters 1-99:
-34 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+File "fixtures/reject/variables/app/main.zn", line 38, characters 1-99:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: every parameter of `main` is a capability parameter, and `n` is of type `@primitives$I64`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 34, characters 1-99:
-34 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+File "fixtures/reject/variables/app/main.zn", line 38, characters 1-99:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the parameter `two` of `main` has a type with constructors from `&`s to two capability types, `@runtime$Console` and `@runtime$Runtime`, so it resolves to neither (effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 34, characters 1-99:
-34 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+File "fixtures/reject/variables/app/main.zn", line 38, characters 1-99:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the parameters `io` and `again` of `main` both resolve to the capability type `lib$Io`, which has one instance (effects.md §6.1)
-File "fixtures/reject/variables/app/main.zn", line 34, characters 1-99:
-34 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+File "fixtures/reject/variables/app/main.zn", line 38, characters 1-99:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the parameters `out` and `console` of `main` both resolve to the capability type `@runtime$Console`, which has one instance (effects.md §6.1)
 File "fixtures/reject/variables/lib/lib.zn", line 17, characters 1-62:

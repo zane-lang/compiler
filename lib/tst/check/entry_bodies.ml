@@ -18,21 +18,30 @@ let package_of = Env.package
 let hidden name = name ^ "%instance"
 
 (* `name W = W(hidden);`, the wrapper parameter [p] made from its
-   capability's instance. A wrapper's type takes no arguments, so it is
-   written as a named type with none. *)
-let wrapper_decl (p : N.Param.t) =
-  match p.N.Param.type_.N.Param_type.node with
-  | N.Param_type.Concrete ({ N.Type_expr.node = N.Type_expr.Path { name; generics = [] }; _ } as te) ->
+   capability's instance by the wrapper's [constructor], written as the
+   constructor is declared: `W.member(hidden)` for a named one, and
+   `W{ field = hidden; }` for one that takes fields. A wrapper's type takes
+   no arguments, so it is written as a named type with none. *)
+let wrapper_decl (p : N.Param.t) (constructor : Signature.t) =
+  match (p.N.Param.type_.N.Param_type.node, constructor.Signature.kind, constructor.Signature.params) with
+  | ( N.Param_type.Concrete ({ N.Type_expr.node = N.Type_expr.Path { name; generics = [] }; _ } as te),
+      Signature.Constructor { member; fields; _ },
+      [ field ] ) ->
       let span = p.N.Param.span in
       let arg_name = { N.Name.text = hidden p.N.Param.name.N.Name.text; span = p.N.Param.name.N.Name.span } in
       let arg = { N.Expr.node = N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Ident arg_name; span }; span } in
+      let args =
+        if fields then N.Constructor_args.Fields [ { N.Field_arg.name = { N.Name.text = field.Signature.name; span }; value = arg; span } ]
+        else N.Constructor_args.Positional [ { N.Call_arg.node = N.Call_arg.Value arg; span } ]
+      in
+      let member = Option.map (fun text -> { N.Name.text; span }) member in
       let call =
         {
           N.Verb_call.node =
             N.Verb_call.Constructor
               {
-                name = { N.Constructor_name.type_ = name; member = None; span = te.N.Type_expr.span };
-                args = { N.Constructor_args.node = N.Constructor_args.Positional [ { N.Call_arg.node = N.Call_arg.Value arg; span } ]; span };
+                name = { N.Constructor_name.type_ = name; member; span = te.N.Type_expr.span };
+                args = { N.Constructor_args.node = args; span };
                 abort_handle = None;
               };
           span;
@@ -40,7 +49,8 @@ let wrapper_decl (p : N.Param.t) =
       in
       let value = { N.Expr.node = N.Expr.VerbCall call; span } in
       Some { N.Stat.node = N.Stat.Decl { N.Decl.node = N.Decl.Var { name = p.N.Param.name; type_ = te; value }; span }; span }
-  (* Default: a wrapper is a named type without arguments, so any other written form is none. *)
+  (* Default: a wrapper is a named type without arguments, made by a constructor with one
+     parameter, so any other written form or verb is none. *)
   | _ -> None
 
 (* The context a body of an entry point declared in [package] is typed in,
@@ -58,9 +68,9 @@ let enter env ctx ~package (caps : (N.Param.t * Entry_points.resolution) list) =
             let local = fresh_local env name value.T.Expr.ty span in
             Uses.local (Env.uses env) ~declaration:true ~parameter:true ~span local;
             ((name, { value; parameter = Some local }) :: instances, prelude, t :: held)
-        | Entry_points.Wrapper { capability; _ } ->
+        | Entry_points.Wrapper { capability; constructor; _ } ->
             let instance = (hidden name, { value = Entry_points.instance env capability p.N.Param.span; parameter = None }) in
-            (instance :: instances, Option.to_list (wrapper_decl p) @ prelude, capability :: held)
+            (instance :: instances, Option.to_list (wrapper_decl p constructor) @ prelude, capability :: held)
         | Entry_points.Ambiguous _ | Entry_points.Not_capability -> (instances, prelude, held))
       caps ([], [], [])
   in

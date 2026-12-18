@@ -109,51 +109,57 @@ let reaches_capability env (t : Ty.t) cap =
              None)
        t)
 
-(* effects.md §3: an outside handle a verb holds, in a local or in an object
-   a local owns, it writes only where it may write the capability the
-   handle belongs to: in an entry point's body holding that capability as a
-   capability parameter, or in a `mut` method whose `this` reaches it. A
-   handle reached through `this` is written as everything there is, by
-   [check_writable]. *)
+(* effects.md §3: an outside handle a verb holds, in a local, in a
+   temporary a call made, or in an object either owns, it writes only where
+   it may write the capability the handle belongs to: in an entry point's
+   body holding that capability as a capability parameter, or in a `mut`
+   method whose `this` reaches it. A handle reached through `this` is
+   written as everything there is, by [check_writable]. *)
 let check_handles env ctx (e : T.Expr.t) =
+  let held cap =
+    (ctx.writes_instances
+    && List.exists
+         (fun (_, { value = (i : T.Expr.t); _ }) ->
+           match Ty.strip_mode i.T.Expr.ty with
+           | Ty.Named (tid, _) -> tid = cap
+           (* Default: an instance of any other type, a new one included, is not the
+              capability's. *)
+           | _ -> false)
+         ctx.instances)
+    ||
+    match find_local ctx "this" with
+    | Some { role = This; local } when ctx.is_mut -> reaches_capability env local.T.Local.ty cap
+    (* Default: outside a `mut` method no `this` reaches a capability writably. *)
+    | _ -> false
+  in
+  (* [holder] names what holds the handles: a local, or the temporary a call
+     made, which the verb owns as it owns a local. *)
+  let check holder =
+    List.iter
+      (fun cap ->
+        if not (held cap) then
+          error env e.T.Expr.span
+            (Diagnostic.Cite.spec "effects.md" [ "3" ] @@ Printf.sprintf
+               "a `!` call writes its subject, and %s holds an outside handle of the capability %s, \
+                which a verb writes only where it may write that capability: in an entry point's \
+                body holding it as a capability parameter, or in a `mut` method whose `this` \
+                reaches it"
+               holder
+               (quote (Ty.to_string (Ty.Named (cap, []))))))
+      (owned_handles env e.T.Expr.ty)
+  in
   match place_root ~cases:true e with
   | `Local l -> (
       match find_local ctx l.T.Local.name with
       | Some { role = This | Parameter | Block_binder; _ } -> ()
-      | _ ->
-          let held cap =
-            (ctx.writes_instances
-            && List.exists
-                 (fun (_, { value = (i : T.Expr.t); _ }) ->
-                   match Ty.strip_mode i.T.Expr.ty with
-                   | Ty.Named (tid, _) -> tid = cap
-                   (* Default: an instance of any other type, a new one included, is not the
-                      capability's. *)
-                   | _ -> false)
-                 ctx.instances)
-            ||
-            match find_local ctx "this" with
-            | Some { role = This; local } when ctx.is_mut -> reaches_capability env local.T.Local.ty cap
-            (* Default: outside a `mut` method no `this` reaches a capability writably. *)
-            | _ -> false
-          in
-          List.iter
-            (fun cap ->
-              if not (held cap) then
-                error env e.T.Expr.span
-                  (Diagnostic.Cite.spec "effects.md" [ "3" ] @@ Printf.sprintf
-                     "a `!` call writes its subject, and %s holds an outside handle of the capability %s, \
-                      which a verb writes only where it may write that capability: in an entry point's \
-                      body holding it as a capability parameter, or in a `mut` method whose `this` \
-                      reaches it"
-                     (quote l.T.Local.name)
-                     (quote (Ty.to_string (Ty.Named (cap, []))))))
-            (owned_handles env e.T.Expr.ty))
-  | `Instance | `Global | `Invalid | `Not_place -> ()
+      | _ -> check (quote l.T.Local.name))
+  | `Not_place -> check "the temporary it is called on"
+  | `Instance | `Global | `Invalid -> ()
 
 (* A `!` call runs a `mut` method, which writes its subject: the call is a
    write, exactly as an assignment is (effects.md §4.1). A temporary is no
-   binding, so writing one is always legal. *)
+   binding, so writing one is legal unless it holds an outside handle
+   ([check_handles]). *)
 let write_subject env ctx (subject : actual) =
   match subject.arg with
   | Pending.Value e ->
