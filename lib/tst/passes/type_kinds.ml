@@ -376,6 +376,7 @@ let wrong_kind env (t : Ty.t) : wrong_kind option =
                 match m.Types.ty with
                 | Ty.Reference _ -> None
                 | x when holds_reference env x -> Some { path = at Types.Pool_state st; bad = x; slot = Pool_state_field }
+                (* Default: a field of any other type, a new one included, holds no reference. *)
                 | _ -> None)
               (Types.members (types env) st)
         in

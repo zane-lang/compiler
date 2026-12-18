@@ -52,9 +52,14 @@ let enter env ctx ~package (caps : (N.Param.t * Entry_points.resolution) list) =
       (fun ((p : N.Param.t), r) (instances, prelude, held) ->
         let name = p.N.Param.name.N.Name.text in
         match r with
-        | Entry_points.Capability t -> ((name, Entry_points.instance env t p.N.Param.span) :: instances, prelude, t :: held)
+        | Entry_points.Capability t ->
+            let value = Entry_points.instance env t p.N.Param.span in
+            let span = p.N.Param.name.N.Name.span in
+            let local = fresh_local env name value.T.Expr.ty span in
+            Uses.local (Env.uses env) ~declaration:true ~parameter:true ~span local;
+            ((name, { value; parameter = Some local }) :: instances, prelude, t :: held)
         | Entry_points.Wrapper { capability; _ } ->
-            let instance = (hidden name, Entry_points.instance env capability p.N.Param.span) in
+            let instance = (hidden name, { value = Entry_points.instance env capability p.N.Param.span; parameter = None }) in
             (instance :: instances, Option.to_list (wrapper_decl p) @ prelude, capability :: held)
         | Entry_points.Ambiguous _ | Entry_points.Not_capability -> (instances, prelude, held))
       caps ([], [], [])

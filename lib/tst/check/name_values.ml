@@ -42,7 +42,9 @@ let name_value env ctx (n : N.Name_expr.t) =
           Uses.local (Env.uses env) ~span:id.N.Name.span b.local;
           mk (T.Expr.Var (T.Name_ref.Local b.local)) b.local.T.Local.ty span
       (* A capability parameter names its type's one instance (effects.md §6.1). *)
-      | None, Some instance -> { instance with T.Expr.span }
+      | None, Some { value; parameter } ->
+          Option.iter (fun l -> Uses.local (Env.uses env) ~span:id.N.Name.span l) parameter;
+          { value with T.Expr.span }
       | None, None -> (
           match List.assoc_opt text ctx.params with
           | Some (Ty.Number value) ->

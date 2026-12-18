@@ -51,13 +51,19 @@ type reads =
   | `Uses
   | `Verbs ]
 
+(* What a name an entry point's body binds to a capability type's one
+   instance reads as: [value], the instance, and [parameter], the parameter as
+   the language server shows it, which no checked code reads. A wrapper's
+   hidden name, which no program writes, has none. *)
+type instance = { value : Nodes.Expr.t; parameter : Nodes.Local.t option }
+
 type ctx = {
   file : Env.file;
   package : string;
   (* The names this body binds to a capability type's one instance: an
      entry point's capability parameters (effects.md §6.1), and the hidden
      name a wrapper parameter's constructor is called with. *)
-  instances : (string * Nodes.Expr.t) list;
+  instances : (string * instance) list;
   (* Whether this body may write the capabilities [instances] names: an
      entry point's own body may (effects.md §3), and a lambda written in it,
      which reads them as it reads a package constant, may not. *)

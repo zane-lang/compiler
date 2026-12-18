@@ -102,6 +102,8 @@ let reaches_capability env (t : Ty.t) cap =
        (fun ~path:_ (t : Ty.t) ->
          match t with
          | Ty.Reference (Ty.Named (tid, _)) when tid = cap -> Some ()
+         (* Default: only an `&` to the capability type itself reaches it; an `&` to any other
+            type, a new one included, does not, and [find_map] follows what it holds. *)
          | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _
          | Ty.Veiled _ | Ty.Error ->
              None)
@@ -122,7 +124,12 @@ let check_handles env ctx (e : T.Expr.t) =
           let held cap =
             (ctx.writes_instances
             && List.exists
-                 (fun (_, (i : T.Expr.t)) -> match Ty.strip_mode i.T.Expr.ty with Ty.Named (tid, _) -> tid = cap | _ -> false)
+                 (fun (_, { value = (i : T.Expr.t); _ }) ->
+                   match Ty.strip_mode i.T.Expr.ty with
+                   | Ty.Named (tid, _) -> tid = cap
+                   (* Default: an instance of any other type, a new one included, is not the
+                      capability's. *)
+                   | _ -> false)
                  ctx.instances)
             ||
             match find_local ctx "this" with

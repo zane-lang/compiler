@@ -28,6 +28,8 @@ let is_capability env t = Types.is_capability (Type_decls.types env) t
 let from_capability env (s : S.t) =
   match s.S.params with
   | [ { S.ty = Ty.Reference target; _ } ] when is_capability env target -> Some (Ty.strip_mode target)
+  (* Default: any other parameter list, an `&` to a type that is no capability or a new kind
+     of type included, makes no wrapper's constructor. *)
   | _ -> None
 
 let constructors env (t : Ty.t) =

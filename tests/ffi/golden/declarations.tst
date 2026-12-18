@@ -296,7 +296,7 @@
     │       ├── signature: @primitives$Unit main() #68
     │       ├── params:
     │       ├── body[0] > let:
-    │       │   ├── local: log #3 : fs$File
+    │       │   ├── local: log #6 : fs$File
     │       │   └── value > call:
     │       │       ├── type: fs$File
     │       │       ├── callee: open #82
@@ -315,13 +315,13 @@
     │       │   │   ├── type: fs$Fs
     │       │   │   ├── package: fs
     │       │   │   └── symbol: zane_fs
-    │       │   ├── args[1]: log #3 : fs$File
+    │       │   ├── args[1]: log #6 : fs$File
     │       │   └── args[2] > construct:
     │       │       ├── type: @primitives$String
     │       │       ├── ctor: @primitives$String
     │       │       └── args[0]: "started\\n" : @concepts$String
     │       ├── body[2] > let:
-    │       │   ├── local: size #4 : @primitives$I64
+    │       │   ├── local: size #7 : @primitives$I64
     │       │   └── value > call:
     │       │       ├── type: @primitives$I64
     │       │       ├── callee: size #84
@@ -329,9 +329,9 @@
     │       │       │   ├── type: fs$Fs
     │       │       │   ├── package: fs
     │       │       │   └── symbol: zane_fs
-    │       │       └── args[1]: log #3 : fs$File
+    │       │       └── args[1]: log #6 : fs$File
     │       ├── body[3] > let:
-    │       │   ├── local: spared #5 : fs$SpareFile
+    │       │   ├── local: spared #8 : fs$SpareFile
     │       │   └── value > call:
     │       │       ├── type: fs$SpareFile
     │       │       ├── callee: spareOpen #85
@@ -344,7 +344,7 @@
     │       │           ├── ctor: @primitives$String
     │       │           └── args[0]: "spare.log" : @concepts$String
     │       ├── body[4] > let:
-    │       │   ├── local: othered #6 : fs$OtherFile
+    │       │   ├── local: othered #9 : fs$OtherFile
     │       │   └── value > call:
     │       │       ├── type: fs$OtherFile
     │       │       ├── callee: otherOpen #86
@@ -357,7 +357,7 @@
     │       │           ├── ctor: @primitives$String
     │       │           └── args[0]: "other.log" : @concepts$String
     │       ├── body[5] > let:
-    │       │   ├── local: d #8 : app$Deflater
+    │       │   ├── local: d #11 : app$Deflater
     │       │   └── value > call:
     │       │       ├── type: app$Deflater
     │       │       ├── callee: deflater #57
@@ -366,13 +366,13 @@
     │       │       │   ├── ctor: @primitives$I32
     │       │       │   └── args[0]: 6 : @concepts$Int
     │       │       └── handler:
-    │       │           ├── binder: e #7 : @primitives$Unit
+    │       │           ├── binder: e #10 : @primitives$Unit
     │       │           └── body[0] > return > construct:
     │       │               ├── type: @primitives$Unit
     │       │               ├── ctor: @primitives$Unit
     │       │               └── args:
     │       ├── body[6] > assign:
-    │       │   ├── target: d #8 : app$Deflater
+    │       │   ├── target: d #11 : app$Deflater
     │       │   └── value > call:
     │       │       ├── type: app$Deflater
     │       │       ├── callee: deflater #57
@@ -381,13 +381,13 @@
     │       │       │   ├── ctor: @primitives$I32
     │       │       │   └── args[0]: 9 : @concepts$Int
     │       │       └── handler:
-    │       │           ├── binder: e #9 : @primitives$Unit
+    │       │           ├── binder: e #12 : @primitives$Unit
     │       │           └── body[0] > return > construct:
     │       │               ├── type: @primitives$Unit
     │       │               ├── ctor: @primitives$Unit
     │       │               └── args:
     │       ├── body[7] > let:
-    │       │   ├── local: r #10 : ^fs$File
+    │       │   ├── local: r #13 : ^fs$File
     │       │   └── value > call:
     │       │       ├── type: fs$File
     │       │       ├── callee: open #82
@@ -400,7 +400,7 @@
     │       │           ├── ctor: @primitives$String
     │       │           └── args[0]: "b.log" : @concepts$String
     │       ├── body[8] > assign:
-    │       │   ├── target: r #10 : fs$File
+    │       │   ├── target: r #13 : fs$File
     │       │   └── value > call:
     │       │       ├── type: fs$File
     │       │       ├── callee: open #82
