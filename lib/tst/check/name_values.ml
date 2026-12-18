@@ -103,12 +103,12 @@ let name_value env ctx (n : N.Name_expr.t) =
            types an entry point now receives in their place: `console`,
            `runtime` and `filesystem`, each its type's name in lower case. *)
         let retired =
-          if ns <> "program" then None
-          else
+          if ns = "program" then
             List.find_opt
               (fun p -> String.lowercase_ascii (snd (Intrinsic.prim_spelling p)) = text)
               [ Intrinsic.Console; Intrinsic.Runtime; Intrinsic.Filesystem ]
             |> Option.map (fun p -> Ty.to_string (Ty.prim_ty p))
+          else None
         in
         (match retired with
         | Some capability ->
