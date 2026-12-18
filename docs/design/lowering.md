@@ -498,7 +498,11 @@ function returns a small outcome tag when it can end other than by finishing:
 
 A verb that can only finish returns nothing, which is the common case, and its
 calls check nothing. A call with a `?` handler branches on **aborted** into the
-handler; `resolve` writes the call's destination and jumps past it. A call
+handler; `resolve` writes the call's destination and jumps past it. It
+gives its value at the handled call's type (`Handler.ok`), as a `return`
+gives its at the declared type, so a call returning an `&T` takes a
+reference to what `resolve` names, whatever that expression's own type
+(`resolvedReferences`). A call
 that may **exit** is followed by a return of `Unit` from the caller, after the
 caller's scopes are drained.
 

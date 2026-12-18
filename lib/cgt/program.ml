@@ -436,7 +436,9 @@ let startups st (p : T.Program.t) =
     p.T.Program.startups
 
 (* A dynamic library's start-up function, which its runtime calls once as
-   the library is loaded, after the constants are made (runtime/main.c):
+   the library is loaded, once the constants' region exists and before any
+   exported lambda runs (runtime/main.c); a constant is made at its first
+   read, not there:
    the calls of [startups], once per loaded file (spec packages.md §8.1). *)
 let capabilities_start st p =
   {

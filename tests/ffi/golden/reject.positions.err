@@ -25,23 +25,27 @@ Error: no foreign verb returns a foreign capability: its one instance is its C g
 File "fixtures/reject/positions/app/main.zn", line 38, characters 17-21:
 38 |     s ^io$Sub = mine!io$sub();
    |                 ^^^^
-Error: a `!` call writes its subject, and `mine` holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+Error: a `!` call writes its subject, and `mine` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
 File "fixtures/reject/positions/app/main.zn", line 44, characters 17-21:
 44 |     s ^io$Sub = mine!io$sub();
    |                 ^^^^
-Error: a `!` call writes its subject, and `mine` holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+Error: a `!` call writes its subject, and `mine` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
 File "fixtures/reject/positions/app/main.zn", line 57, characters 5-8:
 57 |     box!poke();
    |     ^^^
-Error: a `!` call writes its subject, and `box` holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
-File "fixtures/reject/positions/app/main.zn", line 68, characters 17-27:
-68 |     s ^io$Sub = pass(port)!io$sub();
+Error: a `!` call writes its subject, and `box` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 86, characters 17-21:
+86 |     s ^io$Sub = view!io$sub();
+   |                 ^^^^
+Error: a `!` call writes its subject, and `view` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 97, characters 17-27:
+97 |     s ^io$Sub = pass(port)!io$sub();
    |                 ^^^^^^^^^^
-Error: a `!` call writes its subject, and the temporary it is called on holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
-File "fixtures/reject/positions/app/main.zn", line 73, characters 5-14:
-73 |     Box(port)!poke();
-   |     ^^^^^^^^^
-Error: a `!` call writes its subject, and the temporary it is called on holds an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+Error: a `!` call writes its subject, and the temporary it is called on reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 102, characters 5-14:
+102 |     Box(port)!poke();
+    |     ^^^^^^^^^
+Error: a `!` call writes its subject, and the temporary it is called on reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
 File "fixtures/reject/positions/io/io.zn", line 18, characters 1-63:
 18 | type Mixed = #handle{ cType = "port_t"; free = "port_close"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

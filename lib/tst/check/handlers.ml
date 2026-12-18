@@ -24,7 +24,7 @@ let type_handler env ctx ~abort ~ok (h : N.Abort_handle.t) : T.Handler.t =
     error env h.N.Abort_handle.span
       (Cite.spec "error-handling.md" [ "3.2" ] "every path through a handler ends in `resolve`, `return` or `abort`; this one \
        can fall through");
-  { T.Handler.binder; body; span = h.N.Abort_handle.span }
+  { T.Handler.binder; body; ok; span = h.N.Abort_handle.span }
 
 let handler_opt env ctx ~abort ~ok handle = Option.map (type_handler env ctx ~abort ~ok) handle
 

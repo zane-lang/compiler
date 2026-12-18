@@ -61,14 +61,19 @@ let check_writable env ctx (e : T.Expr.t) ~bang =
             "`this` is read-only in a method that is not `mut`"
       | _ -> ())
 
-(* The capabilities whose outside handles a value of [t] owns, through the
-   fields and elements it owns at any depth ([Types.find_map]), each once
-   (ffi.md §4.1). An `&` is not followed: what it names is not owned. *)
-let owned_handles env (t : Ty.t) =
+(* The capabilities whose outside handles a `!` call on a value of [t]
+   writes, each once (ffi.md §4.1): those it owns, through the fields and
+   elements it owns at any depth ([Types.find_map]), and those it reaches
+   through an `&`, since a write through a reference writes what it names
+   (effects.md §4.4). Ownership is not changed: following an `&` here
+   determines only what the call can write. [Types.find_map] expands each type once, so a cycle of
+   references ends. *)
+let written_handles env (t : Ty.t) =
   let found = ref [] in
   let follow _ (m : Types.member) =
     match m.Types.held with
-    | Types.Referent | Types.Type_argument -> false
+    | Types.Type_argument -> false
+    | Types.Referent -> true
     | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Pool_element | Types.Pool_state
     | Types.Pool_events | Types.Argument | Types.Owned | Types.Entry | Types.Block_value ->
         true
@@ -87,12 +92,15 @@ let owned_handles env (t : Ty.t) =
        t);
   List.rev !found
 
-(* Whether a value of [t] reaches an `&` to the capability [cap] through
-   the fields it owns, as a `mut` method's `this` may (effects.md §6.2). *)
+(* Whether a `mut` method's `this` of type [t] may write the capability
+   [cap] (effects.md §3, §6.2): when it is the capability, or reaches an `&`
+   to it through its fields and the references they hold, at any depth.
+   [Types.find_map] expands each type once, so a cycle of references ends. *)
 let reaches_capability env (t : Ty.t) cap =
   let follow _ (m : Types.member) =
     match m.Types.held with
-    | Types.Referent | Types.Type_argument -> false
+    | Types.Type_argument -> false
+    | Types.Referent -> true
     | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Pool_element | Types.Pool_state
     | Types.Pool_events | Types.Argument | Types.Owned | Types.Entry | Types.Block_value ->
         true
@@ -101,9 +109,10 @@ let reaches_capability env (t : Ty.t) cap =
     (Types.find_map (Type_decls.types env) ~follow
        (fun ~path:_ (t : Ty.t) ->
          match t with
-         | Ty.Reference (Ty.Named (tid, _)) when tid = cap -> Some ()
-         (* Default: only an `&` to the capability type itself reaches it; an `&` to any other
-            type, a new one included, does not, and [find_map] follows what it holds. *)
+         | Ty.Named (tid, _) when tid = cap -> Some ()
+         (* Default: only the capability type itself, `this` or the referent of an `&`, reaches
+            it; any other type, a new one included, does not, and [find_map] follows what it
+            holds. *)
          | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _
          | Ty.Veiled _ | Ty.Error ->
              None)
@@ -140,13 +149,13 @@ let check_handles env ctx (e : T.Expr.t) =
         if not (held cap) then
           error env e.T.Expr.span
             (Diagnostic.Cite.spec "effects.md" [ "3" ] @@ Printf.sprintf
-               "a `!` call writes its subject, and %s holds an outside handle of the capability %s, \
+               "a `!` call writes its subject, and %s reaches an outside handle of the capability %s, \
                 which a verb writes only where it may write that capability: in an entry point's \
                 body holding it as a capability parameter, or in a `mut` method whose `this` \
                 reaches it"
                holder
                (quote (Ty.to_string (Ty.Named (cap, []))))))
-      (owned_handles env e.T.Expr.ty)
+      (written_handles env e.T.Expr.ty)
   in
   match place_root ~cases:true e with
   | `Local l -> (
@@ -158,7 +167,7 @@ let check_handles env ctx (e : T.Expr.t) =
 
 (* A `!` call runs a `mut` method, which writes its subject: the call is a
    write, exactly as an assignment is (effects.md §4.1). A temporary is no
-   binding, so writing one is legal unless it holds an outside handle
+   binding, so writing one is legal unless it reaches an outside handle
    ([check_handles]). *)
 let write_subject env ctx (subject : actual) =
   match subject.arg with

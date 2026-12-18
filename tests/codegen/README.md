@@ -117,6 +117,9 @@ then run it again, read the golden diff and promote that.
 - `shapes` is step 3: value structs of several members, variants and enums,
   copies, member reads and stores, `mut` subjects, `match` and enum maps. Every
   check it makes prints `yes` when it holds and `no` when it does not.
+- `resolvedReferences` resolves a local into a handler whose call returns an
+  `&`, which gives a reference to the local, so a write through the result
+  writes the local itself.
 - `outcomes` is step 4: aborts, `?` and `??` handlers, `resolve`, `match`
   handlers, case reads and `guard`. Every check prints `yes` when it holds and
   `no` when it does not; the check after a `guard` in the same block is never

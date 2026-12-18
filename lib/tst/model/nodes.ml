@@ -203,7 +203,10 @@ end =
   Field_value
 
 and Handler : sig
-  type t = { binder : Local.t option; body : Block.t; span : Span.t }
+  (* [ok] is the type of the handled expression, which a `resolve` in
+     [body] gives its value at (error-handling.md §3.2): an `&T` there takes
+     a reference, whatever the resolved expression's own type. *)
+  type t = { binder : Local.t option; body : Block.t; ok : Ty.t; span : Span.t }
 end =
   Handler
 

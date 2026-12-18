@@ -190,7 +190,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (167)
+### With a default arm (166)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -278,7 +278,6 @@ file against the code.
 - `report_resolution` in `lib/tst/check/overloads.ml`
 - `reported_at_origin` in `lib/tst/check/overloads.ml`
 - `check_handles` in `lib/tst/check/places.ml`
-- `reaches_capability` in `lib/tst/check/places.ml`
 - `startups` in `lib/tst/check/program.ml`
 - `escapes` in `lib/tst/check/statements.ml`
 - `param_ids` in `lib/tst/check/subscripts.ml`
@@ -360,7 +359,7 @@ file against the code.
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (35)
+### Without a default arm (36)
 
 - `ty_` in `lib/cgt/symbol.ml`
 - `mode` in `lib/tst/analyses/bindings.ml`
@@ -368,7 +367,8 @@ file against the code.
 - `store` in `lib/tst/analyses/references.ml`
 - `unsettable_handle` in `lib/tst/analyses/references.ml`
 - `local_state` in `lib/tst/analyses/states.ml`
-- `owned_handles` in `lib/tst/check/places.ml`
+- `reaches_capability` in `lib/tst/check/places.ml`
+- `written_handles` in `lib/tst/check/places.ml`
 - `fits` in `lib/tst/index.ml`
 - `block_params` in `lib/tst/model/signature.ml`
 - `canonical` in `lib/tst/model/ty.ml`

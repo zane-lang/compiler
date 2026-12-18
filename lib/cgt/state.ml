@@ -89,8 +89,9 @@ and ctx = {
   (* Where an `abort` goes (low-L12): out of the function by its aborted
      outcome, or into the handler of the call or `match` it belongs to. *)
   abort : Source.Span.t -> Expr.t -> Stat.t list;
-  (* Where a `resolve` goes: past the operation its handler handles. *)
-  resolve : (Tty.t -> Expr.t -> Stat.t list) option;
+  (* Where a `resolve` goes: past the operation its handler handles, with
+     the handled expression's type, which the resolved value is moved at. *)
+  resolve : (Tty.t * (Tty.t -> Expr.t -> Stat.t list)) option;
   (* The code that ends this invocation with `Unit`: a return from the
      function, or leaving the expansion (control-flow.md §4.2). *)
   finish : Source.Span.t -> Stat.t list;

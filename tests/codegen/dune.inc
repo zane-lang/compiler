@@ -11217,6 +11217,128 @@
   (diff golden/replayed.out replayed.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build resolvedReferences.exe --package fixtures/resolvedReferences)))
+
+(rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build resolvedReferences.optimized.exe --optimize --package fixtures/resolvedReferences)))
+
+(rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build resolvedReferences.tiered.exe --tiered --package fixtures/resolvedReferences)))
+
+(rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up resolvedReferences.tier1 --package fixtures/resolvedReferences)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    resolvedReferences.checked.out.actual
+    (run ./resolvedReferences.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    resolvedReferences.unchecked.out.actual
+    (run ./resolvedReferences.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    resolvedReferences.optimized.checked.out.actual
+    (run ./resolvedReferences.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    resolvedReferences.optimized.unchecked.out.actual
+    (run ./resolvedReferences.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.optimized.unchecked.out.actual)))
+
+(rule
+ (deps resolvedReferences.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./resolvedReferences.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    resolvedReferences.tiered.checked.out.actual
+    (run ./resolvedReferences.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.tiered.checked.out.actual)))
+
+(rule
+ (deps resolvedReferences.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./resolvedReferences.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    resolvedReferences.tiered.unchecked.out.actual
+    (run ./resolvedReferences.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/runs))
  (action
   (with-stdout-to

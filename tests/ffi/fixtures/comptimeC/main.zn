@@ -6,11 +6,13 @@
 /// first value and after its start-up function, which the build calls before
 /// the read as the program calls it before `main` (ffi.md §5.1). The program
 /// changes the global before it reads it again, which the constant does not
-/// see.
+/// see. A `resolve` of the capability into a handler whose call returns an
+/// `&` to it gives that reference (error-handling.md §3.2).
 package comptimeC;
 
 alias Unit = @primitives$Unit;
 alias I64 = @primitives$I64;
+alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 
 type Counter = #extern{ cType = "counter_t"; global = "zane_counter"; init = "counter_start"; }
@@ -32,11 +34,21 @@ Unit show(this Out, n I64) mut {
 	return Unit();
 }
 
+&Counter?Unit chosen(counter &Counter, fail Bool) {
+	@controlflow$branch(fail, { abort Unit(); });
+	return counter;
+}
+
 Unit main(out Out, counter Counter) {
 	out!show(comptime checksum(String("zane")));
 	out!show(comptime depth(I64(3000)));
 	counter!bump();
 	out!show(comptime counter:read());
+	out!show(counter:read());
+	again &Counter = chosen(counter, true) ? ignored {
+		resolve counter;
+	}
+	again!bump();
 	out!show(counter:read());
 	return Unit();
 }

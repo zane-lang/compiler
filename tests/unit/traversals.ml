@@ -100,7 +100,7 @@ let tst_samples () =
   in
   let h () =
     let b = block () in
-    ({ T.Handler.binder = None; body = b; span }, P.Handler b)
+    ({ T.Handler.binder = None; body = b; ok = Tst.Ty.Error; span }, P.Handler b)
   in
   let b () =
     let b = block () in
@@ -555,7 +555,7 @@ let bindings check =
   let pattern_binder = local "payload" and lambda_this = local "self" and lambda_param = local "y" in
   let param index l = { T.Parameter.param = Tst.Signature.param l.T.Local.name l.T.Local.ty; index; local = l; subject = index = 0 } in
   let block_arg = { T.Block.binder = Some arg_binder; stats = []; span } in
-  let handler = { T.Handler.binder = Some handler_binder; body = block (); span } in
+  let handler = { T.Handler.binder = Some handler_binder; body = block (); ok = Tst.Ty.Error; span } in
   let call = expr (T.Expr.Call { callee = verb; args = [ T.Arg.Block block_arg ]; handler = Some handler }) in
   let arm =
     { T.Arm.patterns = [ { T.Pattern.binder = Some pattern_binder; case = "c"; span } ]; body = block (); span }

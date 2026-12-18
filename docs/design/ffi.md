@@ -373,10 +373,14 @@ types the instance an entry point's body receives as a TST
 capability's type.
 
 An outside handle belongs to the capability whose method makes it
-(`handle_owners`). A `!` call on a place that owns one writes that
-capability, so `Places.check_handles` allows it only where the capability
-may be written: in an entry point's body holding it, or in a `mut` method
-whose `this` reaches it (`effects.md` §3).
+(`handle_owners`). A `!` call on a local or a temporary that reaches one,
+through what it owns or through an `&`, writes that capability
+(`Places.written_handles`), so `Places.check_handles` allows it only where
+the capability may be written: in an entry point's body holding it, or in
+a `mut` method whose `this` reaches it, being the capability or holding
+an `&` to it through fields and the references they hold
+(`Places.reaches_capability`, `effects.md` §3). Both walks follow
+references only to ask what a call writes; ownership is unchanged.
 
 ---
 
@@ -858,13 +862,17 @@ it, with a stamp of 0 that nothing reads.
 
 A foreign capability's start-up function (`ffi.md` §5.1) is called once,
 before the first entry point runs, for each capability `main` or an
-exported lambda receives (`Program.startups`, in declaration order, each
-once). Each call goes through a thunk of its own, named after the global
-with `.init`, passing the global's address. A program's `zane.start` makes
-the calls before it makes the constants and calls `main`; a plugin's
-library defines `zane_capabilities_start` with them, which the library
-runtime calls as each loaded file starts, after its constants are made
-(`runtime/main.c`). Nothing releases the global. A `comptime` call that
+exported lambda receives (`Program.startups`, each once). The spec leaves
+the order of the calls open, and a start-up function depends on no other;
+the compiler makes them in declaration order, which is not promised. Each
+call goes through a thunk of its own, named after the global with
+`.init`, passing the global's address. A program's `zane.start` makes the
+calls first, then makes every package constant (low-L16), then calls
+`main`. A plugin's library defines `zane_capabilities_start` with them,
+which the library runtime calls as each loaded file starts, once
+`zane_constants_start` has made the constants' region and before any
+exported lambda can run (`runtime/main.c`); a plugin makes each constant
+at its first read, not there. Nothing releases the global. A `comptime` call that
 reads through the capability calls the build's counterpart before its
 first read (`Eval.start_capability`), once in each run's C memory, which
 starts from C's initial state as each run of the program does.

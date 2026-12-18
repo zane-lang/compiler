@@ -946,9 +946,12 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
      value to the caller, at the declared abort type: an `&T` abort type
      takes a reference, whatever the expression's own type. *)
   | T.Stat.Abort e -> ctx.abort span (escape st span st.aborts None (moved st ctx span st.aborts e))
+  (* A `resolve` gives the handled expression its value as a return gives
+     the caller its, at the handled expression's type: an `&T` there takes a
+     reference, whatever the resolved expression's own type. *)
   | T.Stat.Resolve e -> (
       match ctx.resolve with
-      | Some resolve -> resolve e.T.Expr.ty (moved st ctx span e.T.Expr.ty e)
+      | Some (into, resolve) -> resolve into (moved st ctx span into e)
       | None -> Diagnostic.bug ~span "lowering: a `resolve` outside a handler")
 
 (* A worker's subject, settled once before the first step, so every step

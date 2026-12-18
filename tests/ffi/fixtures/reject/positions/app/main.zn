@@ -58,6 +58,35 @@ Unit boxed(port ^io$Port) {
 	return Unit();
 }
 
+/// A `mut` method on the capability itself may write it, and so may one
+/// whose `this` reaches it through a chain of references.
+Unit helper(this io$Io) mut {
+	port ^io$Port = this!io$made();
+	s ^io$Sub = port!io$sub();
+	return Unit();
+}
+
+type Inner = #struct { io &io$Io; }
+Inner(io &io$Io) => init{ io; }
+type Outer = #struct { inner &Inner; }
+Outer(inner &Inner) => init{ inner; }
+
+Unit nested(this Outer) mut {
+	port ^io$Port = this.inner.io!io$made();
+	s ^io$Sub = port!io$sub();
+	return Unit();
+}
+
+/// A `!` call through a reference writes the outside handle it names, so a
+/// verb that settles a handle and calls a method through an `&` to it still
+/// needs the capability writable.
+Unit viewed(port ^io$Port) {
+	settled io$Port = port;
+	view &io$Port = settled;
+	s ^io$Sub = view!io$sub();
+	return Unit();
+}
+
 /// A temporary a call made is the verb's own, as a local is, so the same
 /// holds for the outside handles it holds.
 ^io$Port pass(port ^io$Port) {
