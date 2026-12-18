@@ -365,7 +365,12 @@ receives a writable pointer for. Whether the package's C code defines it is
 read from its compiled sources: ffi-F3's modules list the variables they
 define with external linkage, which the table carries as `defined`. The
 start-up function must be declared in an interface header as a function
-taking one non-`const` pointer to the C type and returning `void`.
+taking one non-`const` pointer to the C type and returning `void`. Unlike
+the global, its definition is not checked at the declaration: it links as
+a foreign verb's C function does, so it may come from the package's C, an
+archive or a `system` library, and a missing one is a link error. The
+global differs because §5.1 makes it the package's own object, which the
+one-object rule and the package's C renaming (ffi-F9) rely on.
 `check_globals` refuses two capability types naming one global, but follows
 no alias (`docs/spec-divergences.md` §24). Pass 5
 types the instance an entry point's body receives as a TST

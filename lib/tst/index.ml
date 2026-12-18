@@ -130,7 +130,9 @@ let type_entry (info : type_info) =
   | Some (Variant cs) -> (Variant, Printf.sprintf "type %s = %svariant{ %s }" header reference (fields_to_string cs))
   | Some (Enum ms) -> (Enum, Printf.sprintf "type %s = enum{ %s }" header (String.concat "; " ms))
   | Some (Handle ({ Nodes.Handle.extern = Some e; _ } as h)) ->
-      (Handle, Printf.sprintf "type %s = #extern{ cType = %s; global = %s; }" header h.Nodes.Handle.c_type e.Nodes.Handle.global)
+      let init = match e.Nodes.Handle.init with Some f -> Printf.sprintf " init = %s;" f | None -> "" in
+      ( Handle,
+        Printf.sprintf "type %s = #extern{ cType = %s; global = %s;%s }" header h.Nodes.Handle.c_type e.Nodes.Handle.global init )
   | Some (Handle h) -> (Handle, Printf.sprintf "type %s = #handle{ cType = %s }" header h.Nodes.Handle.c_type)
   | Some (Distinct t) -> (Distinct, Printf.sprintf "type %s = %s" header (Ty.to_string t))
   | None -> (Distinct, "type " ^ header)

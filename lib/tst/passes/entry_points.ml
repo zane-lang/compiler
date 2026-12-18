@@ -81,14 +81,15 @@ let instance env (t : Ty.t) span : Nodes.Expr.t =
   | _ -> Diagnostic.bug ~span "semantics: a capability type has no instance"
 
 (* The capability parameters of an entry point whose parameters are
-   [params], each with its index and resolution, after reporting at [span]
-   two that resolve to the same capability type, and a parameter whose type
-   resolves to neither of two (effects.md §6.1). [what] names the entry
+   [params], each with its name, type and the span it was written at, after
+   reporting two that resolve to the same capability type, at the second,
+   and a parameter whose type resolves to neither of two (effects.md §6.1).
+   Each comes back with its index and resolution. [what] names the entry
    point. *)
-let classify env ~span ~what (params : (string * Ty.t) list) =
-  let classified = List.mapi (fun i (name, t) -> (i, name, t, resolve env t)) params in
+let classify env ~what (params : (string * Ty.t * Span.t) list) =
+  let classified = List.mapi (fun i (name, t, span) -> (i, name, t, span, resolve env t)) params in
   List.iter
-    (fun (_, name, _, r) ->
+    (fun (_, name, _, span, r) ->
       match r with
       | Ambiguous (a, b) ->
           error env span
@@ -99,7 +100,7 @@ let classify env ~span ~what (params : (string * Ty.t) list) =
     classified;
   let seen = Hashtbl.create 4 in
   List.iter
-    (fun (_, name, _, r) ->
+    (fun (_, name, _, span, r) ->
       Option.iter
         (fun c ->
           let key = Ty.to_string c in
@@ -112,4 +113,4 @@ let classify env ~span ~what (params : (string * Ty.t) list) =
           | None -> Hashtbl.replace seen key name)
         (resolves_to r))
     classified;
-  classified
+  List.map (fun (i, name, t, _, r) -> (i, name, t, r)) classified

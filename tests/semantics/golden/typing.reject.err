@@ -1542,6 +1542,14 @@ File "fixtures/typing/reject/bad/names.zn", line 23, characters 13-17:
 23 |     z Int = nope$value;
    |             ^^^^
 Error: no import in this file spells a package `nope`
+File "fixtures/typing/reject/bad/names.zn", line 30, characters 5-21:
+30 |     @program$console!print(@primitives$String("x"));
+   |     ^^^^^^^^^^^^^^^^
+Error: no intrinsic namespace holds the program's capabilities: `@program$console` was retired, and an entry point, `main` or an exported lambda, receives a `@runtime$Console` as a capability parameter instead (effects.md §6.1)
+File "fixtures/typing/reject/bad/names.zn", line 31, characters 13-28:
+31 |     t Int = @program$consle;
+   |             ^^^^^^^^^^^^^^^
+Error: no intrinsic named `@program$consle`
 File "fixtures/typing/reject/bad/operands.zn", line 14, characters 19-24:
 14 |     feet Meters = a + b;
    |                   ^^^^^
@@ -1598,9 +1606,9 @@ File "fixtures/typing/reject/bad/overloads.zn", line 40, characters 1-7:
 40 | Engine.power Int {
    | ^^^^^^
 Error: an enum map ranges over an enum, and `bad$Engine` is not one
-File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 1-34:
+File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 11-23:
 44 | Unit main(argument Int) => Unit();
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |           ^^^^^^^^^^^^
 Error: every parameter of `main` is a capability parameter, and `argument` is of type `@primitives$I64`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
 File "fixtures/typing/reject/bad/overloads.zn", line 48, characters 1-18:
 48 | Int?Unit main() {

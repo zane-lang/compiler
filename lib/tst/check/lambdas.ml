@@ -46,11 +46,12 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
   let caps = List.filter_map capability params in
   if ctx.exported then
     ignore
-      (Entry_points.classify env ~span ~what:"this exported lambda"
+      (Entry_points.classify env ~what:"this exported lambda"
          (List.filter_map
             (fun (p : N.Param.t) ->
               match p.N.Param.type_.N.Param_type.node with
-              | N.Param_type.Concrete te -> Some (p.N.Param.name.N.Name.text, Type_decls.resolve env sc te)
+              | N.Param_type.Concrete te ->
+                  Some (p.N.Param.name.N.Name.text, Type_decls.resolve env sc te, p.N.Param.span)
               | N.Param_type.Concept _ | N.Param_type.InferredType _ -> None)
             params));
   let params = List.filter (fun (p : N.Param.t) -> not (List.exists (fun ((c : N.Param.t), _) -> c == p) caps)) params in

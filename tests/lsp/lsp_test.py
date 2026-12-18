@@ -205,6 +205,14 @@ class HoverTest(ServerTest):
     def test_a_type_name_shows_its_definition(self):
         self.assertIn("type Point = struct{ x @primitives$F64; y @primitives$F64 }", self.hover("Point = Point(Float(3.0)"))
 
+    def test_a_foreign_capability_shows_its_global_and_start_up_function(self):
+        text = self.text.replace(
+            "Unit main(", 'type Port = #extern{ cType = "port_t"; global = "port"; init = "port_start"; }\n\nUnit main(', 1
+        )
+        self.client.change(self.main, text, version=5)
+        value = self.hover("Port = #extern", text=text)
+        self.assertIn('#extern{ cType = port_t; global = port; init = port_start; }', value)
+
     def test_an_intrinsic_type_shows_its_constructors_and_description(self):
         value = self.hover("@primitives$F64;", offset=13)
         self.assertIn("type @primitives$F64", value)

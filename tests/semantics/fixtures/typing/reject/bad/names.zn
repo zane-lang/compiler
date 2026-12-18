@@ -23,3 +23,11 @@ Unit names() {
 	z Int = nope$value;
 	return Unit();
 }
+
+/// A retired `@program$` value names the capability type an entry point
+/// receives in its place; any other `@program$` name is no intrinsic.
+Unit retired() {
+	@program$console!print(@primitives$String("x"));
+	t Int = @program$consle;
+	return Unit();
+}
