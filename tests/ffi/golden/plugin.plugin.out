@@ -1,7 +1,7 @@
 -- first library
 hello from the plugin
 hello from the plugin
-count: 1 then 2
+count: 41 then 42
 sum: 3.75
 pick: 3 4
 less: 1 0
@@ -19,7 +19,7 @@ plugin_seen: right
 -- second library
 hello from the plugin
 hello from the plugin
-count: 1 then 2
+count: 41 then 42
 sum: 3.75
 pick: 3 4
 less: 1 0
@@ -34,5 +34,5 @@ pair: 10946
 unused_nothing offered: no
 zane_output offered: no
 plugin_seen: right
-reloaded, count: 3
-reloaded, count: 3
+reloaded, count: 43
+reloaded, count: 43

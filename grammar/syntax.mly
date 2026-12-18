@@ -743,11 +743,6 @@ block_decl:
 simple_decl:
   | value=body_decl(shorthand_body) { value }
   | value=foreign_decl { value }
-  (* A foreign variable (syntax.md §1.1, ffi.md §5.1): `foreign` and the C
-     global's symbol in place of an initializer. *)
-  | name=lname type_=type_expr FOREIGN symbol=STRING {
-      decl $loc (Nodes.Decl.ForeignVar { name; type_; symbol = mk_name $loc(symbol) symbol })
-    }
   | value=type_decl(raw_value) { value }
   | value=type_decl(enum_moulded_value) { value }
   | value=kind_decl { value }
@@ -947,6 +942,11 @@ enum_map_decl:
   | HANDLE LCURLY entries=list(handle_entry) RCURLY {
       mould $loc (Nodes.Mould.Handle entries)
     }
+  (* A foreign capability (syntax.md §2.16, ffi.md §5.1): the same entries'
+     form, naming a C global. *)
+  | EXTERN LCURLY entries=list(handle_entry) RCURLY {
+      mould $loc (Nodes.Mould.Extern entries)
+    }
 
 (* The peer mould's contents are a flat list of names, so it takes `[ ]` and
    closes on a `]`. Which delimiter a mould uses is decided by its contents,
@@ -980,6 +980,11 @@ enum_map_decl:
 %inline handle_entry:
   | name=lname EQUAL value=STRING SEMICOLON {
       (name, mk_name $loc(value) value)
+    }
+  (* A foreign capability's start-up function (syntax.md §2.16), whose key
+     is spelled as the keyword `init`. *)
+  | INIT EQUAL value=STRING SEMICOLON {
+      (mk_name $loc($1) "init", mk_name $loc(value) value)
     }
 
 %inline body_field:

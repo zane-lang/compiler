@@ -30,6 +30,30 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
         (t, local))
       this_type
   in
+  (* An exported lambda's capability parameters are filled by the start-up
+     code, not passed (packages.md §8.2): they bind the instances of its
+     body, and its type leaves them out. *)
+  let capability (p : N.Param.t) =
+    if not ctx.exported then None
+    else
+      match p.N.Param.type_.N.Param_type.node with
+      | N.Param_type.Concrete te -> (
+          match Entry_points.resolve env (Type_decls.resolve env sc te) with
+          | Entry_points.Not_capability -> None
+          | r -> Some (p, r))
+      | N.Param_type.Concept _ | N.Param_type.InferredType _ -> None
+  in
+  let caps = List.filter_map capability params in
+  if ctx.exported then
+    ignore
+      (Entry_points.classify env ~span ~what:"this exported lambda"
+         (List.filter_map
+            (fun (p : N.Param.t) ->
+              match p.N.Param.type_.N.Param_type.node with
+              | N.Param_type.Concrete te -> Some (p.N.Param.name.N.Name.text, Type_decls.resolve env sc te)
+              | N.Param_type.Concept _ | N.Param_type.InferredType _ -> None)
+            params));
+  let params = List.filter (fun (p : N.Param.t) -> not (List.exists (fun ((c : N.Param.t), _) -> c == p) caps)) params in
   let ps =
     List.map
       (fun (p : N.Param.t) ->
@@ -59,6 +83,16 @@ let lambda env ctx span ~this_type ~params ~ret_type ~is_mut ~body =
       params
   in
   let ret, abort = Type_decls.ret_type_of env sc ret_type in
+  (* A lambda captures nothing, but the instances an entry point's
+     capability parameters name outlive every scope, as a package constant
+     does, so a lambda written in that body names them too, and reads them
+     only. Only an exported lambda's own body binds instances of its own,
+     and only an entry point's body holds capabilities. *)
+  let ctx, prelude =
+    if ctx.exported then Entry_bodies.enter env ctx ~package:ctx.package (List.map (fun ((p : N.Param.t), r) -> (p, r)) caps)
+    else ({ ctx with writes_instances = false; holds = None }, [])
+  in
+  let body = Entry_bodies.with_prelude prelude body in
   let inner =
     {
       ctx with

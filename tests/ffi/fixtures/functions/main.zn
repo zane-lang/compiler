@@ -1,7 +1,7 @@
 /// Function values crossing into C (ffi.md §3.6, docs/design/ffi.md ffi-F11):
 /// lambdas declared at package scope and written in place, passed to C and
 /// called there with numbers, a `Bool`, a value type holding an array, and
-/// no result; one that writes the console, called by C on this thread; a
+/// no result; one with no result, called by C on this thread; a
 /// comparison a C sort calls; one that builds a list, called by C on
 /// threads C starts itself; one that calls into C with a lambda of its
 /// own; and the same values called from Zane, passed, stored in a struct,
@@ -85,9 +85,15 @@ Wrap throughWrap(f [Wrap|Wrap], w Wrap) foreign "through_wrap";
 I64 onThreads(f [I64|I64], x I64) foreign "on_threads";
 I64 sorted(before [Bool|I64, I64], xs @primitives$Array[I64, 4]) foreign "sorted";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
@@ -119,9 +125,9 @@ Holder(f [I64|I64]) => init{ f; }
 I64 twice(f [I64|I64], x I64) => f(f(x));
 Point again(f [Point|Point], p Point) => f(p);
 
-Unit when(p [Bool|I32], i I32) {
+Unit when(this Out, p [Bool|I32], i I32) mut {
 	@controlflow$branch(p(i), {
-		show(String("held"));
+		this!show(String("held"));
 	});
 	return Unit();
 }
@@ -134,53 +140,53 @@ Unit call(f [Unit|I64], n I64) {
 	return Unit();
 }
 
-Unit main() {
-	show(String(apply(half, F64(3.0))));
-	show(String(sumEach(I64(x I64) { return @operators$multiply(x, x); }, I64(4))));
-	show(String(countIf(Bool(i I32) { return @operators$lessThan(i, I32(4)); }, I32(10))));
+Unit main(out Out) {
+	out!show(String(apply(half, F64(3.0))));
+	out!show(String(sumEach(I64(x I64) { return @operators$multiply(x, x); }, I64(4))));
+	out!show(String(countIf(Bool(i I32) { return @operators$lessThan(i, I32(4)); }, I32(10))));
 	p Point = mapPoint(Point(p Point) {
 		return Point(@operators$add(p.x, I32(1)), @operators$multiply(p.y, I32(2)), p.scale);
 	}, Point(I32(1), I32(3), @primitives$Array([F64(0.5), F64(2.5)])));
-	show(String(p.x));
-	show(String(p.y));
-	show(String(p.scale[I64(2)]));
+	out!show(String(p.x));
+	out!show(String(p.y));
+	out!show(String(p.scale[I64(2)]));
 	each(Unit(i I64) {
-		show(String(i));
+		seen I64 = @operators$add(i, I64(1));
 		return Unit();
 	}, I64(3));
-	show(String(onThreads(built, I64(3))));
+	out!show(String(onThreads(built, I64(3))));
 	digits @primitives$Array[I64, 4] = @primitives$Array([I64(3), I64(1), I64(4), I64(2)]);
-	show(String(sorted(Bool(a I64, b I64) { return @operators$lessThan(b, a); }, digits)));
-	show(String(sumEach(I64(n I64) { return sumEach(I64(k I64) { return k; }, n); }, I64(4))));
-	show(String(twice(I64(x I64) { return @operators$add(x, I64(10)); }, I64(1))));
+	out!show(String(sorted(Bool(a I64, b I64) { return @operators$lessThan(b, a); }, digits)));
+	out!show(String(sumEach(I64(n I64) { return sumEach(I64(k I64) { return k; }, n); }, I64(4))));
+	out!show(String(twice(I64(x I64) { return @operators$add(x, I64(10)); }, I64(1))));
 	h Holder = Holder(built);
-	show(String(h.f(I64(2))));
-	show(String(sumEach(h.f, I64(2))));
+	out!show(String(h.f(I64(2))));
+	out!show(String(sumEach(h.f, I64(2))));
 	q Point = again(Point(p Point) { return Point(p.y, p.x, p.scale); }, p);
-	show(String(q.x));
-	show(String(q.scale[I64(1)]));
-	when(Bool(i I32) { return @operators$lessThan(i, I32(4)); }, I32(2));
-	when(Bool(i I32) { return @operators$lessThan(i, I32(4)); }, I32(5));
+	out!show(String(q.x));
+	out!show(String(q.scale[I64(1)]));
+	out!when(Bool(i I32) { return @operators$lessThan(i, I32(4)); }, I32(2));
+	out!when(Bool(i I32) { return @operators$lessThan(i, I32(4)); }, I32(5));
 	call(Unit(i I64) {
-		show(String(i));
+		seen I64 = @operators$add(i, I64(1));
 		return Unit();
 	}, I64(7));
 	r Ratio = scaleRatio(Ratio(r Ratio) { return Ratio(@operators$multiply(r.v, F32(3.0))); }, Ratio(F32(0.5)));
-	show(String(r.v));
+	out!show(String(r.v));
 	qd Quad = rotateQuad(Quad(q Quad) {
 		return Quad(@primitives$Array([q.xs[I64(4)], q.xs[I64(1)], q.xs[I64(2)], q.xs[I64(3)]]));
 	}, Quad(@primitives$Array([I64(1), I64(2), I64(3), I64(4)])));
-	show(String(qd.xs[I64(1)]));
-	show(String(qd.xs[I64(4)]));
+	out!show(String(qd.xs[I64(1)]));
+	out!show(String(qd.xs[I64(4)]));
 	bx Boxed = openBox(Boxed(b Boxed) { return Boxed(b.e, @operators$add(b.x, I32(40))); }, Boxed(Nothing(), I32(2)));
-	show(String(bx.x));
+	out!show(String(bx.x));
 	wr Wrap = throughWrap(Wrap(w Wrap) {
 		return Wrap(@operators$multiply(w.w, F32(2.0)), Duo(@operators$add(w.d.a, I32(1)), @operators$multiply(w.d.b, I64(3))));
 	}, Wrap(F32(1.25), Duo(I32(6), I64(7))));
-	show(String(wr.w));
-	show(String(wr.d.a));
-	show(String(wr.d.b));
-	show(String(given(I64(u Unit, x I64) { return @operators$add(x, I64(1)); }, I64(4))));
-	show(String(unused(I64(c Chain) { return c.value; })));
+	out!show(String(wr.w));
+	out!show(String(wr.d.a));
+	out!show(String(wr.d.b));
+	out!show(String(given(I64(u Unit, x I64) { return @operators$add(x, I64(1)); }, I64(4))));
+	out!show(String(unused(I64(c Chain) { return c.value; })));
 	return Unit();
 }

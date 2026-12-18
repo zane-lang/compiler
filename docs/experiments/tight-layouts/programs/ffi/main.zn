@@ -11,24 +11,30 @@ alias F64 = @primitives$F64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Int size(fallback Int) {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int size(runtime @runtime$Runtime, fallback Int) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(2)), {
 		return fallback;
 	});
 	return args[Int(2)]:parseI64() ?? fallback;
 }
 
-Int which() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int which(runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return Int(0);
 	});
 	return args[Int(1)]:parseI64() ?? Int(0);
 }
 
-Unit say(text String) {
-	@program$console!print(@operators$concat(text, String.escaped("\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\n")));
 	return Unit();
 }
 
@@ -67,36 +73,36 @@ Vec3 vecStep(v Vec3) foreign "vec_step";
 Tagged tagStep(t Tagged) foreign "tag_step";
 Nested nestStep(n Nested) foreign "nest_step";
 
-Unit main() {
-	rounds Int = size(Int(1000000));
-	shape Int = which();
+Unit main(out Out, runtime @runtime$Runtime) {
+	rounds Int = size(runtime, Int(1000000));
+	shape Int = which(runtime);
 	@controlflow$branch(@operators$equal(shape, Int(1)), {
 		v Vec3(F64(0.0), F64(0.0), F64(0.0));
 		@controlflow$repeat(rounds, {
 			v = vecStep(v);
 		});
-		say(String(@operators$add(@operators$add(v.x, v.y), v.z)));
+		out!say(String(@operators$add(@operators$add(v.x, v.y), v.z)));
 	});
 	@controlflow$branch(@operators$equal(shape, Int(2)), {
 		t Tagged(I32(0), Int(0));
 		@controlflow$repeat(rounds, {
 			t = tagStep(t);
 		});
-		say(String(t.n));
+		out!say(String(t.n));
 	});
 	@controlflow$branch(@operators$equal(shape, Int(3)), {
 		n Nested(I32(0), Tagged(I32(0), Int(0)), F32(1.0));
 		@controlflow$repeat(rounds, {
 			n = nestStep(n);
 		});
-		say(String(n.inner.n));
+		out!say(String(n.inner.n));
 	});
 	@controlflow$branch(@operators$equal(shape, Int(4)), {
 		o Ordered(Int(0), I32(0));
 		@controlflow$repeat(rounds, {
 			o = ordStep(o);
 		});
-		say(String(o.n));
+		out!say(String(o.n));
 	});
 	return Unit();
 }

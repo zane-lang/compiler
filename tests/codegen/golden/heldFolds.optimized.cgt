@@ -24,7 +24,7 @@
     ├── layouts[7] > layout:
     │   ├── type: %primitives$List[heldFolds$Row[%primitives$I64]]
     │   └── positions[0]: list @0 of heldFolds$Row[%primitives$I64] (16 bytes apart)
-    ├── globals[0]: zane.value.@program$console : i64
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -42,24 +42,11 @@
     │       ├── body[0] > hold:
     │       │   ├── local: #4
     │       │   ├── scope: %5
-    │       │   ├── value > expand:
+    │       │   ├── value > record:
     │       │   │   ├── type: {ref}
-    │       │   │   ├── label: @2
-    │       │   │   ├── result: #3
-    │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #1
-    │       │   │   │   └── value: global zane.value.@program$console
-    │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #3
-    │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @2
-    │       │   │   │       ├── value > record:
-    │       │   │   │       │   ├── type: {ref}
-    │       │   │   │       │   └── members[0] > member 0 > convert:
-    │       │   │   │       │       ├── type: ref
-    │       │   │   │       │       └── value: local #1 : ptr
-    │       │   │   │       └── layout: heldFolds$Out
-    │       │   │   └── body[2]: leave @2
+    │       │   │   └── members[0] > member 0 > convert:
+    │       │   │       ├── type: ref
+    │       │   │       └── value: global zane.value.@instance$console
     │       │   └── layout: heldFolds$Out
     │       ├── body[1] > hold:
     │       │   ├── local: #6

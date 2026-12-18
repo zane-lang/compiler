@@ -15,8 +15,14 @@ Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	return condition;
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
@@ -40,16 +46,16 @@ Int sinkWide(n Int) {
 	return @operators$add(sinkWide(@operators$add(n, @operators$negate(Int(1)))), a[Int(1)]);
 }
 
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" no\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" no\n")); });
 	return Unit();
 }
 
-Unit main() {
-	check(String("a frame of 1.5 MiB"), @operators$equal(sinkWide(Int(0)), Int(131073)));
-	check(String("frames of 512 KiB five deep"), @operators$equal(sink(Int(4)), Int(5)));
-	check(String("frames of 1.5 MiB three deep"), @operators$equal(sinkWide(Int(2)), Int(131075)));
+Unit main(out Out) {
+	out!check(String("a frame of 1.5 MiB"), @operators$equal(sinkWide(Int(0)), Int(131073)));
+	out!check(String("frames of 512 KiB five deep"), @operators$equal(sink(Int(4)), Int(5)));
+	out!check(String("frames of 1.5 MiB three deep"), @operators$equal(sinkWide(Int(2)), Int(131075)));
 	return Unit();
 }

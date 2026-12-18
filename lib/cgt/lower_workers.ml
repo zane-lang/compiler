@@ -82,11 +82,14 @@ let step_frame = Nodes.Ty.Struct [ Ptr; Ptr; Ptr; Ptr; Ptr; I1 ]
 (* A step's thunk. The step is called with the element as its `this`,
    lent by its address as a function value's subject is (low-L14), and, for a
    pool with state, the snapshot and the publish function; its result,
-   converted by `test`, is stored in the frame. *)
+   converted by `test`, is stored in the frame. A value-typed snapshot is
+   passed as its value, and a reference-typed one, a borrow, by its
+   address. *)
 let step_thunk st span ~stateful ~state ~result =
   thunk st "step" (fun at ->
       let field = field at step_frame in
-      let args = if stateful then [ field 3; read_at st span state (field 4); field 2 ] else [ field 3 ] in
+      let snapshot = if Types.is_reference st.types (Tty.strip_mode state) then field 4 else read_at st span state (field 4) in
+      let args = if stateful then [ field 3; snapshot; field 2 ] else [ field 3 ] in
       let stepped = { Expr.node = Expr.Call_value { fn = field 0; args }; ty = ty st span result } in
       kept st span result stepped (fun stepped ->
           let ok = { Expr.node = Expr.Call_value { fn = field 1; args = [ stepped ] }; ty = Nodes.Ty.I1 } in
@@ -124,15 +127,15 @@ let addressed st (value : Expr.t) =
   let id = fresh st in
   (Stat.Let { id; value }, ptr (Expr.Address id))
 
-(* A new pool (§6.1). The runtime copies the state into the pool's own
-   region; the handle is the object's address and a stamp, as a foreign
+(* A new pool (§6.1). The state is moved in, as `start` moves an element,
+   and the runtime copies it into the pool's own region; the handle is the object's address and a stamp, as a foreign
    handle's is. *)
 let new_pool w st ctx span ?state ?funnel (t : Tty.t) =
   let _, s, e = parts span t in
   let stateful, pre, state_at, funnel_value, thunk_value =
     match (state, funnel) with
     | Some state, Some funnel ->
-        let held, at = addressed st (w.borrow st ctx span state) in
+        let held, at = addressed st (w.moved st ctx span s state) in
         let fn = w.value_of st ctx funnel in
         let thunk = funnel_thunk st span ~event:e ~result:(verb_result span funnel.T.Expr.ty) in
         (1, [ held ], at, fn, ptr (Expr.Function thunk))

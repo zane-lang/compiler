@@ -60,11 +60,11 @@ Source pick(n Int) {
 	return Source.many(xs);
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	recs ListRef[Int] = @primitives$ListRef(Int);
 	recs!push(Int(3));
-	@program$console!print(@operators$concat(String(scan(recs, pick(n), Int(100))), String.escaped("\n")));
+	console!print(@operators$concat(String(scan(recs, pick(n), Int(100))), String.escaped("\n")));
 	return Unit();
 }

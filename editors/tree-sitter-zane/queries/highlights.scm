@@ -46,6 +46,7 @@
 "variant" @keyword
 "enum" @keyword
 "handle" @keyword
+"extern" @keyword
 "foreign" @keyword
 "export" @keyword
 "package" @keyword

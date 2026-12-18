@@ -8,8 +8,8 @@ alias String = @primitives$String;
 
 unused Int(1);
 
-Unit main() {
+Unit main(console @runtime$Console) {
 	done String.escaped("main returns unit\n");
-	@program$console!print(done);
+	console!print(done);
 	return Unit();
 }

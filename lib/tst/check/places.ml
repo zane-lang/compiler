@@ -19,6 +19,7 @@ let rec place_root ?(cases = false) (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Var (T.Name_ref.Local l) -> `Local l
   | T.Expr.Var (T.Name_ref.Global _) -> `Global
+  | T.Expr.Var (T.Name_ref.Intrinsic _) | T.Expr.Foreign_global _ -> `Instance
   | T.Expr.Field { target; _ } | T.Expr.Subscript { target; _ } -> place_root ~cases target
   | T.Expr.Case_read { target; _ } when cases -> place_root ~cases target
   | T.Expr.Invalid -> `Invalid
@@ -36,6 +37,11 @@ let check_writable env ctx (e : T.Expr.t) ~bang =
   in
   match place_root ~cases:bang e with
   | `Invalid | `Not_place -> ()
+  | `Instance when not ctx.writes_instances ->
+      say
+        "a capability's one instance is written only by an entry point's own body, which holds it as a capability parameter"
+        "a capability's one instance is written only by an entry point's own body"
+  | `Instance -> ()
   | `Global ->
       say "a package constant is immutable: package scope holds no mutable state"
         "a package constant is immutable"
@@ -55,10 +61,95 @@ let check_writable env ctx (e : T.Expr.t) ~bang =
             "`this` is read-only in a method that is not `mut`"
       | _ -> ())
 
+(* The capabilities whose outside handles a value of [t] owns, through the
+   fields and elements it owns at any depth ([Types.find_map]), each once
+   (ffi.md §4.1). An `&` is not followed: what it names is not owned. *)
+let owned_handles env (t : Ty.t) =
+  let found = ref [] in
+  let follow _ (m : Types.member) =
+    match m.Types.held with
+    | Types.Referent | Types.Type_argument -> false
+    | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Pool_element | Types.Pool_state
+    | Types.Pool_events | Types.Argument | Types.Owned | Types.Entry | Types.Block_value ->
+        true
+  in
+  ignore
+    (Types.find_map (Type_decls.types env) ~follow
+       (fun ~path:_ (t : Ty.t) ->
+         (match t with
+         | Ty.Named (tid, _) -> (
+             match Verbs.handle_owner (Env.verbs env) tid with
+             | Some cap when not (List.mem cap !found) -> found := cap :: !found
+             | Some _ | None -> ())
+         | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error ->
+             ());
+         None)
+       t);
+  List.rev !found
+
+(* Whether a value of [t] reaches an `&` to the capability [cap] through
+   the fields it owns, as a `mut` method's `this` may (effects.md §6.2). *)
+let reaches_capability env (t : Ty.t) cap =
+  let follow _ (m : Types.member) =
+    match m.Types.held with
+    | Types.Referent | Types.Type_argument -> false
+    | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Pool_element | Types.Pool_state
+    | Types.Pool_events | Types.Argument | Types.Owned | Types.Entry | Types.Block_value ->
+        true
+  in
+  Option.is_some
+    (Types.find_map (Type_decls.types env) ~follow
+       (fun ~path:_ (t : Ty.t) ->
+         match t with
+         | Ty.Reference (Ty.Named (tid, _)) when tid = cap -> Some ()
+         | Ty.Named _ | Ty.Intrinsic _ | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _
+         | Ty.Veiled _ | Ty.Error ->
+             None)
+       t)
+
+(* effects.md §3: an outside handle a verb holds, in a local or in an object
+   a local owns, it writes only where it may write the capability the
+   handle belongs to: in an entry point's body holding that capability as a
+   capability parameter, or in a `mut` method whose `this` reaches it. A
+   handle reached through `this` is written as everything there is, by
+   [check_writable]. *)
+let check_handles env ctx (e : T.Expr.t) =
+  match place_root ~cases:true e with
+  | `Local l -> (
+      match find_local ctx l.T.Local.name with
+      | Some { role = This | Parameter | Block_binder; _ } -> ()
+      | _ ->
+          let held cap =
+            (ctx.writes_instances
+            && List.exists
+                 (fun (_, (i : T.Expr.t)) -> match Ty.strip_mode i.T.Expr.ty with Ty.Named (tid, _) -> tid = cap | _ -> false)
+                 ctx.instances)
+            ||
+            match find_local ctx "this" with
+            | Some { role = This; local } when ctx.is_mut -> reaches_capability env local.T.Local.ty cap
+            (* Default: outside a `mut` method no `this` reaches a capability writably. *)
+            | _ -> false
+          in
+          List.iter
+            (fun cap ->
+              if not (held cap) then
+                error env e.T.Expr.span
+                  (Diagnostic.Cite.spec "effects.md" [ "3" ] @@ Printf.sprintf
+                     "a `!` call writes its subject, and %s holds an outside handle of the capability %s, \
+                      which a verb writes only where it may write that capability: in an entry point's \
+                      body holding it as a capability parameter, or in a `mut` method whose `this` \
+                      reaches it"
+                     (quote l.T.Local.name)
+                     (quote (Ty.to_string (Ty.Named (cap, []))))))
+            (owned_handles env e.T.Expr.ty))
+  | `Instance | `Global | `Invalid | `Not_place -> ()
+
 (* A `!` call runs a `mut` method, which writes its subject: the call is a
    write, exactly as an assignment is (effects.md §4.1). A temporary is no
    binding, so writing one is always legal. *)
 let write_subject env ctx (subject : actual) =
   match subject.arg with
-  | Pending.Value e -> check_writable env ctx e ~bang:true
+  | Pending.Value e ->
+      check_writable env ctx e ~bang:true;
+      check_handles env ctx e
   | Pending.Deferred_block _ -> ()

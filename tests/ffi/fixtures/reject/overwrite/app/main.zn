@@ -42,8 +42,7 @@ Unit refill(this Deep, box ^Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[Box[
 	return Unit();
 }
 
-Unit main() {
-	files fs$Fs foreign "zane_fs";
+Unit main(files fs$Fs) {
 	log fs$File = files!fs$open(String("a.log"));
 	log = files!fs$open(String("b.log"));
 	held Holder = Holder(files!fs$open(String("a.log")));

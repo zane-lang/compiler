@@ -25,12 +25,12 @@ Unit fill(this ListRef[Float], x Float) mut {
 	return Unit();
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	x Float = args[Int(1)]:parseF64() ?? Float(0.0);
 	more ListRef[Float] = @primitives$ListRef(Float);
 	more!fill(x);
-	@program$console!print(String(@operators$add(gather(x, Float(2.0), Float(3.0), Float(4.0)), more[Int(1)])));
-	@program$console!print(String.escaped("\n"));
+	console!print(String(@operators$add(gather(x, Float(2.0), Float(3.0), Float(4.0)), more[Int(1)])));
+	console!print(String.escaped("\n"));
 	return Unit();
 }

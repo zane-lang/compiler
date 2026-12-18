@@ -16,11 +16,17 @@ alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -85,44 +91,44 @@ Unit add(this Counter, by @concepts$Int) mut {
 	return @operators$add(this.count, n);
 }
 
-Unit main() {
+Unit main(out Out) {
 	words ListRef[String] = @primitives$ListRef(String);
 	words!push(String("a"));
 	words!push(String("b"));
 	n Int = spawn words:size();
-	check(@operators$equal(n, Int(2)));
+	out!check(@operators$equal(n, Int(2)));
 	m Int = spawn scaled(Int(2), 3);
 	k Int = spawn scaled(Int(5), 3);
 	j Int = spawn scaled(Int(5), 4);
-	check(@operators$equal(@operators$add(@operators$add(m, k), j), Int(41)));
+	out!check(@operators$equal(@operators$add(@operators$add(m, k), j), Int(41)));
 	h Float = spawn half(3.0);
-	check(@operators$equal(h, Float(1.5)));
+	out!check(@operators$equal(h, Float(1.5)));
 	g String = spawn greet("hi");
-	check(@operators$equal(g, String("hi!")));
+	out!check(@operators$equal(g, String("hi!")));
 	x Int(10);
 	t Int = spawn total([Int(1), x, Int(3)]);
-	check(@operators$equal(t, Int(14)));
-	check(@operators$equal(total([Int(1), x, Int(3)]), Int(14)));
+	out!check(@operators$equal(t, Int(14)));
+	out!check(@operators$equal(total([Int(1), x, Int(3)]), Int(14)));
 	c Int = spawn careful(Int(7), 5) ?? Int(0);
-	check(@operators$equal(c, Int(0)));
+	out!check(@operators$equal(c, Int(0)));
 	kept Tagged = spawn tagged(Int(1)) ?? Tagged(String("none"), false);
-	check(kept.flag);
-	check(@operators$equal(kept.name, String("kept")));
+	out!check(kept.flag);
+	out!check(@operators$equal(kept.name, String("kept")));
 	none Tagged = spawn tagged(Int(9)) ?? Tagged(String("none"), false);
-	check(@operators$equal(none.name, String("none")));
+	out!check(@operators$equal(none.name, String("none")));
 	records ListRef[Record] = @primitives$ListRef(Record);
 	records!push(Record(Int(1), true));
 	records!push(Record(Int(2), false));
 	@controlflow$branch(true, {
 		spawn records[Int(2)].n!bump();
 	});
-	check(@operators$equal(records[Int(2)].n, Int(3)));
+	out!check(@operators$equal(records[Int(2)].n, Int(3)));
 	counter Counter(Int(1));
 	@controlflow$branch(true, {
 		spawn counter!add(4);
 	});
-	check(@operators$equal(counter.count, Int(5)));
+	out!check(@operators$equal(counter.count, Int(5)));
 	f [Int|this Counter, Int] mut = spawn maker();
-	check(@operators$equal(f(counter, Int(2)), Int(7)));
+	out!check(@operators$equal(f(counter, Int(2)), Int(7)));
 	return Unit();
 }

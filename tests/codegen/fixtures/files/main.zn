@@ -14,14 +14,20 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -29,37 +35,44 @@ Unit check(ok Bool) {
 Bool same(a I64, b I64) => @operators$equal(a, b);
 Bool sameText(a String, b String) => @operators$equal(a, b);
 
+/// The filesystem, which the operations that write it are methods of.
+type Files = #struct {
+	fs &@filesystem$Filesystem;
+}
+
+Files(fs &@filesystem$Filesystem) => init{ fs; }
+
 /// The code an operation aborts with, or 0 when it does not abort.
-I64 removed(path String) {
-	@program$filesystem!removeFile(path) ? code {
+I64 removed(this Files, path String) mut {
+	this.fs!removeFile(path) ? code {
 		return code;
 	}
 	return I64(0);
 }
 
-I64 read(path String) {
-	text String = @program$filesystem:readFile(path) ? code {
+I64 read(fs @filesystem$Filesystem, path String) {
+	text String = fs:readFile(path) ? code {
 		return code;
 	}
 	return I64(0);
 }
 
-I64 made(path String) {
-	@program$filesystem!makeDirectory(path) ? code {
+I64 made(this Files, path String) mut {
+	this.fs!makeDirectory(path) ? code {
 		return code;
 	}
 	return I64(0);
 }
 
-I64 unmade(path String) {
-	@program$filesystem!removeDirectory(path) ? code {
+I64 unmade(this Files, path String) mut {
+	this.fs!removeDirectory(path) ? code {
 		return code;
 	}
 	return I64(0);
 }
 
-I64 listed(path String) {
-	names @primitives$List[String] = @program$filesystem:listDirectory(path) ? code {
+I64 listed(fs @filesystem$Filesystem, path String) {
+	names @primitives$List[String] = fs:listDirectory(path) ? code {
 		return code;
 	}
 	return I64(0);
@@ -68,13 +81,13 @@ I64 listed(path String) {
 /// The kind of this fixture's source, the number of names beside it, and
 /// the code reading a missing file gives, as one number, read at compile
 /// time: 1, 1 and 1 make 111.
-I64 atBuild() {
-	names @primitives$List[String] = @program$filesystem:listDirectory(String("fixtures/files")) ? code {
+I64 atBuild(fs @filesystem$Filesystem) {
+	names @primitives$List[String] = fs:listDirectory(String("fixtures/files")) ? code {
 		return code;
 	}
-	entryKind I64 = @program$filesystem:fileKind(String("fixtures/files/main.zn"));
-	found I64 = read(String("fixtures/files/main.zn"));
-	missing I64 = read(String("fixtures/files/missing.txt"));
+	entryKind I64 = fs:fileKind(String("fixtures/files/main.zn"));
+	found I64 = read(fs, String("fixtures/files/main.zn"));
+	missing I64 = read(fs, String("fixtures/files/missing.txt"));
 	return @operators$add(@operators$add(@operators$multiply(entryKind, I64(100)), @operators$multiply(names:size(), I64(10))), @operators$add(found, missing));
 }
 
@@ -83,84 +96,85 @@ I64 atBuild() {
 /// number `fileKind` gives for it. The runtime and the compiler
 /// reject such a path before any system call, so 6, 6 and 3 make 663 at
 /// compile time and when the program runs, on every system.
-I64 zeroByte() {
+I64 zeroByte(fs @filesystem$Filesystem) {
 	path String = String.escaped("fixtures\0files");
-	return @operators$add(@operators$add(@operators$multiply(read(path), I64(100)), @operators$multiply(listed(path), I64(10))), @program$filesystem:fileKind(path));
+	return @operators$add(@operators$add(@operators$multiply(read(fs, path), I64(100)), @operators$multiply(listed(fs, path), I64(10))), fs:fileKind(path));
 }
 
-Unit?String main() {
-	known I64 = comptime atBuild();
-	check(same(known, I64(111)));
-	refused I64 = comptime zeroByte();
-	check(@operators$conjoin(same(refused, I64(663)), same(zeroByte(), I64(663))));
-	dir String = @operators$concat(String("zane-files-"), String(@program$runtime:monotonicNanoseconds()));
+Unit?String main(out Out, fs @filesystem$Filesystem, runtime @runtime$Runtime) {
+	files Files(fs);
+	known I64 = comptime atBuild(fs);
+	out!check(same(known, I64(111)));
+	refused I64 = comptime zeroByte(fs);
+	out!check(@operators$conjoin(same(refused, I64(663)), same(zeroByte(fs), I64(663))));
+	dir String = @operators$concat(String("zane-files-"), String(runtime:monotonicNanoseconds()));
 	slash String = @operators$concat(dir, String("/"));
 	a String = @operators$concat(slash, String("a.txt"));
 	b String = @operators$concat(slash, String("b.txt"));
 	sub String = @operators$concat(slash, String("sub"));
 
-	check(same(@program$filesystem:fileKind(dir), I64(0)));
-	@program$filesystem!makeDirectory(dir) ? code {
+	out!check(same(fs:fileKind(dir), I64(0)));
+	fs!makeDirectory(dir) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	check(same(@program$filesystem:fileKind(dir), I64(2)));
-	check(same(made(dir), I64(3)));
+	out!check(same(fs:fileKind(dir), I64(2)));
+	out!check(same(files!made(dir), I64(3)));
 
 	// Written, read back, appended to and replaced.
-	@program$filesystem!writeFile(a, String("hello")) ? code {
+	fs!writeFile(a, String("hello")) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	check(same(@program$filesystem:fileKind(a), I64(1)));
-	check(sameText((@program$filesystem:readFile(a) ?? String("missing")), String("hello")));
-	@program$filesystem!appendFile(a, String(", world")) ? code {
+	out!check(same(fs:fileKind(a), I64(1)));
+	out!check(sameText((fs:readFile(a) ?? String("missing")), String("hello")));
+	fs!appendFile(a, String(", world")) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	check(sameText((@program$filesystem:readFile(a) ?? String("missing")), String("hello, world")));
-	@program$filesystem!writeFile(a, String("")) ? code {
+	out!check(sameText((fs:readFile(a) ?? String("missing")), String("hello, world")));
+	fs!writeFile(a, String("")) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	check(same((@program$filesystem:readFile(a) ?? String("missing")):byteCount(), I64(0)));
-	@program$filesystem!appendFile(b, String("made by appending")) ? code {
+	out!check(same((fs:readFile(a) ?? String("missing")):byteCount(), I64(0)));
+	fs!appendFile(b, String("made by appending")) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	check(sameText((@program$filesystem:readFile(b) ?? String("missing")), String("made by appending")));
+	out!check(sameText((fs:readFile(b) ?? String("missing")), String("made by appending")));
 
 	// Listed in bytewise order, a directory among the files.
-	@program$filesystem!makeDirectory(sub) ? code {
+	fs!makeDirectory(sub) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	names @primitives$List[String] = @program$filesystem:listDirectory(dir) ?? @primitives$List(String);
-	check(same(names:size(), I64(3)));
-	check(sameText(names[I64(1)], String("a.txt")));
-	check(sameText(names[I64(2)], String("b.txt")));
-	check(sameText(names[I64(3)], String("sub")));
-	empty @primitives$List[String] = @program$filesystem:listDirectory(sub) ?? @primitives$List(String);
-	check(same(empty:size(), I64(0)));
+	names @primitives$List[String] = fs:listDirectory(dir) ?? @primitives$List(String);
+	out!check(same(names:size(), I64(3)));
+	out!check(sameText(names[I64(1)], String("a.txt")));
+	out!check(sameText(names[I64(2)], String("b.txt")));
+	out!check(sameText(names[I64(3)], String("sub")));
+	empty @primitives$List[String] = fs:listDirectory(sub) ?? @primitives$List(String);
+	out!check(same(empty:size(), I64(0)));
 
 	// A rename replaces the file at its target.
-	@program$filesystem!rename(b, a) ? code {
+	fs!rename(b, a) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	check(sameText((@program$filesystem:readFile(a) ?? String("missing")), String("made by appending")));
-	check(same(@program$filesystem:fileKind(b), I64(0)));
+	out!check(sameText((fs:readFile(a) ?? String("missing")), String("made by appending")));
+	out!check(same(fs:fileKind(b), I64(0)));
 
 	// Each failure aborts with its code.
-	check(same(read(b), I64(1)));
-	check(same(removed(b), I64(1)));
-	check(same(listed(a), I64(4)));
-	check(same(unmade(dir), I64(5)));
-	check(same(read(String.escaped("a\0b")), I64(6)));
+	out!check(same(read(fs, b), I64(1)));
+	out!check(same(files!removed(b), I64(1)));
+	out!check(same(listed(fs, a), I64(4)));
+	out!check(same(files!unmade(dir), I64(5)));
+	out!check(same(read(fs, String.escaped("a\0b")), I64(6)));
 
 	// Removed again, so the directory is gone.
-	@program$filesystem!removeDirectory(sub) ? code {
+	fs!removeDirectory(sub) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	@program$filesystem!removeFile(a) ? code {
+	fs!removeFile(a) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	@program$filesystem!removeDirectory(dir) ? code {
+	fs!removeDirectory(dir) ? code {
 		abort @operators$concat(String("failed with "), String(code));
 	}
-	check(same(@program$filesystem:fileKind(dir), I64(0)));
+	out!check(same(fs:fileKind(dir), I64(0)));
 	return Unit();
 }

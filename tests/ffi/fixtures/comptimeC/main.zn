@@ -3,33 +3,40 @@
 /// constant in the tree: a pure C function, one whose calls nest deeper
 /// than an implicit fold's limit, and a read through a foreign
 /// capability, which stands for its C global where the build runs, from its
-/// first value. The program changes the global before it reads it again,
-/// which the constant does not see.
+/// first value and after its start-up function, which the build calls before
+/// the read as the program calls it before `main` (ffi.md §5.1). The program
+/// changes the global before it reads it again, which the constant does not
+/// see.
 package comptimeC;
 
 alias Unit = @primitives$Unit;
 alias I64 = @primitives$I64;
 alias String = @primitives$String;
 
-type Counter = #handle{ cType = "counter_t"; }
+type Counter = #extern{ cType = "counter_t"; global = "zane_counter"; init = "counter_start"; }
 
 I64 checksum(text String) foreign "marked_checksum";
 I64 depth(n I64) foreign "marked_depth";
 I64 read(this Counter) foreign "counter_read";
 Unit bump(this Counter) mut foreign "counter_bump";
 
-Unit show(n I64) {
-	@program$console!print(String(n));
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, n I64) mut {
+	this.console!print(String(n));
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	counter Counter foreign "zane_counter";
-	show(comptime checksum(String("zane")));
-	show(comptime depth(I64(3000)));
+Unit main(out Out, counter Counter) {
+	out!show(comptime checksum(String("zane")));
+	out!show(comptime depth(I64(3000)));
 	counter!bump();
-	show(comptime counter:read());
-	show(counter:read());
+	out!show(comptime counter:read());
+	out!show(counter:read());
 	return Unit();
 }

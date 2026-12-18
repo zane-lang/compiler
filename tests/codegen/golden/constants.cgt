@@ -1,31 +1,35 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: constants$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: constants$Person
     │   └── positions[0]: text @0
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: constants$Point
     │   └── positions:
-    ├── globals[0]: constants$limit.value : i64
-    ├── globals[1]: constants$limit.state : i64
-    ├── globals[2]: constants$doubled.value : i64
-    ├── globals[3]: constants$doubled.state : i64
-    ├── globals[4]: constants$early.value : i64
-    ├── globals[5]: constants$early.state : i64
-    ├── globals[6]: constants$later.value : i64
-    ├── globals[7]: constants$later.state : i64
-    ├── globals[8]: constants$greeting.value : handle
-    ├── globals[9]: constants$greeting.state : i64
-    ├── globals[10]: constants$ada.value : {handle, i64}
-    ├── globals[11]: constants$ada.state : i64
-    ├── globals[12]: constants$origin.value : {i64, i64}
-    ├── globals[13]: constants$origin.state : i64
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: constants$limit.value : i64
+    ├── globals[2]: constants$limit.state : i64
+    ├── globals[3]: constants$doubled.value : i64
+    ├── globals[4]: constants$doubled.state : i64
+    ├── globals[5]: constants$early.value : i64
+    ├── globals[6]: constants$early.state : i64
+    ├── globals[7]: constants$later.value : i64
+    ├── globals[8]: constants$later.state : i64
+    ├── globals[9]: constants$greeting.value : handle
+    ├── globals[10]: constants$greeting.state : i64
+    ├── globals[11]: constants$ada.value : {handle, i64}
+    ├── globals[12]: constants$ada.state : i64
+    ├── globals[13]: constants$origin.value : {i64, i64}
+    ├── globals[14]: constants$origin.state : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -67,19 +71,43 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
-    │       ├── body[0] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: constants$say(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #1
-    │       │       ├── scope: %2
-    │       │       ├── value: "main\n" : handle
-    │       │       └── layout: %primitives$String
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: constants$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: constants$Out
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$say(this constants$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #6
+    │       │       ├── scope: %5
+    │       │       ├── value: "main\n" : handle
+    │       │       └── layout: %primitives$String
+    │       ├── body[2] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -93,10 +121,11 @@
     │       │       │   │       └── args:
     │       │       │   └── right: 1 : i64
     │       │       └── right: 43 : i64
-    │       ├── body[2] > eval > call:
+    │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -115,19 +144,21 @@
     │       │       │           ├── fn: constants$early
     │       │       │           └── args:
     │       │       └── right: 94 : i64
-    │       ├── body[3] > eval > call:
+    │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$say(%primitives$String)
-    │       │   └── args[0] > deref:
+    │       │   ├── fn: constants$say(this constants$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > deref:
     │       │       ├── type: handle
     │       │       └── ptr > call:
     │       │           ├── type: ptr
     │       │           ├── fn: constants$greeting
     │       │           └── args:
-    │       ├── body[4] > eval > call:
+    │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
@@ -140,21 +171,22 @@
     │       │       │   │       ├── fn: constants$greeting
     │       │       │   │       └── args:
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #5
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #9
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "hello\n" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[5] > let:
-    │       │   ├── local: #6
+    │       ├── body[6] > let:
+    │       │   ├── local: #10
     │       │   └── value > call:
     │       │       ├── type: ptr
     │       │       ├── fn: constants$ada
     │       │       └── args:
-    │       ├── body[6] > eval > call:
+    │       ├── body[7] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -162,38 +194,40 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {handle, i64}
     │       │       │       ├── path: 1
-    │       │       │       └── base: local #6 : ptr
+    │       │       │       └── base: local #10 : ptr
     │       │       └── right: 36 : i64
-    │       ├── body[7] > eval > call:
+    │       ├── body[8] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @8
-    │       │       │   ├── result: #9
+    │       │       │   ├── label: @12
+    │       │       │   ├── result: #13
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #7
+    │       │       │   │   ├── local: #11
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: constants$ada
     │       │       │   │       └── args:
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #9
+    │       │       │   │   ├── place: #13
     │       │       │   │   └── value > deref:
     │       │       │   │       ├── type: i64
     │       │       │   │       └── ptr > offset:
     │       │       │   │           ├── within: {handle, i64}
     │       │       │   │           ├── path: 1
-    │       │       │   │           └── base: local #7 : ptr
-    │       │       │   └── body[2]: leave @8
+    │       │       │   │           └── base: local #11 : ptr
+    │       │       │   └── body[2]: leave @12
     │       │       └── right: 36 : i64
-    │       ├── body[8] > eval > call:
+    │       ├── body[9] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
@@ -209,15 +243,16 @@
     │       │       │   │           ├── fn: constants$ada
     │       │       │   │           └── args:
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #10
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #14
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "ada" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[9] > eval > call:
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -242,71 +277,76 @@
     │       │       │               ├── fn: constants$origin
     │       │       │               └── args:
     │       │       └── right: 0 : i64
-    │       ├── body[10] > spawn:
-    │       │   ├── task: #12
-    │       │   ├── scope: %2
+    │       ├── body[11] > spawn:
+    │       │   ├── task: #16
+    │       │   ├── scope: %5
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64}
     │       │   ├── args:
-    │       │   ├── dest: #13
+    │       │   ├── dest: #17
     │       │   └── layout: %primitives$I64
-    │       ├── body[11] > eval > call:
+    │       ├── body[12] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: constants$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: constants$check(this constants$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @14
-    │       │       │   ├── result: #15
-    │       │       │   ├── body[0]: join #12
+    │       │       │   ├── label: @18
+    │       │       │   ├── result: #19
+    │       │       │   ├── body[0]: join #16
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #15
+    │       │       │       ├── place: #19
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #13 : ptr
+    │       │       │           └── ptr: address of #17 : ptr
     │       │       └── right: 94 : i64
-    │       └── body[12] > return: unit : void
+    │       └── body[13] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: constants$say(%primitives$String)
-    │   ├── params[0]: local #1 : handle
+    │   ├── symbol: constants$say(this constants$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
     │   ├── ret: void
     │   ├── body[0] > eval > runtime:
     │   │   ├── type: void
     │   │   ├── fn: zane_print
-    │   │   └── args[0]: local #1 : handle
+    │   │   └── args[0]: local #2 : handle
     │   └── body[1] > return: unit : void
     ├── funcs[3] > func:
-    │   ├── symbol: constants$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: constants$check(this constants$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > call:
     │       │       ├── type: void
-    │       │       ├── fn: constants$say(%primitives$String)
-    │       │       └── args[0]: local #2 : handle
+    │       │       ├── fn: constants$say(this constants$Out, %primitives$String)
+    │       │       ├── args[0]: local #1 : ptr
+    │       │       └── args[1]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > call:
     │       │       ├── type: void
-    │       │       ├── fn: constants$say(%primitives$String)
-    │       │       └── args[0]: local #4 : handle
+    │       │       ├── fn: constants$say(this constants$Out, %primitives$String)
+    │       │       ├── args[0]: local #1 : ptr
+    │       │       └── args[1]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[4] > func:
     │   ├── symbol: constants$peek()
@@ -429,10 +469,7 @@
     │   │   │   └── right: 1 : i64
     │   │   ├── body[0] > store:
     │   │   │   ├── address: global constants$later.value
-    │   │   │   └── value > call:
-    │   │   │       ├── type: i64
-    │   │   │       ├── fn: constants$loud(%primitives$I64)
-    │   │   │       └── args[0]: 9 : i64
+    │   │   │   └── value: 9 : i64
     │   │   └── body[1] > eval > runtime:
     │   │       ├── type: void
     │   │       ├── fn: zane_constant_end
@@ -441,21 +478,6 @@
     │   │       └── args[2]: layout %primitives$I64
     │   └── body[1] > return: global constants$later.value
     ├── funcs[9] > func:
-    │   ├── symbol: constants$loud(%primitives$I64)
-    │   ├── params[0]: local #1 : i64
-    │   ├── ret: i64
-    │   └── body[0] > scope:
-    │       ├── id: %3
-    │       ├── body[0] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: constants$say(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #2
-    │       │       ├── scope: %3
-    │       │       ├── value: "made\n" : handle
-    │       │       └── layout: %primitives$String
-    │       └── body[1] > return: local #1 : i64
-    ├── funcs[10] > func:
     │   ├── symbol: constants$greeting
     │   ├── params:
     │   ├── ret: ptr
@@ -492,7 +514,7 @@
     │   │           ├── args[1]: global constants$greeting.value
     │   │           └── args[2]: layout %primitives$String
     │   └── body[1] > return: global constants$greeting.value
-    ├── funcs[11] > func:
+    ├── funcs[10] > func:
     │   ├── symbol: constants$ada
     │   ├── params:
     │   ├── ret: ptr
@@ -519,7 +541,7 @@
     │   │       ├── args[1]: global constants$ada.value
     │   │       └── args[2]: layout constants$Person
     │   └── body[1] > return: global constants$ada.value
-    ├── funcs[12] > func:
+    ├── funcs[11] > func:
     │   ├── symbol: constants$Person{name %primitives$String; age %primitives$I64}
     │   ├── params[0]: local #1 : handle
     │   ├── params[1]: local #2 : i64
@@ -531,7 +553,7 @@
     │       │   ├── members[0] > member 0: local #1 : handle
     │       │   └── members[1] > member 1: local #2 : i64
     │       └── layout: constants$Person
-    ├── funcs[13] > func:
+    ├── funcs[12] > func:
     │   ├── symbol: constants$origin
     │   ├── params:
     │   ├── ret: ptr
@@ -570,15 +592,15 @@
     │   │       ├── args[1]: global constants$origin.value
     │   │       └── args[2]: layout constants$Point
     │   └── body[1] > return: global constants$origin.value
-    └── funcs[14] > func:
+    └── funcs[13] > func:
         ├── symbol: zane.spawn.1
-        ├── params[0]: local #11 : ptr
+        ├── params[0]: local #15 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {i64}
             │   ├── path: 0
-            │   └── base: local #11 : ptr
+            │   └── base: local #15 : ptr
             └── value > call:
                 ├── type: i64
                 ├── fn: constants$peek()

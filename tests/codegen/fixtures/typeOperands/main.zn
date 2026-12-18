@@ -24,31 +24,37 @@ Size triple(count Count, T Type) => Size(@operators$multiply(count.n, Int(4)));
 Size scale(this Count, T Type) => Size(@operators$multiply(this.n, Int(5)));
 (this Count)[i Int, T Type] => this.n;
 
-Unit sayInt(n Int) {
-	@program$console!print(String(n));
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit sayInt(this Out, n Int) mut {
+	this.console!print(String(n));
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Int noisy(label String, n Int) {
-	@program$console!print(label);
-	@program$console!print(String.escaped("\n"));
+Int noisy(this Out, label String, n Int) mut {
+	this.console!print(label);
+	this.console!print(String.escaped("\n"));
 	return n;
 }
 
-Unit main() {
+Unit main(out Out) {
 	c Count = Count(Int(7));
 	after Size = c * Int;
 	before Size = Unit * c;
 	called Size = triple(c, Count);
 	method Size = c:scale(Size);
 	element Int = c[Int(1), Size];
-	sayInt(after.n);
-	sayInt(before.n);
-	sayInt(called.n);
-	sayInt(method.n);
-	sayInt(element);
-	c[noisy(String("index"), Int(1)), Size] = noisy(String("value"), Int(9));
-	sayInt(c.n);
+	out!sayInt(after.n);
+	out!sayInt(before.n);
+	out!sayInt(called.n);
+	out!sayInt(method.n);
+	out!sayInt(element);
+	c[out!noisy(String("index"), Int(1)), Size] = out!noisy(String("value"), Int(9));
+	out!sayInt(c.n);
 	return Unit();
 }

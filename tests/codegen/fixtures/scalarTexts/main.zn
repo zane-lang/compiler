@@ -8,23 +8,29 @@ alias F64 = @primitives$F64;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	show(String(I32.wrap(I64(2147483648))));
-	show(String(@operators$negate(I64(9223372036854775807))));
-	show(String(F32(0.1)));
-	show(String(@operators$divide(F64(1.0), F64(3.0))));
-	show(String(F32(10.0)));
-	show(String(F64(10.0)));
-	show(String(F64(0.0001)));
-	show(String(@operators$negate(F64(0.0))));
-	show(String(@operators$divide(F32(1.0), F32(0.0))));
-	show(String(@operators$divide(@operators$negate(F64(1.0)), F64(0.0))));
-	show(String(@operators$divide(F64(0.0), F64(0.0))));
+Unit main(out Out) {
+	out!show(String(I32.wrap(I64(2147483648))));
+	out!show(String(@operators$negate(I64(9223372036854775807))));
+	out!show(String(F32(0.1)));
+	out!show(String(@operators$divide(F64(1.0), F64(3.0))));
+	out!show(String(F32(10.0)));
+	out!show(String(F64(10.0)));
+	out!show(String(F64(0.0001)));
+	out!show(String(@operators$negate(F64(0.0))));
+	out!show(String(@operators$divide(F32(1.0), F32(0.0))));
+	out!show(String(@operators$divide(@operators$negate(F64(1.0)), F64(0.0))));
+	out!show(String(@operators$divide(F64(0.0), F64(0.0))));
 	return Unit();
 }

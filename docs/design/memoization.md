@@ -23,13 +23,12 @@ A function gets a table when:
   A constant is made by its first read, so the miss that computes a result
   has made every constant the result depends on. A capability reaches a
   function as a reference argument, which the next rule keeps out of the
-  key. The root package's verbs also reach the console and the runtime by
-  name, and may print with them
-  ([`effects.md` §6.6](https://github.com/zane-lang/spec/blob/b480975/spec/effects.md#66-the-programs-console-and-runtime)),
-  and reach outside state through a foreign variable they declare, whose
-  capability is the address of a C global ([`ffi.md`](ffi.md) ffi-F12). So the
-  function's body, and the body of every function it calls, names none of
-  these, makes no call through a function value or to a C function, which
+  key: only an entry point receives the console, the runtime and foreign
+  capabilities, and it passes them on as such arguments
+  ([`effects.md` §6.1](https://github.com/zane-lang/spec/blob/ea42560/spec/effects.md#61-capabilities-must-be-passed-or-stored-explicitly)),
+  a foreign capability being the address of a C global ([`ffi.md`](ffi.md)
+  ffi-F12). So the
+  function's body, and the body of every function it calls, makes no call through a function value or to a C function, which
   can read and change state of its own, and calls no runtime function that
   outputs, reads the program's arguments, the clock or its files, writes
   its files, or spawns. A callee

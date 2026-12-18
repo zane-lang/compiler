@@ -1,5 +1,5 @@
-/// A dependency for the import checks, and the one non-root package: it may
-/// not reach `@program$`.
+/// A dependency for the import checks, and the one non-root package: a
+/// function of it may not write the console it is passed.
 package lib;
 
 /// `bad` imports this package, so this import closes a cycle (dependencies.md
@@ -26,9 +26,9 @@ Int area(this Thing) => this.value;
 Int twin(value Int) => value;
 Unit hook(f [Unit|this Int] mut) => Unit();
 
-Unit shout() {
+Unit shout(console @runtime$Console) {
 	text String("!");
-	@program$console!print(text);
+	console!print(text);
 	return Unit();
 }
 

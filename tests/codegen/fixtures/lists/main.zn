@@ -57,39 +57,45 @@ Int sum(values &ListRef[Int]) {
 	return total;
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// Scalars: pushed, counted, read and written.
 	numbers ListRef[Int] = @primitives$ListRef(Int);
-	check(@operators$equal(numbers:size(), Int(0)));
+	out!check(@operators$equal(numbers:size(), Int(0)));
 	i Int(1);
 	i!to(Int(100)) {
 		numbers!push(i);
 	}
-	check(@operators$equal(count(numbers), Int(100)));
-	check(@operators$equal(@operators$add(numbers[Int(1)], numbers[Int(100)]), Int(101)));
+	out!check(@operators$equal(count(numbers), Int(100)));
+	out!check(@operators$equal(@operators$add(numbers[Int(1)], numbers[Int(100)]), Int(101)));
 	numbers[Int(50)] = Int(0);
-	check(@operators$equal(sum(numbers), Int(5000)));
+	out!check(@operators$equal(sum(numbers), Int(5000)));
 
 	// Strings, moved in and read in place.
 	words ListRef[String] = @primitives$ListRef(String);
 	words!push(String("to"));
 	late String("be");
 	words!push(late);
-	check(@operators$equal(@operators$concat(words[Int(1)], words[Int(2)]), String("tobe")));
+	out!check(@operators$equal(@operators$concat(words[Int(1)], words[Int(2)]), String("tobe")));
 	words[Int(1)] = String("or");
-	check(@operators$equal(words[Int(1)], String("or")));
+	out!check(@operators$equal(words[Int(1)], String("or")));
 
 	// Owners: a roaming one moves into the list, which keeps its elements
 	// through every block it grows into.
@@ -100,13 +106,13 @@ Unit main() {
 	j!to(Int(1000)) {
 		people!push(Person(String("x"), j));
 	}
-	check(@operators$equal(people[Int(1)].name, String("ada")));
-	check(@operators$equal(people[Int(1001)].age, Int(1000)));
+	out!check(@operators$equal(people[Int(1)].name, String("ada")));
+	out!check(@operators$equal(people[Int(1001)].age, Int(1000)));
 
 	// An element replaced at its index: the old element dies with its block.
 	people[Int(1)] = Person(String("grace"), Int(45));
-	check(@operators$equal(people[Int(1)].name, String("grace")));
-	check(@operators$equal(people:size(), Int(1001)));
+	out!check(@operators$equal(people[Int(1)].name, String("grace")));
+	out!check(@operators$equal(people:size(), Int(1001)));
 
 	// A list of lists.
 	rows ListRef[^Row] = @primitives$ListRef(^Row);
@@ -117,13 +123,13 @@ Unit main() {
 		row!push(@operators$multiply(k, Int(10)));
 		rows!push(row);
 	}
-	check(@operators$equal(rows[Int(3)][Int(2)], Int(30)));
+	out!check(@operators$equal(rows[Int(3)][Int(2)], Int(30)));
 
 	// A generic type, and its declared subscript.
 	stack Stack[String] = Stack(String);
 	stack!add(String("first"));
 	stack!add(String("second"));
-	check(@operators$equal(stack[Int(2)], String("second")));
-	check(@operators$equal(count(stack.items), Int(2)));
+	out!check(@operators$equal(stack[Int(2)], String("second")));
+	out!check(@operators$equal(count(stack.items), Int(2)));
 	return Unit();
 }

@@ -264,6 +264,9 @@ type run = {
      handles that C has made: each run starts from C's initial state, as
      each run of the program does (docs/design/ffi.md ffi-F16). *)
   mutable c_run : C_eval.t option;
+  (* The foreign capabilities' C globals whose start-up function has run in
+     the run's C memory. *)
+  mutable started : string list;
   mutable stamps : int64;
   (* The last id [written] handed out, counting down from -1. *)
   mutable written_id : int;
@@ -303,6 +306,7 @@ let start ?making ?explicit ?(bounded = Option.is_none explicit) ?visit prog =
     initial = Hashtbl.create 8;
     making;
     c_run = None;
+    started = [];
     stamps = 0L;
     written_id = 0;
     held = [];
@@ -377,7 +381,7 @@ let sized run (t : Ty.t) =
   let n = size_steps t in
   if n > 0 then spend run n
 
-(* Whether [g] is a foreign variable's C global (Cgt.Lower, ffi-F9): a variable
+(* Whether [g] is a foreign capability's C global (Cgt.Lower, ffi-F9): a variable
    another object defines, under its package's C prefix. *)
 let foreign_global run g =
   match Hashtbl.find_opt run.prog.globals g with
@@ -850,7 +854,9 @@ let rec expr run fr (e : Expr.t) : v =
          counterpart where the build runs: the C global of the build's own
          C, from its first value, as a run's C memory starts
          (docs/design/comptime.md). *)
-      VForeign (C_cross.C (C_eval.global (c_run run) g))
+      let address = VForeign (C_cross.C (C_eval.global (c_run run) g)) in
+      start_capability run g address;
+      address
   | Expr.Global g -> at (global run g)
   | Expr.Escape { value; _ } -> expr run fr value
   (* A new list computes what the expansion it stands for computes, as
@@ -1045,6 +1051,20 @@ and drain run fr scope =
              c.value <- v;
              acc)
            [] mine)
+  end
+
+(* The start-up function of the foreign capability whose C global is [g]
+   at [address], run before the first read through it (spec ffi.md §5.1),
+   through the thunk Cgt.Type_layout.startup_call names after the global.
+   The build's counterpart starts once in each run's C memory, which
+   starts from C's initial state as each run of the program does. A
+   capability with no start-up function has no such thunk. *)
+and start_capability run g address =
+  if not (List.mem g run.started) then begin
+    run.started <- g :: run.started;
+    match Hashtbl.find_opt run.prog.c.C_cross.thunks (g ^ ".init") with
+    | Some f -> ignore (C_cross.call run.prog.c (c_run run) f [ (address, Ty.Ptr) ] Ty.Void)
+    | None -> ()
   end
 
 (* A foreign handle's free or set thunk run on its objects' pointers. *)

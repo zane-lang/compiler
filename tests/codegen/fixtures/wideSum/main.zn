@@ -10,11 +10,17 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -927,17 +933,17 @@ String text(m Many) => match (m) {
 	u c299 => String("");
 }
 
-Unit main() {
+Unit main(out Out) {
 	ms ListRef[Many] = @primitives$ListRef(Many);
 	ms!push(Many.c257(@operators$concat(String("ab"), String("c"))));
 	ms!push(Many.c1(@operators$concat(String("d"), String("e"))));
 	ms!push(Many.c0(Unit()));
 	ms!push(Many.c299(Unit()));
-	check(@operators$equal(code(ms[Int(1)]), Int(257)));
-	check(@operators$equal(text(ms[Int(1)]), String("abc")));
-	check(@operators$equal(code(ms[Int(2)]), Int(1)));
-	check(@operators$equal(text(ms[Int(2)]), String("de")));
-	check(@operators$equal(code(ms[Int(3)]), Int(0)));
-	check(@operators$equal(code(ms[Int(4)]), Int(299)));
+	out!check(@operators$equal(code(ms[Int(1)]), Int(257)));
+	out!check(@operators$equal(text(ms[Int(1)]), String("abc")));
+	out!check(@operators$equal(code(ms[Int(2)]), Int(1)));
+	out!check(@operators$equal(text(ms[Int(2)]), String("de")));
+	out!check(@operators$equal(code(ms[Int(3)]), Int(0)));
+	out!check(@operators$equal(code(ms[Int(4)]), Int(299)));
 	return Unit();
 }

@@ -20,15 +20,21 @@ Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	return condition;
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" no\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" no\n")); });
 	return Unit();
 }
 
@@ -43,25 +49,25 @@ Roster[T, n](xs @concepts$Array[^T Either, n @concepts$Int]) => init{ items = @p
 type Pinned[T #Type, n @concepts$Int] = #struct { items @primitives$ArrayRef[&T, n]; }
 Pinned[T, n](xs @concepts$Array[&T #Type, n @concepts$Int]) => init{ items = @primitives$ArrayRef.refs(xs); }
 
-Unit references() {
+Unit references(this Out) mut {
 	p Port(Int(1));
 	q Port(Int(2));
 	row @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([p, q]);
 	x &Port = row[Int(1)];
-	check(String("an `&` element is read"), @operators$equal(x.n, Int(1)));
-	check(String("through it"), @operators$equal(row[Int(2)].n, Int(2)));
+	this!check(String("an `&` element is read"), @operators$equal(x.n, Int(1)));
+	this!check(String("through it"), @operators$equal(row[Int(2)].n, Int(2)));
 	row[Int(1)] = q;
-	check(String("a copied reference keeps its owner"), @operators$equal(x.n, Int(1)));
-	check(String("the element names its new owner"), @operators$equal(row[Int(1)].n, Int(2)));
+	this!check(String("a copied reference keeps its owner"), @operators$equal(x.n, Int(1)));
+	this!check(String("the element names its new owner"), @operators$equal(row[Int(1)].n, Int(2)));
 	r &Port = q;
 	mixed @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([p, r]);
-	check(String("one literal mints and copies"), @operators$equal(@operators$add(mixed[Int(1)].n, mixed[Int(2)].n), Int(3)));
+	this!check(String("one literal mints and copies"), @operators$equal(@operators$add(mixed[Int(1)].n, mixed[Int(2)].n), Int(3)));
 	swapped @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([r, p]);
-	check(String("in either order"), @operators$equal(swapped[Int(1)].n, Int(2)));
+	this!check(String("in either order"), @operators$equal(swapped[Int(1)].n, Int(2)));
 	roster Roster([Port(Int(3)), Port(Int(4))]);
-	check(String("a `^T` element takes each owner"), @operators$equal(roster.items[Int(2)].n, Int(4)));
+	this!check(String("a `^T` element takes each owner"), @operators$equal(roster.items[Int(2)].n, Int(4)));
 	pinned Pinned([p, r]);
-	check(String("an `&T` element mints and copies"), @operators$equal(pinned.items[Int(2)].n, Int(2)));
+	this!check(String("an `&T` element mints and copies"), @operators$equal(pinned.items[Int(2)].n, Int(2)));
 	return Unit();
 }
 
@@ -76,21 +82,21 @@ Count make(n Int) {
 
 Int depth(c Count) => match (c) { n done => n; m more => @operators$add(depth(m), Int(1)); }
 
-Unit deep() {
+Unit deep(this Out) mut {
 	a Count = make(Int(30000));
-	check(String("a value 30,000 boxes deep"), @operators$equal(depth(a), Int(30000)));
+	this!check(String("a value 30,000 boxes deep"), @operators$equal(depth(a), Int(30000)));
 	b Count = a;
-	check(String("its copy"), @operators$equal(depth(b), Int(30000)));
+	this!check(String("its copy"), @operators$equal(depth(b), Int(30000)));
 	b = Count.done(Int(1));
-	check(String("the copy overwritten"), @operators$equal(depth(b), Int(1)));
+	this!check(String("the copy overwritten"), @operators$equal(depth(b), Int(1)));
 	a = make(Int(29999));
-	check(String("the value overwritten in place"), @operators$equal(depth(a), Int(29999)));
+	this!check(String("the value overwritten in place"), @operators$equal(depth(a), Int(29999)));
 	return Unit();
 }
 
-Unit large() {
+Unit large(this Out) mut {
 	a @primitives$ArrayRef[Int, 65536] = @primitives$ArrayRef.fill(65536, Int(i Int) => i);
-	check(String("a 512 KiB array"), @operators$equal(a[Int(65536)], Int(65536)));
+	this!check(String("a 512 KiB array"), @operators$equal(a[Int(65536)], Int(65536)));
 	return Unit();
 }
 
@@ -113,16 +119,16 @@ Unit bump(this Int, by Int) mut {
 	return Unit();
 }
 
-Unit order() {
+Unit order(this Out) mut {
 	ints ListRef[Int] = @primitives$ListRef(Int);
 	ints!push(Int(1));
 	ints!push(Int(2));
 	pad ListRef[Int] = @primitives$ListRef(Int);
 	pad!push(Int(0));
 	ints[Int(1)] = ints!growAndGive(Int(1000));
-	check(String("a store whose value grows the list"), @operators$equal(ints[Int(1)], Int(4242)));
+	this!check(String("a store whose value grows the list"), @operators$equal(ints[Int(1)], Int(4242)));
 	ints[Int(2)]!bump(ints!growAndGive(Int(1000)));
-	check(String("a `!` call whose argument grows the list"), @operators$equal(ints[Int(2)], Int(4244)));
+	this!check(String("a `!` call whose argument grows the list"), @operators$equal(ints[Int(2)], Int(4244)));
 	more ListRef[Int] = @primitives$ListRef(Int);
 	more!push(Int(3));
 	bumper Unit(this Int, by Int) mut {
@@ -130,14 +136,14 @@ Unit order() {
 		return Unit();
 	}
 	more[Int(1)]!bumper(more!growAndGive(Int(1000)));
-	check(String("the same through a function value"), @operators$equal(more[Int(1)], Int(4245)));
+	this!check(String("the same through a function value"), @operators$equal(more[Int(1)], Int(4245)));
 	return Unit();
 }
 
-Unit main() {
-	references();
-	deep();
-	large();
-	order();
+Unit main(out Out) {
+	out!references();
+	out!deep();
+	out!large();
+	out!order();
 	return Unit();
 }

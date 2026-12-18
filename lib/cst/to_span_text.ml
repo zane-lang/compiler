@@ -327,7 +327,7 @@ and mould d (x : Mould.t) =
   match x.Mould.node with
   | Mould.Struct fs | Mould.Variant fs -> each d body_field fs
   | Mould.Enum members -> List.iter (name d "member") members
-  | Mould.Handle entries ->
+  | Mould.Handle entries | Mould.Extern entries ->
       List.iter
         (fun (key, value) ->
           name d "entry" key;
@@ -437,10 +437,6 @@ and decl d (x : Decl.t) =
           expr d value)
         entries
   | Decl.Verb v -> verb_decl d v
-  | Decl.ForeignVar { name = n; type_; symbol } ->
-      name d "name" n;
-      type_expr d type_;
-      name d "symbol" symbol
   | Decl.ExportedVar { name = n; type_; value; symbol } ->
       name d "name" n;
       type_expr d type_;

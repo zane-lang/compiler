@@ -1,20 +1,24 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: replayed$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: replayed$Named
     │   └── positions[0]: text @0
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: replayed$Countdown
     │   └── positions[0]: box @0 of replayed$Countdown (4 bytes) when [0]=-2
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: replayed$Counter
     │   └── positions:
-    ├── layouts[4] > layout:
+    ├── layouts[5] > layout:
     │   ├── type: replayed$Holder
     │   └── positions:
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -28,27 +32,37 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
-    │       ├── body[0] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "first\n" : handle
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > record:
+    │       │   │   ├── type: {ref}
+    │       │   │   └── members[0] > member 0 > convert:
+    │       │   │       ├── type: ref
+    │       │   │       └── value: global zane.value.@instance$console
+    │       │   └── layout: replayed$Out
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "computing\n" : handle
+    │       │   └── args[0]: "first\n" : handle
     │       ├── body[2] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
+    │       │   └── args[0]: "computing\n" : handle
     │       ├── body[3] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "between\n" : handle
-    │       ├── body[4] > eval > call:
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[4] > eval > runtime:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "between\n" : handle
+    │       ├── body[5] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -56,10 +70,11 @@
     │       │       │   ├── fn: replayed$spin(%primitives$I64)
     │       │       │   └── args[0]: 3000000 : i64
     │       │       └── right: 3000000 : i64
-    │       ├── body[5] > eval > call:
+    │       ├── body[6] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -67,43 +82,46 @@
     │       │       │   ├── fn: replayed$down(%primitives$I64)
     │       │       │   └── args[0]: 5000 : i64
     │       │       └── right: 5000 : i64
-    │       ├── body[6] > eval > runtime:
+    │       ├── body[7] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "after\n" : handle
-    │       ├── body[7] > let:
-    │       │   ├── local: #5
+    │       │   ├── fn: replayed$say(this replayed$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: "after\n" : handle
+    │       ├── body[8] > let:
+    │       │   ├── local: #9
     │       │   └── value: 5 : i64
-    │       ├── body[8] > eval > call:
+    │       ├── body[9] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @62
-    │       │       │   ├── result: #63
+    │       │       │   ├── label: @65
+    │       │       │   ├── result: #66
     │       │       │   ├── body[0] > assign:
-    │       │       │   │   ├── place: #5
+    │       │       │   │   ├── place: #9
     │       │       │   │   └── value: 6 : i64
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #63
+    │       │       │       ├── place: #66
     │       │       │       └── value: 12 : i64
     │       │       └── right: 12 : i64
-    │       ├── body[9] > eval > call:
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: replayed$slowly(this %primitives$I64)
-    │       │       │   └── args[0]: address of #5 : ptr
+    │       │       │   └── args[0]: address of #9 : ptr
     │       │       └── right: 6 : i64
-    │       ├── body[10] > let:
-    │       │   ├── local: #9
+    │       ├── body[11] > let:
+    │       │   ├── local: #13
     │       │   └── value > binary:
     │       │       ├── type: i64
     │       │       ├── op: +
@@ -112,13 +130,14 @@
     │       │       │   ├── fn: replayed$spin(%primitives$I64)
     │       │       │   └── args[0]: 3000000 : i64
     │       │       └── right: -2999999 : i64
-    │       ├── body[11] > let:
-    │       │   ├── local: #10
+    │       ├── body[12] > let:
+    │       │   ├── local: #14
     │       │   └── value: 5 : i64
-    │       ├── body[12] > eval > call:
+    │       ├── body[13] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -127,125 +146,131 @@
     │       │       │   ├── left > call:
     │       │       │   │   ├── type: i64
     │       │       │   │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │       │   │   ├── args[0]: address of #10 : ptr
-    │       │       │   │   └── args[1]: local #9 : i64
-    │       │       │   └── right: local #10 : i64
+    │       │       │   │   ├── args[0]: address of #14 : ptr
+    │       │       │   │   └── args[1]: local #13 : i64
+    │       │       │   └── right: local #14 : i64
     │       │       └── right: 12 : i64
-    │       ├── body[13] > let:
-    │       │   ├── local: #11
+    │       ├── body[14] > let:
+    │       │   ├── local: #15
     │       │   └── value: 5 : i64
-    │       ├── body[14] > eval > expand:
+    │       ├── body[15] > eval > expand:
     │       │   ├── type: i1
-    │       │   ├── label: @13
-    │       │   ├── result: #14
+    │       │   ├── label: @17
+    │       │   ├── result: #18
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #12
+    │       │   │   ├── local: #16
     │       │   │   └── value > binary:
     │       │   │       ├── type: i1
     │       │   │       ├── op: ==
     │       │   │       ├── left > call:
     │       │   │       │   ├── type: i64
     │       │   │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   │       │   ├── args[0]: address of #11 : ptr
-    │       │   │       │   └── args[1]: local #9 : i64
+    │       │   │       │   ├── args[0]: address of #15 : ptr
+    │       │   │       │   └── args[1]: local #13 : i64
     │       │   │       └── right: 0 : i64
     │       │   ├── body[1] > if:
-    │       │   │   ├── cond: local #12 : i1
+    │       │   │   ├── cond: local #16 : i1
     │       │   │   └── body:
     │       │   ├── body[2] > assign:
-    │       │   │   ├── place: #14
-    │       │   │   └── value: local #12 : i1
-    │       │   └── body[3]: leave @13
-    │       ├── body[15] > eval > call:
+    │       │   │   ├── place: #18
+    │       │   │   └── value: local #16 : i1
+    │       │   └── body[3]: leave @17
+    │       ├── body[16] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #11 : i64
+    │       │       ├── left: local #15 : i64
     │       │       └── right: 6 : i64
-    │       ├── body[16] > let:
-    │       │   ├── local: #16
-    │       │   └── value: 5 : i64
     │       ├── body[17] > let:
-    │       │   ├── local: #17
+    │       │   ├── local: #20
+    │       │   └── value: 5 : i64
+    │       ├── body[18] > let:
+    │       │   ├── local: #21
     │       │   └── value: 7 : i64
-    │       ├── body[18] > eval > call:
+    │       ├── body[19] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #16 : ptr
-    │       │   └── args[1]: local #9 : i64
-    │       ├── body[19] > eval > runtime:
+    │       │   ├── args[0]: address of #20 : ptr
+    │       │   └── args[1]: local #13 : i64
+    │       ├── body[20] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
-    │       ├── body[20] > eval > expand:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       ├── body[21] > eval > expand:
     │       │   ├── type: i64
-    │       │   ├── label: @65
-    │       │   ├── result: #66
+    │       │   ├── label: @67
+    │       │   ├── result: #68
     │       │   ├── body[0] > assign:
-    │       │   │   ├── place: #17
+    │       │   │   ├── place: #21
     │       │   │   └── value: 8 : i64
     │       │   └── body[1] > assign:
-    │       │       ├── place: #66
+    │       │       ├── place: #68
     │       │       └── value: 8 : i64
-    │       ├── body[21] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
     │       ├── body[22] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       ├── body[23] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #16 : i64
+    │       │       ├── left: local #20 : i64
     │       │       └── right: 6 : i64
-    │       ├── body[23] > hold:
-    │       │   ├── local: #18
-    │       │   ├── scope: %2
+    │       ├── body[24] > hold:
+    │       │   ├── local: #22
+    │       │   ├── scope: %5
     │       │   ├── value: "hi" : handle
     │       │   └── layout: %primitives$String
-    │       ├── body[24] > overwrite:
-    │       │   ├── address: address of #18 : ptr
+    │       ├── body[25] > overwrite:
+    │       │   ├── address: address of #22 : ptr
     │       │   ├── value: "hi!" : handle
     │       │   └── layout: %primitives$String
-    │       ├── body[25] > eval > call:
+    │       ├── body[26] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #16 : ptr
-    │       │   └── args[1]: local #9 : i64
-    │       ├── body[26] > eval > runtime:
+    │       │   ├── args[0]: address of #20 : ptr
+    │       │   └── args[1]: local #13 : i64
+    │       ├── body[27] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
-    │       ├── body[27] > hold:
-    │       │   ├── local: #21
-    │       │   ├── scope: %2
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       ├── body[28] > hold:
+    │       │   ├── local: #25
+    │       │   ├── scope: %5
     │       │   ├── value > record:
     │       │   │   ├── type: {handle, i64}
     │       │   │   ├── members[0] > member 0: "x" : handle
     │       │   │   └── members[1] > member 1: 1 : i64
     │       │   └── layout: replayed$Named
-    │       ├── body[28] > overwrite:
-    │       │   ├── address: address of #21 : ptr
+    │       ├── body[29] > overwrite:
+    │       │   ├── address: address of #25 : ptr
     │       │   ├── value > record:
     │       │   │   ├── type: {handle, i64}
     │       │   │   ├── members[0] > member 0: "x!" : handle
     │       │   │   └── members[1] > member 1: 1 : i64
     │       │   └── layout: replayed$Named
-    │       ├── body[29] > eval > call:
+    │       ├── body[30] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #16 : ptr
-    │       │   └── args[1]: local #9 : i64
-    │       ├── body[30] > eval > runtime:
+    │       │   ├── args[0]: address of #20 : ptr
+    │       │   └── args[1]: local #13 : i64
+    │       ├── body[31] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
-    │       ├── body[31] > hold:
-    │       │   ├── local: #23
-    │       │   ├── scope: %2
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       ├── body[32] > hold:
+    │       │   ├── local: #27
+    │       │   ├── scope: %5
     │       │   ├── value > case:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── index: 1
@@ -258,8 +283,8 @@
     │       │   │           │   └── payload: unit : void
     │       │   │           └── layout: replayed$Countdown
     │       │   └── layout: replayed$Countdown
-    │       ├── body[32] > overwrite:
-    │       │   ├── address: address of #23 : ptr
+    │       ├── body[33] > overwrite:
+    │       │   ├── address: address of #27 : ptr
     │       │   ├── value > case:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── index: 1
@@ -279,53 +304,102 @@
     │       │   │           │           └── layout: replayed$Countdown
     │       │   │           └── layout: replayed$Countdown
     │       │   └── layout: replayed$Countdown
-    │       ├── body[33] > eval > call:
+    │       ├── body[34] > eval > call:
     │       │   ├── type: i64
     │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #16 : ptr
-    │       │   └── args[1]: local #9 : i64
-    │       ├── body[34] > eval > runtime:
+    │       │   ├── args[0]: address of #20 : ptr
+    │       │   └── args[1]: local #13 : i64
+    │       ├── body[35] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
-    │       ├── body[35] > hold:
-    │       │   ├── local: #34
-    │       │   ├── scope: %2
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @30
+    │       │       │   ├── result: #31
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #32
+    │       │       │   │   └── value: address of #27 : ptr
+    │       │       │   └── body[1] > switch:
+    │       │       │       ├── value > deref:
+    │       │       │       │   ├── type: <void | box32>
+    │       │       │       │   └── ptr: local #32 : ptr
+    │       │       │       ├── cases[0] > case 0[0] > let:
+    │       │       │       │   ├── local: #33
+    │       │       │       │   └── value > offset:
+    │       │       │       │       ├── within: <void | box32>
+    │       │       │       │       ├── path: 0
+    │       │       │       │       └── base: local #32 : ptr
+    │       │       │       ├── cases[0] > case 0[1] > assign:
+    │       │       │       │   ├── place: #31
+    │       │       │       │   └── value: 0 : i64
+    │       │       │       ├── cases[0] > case 0[2]: leave @30
+    │       │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │       │   ├── local: #34
+    │       │       │       │   └── value > convert:
+    │       │       │       │       ├── type: ptr
+    │       │       │       │       └── value > deref:
+    │       │       │       │           ├── type: box32
+    │       │       │       │           └── ptr > offset:
+    │       │       │       │               ├── within: <void | box32>
+    │       │       │       │               ├── path: 1
+    │       │       │       │               └── base: local #32 : ptr
+    │       │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │       │   ├── place: #31
+    │       │       │       │   └── value > binary:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: 1 : i64
+    │       │       │       │       └── right > call:
+    │       │       │       │           ├── type: i64
+    │       │       │       │           ├── fn: replayed$depth(replayed$Countdown)
+    │       │       │       │           └── args[0] > deref:
+    │       │       │       │               ├── type: <void | box32>
+    │       │       │       │               └── ptr: local #34 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @30
+    │       │       └── right: 2 : i64
+    │       ├── body[36] > hold:
+    │       │   ├── local: #38
+    │       │   ├── scope: %5
     │       │   ├── value > record:
     │       │   │   ├── type: {i64}
     │       │   │   └── members[0] > member 0: 1 : i64
     │       │   └── layout: replayed$Counter
-    │       ├── body[36] > hold:
-    │       │   ├── local: #38
-    │       │   ├── scope: %2
+    │       ├── body[37] > hold:
+    │       │   ├── local: #42
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {ref}
-    │       │   │   ├── label: @36
-    │       │   │   ├── result: #37
+    │       │   │   ├── label: @40
+    │       │   │   ├── result: #41
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #35
-    │       │   │   │   └── value: address of #34 : ptr
+    │       │   │   │   ├── local: #39
+    │       │   │   │   └── value: address of #38 : ptr
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #37
+    │       │   │   │   ├── place: #41
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @36
+    │       │   │   │       ├── exit: @40
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {ref}
     │       │   │   │       │   └── members[0] > member 0 > convert:
     │       │   │   │       │       ├── type: ref
-    │       │   │   │       │       └── value: local #35 : ptr
+    │       │   │   │       │       └── value: local #39 : ptr
     │       │   │   │       └── layout: replayed$Holder
-    │       │   │   └── body[2]: leave @36
+    │       │   │   └── body[2]: leave @40
     │       │   └── layout: replayed$Holder
-    │       ├── body[37] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: replayed$poke(this replayed$Holder, %primitives$I64)
-    │       │   ├── args[0]: address of #38 : ptr
-    │       │   └── args[1]: local #9 : i64
     │       ├── body[38] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$poke(this replayed$Holder, %primitives$I64)
+    │       │   ├── args[0]: address of #42 : ptr
+    │       │   └── args[1]: local #13 : i64
+    │       ├── body[39] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -333,48 +407,50 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #34 : ptr
+    │       │       │       └── base: address of #38 : ptr
     │       │       └── right: 2 : i64
-    │       ├── body[39] > let:
-    │       │   ├── local: #39
+    │       ├── body[40] > let:
+    │       │   ├── local: #43
     │       │   └── value: 5 : i64
-    │       ├── body[40] > assign:
-    │       │   ├── place: #39
+    │       ├── body[41] > assign:
+    │       │   ├── place: #43
     │       │   └── value: 6 : i64
-    │       ├── body[41] > eval > call:
+    │       ├── body[42] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: replayed$bumped(this %primitives$I64, %primitives$I64)
-    │       │       │   ├── args[0]: address of #39 : ptr
-    │       │       │   └── args[1]: local #9 : i64
+    │       │       │   ├── args[0]: address of #43 : ptr
+    │       │       │   └── args[1]: local #13 : i64
     │       │       └── right: 7 : i64
-    │       ├── body[42] > hold:
-    │       │   ├── local: #42
-    │       │   ├── scope: %2
+    │       ├── body[43] > hold:
+    │       │   ├── local: #46
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: replayed$repeated(%primitives$String, %primitives$I64)
     │       │   │   ├── args[0]: "0123456789" : handle
     │       │   │   └── args[1]: 7000 : i64
     │       │   └── layout: %primitives$String
-    │       ├── body[43] > eval > call:
+    │       ├── body[44] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: replayed$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
-    │       │       │   ├── args[0]: local #42 : handle
+    │       │       │   ├── args[0]: local #46 : handle
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #44
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #48
+    │       │       │       ├── scope: %5
     │       │       │       ├── value > call:
     │       │       │       │   ├── type: handle
     │       │       │       │   ├── fn: replayed$repeated(%primitives$String, %primitives$I64)
@@ -382,71 +458,78 @@
     │       │       │       │   └── args[1]: 7000 : i64
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[44] > eval > runtime:
+    │       ├── body[45] > eval > runtime:
     │       │   ├── type: i64
     │       │   ├── fn: zane_set_threads
     │       │   └── args[0]: 2 : i64
-    │       ├── body[45] > let:
-    │       │   ├── local: #48
+    │       ├── body[46] > let:
+    │       │   ├── local: #52
     │       │   └── value: 0 : i64
-    │       ├── body[46] > eval > runtime:
+    │       ├── body[47] > eval > runtime:
     │       │   ├── type: i64
     │       │   ├── fn: zane_set_threads
     │       │   └── args[0]: 0 : i64
-    │       ├── body[47] > assign:
-    │       │   ├── place: #48
+    │       ├── body[48] > assign:
+    │       │   ├── place: #52
     │       │   └── value: 1 : i64
-    │       ├── body[48] > eval > runtime:
+    │       ├── body[49] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
-    │       └── body[49] > return: unit : void
+    │       │   ├── fn: replayed$check(this replayed$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       └── body[50] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: replayed$say(%primitives$String)
-    │   ├── params[0]: local #1 : handle
+    │   ├── symbol: replayed$say(this replayed$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
     │   ├── ret: void
     │   ├── body[0] > eval > runtime:
     │   │   ├── type: void
     │   │   ├── fn: zane_print
-    │   │   └── args[0]: local #1 : handle
+    │   │   └── args[0]: local #2 : handle
     │   └── body[1] > return: unit : void
     ├── funcs[3] > func:
-    │   ├── symbol: replayed$loud(%primitives$I64)
-    │   ├── params[0]: local #1 : i64
+    │   ├── symbol: replayed$loud(this replayed$Out, %primitives$I64)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i64
     │   ├── ret: i64
     │   └── body[0] > scope:
-    │       ├── id: %3
-    │       ├── body[0] > eval > runtime:
+    │       ├── id: %4
+    │       ├── body[0] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "computing\n" : handle
+    │       │   ├── fn: replayed$say(this replayed$Out, %primitives$String)
+    │       │   ├── args[0]: local #1 : ptr
+    │       │   └── args[1]: "computing\n" : handle
     │       └── body[1] > return > binary:
     │           ├── type: i64
     │           ├── op: *
-    │           ├── left: local #1 : i64
+    │           ├── left: local #2 : i64
     │           └── right: 2 : i64
     ├── funcs[4] > func:
-    │   ├── symbol: replayed$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: replayed$check(this replayed$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   ├── body[0] > if:
-    │   │   ├── cond: local #1 : i1
+    │   │   ├── cond: local #2 : i1
     │   │   └── body[0] > scope:
-    │   │       ├── id: %4
-    │   │       └── body[0] > eval > runtime:
+    │   │       ├── id: %5
+    │   │       └── body[0] > eval > call:
     │   │           ├── type: void
-    │   │           ├── fn: zane_print
-    │   │           └── args[0]: "yes\n" : handle
+    │   │           ├── fn: replayed$say(this replayed$Out, %primitives$String)
+    │   │           ├── args[0]: local #1 : ptr
+    │   │           └── args[1]: "yes\n" : handle
     │   ├── body[1] > if:
     │   │   ├── cond > flip:
     │   │   │   ├── type: i1
-    │   │   │   └── value: local #1 : i1
+    │   │   │   └── value: local #2 : i1
     │   │   └── body[0] > scope:
-    │   │       ├── id: %7
-    │   │       └── body[0] > eval > runtime:
+    │   │       ├── id: %8
+    │   │       └── body[0] > eval > call:
     │   │           ├── type: void
-    │   │           ├── fn: zane_print
-    │   │           └── args[0]: "no\n" : handle
+    │   │           ├── fn: replayed$say(this replayed$Out, %primitives$String)
+    │   │           ├── args[0]: local #1 : ptr
+    │   │           └── args[1]: "no\n" : handle
     │   └── body[2] > return: unit : void
     ├── funcs[5] > func:
     │   ├── symbol: replayed$spin(%primitives$I64)

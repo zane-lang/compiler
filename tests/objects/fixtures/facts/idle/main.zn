@@ -6,14 +6,14 @@ import cells$;
 
 Int twice(n Int) => @operators$add(n, n);
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	m Int = spawn twice(n);
 	grid Grid();
 	grid!fill(m);
 	total Int = grid!sweep();
-	@program$console!print(@operators$concat(String(total), String(" ")));
-	@program$console!print(@operators$concat(String(grid!drop()), String.escaped("\n")));
+	console!print(@operators$concat(String(total), String(" ")));
+	console!print(@operators$concat(String(grid!drop()), String.escaped("\n")));
 	return Unit();
 }

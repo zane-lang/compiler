@@ -105,7 +105,7 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
       let name =
         if entry then "zane_main"
         else if List.mem f.Func.symbol adapters then Walks.foreign_name m f.Func.symbol
-        else if pack then f.Func.symbol ^ packed
+        else if pack && f.Func.symbol <> Cgt.Runtime.capabilities_start then f.Func.symbol ^ packed
         else f.Func.symbol
       in
       let fn =

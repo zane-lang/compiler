@@ -1,8 +1,12 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: scalars$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -244,11 +248,16 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %160
-    │       ├── body[0] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "yes\n" : handle
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > record:
+    │       │   │   ├── type: {ref}
+    │       │   │   └── members[0] > member 0 > convert:
+    │       │   │       ├── type: ref
+    │       │   │       └── value: global zane.value.@instance$console
+    │       │   └── layout: scalars$Out
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
@@ -477,21 +486,26 @@
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0]: "yes\n" : handle
-    │       └── body[58] > return: unit : void
+    │       ├── body[58] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       └── body[59] > return: unit : void
     └── funcs[2] > func:
-        ├── symbol: scalars$check(%primitives$Bool)
-        ├── params[0]: local #1 : i1
+        ├── symbol: scalars$check(this scalars$Out, %primitives$Bool)
+        ├── params[0]: local #1 : ptr
+        ├── params[1]: local #2 : i1
         ├── ret: void
         └── body[0] > scope:
-            ├── id: %3
+            ├── id: %4
             ├── body[0] > let:
-            │   ├── local: #2
+            │   ├── local: #3
             │   └── value: "yes\n" : handle
             ├── body[1] > let:
-            │   ├── local: #4
+            │   ├── local: #5
             │   └── value: "no\n" : handle
             ├── body[2] > if:
-            │   ├── cond: local #1 : i1
+            │   ├── cond: local #2 : i1
             │   └── body[0] > eval > runtime:
             │       ├── type: void
             │       ├── fn: zane_print
@@ -499,7 +513,7 @@
             ├── body[3] > if:
             │   ├── cond > flip:
             │   │   ├── type: i1
-            │   │   └── value: local #1 : i1
+            │   │   └── value: local #2 : i1
             │   └── body[0] > eval > runtime:
             │       ├── type: void
             │       ├── fn: zane_print

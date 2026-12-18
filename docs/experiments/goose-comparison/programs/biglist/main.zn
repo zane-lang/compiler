@@ -6,9 +6,9 @@ package biglist;
 import core$;
 import bench$;
 
-Unit main() {
-	console Console(@program$console);
-	runtime Runtime(@program$runtime);
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	console Console(console);
+	runtime Runtime(runtime);
 	n Int = size(runtime, Int(1000));
 	list List[Int] = List(Int);
 	i Int = Int(1);

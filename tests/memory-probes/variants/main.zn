@@ -23,16 +23,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -71,16 +77,16 @@ Unit churn() {
 	}
 	return Unit();
 }
-Unit main() {
+Unit main(out Out) {
 	slot Slot = Slot.full(Engine(Int(1), String("one")));
 	view &Slot = slot;
-	check(String("payload read through a reference"), @operators$equal(powerOf(view), Int(1)));
+	out!check(String("payload read through a reference"), @operators$equal(powerOf(view), Int(1)));
 	slot = Slot.pair(Twin(Engine(Int(2), String("a")), Engine(Int(3), String("b"))));
-	check(String("case change seen through the reference"), @operators$equal(powerOf(view), Int(5)));
+	out!check(String("case change seen through the reference"), @operators$equal(powerOf(view), Int(5)));
 	slot = Slot.empty(Unit());
-	check(String("changed to empty"), @operators$equal(powerOf(view), Int(0)));
+	out!check(String("changed to empty"), @operators$equal(powerOf(view), Int(0)));
 	slot = fill(Int(7));
-	check(String("refilled from a result"), @operators$equal(powerOf(view), Int(7)));
+	out!check(String("refilled from a result"), @operators$equal(powerOf(view), Int(7)));
 
 	// A binder is the payload's place: a write through it stays.
 	n Int = match (slot) {
@@ -91,7 +97,7 @@ Unit main() {
 		u empty => Int(0);
 		t pair => Int(0);
 	}
-	check(String("binder writes the payload"), @operators$conjoin(@operators$equal(n, Int(8)), @operators$equal(powerOf(view), Int(8))));
+	out!check(String("binder writes the payload"), @operators$conjoin(@operators$equal(n, Int(8)), @operators$equal(powerOf(view), Int(8))));
 
 	// Case changes in a loop destroy each payload.
 	i Int(1);
@@ -99,17 +105,17 @@ Unit main() {
 		slot = Slot.pair(Twin(Engine(i, @operators$concat(String("x"), String("y"))), Engine(i, String("z"))));
 		slot = Slot.full(Engine(i, @operators$concat(String("w"), String("v"))));
 	}
-	check(String("loop of case changes"), @operators$equal(powerOf(view), Int(100000)));
+	out!check(String("loop of case changes"), @operators$equal(powerOf(view), Int(100000)));
 
 	// ArrayRef elements: settled under a settled root.
 	row @primitives$ArrayRef[Engine, 3] = @primitives$ArrayRef.roaming([Engine(Int(1), String("a")), Engine(Int(2), String("b")), Engine(Int(3), String("c"))]);
 	second &Engine = row[Int(2)];
 	row[Int(2)] = Engine(Int(20), String("bb"));
-	check(String("ArrayRef element overwrite seen"), @operators$equal(second.power, Int(20)));
+	out!check(String("ArrayRef element overwrite seen"), @operators$equal(second.power, Int(20)));
 	second!tune();
-	check(String("write through element reference"), @operators$equal(row[Int(2)].power, Int(21)));
+	out!check(String("write through element reference"), @operators$equal(row[Int(2)].power, Int(21)));
 	row = @primitives$ArrayRef.roaming([Engine(Int(4), String("d")), Engine(Int(5), String("e")), Engine(Int(6), String("f"))]);
-	check(String("whole ArrayRef overwrite seen"), @operators$conjoin(@operators$equal(second.power, Int(5)), @operators$equal(second.label, String("e"))));
+	out!check(String("whole ArrayRef overwrite seen"), @operators$conjoin(@operators$equal(second.power, Int(5)), @operators$equal(second.label, String("e"))));
 
 	// Replaced from an inner block, whose blocks then drain.
 	row2 @primitives$ArrayRef[Engine, 2] = @primitives$ArrayRef.roaming([Engine(Int(1), String("a")), Engine(Int(2), String("b"))]);
@@ -118,13 +124,13 @@ Unit main() {
 		row2 = @primitives$ArrayRef.roaming([Engine(Int(3), @operators$concat(String("c"), String("c"))), Engine(Int(4), @operators$concat(String("d"), String("d")))]);
 	});
 	churn();
-	check(String("element ref after the ArrayRef is replaced from an inner block"), @operators$conjoin(@operators$equal(second2.power, Int(4)), @operators$equal(second2.label, String("dd"))));
+	out!check(String("element ref after the ArrayRef is replaced from an inner block"), @operators$conjoin(@operators$equal(second2.power, Int(4)), @operators$equal(second2.label, String("dd"))));
 	shed Shed(@primitives$ArrayRef.roaming([Engine(Int(1), String("a")), Engine(Int(2), String("b"))]));
 	s &Engine = shed.row[Int(1)];
 	inner({
 		shed = Shed(@primitives$ArrayRef.roaming([Engine(Int(5), @operators$concat(String("e"), String("e"))), Engine(Int(6), String("f"))]));
 	});
 	churn();
-	check(String("element ref after its owner is replaced from an inner block"), @operators$conjoin(@operators$equal(s.power, Int(5)), @operators$equal(s.label, String("ee"))));
+	out!check(String("element ref after its owner is replaced from an inner block"), @operators$conjoin(@operators$equal(s.power, Int(5)), @operators$equal(s.label, String("ee"))));
 	return Unit();
 }

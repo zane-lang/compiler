@@ -13,14 +13,20 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -86,55 +92,55 @@ Int length(this Chain) => match (this) {
 	return Chain.link(Link(@operators$concat(String("lin"), String("k")), chain(less(n))));
 }
 
-Unit main() {
+Unit main(out Out) {
 	// Made deep and moved out of each call that made it.
 	a Countdown = countdown(Int(1000));
-	check(@operators$equal(depth(a), Int(1000)));
+	out!check(@operators$equal(depth(a), Int(1000)));
 
 	// Copied whole: the copy owns blocks of its own.
 	b Countdown = a;
-	check(@operators$equal(depth(b), Int(1000)));
+	out!check(@operators$equal(depth(b), Int(1000)));
 
 	// Overwritten by a deeper one: every box present in both keeps its
 	// block, and the rest arrive.
 	a = countdown(Int(1200));
-	check(@operators$equal(depth(a), Int(1200)));
-	check(@operators$equal(depth(b), Int(1000)));
+	out!check(@operators$equal(depth(a), Int(1200)));
+	out!check(@operators$equal(depth(b), Int(1000)));
 
 	// Overwritten by a shallower one: what is left over ends.
 	a = countdown(Int(3));
-	check(@operators$equal(depth(a), Int(3)));
+	out!check(@operators$equal(depth(a), Int(3)));
 
 	// A case that owns a string, then one that owns a deep countdown, then
 	// one that owns nothing: each overwrite ends what the case it replaces
 	// owned.
 	s Shape = Shape.named(@operators$concat(String("a"), String("b")));
-	check(@operators$equal(size(s), @operators$negate(Int(1))));
+	out!check(@operators$equal(size(s), @operators$negate(Int(1))));
 	s = Shape.deep(countdown(Int(700)));
-	check(@operators$equal(size(s), Int(700)));
+	out!check(@operators$equal(size(s), Int(700)));
 	s = Shape.deep(countdown(Int(900)));
-	check(@operators$equal(size(s), Int(900)));
+	out!check(@operators$equal(size(s), Int(900)));
 	t Shape = s;
 	s = Shape.empty(Unit());
-	check(@operators$equal(size(s), Int(0)));
-	check(@operators$equal(size(t), Int(900)));
+	out!check(@operators$equal(size(s), Int(0)));
+	out!check(@operators$equal(size(t), Int(900)));
 
 	// A list of deep values: read out as a copy, and ended with the list.
 	values ListRef[Countdown] = @primitives$ListRef(Countdown);
 	values!push(countdown(Int(600)));
 	values!push(countdown(Int(300)));
 	read Countdown = values[Int(1)];
-	check(@operators$equal(@operators$add(depth(read), depth(values[Int(2)])), Int(900)));
+	out!check(@operators$equal(@operators$add(depth(read), depth(values[Int(2)])), Int(900)));
 
 	// A deep chain of owners, each naming a string of its own, made in the
 	// calls that return it.
 	links ^Chain = chain(Int(800));
-	check(@operators$equal(links:length(), Int(800)));
+	out!check(@operators$equal(links:length(), Int(800)));
 	kept Chain = links;
-	check(@operators$equal(kept:length(), Int(800)));
+	out!check(@operators$equal(kept:length(), Int(800)));
 
 	// A spawned call's deep result comes home to this context.
 	spawned Countdown = spawn countdown(Int(500));
-	check(@operators$equal(depth(spawned), Int(500)));
+	out!check(@operators$equal(depth(spawned), Int(500)));
 	return Unit();
 }

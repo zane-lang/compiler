@@ -67,7 +67,9 @@ Int markedParameter(n Int) {
 	return comptime markedSame(n);
 }
 
-Unit markedForms() {
+/// An exported lambda, an entry point, so `runtime` names the runtime's one
+/// instance, which a `comptime` call may read through.
+markedForms Unit(runtime @runtime$Runtime) {
 	counter MarkedTally(Int(1));
 	// A `!` call writes its subject, which is run-time storage.
 	comptime counter!markedBump();
@@ -80,21 +82,21 @@ Unit markedForms() {
 	// The result is built into the program, so it is a value type.
 	c ^MarkedSlot = comptime markedSlot();
 	// A read is made only inside a marked call, never in its arguments.
-	d Int = comptime markedSame(markedCount(@program$runtime));
+	d Int = comptime markedSame(markedCount(runtime));
 	// The marked call itself may read: this one is accepted.
-	e Int = comptime markedCount(@program$runtime);
+	e Int = comptime markedCount(runtime);
 	// A constant is had at compile time: so is a call on it.
 	f Int = comptime markedTally:markedPeek();
 	// A lambda given to a call that is not marked may run while the
 	// arguments are computed, so it may not read either.
-	g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(@program$runtime); }));
+	g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(runtime); }));
 	// A lambda given to the marked call runs inside it: accepted.
-	h Int = comptime markedApply(Int(n Int) { return markedCount(@program$runtime); });
+	h Int = comptime markedApply(Int(n Int) { return markedCount(runtime); });
 	// The clock is a read too: never in the arguments, and accepted inside.
-	i Int = comptime markedSame(@program$runtime:monotonicNanoseconds());
-	j Int = comptime markedClock(@program$runtime);
+	i Int = comptime markedSame(runtime:monotonicNanoseconds());
+	j Int = comptime markedClock(runtime);
 	return Unit();
-}
+} export "bad_marked_forms";
 
 Int?Int markedHandlers() {
 	// A handler is evaluated with the call, so it cannot leave the verb.
@@ -109,12 +111,12 @@ Int?Int markedHandlers() {
 
 /// The locals a marked call names are computed at compile time, so each
 /// must depend only on literals, constants and other marked calls.
-Int markedLocals(n Int) {
+markedLocals Int(runtime @runtime$Runtime, n Int) {
 	// A local computed from a parameter.
 	m Int = @operators$add(n, Int(1));
 	a Int = comptime markedSame(m);
 	// A local that reads capability-backed state outside a marked call.
-	r Int = markedCount(@program$runtime);
+	r Int = markedCount(runtime);
 	b Int = comptime markedSame(r);
 	// A local written again in a block that runs more than once around the
 	// call.
@@ -153,4 +155,4 @@ Int markedLocals(n Int) {
 		k Int = comptime markedSame(sack.n);
 	});
 	return a;
-}
+} export "bad_marked_locals";

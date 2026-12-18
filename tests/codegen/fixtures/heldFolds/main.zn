@@ -38,9 +38,8 @@ Unit say(this Out, text String) mut {
 	return Unit();
 }
 
-Unit main() {
-	out Out(@program$console);
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(out Out, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	nested Row[Row[I64]] = Row(I64(2), Row(I64(2), I64(1)));
 	out!say(String(nested[I64(1)]:size()));
 	out!say(String(args:size()));

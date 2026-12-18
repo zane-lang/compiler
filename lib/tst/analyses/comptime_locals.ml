@@ -4,7 +4,7 @@
 
    Every build evaluates a marked call at compile time, so each local the
    call names must be computed at compile time too. An argument may depend on a literal, a
-   constant, a foreign variable, the result of another marked call, or a
+   constant, a capability parameter, the result of another marked call, or a
    computation of those that reads no capability-backed state (§5.3). For
    each marked call, this analysis finds the statements before the call that
    compute the locals it names, transitively. Lowering runs those statements
@@ -228,19 +228,8 @@ let exiting_call exiting (s : T.Stat.t) =
   stat s
 
 (* The id of a local the call depends on that [s] writes, when [s] is to be
-   taken. A foreign variable is fixed where it is declared: a `!` call on it
-   writes state outside the program, which a marked call reads as the build
-   machine's, so only its declaration is taken. *)
-let taken_for env depends (s : T.Stat.t) =
-  let declares id =
-    match s.T.Stat.node with
-    | T.Stat.Let { local; _ } -> local.T.Local.id = id
-    | T.Stat.Expr _ | T.Stat.Spawn _ | T.Stat.Assign _ | T.Stat.Abort _ | T.Stat.Return _ | T.Stat.Resolve _ -> false
-  in
-  let takes id =
-    Hashtbl.mem depends id && ((not (Env.is_foreign_local env id)) || declares id)
-  in
-  List.find_opt takes (writes env s)
+   taken. *)
+let taken_for env depends (s : T.Stat.t) = List.find_opt (fun id -> Hashtbl.mem depends id) (writes env s)
 
 (* Takes [s] when it writes a local the call depends on, and adds each local
    it names to [depends], through the same local of the call; whether [s]
@@ -328,19 +317,17 @@ let declared_problem env levels m id (x : T.Local.t) j =
    call, if it has none. *)
 let local_problem env ~params ~around levels m id (x : T.Local.t) =
   let mem = List.exists (fun (l : T.Local.t) -> l.T.Local.id = id) in
-  if Env.is_foreign_local env id then None
-  else
-    match declared_at levels id with
-    | Some j -> declared_problem env levels m id x j
-    | None when mem params ->
-        Some "is a parameter of the verb it is in, whose value is known only when the verb runs"
-    | None when mem around ->
-        Some
-          "is bound by a `match` arm, a handler or a block's binder around the call, whose value \
-           is known only when the verb runs"
-    (* A local the call can name is declared on the path or around the
-       call, so this is a guard rather than a rule. *)
-    | None -> Some "is declared where no statement before the call declares it"
+  match declared_at levels id with
+  | Some j -> declared_problem env levels m id x j
+  | None when mem params ->
+      Some "is a parameter of the verb it is in, whose value is known only when the verb runs"
+  | None when mem around ->
+      Some
+        "is bound by a `match` arm, a handler or a block's binder around the call, whose value \
+         is known only when the verb runs"
+  (* A local the call can name is declared on the path or around the
+     call, so this is a guard rather than a rule. *)
+  | None -> Some "is declared where no statement before the call declares it"
 
 (* Why the statement [s], taken for a call, cannot run in the function the
    call is lifted into. *)
@@ -446,7 +433,6 @@ let rec body env multi exiting ~params (root : T.Block.t) =
 (* What this analysis reads of the environment (docs/design/semantics.md §3). *)
 type reads =
   [ `Diagnostics
-  | `Foreign_locals
   | `Types ]
 
 (* Every body of the program, defaults included. A value has no parameters.

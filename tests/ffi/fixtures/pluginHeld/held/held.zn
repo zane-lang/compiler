@@ -95,8 +95,8 @@ direct I64(this Tally) {
 	return n;
 } export "tally_direct";
 
-end Unit(tally ^Tally) {
-	@program$console!print(@operators$concat(@primitives$String.escaped("ended at "), @primitives$String(tally.total)));
-	@program$console!print(@primitives$String.escaped("\n"));
+end Unit(console @runtime$Console, tally ^Tally) {
+	console!print(@operators$concat(@primitives$String.escaped("ended at "), @primitives$String(tally.total)));
+	console!print(@primitives$String.escaped("\n"));
 	return Unit();
 } export "tally_end";

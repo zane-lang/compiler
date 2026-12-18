@@ -13,8 +13,14 @@ Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	return condition;
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
@@ -43,8 +49,8 @@ Int forever(n Int) {
 	return @operators$add(forever(@operators$add(n, Int(1))), keep:size());
 }
 
-Unit main() {
-	say(String.escaped("start\n"));
-	@controlflow$branch(@operators$equal(forever(Int(0)), Int(0)), { say(String.escaped("never\n")); });
+Unit main(out Out) {
+	out!say(String.escaped("start\n"));
+	@controlflow$branch(@operators$equal(forever(Int(0)), Int(0)), { out!say(String.escaped("never\n")); });
 	return Unit();
 }

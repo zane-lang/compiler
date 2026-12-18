@@ -22,13 +22,13 @@ Float total(field &Field, depth Int) {
 	return @operators$add(field.xs[Int(1)], field.ys[Int(1)]);
 }
 
-Unit main() {
+Unit main(console @runtime$Console) {
 	xs ^ListRef[Float] = @primitives$ListRef(Float);
 	ys ^ListRef[Float] = @primitives$ListRef(Float);
 	xs!push(Float(1.5));
 	ys!push(Float(2.5));
 	field Field(xs, ys);
-	@program$console!print(String(@primitives$I64.truncate(total(field, Int(2)))));
-	@program$console!print(String.escaped("\n"));
+	console!print(String(@primitives$I64.truncate(total(field, Int(2)))));
+	console!print(String.escaped("\n"));
 	return Unit();
 }

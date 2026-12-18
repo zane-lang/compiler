@@ -239,6 +239,40 @@ let handle_thunks st (t : Tty.t) ((h : T.Handle.t), kind) =
   (* Default: only a handle type has thunks; any other definition has none. *)
   | _ -> None
 
+(* The C global [symbol] of [package], a foreign capability's one instance,
+   under the name its package's renaming gives it (docs/design/ffi.md
+   ffi-F9), declared as a global another object defines. Its address is
+   the capability's place (spec ffi.md §5.1). *)
+let capability_global st ~package symbol =
+  let global = st.stamp package ^ package ^ "$%c$" ^ symbol in
+  if not (List.exists (fun (g : Global.t) -> g.Global.symbol = global) st.globals) then
+    st.globals <-
+      { Global.symbol = global; linkage = Linkage.Imported; ty = Nodes.Ty.I64; per_thread = false } :: st.globals;
+  global
+
+(* A call of a foreign capability's start-up function (spec ffi.md §5.1):
+   the C function [init] of [package], through a thunk of its own, given the
+   address of the capability's global [symbol]. The thunk is named after the
+   global, with `.init` (Optimize.Eval calls it before a `comptime` call
+   first reads through the capability). *)
+let startup_call st ~package ~symbol ~init =
+  let global = capability_global st ~package symbol in
+  let thunk = global ^ ".init" in
+  if not (List.exists (fun (f : Foreign.t) -> f.Foreign.thunk = thunk) st.thunks) then
+    st.thunks <-
+      {
+        Foreign.thunk;
+        package;
+        c_function = init;
+        params = [ Foreign.Address ];
+        result = Foreign.Unit;
+        capability = true;
+        writes = true;
+      }
+      :: st.thunks;
+  let address = { Expr.node = Expr.Global global; ty = Nodes.Ty.Ptr } in
+  Stat.Eval { Expr.node = Expr.Foreign_call { thunk; args = [ address ] }; ty = Nodes.Ty.Void }
+
 (* The tag that a position under case [i] of the lowered sum [lowered] names,
    in whichever form the sum holds the case: its 4-byte tag, its packed tag's
    byte, its niche or its byte niche. *)

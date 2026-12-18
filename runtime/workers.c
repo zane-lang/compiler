@@ -249,14 +249,6 @@ static char *zane_pool_block(zane_mark *m, int64_t size) {
 	return at;
 }
 
-static char *zane_copy_into(zane_mark *m, const char *from, int64_t size, const zane_type *type) {
-	zane_claim(m);
-	char *at = zane_pool_block(m, size);
-	memcpy(at, from, (size_t)size);
-	zane_copy_in(m, at, type);
-	return at;
-}
-
 /* ---- Reads that never wait for the writer (§4.4) ------------------------ */
 
 /* A coherent copy of the published value at `at`, `size` bytes, into
@@ -635,8 +627,9 @@ int zane_workers_run_one(zane_workers *only) {
 /* ---- What emitted code calls ------------------------------------------- */
 
 /* A new pool (§6.1), whose handle is its address and a stamp that the
-   caller takes. A pool `stateful` is given the state, which it copies into
-   its own region, the funnel, and the funnel's thunk; a pool without reads
+   caller takes. A pool `stateful` is given the state, which the call owns
+   and moves into the pool's own region, as `zane_workers_start` moves an
+   element, the funnel, and the funnel's thunk; a pool without reads
    none of them. Events are `event_size` bytes of `event_type`, whose
    identity is `event_id`. */
 void *zane_workers_new(int64_t stateful, char *state, int64_t state_size, const zane_type *state_type, void *funnel,
@@ -652,7 +645,9 @@ void *zane_workers_new(int64_t stateful, char *state, int64_t state_size, const 
 	zane_region_init(&p->state_mark);
 	zane_region_init(&p->queue_mark);
 	if (stateful) {
-		p->state = zane_copy_into(&p->state_mark, state, state_size, state_type);
+		p->state = zane_pool_block(&p->state_mark, state_size);
+		memcpy(p->state, state, (size_t)state_size);
+		zane_move(p->state, state_type, &p->state_mark, 0);
 		p->state_work = zane_pool_block(&p->state_mark, state_size);
 		p->state_size = state_size;
 		p->state_type = state_type;

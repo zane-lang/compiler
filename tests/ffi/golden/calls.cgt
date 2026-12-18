@@ -1,14 +1,18 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: app$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── thunks[0] > thunk:
     │   ├── symbol: app$twice(%primitives$I64).ffi
     │   ├── package: app
@@ -347,13 +351,36 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
-    │       ├── body[0] > eval > call:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: app$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: app$Out
+    │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #1
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #6
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -362,12 +389,13 @@
     │       │       │       ├── fn: app$twice(%primitives$I64)
     │       │       │       └── args[0]: 21 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[1] > eval > call:
+    │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #3
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #7
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
@@ -377,12 +405,13 @@
     │       │       │       ├── args[0]: 200 : i32
     │       │       │       └── args[1]: 5 : i32
     │       │       └── layout: %primitives$String
-    │       ├── body[2] > eval > call:
+    │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #4
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #8
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_f32
@@ -391,12 +420,13 @@
     │       │       │       ├── fn: app$halve(%primitives$F32)
     │       │       │       └── args[0]: 0x1.4p+2 : f32
     │       │       └── layout: %primitives$String
-    │       ├── body[3] > eval > call:
+    │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #5
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #9
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
@@ -408,12 +438,13 @@
     │       │       │           ├── fn: app$odd(%primitives$I32)
     │       │       │           └── args[0]: 7 : i32
     │       │       └── layout: %primitives$String
-    │       ├── body[4] > eval > call:
+    │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #6
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #10
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
@@ -425,53 +456,55 @@
     │       │       │           ├── fn: app$odd(%primitives$I32)
     │       │       │           └── args[0]: 8 : i32
     │       │       └── layout: %primitives$String
-    │       ├── body[5] > let:
-    │       │   ├── local: #7
+    │       ├── body[6] > let:
+    │       │   ├── local: #11
     │       │   └── value > record:
     │       │       ├── type: [4 x f64]
     │       │       ├── members[0] > member 0: 0x1p+0 : f64
     │       │       ├── members[1] > member 1: 0x1p+1 : f64
     │       │       ├── members[2] > member 2: 0x1.8p+1 : f64
     │       │       └── members[3] > member 3: 0x1p+2 : f64
-    │       ├── body[6] > hold:
-    │       │   ├── local: #8
-    │       │   ├── scope: %2
+    │       ├── body[7] > hold:
+    │       │   ├── local: #12
+    │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$List[%primitives$I64]
-    │       ├── body[7] > eval > push:
-    │       │   ├── list: address of #8 : ptr
+    │       ├── body[8] > eval > push:
+    │       │   ├── list: address of #12 : ptr
     │       │   ├── value: 10 : i64
     │       │   ├── stride: 8
     │       │   └── layout: %primitives$I64
-    │       ├── body[8] > eval > push:
-    │       │   ├── list: address of #8 : ptr
+    │       ├── body[9] > eval > push:
+    │       │   ├── list: address of #12 : ptr
     │       │   ├── value: 20 : i64
     │       │   ├── stride: 8
     │       │   └── layout: %primitives$I64
-    │       ├── body[9] > eval > call:
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #9
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #13
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_f64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: f64
     │       │       │       ├── fn: app$sum(%primitives$Array[%primitives$F64, 4], %primitives$List[%primitives$I64])
-    │       │       │       ├── args[0]: address of #7 : ptr
-    │       │       │       └── args[1]: local #8 : handle16
+    │       │       │       ├── args[0]: address of #11 : ptr
+    │       │       │       └── args[1]: local #12 : handle16
     │       │       └── layout: %primitives$String
-    │       ├── body[10] > eval > call:
+    │       ├── body[11] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #10
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #14
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
@@ -481,161 +514,167 @@
     │       │       │       └── args[0] > call:
     │       │       │           ├── type: i1
     │       │       │           ├── fn: app$same(%primitives$Array[%primitives$F64, 4], %primitives$Array[%primitives$F64, 4])
-    │       │       │           ├── args[0]: address of #7 : ptr
-    │       │       │           └── args[1]: address of #7 : ptr
+    │       │       │           ├── args[0]: address of #11 : ptr
+    │       │       │           └── args[1]: address of #11 : ptr
     │       │       └── layout: %primitives$String
-    │       ├── body[11] > hold:
-    │       │   ├── local: #12
-    │       │   ├── scope: %2
+    │       ├── body[12] > hold:
+    │       │   ├── local: #16
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: app$greet(%primitives$String)
     │       │   │   └── args[0] > held:
-    │       │   │       ├── local: #11
-    │       │   │       ├── scope: %2
+    │       │   │       ├── local: #15
+    │       │   │       ├── scope: %5
     │       │   │       ├── value: "zane" : handle
     │       │   │       └── layout: %primitives$String
     │       │   └── layout: %primitives$String
-    │       ├── body[12] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0]: local #12 : handle
     │       ├── body[13] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #13
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: local #16 : handle
+    │       ├── body[14] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #17
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: app$length(%primitives$String)
-    │       │       │       └── args[0]: local #12 : handle
+    │       │       │       └── args[0]: local #16 : handle
     │       │       └── layout: %primitives$String
-    │       ├── body[14] > let:
-    │       │   ├── local: #24
+    │       ├── body[15] > let:
+    │       │   ├── local: #28
     │       │   └── value > call:
     │       │       ├── type: {f64, f64, f64}
     │       │       ├── fn: app$add(app$Vec3, app$Vec3)
     │       │       ├── args[0] > expand:
     │       │       │   ├── type: {f64, f64, f64}
-    │       │       │   ├── label: @17
-    │       │       │   ├── result: #18
+    │       │       │   ├── label: @21
+    │       │       │   ├── result: #22
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #14
+    │       │       │   │   ├── local: #18
     │       │       │   │   └── value: 0x1p+0 : f64
     │       │       │   ├── body[1] > let:
-    │       │       │   │   ├── local: #15
+    │       │       │   │   ├── local: #19
     │       │       │   │   └── value: 0x1p+1 : f64
     │       │       │   ├── body[2] > let:
-    │       │       │   │   ├── local: #16
+    │       │       │   │   ├── local: #20
     │       │       │   │   └── value: 0x1.8p+1 : f64
     │       │       │   ├── body[3] > assign:
-    │       │       │   │   ├── place: #18
+    │       │       │   │   ├── place: #22
     │       │       │   │   └── value > record:
     │       │       │   │       ├── type: {f64, f64, f64}
-    │       │       │   │       ├── members[0] > member 0: local #14 : f64
-    │       │       │   │       ├── members[1] > member 1: local #15 : f64
-    │       │       │   │       └── members[2] > member 2: local #16 : f64
-    │       │       │   └── body[4]: leave @17
+    │       │       │   │       ├── members[0] > member 0: local #18 : f64
+    │       │       │   │       ├── members[1] > member 1: local #19 : f64
+    │       │       │   │       └── members[2] > member 2: local #20 : f64
+    │       │       │   └── body[4]: leave @21
     │       │       └── args[1] > expand:
     │       │           ├── type: {f64, f64, f64}
-    │       │           ├── label: @22
-    │       │           ├── result: #23
+    │       │           ├── label: @26
+    │       │           ├── result: #27
     │       │           ├── body[0] > let:
-    │       │           │   ├── local: #19
+    │       │           │   ├── local: #23
     │       │           │   └── value: 0x1p-1 : f64
     │       │           ├── body[1] > let:
-    │       │           │   ├── local: #20
+    │       │           │   ├── local: #24
     │       │           │   └── value: 0x1p-1 : f64
     │       │           ├── body[2] > let:
-    │       │           │   ├── local: #21
+    │       │           │   ├── local: #25
     │       │           │   └── value: 0x1p-1 : f64
     │       │           ├── body[3] > assign:
-    │       │           │   ├── place: #23
+    │       │           │   ├── place: #27
     │       │           │   └── value > record:
     │       │           │       ├── type: {f64, f64, f64}
-    │       │           │       ├── members[0] > member 0: local #19 : f64
-    │       │           │       ├── members[1] > member 1: local #20 : f64
-    │       │           │       └── members[2] > member 2: local #21 : f64
-    │       │           └── body[4]: leave @22
-    │       ├── body[15] > eval > call:
+    │       │           │       ├── members[0] > member 0: local #23 : f64
+    │       │           │       ├── members[1] > member 1: local #24 : f64
+    │       │           │       └── members[2] > member 2: local #25 : f64
+    │       │           └── body[4]: leave @26
+    │       ├── body[16] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #25
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #29
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_f64
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: f64
     │       │       │       ├── index: 0
-    │       │       │       └── value: local #24 : {f64, f64, f64}
+    │       │       │       └── value: local #28 : {f64, f64, f64}
     │       │       └── layout: %primitives$String
-    │       ├── body[16] > eval > call:
+    │       ├── body[17] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #26
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #30
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_f64
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: f64
     │       │       │       ├── index: 2
-    │       │       │       └── value: local #24 : {f64, f64, f64}
+    │       │       │       └── value: local #28 : {f64, f64, f64}
     │       │       └── layout: %primitives$String
-    │       ├── body[17] > let:
-    │       │   ├── local: #31
+    │       ├── body[18] > let:
+    │       │   ├── local: #35
     │       │   └── value > call:
     │       │       ├── type: {{f64, f64, f64}, i32, [3 x f32]}
     │       │       ├── fn: app$mirror(app$Pair)
     │       │       └── args[0] > expand:
     │       │           ├── type: {{f64, f64, f64}, i32, [3 x f32]}
-    │       │           ├── label: @29
-    │       │           ├── result: #30
+    │       │           ├── label: @33
+    │       │           ├── result: #34
     │       │           ├── body[0] > let:
-    │       │           │   ├── local: #27
+    │       │           │   ├── local: #31
     │       │           │   └── value: 7 : i32
     │       │           ├── body[1] > let:
-    │       │           │   ├── local: #28
+    │       │           │   ├── local: #32
     │       │           │   └── value > record:
     │       │           │       ├── type: [3 x f32]
     │       │           │       ├── members[0] > member 0: 0x1p+0 : f32
     │       │           │       ├── members[1] > member 1: 0x1p+1 : f32
     │       │           │       └── members[2] > member 2: 0x1.8p+1 : f32
     │       │           ├── body[2] > assign:
-    │       │           │   ├── place: #30
+    │       │           │   ├── place: #34
     │       │           │   └── value > record:
     │       │           │       ├── type: {{f64, f64, f64}, i32, [3 x f32]}
-    │       │           │       ├── members[0] > member 1: local #27 : i32
-    │       │           │       ├── members[1] > member 2: local #28 : [3 x f32]
-    │       │           │       └── members[2] > member 0: local #24 : {f64, f64, f64}
-    │       │           └── body[3]: leave @29
-    │       ├── body[18] > eval > call:
+    │       │           │       ├── members[0] > member 1: local #31 : i32
+    │       │           │       ├── members[1] > member 2: local #32 : [3 x f32]
+    │       │           │       └── members[2] > member 0: local #28 : {f64, f64, f64}
+    │       │           └── body[3]: leave @33
+    │       ├── body[19] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #32
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #36
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #31 : {{f64, f64, f64}, i32, [3 x f32]}
+    │       │       │       └── value: local #35 : {{f64, f64, f64}, i32, [3 x f32]}
     │       │       └── layout: %primitives$String
-    │       ├── body[19] > eval > call:
+    │       ├── body[20] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #33
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #37
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_f32
@@ -647,17 +686,18 @@
     │       │       │           ├── args[0] > offset:
     │       │       │           │   ├── within: {{f64, f64, f64}, i32, [3 x f32]}
     │       │       │           │   ├── path: 2
-    │       │       │           │   └── base: address of #31 : ptr
+    │       │       │           │   └── base: address of #35 : ptr
     │       │       │           ├── args[1]: 1 : i64
     │       │       │           ├── args[2]: 3 : i64
     │       │       │           └── args[3]: 4 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[20] > eval > call:
+    │       ├── body[21] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #34
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #38
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_f64
@@ -667,120 +707,124 @@
     │       │       │       └── value > member:
     │       │       │           ├── type: {f64, f64, f64}
     │       │       │           ├── index: 0
-    │       │       │           └── value: local #31 : {{f64, f64, f64}, i32, [3 x f32]}
+    │       │       │           └── value: local #35 : {{f64, f64, f64}, i32, [3 x f32]}
     │       │       └── layout: %primitives$String
-    │       ├── body[21] > let:
-    │       │   ├── local: #39
+    │       ├── body[22] > let:
+    │       │   ├── local: #43
     │       │   └── value > call:
     │       │       ├── type: packed {i64, i32}
     │       │       ├── fn: app$flip(app$Tagged)
     │       │       └── args[0] > expand:
     │       │           ├── type: packed {i64, i32}
-    │       │           ├── label: @37
-    │       │           ├── result: #38
+    │       │           ├── label: @41
+    │       │           ├── result: #42
     │       │           ├── body[0] > let:
-    │       │           │   ├── local: #35
+    │       │           │   ├── local: #39
     │       │           │   └── value: 3 : i32
     │       │           ├── body[1] > let:
-    │       │           │   ├── local: #36
+    │       │           │   ├── local: #40
     │       │           │   └── value: 41 : i64
     │       │           ├── body[2] > assign:
-    │       │           │   ├── place: #38
+    │       │           │   ├── place: #42
     │       │           │   └── value > record:
     │       │           │       ├── type: packed {i64, i32}
-    │       │           │       ├── members[0] > member 1: local #35 : i32
-    │       │           │       └── members[1] > member 0: local #36 : i64
-    │       │           └── body[3]: leave @37
-    │       ├── body[22] > eval > call:
+    │       │           │       ├── members[0] > member 1: local #39 : i32
+    │       │           │       └── members[1] > member 0: local #40 : i64
+    │       │           └── body[3]: leave @41
+    │       ├── body[23] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #40
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #44
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #39 : packed {i64, i32}
+    │       │       │       └── value: local #43 : packed {i64, i32}
     │       │       └── layout: %primitives$String
-    │       ├── body[23] > eval > call:
+    │       ├── body[24] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #41
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #45
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: i64
     │       │       │       ├── index: 0
-    │       │       │       └── value: local #39 : packed {i64, i32}
+    │       │       │       └── value: local #43 : packed {i64, i32}
     │       │       └── layout: %primitives$String
-    │       ├── body[24] > let:
-    │       │   ├── local: #51
+    │       ├── body[25] > let:
+    │       │   ├── local: #55
     │       │   └── value > call:
     │       │       ├── type: {i32, f32, packed {i64, i32}}
     │       │       ├── fn: app$nest(app$Nested)
     │       │       └── args[0] > expand:
     │       │           ├── type: {i32, f32, packed {i64, i32}}
-    │       │           ├── label: @49
-    │       │           ├── result: #50
+    │       │           ├── label: @53
+    │       │           ├── result: #54
     │       │           ├── body[0] > let:
-    │       │           │   ├── local: #42
+    │       │           │   ├── local: #46
     │       │           │   └── value: 5 : i32
     │       │           ├── body[1] > let:
-    │       │           │   ├── local: #47
+    │       │           │   ├── local: #51
     │       │           │   └── value > expand:
     │       │           │       ├── type: packed {i64, i32}
-    │       │           │       ├── label: @45
-    │       │           │       ├── result: #46
+    │       │           │       ├── label: @49
+    │       │           │       ├── result: #50
     │       │           │       ├── body[0] > let:
-    │       │           │       │   ├── local: #43
+    │       │           │       │   ├── local: #47
     │       │           │       │   └── value: 8 : i32
     │       │           │       ├── body[1] > let:
-    │       │           │       │   ├── local: #44
+    │       │           │       │   ├── local: #48
     │       │           │       │   └── value: 21 : i64
     │       │           │       ├── body[2] > assign:
-    │       │           │       │   ├── place: #46
+    │       │           │       │   ├── place: #50
     │       │           │       │   └── value > record:
     │       │           │       │       ├── type: packed {i64, i32}
-    │       │           │       │       ├── members[0] > member 1: local #43 : i32
-    │       │           │       │       └── members[1] > member 0: local #44 : i64
-    │       │           │       └── body[3]: leave @45
+    │       │           │       │       ├── members[0] > member 1: local #47 : i32
+    │       │           │       │       └── members[1] > member 0: local #48 : i64
+    │       │           │       └── body[3]: leave @49
     │       │           ├── body[2] > let:
-    │       │           │   ├── local: #48
+    │       │           │   ├── local: #52
     │       │           │   └── value: 0x1.8p+1 : f32
     │       │           ├── body[3] > assign:
-    │       │           │   ├── place: #50
+    │       │           │   ├── place: #54
     │       │           │   └── value > record:
     │       │           │       ├── type: {i32, f32, packed {i64, i32}}
-    │       │           │       ├── members[0] > member 0: local #42 : i32
-    │       │           │       ├── members[1] > member 2: local #47 : packed {i64, i32}
-    │       │           │       └── members[2] > member 1: local #48 : f32
-    │       │           └── body[4]: leave @49
-    │       ├── body[25] > eval > call:
+    │       │           │       ├── members[0] > member 0: local #46 : i32
+    │       │           │       ├── members[1] > member 2: local #51 : packed {i64, i32}
+    │       │           │       └── members[2] > member 1: local #52 : f32
+    │       │           └── body[4]: leave @53
+    │       ├── body[26] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #52
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #56
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 0
-    │       │       │       └── value: local #51 : {i32, f32, packed {i64, i32}}
+    │       │       │       └── value: local #55 : {i32, f32, packed {i64, i32}}
     │       │       └── layout: %primitives$String
-    │       ├── body[26] > eval > call:
+    │       ├── body[27] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #53
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #57
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
@@ -790,14 +834,15 @@
     │       │       │       └── value > member:
     │       │       │           ├── type: packed {i64, i32}
     │       │       │           ├── index: 2
-    │       │       │           └── value: local #51 : {i32, f32, packed {i64, i32}}
+    │       │       │           └── value: local #55 : {i32, f32, packed {i64, i32}}
     │       │       └── layout: %primitives$String
-    │       ├── body[27] > eval > call:
+    │       ├── body[28] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #54
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #58
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -807,24 +852,25 @@
     │       │       │       └── value > member:
     │       │       │           ├── type: packed {i64, i32}
     │       │       │           ├── index: 2
-    │       │       │           └── value: local #51 : {i32, f32, packed {i64, i32}}
+    │       │       │           └── value: local #55 : {i32, f32, packed {i64, i32}}
     │       │       └── layout: %primitives$String
-    │       ├── body[28] > eval > call:
+    │       ├── body[29] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #55
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #59
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_f32
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: f32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #51 : {i32, f32, packed {i64, i32}}
+    │       │       │       └── value: local #55 : {i32, f32, packed {i64, i32}}
     │       │       └── layout: %primitives$String
-    │       ├── body[29] > let:
-    │       │   ├── local: #56
+    │       ├── body[30] > let:
+    │       │   ├── local: #60
     │       │   └── value > call:
     │       │       ├── type: packed {i64, i32, [0 x void]}
     │       │       ├── fn: app$widen(app$Gap)
@@ -833,36 +879,38 @@
     │       │           ├── fn: app$gap(%primitives$I32, %primitives$I64)
     │       │           ├── args[0]: 4 : i32
     │       │           └── args[1]: 9 : i64
-    │       ├── body[30] > eval > call:
+    │       ├── body[31] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #57
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #61
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #56 : packed {i64, i32, [0 x void]}
+    │       │       │       └── value: local #60 : packed {i64, i32, [0 x void]}
     │       │       └── layout: %primitives$String
-    │       ├── body[31] > eval > call:
+    │       ├── body[32] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #58
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #62
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: i64
     │       │       │       ├── index: 0
-    │       │       │       └── value: local #56 : packed {i64, i32, [0 x void]}
+    │       │       │       └── value: local #60 : packed {i64, i32, [0 x void]}
     │       │       └── layout: %primitives$String
-    │       ├── body[32] > let:
-    │       │   ├── local: #59
+    │       ├── body[33] > let:
+    │       │   ├── local: #63
     │       │   └── value > call:
     │       │       ├── type: packed {{i64, [0 x void]}, i32}
     │       │       ├── fn: app$bump(app$Wrapped)
@@ -871,26 +919,28 @@
     │       │           ├── fn: app$wrapped(%primitives$I32, %primitives$I64)
     │       │           ├── args[0]: 5 : i32
     │       │           └── args[1]: 11 : i64
-    │       ├── body[33] > eval > call:
+    │       ├── body[34] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #60
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #64
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
     │       │       │   └── args[0] > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #59 : packed {{i64, [0 x void]}, i32}
+    │       │       │       └── value: local #63 : packed {{i64, [0 x void]}, i32}
     │       │       └── layout: %primitives$String
-    │       ├── body[34] > eval > call:
+    │       ├── body[35] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #61
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #65
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -900,18 +950,19 @@
     │       │       │       └── value > member:
     │       │       │           ├── type: {i64, [0 x void]}
     │       │       │           ├── index: 0
-    │       │       │           └── value: local #59 : packed {{i64, [0 x void]}, i32}
+    │       │       │           └── value: local #63 : packed {{i64, [0 x void]}, i32}
     │       │       └── layout: %primitives$String
-    │       ├── body[35] > eval > call:
+    │       ├── body[36] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: app$addTo(%primitives$I64)
     │       │   └── args[0]: 1000 : i64
-    │       ├── body[36] > eval > call:
+    │       ├── body[37] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #62
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #66
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -920,16 +971,17 @@
     │       │       │       ├── fn: app$counter()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[37] > eval > call:
+    │       ├── body[38] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: app$reset()
     │       │   └── args:
-    │       ├── body[38] > eval > call:
+    │       ├── body[39] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #63
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #67
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -937,31 +989,14 @@
     │       │       │       ├── type: i64
     │       │       │       ├── fn: app$counter()
     │       │       │       └── args:
-    │       │       └── layout: %primitives$String
-    │       ├── body[39] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #64
-    │       │       ├── scope: %2
-    │       │       ├── value > runtime:
-    │       │       │   ├── type: handle
-    │       │       │   ├── fn: zane_text_i64
-    │       │       │   └── args[0] > call:
-    │       │       │       ├── type: i64
-    │       │       │       ├── fn: app$counted(%primitives$I64)
-    │       │       │       └── args[0]: 10 : i64
     │       │       └── layout: %primitives$String
     │       ├── body[40] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$addTo(%primitives$I64)
-    │       │   └── args[0]: 1 : i64
-    │       ├── body[41] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #65
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #68
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -970,16 +1005,36 @@
     │       │       │       ├── fn: app$counted(%primitives$I64)
     │       │       │       └── args[0]: 10 : i64
     │       │       └── layout: %primitives$String
+    │       ├── body[41] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: app$addTo(%primitives$I64)
+    │       │   └── args[0]: 1 : i64
     │       ├── body[42] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #69
+    │       │       ├── scope: %5
+    │       │       ├── value > runtime:
+    │       │       │   ├── type: handle
+    │       │       │   ├── fn: zane_text_i64
+    │       │       │   └── args[0] > call:
+    │       │       │       ├── type: i64
+    │       │       │       ├── fn: app$counted(%primitives$I64)
+    │       │       │       └── args[0]: 10 : i64
+    │       │       └── layout: %primitives$String
+    │       ├── body[43] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: app$reset()
     │       │   └── args:
-    │       ├── body[43] > eval > call:
+    │       ├── body[44] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #66
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #70
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -988,12 +1043,13 @@
     │       │       │       ├── fn: app$helper()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[44] > eval > call:
+    │       ├── body[45] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #67
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #71
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1002,12 +1058,13 @@
     │       │       │       ├── fn: lib$helper()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[45] > eval > call:
+    │       ├── body[46] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #68
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #72
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1016,12 +1073,13 @@
     │       │       │       ├── fn: app$named()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[46] > eval > call:
+    │       ├── body[47] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #69
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #73
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1030,12 +1088,13 @@
     │       │       │       ├── fn: lib$named()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[47] > eval > call:
+    │       ├── body[48] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #70
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #74
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i32
@@ -1045,12 +1104,13 @@
     │       │       │       ├── args[0]: 40 : i32
     │       │       │       └── args[1]: 2 : i32
     │       │       └── layout: %primitives$String
-    │       ├── body[48] > eval > call:
+    │       ├── body[49] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #71
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #75
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1059,12 +1119,13 @@
     │       │       │       ├── fn: lib$widen(%primitives$I64)
     │       │       │       └── args[0]: 3 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[49] > eval > call:
+    │       ├── body[50] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #72
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #76
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1073,12 +1134,13 @@
     │       │       │       ├── fn: app$definedHere(%primitives$I64)
     │       │       │       └── args[0]: 1 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[50] > eval > call:
+    │       ├── body[51] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #73
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #77
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1087,12 +1149,13 @@
     │       │       │       ├── fn: lib$definedHere(%primitives$I64)
     │       │       │       └── args[0]: 1 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[51] > eval > call:
+    │       ├── body[52] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #74
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #78
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1101,12 +1164,13 @@
     │       │       │       ├── fn: lib$once(%primitives$I64)
     │       │       │       └── args[0]: 2 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[52] > eval > call:
+    │       ├── body[53] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #75
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #79
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1115,12 +1179,13 @@
     │       │       │       ├── fn: lib$useOnce()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[53] > eval > call:
+    │       ├── body[54] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #76
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #80
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1129,12 +1194,13 @@
     │       │       │       ├── fn: lib$onceAlias(%primitives$I64)
     │       │       │       └── args[0]: 3 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[54] > eval > call:
+    │       ├── body[55] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #77
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #81
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1143,12 +1209,13 @@
     │       │       │       ├── fn: lib$onceIndirect(%primitives$I64)
     │       │       │       └── args[0]: 4 : i64
     │       │       └── layout: %primitives$String
-    │       ├── body[55] > eval > call:
+    │       ├── body[56] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #78
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #82
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1157,12 +1224,13 @@
     │       │       │       ├── fn: lib$onceStarted()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[56] > eval > call:
+    │       ├── body[57] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #79
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #83
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1171,12 +1239,13 @@
     │       │       │       ├── fn: lib$onceValue()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[57] > eval > call:
+    │       ├── body[58] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #80
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #84
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1185,12 +1254,13 @@
     │       │       │       ├── fn: lib$onceHelped()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[58] > eval > call:
+    │       ├── body[59] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #81
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #85
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1199,16 +1269,17 @@
     │       │       │       ├── fn: lib$oncePointed()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[59] > eval > call:
+    │       ├── body[60] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lib$onceShare(%primitives$I64)
     │       │   └── args[0]: 7 : i64
-    │       ├── body[60] > eval > call:
+    │       ├── body[61] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #82
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #86
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1217,12 +1288,13 @@
     │       │       │       ├── fn: lib$onceShared()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[61] > eval > call:
+    │       ├── body[62] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #83
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #87
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1231,12 +1303,13 @@
     │       │       │       ├── fn: lib$onceTokenSame()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[62] > eval > call:
+    │       ├── body[63] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #84
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #88
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1245,16 +1318,17 @@
     │       │       │       ├── fn: lib$oncePointersSame()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[63] > eval > call:
+    │       ├── body[64] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lib$onceKeep(%primitives$I64)
     │       │   └── args[0]: 8 : i64
-    │       ├── body[64] > eval > call:
+    │       ├── body[65] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #85
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #89
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1263,12 +1337,13 @@
     │       │       │       ├── fn: lib$onceKept()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[65] > eval > call:
+    │       ├── body[66] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #86
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #90
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1277,12 +1352,13 @@
     │       │       │       ├── fn: lib$onceCallSame()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[66] > eval > call:
+    │       ├── body[67] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #87
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #91
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1291,12 +1367,13 @@
     │       │       │       ├── fn: lib$onceSetupRuns()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[67] > eval > call:
+    │       ├── body[68] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #88
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #92
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1305,12 +1382,13 @@
     │       │       │       ├── fn: lib$onceSetupSame()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[68] > eval > call:
+    │       ├── body[69] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #89
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #93
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1319,12 +1397,13 @@
     │       │       │       ├── fn: lib$onceExternalRuns()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[69] > eval > call:
+    │       ├── body[70] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #90
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #94
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1333,12 +1412,13 @@
     │       │       │       ├── fn: lib$primed()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[70] > eval > call:
+    │       ├── body[71] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #91
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #95
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1347,12 +1427,13 @@
     │       │       │       ├── fn: lib$primedRuns()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[71] > eval > call:
+    │       ├── body[72] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #92
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #96
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1361,12 +1442,13 @@
     │       │       │       ├── fn: lib$wasWarmed()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[72] > eval > call:
+    │       ├── body[73] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #93
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #97
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1375,12 +1457,13 @@
     │       │       │       ├── fn: lib$parsed()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[73] > eval > call:
+    │       ├── body[74] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #94
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #98
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1389,12 +1472,13 @@
     │       │       │       ├── fn: lib$gnuFound()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[74] > eval > call:
+    │       ├── body[75] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #95
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #99
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1403,12 +1487,13 @@
     │       │       │       ├── fn: app$result()
     │       │       │       └── args:
     │       │       └── layout: %primitives$String
-    │       ├── body[75] > eval > call:
+    │       ├── body[76] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: app$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #96
-    │       │       ├── scope: %2
+    │       │   ├── fn: app$show(this app$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #100
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -1417,7 +1502,7 @@
     │       │       │       ├── fn: app$args(%primitives$I64)
     │       │       │       └── args[0]: 21 : i64
     │       │       └── layout: %primitives$String
-    │       └── body[76] > return: unit : void
+    │       └── body[77] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: app$twice(%primitives$I64)
     │   ├── params[0]: local #1 : i64
@@ -1427,21 +1512,22 @@
     │       ├── fn: app$twice(%primitives$I64).ffi
     │       └── args[0]: local #1 : i64
     ├── funcs[3] > func:
-    │   ├── symbol: app$show(%primitives$String)
-    │   ├── params[0]: local #1 : handle
+    │   ├── symbol: app$show(this app$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: local #1 : handle
+    │       │   └── args[0]: local #2 : handle
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0] > held:
-    │       │       ├── local: #2
-    │       │       ├── scope: %3
+    │       │       ├── local: #3
+    │       │       ├── scope: %4
     │       │       ├── value: "\n" : handle
     │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void

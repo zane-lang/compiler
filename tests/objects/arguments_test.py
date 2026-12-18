@@ -34,7 +34,7 @@ Int seven() => Int(7);
 
 Int read(runtime &@runtime$Runtime) => runtime:arguments():size();
 
-Unit main() {{
+Unit main(runtime @runtime$Runtime) {{
 	n Int = {call};
 	return Unit();
 }}
@@ -42,8 +42,8 @@ Unit main() {{
 
 # A marked call that reads the arguments in the root, one that reads them
 # through a library's verb, and one that reads nothing.
-READS_IN_ROOT = "comptime read(@program$runtime)"
-READS_IN_LIBRARY = "comptime counts$count(@program$runtime)"
+READS_IN_ROOT = "comptime read(runtime)"
+READS_IN_LIBRARY = "comptime counts$count(runtime)"
 READS_NOTHING = "comptime seven()"
 
 

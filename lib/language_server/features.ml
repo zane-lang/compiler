@@ -171,11 +171,8 @@ let is_intrinsic_type ns name =
    type and its constructors, or each overload a call to it may resolve to. *)
 let intrinsic_lines spelling =
   let ns, name = split_spelling spelling in
-  match I.find_value ns name with
-  | Some ty -> [ spelling ^ " " ^ Ty.to_string ty ]
-  | None ->
-      let head = if is_intrinsic_type ns name then [ "type " ^ spelling ] else [] in
-      head @ List.sort_uniq compare (List.map I.signature_text (I.signatures spelling))
+  let head = if is_intrinsic_type ns name then [ "type " ^ spelling ] else [] in
+  head @ List.sort_uniq compare (List.map I.signature_text (I.signatures spelling))
 
 let intrinsic_hover spelling =
   let ns, _ = split_spelling spelling in
@@ -377,7 +374,7 @@ let document_symbols encoding (d : P.document) =
                     (fun (f : N.Body_field.t) -> let n, s = named f.N.Body_field.name in symbol n `Member f.N.Body_field.span s)
                     cs )
             | N.Mould.Enum ms -> (`Enum, List.filter_map (fun (m : N.Name.t) -> symbol m.N.Name.text `Member m.N.Name.span m.N.Name.span) ms)
-            | N.Mould.Handle _ -> (`Type, []))
+            | N.Mould.Handle _ | N.Mould.Extern _ -> (`Type, []))
         | N.Type_or_moulded.Raw _ -> (`Type, [])
       in
       let decl (x : N.Decl.t) =
@@ -506,16 +503,11 @@ let intrinsic_detail lines =
 
 (* [subject] is the type of the value before `:` or `!`, when the check
    reached the cursor and found it. *)
-let intrinsic_items site ~types_only ~subject ~root =
+let intrinsic_items site ~types_only ~subject =
   let doc spelling = Tst.Intrinsic_docs.find spelling in
   match site with
   | Namespace_name ->
-      List.filter_map
-        (fun ns ->
-          if ns = "program" && not root then None
-          else Some (item ?documentation:(doc ("@" ^ ns ^ "$")) ~insert:(ns ^ "$") ns `Module))
-        I.namespaces
-  | Namespace_member { namespace; _ } when namespace = "program" && not root -> []
+      List.map (fun ns -> item ?documentation:(doc ("@" ^ ns ^ "$")) ~insert:(ns ^ "$") ns `Module) I.namespaces
   | Namespace_member { namespace; call } ->
       let method_ = Option.is_some call in
       (* A method is called with `!` exactly when it is `mut`, and its subject
@@ -531,7 +523,7 @@ let intrinsic_items site ~types_only ~subject ~root =
             | I.Method_entry -> (
                 method_ && List.exists callable e.I.signatures)
             | I.Type_entry -> not method_
-            | I.Value_entry | I.Function_entry -> not (method_ || types_only)
+            | I.Function_entry -> not (method_ || types_only)
           in
           if not wanted then None
           else
@@ -539,13 +531,12 @@ let intrinsic_items site ~types_only ~subject ~root =
             let kind =
               match e.I.kind with
               | I.Type_entry -> `Struct
-              | I.Value_entry -> `Constant
               | I.Function_entry -> `Function
               | I.Method_entry -> `Method
             in
             let lines =
               match e.I.kind with
-              | I.Type_entry | I.Value_entry -> intrinsic_lines spelling
+              | I.Type_entry -> intrinsic_lines spelling
               | I.Function_entry | I.Method_entry -> List.sort_uniq compare (List.map I.signature_text e.I.signatures)
             in
             Some (item ?detail:(intrinsic_detail lines) ?documentation:(doc spelling) e.I.name kind))
@@ -657,15 +648,10 @@ let completion encoding t (d : P.document) (line, character) =
       | Index.Map_member -> `Property
       | Index.Method_member -> `Method)
   in
-  let root =
-    match (if Option.is_some index then index else fallback) with
-    | Some (index : Index.t) -> index.Index.reaches_program ~path:d.P.path ~offset:start
-    | None -> false
-  in
   let intrinsics site =
     let types_only = match probe with Some (_, Uses.Type_in _) -> true | _ -> false in
     let subject = match probe with Some (_, Uses.Member_of { ty; _ }) -> Some ty | _ -> None in
-    intrinsic_items site ~types_only ~subject ~root
+    intrinsic_items site ~types_only ~subject
   in
   let items =
     match (intrinsic_site text start, probe, trigger) with

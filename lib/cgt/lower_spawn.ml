@@ -124,8 +124,8 @@ let specialized st ctx span (v : verb) args =
 
 (* A spawned call to an intrinsic, which has no function of its own, runs
    through a function named `zane.intrinsic.N` that takes the call's
-   arguments and makes the call. An argument the program has, such as
-   `@program$console`, stays where the call reads it. A `mut` method's
+   arguments and makes the call. A capability's one instance, such as the
+   console, stays where the call reads it. A `mut` method's
    subject that is a place of the program's is the function's own `mut`
    subject, `this`, lent by its address as a declared method's subject is
    (low-L6), so the call writes the caller's place. *)
@@ -135,7 +135,7 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
   let abort = Option.map (Tty.subst (Tst.Call.instance callee)) s.S.abort in
   let is_mut =
     match args with
-    | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } :: _ -> false
+    | T.Arg.Value { T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _) | T.Expr.Foreign_global _; _ } :: _ -> false
     (* Default: a call with a subject writes it when the verb is [mut], unless the subject is an
        intrinsic name. *)
     | _ :: _ -> s.S.is_mut
@@ -145,7 +145,7 @@ let wrapped st span (callee : T.Verb_ref.t) args ret =
     List.mapi
       (fun i arg ->
         match arg with
-        | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _); _ } as a) -> (None, a)
+        | T.Arg.Value ({ T.Expr.node = T.Expr.Var (T.Name_ref.Intrinsic _) | T.Expr.Foreign_global _; _ } as a) -> (None, a)
         (* Default: only an intrinsic name is passed as it is; any other argument is bound to a
            fresh local. *)
         | T.Arg.Value a ->

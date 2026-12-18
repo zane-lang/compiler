@@ -11,15 +11,21 @@ I64 twice(x I64) foreign "twice";
 I64 thrice(x I64) foreign "thrice";
 String sourceName() foreign "source_name";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	show(String(twice(I64(21))));
-	show(String(thrice(I64(14))));
-	show(sourceName());
+Unit main(out Out) {
+	out!show(String(twice(I64(21))));
+	out!show(String(thrice(I64(14))));
+	out!show(sourceName());
 	return Unit();
 }

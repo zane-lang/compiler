@@ -14,7 +14,7 @@ Int picked() {
 	return @operators$add(@operators$multiply(a, Int(10)), @operators$add(b, xs[Int(1)]));
 }
 
-@primitives$Unit main() {
-	@program$console!print(@primitives$String(picked()));
+@primitives$Unit main(console @runtime$Console) {
+	console!print(@primitives$String(picked()));
 	return @primitives$Unit();
 }

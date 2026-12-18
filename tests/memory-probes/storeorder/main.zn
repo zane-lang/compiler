@@ -23,16 +23,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 type Engine = #struct { power Int; label String; }
@@ -51,19 +57,19 @@ Int growAndGive(this ListRef[Int], n Int) mut {
 type Box = #struct { items ListRef[Int]; }
 Box() => init{ items = @primitives$ListRef(Int); }
 
-Unit main() {
+Unit main(out Out) {
 	ints ListRef[Int] = @primitives$ListRef(Int);
 	ints!push(Int(1));
 	pad ListRef[Int] = @primitives$ListRef(Int);
 	pad!push(Int(0));
 	ints[Int(1)] = ints!growAndGive(Int(1000));
-	check(String("value element store whose right side grows the list"), @operators$equal(ints[Int(1)], Int(4242)));
+	out!check(String("value element store whose right side grows the list"), @operators$equal(ints[Int(1)], Int(4242)));
 
 	engines ListRef[^Engine] = @primitives$ListRef(^Engine);
 	engines!push(Engine(Int(1), String("e")));
 	pad2 ListRef[^Engine] = @primitives$ListRef(^Engine);
 	pad2!push(Engine(Int(0), String("p")));
 	engines[Int(1)] = engines!growAndMake(Int(1000));
-	check(String("owner element store whose right side grows the list"), @operators$equal(engines[Int(1)].power, Int(4242)));
+	out!check(String("owner element store whose right side grows the list"), @operators$equal(engines[Int(1)].power, Int(4242)));
 	return Unit();
 }

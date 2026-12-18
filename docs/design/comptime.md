@@ -34,7 +34,7 @@ body is typed (ct-K2):
 |---|---|
 | The marked call is a function call, a `:` method call, a constructor call, or a call through a function value; never a `!` call, and never a call to a verb that declares a `@concepts$Block[T]` parameter | §5.6, syntax.md §4.10 |
 | Its result type is a value type (`Type_decls.is_value`), so no reference, capability or handle crosses into the program | §5.6 |
-| Each local it names has a value that the statements before it fix from literals, constants, foreign variables and other marked calls (ct-K2) | §5.3, §5.6 |
+| Each local it names has a value that the statements before it fix from literals, constants, capability parameters and other marked calls (ct-K2) | §5.3, §5.6 |
 | No call in its arguments, other than another marked call, is given a value that reaches a capability, through fields or elements at any depth, since such a call could read capability-backed state outside a marked call; a lambda in the arguments is held to the same rule unless it is given to the marked call itself, in which it runs | §5.6, conservatively |
 | Nothing in it, handlers included, leaves the verb it is in: no `abort`, and no `return` but a match arm's | §5.6: "the whole expression is one constant" |
 
@@ -100,9 +100,10 @@ omits an entry whose default exits, since the exit would end no block in
 the lifted function. Whether a statement taken writes
 capability-backed state is judged with the marked call's own writes (ct-K7).
 
-A foreign variable is fixed where it is declared, since a foreign
-capability has no setter: its declaration is taken, and a `!` call on it,
-which writes state outside the program, is not. A local bound inside the
+A capability parameter of an entry point is fixed, since it names the
+capability's one instance: the lifted function names that instance
+itself, and a `!` call on it, which writes state outside the program, is
+not taken. A local bound inside the
 marked expression is its own: a lambda's parameter, a handler's binder, a
 match arm's binder, and a local a block in it declares. A lambda's body is
 a body of its own, since a lambda names no local of the code around it.
@@ -123,7 +124,7 @@ default is named after its constructor's instance and the field's slot
 lifted body first runs the statements `Comptime_locals` took for the call
 (ct-K2), the program's `comptime` table (`Tst.Nodes.Program`) holding them by
 marked expression, so it needs nothing from the verb: a local it names is
-declared again there, a foreign variable with the same C global. The verb
+declared again there, a capability parameter as the same instance. The verb
 still runs those statements itself, for its own use of the locals. The lambda is never given a C entry, since C never calls
 it, and a verb holding a marked call is not written out where it is called
 (low-L11), so each marked expression is lifted once.
@@ -191,8 +192,9 @@ extension, and when none did, it removes such a file an earlier build left
 there ([`separate-compilation.md`](separate-compilation.md) sep-C3). The marker
 records the read, not the values: `zane` keys its cache of a marked object
 on the arguments it passed, and of an unmarked object on nothing else.
-Only the root package reaches `@program$runtime`, so a library's build,
-given `--no-root`, never writes the marker.
+Only an entry point receives the runtime (spec `effects.md` §6.6), so a
+library's build, given `--no-root`, writes the marker only when a marked
+call in one of its exported lambdas reads them.
 `Eval.explicit`'s `read_arguments` records the read, and `Comptime.run`
 returns it beside the program.
 

@@ -1,5 +1,8 @@
-/// A capability whose globals the root names, and which declares a foreign
-/// variable of its own, which only the root may.
+/// Foreign capabilities (ffi.md §5.1): each names a global its package
+/// defines with external linkage and declares with the type's C type, not
+/// `const` and not thread-local, reached by no other capability type, and
+/// a start-up function taking one non-`const` pointer to it and returning
+/// nothing.
 package lib;
 
 alias Unit = @primitives$Unit;
@@ -10,9 +13,14 @@ alias F32 = @primitives$F32;
 alias F64 = @primitives$F64;
 alias String = @primitives$String;
 
-type Io = #handle{ cType = "io_t"; }
-
-Unit make() {
-	io Io foreign "io_global";
-	return Unit();
-}
+type Io = #extern{ cType = "io_t"; global = "io_global"; init = "io_start"; }
+type Missing = #extern{ cType = "io_t"; global = "nowhere"; }
+type Undefined = #extern{ cType = "io_t"; global = "io_declared"; }
+type Local = #extern{ cType = "io_t"; global = "io_thread"; }
+type WrongType = #extern{ cType = "io_t"; global = "io_other"; }
+type Constant = #extern{ cType = "io_t"; global = "io_constant"; }
+type Again = #extern{ cType = "io_t"; global = "io_global"; }
+type NoStart = #extern{ cType = "io_t"; global = "io_a"; init = "nowhere"; }
+type Counted = #extern{ cType = "io_t"; global = "io_b"; init = "io_start_counted"; }
+type ConstStart = #extern{ cType = "io_t"; global = "io_c"; init = "io_start_const"; }
+type Bare = #extern{ cType = "io_t"; global = "io_d"; init = "io_start_bare"; }

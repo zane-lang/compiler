@@ -79,28 +79,34 @@ Box[T](held T Type) => init{ held; }
 (this Box[T Type])[n Int] => this.held;
 T unboxed(b Box[T Type]) => b[Int(0)];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
-	check(@operators$equal(fresh(Dial), Int(0)));
-	check(@operators$equal(fresh(Hue), Int(0)));
-	check(@operators$equal(fresh(Tick), Int(0)));
-	check(@operators$equal(named(Dial), Int(5)));
-	check(@operators$equal(named(Hue), Int(1)));
-	check(@operators$equal(named(Tick), Int(5)));
-	check(@operators$equal(doubled(Dial.at(Int(2))):read(), Int(4)));
-	check(@operators$equal(unboxed(Box(Dial.at(Int(3)))):read(), Int(3)));
-	check(@operators$equal(weighed(Dial.at(Int(1))), Int(11)));
-	check(@operators$equal(weighed(Hue.dim), Int(20)));
+Unit main(out Out) {
+	out!check(@operators$equal(fresh(Dial), Int(0)));
+	out!check(@operators$equal(fresh(Hue), Int(0)));
+	out!check(@operators$equal(fresh(Tick), Int(0)));
+	out!check(@operators$equal(named(Dial), Int(5)));
+	out!check(@operators$equal(named(Hue), Int(1)));
+	out!check(@operators$equal(named(Tick), Int(5)));
+	out!check(@operators$equal(doubled(Dial.at(Int(2))):read(), Int(4)));
+	out!check(@operators$equal(unboxed(Box(Dial.at(Int(3)))):read(), Int(3)));
+	out!check(@operators$equal(weighed(Dial.at(Int(1))), Int(11)));
+	out!check(@operators$equal(weighed(Hue.dim), Int(20)));
 	return Unit();
 }

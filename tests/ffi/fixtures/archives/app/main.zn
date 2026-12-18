@@ -13,24 +13,30 @@ alias String = @primitives$String;
 import one;
 import two;
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	show(String(one$version()));
-	show(String(two$version()));
-	show(String(one$aliased()));
-	show(String(two$aliased()));
-	show(String(one$indirect()));
-	show(String(two$indirect()));
-	show(String(one$root(I64(27))));
-	show(String(two$root(I64(27))));
-	show(String(one$hop(I64(10))));
-	show(String(two$hop(I64(10))));
-	show(String(one$seeded()));
-	show(String(two$seeded()));
+Unit main(out Out) {
+	out!show(String(one$version()));
+	out!show(String(two$version()));
+	out!show(String(one$aliased()));
+	out!show(String(two$aliased()));
+	out!show(String(one$indirect()));
+	out!show(String(two$indirect()));
+	out!show(String(one$root(I64(27))));
+	out!show(String(two$root(I64(27))));
+	out!show(String(one$hop(I64(10))));
+	out!show(String(two$hop(I64(10))));
+	out!show(String(one$seeded()));
+	out!show(String(two$seeded()));
 	return Unit();
 }

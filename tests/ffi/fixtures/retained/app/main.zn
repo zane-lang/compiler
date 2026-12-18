@@ -10,22 +10,27 @@ alias String = @primitives$String;
 
 import lib;
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	state lib$State foreign "lib_state";
-	show(String(lib$add(I64(2), I64(3))));
-	show(String(lib$square(I64(4))));
-	show(String(state!lib$next()));
-	show(String(state!lib$next()));
-	show(String(state!lib$next()));
+Unit main(out Out, state lib$State) {
+	out!show(String(lib$add(I64(2), I64(3))));
+	out!show(String(lib$square(I64(4))));
+	out!show(String(state!lib$next()));
+	out!show(String(state!lib$next()));
+	out!show(String(state!lib$next()));
 	state!lib$tokenRecord();
-	show(String(state:lib$tokenSame()));
-	show(String(lib$started()));
-	show(String(lib$fenced(I64(41))));
+	out!show(String(state:lib$tokenSame()));
+	out!show(String(lib$started()));
+	out!show(String(lib$fenced(I64(41))));
 	return Unit();
 }

@@ -744,7 +744,7 @@ extern "C" value zane_clang_interface(value args) {
 
 /* The global variables [bitcode]'s module defines for other modules to
    see, a weak definition among them, and the aliases it gives them: what
-   a foreign variable may name (spec ffi.md §5.1). */
+   a foreign capability's `global` may name (spec ffi.md §5.1). */
 extern "C" value zane_bitcode_defined_variables(value bitcode) {
   CAMLparam1(bitcode);
   CAMLlocal2(list, cell);

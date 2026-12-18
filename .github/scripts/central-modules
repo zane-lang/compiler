@@ -109,7 +109,7 @@ LITERAL_PAYLOADS = {
 INTRINSIC_SPELLINGS = {
     "lib/tst/check/name_values.ml": (
         1,
-        "only the root package reaches `@program$` (effects.md §6.6), a rule on the namespace a program writes",
+        "the retired `@program$` namespace is named to say where its capabilities went (effects.md §6.1), a rule on the namespace a program writes",
     ),
     "lib/tst/passes/verb_signatures.ml": (
         1,

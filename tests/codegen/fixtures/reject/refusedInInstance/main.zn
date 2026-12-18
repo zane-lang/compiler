@@ -9,9 +9,9 @@ alias Unit = @primitives$Unit;
 
 String shown(items @primitives$List[T Type]) => items:text();
 
-Unit main() {
+Unit main(console @runtime$Console) {
 	numbers @primitives$List[I64] = @primitives$List(I64);
 	numbers!push(I64(65));
-	@program$console!print(shown(numbers));
+	console!print(shown(numbers));
 	return Unit();
 }

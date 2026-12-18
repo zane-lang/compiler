@@ -10,9 +10,9 @@ type Conn = #handle{ cType = "conn_t"; free = "conn_free"; }
 
 ^Conn none() foreign "conn_none";
 
-Unit main() {
-	@program$console!print(String.escaped("before\n"));
+Unit main(console @runtime$Console) {
+	console!print(String.escaped("before\n"));
 	c Conn = none();
-	@program$console!print(String.escaped("after\n"));
+	console!print(String.escaped("after\n"));
 	return Unit();
 }

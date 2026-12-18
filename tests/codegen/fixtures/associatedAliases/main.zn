@@ -47,27 +47,33 @@ Int racked(k Rack[T Shooter]) => k.gun:damage();
 /// `T.Ammo` is exactly `Int`.
 T.Ammo rounds(s T Shooter) => Int(6);
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	m Soldier.Rifle = Musket(Int(5));
-	check(@operators$equal(m:damage(), Int(5)));
-	check(@operators$equal(Soldier.Rifle.caliber, Int(69)));
-	check(@operators$equal(volley(Soldier(Int(7))), Int(7)));
-	check(@operators$equal(fired(Soldier(Int(1)), Musket(Int(9))), Int(9)));
-	check(@operators$equal(rounds(Soldier(Int(1))), Int(6)));
+	out!check(@operators$equal(m:damage(), Int(5)));
+	out!check(@operators$equal(Soldier.Rifle.caliber, Int(69)));
+	out!check(@operators$equal(volley(Soldier(Int(7))), Int(7)));
+	out!check(@operators$equal(fired(Soldier(Int(1)), Musket(Int(9))), Int(9)));
+	out!check(@operators$equal(rounds(Soldier(Int(1))), Int(6)));
 	k Rack[Soldier] = Rack(Soldier(Int(4)));
-	check(@operators$equal(racked(k), Int(4)));
-	check(@operators$equal(k.spare, Int(2)));
+	out!check(@operators$equal(racked(k), Int(4)));
+	out!check(@operators$equal(k.spare, Int(2)));
 	return Unit();
 }

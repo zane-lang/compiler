@@ -98,6 +98,9 @@ and mould_to_node (x : Nodes.Mould.t) =
   | Handle x ->
       group "handle"
         (map_seq (fun (key, value) -> fields [ ("entry", Leaf (text key)); ("value", Leaf (text value)) ]) x)
+  | Extern x ->
+      group "extern"
+        (map_seq (fun (key, value) -> fields [ ("entry", Leaf (text key)); ("value", Leaf (text value)) ]) x)
 
 and generic_arg_to_node (x : Nodes.Generic_arg.t) =
   match x.Nodes.Generic_arg.node with
@@ -213,7 +216,6 @@ and expr_to_node (x : Nodes.Expr.t) =
   | IntLit x -> Leaf x
   | DecimalLit x -> Leaf x
   | StrLit x -> Leaf x
-  | Foreign_global x -> group "foreign_global" (Leaf (text x))
   | BoolLit x -> Leaf (string_of_bool x)
   | CollectionLit x -> group "collection" (map_seq expr_to_node x)
   | NameExpr x -> name_expr_to_node x

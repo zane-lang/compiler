@@ -21,14 +21,20 @@ Unit to(this I64, end I64, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -74,7 +80,7 @@ Bool sorted(order @primitives$List[I32], keys @primitives$List[I64]) {
 	return true;
 }
 
-Unit main() {
+Unit main(out Out) {
 	// copyRange from another list, then within one list both ways.
 	a @primitives$List[I64] = @primitives$List(I64);
 	b @primitives$List[I64] = @primitives$List(I64);
@@ -84,20 +90,20 @@ Unit main() {
 		b!push(@operators$multiply(i, I64(100)));
 	}
 	a!copyRange(I64(3), b, I64(5), I64(4));
-	check(@operators$conjoin(same(a[I64(2)], I64(2)), same(a[I64(3)], I64(500))));
-	check(@operators$conjoin(same(a[I64(6)], I64(800)), same(a[I64(7)], I64(7))));
+	out!check(@operators$conjoin(same(a[I64(2)], I64(2)), same(a[I64(3)], I64(500))));
+	out!check(@operators$conjoin(same(a[I64(6)], I64(800)), same(a[I64(7)], I64(7))));
 	a!copyRange(I64(1), b, I64(10), I64(1));
-	check(@operators$conjoin(same(a[I64(1)], I64(1000)), same(a[I64(2)], I64(2))));
+	out!check(@operators$conjoin(same(a[I64(1)], I64(1000)), same(a[I64(2)], I64(2))));
 	b!copyRange(I64(9), a, I64(1), I64(2));
-	check(@operators$conjoin(same(b[I64(9)], I64(1000)), same(b[I64(10)], I64(2))));
+	out!check(@operators$conjoin(same(b[I64(9)], I64(1000)), same(b[I64(10)], I64(2))));
 	a!copyRange(I64(4), b, I64(4), I64(0));
-	check(same(a[I64(4)], I64(600)));
+	out!check(same(a[I64(4)], I64(600)));
 	// Operands run in written order: the position before the list copied from.
 	sources @primitives$List[@primitives$List[I64]] = @primitives$List(@primitives$List[I64]);
 	sources!push(b);
 	o Order();
 	a!copyRange(o!note(I64(1), I64(2)), sources[o!note(I64(2), I64(1))], o!note(I64(3), I64(1)), o!note(I64(4), I64(1)));
-	check(@operators$conjoin(same(o.seen, I64(1234)), same(a[I64(2)], I64(100))));
+	out!check(@operators$conjoin(same(o.seen, I64(1234)), same(a[I64(2)], I64(100))));
 	// sortBy over keys with repeats, in runs of every shape.
 	keys @primitives$List[I64] = @primitives$List(I64);
 	order @primitives$List[I32] = @primitives$List(I32);
@@ -114,13 +120,13 @@ Unit main() {
 		order!push(I32.wrap(k));
 	}
 	order!sortBy(keys);
-	check(sorted(order, keys));
-	check(same(order:size(), I64(100)));
+	out!check(sorted(order, keys));
+	out!check(same(order:size(), I64(100)));
 	few @primitives$List[I32] = @primitives$List(I32);
 	few!push(I32.wrap(I64(3)));
 	few!push(I32.wrap(I64(1)));
 	few!sortBy(keys);
-	check(sorted(few, keys));
+	out!check(sorted(few, keys));
 	// A list that is an element is sorted where it is once the keys have
 	// run, though they grow the list holding it.
 	orders @primitives$List[@primitives$List[I32]] = @primitives$List(@primitives$List[I32]);
@@ -131,6 +137,6 @@ Unit main() {
 	}
 	orders!push(mixed);
 	orders[I64(1)]!sortBy(orders!grownFirst(keys));
-	check(@operators$conjoin(sorted(orders[I64(1)], keys), same(orders:size(), I64(65))));
+	out!check(@operators$conjoin(sorted(orders[I64(1)], keys), same(orders:size(), I64(65))));
 	return Unit();
 }

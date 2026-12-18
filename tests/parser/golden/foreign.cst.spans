@@ -1,13 +1,17 @@
-package | package ffi; type Fs = #ha … turn @primitives$Unit(); }
+package | package ffi; type Fs = #ex … turn @primitives$Unit(); }
   decl | package ffi
     name ffi | ffi
-  decl | type Fs = #handle{ cType = "zane_fs_t"; }
+  decl | type Fs = #extern{ cType = …  init = "zane_fs_start"; }
     name Fs | Fs
-    type_or_moulded | #handle{ cType = "zane_fs_t"; }
-      moulded | #handle{ cType = "zane_fs_t"; }
-        mould | handle{ cType = "zane_fs_t"; }
+    type_or_moulded | #extern{ cType = "zane_fs_ …  init = "zane_fs_start"; }
+      moulded | #extern{ cType = "zane_fs_ …  init = "zane_fs_start"; }
+        mould | extern{ cType = "zane_fs_t …  init = "zane_fs_start"; }
           entry cType | cType
           value zane_fs_t | "zane_fs_t"
+          entry global | global
+          value zane_fs | "zane_fs"
+          entry init | init
+          value zane_fs_start | "zane_fs_start"
         type_axis | #
   decl | type File = #handle{ cType … "; free = "zane_fclose"; }
     name File | File
@@ -109,29 +113,21 @@ package | package ffi; type Fs = #ha … turn @primitives$Unit(); }
             ident I64 | I64
       body | foreign "zane_deflater_total_in"
         symbol zane_deflater_total_in | "zane_deflater_total_in"
-  decl | files Fs foreign "zane_fs"
-    name files | files
-    type_expr | Fs
-      name_type | Fs
-        ident Fs | Fs
-    symbol zane_fs | "zane_fs"
-  decl | @primitives$Unit main() {  … turn @primitives$Unit(); }
-    verb_decl | @primitives$Unit main() {  … turn @primitives$Unit(); }
+  decl | @primitives$Unit main(file … turn @primitives$Unit(); }
+    verb_decl | @primitives$Unit main(file … turn @primitives$Unit(); }
       name main | main
+      param | files Fs
+        name files | files
+        param_type | Fs
+          type_expr | Fs
+            name_type | Fs
+              ident Fs | Fs
       ret_type | @primitives$Unit
         type_expr | @primitives$Unit
           name_type | @primitives$Unit
             package primitives | primitives
             ident Unit | Unit
-      body | { local Fs foreign "zane_f … turn @primitives$Unit(); }
-        statement | local Fs foreign "zane_fs";
-          stat | local Fs foreign "zane_fs";
-            decl | local Fs foreign "zane_fs"
-              name local | local
-              type_expr | Fs
-                name_type | Fs
-                  ident Fs | Fs
-              symbol zane_fs | "zane_fs"
+      body | { return @primitives$Unit(); }
         statement | return @primitives$Unit();
           stat | return @primitives$Unit();
             expr | @primitives$Unit()

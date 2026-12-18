@@ -64,19 +64,25 @@ Unit seat(this Bench[&T #Type], value &T) mut {
 
 (this Bench[&T #Type])[index Int] => this._seats[index];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	a Player(Int(1));
 	b Player(Int(2));
 	c Player(Int(3));
@@ -87,64 +93,64 @@ Unit main() {
 	picks!push(a);
 	picks!push(viaB);
 	picks!push(c);
-	check(@operators$equal(picks:size(), Int(3)));
-	check(@operators$equal(picks[Int(2)].score, Int(2)));
+	out!check(@operators$equal(picks:size(), Int(3)));
+	out!check(@operators$equal(picks[Int(2)].score, Int(2)));
 
 	// An element names its owner: a write to the owner shows through it,
 	// and a write through it reaches the owner.
 	a.score = Int(10);
-	check(@operators$equal(picks[Int(1)].score, Int(10)));
+	out!check(@operators$equal(picks[Int(1)].score, Int(10)));
 	picks[Int(3)]!set(Int(30));
-	check(@operators$equal(c.score, Int(30)));
+	out!check(@operators$equal(c.score, Int(30)));
 
 	// Repointed by assignment; the owner it named is untouched.
 	picks[Int(1)] = b;
-	check(@operators$equal(picks[Int(1)].score, Int(2)));
-	check(@operators$equal(a.score, Int(10)));
+	out!check(@operators$equal(picks[Int(1)].score, Int(2)));
+	out!check(@operators$equal(a.score, Int(10)));
 
 	// `remove` hands back the reference and keeps the order of the rest;
 	// `swapRemove` moves the last element into the freed place.
 	picks!push(a);
 	taken &Player = picks!remove(Int(2));
-	check(@operators$equal(taken.score, Int(2)));
-	check(@operators$equal(picks[Int(2)].score, Int(30)));
+	out!check(@operators$equal(taken.score, Int(2)));
+	out!check(@operators$equal(picks[Int(2)].score, Int(30)));
 	swapped &Player = picks!swapRemove(Int(1));
-	check(@operators$equal(swapped.score, Int(2)));
-	check(@operators$equal(picks[Int(1)].score, Int(10)));
-	check(@operators$equal(picks:size(), Int(2)));
+	out!check(@operators$equal(swapped.score, Int(2)));
+	out!check(@operators$equal(picks[Int(1)].score, Int(10)));
+	out!check(@operators$equal(picks:size(), Int(2)));
 
 	// A generic owner filled with an `&` type.
 	bench Bench(PlayerRef);
 	bench!seat(c);
 	bench!seat(viaB);
-	check(@operators$equal(bench[Int(1)].score, Int(30)));
-	check(@operators$equal(bench[Int(2)].score, Int(2)));
+	out!check(@operators$equal(bench[Int(1)].score, Int(30)));
+	out!check(@operators$equal(bench[Int(2)].score, Int(2)));
 
 	// A generic owner filled with a `^` type holds owners, which move in.
 	team Bench(^Player);
 	team!seat(Player(Int(50)));
-	check(@operators$equal(team[Int(1)].score, Int(50)));
+	out!check(@operators$equal(team[Int(1)].score, Int(50)));
 
 	// An `ArrayRef.refs` literal of references.
 	row @primitives$ArrayRef[&Player, 2] = @primitives$ArrayRef.refs([viaB, taken]);
-	check(@operators$equal(row[Int(1)].score, Int(2)));
+	out!check(@operators$equal(row[Int(1)].score, Int(2)));
 
 	// Every list primitive is built from a literal as an `ArrayRef` is:
 	// `List` and `ListRef` copy values, `ListRef.refs` mints or copies
 	// references, and `ListRef.roaming` moves owners in, in written order.
 	counts @primitives$List[Int] = @primitives$List([Int(4), Int(5), Int(6)]);
-	check(@operators$equal(counts[Int(3)], Int(6)));
+	out!check(@operators$equal(counts[Int(3)], Int(6)));
 	cells @primitives$ListRef[Int] = @primitives$ListRef([Int(7), Int(8)]);
-	check(@operators$equal(cells[Int(2)], Int(8)));
+	out!check(@operators$equal(cells[Int(2)], Int(8)));
 	pointed @primitives$ListRef[&Player] = @primitives$ListRef.refs([c, viaB]);
-	check(@operators$equal(pointed[Int(1)].score, Int(30)));
+	out!check(@operators$equal(pointed[Int(1)].score, Int(30)));
 	pointed!push(a);
-	check(@operators$equal(pointed:size(), Int(3)));
+	out!check(@operators$equal(pointed:size(), Int(3)));
 	owned @primitives$ListRef[^Player] = @primitives$ListRef.roaming([Player(Int(40)), Player(Int(41))]);
-	check(@operators$equal(owned[Int(2)].score, Int(41)));
+	out!check(@operators$equal(owned[Int(2)].score, Int(41)));
 
 	// `Array.fill` makes a value array as `ArrayRef.fill` makes its elements.
 	squares @primitives$Array[Int, 3] = @primitives$Array.fill(3, Int(i Int) => @operators$multiply(i, i));
-	check(@operators$equal(squares[Int(3)], Int(9)));
+	out!check(@operators$equal(squares[Int(3)], Int(9)));
 	return Unit();
 }

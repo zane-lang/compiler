@@ -1138,9 +1138,12 @@ let bundle_library_link ~cc ~target ~triple ~tm level dir work runtime =
   let system = library_system_libraries (Some target) in
   let obj = Filename.concat work "library.o"
   and output = Filename.concat work ("library" ^ shared_extension triple) in
-  (* A library as small as the runtime links with: no entry, and the sizes
-     of the contexts' ranges (runtime/zane.h). *)
+  (* A library as small as the runtime links with: no entry, a start-up
+     function that calls nothing, and the sizes of the contexts' ranges
+     (runtime/zane.h). *)
   stub_object ~triple ~tm obj (fun ctx m ->
+      let start = Llvm.define_function Cgt.Runtime.capabilities_start (Llvm.function_type (Llvm.void_type ctx) [||]) m in
+      ignore (Llvm.build_ret_void (Llvm.builder_at_end ctx (Llvm.entry_block start)));
       List.iter
         (fun name -> ignore (Llvm.define_global name (Llvm.const_int (Llvm.i64_type ctx) 0) m))
         [ "zane_fixed_region"; "zane_spawned_fixed_region" ]);

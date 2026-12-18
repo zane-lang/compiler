@@ -251,13 +251,19 @@ Int capped(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
 	return sum;
 }
 
-Unit say(text String) {
-	@program$console!print(@operators$concat(text, String.escaped("\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\n")));
 	return Unit();
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(out Out, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = argument(args, Int(1));
 	m Int = argument(args, Int(2));
 	broken Int = argument(args, Int(3));
@@ -288,16 +294,16 @@ Unit main() {
 		links!push(Link(l, next));
 		heads!push(l);
 	}
-	say(String(count(nodes, root, keys, m)));
-	say(String(pushed(nodes, root, keys, m)));
-	say(String(weighed(nodes, root, keys, m)));
-	say(String(stored(nodes, root, keys, m)));
-	say(String(chained(nodes, root, m)));
-	say(String(early(nodes, root, keys, m)));
-	say(String(chains(links, heads)));
-	say(String(nodes!grows(root, keys, m)));
-	say(String(latest(links, heads)));
-	say(String(skips(links, heads)));
-	say(String(capped(nodes, root, keys, m)));
+	out!say(String(count(nodes, root, keys, m)));
+	out!say(String(pushed(nodes, root, keys, m)));
+	out!say(String(weighed(nodes, root, keys, m)));
+	out!say(String(stored(nodes, root, keys, m)));
+	out!say(String(chained(nodes, root, m)));
+	out!say(String(early(nodes, root, keys, m)));
+	out!say(String(chains(links, heads)));
+	out!say(String(nodes!grows(root, keys, m)));
+	out!say(String(latest(links, heads)));
+	out!say(String(skips(links, heads)));
+	out!say(String(capped(nodes, root, keys, m)));
 	return Unit();
 }

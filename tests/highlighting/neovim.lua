@@ -90,8 +90,8 @@ local role_cases = {
     roles = { { 'controlflow', 'module.builtin' }, { 'repeat', 'function.builtin' }, { 'pkg', 'module' }, { 'method', 'function.method.call' } },
   },
   {
-    source = 'Unit main() { console Console(@program$console); return @primitives$Unit(); }',
-    roles = { { 'program', 'module.builtin' }, { '$console', 'constant.builtin', 1 }, { 'primitives', 'module.builtin' }, { '$Unit', 'type.builtin', 1 } },
+    source = 'Unit main() { root Root(@math$sqrt); return @primitives$Unit(); }',
+    roles = { { 'math', 'module.builtin' }, { '$sqrt', 'constant.builtin', 1 }, { 'primitives', 'module.builtin' }, { '$Unit', 'type.builtin', 1 } },
   },
   {
     source = 'type Vec = struct { x Int; } Vec(x Int) => init{x = x;}',

@@ -82,8 +82,9 @@ program linked from several objects wrote.
   each exported by its path, as `!gui.opengl$frame()`, and once more with a
   stamp, as a dependency compiled from source is. `viewer` is built from
   source and against the stamped object, and prints `yes` both times.
-  `golden/layout.noisy.err` is the error for a library package that reaches
-  `@program$`, which no package of a library's build may, and
+  `golden/layout.noisy.err` is the error for a library function that writes
+  the console it is passed, which only an entry point's body or a `mut`
+  method holding it may, and
   `golden/layout.not-given.err` the errors for `gui.opengl` importing
   packages the driver gave it no keys for.
 

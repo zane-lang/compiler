@@ -1,12 +1,12 @@
-/// A library package that reaches for the program's console, which no
-/// library package may.
+/// A library package whose function writes the console it is passed, which
+/// only an entry point's body or a `mut` method holding it may.
 package noisy;
 
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit shout() {
+Unit shout(console @runtime$Console) {
 	text String.escaped("hi\n");
-	@program$console!print(text);
+	console!print(text);
 	return Unit();
 }

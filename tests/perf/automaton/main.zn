@@ -7,16 +7,16 @@ package automaton;
 import dfa$;
 
 /// The size the program was started with: its first argument, or 1000.
-Int size() {
-	args @primitives$List[@primitives$String] = @program$runtime:arguments();
+Int size(runtime @runtime$Runtime) {
+	args @primitives$List[@primitives$String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), @primitives$I64(1)), {
 		return Int(@primitives$I64(1000));
 	});
 	return Int(args[@primitives$I64(1)]:parseI64() ?? @primitives$I64(1000));
 }
 
-@primitives$Unit main() {
-	n Int = size();
+@primitives$Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	n Int = size(runtime);
 	machine Machine(Int(@primitives$I64(64)), Int(@primitives$I64(16)));
 	input List[I32] = List(I32);
 	seed Int = Int(@primitives$I64(1));
@@ -30,6 +30,6 @@ Int size() {
 	k!to(Int(@primitives$I64(20))) {
 		total = plus(total, machine:run(input));
 	}
-	@program$console!print(@operators$concat(@primitives$String(raw(total)), @primitives$String.escaped("\n")));
+	console!print(@operators$concat(@primitives$String(raw(total)), @primitives$String.escaped("\n")));
 	return @primitives$Unit();
 }

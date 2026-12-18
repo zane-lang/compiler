@@ -34,14 +34,20 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Sink = #struct {
+	console &@runtime$Console;
+}
+
+Sink(console &@runtime$Console) => init{ console; }
+
+Unit check(this Sink, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -172,28 +178,29 @@ Label(text String) => init{ text; }
 Unit twice(this Node) mut {
 	scratch Item = Item(String("scratch"));
 	this.children!push(Node());
-	this.children!push(Node());
-	check(@operators$equal(scratch.tags:size(), Int(0)));
+	@controlflow$branch(@operators$equal(scratch.tags:size(), Int(0)), {
+		this.children!push(Node());
+	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(sink Sink) {
 	// A result built where it goes, once and in a loop.
-	check(@operators$equal(nodes(make(Int(4))), Int(31)));
+	sink!check(@operators$equal(nodes(make(Int(4))), Int(31)));
 	total Int(0);
 	i Int(1);
 	i!to(Int(100)) {
 		total = @operators$add(total, nodes(make(Int(3))));
 	}
-	check(@operators$equal(total, Int(1500)));
+	sink!check(@operators$equal(total, Int(1500)));
 	kept Tree = make(Int(5));
-	check(@operators$equal(nodes(kept), Int(63)));
+	sink!check(@operators$equal(nodes(kept), Int(63)));
 	home Tree = spawn joined(make(Int(2)), make(Int(3)));
-	check(@operators$equal(nodes(home), Int(23)));
+	sink!check(@operators$equal(nodes(home), Int(23)));
 
 	// Children pushed into a list the caller lent.
 	grown Node = grow(Int(3));
-	check(@operators$equal(members(grown), Int(40)));
+	sink!check(@operators$equal(members(grown), Int(40)));
 
 	// Fresh owners dropped by the callee, one per pass.
 	weight Int(0);
@@ -201,13 +208,13 @@ Unit main() {
 	j!to(Int(1000)) {
 		weight = @operators$add(weight, weigh(Item(String("x"))));
 	}
-	check(@operators$equal(weight, Int(0)));
+	sink!check(@operators$equal(weight, Int(0)));
 	stored Int(0);
 	k Int(1);
 	k!to(Int(1000)) {
 		stored = @operators$add(stored, stash(Item(String("y"))));
 	}
-	check(@operators$equal(stored, Int(1000)));
+	sink!check(@operators$equal(stored, Int(1000)));
 
 	// Fresh owners given to a function value, called and spawned.
 	name String = String("ada");
@@ -216,9 +223,9 @@ Unit main() {
 	m!to(Int(1000)) {
 		through = @operators$add(through, weighing(Item(name)));
 	}
-	check(@operators$equal(through, Int(0)));
+	sink!check(@operators$equal(through, Int(0)));
 	spawned Int = spawn weighing(Item(name));
-	check(@operators$equal(spawned, Int(0)));
+	sink!check(@operators$equal(spawned, Int(0)));
 
 	// A slot refilled after its owner went on.
 	swapped Int(0);
@@ -227,23 +234,23 @@ Unit main() {
 		got Item = swap();
 		swapped = @operators$add(swapped, got.tags:size());
 	}
-	check(@operators$equal(swapped, Int(0)));
+	sink!check(@operators$equal(swapped, Int(0)));
 
 	// One owner kept and the other dropped.
 	chosen Item = latter(Item(String("ada")), Item(String("grace")));
-	check(@operators$equal(chosen.name, String("grace")));
+	sink!check(@operators$equal(chosen.name, String("grace")));
 
 	// A value parameter taken fresh, and a place copied for it.
 	fresh Label = Label(@operators$concat(String("ada"), String(" lovelace")));
-	check(@operators$equal(fresh.text, String("ada lovelace")));
+	sink!check(@operators$equal(fresh.text, String("ada lovelace")));
 	s String = @operators$concat(String("charles"), String(" babbage"));
 	copied Label = Label(s);
 	s = String("x");
-	check(@operators$equal(copied.text, String("charles babbage")));
-	check(@operators$equal(s, String("x")));
+	sink!check(@operators$equal(copied.text, String("charles babbage")));
+	sink!check(@operators$equal(s, String("x")));
 
 	// A slot lent to a callee with an arena of its own.
 	l Node = lent();
-	check(@operators$equal(l.children:size(), Int(2)));
+	sink!check(@operators$equal(l.children:size(), Int(2)));
 	return Unit();
 }

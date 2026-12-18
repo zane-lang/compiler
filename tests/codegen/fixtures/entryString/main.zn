@@ -6,8 +6,8 @@ alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-String main() {
+String main(console @runtime$Console) {
 	done String.escaped("main returns a string\n");
-	@program$console!print(done);
+	console!print(done);
 	return @operators$concat(String("owned "), String("text"));
 }

@@ -337,6 +337,13 @@ type verbs = {
      handle of that type is known (ffi.md §4.2), and each foreign verb's C
      function, by declaration ([Foreign_decls]). *)
   handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
+  (* The foreign capability each outside handle type belongs to (ffi.md
+     §4.1). *)
+  handle_owners : (Ty.type_id, Ty.type_id) Hashtbl.t;
+  (* The capability parameters of the root package's `main` (effects.md
+     §6.1), which its signature leaves out: the start-up code fills them,
+     and its body binds them ([Verb_context]). *)
+  entry_params : (int, Signature.param list) Hashtbl.t;
   foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
   (* Each declared kind's requirements, keyed by its type id; kept apart from
      [signatures], so lookup on a concrete type never finds one. *)
@@ -471,6 +478,8 @@ module Verbs : sig
   val subscripts : t -> Signature.t list
   val enum_maps : t -> Ty.type_id * string -> enum_map list option
   val handle_kind : t -> Ty.type_id -> Nodes.Decl.handle_kind option
+  val handle_owner : t -> Ty.type_id -> Ty.type_id option
+  val entry_params : t -> int -> Signature.param list
   val foreign_verb : t -> int -> Nodes.Foreign.t option
   val requirements : t -> Ty.type_id -> requirement list
   val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
@@ -489,6 +498,8 @@ end = struct
   let subscripts t = !(t.subscripts)
   let enum_maps t key = Hashtbl.find_opt t.enum_maps key
   let handle_kind t tid = Hashtbl.find_opt t.handle_kinds tid
+  let handle_owner t tid = Hashtbl.find_opt t.handle_owners tid
+  let entry_params t id = Option.value ~default:[] (Hashtbl.find_opt t.entry_params id)
   let foreign_verb t id = Hashtbl.find_opt t.foreign_verbs id
   let requirements t tid = List.rev (Hashtbl.find_all t.requirements tid)
   let fold_signatures f t acc = Hashtbl.fold f t.signatures acc
@@ -563,6 +574,8 @@ let empty_verbs () =
       promoted = Hashtbl.create 64;
       own_numbers = Hashtbl.create 64;
       handle_kinds = Hashtbl.create 8;
+      handle_owners = Hashtbl.create 8;
+      entry_params = Hashtbl.create 1;
       foreign_verbs = Hashtbl.create 16;
       requirements = Hashtbl.create 16;
       associated_constants = Hashtbl.create 16;
@@ -624,8 +637,6 @@ let empty_instances () =
    - [`Decl_ids], [`Param_ids], [`Local_ids], [`Block_ids]: number a new
      declaration, type parameter, local or deferred block.
    - [`Interfaces]: read each package's C interface ([interface]).
-   - [`Foreign_locals], [`Set_foreign_locals]: read and write which locals
-     are foreign variables.
    - [`Constant_values]: read and write each constant's typed value.
    - [`Set_constant_types]: record a constant's type in pass 4's table,
      which the [Verbs] view only reads. [with_verbs] adds it with [`Verbs],
@@ -647,8 +658,6 @@ type base =
   | `Local_ids
   | `Block_ids
   | `Interfaces
-  | `Foreign_locals
-  | `Set_foreign_locals
   | `Constant_values ]
 
 type named = [ base | `Names ]
@@ -705,8 +714,6 @@ module Core : sig
   (* The id the next deferred block will get. *)
   val next_block_id : [> `Block_ids ] t -> int
   val interface : [> `Interfaces ] t -> string -> C_interface.t option
-  val is_foreign_local : [> `Foreign_locals ] t -> int -> bool
-  val set_foreign_local : [> `Set_foreign_locals ] t -> int -> unit
   val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
   val quietly : 'c t -> ('c t -> 'a) -> 'a
 end = struct
@@ -724,10 +731,6 @@ end = struct
        identity (docs/design/ffi.md ffi-F6), which foreign verbs are checked
        against. *)
     interfaces : (string, C_interface.t) Hashtbl.t;
-    (* Each local declared as a foreign variable (ffi.md §5.1), by id: its
-       value is a capability fixed where it is declared, which a call marked
-       `comptime` may name without computing it again (Comptime_locals). *)
-    foreign_locals : (int, unit) Hashtbl.t;
     (* Each package constant's typed value, by declaration id, once pass 5
        has typed it, and [None] while pass 5 is typing it, so a constant
        whose type comes from its value is not typed forever when its value
@@ -755,7 +758,6 @@ end = struct
           block_ids = Fresh.start ();
         };
       interfaces = Hashtbl.of_seq (List.to_seq interfaces);
-      foreign_locals = Hashtbl.create 4;
       constant_values = Hashtbl.create 16;
       names = None;
       types = None;
@@ -803,8 +805,6 @@ end = struct
   let fresh_block_id env = Fresh.next env.counters.block_ids
   let next_block_id env = Fresh.peek env.counters.block_ids
   let interface env pkg = Hashtbl.find_opt env.interfaces pkg
-  let is_foreign_local env id = Hashtbl.mem env.foreign_locals id
-  let set_foreign_local env id = Hashtbl.replace env.foreign_locals id ()
   let constant_values env = env.constant_values
 
   (* Runs [f] on a fork of [env] whose [per_check] is fresh, so nothing [f]
@@ -827,7 +827,7 @@ end = struct
        inside [f] stays distinct from every one numbered outside it, so an id
        [f] makes can never stand for another; [Overloads.with_call_blocks],
        for one, tells the blocks of the calls around [f] apart by their ids.
-     - [interfaces], [foreign_locals], [constant_values] and the groups are
+     - [interfaces], [constant_values] and the groups are
        facts about the program, the same whichever check computes them: a
        constant [f] types keeps its type. In particular a fork requests
        instances when [env] does; a check that must request none runs with

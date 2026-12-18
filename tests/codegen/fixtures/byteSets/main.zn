@@ -22,14 +22,20 @@ Unit to(this I64, end I64, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -67,31 +73,31 @@ Unit allBut(this Flags, a I64, b I64) mut {
 	return @primitives$ByteSet(f);
 }
 
-Unit main() {
+Unit main(out Out) {
 	short String = String("hello");
 	long String = String("the quick brown fox jumps over the lazy dog, then naps; z!");
 	// One member: `o`.
 	o @primitives$ByteSet = range(I64(111), I64(111), @operators$negate(I64(1)));
-	check(same(short:findAny(I64(1), short:byteCount(), o), I64(5)));
-	check(same(long:findAny(I64(1), long:byteCount(), o), I64(13)));
-	check(same(long:findAny(I64(14), I64(4), o), I64(0)));
+	out!check(same(short:findAny(I64(1), short:byteCount(), o), I64(5)));
+	out!check(same(long:findAny(I64(1), long:byteCount(), o), I64(13)));
+	out!check(same(long:findAny(I64(14), I64(4), o), I64(0)));
 	// Three members: `z`, `!` and `;`.
 	three Flags = none();
 	three!mark(I64(122), I64(122), I64(33));
 	three[I64(60)] = true;
 	marks @primitives$ByteSet = @primitives$ByteSet(three);
-	check(same(long:findAny(I64(1), long:byteCount(), marks), I64(38)));
-	check(same(long:findAny(I64(39), @operators$add(long:byteCount(), @operators$negate(I64(38))), marks), I64(55)));
+	out!check(same(long:findAny(I64(1), long:byteCount(), marks), I64(38)));
+	out!check(same(long:findAny(I64(39), @operators$add(long:byteCount(), @operators$negate(I64(38))), marks), I64(55)));
 	// Two non-members, so every byte but those.
 	but Flags = none();
 	but!allBut(I64(104), I64(101));
 	other @primitives$ByteSet = @primitives$ByteSet(but);
-	check(same(short:findAny(I64(1), short:byteCount(), other), I64(3)));
+	out!check(same(short:findAny(I64(1), short:byteCount(), other), I64(3)));
 	// A run: the digits.
 	digits @primitives$ByteSet = range(I64(48), I64(57), @operators$negate(I64(1)));
 	numbered String = String("no digits until the very end of this text 7");
-	check(same(numbered:findAny(I64(1), numbered:byteCount(), digits), numbered:byteCount()));
-	check(same(long:findAny(I64(1), long:byteCount(), digits), I64(0)));
+	out!check(same(numbered:findAny(I64(1), numbered:byteCount(), digits), numbered:byteCount()));
+	out!check(same(long:findAny(I64(1), long:byteCount(), digits), I64(0)));
 	// Any other set: the vowels, by the tables.
 	vowels Flags = none();
 	vowels!mark(I64(97), I64(97), I64(101));
@@ -99,17 +105,17 @@ Unit main() {
 	vowels[I64(112)] = true;
 	vowels[I64(118)] = true;
 	vowel @primitives$ByteSet = @primitives$ByteSet(vowels);
-	check(same(long:findAny(I64(1), long:byteCount(), vowel), I64(3)));
-	check(same(short:findAny(I64(1), short:byteCount(), vowel), I64(2)));
+	out!check(same(long:findAny(I64(1), long:byteCount(), vowel), I64(3)));
+	out!check(same(short:findAny(I64(1), short:byteCount(), vowel), I64(2)));
 	// A pair: a space and then `l` two bytes on, past the first blocks.
 	space @primitives$ByteSet = range(I64(32), I64(32), @operators$negate(I64(1)));
 	ell @primitives$ByteSet = range(I64(108), I64(108), @operators$negate(I64(1)));
-	check(same(long:findPair(I64(1), @operators$add(long:byteCount(), @operators$negate(I64(1))), space, I64(1), ell), I64(35)));
-	check(same(short:findPair(I64(1), I64(3), ell, I64(1), ell), I64(3)));
-	check(same(short:findPair(I64(1), I64(2), ell, I64(1), ell), I64(0)));
+	out!check(same(long:findPair(I64(1), @operators$add(long:byteCount(), @operators$negate(I64(1))), space, I64(1), ell), I64(35)));
+	out!check(same(short:findPair(I64(1), I64(3), ell, I64(1), ell), I64(3)));
+	out!check(same(short:findPair(I64(1), I64(2), ell, I64(1), ell), I64(0)));
 	// Equal strings hash alike, made apart.
 	joined String = @operators$concat(String("the quick "), String("brown fox jumps over the lazy dog, then naps; z!"));
-	check(same(long:hashBytes(), joined:hashBytes()));
-	check(@operators$not(same(long:hashBytes(), short:hashBytes())));
+	out!check(same(long:hashBytes(), joined:hashBytes()));
+	out!check(@operators$not(same(long:hashBytes(), short:hashBytes())));
 	return Unit();
 }

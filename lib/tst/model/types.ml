@@ -207,13 +207,13 @@ let holds_reference t (ty : Ty.t) =
   | Ty.Param _ | Ty.Error | Ty.Roaming _ -> false
   | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ | Ty.Veiled _ -> is_reference t ty
 
-(* Whether [ty] is a capability (effects.md §2.2): a foreign handle type
-   with no free function (ffi.md §4.1), or the program's console, runtime or
-   filesystem. *)
+(* Whether [ty] is a capability type (effects.md §2.2): a foreign
+   capability, declared with `#extern` (ffi.md §5.1), or the program's
+   console, runtime or filesystem. *)
 let is_capability t (ty : Ty.t) =
   match Ty.strip_mode ty with
   | Ty.Named (tid, _) -> (
-      match t.find tid with Some { definition = Some (Handle h); _ } -> h.Handle.free = None | _ -> false)
+      match t.find tid with Some { definition = Some (Handle h); _ } -> Handle.is_capability h | _ -> false)
   | Ty.Intrinsic _ as ty -> (
       match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.capability | None -> false)
   | Ty.Reference _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> false
@@ -264,8 +264,9 @@ let pool_args ty =
 
 (* `@runtime$Console`, `@runtime$Runtime` and `@filesystem$Filesystem`,
    the types of the program's console, runtime and filesystem (effects.md
-   §6.6, §6.7), whose only instances are `@program$`'s: the intrinsic types
-   the table marks as capabilities. *)
+   §6.6, §6.7), whose one instance each an entry point receives as a
+   capability parameter (§6.1): the intrinsic types the table marks as
+   capabilities. *)
 let is_runtime ty =
   match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.capability | None -> false
 

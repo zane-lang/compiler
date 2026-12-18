@@ -1,5 +1,6 @@
-/// A capability, an outside handle made by a method on it that is not `mut`,
-/// used where it may not stand, and a handle made both ways.
+/// Two foreign capabilities, outside handles made by methods on them, used
+/// where they may not stand, and handles made both as outside and as
+/// program state.
 package io;
 
 alias Unit = @primitives$Unit;
@@ -10,14 +11,23 @@ alias F32 = @primitives$F32;
 alias F64 = @primitives$F64;
 alias String = @primitives$String;
 
-type Io = #handle{ cType = "io_t"; }
+type Io = #extern{ cType = "io_t"; global = "io_global"; }
+type Other = #extern{ cType = "io_t"; global = "other_global"; }
 type Port = #handle{ cType = "port_t"; free = "port_close"; }
+type Sub = #handle{ cType = "port_t"; free = "port_close"; }
 type Mixed = #handle{ cType = "port_t"; free = "port_close"; }
+type Shared = #handle{ cType = "port_t"; free = "port_close"; }
 
+^Port made(this Io) mut foreign "port_made";
 ^Port open(this Io) foreign "port_open";
+^Sub sub(this Port) mut foreign "port_sub";
 I64 subject(this Port) foreign "port_subject";
+I64 owned(this Io, p Port) foreign "port_owned";
+I64 elsewhere(this Other, p Port) foreign "port_elsewhere";
 I64 outsideParam(p Port) foreign "port_param";
 ^Mixed fromIo(this Io) mut foreign "mixed_from_io";
 ^Mixed plain() foreign "mixed_plain";
+^Shared fromOne(this Io) mut foreign "mixed_from_io";
+^Shared fromOther(this Other) mut foreign "mixed_from_io";
 
 Port(other ^Port) => other;

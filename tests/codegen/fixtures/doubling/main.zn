@@ -13,8 +13,14 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
@@ -23,13 +29,13 @@ Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	return condition;
 }
 
-Unit tree(n Int, word String) {
+Unit tree(this Out, n Int, word String) mut {
 	if(@operators$equal(n, Int(0))) {
-		say(word);
+		this!say(word);
 		return Unit();
 	}
-	tree(@operators$add(n, @operators$negate(Int(1))), word);
-	tree(@operators$add(n, @operators$negate(Int(1))), word);
+	this!tree(@operators$add(n, @operators$negate(Int(1))), word);
+	this!tree(@operators$add(n, @operators$negate(Int(1))), word);
 	return Unit();
 }
 
@@ -51,13 +57,13 @@ Int spin(n Int) {
 	return total;
 }
 
-Unit main() {
-	tree(Int(10), String("w"));
-	say(String.escaped("\n"));
-	tree(Int(17), String(""));
+Unit main(out Out) {
+	out!tree(Int(10), String("w"));
+	out!say(String.escaped("\n"));
+	out!tree(Int(17), String(""));
 	if(@operators$equal(spin(Int(3000000)), Int(0))) {
-		tree(Int(40), String(""));
+		out!tree(Int(40), String(""));
 	}
-	say(String.escaped("done\n"));
+	out!say(String.escaped("done\n"));
 	return Unit();
 }

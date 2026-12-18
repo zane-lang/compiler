@@ -521,6 +521,7 @@ let bodies check =
       defaults = [ { T.Defaults.decl = 3; args = []; values = [ (0, default) ] } ];
       exports = [];
       export_lines = [];
+      startups = [];
       comptime = [];
       types = Tst.Types.create (Hashtbl.create 1);
     }
@@ -581,6 +582,7 @@ let bindings check =
       defaults = [];
       exports = [];
       export_lines = [];
+      startups = [];
       comptime = [];
       types = Tst.Types.create (Hashtbl.create 1);
     }

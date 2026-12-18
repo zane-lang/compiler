@@ -37,17 +37,23 @@ I64 sum(text Text) {
 	return total;
 }
 
-Unit show(n I64) {
-	@program$console!print(String(n));
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, n I64) mut {
+	this.console!print(String(n));
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	text Text(String.escaped("abcdefghij"));
 	line Line(I64(7), Text(String.escaped("xyz")));
-	show(sum(text));
-	show(_byte(textOf(line), I64(2)));
-	show(_length(left(line._text, text)));
+	out!show(sum(text));
+	out!show(_byte(textOf(line), I64(2)));
+	out!show(_length(left(line._text, text)));
 	return Unit();
 }

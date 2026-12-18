@@ -62,7 +62,7 @@ Int factorial(n Int) {
 	return @operators$multiply(n, factorial(@operators$add(n, @operators$negate(Int(1)))));
 }
 
-Unit main() {
+Unit main(console @runtime$Console) {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	dot String(".");
@@ -70,36 +70,36 @@ Unit main() {
 
 	// Arithmetic on each scalar.
 	ran Bool = if(@operators$equal(triangle(Int(10)), Int(55))) {
-		@program$console!print(yes);
+		console!print(yes);
 	}
 	ran:else() {
-		@program$console!print(no);
+		console!print(no);
 	}
 	if(@operators$equal(factorial(Int(10)), Int(3628800))) {
-		@program$console!print(yes);
+		console!print(yes);
 	}
 	if(@operators$conjoin(@operators$equal(@operators$divide(Int(7), Int(2)), Int(3)), @operators$lessThan(Int(2), Int(3)))) {
-		@program$console!print(yes);
+		console!print(yes);
 	}
 	if(@operators$equal(@operators$add(Float(1.5), Float(2.25)), Float(3.75))) {
-		@program$console!print(yes);
+		console!print(yes);
 	}
 	if(@operators$not(@operators$lessThan(@operators$divide(Float(1.0), Float(4.0)), Float(0.25)))) {
-		@program$console!print(yes);
+		console!print(yes);
 	}
 
 	// A chain: only the first branch that holds runs.
 	chain Bool = if(@operators$equal(smallest(Int(4), Int(9)), Int(9))) {
-		@program$console!print(no);
+		console!print(no);
 	}
 	chain!elif(@operators$equal(smallest(Int(4), Int(9)), Int(4))) {
-		@program$console!print(yes);
+		console!print(yes);
 	}
 	chain!elif(true) {
-		@program$console!print(no);
+		console!print(no);
 	}
 	chain:else() {
-		@program$console!print(no);
+		console!print(no);
 	}
 
 	// Nested counting: three rows of four dots.
@@ -107,9 +107,9 @@ Unit main() {
 	row!to(Int(3)) {
 		column Int(1);
 		column!to(Int(4)) {
-			@program$console!print(dot);
+			console!print(dot);
 		}
-		@program$console!print(line);
+		console!print(line);
 	}
 	return Unit();
 }

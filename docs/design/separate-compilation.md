@@ -33,11 +33,10 @@ dependency bodies for inlining and folding alone (sep-C12); their ordinary defin
 still belong to the dependency objects. With no stamps at all, that is the whole
 program in one module.
 
-In a program's or a plugin's build the first package is the root, which
-alone reaches `@program$`, apart from the bodies of exported lambdas,
-which do in any package (`packages.md` §8.4). A library's build, given
-`--no-root`, has no root at all (`packages.md` §6.1), so none of its
-packages reaches `@program$` outside an exported lambda, and none of its
+In a program's or a plugin's build the first package is the root, whose
+`main` is the build's entry point. A library's build, given
+`--no-root`, has no root at all (`packages.md` §6.1), so it has no `main`,
+and none of its
 exported lambdas gets a C symbol: the build that names the library in an
 export line defines that symbol, calling the adapter the library's object
 defines ([`ffi.md`](ffi.md) ffi-F20).
@@ -60,10 +59,10 @@ runtime's `arguments`, `--object` also writes an empty `STEM.arguments`
 beside the object, `STEM` being `OUT` without its extension, and when none
 did, it removes such a file an earlier build wrote there
 ([`comptime.md`](comptime.md) ct-K6). `zane` reads the marker to key its
-cache of the object on the build's arguments. Only the root package
-reaches `@program$runtime`, so only a build with a root can write the
-marker: the object of a library's build, given `--no-root`, never carries
-it. `zanec` refuses an `OUT` whose extension is `.arguments` in any letter
+cache of the object on the build's arguments. Only an entry point
+receives the runtime (`effects.md` §6.6), so the object of a library's
+build, given `--no-root`, carries the marker only when a marked call in
+one of its exported lambdas reads them. `zanec` refuses an `OUT` whose extension is `.arguments` in any letter
 case, since that object would be its own marker on a file system that
 ignores case. A release whose objects
 carry the marker is one `zane` compiles from source, so `--rewrite` (sep-C9)

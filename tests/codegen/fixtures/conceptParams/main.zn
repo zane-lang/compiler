@@ -21,13 +21,19 @@ type Word = struct { value String; }
 implicit Word(text @concepts$String) => init{ value = String.escaped(text); }
 @primitives$Bool ==(left Word, right Word) => @operators$equal(left.value, right.value);
 
-Unit say(text String) {
-	@program$console!print(text);
+type Sink = #struct {
+	console &@runtime$Console;
+}
+
+Sink(console &@runtime$Console) => init{ console; }
+
+Unit say(this Sink, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
-Unit sayInt(n Int) {
-	@program$console!print(String(n));
-	return say(String.escaped("\n"));
+Unit sayInt(this Sink, n Int) mut {
+	this.console!print(String(n));
+	return this!say(String.escaped("\n"));
 }
 
 /// Literals passed on through a generic verb as elements, and a literal
@@ -48,44 +54,52 @@ Int tables(maps @concepts$Array[@concepts$Map[Word, Num], n @concepts$Int]) => I
 Int tablesOf(maps @concepts$Array[T Type, n @concepts$Int]) => tables(maps);
 
 /// String elements, which a generic verb passes on.
-Unit words(values @concepts$Array[Word, n @concepts$Int]) {
+Unit words(this Sink, values @concepts$Array[Word, n @concepts$Int]) mut {
 	items @primitives$List[Word] = @primitives$List(values);
-	return say(items[Int(1)].value);
+	return this!say(items[Int(1)].value);
 }
-Unit relayWords(values @concepts$Array[T Type, n @concepts$Int]) => words(values);
+Unit relayWords(this Sink, values @concepts$Array[T Type, n @concepts$Int]) mut => this!words(values);
 
 /// A bare occurrence converts to the type the marked one fixes.
 Num later(x T Type, y T) => y;
 
 /// A literal selects the generic overload, and a `Num` selects the concrete
 /// overload.
-Unit print(x T Type) => say(String.escaped("generic\n"));
-Unit print(x Num) => say(String.escaped("concrete\n"));
+Unit print(this Sink, x T Type) mut => this!say(String.escaped("generic\n"));
+Unit print(this Sink, x Num) mut => this!say(String.escaped("concrete\n"));
 
 /// Map literals: keys and values convert in place, passed on by a concept
 /// parameter, by a generic one, and with only the values to convert.
-Unit lookup(values @concepts$Map[Word, Num]) {
+Unit lookup(this Sink, values @concepts$Map[Word, Num]) mut {
 	keys @primitives$List[Word] = @primitives$List.keys(values);
 	vals @primitives$List[Num] = @primitives$List.values(values);
-	say(keys[Int(2)].value);
-	return sayInt(vals[Int(2)].value);
+	this!say(keys[Int(2)].value);
+	return this!sayInt(vals[Int(2)].value);
 }
-Unit forward(values @concepts$Map[@concepts$String, @concepts$Int]) => lookup(values);
+Unit forward(this Sink, values @concepts$Map[@concepts$String, @concepts$Int]) mut => this!lookup(values);
+
+/// What [lookup] prints, as the text a spawned call returns.
+String picked(values @concepts$Map[Word, Num]) {
+	keys @primitives$List[Word] = @primitives$List.keys(values);
+	vals @primitives$List[Num] = @primitives$List.values(values);
+	return @operators$concat(keys[Int(2)].value, @operators$concat(String(vals[Int(2)].value), String.escaped("\n")));
+}
+String pickedOn(values @concepts$Map[@concepts$String, @concepts$Int]) => picked(values);
 
 /// A map value that is an array literal of stored elements runs each
 /// element once, where the map is written, though nothing reads it, and a
 /// spawned call takes such an element as a parameter. The keys of a map
 /// whose values are literals are read without storing the values.
-Int counted() {
-	say(String.escaped("counted\n"));
+Int counted(this Sink) mut {
+	this!say(String.escaped("counted\n"));
 	return Int(1);
 }
 Unit unread(entries @concepts$Map[Int, @concepts$Array[Int, 2]]) => Unit();
-Unit firstKey(entries @concepts$Map[Num, @concepts$Int]) {
+Unit firstKey(this Sink, entries @concepts$Map[Num, @concepts$Int]) mut {
 	keys @primitives$List[Num] = @primitives$List.keys(entries);
-	return sayInt(keys[Int(1)].value);
+	return this!sayInt(keys[Int(1)].value);
 }
-Unit generic(values @concepts$Map[K Type, V Type]) => lookup(values);
+Unit generic(this Sink, values @concepts$Map[K Type, V Type]) mut => this!lookup(values);
 
 /// An array literal of stored elements, which the call makes into an array
 /// where it is written, converts element by element from that array, alone
@@ -97,22 +111,22 @@ Int firstBig(values @concepts$Array[Big, 2]) {
 	return items[Int(2)].value;
 }
 Int bigRows(grid @concepts$Array[@concepts$Array[Big, 2], n @concepts$Int]) => Int(n);
-Int stored(row @concepts$Array[Int, 2]) {
-	sayInt(bigRows([row, row]));
+Int stored(this Sink, row @concepts$Array[Int, 2]) mut {
+	this!sayInt(bigRows([row, row]));
 	return firstBig(row);
 }
-Unit onlyValues(values @concepts$Map[Word, @concepts$Int]) => lookup(values);
+Unit onlyValues(this Sink, values @concepts$Map[Word, @concepts$Int]) mut => this!lookup(values);
 
 /// A verb that takes a literal is written out at each call, once per
 /// instance: `hop` on an `Int` hands its literal to `land` on a `Num`,
 /// which ends the chain. The instance of `land` is written out inside the
 /// instance of `hop`.
-Unit hop(x T Type, n @concepts$Int) {
-	land(Num(5), n);
+Unit hop(this Sink, x T Type, n @concepts$Int) mut {
+	this!land(Num(5), n);
 	return Unit();
 }
 
-Unit land(x T Type, n @concepts$Int) => sayInt(Int(n));
+Unit land(this Sink, x T Type, n @concepts$Int) mut => this!sayInt(Int(n));
 
 // An implicit constructor whose one parameter binds the size: the checker
 // converts `3` with it, and the instance takes no value argument.
@@ -120,32 +134,33 @@ type Sized[n @concepts$Int] = struct { k Int; }
 implicit Sized[n](n @concepts$Int) => init{ k = Int(n); }
 Int sizedK(t Sized[3]) => t.k;
 
-Unit main() {
-	sayInt(sum([1, 2, 3]));
-	hop(Int(1), 8);
-	sayInt(sizedK(3));
-	sayInt(unwrap(7));
-	sayInt(rowsOf([[1, 2], [3, 4], [5, 6]]));
-	sayInt(numRows([[1, 2], [3, 4]]));
-	sayInt(numRowsOf([[1, 2], [3, 4], [5, 6], [7, 8]]));
+Unit main(sink Sink) {
+	sink!sayInt(sum([1, 2, 3]));
+	sink!hop(Int(1), 8);
+	sink!sayInt(sizedK(3));
+	sink!sayInt(unwrap(7));
+	sink!sayInt(rowsOf([[1, 2], [3, 4], [5, 6]]));
+	sink!sayInt(numRows([[1, 2], [3, 4]]));
+	sink!sayInt(numRowsOf([[1, 2], [3, 4], [5, 6], [7, 8]]));
 	spawnedRows Int = spawn numRowsOf([[1, 2]]);
-	sayInt(spawnedRows);
-	sayInt(tablesOf([{ "a", 1; }, { "b", 2; }]));
-	relayWords(["first\n", "second"]);
+	sink!sayInt(spawnedRows);
+	sink!sayInt(tablesOf([{ "a", 1; }, { "b", 2; }]));
+	sink!relayWords(["first\n", "second"]);
 	a Num(4);
-	sayInt(later(a, 9).value);
-	print(1);
-	print(Num(1));
-	lookup({ "a\n", 1; "b\n", 2; });
-	forward({ "c\n", 3; "d\n", 4; });
-	generic({ "e\n", 5; "f\n", 6; });
+	sink!sayInt(later(a, 9).value);
+	sink!print(1);
+	sink!print(Num(1));
+	sink!lookup({ "a\n", 1; "b\n", 2; });
+	sink!forward({ "c\n", 3; "d\n", 4; });
+	sink!generic({ "e\n", 5; "f\n", 6; });
 	who String("x");
-	forward({ "g\n", 7; "h \%who\n", 8; });
-	onlyValues({ Word("i\n"), 9; Word("j\n"), 10; });
-	unread({ Int(1), [counted(), Int(2)]; });
-	firstKey({ 13, 2; });
-	sayInt(stored([counted(), Int(14)]));
-	spawned Unit = spawn forward({ "k\n", 11; "l\n", 12; });
+	sink!forward({ "g\n", 7; "h \%who\n", 8; });
+	sink!onlyValues({ Word("i\n"), 9; Word("j\n"), 10; });
+	unread({ Int(1), [sink!counted(), Int(2)]; });
+	sink!firstKey({ 13, 2; });
+	sink!sayInt(sink!stored([sink!counted(), Int(14)]));
+	spawned String = spawn pickedOn({ "k\n", 11; "l\n", 12; });
+	sink!say(spawned);
 	element Int(3);
 	spawnedUnread Unit = spawn unread({ Int(1), [element, Int(2)]; });
 	return Unit();

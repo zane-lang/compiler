@@ -21,9 +21,6 @@ let expr env ?(flow = false) ctx (e : N.Expr.t) : T.Expr.t =
   | N.Expr.IntLit s -> mk (T.Expr.Integer_lit s) (Ty.Concept Ty.Integer_lit) span
   | N.Expr.DecimalLit s -> mk (T.Expr.Decimal_lit s) (Ty.Concept Ty.Decimal_lit) span
   | N.Expr.StrLit s -> text_literal env ctx span s
-  (* Desugaring makes a foreign global only as a declaration's value, which
-     [Statements.local_declaration] and package constants type before reaching here. *)
-  | N.Expr.Foreign_global _ -> Diagnostic.bug ~span "a foreign variable's value outside its declaration"
   | N.Expr.BoolLit b -> mk (T.Expr.Bool_lit b) Ty.bool_primitive span
   | N.Expr.CollectionLit items -> array_literal env ctx span items
   | N.Expr.MapLit entries -> map_literal env ctx span entries

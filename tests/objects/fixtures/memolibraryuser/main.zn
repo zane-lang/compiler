@@ -8,26 +8,32 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 
-Unit say(text String) {
-	@program$console!print(@operators$concat(text, String.escaped("\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\n")));
 	return @primitives$Unit();
 }
 
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
-Int size(fallback Int) {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int size(runtime @runtime$Runtime, fallback Int) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
 	});
 	return args[Int(1)]:parseI64() ?? fallback;
 }
 
-Unit main() {
-	n Int = size(Int(30));
+Unit main(out Out, runtime @runtime$Runtime) {
+	n Int = size(runtime, Int(30));
 	a Int = spawn fib(n);
 	b Int = spawn fib(@operators$add(n, @operators$negate(Int(1))));
 	c Int = fib(@operators$add(n, @operators$negate(Int(2))));
-	say(String(@operators$add(@operators$add(a, b), c)));
+	out!say(String(@operators$add(@operators$add(a, b), c)));
 	return @primitives$Unit();
 }

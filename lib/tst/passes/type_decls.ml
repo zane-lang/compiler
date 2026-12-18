@@ -1015,17 +1015,33 @@ let is_c_identifier s =
   && (match s.[0] with 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false)
   && String.for_all (function 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false) s
 
-(* A foreign handle's entries (syntax.md §2.16): `cType`, and `set` and
-   `free` where the handle has them, each at most once and each a C
-   identifier; a handle with `set` must also have `free`. *)
-let handle_entries env span entries =
+(* What a `#handle{ ... }` or an `#extern{ ... }` declares (syntax.md
+   §2.16): a foreign handle or a foreign capability. *)
+type foreign_form = Handle_form | Extern_form
+
+let form_name = function Handle_form -> "a foreign handle" | Extern_form -> "a foreign capability"
+
+(* The entries of a foreign handle or a foreign capability (syntax.md
+   §2.16), each at most once and each a C identifier. A handle takes
+   `cType` and `free`, both required, and `set`; a capability takes `cType`
+   and `global`, both required, and `init`. *)
+let handle_entries env form span entries =
+  let keys, functions =
+    match form with
+    | Handle_form -> ([ "cType"; "set"; "free" ], [ "set"; "free" ])
+    | Extern_form -> ([ "cType"; "global"; "init" ], [ "init" ])
+  in
   let seen = Hashtbl.create 4 in
   List.iter
     (fun ((key : N.Name.t), (value : N.Name.t)) ->
       let k = key.N.Name.text in
-      if not (List.mem k [ "cType"; "set"; "free" ]) then
+      if not (List.mem k keys) then
         error env key.N.Name.span
-          (Printf.sprintf "a foreign handle takes the entries `cType`, `set` and `free`, and not %s" (quote k))
+          (Cite.spec "syntax.md" [ "2.16" ] @@ Printf.sprintf "%s takes the entries %s, and not %s" (form_name form)
+             (match List.rev_map (fun k -> "`" ^ k ^ "`") keys with
+             | last :: rest -> String.concat ", " (List.rev rest) ^ " and " ^ last
+             | [] -> "")
+             (quote k))
       else if Hashtbl.mem seen k then error env key.N.Name.span (Printf.sprintf "the entry %s is written twice" (quote k))
       else begin
         Hashtbl.add seen k value.N.Name.text;
@@ -1033,26 +1049,42 @@ let handle_entries env span entries =
           error env value.N.Name.span
             (Printf.sprintf "%s is not a C name: the entry %s names a C %s"
                (quote value.N.Name.text) (quote k)
-               (if k = "cType" then "type" else "function"))
+               (if k = "cType" then "type" else if List.mem k functions then "function" else "global"))
       end)
     entries;
   let find k = Hashtbl.find_opt seen k in
-  (match (find "set", find "free") with
-  | Some _, None -> error env span "a foreign handle with a setter (`set`) has a free function (`free`) too"
-  | _ -> ());
-  match find "cType" with
-  | None ->
-      error env span "a foreign handle names the C type of its objects with `cType`";
-      Nodes.Handle.{ c_type = ""; set = find "set"; free = find "free" }
-  | Some c_type -> Nodes.Handle.{ c_type; set = find "set"; free = find "free" }
+  let required k what =
+    if find k = None then
+      error env span (Cite.spec "syntax.md" [ "2.16" ] @@ Printf.sprintf "%s names %s with `%s`" (form_name form) what k)
+  in
+  required "cType" (match form with Handle_form -> "the C type of its objects" | Extern_form -> "the C type of its global");
+  let c_type = Option.value ~default:"" (find "cType") in
+  match form with
+  | Handle_form ->
+      required "free" "the free function that releases an object";
+      Nodes.Handle.{ c_type; set = find "set"; free = find "free"; extern = None }
+  | Extern_form ->
+      required "global" "the C global that is its one instance";
+      Nodes.Handle.
+        {
+          c_type;
+          set = None;
+          free = None;
+          extern = Some { global = Option.value ~default:"" (find "global"); init = find "init" };
+        }
 
-(* A foreign handle declared in a form that may not declare one: by `alias`,
-   without the `#` a reference type carries, or with type parameters. *)
-let check_handle_form env (info : type_info) ~alias ~axis =
+(* A foreign handle or capability declared in a form that may not declare
+   one: by `alias`, without the `#` a reference type carries, or with type
+   parameters. *)
+let check_handle_form env (info : type_info) form ~alias ~axis =
   let span = info.decl.span in
-  if alias then error env span "a foreign handle is declared only by `type`, which gives it an identity of its own";
-  if axis <> N.Type_axis.Reference then error env span "a foreign handle is a reference type, written `#handle{ ... }`";
-  if info.params <> [] then error env span "a foreign handle takes no type parameters"
+  let what = form_name form in
+  if alias then error env span (Printf.sprintf "%s is declared only by `type`, which gives it an identity of its own" what);
+  if axis <> N.Type_axis.Reference then
+    error env span
+      (Printf.sprintf "%s is a reference type, written `#%s{ ... }`" what
+         (match form with Handle_form -> "handle" | Extern_form -> "extern"));
+  if info.params <> [] then error env span (Printf.sprintf "%s takes no type parameters" what)
 
 let define env (info : type_info) =
   match info.decl.kind with
@@ -1095,15 +1127,18 @@ let define env (info : type_info) =
             (match mould.N.Mould.node with
             | N.Mould.Struct entries | N.Mould.Variant entries -> declare_fields entries
             | N.Mould.Enum names -> List.iter (declare (fun t n -> Uses.Member (t, n))) names
-            | N.Mould.Handle _ -> ());
+            | N.Mould.Handle _ | N.Mould.Extern _ -> ());
             let definition =
               match mould.N.Mould.node with
               | N.Mould.Struct fields -> Struct (members env "field" fields field)
               | N.Mould.Variant cases -> Variant (members env "case" cases field)
               | N.Mould.Enum names -> Enum (enum_members env names)
               | N.Mould.Handle entries ->
-                  check_handle_form env info ~alias ~axis:axis.N.Type_axis.node;
-                  Handle (handle_entries env mould.N.Mould.span entries)
+                  check_handle_form env info Handle_form ~alias ~axis:axis.N.Type_axis.node;
+                  Handle (handle_entries env Handle_form mould.N.Mould.span entries)
+              | N.Mould.Extern entries ->
+                  check_handle_form env info Extern_form ~alias ~axis:axis.N.Type_axis.node;
+                  Handle (handle_entries env Extern_form mould.N.Mould.span entries)
             in
             (definition, Some reference)
       in
@@ -1187,7 +1222,7 @@ let member_span (info : type_info) name =
       | N.Type_or_moulded.Moulded { N.Moulded.mould; _ } -> (
           match mould.N.Mould.node with
           | N.Mould.Struct fields | N.Mould.Variant fields -> field_span info name fields
-          | N.Mould.Enum _ | N.Mould.Handle _ -> info.decl.span))
+          | N.Mould.Enum _ | N.Mould.Handle _ | N.Mould.Extern _ -> info.decl.span))
   | _ -> info.decl.span
 
 let check_growing_arguments env () =

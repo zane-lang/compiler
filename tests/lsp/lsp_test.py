@@ -219,12 +219,12 @@ class HoverTest(ServerTest):
         self.assertIn("rounded once", value)
 
     def test_an_intrinsic_method_and_value(self):
-        text = self.text.replace("return Unit();", "@program$console!print(label);\n\treturn Unit();")
+        text = self.text.replace("return Unit();", "console!print(label);\n\treturn Unit();")
         self.client.change(self.main, text, version=5)
         value = self.hover("print(label", text=text)
         self.assertIn("print(this @runtime$Console, text @primitives$String) mut", value)
         self.assertIn("Writes `text` to the console", value)
-        self.assertIn("The running program's console", self.hover("@program$console", offset=10, text=text))
+        self.assertIn("@runtime$Console", self.hover("console!print", offset=2, text=text))
 
     def test_an_enum_member_and_an_enum_map(self):
         self.assertIn("Color.red", self.hover("red;"))
@@ -518,46 +518,15 @@ class CompletionTest(ServerTest):
 
     def test_the_intrinsic_namespaces_after_an_at(self):
         found = self.items(self.main, self.text.replace("return Unit();", "@|\n\treturn Unit();"))
-        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "runtime", "filesystem", "program"})
+        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "runtime", "filesystem"})
         self.assertEqual(found["math"]["insertText"], "math$")
         self.assertIn("math functions", found["math"]["documentation"]["value"])
-
-    def test_only_the_root_package_is_offered_the_program_namespace(self):
-        text = self.client.open(self.geo)
-        found = self.complete(self.geo, text.replace("return copy;", "@|\n\treturn copy;"))
-        self.assertIn("runtime", found)
-        self.assertNotIn("program", found)
-        found = self.complete(self.geo, text.replace("return copy;", "x = @program$|\n\treturn copy;"))
-        self.assertEqual(found, set())
-        # A file no build holds may belong to any package, so it is not offered `@program$` either.
-        loose = self.dir / "loose.zn"
-        loose.write_text("package loose;\n")
-        self.client.open(loose)
-        found = self.complete(loose, "package loose;\n\n@|\n")
-        self.assertIn("runtime", found)
-        self.assertNotIn("program", found)
-
-    def test_an_exported_lambda_of_a_library_is_offered_the_program_namespace(self):
-        # An exported lambda has root rights in any package (packages.md §8.4),
-        # so its body is offered `@program$`, and the rest of its file is not.
-        saved = self.geo.read_text() + (
-            "\nhello @primitives$Unit() {\n\treturn @primitives$Unit();\n} export \"geo_hello\";\n"
-        )
-        self.geo.write_text(saved)
-        self.client.open(self.geo)
-        text = saved.replace("{\n\treturn @primitives$Unit();", "{\n\t@|\n\treturn @primitives$Unit();")
-        found = self.complete(self.geo, text)
-        self.assertIn("program", found)
-        found = self.complete(self.geo, text.replace("\t@|\n", "\t\n").replace("return copy;", "@|\n\treturn copy;"))
-        self.assertNotIn("program", found)
 
     def test_the_names_of_a_namespace_with_their_signatures_and_descriptions(self):
         found = self.items(self.main, self.text.replace("return Unit();", "x = @math$sq|\n\treturn Unit();"))
         self.assertEqual(set(found), {"sqrt"})
         self.assertIn("@math$sqrt(value @primitives$F32)", found["sqrt"]["detail"])
         self.assertIn("The square root", found["sqrt"]["documentation"]["value"])
-        found = self.complete(self.main, self.text.replace("return Unit();", "@program$c|\n\treturn Unit();"))
-        self.assertEqual(found, {"console"})
 
     def test_a_type_position_offers_only_types(self):
         found = self.complete(self.main, self.text.replace("c Color", "c @primitives$I|"))
@@ -567,8 +536,6 @@ class CompletionTest(ServerTest):
         # With no name typed yet, a type position still offers only types.
         found = self.complete(self.main, self.text.replace("c Color", "c @math$|"))
         self.assertEqual(found, set())
-        found = self.complete(self.main, self.text.replace("c Color", "c @program$|"))
-        self.assertEqual(found, set())
         # An expression with no name typed yet offers the functions.
         found = self.complete(self.main, self.text.replace("return Unit();", "x = @math$|\n\treturn Unit();"))
         self.assertIn("sqrt", found)
@@ -576,12 +543,12 @@ class CompletionTest(ServerTest):
     def test_the_methods_of_a_namespace_after_a_colon(self):
         found = self.complete(self.main, self.text.replace("return Unit();", "k = label:@primitives$byte|\n\treturn Unit();"))
         self.assertEqual(found, {"byteAt", "byteCount"})
-        found = self.complete(self.main, self.text.replace("return Unit();", "@program$console!@runtime$pr|\n\treturn Unit();"))
+        found = self.complete(self.main, self.text.replace("return Unit();", "console!@runtime$pr|\n\treturn Unit();"))
         self.assertEqual(found, {"print"})
         # `print` is `mut`, so it is called with `!`, never with `:`.
-        found = self.complete(self.main, self.text.replace("return Unit();", "@program$console:@runtime$pr|\n\treturn Unit();"))
+        found = self.complete(self.main, self.text.replace("return Unit();", "console:@runtime$pr|\n\treturn Unit();"))
         self.assertEqual(found, set())
-        found = self.complete(self.main, self.text.replace("return Unit();", "@program$console!@controlflow$|\n\treturn Unit();"))
+        found = self.complete(self.main, self.text.replace("return Unit();", "console!@controlflow$|\n\treturn Unit();"))
         self.assertEqual(found, {"work", "register"})
         found = self.complete(self.main, self.text.replace("return Unit();", "x = @primitives$byte|\n\treturn Unit();"))
         self.assertEqual(found, set())

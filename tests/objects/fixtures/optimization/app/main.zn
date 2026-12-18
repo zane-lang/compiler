@@ -5,28 +5,34 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 
-Unit print(n Int) {
-    @program$console!print(@operators$concat(String(n), String.escaped("\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit print(this Out, n Int) mut {
+    this.console!print(@operators$concat(String(n), String.escaped("\n")));
     return Unit();
 }
-Unit main() {
+Unit main(out Out, runtime @runtime$Runtime) {
     // Outputs from a folded dependency call must stay before its result.
-    print(@program$console!math$loud(Int(21)));
+    out!print(out.console!math$loud(Int(21)));
     // The constant loop must fold across the dependency boundary.
-    print(math$sum(Int(10)));
+    out!print(math$sum(Int(10)));
     // A runtime-dependent input cannot fold; LLVM must inline the wrappers.
-    args @primitives$List[String] = @program$runtime:arguments();
+    args @primitives$List[String] = runtime:arguments();
     n Int = args[Int(1)]:parseI64() ?? Int(0);
-    print(math$add(n, Int(2)));
-    print(math$shifted(n));
-    print(math$squared(n));
-    print(math$kept(n));
+    out!print(math$add(n, Int(2)));
+    out!print(math$shifted(n));
+    out!print(math$squared(n));
+    out!print(math$kept(n));
     n!math$bump();
-    print(n);
-    print(math$divide(n, Int(0)) ?? Int(99));
-    print(math$divide(n, Int(2)) ?? Int(99));
-    print(math$down(n));
-    print(math$double(n));
-    print(math$fib(n));
+    out!print(n);
+    out!print(math$divide(n, Int(0)) ?? Int(99));
+    out!print(math$divide(n, Int(2)) ?? Int(99));
+    out!print(math$down(n));
+    out!print(math$double(n));
+    out!print(math$fib(n));
     return Unit();
 }

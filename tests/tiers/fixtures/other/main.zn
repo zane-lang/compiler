@@ -4,7 +4,7 @@ package other;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit main() {
-	@program$console!print(String.escaped("other\n"));
+Unit main(console @runtime$Console) {
+	console!print(String.escaped("other\n"));
 	return Unit();
 }

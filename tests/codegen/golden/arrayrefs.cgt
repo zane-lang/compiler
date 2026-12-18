@@ -1,35 +1,39 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: arrayrefs$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: arrayrefs$Player
     │   └── positions[0]: text @8
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$ArrayRef[arrayrefs$Player, 3]
     │   └── positions[0]: array @0 of 3 arrayrefs$Player (32 bytes apart)
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$ArrayRef[arrayrefs$Player, 100]
     │   └── positions[0]: array @0 of 100 arrayrefs$Player (32 bytes apart)
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: ^%primitives$ArrayRef[arrayrefs$Player, 3]
     │   └── positions[0]: array @0 of 3 arrayrefs$Player (32 bytes apart)
-    ├── layouts[4] > layout:
+    ├── layouts[5] > layout:
     │   ├── type: arrayrefs$Squad
     │   └── positions[0]: array @0 of 3 arrayrefs$Player (32 bytes apart)
-    ├── layouts[5] > layout:
+    ├── layouts[6] > layout:
     │   ├── type: arrayrefs$Roster
     │   └── positions:
-    ├── layouts[6] > layout:
+    ├── layouts[7] > layout:
     │   ├── type: arrayrefs$Shelf[&arrayrefs$Player, 2]
     │   └── positions:
-    ├── layouts[7] > layout:
+    ├── layouts[8] > layout:
     │   ├── type: %primitives$ArrayRef[arrayrefs$Player, 4]
     │   └── positions[0]: array @0 of 4 arrayrefs$Player (32 bytes apart)
-    ├── layouts[8] > layout:
+    ├── layouts[9] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[9] > layout:
+    ├── layouts[10] > layout:
     │   ├── type: ^arrayrefs$Player
     │   └── positions[0]: text @8
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -43,68 +47,91 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %11
+    │       ├── id: %5
     │       ├── body[0] > hold:
-    │       │   ├── local: #10
-    │       │   ├── scope: %11
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: arrayrefs$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: arrayrefs$Out
+    │       ├── body[1] > hold:
+    │       │   ├── local: #15
+    │       │   ├── scope: %5
     │       │   ├── value > record:
     │       │   │   ├── type: [3 x {i64, handle}]
     │       │   │   ├── members[0] > member 0 > expand:
     │       │   │   │   ├── type: {i64, handle}
-    │       │   │   │   ├── label: @2
-    │       │   │   │   ├── result: #3
+    │       │   │   │   ├── label: @7
+    │       │   │   │   ├── result: #8
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #1
+    │       │   │   │   │   ├── local: #6
     │       │   │   │   │   └── value: 1 : i64
     │       │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   ├── place: #3
+    │       │   │   │   │   ├── place: #8
     │       │   │   │   │   └── value > escape:
-    │       │   │   │   │       ├── exit: @2
+    │       │   │   │   │       ├── exit: @7
     │       │   │   │   │       ├── value > record:
     │       │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │       │   ├── members[0] > member 0: local #1 : i64
+    │       │   │   │   │       │   ├── members[0] > member 0: local #6 : i64
     │       │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   └── body[2]: leave @2
+    │       │   │   │   └── body[2]: leave @7
     │       │   │   ├── members[1] > member 1 > expand:
     │       │   │   │   ├── type: {i64, handle}
-    │       │   │   │   ├── label: @5
-    │       │   │   │   ├── result: #6
+    │       │   │   │   ├── label: @10
+    │       │   │   │   ├── result: #11
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #4
+    │       │   │   │   │   ├── local: #9
     │       │   │   │   │   └── value: 2 : i64
     │       │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   ├── place: #6
+    │       │   │   │   │   ├── place: #11
     │       │   │   │   │   └── value > escape:
-    │       │   │   │   │       ├── exit: @5
+    │       │   │   │   │       ├── exit: @10
     │       │   │   │   │       ├── value > record:
     │       │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │       │   ├── members[0] > member 0: local #4 : i64
+    │       │   │   │   │       │   ├── members[0] > member 0: local #9 : i64
     │       │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   └── body[2]: leave @5
+    │       │   │   │   └── body[2]: leave @10
     │       │   │   └── members[2] > member 2 > expand:
     │       │   │       ├── type: {i64, handle}
-    │       │   │       ├── label: @8
-    │       │   │       ├── result: #9
+    │       │   │       ├── label: @13
+    │       │   │       ├── result: #14
     │       │   │       ├── body[0] > let:
-    │       │   │       │   ├── local: #7
+    │       │   │       │   ├── local: #12
     │       │   │       │   └── value: 3 : i64
     │       │   │       ├── body[1] > assign:
-    │       │   │       │   ├── place: #9
+    │       │   │       │   ├── place: #14
     │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @8
+    │       │   │       │       ├── exit: @13
     │       │   │       │       ├── value > record:
     │       │   │       │       │   ├── type: {i64, handle}
-    │       │   │       │       │   ├── members[0] > member 0: local #7 : i64
+    │       │   │       │       │   ├── members[0] > member 0: local #12 : i64
     │       │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │       │       └── layout: arrayrefs$Player
-    │       │   │       └── body[2]: leave @8
+    │       │   │       └── body[2]: leave @13
     │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
-    │       ├── body[1] > eval > call:
+    │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -115,19 +142,19 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_array_at
-    │       │       │           ├── args[0]: address of #10 : ptr
+    │       │       │           ├── args[0]: address of #15 : ptr
     │       │       │           ├── args[1]: 2 : i64
     │       │       │           ├── args[2]: 3 : i64
     │       │       │           └── args[3]: 32 : i64
     │       │       └── right: 2 : i64
-    │       ├── body[2] > eval > expand:
+    │       ├── body[3] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @14
+    │       │   ├── label: @18
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #12
+    │       │   │   ├── local: #16
     │       │   │   └── value: 2 : i64
     │       │   ├── body[1] > let:
-    │       │   │   ├── local: #13
+    │       │   │   ├── local: #17
     │       │   │   └── value: 10 : i64
     │       │   └── body[2] > eval > call:
     │       │       ├── type: void
@@ -135,15 +162,16 @@
     │       │       ├── args[0] > runtime:
     │       │       │   ├── type: ptr
     │       │       │   ├── fn: zane_array_at
-    │       │       │   ├── args[0]: address of #10 : ptr
-    │       │       │   ├── args[1]: local #12 : i64
+    │       │       │   ├── args[0]: address of #15 : ptr
+    │       │       │   ├── args[1]: local #16 : i64
     │       │       │   ├── args[2]: 3 : i64
     │       │       │   └── args[3]: 32 : i64
-    │       │       └── args[1]: local #13 : i64
-    │       ├── body[3] > eval > call:
+    │       │       └── args[1]: local #17 : i64
+    │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -154,56 +182,57 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_array_at
-    │       │       │           ├── args[0]: address of #10 : ptr
+    │       │       │           ├── args[0]: address of #15 : ptr
     │       │       │           ├── args[1]: 2 : i64
     │       │       │           ├── args[2]: 3 : i64
     │       │       │           └── args[3]: 32 : i64
     │       │       └── right: 12 : i64
-    │       ├── body[4] > let:
-    │       │   ├── local: #15
+    │       ├── body[5] > let:
+    │       │   ├── local: #19
     │       │   └── value > runtime:
     │       │       ├── type: ptr
     │       │       ├── fn: zane_array_at
-    │       │       ├── args[0]: address of #10 : ptr
+    │       │       ├── args[0]: address of #15 : ptr
     │       │       ├── args[1]: 2 : i64
     │       │       ├── args[2]: 3 : i64
     │       │       └── args[3]: 32 : i64
-    │       ├── body[5] > let:
-    │       │   ├── local: #16
-    │       │   └── value: 2 : i64
     │       ├── body[6] > let:
-    │       │   ├── local: #17
+    │       │   ├── local: #20
+    │       │   └── value: 2 : i64
+    │       ├── body[7] > let:
+    │       │   ├── local: #21
     │       │   └── value > expand:
     │       │       ├── type: {i64, handle}
-    │       │       ├── label: @19
-    │       │       ├── result: #20
+    │       │       ├── label: @23
+    │       │       ├── result: #24
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #18
+    │       │       │   ├── local: #22
     │       │       │   └── value: 20 : i64
     │       │       ├── body[1] > assign:
-    │       │       │   ├── place: #20
+    │       │       │   ├── place: #24
     │       │       │   └── value > escape:
-    │       │       │       ├── exit: @19
+    │       │       │       ├── exit: @23
     │       │       │       ├── value > record:
     │       │       │       │   ├── type: {i64, handle}
-    │       │       │       │   ├── members[0] > member 0: local #18 : i64
+    │       │       │       │   ├── members[0] > member 0: local #22 : i64
     │       │       │       │   └── members[1] > member 1: "p" : handle
     │       │       │       └── layout: arrayrefs$Player
-    │       │       └── body[2]: leave @19
-    │       ├── body[7] > overwrite:
+    │       │       └── body[2]: leave @23
+    │       ├── body[8] > overwrite:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_array_at
-    │       │   │   ├── args[0]: address of #10 : ptr
-    │       │   │   ├── args[1]: local #16 : i64
+    │       │   │   ├── args[0]: address of #15 : ptr
+    │       │   │   ├── args[1]: local #20 : i64
     │       │   │   ├── args[2]: 3 : i64
     │       │   │   └── args[3]: 32 : i64
-    │       │   ├── value: local #17 : {i64, handle}
+    │       │   ├── value: local #21 : {i64, handle}
     │       │   └── layout: arrayrefs$Player
-    │       ├── body[8] > eval > call:
+    │       ├── body[9] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -211,46 +240,48 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64, handle}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #15 : ptr
+    │       │       │       └── base: local #19 : ptr
     │       │       └── right: 20 : i64
-    │       ├── body[9] > eval > call:
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @22
-    │       │       │   ├── result: #23
+    │       │       │   ├── label: @26
+    │       │       │   ├── result: #27
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #21
+    │       │       │   │   ├── local: #25
     │       │       │   │   └── value > runtime:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: zane_array_at
-    │       │       │   │       ├── args[0]: address of #10 : ptr
+    │       │       │   │       ├── args[0]: address of #15 : ptr
     │       │       │   │       ├── args[1]: 3 : i64
     │       │       │   │       ├── args[2]: 3 : i64
     │       │       │   │       └── args[3]: 32 : i64
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #23
+    │       │       │   │   ├── place: #27
     │       │       │   │   └── value > deref:
     │       │       │   │       ├── type: i64
     │       │       │   │       └── ptr > offset:
     │       │       │   │           ├── within: {i64, handle}
     │       │       │   │           ├── path: 0
-    │       │       │   │           └── base: local #21 : ptr
-    │       │       │   └── body[2]: leave @22
+    │       │       │   │           └── base: local #25 : ptr
+    │       │       │   └── body[2]: leave @26
     │       │       └── right: 3 : i64
-    │       ├── body[10] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$add(this arrayrefs$Player, %primitives$I64)
-    │       │   ├── args[0]: local #15 : ptr
-    │       │   └── args[1]: 1 : i64
     │       ├── body[11] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$add(this arrayrefs$Player, %primitives$I64)
+    │       │   ├── args[0]: local #19 : ptr
+    │       │   └── args[1]: 1 : i64
+    │       ├── body[12] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -261,71 +292,72 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_array_at
-    │       │       │           ├── args[0]: address of #10 : ptr
+    │       │       │           ├── args[0]: address of #15 : ptr
     │       │       │           ├── args[1]: 2 : i64
     │       │       │           ├── args[2]: 3 : i64
     │       │       │           └── args[3]: 32 : i64
     │       │       └── right: 21 : i64
-    │       ├── body[12] > overwrite:
-    │       │   ├── address: address of #10 : ptr
+    │       ├── body[13] > overwrite:
+    │       │   ├── address: address of #15 : ptr
     │       │   ├── value > record:
     │       │   │   ├── type: [3 x {i64, handle}]
     │       │   │   ├── members[0] > member 0 > expand:
     │       │   │   │   ├── type: {i64, handle}
-    │       │   │   │   ├── label: @25
-    │       │   │   │   ├── result: #26
+    │       │   │   │   ├── label: @29
+    │       │   │   │   ├── result: #30
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #24
+    │       │   │   │   │   ├── local: #28
     │       │   │   │   │   └── value: 7 : i64
     │       │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   ├── place: #26
+    │       │   │   │   │   ├── place: #30
     │       │   │   │   │   └── value > escape:
-    │       │   │   │   │       ├── exit: @25
+    │       │   │   │   │       ├── exit: @29
     │       │   │   │   │       ├── value > record:
     │       │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │       │   ├── members[0] > member 0: local #24 : i64
+    │       │   │   │   │       │   ├── members[0] > member 0: local #28 : i64
     │       │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   └── body[2]: leave @25
+    │       │   │   │   └── body[2]: leave @29
     │       │   │   ├── members[1] > member 1 > expand:
     │       │   │   │   ├── type: {i64, handle}
-    │       │   │   │   ├── label: @28
-    │       │   │   │   ├── result: #29
+    │       │   │   │   ├── label: @32
+    │       │   │   │   ├── result: #33
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #27
+    │       │   │   │   │   ├── local: #31
     │       │   │   │   │   └── value: 8 : i64
     │       │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   ├── place: #29
+    │       │   │   │   │   ├── place: #33
     │       │   │   │   │   └── value > escape:
-    │       │   │   │   │       ├── exit: @28
+    │       │   │   │   │       ├── exit: @32
     │       │   │   │   │       ├── value > record:
     │       │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │       │   ├── members[0] > member 0: local #27 : i64
+    │       │   │   │   │       │   ├── members[0] > member 0: local #31 : i64
     │       │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   └── body[2]: leave @28
+    │       │   │   │   └── body[2]: leave @32
     │       │   │   └── members[2] > member 2 > expand:
     │       │   │       ├── type: {i64, handle}
-    │       │   │       ├── label: @31
-    │       │   │       ├── result: #32
+    │       │   │       ├── label: @35
+    │       │   │       ├── result: #36
     │       │   │       ├── body[0] > let:
-    │       │   │       │   ├── local: #30
+    │       │   │       │   ├── local: #34
     │       │   │       │   └── value: 9 : i64
     │       │   │       ├── body[1] > assign:
-    │       │   │       │   ├── place: #32
+    │       │   │       │   ├── place: #36
     │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @31
+    │       │   │       │       ├── exit: @35
     │       │   │       │       ├── value > record:
     │       │   │       │       │   ├── type: {i64, handle}
-    │       │   │       │       │   ├── members[0] > member 0: local #30 : i64
+    │       │   │       │       │   ├── members[0] > member 0: local #34 : i64
     │       │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │       │       └── layout: arrayrefs$Player
-    │       │   │       └── body[2]: leave @31
+    │       │   │       └── body[2]: leave @35
     │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
-    │       ├── body[13] > eval > call:
+    │       ├── body[14] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -333,50 +365,51 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64, handle}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #15 : ptr
+    │       │       │       └── base: local #19 : ptr
     │       │       └── right: 8 : i64
-    │       ├── body[14] > hold:
-    │       │   ├── local: #38
-    │       │   ├── scope: %11
+    │       ├── body[15] > hold:
+    │       │   ├── local: #42
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: [100 x {i64, handle}]
-    │       │   │   ├── label: @36
-    │       │   │   ├── result: #37
+    │       │   │   ├── label: @40
+    │       │   │   ├── result: #41
     │       │   │   ├── body[0] > reserve:
-    │       │   │   │   ├── local: #33
-    │       │   │   │   ├── scope: %11
+    │       │   │   │   ├── local: #37
+    │       │   │   │   ├── scope: %5
     │       │   │   │   ├── type: [100 x {i64, handle}]
     │       │   │   │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 100]
     │       │   │   ├── body[1] > repeat:
     │       │   │   │   ├── count: 100 : i64
-    │       │   │   │   ├── pass: #34
+    │       │   │   │   ├── pass: #38
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #35
+    │       │   │   │   │   ├── local: #39
     │       │   │   │   │   └── value > call value:
     │       │   │   │   │       ├── type: {i64, handle}
     │       │   │   │   │       ├── fn: function arrayrefs$main()$lambda1
-    │       │   │   │   │       └── args[0]: local #34 : i64
+    │       │   │   │   │       └── args[0]: local #38 : i64
     │       │   │   │   └── body[1] > place:
     │       │   │   │       ├── address > runtime:
     │       │   │   │       │   ├── type: ptr
     │       │   │   │       │   ├── fn: zane_array_at
-    │       │   │   │       │   ├── args[0]: address of #33 : ptr
-    │       │   │   │       │   ├── args[1]: local #34 : i64
+    │       │   │   │       │   ├── args[0]: address of #37 : ptr
+    │       │   │   │       │   ├── args[1]: local #38 : i64
     │       │   │   │       │   ├── args[2]: 100 : i64
     │       │   │   │       │   └── args[3]: 32 : i64
-    │       │   │   │       ├── value: local #35 : {i64, handle}
+    │       │   │   │       ├── value: local #39 : {i64, handle}
     │       │   │   │       └── layout: arrayrefs$Player
     │       │   │   └── body[2] > assign:
-    │       │   │       ├── place: #37
+    │       │   │       ├── place: #41
     │       │   │       └── value > take:
     │       │   │           ├── type: [100 x {i64, handle}]
-    │       │   │           ├── address: address of #33 : ptr
+    │       │   │           ├── address: address of #37 : ptr
     │       │   │           └── layout: %primitives$ArrayRef[arrayrefs$Player, 100]
     │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 100]
-    │       ├── body[15] > eval > call:
+    │       ├── body[16] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -387,15 +420,16 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_array_at
-    │       │       │           ├── args[0]: address of #38 : ptr
+    │       │       │           ├── args[0]: address of #42 : ptr
     │       │       │           ├── args[1]: 10 : i64
     │       │       │           ├── args[2]: 100 : i64
     │       │       │           └── args[3]: 32 : i64
     │       │       └── right: 100 : i64
-    │       ├── body[16] > eval > call:
+    │       ├── body[17] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -406,138 +440,139 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_array_at
-    │       │       │           ├── args[0]: address of #38 : ptr
+    │       │       │           ├── args[0]: address of #42 : ptr
     │       │       │           ├── args[1]: 100 : i64
     │       │       │           ├── args[2]: 100 : i64
     │       │       │           └── args[3]: 32 : i64
     │       │       └── right: 10000 : i64
-    │       ├── body[17] > hold:
-    │       │   ├── local: #51
-    │       │   ├── scope: %11
+    │       ├── body[18] > hold:
+    │       │   ├── local: #55
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {[3 x {i64, handle}]}
-    │       │   │   ├── label: @49
-    │       │   │   ├── result: #50
+    │       │   │   ├── label: @53
+    │       │   │   ├── result: #54
     │       │   │   ├── body[0] > hold:
-    │       │   │   │   ├── local: #48
-    │       │   │   │   ├── scope: %11
+    │       │   │   │   ├── local: #52
+    │       │   │   │   ├── scope: %5
     │       │   │   │   ├── value > record:
     │       │   │   │   │   ├── type: [3 x {i64, handle}]
     │       │   │   │   │   ├── members[0] > member 0 > expand:
     │       │   │   │   │   │   ├── type: {i64, handle}
-    │       │   │   │   │   │   ├── label: @40
-    │       │   │   │   │   │   ├── result: #41
+    │       │   │   │   │   │   ├── label: @44
+    │       │   │   │   │   │   ├── result: #45
     │       │   │   │   │   │   ├── body[0] > let:
-    │       │   │   │   │   │   │   ├── local: #39
+    │       │   │   │   │   │   │   ├── local: #43
     │       │   │   │   │   │   │   └── value: 5 : i64
     │       │   │   │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   │   │   ├── place: #41
+    │       │   │   │   │   │   │   ├── place: #45
     │       │   │   │   │   │   │   └── value > escape:
-    │       │   │   │   │   │   │       ├── exit: @40
+    │       │   │   │   │   │   │       ├── exit: @44
     │       │   │   │   │   │   │       ├── value > record:
     │       │   │   │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │   │   │       │   ├── members[0] > member 0: local #39 : i64
+    │       │   │   │   │   │   │       │   ├── members[0] > member 0: local #43 : i64
     │       │   │   │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   │   │   └── body[2]: leave @40
+    │       │   │   │   │   │   └── body[2]: leave @44
     │       │   │   │   │   ├── members[1] > member 1 > expand:
     │       │   │   │   │   │   ├── type: {i64, handle}
-    │       │   │   │   │   │   ├── label: @43
-    │       │   │   │   │   │   ├── result: #44
+    │       │   │   │   │   │   ├── label: @47
+    │       │   │   │   │   │   ├── result: #48
     │       │   │   │   │   │   ├── body[0] > let:
-    │       │   │   │   │   │   │   ├── local: #42
+    │       │   │   │   │   │   │   ├── local: #46
     │       │   │   │   │   │   │   └── value: 6 : i64
     │       │   │   │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   │   │   ├── place: #44
+    │       │   │   │   │   │   │   ├── place: #48
     │       │   │   │   │   │   │   └── value > escape:
-    │       │   │   │   │   │   │       ├── exit: @43
+    │       │   │   │   │   │   │       ├── exit: @47
     │       │   │   │   │   │   │       ├── value > record:
     │       │   │   │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │   │   │       │   ├── members[0] > member 0: local #42 : i64
+    │       │   │   │   │   │   │       │   ├── members[0] > member 0: local #46 : i64
     │       │   │   │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   │   │   └── body[2]: leave @43
+    │       │   │   │   │   │   └── body[2]: leave @47
     │       │   │   │   │   └── members[2] > member 2 > expand:
     │       │   │   │   │       ├── type: {i64, handle}
-    │       │   │   │   │       ├── label: @46
-    │       │   │   │   │       ├── result: #47
+    │       │   │   │   │       ├── label: @50
+    │       │   │   │   │       ├── result: #51
     │       │   │   │   │       ├── body[0] > let:
-    │       │   │   │   │       │   ├── local: #45
+    │       │   │   │   │       │   ├── local: #49
     │       │   │   │   │       │   └── value: 7 : i64
     │       │   │   │   │       ├── body[1] > assign:
-    │       │   │   │   │       │   ├── place: #47
+    │       │   │   │   │       │   ├── place: #51
     │       │   │   │   │       │   └── value > escape:
-    │       │   │   │   │       │       ├── exit: @46
+    │       │   │   │   │       │       ├── exit: @50
     │       │   │   │   │       │       ├── value > record:
     │       │   │   │   │       │       │   ├── type: {i64, handle}
-    │       │   │   │   │       │       │   ├── members[0] > member 0: local #45 : i64
+    │       │   │   │   │       │       │   ├── members[0] > member 0: local #49 : i64
     │       │   │   │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       │       └── layout: arrayrefs$Player
-    │       │   │   │   │       └── body[2]: leave @46
+    │       │   │   │   │       └── body[2]: leave @50
     │       │   │   │   └── layout: ^%primitives$ArrayRef[arrayrefs$Player, 3]
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #50
+    │       │   │   │   ├── place: #54
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @49
+    │       │   │   │       ├── exit: @53
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {[3 x {i64, handle}]}
     │       │   │   │       │   └── members[0] > member 0 > take:
     │       │   │   │       │       ├── type: [3 x {i64, handle}]
-    │       │   │   │       │       ├── address: address of #48 : ptr
+    │       │   │   │       │       ├── address: address of #52 : ptr
     │       │   │   │       │       └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
     │       │   │   │       └── layout: arrayrefs$Squad
-    │       │   │   └── body[2]: leave @49
+    │       │   │   └── body[2]: leave @53
     │       │   └── layout: arrayrefs$Squad
-    │       ├── body[18] > let:
-    │       │   ├── local: #56
+    │       ├── body[19] > let:
+    │       │   ├── local: #60
     │       │   └── value > expand:
     │       │       ├── type: ptr
-    │       │       ├── label: @54
-    │       │       ├── result: #55
+    │       │       ├── label: @58
+    │       │       ├── result: #59
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #52
-    │       │       │   └── value: address of #51 : ptr
+    │       │       │   ├── local: #56
+    │       │       │   └── value: address of #55 : ptr
     │       │       ├── body[1] > let:
-    │       │       │   ├── local: #53
+    │       │       │   ├── local: #57
     │       │       │   └── value: 1 : i64
     │       │       └── body[2] > assign:
-    │       │           ├── place: #55
+    │       │           ├── place: #59
     │       │           └── value > runtime:
     │       │               ├── type: ptr
     │       │               ├── fn: zane_array_at
     │       │               ├── args[0] > offset:
     │       │               │   ├── within: {[3 x {i64, handle}]}
     │       │               │   ├── path: 0
-    │       │               │   └── base: local #52 : ptr
-    │       │               ├── args[1]: local #53 : i64
+    │       │               │   └── base: local #56 : ptr
+    │       │               ├── args[1]: local #57 : i64
     │       │               ├── args[2]: 3 : i64
     │       │               └── args[3]: 32 : i64
-    │       ├── body[19] > eval > call:
+    │       ├── body[20] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: arrayrefs$replace(this arrayrefs$Squad, %primitives$I64, ^arrayrefs$Player)
-    │       │   ├── args[0]: address of #51 : ptr
+    │       │   ├── args[0]: address of #55 : ptr
     │       │   ├── args[1]: 1 : i64
     │       │   └── args[2] > expand:
     │       │       ├── type: {i64, handle}
-    │       │       ├── label: @58
-    │       │       ├── result: #59
+    │       │       ├── label: @62
+    │       │       ├── result: #63
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #57
+    │       │       │   ├── local: #61
     │       │       │   └── value: 50 : i64
     │       │       ├── body[1] > assign:
-    │       │       │   ├── place: #59
+    │       │       │   ├── place: #63
     │       │       │   └── value > escape:
-    │       │       │       ├── exit: @58
+    │       │       │       ├── exit: @62
     │       │       │       ├── value > record:
     │       │       │       │   ├── type: {i64, handle}
-    │       │       │       │   ├── members[0] > member 0: local #57 : i64
+    │       │       │       │   ├── members[0] > member 0: local #61 : i64
     │       │       │       │   └── members[1] > member 1: "p" : handle
     │       │       │       └── layout: arrayrefs$Player
-    │       │       └── body[2]: leave @58
-    │       ├── body[20] > eval > call:
+    │       │       └── body[2]: leave @62
+    │       ├── body[21] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -545,39 +580,18 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64, handle}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #56 : ptr
+    │       │       │       └── base: local #60 : ptr
     │       │       └── right: 50 : i64
-    │       ├── body[21] > hold:
-    │       │   ├── local: #63
-    │       │   ├── scope: %11
-    │       │   ├── value > expand:
-    │       │   │   ├── type: {i64, handle}
-    │       │   │   ├── label: @61
-    │       │   │   ├── result: #62
-    │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #60
-    │       │   │   │   └── value: 31 : i64
-    │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #62
-    │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @61
-    │       │   │   │       ├── value > record:
-    │       │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │       │   ├── members[0] > member 0: local #60 : i64
-    │       │   │   │       │   └── members[1] > member 1: "p" : handle
-    │       │   │   │       └── layout: arrayrefs$Player
-    │       │   │   └── body[2]: leave @61
-    │       │   └── layout: arrayrefs$Player
     │       ├── body[22] > hold:
     │       │   ├── local: #67
-    │       │   ├── scope: %11
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64, handle}
     │       │   │   ├── label: @65
     │       │   │   ├── result: #66
     │       │   │   ├── body[0] > let:
     │       │   │   │   ├── local: #64
-    │       │   │   │   └── value: 32 : i64
+    │       │   │   │   └── value: 31 : i64
     │       │   │   ├── body[1] > assign:
     │       │   │   │   ├── place: #66
     │       │   │   │   └── value > escape:
@@ -590,77 +604,61 @@
     │       │   │   └── body[2]: leave @65
     │       │   └── layout: arrayrefs$Player
     │       ├── body[23] > hold:
-    │       │   ├── local: #72
-    │       │   ├── scope: %11
+    │       │   ├── local: #71
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
-    │       │   │   ├── type: {[2 x ref]}
-    │       │   │   ├── label: @70
-    │       │   │   ├── result: #71
+    │       │   │   ├── type: {i64, handle}
+    │       │   │   ├── label: @69
+    │       │   │   ├── result: #70
     │       │   │   ├── body[0] > let:
     │       │   │   │   ├── local: #68
-    │       │   │   │   └── value: address of #63 : ptr
-    │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #69
-    │       │   │   │   └── value: address of #67 : ptr
-    │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #71
+    │       │   │   │   └── value: 32 : i64
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #70
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @70
+    │       │   │   │       ├── exit: @69
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {i64, handle}
+    │       │   │   │       │   ├── members[0] > member 0: local #68 : i64
+    │       │   │   │       │   └── members[1] > member 1: "p" : handle
+    │       │   │   │       └── layout: arrayrefs$Player
+    │       │   │   └── body[2]: leave @69
+    │       │   └── layout: arrayrefs$Player
+    │       ├── body[24] > hold:
+    │       │   ├── local: #76
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {[2 x ref]}
+    │       │   │   ├── label: @74
+    │       │   │   ├── result: #75
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #72
+    │       │   │   │   └── value: address of #67 : ptr
+    │       │   │   ├── body[1] > let:
+    │       │   │   │   ├── local: #73
+    │       │   │   │   └── value: address of #71 : ptr
+    │       │   │   ├── body[2] > assign:
+    │       │   │   │   ├── place: #75
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @74
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {[2 x ref]}
     │       │   │   │       │   └── members[0] > member 0 > record:
     │       │   │   │       │       ├── type: [2 x ref]
     │       │   │   │       │       ├── members[0] > member 0 > convert:
     │       │   │   │       │       │   ├── type: ref
-    │       │   │   │       │       │   └── value: local #68 : ptr
+    │       │   │   │       │       │   └── value: local #72 : ptr
     │       │   │   │       │       └── members[1] > member 1 > convert:
     │       │   │   │       │           ├── type: ref
-    │       │   │   │       │           └── value: local #69 : ptr
+    │       │   │   │       │           └── value: local #73 : ptr
     │       │   │   │       └── layout: arrayrefs$Roster
-    │       │   │   └── body[3]: leave @70
+    │       │   │   └── body[3]: leave @74
     │       │   └── layout: arrayrefs$Roster
-    │       ├── body[24] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left > deref:
-    │       │       │   ├── type: i64
-    │       │       │   └── ptr > offset:
-    │       │       │       ├── within: {i64, handle}
-    │       │       │       ├── path: 0
-    │       │       │       └── base > convert:
-    │       │       │           ├── type: ptr
-    │       │       │           └── value > deref:
-    │       │       │               ├── type: ref
-    │       │       │               └── ptr > expand:
-    │       │       │                   ├── type: ptr
-    │       │       │                   ├── label: @75
-    │       │       │                   ├── result: #76
-    │       │       │                   ├── body[0] > let:
-    │       │       │                   │   ├── local: #73
-    │       │       │                   │   └── value: address of #72 : ptr
-    │       │       │                   ├── body[1] > let:
-    │       │       │                   │   ├── local: #74
-    │       │       │                   │   └── value: 1 : i64
-    │       │       │                   └── body[2] > assign:
-    │       │       │                       ├── place: #76
-    │       │       │                       └── value > runtime:
-    │       │       │                           ├── type: ptr
-    │       │       │                           ├── fn: zane_array_at
-    │       │       │                           ├── args[0] > offset:
-    │       │       │                           │   ├── within: {[2 x ref]}
-    │       │       │                           │   ├── path: 0
-    │       │       │                           │   └── base: local #73 : ptr
-    │       │       │                           ├── args[1]: local #74 : i64
-    │       │       │                           ├── args[2]: 2 : i64
-    │       │       │                           └── args[3]: 4 : i64
-    │       │       └── right: 31 : i64
     │       ├── body[25] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -678,10 +676,10 @@
     │       │       │                   ├── result: #80
     │       │       │                   ├── body[0] > let:
     │       │       │                   │   ├── local: #77
-    │       │       │                   │   └── value: address of #72 : ptr
+    │       │       │                   │   └── value: address of #76 : ptr
     │       │       │                   ├── body[1] > let:
     │       │       │                   │   ├── local: #78
-    │       │       │                   │   └── value: 2 : i64
+    │       │       │                   │   └── value: 1 : i64
     │       │       │                   └── body[2] > assign:
     │       │       │                       ├── place: #80
     │       │       │                       └── value > runtime:
@@ -694,38 +692,12 @@
     │       │       │                           ├── args[1]: local #78 : i64
     │       │       │                           ├── args[2]: 2 : i64
     │       │       │                           └── args[3]: 4 : i64
-    │       │       └── right: 32 : i64
-    │       ├── body[26] > hold:
-    │       │   ├── local: #84
-    │       │   ├── scope: %11
-    │       │   ├── value > expand:
-    │       │   │   ├── type: {[2 x ref]}
-    │       │   │   ├── label: @82
-    │       │   │   ├── result: #83
-    │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #81
-    │       │   │   │   └── value > record:
-    │       │   │   │       ├── type: [2 x ref]
-    │       │   │   │       ├── members[0] > member 0 > convert:
-    │       │   │   │       │   ├── type: ref
-    │       │   │   │       │   └── value: address of #67 : ptr
-    │       │   │   │       └── members[1] > member 1 > convert:
-    │       │   │   │           ├── type: ref
-    │       │   │   │           └── value: address of #63 : ptr
-    │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #83
-    │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @82
-    │       │   │   │       ├── value > record:
-    │       │   │   │       │   ├── type: {[2 x ref]}
-    │       │   │   │       │   └── members[0] > member 0: local #81 : [2 x ref]
-    │       │   │   │       └── layout: arrayrefs$Shelf[&arrayrefs$Player, 2]
-    │       │   │   └── body[2]: leave @82
-    │       │   └── layout: arrayrefs$Shelf[&arrayrefs$Player, 2]
-    │       ├── body[27] > eval > call:
+    │       │       └── right: 31 : i64
+    │       ├── body[26] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -739,59 +711,126 @@
     │       │       │               ├── type: ref
     │       │       │               └── ptr > expand:
     │       │       │                   ├── type: ptr
-    │       │       │                   ├── label: @87
-    │       │       │                   ├── result: #88
+    │       │       │                   ├── label: @83
+    │       │       │                   ├── result: #84
     │       │       │                   ├── body[0] > let:
-    │       │       │                   │   ├── local: #85
-    │       │       │                   │   └── value: address of #84 : ptr
+    │       │       │                   │   ├── local: #81
+    │       │       │                   │   └── value: address of #76 : ptr
     │       │       │                   ├── body[1] > let:
-    │       │       │                   │   ├── local: #86
-    │       │       │                   │   └── value: 1 : i64
+    │       │       │                   │   ├── local: #82
+    │       │       │                   │   └── value: 2 : i64
     │       │       │                   └── body[2] > assign:
-    │       │       │                       ├── place: #88
+    │       │       │                       ├── place: #84
     │       │       │                       └── value > runtime:
     │       │       │                           ├── type: ptr
     │       │       │                           ├── fn: zane_array_at
     │       │       │                           ├── args[0] > offset:
     │       │       │                           │   ├── within: {[2 x ref]}
     │       │       │                           │   ├── path: 0
-    │       │       │                           │   └── base: local #85 : ptr
-    │       │       │                           ├── args[1]: local #86 : i64
+    │       │       │                           │   └── base: local #81 : ptr
+    │       │       │                           ├── args[1]: local #82 : i64
     │       │       │                           ├── args[2]: 2 : i64
     │       │       │                           └── args[3]: 4 : i64
     │       │       └── right: 32 : i64
-    │       ├── body[28] > let:
-    │       │   ├── local: #93
+    │       ├── body[27] > hold:
+    │       │   ├── local: #88
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {[2 x ref]}
+    │       │   │   ├── label: @86
+    │       │   │   ├── result: #87
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #85
+    │       │   │   │   └── value > record:
+    │       │   │   │       ├── type: [2 x ref]
+    │       │   │   │       ├── members[0] > member 0 > convert:
+    │       │   │   │       │   ├── type: ref
+    │       │   │   │       │   └── value: address of #71 : ptr
+    │       │   │   │       └── members[1] > member 1 > convert:
+    │       │   │   │           ├── type: ref
+    │       │   │   │           └── value: address of #67 : ptr
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #87
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @86
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {[2 x ref]}
+    │       │   │   │       │   └── members[0] > member 0: local #85 : [2 x ref]
+    │       │   │   │       └── layout: arrayrefs$Shelf[&arrayrefs$Player, 2]
+    │       │   │   └── body[2]: leave @86
+    │       │   └── layout: arrayrefs$Shelf[&arrayrefs$Player, 2]
+    │       ├── body[28] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > deref:
+    │       │       │   ├── type: i64
+    │       │       │   └── ptr > offset:
+    │       │       │       ├── within: {i64, handle}
+    │       │       │       ├── path: 0
+    │       │       │       └── base > convert:
+    │       │       │           ├── type: ptr
+    │       │       │           └── value > deref:
+    │       │       │               ├── type: ref
+    │       │       │               └── ptr > expand:
+    │       │       │                   ├── type: ptr
+    │       │       │                   ├── label: @91
+    │       │       │                   ├── result: #92
+    │       │       │                   ├── body[0] > let:
+    │       │       │                   │   ├── local: #89
+    │       │       │                   │   └── value: address of #88 : ptr
+    │       │       │                   ├── body[1] > let:
+    │       │       │                   │   ├── local: #90
+    │       │       │                   │   └── value: 1 : i64
+    │       │       │                   └── body[2] > assign:
+    │       │       │                       ├── place: #92
+    │       │       │                       └── value > runtime:
+    │       │       │                           ├── type: ptr
+    │       │       │                           ├── fn: zane_array_at
+    │       │       │                           ├── args[0] > offset:
+    │       │       │                           │   ├── within: {[2 x ref]}
+    │       │       │                           │   ├── path: 0
+    │       │       │                           │   └── base: local #89 : ptr
+    │       │       │                           ├── args[1]: local #90 : i64
+    │       │       │                           ├── args[2]: 2 : i64
+    │       │       │                           └── args[3]: 4 : i64
+    │       │       └── right: 32 : i64
+    │       ├── body[29] > let:
+    │       │   ├── local: #97
     │       │   └── value > convert:
     │       │       ├── type: ptr
     │       │       └── value > deref:
     │       │           ├── type: ref
     │       │           └── ptr > expand:
     │       │               ├── type: ptr
-    │       │               ├── label: @91
-    │       │               ├── result: #92
+    │       │               ├── label: @95
+    │       │               ├── result: #96
     │       │               ├── body[0] > let:
-    │       │               │   ├── local: #89
-    │       │               │   └── value: address of #84 : ptr
+    │       │               │   ├── local: #93
+    │       │               │   └── value: address of #88 : ptr
     │       │               ├── body[1] > let:
-    │       │               │   ├── local: #90
+    │       │               │   ├── local: #94
     │       │               │   └── value: 2 : i64
     │       │               └── body[2] > assign:
-    │       │                   ├── place: #92
+    │       │                   ├── place: #96
     │       │                   └── value > runtime:
     │       │                       ├── type: ptr
     │       │                       ├── fn: zane_array_at
     │       │                       ├── args[0] > offset:
     │       │                       │   ├── within: {[2 x ref]}
     │       │                       │   ├── path: 0
-    │       │                       │   └── base: local #89 : ptr
-    │       │                       ├── args[1]: local #90 : i64
+    │       │                       │   └── base: local #93 : ptr
+    │       │                       ├── args[1]: local #94 : i64
     │       │                       ├── args[2]: 2 : i64
     │       │                       └── args[3]: 4 : i64
-    │       ├── body[29] > eval > call:
+    │       ├── body[30] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -799,44 +838,45 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64, handle}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #93 : ptr
+    │       │       │       └── base: local #97 : ptr
     │       │       └── right: 31 : i64
-    │       ├── body[30] > let:
-    │       │   ├── local: #94
-    │       │   └── value: 1 : i64
     │       ├── body[31] > let:
-    │       │   ├── local: #95
+    │       │   ├── local: #98
+    │       │   └── value: 1 : i64
+    │       ├── body[32] > let:
+    │       │   ├── local: #99
     │       │   └── value > convert:
     │       │       ├── type: ref
-    │       │       └── value: address of #63 : ptr
-    │       ├── body[32] > store:
+    │       │       └── value: address of #67 : ptr
+    │       ├── body[33] > store:
     │       │   ├── address > expand:
     │       │   │   ├── type: ptr
-    │       │   │   ├── label: @98
-    │       │   │   ├── result: #99
+    │       │   │   ├── label: @102
+    │       │   │   ├── result: #103
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #96
-    │       │   │   │   └── value: address of #84 : ptr
+    │       │   │   │   ├── local: #100
+    │       │   │   │   └── value: address of #88 : ptr
     │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #97
-    │       │   │   │   └── value: local #94 : i64
+    │       │   │   │   ├── local: #101
+    │       │   │   │   └── value: local #98 : i64
     │       │   │   └── body[2] > assign:
-    │       │   │       ├── place: #99
+    │       │   │       ├── place: #103
     │       │   │       └── value > runtime:
     │       │   │           ├── type: ptr
     │       │   │           ├── fn: zane_array_at
     │       │   │           ├── args[0] > offset:
     │       │   │           │   ├── within: {[2 x ref]}
     │       │   │           │   ├── path: 0
-    │       │   │           │   └── base: local #96 : ptr
-    │       │   │           ├── args[1]: local #97 : i64
+    │       │   │           │   └── base: local #100 : ptr
+    │       │   │           ├── args[1]: local #101 : i64
     │       │   │           ├── args[2]: 2 : i64
     │       │   │           └── args[3]: 4 : i64
-    │       │   └── value: local #95 : ref
-    │       ├── body[33] > eval > call:
+    │       │   └── value: local #99 : ref
+    │       ├── body[34] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -850,92 +890,92 @@
     │       │       │               ├── type: ref
     │       │       │               └── ptr > expand:
     │       │       │                   ├── type: ptr
-    │       │       │                   ├── label: @102
-    │       │       │                   ├── result: #103
+    │       │       │                   ├── label: @106
+    │       │       │                   ├── result: #107
     │       │       │                   ├── body[0] > let:
-    │       │       │                   │   ├── local: #100
-    │       │       │                   │   └── value: address of #84 : ptr
+    │       │       │                   │   ├── local: #104
+    │       │       │                   │   └── value: address of #88 : ptr
     │       │       │                   ├── body[1] > let:
-    │       │       │                   │   ├── local: #101
+    │       │       │                   │   ├── local: #105
     │       │       │                   │   └── value: 1 : i64
     │       │       │                   └── body[2] > assign:
-    │       │       │                       ├── place: #103
+    │       │       │                       ├── place: #107
     │       │       │                       └── value > runtime:
     │       │       │                           ├── type: ptr
     │       │       │                           ├── fn: zane_array_at
     │       │       │                           ├── args[0] > offset:
     │       │       │                           │   ├── within: {[2 x ref]}
     │       │       │                           │   ├── path: 0
-    │       │       │                           │   └── base: local #100 : ptr
-    │       │       │                           ├── args[1]: local #101 : i64
+    │       │       │                           │   └── base: local #104 : ptr
+    │       │       │                           ├── args[1]: local #105 : i64
     │       │       │                           ├── args[2]: 2 : i64
     │       │       │                           └── args[3]: 4 : i64
     │       │       └── right: 31 : i64
-    │       ├── body[34] > hold:
-    │       │   ├── local: #113
-    │       │   ├── scope: %11
+    │       ├── body[35] > hold:
+    │       │   ├── local: #117
+    │       │   ├── scope: %5
     │       │   ├── value > record:
     │       │   │   ├── type: [3 x {i64, handle}]
     │       │   │   ├── members[0] > member 0 > expand:
     │       │   │   │   ├── type: {i64, handle}
-    │       │   │   │   ├── label: @105
-    │       │   │   │   ├── result: #106
+    │       │   │   │   ├── label: @109
+    │       │   │   │   ├── result: #110
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #104
+    │       │   │   │   │   ├── local: #108
     │       │   │   │   │   └── value: 4 : i64
     │       │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   ├── place: #106
+    │       │   │   │   │   ├── place: #110
     │       │   │   │   │   └── value > escape:
-    │       │   │   │   │       ├── exit: @105
+    │       │   │   │   │       ├── exit: @109
     │       │   │   │   │       ├── value > record:
     │       │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │       │   ├── members[0] > member 0: local #104 : i64
+    │       │   │   │   │       │   ├── members[0] > member 0: local #108 : i64
     │       │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   └── body[2]: leave @105
+    │       │   │   │   └── body[2]: leave @109
     │       │   │   ├── members[1] > member 1 > expand:
     │       │   │   │   ├── type: {i64, handle}
-    │       │   │   │   ├── label: @108
-    │       │   │   │   ├── result: #109
+    │       │   │   │   ├── label: @112
+    │       │   │   │   ├── result: #113
     │       │   │   │   ├── body[0] > let:
-    │       │   │   │   │   ├── local: #107
+    │       │   │   │   │   ├── local: #111
     │       │   │   │   │   └── value: 5 : i64
     │       │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   ├── place: #109
+    │       │   │   │   │   ├── place: #113
     │       │   │   │   │   └── value > escape:
-    │       │   │   │   │       ├── exit: @108
+    │       │   │   │   │       ├── exit: @112
     │       │   │   │   │       ├── value > record:
     │       │   │   │   │       │   ├── type: {i64, handle}
-    │       │   │   │   │       │   ├── members[0] > member 0: local #107 : i64
+    │       │   │   │   │       │   ├── members[0] > member 0: local #111 : i64
     │       │   │   │   │       │   └── members[1] > member 1: "p" : handle
     │       │   │   │   │       └── layout: arrayrefs$Player
-    │       │   │   │   └── body[2]: leave @108
+    │       │   │   │   └── body[2]: leave @112
     │       │   │   └── members[2] > member 2 > expand:
     │       │   │       ├── type: {i64, handle}
-    │       │   │       ├── label: @111
-    │       │   │       ├── result: #112
+    │       │   │       ├── label: @115
+    │       │   │       ├── result: #116
     │       │   │       ├── body[0] > let:
-    │       │   │       │   ├── local: #110
+    │       │   │       │   ├── local: #114
     │       │   │       │   └── value: 6 : i64
     │       │   │       ├── body[1] > assign:
-    │       │   │       │   ├── place: #112
+    │       │   │       │   ├── place: #116
     │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @111
+    │       │   │       │       ├── exit: @115
     │       │   │       │       ├── value > record:
     │       │   │       │       │   ├── type: {i64, handle}
-    │       │   │       │       │   ├── members[0] > member 0: local #110 : i64
+    │       │   │       │       │   ├── members[0] > member 0: local #114 : i64
     │       │   │       │       │   └── members[1] > member 1: "p" : handle
     │       │   │       │       └── layout: arrayrefs$Player
-    │       │   │       └── body[2]: leave @111
+    │       │   │       └── body[2]: leave @115
     │       │   └── layout: ^%primitives$ArrayRef[arrayrefs$Player, 3]
-    │       ├── body[35] > eval > expand:
+    │       ├── body[36] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @116
+    │       │   ├── label: @120
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #114
+    │       │   │   ├── local: #118
     │       │   │   └── value: 1 : i64
     │       │   ├── body[1] > let:
-    │       │   │   ├── local: #115
+    │       │   │   ├── local: #119
     │       │   │   └── value: 1 : i64
     │       │   └── body[2] > eval > call:
     │       │       ├── type: void
@@ -943,23 +983,24 @@
     │       │       ├── args[0] > runtime:
     │       │       │   ├── type: ptr
     │       │       │   ├── fn: zane_array_at
-    │       │       │   ├── args[0]: address of #113 : ptr
-    │       │       │   ├── args[1]: local #114 : i64
+    │       │       │   ├── args[0]: address of #117 : ptr
+    │       │       │   ├── args[1]: local #118 : i64
     │       │       │   ├── args[2]: 3 : i64
     │       │       │   └── args[3]: 32 : i64
-    │       │       └── args[1]: local #115 : i64
-    │       ├── body[36] > hold:
-    │       │   ├── local: #117
-    │       │   ├── scope: %11
+    │       │       └── args[1]: local #119 : i64
+    │       ├── body[37] > hold:
+    │       │   ├── local: #121
+    │       │   ├── scope: %5
     │       │   ├── value > take:
     │       │   │   ├── type: [3 x {i64, handle}]
-    │       │   │   ├── address: address of #113 : ptr
+    │       │   │   ├── address: address of #117 : ptr
     │       │   │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
     │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 3]
-    │       ├── body[37] > eval > call:
+    │       ├── body[38] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -970,22 +1011,22 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_array_at
-    │       │       │           ├── args[0]: address of #117 : ptr
+    │       │       │           ├── args[0]: address of #121 : ptr
     │       │       │           ├── args[1]: 1 : i64
     │       │       │           ├── args[2]: 3 : i64
     │       │       │           └── args[3]: 32 : i64
     │       │       └── right: 5 : i64
-    │       ├── body[38] > let:
-    │       │   ├── local: #118
-    │       │   └── value: 0 : i64
     │       ├── body[39] > let:
-    │       │   ├── local: #119
+    │       │   ├── local: #122
+    │       │   └── value: 0 : i64
+    │       ├── body[40] > let:
+    │       │   ├── local: #123
     │       │   └── value: 1 : i64
-    │       ├── body[40] > eval > expand:
+    │       ├── body[41] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @121
+    │       │   ├── label: @125
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #120
+    │       │   │   ├── local: #124
     │       │   │   └── value: 1000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -994,59 +1035,59 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #120 : i64
+    │       │   │   │   │   ├── left: local #124 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #119 : i64
+    │       │   │   │   │       └── value: local #123 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %129
+    │       │   │   │       ├── id: %133
     │       │   │   │       ├── body[0] > hold:
-    │       │   │   │       │   ├── local: #130
-    │       │   │   │       │   ├── scope: %129
+    │       │   │   │       │   ├── local: #134
+    │       │   │   │       │   ├── scope: %133
     │       │   │   │       │   ├── value > expand:
     │       │   │   │       │   │   ├── type: [4 x {i64, handle}]
-    │       │   │   │       │   │   ├── label: @127
-    │       │   │   │       │   │   ├── result: #128
+    │       │   │   │       │   │   ├── label: @131
+    │       │   │   │       │   │   ├── result: #132
     │       │   │   │       │   │   ├── body[0] > reserve:
-    │       │   │   │       │   │   │   ├── local: #124
-    │       │   │   │       │   │   │   ├── scope: %129
+    │       │   │   │       │   │   │   ├── local: #128
+    │       │   │   │       │   │   │   ├── scope: %133
     │       │   │   │       │   │   │   ├── type: [4 x {i64, handle}]
     │       │   │   │       │   │   │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 4]
     │       │   │   │       │   │   ├── body[1] > repeat:
     │       │   │   │       │   │   │   ├── count: 4 : i64
-    │       │   │   │       │   │   │   ├── pass: #125
+    │       │   │   │       │   │   │   ├── pass: #129
     │       │   │   │       │   │   │   ├── body[0] > let:
-    │       │   │   │       │   │   │   │   ├── local: #126
+    │       │   │   │       │   │   │   │   ├── local: #130
     │       │   │   │       │   │   │   │   └── value > call value:
     │       │   │   │       │   │   │   │       ├── type: {i64, handle}
     │       │   │   │       │   │   │   │       ├── fn: function arrayrefs$main()$lambda3
-    │       │   │   │       │   │   │   │       └── args[0]: local #125 : i64
+    │       │   │   │       │   │   │   │       └── args[0]: local #129 : i64
     │       │   │   │       │   │   │   └── body[1] > place:
     │       │   │   │       │   │   │       ├── address > runtime:
     │       │   │   │       │   │   │       │   ├── type: ptr
     │       │   │   │       │   │   │       │   ├── fn: zane_array_at
-    │       │   │   │       │   │   │       │   ├── args[0]: address of #124 : ptr
-    │       │   │   │       │   │   │       │   ├── args[1]: local #125 : i64
+    │       │   │   │       │   │   │       │   ├── args[0]: address of #128 : ptr
+    │       │   │   │       │   │   │       │   ├── args[1]: local #129 : i64
     │       │   │   │       │   │   │       │   ├── args[2]: 4 : i64
     │       │   │   │       │   │   │       │   └── args[3]: 32 : i64
-    │       │   │   │       │   │   │       ├── value: local #126 : {i64, handle}
+    │       │   │   │       │   │   │       ├── value: local #130 : {i64, handle}
     │       │   │   │       │   │   │       └── layout: arrayrefs$Player
     │       │   │   │       │   │   └── body[2] > assign:
-    │       │   │   │       │   │       ├── place: #128
+    │       │   │   │       │   │       ├── place: #132
     │       │   │   │       │   │       └── value > take:
     │       │   │   │       │   │           ├── type: [4 x {i64, handle}]
-    │       │   │   │       │   │           ├── address: address of #124 : ptr
+    │       │   │   │       │   │           ├── address: address of #128 : ptr
     │       │   │   │       │   │           └── layout: %primitives$ArrayRef[arrayrefs$Player, 4]
     │       │   │   │       │   └── layout: %primitives$ArrayRef[arrayrefs$Player, 4]
     │       │   │   │       └── body[1] > assign:
-    │       │   │   │           ├── place: #118
+    │       │   │   │           ├── place: #122
     │       │   │   │           └── value > binary:
     │       │   │   │               ├── type: i64
     │       │   │   │               ├── op: +
-    │       │   │   │               ├── left: local #118 : i64
+    │       │   │   │               ├── left: local #122 : i64
     │       │   │   │               └── right > deref:
     │       │   │   │                   ├── type: i64
     │       │   │   │                   └── ptr > offset:
@@ -1055,58 +1096,60 @@
     │       │   │   │                       └── base > runtime:
     │       │   │   │                           ├── type: ptr
     │       │   │   │                           ├── fn: zane_array_at
-    │       │   │   │                           ├── args[0]: address of #130 : ptr
+    │       │   │   │                           ├── args[0]: address of #134 : ptr
     │       │   │   │                           ├── args[1]: 4 : i64
     │       │   │   │                           ├── args[2]: 4 : i64
     │       │   │   │                           └── args[3]: 32 : i64
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #119
+    │       │   │       ├── place: #123
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #119 : i64
+    │       │   │           ├── left: local #123 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @121
-    │       ├── body[41] > eval > call:
+    │       │   └── body[3]: leave @125
+    │       ├── body[42] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrayrefs$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #118 : i64
+    │       │       ├── left: local #122 : i64
     │       │       └── right: 4000 : i64
-    │       └── body[42] > return: unit : void
+    │       └── body[43] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: arrayrefs$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: arrayrefs$check(this arrayrefs$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: arrayrefs$add(this arrayrefs$Player, %primitives$I64)

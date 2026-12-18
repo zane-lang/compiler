@@ -428,7 +428,29 @@ let constants_in_order (p : T.Program.t) =
     (fun (pkg : T.Package.t) -> List.filter_map constant pkg.T.Package.decls)
     (List.rev p.T.Program.packages)
 
-(* The entry the runtime calls, `zane.start`: [makes], then a call to
+(* The calls of the build's start-up functions (spec ffi.md §5.1), made
+   once before the first entry point runs. *)
+let startups st (p : T.Program.t) =
+  List.map
+    (fun (s : T.Startup.t) -> startup_call st ~package:s.T.Startup.package ~symbol:s.T.Startup.symbol ~init:s.T.Startup.init)
+    p.T.Program.startups
+
+(* A dynamic library's start-up function, which its runtime calls once as
+   the library is loaded, after the constants are made (runtime/main.c):
+   the calls of [startups], once per loaded file (spec packages.md §8.1). *)
+let capabilities_start st p =
+  {
+    Func.symbol = Runtime.capabilities_start;
+    linkage = Linkage.Exported;
+    params = [];
+    places = [];
+    ret = Nodes.Ty.Void;
+    body = startups st p;
+    values = [];
+  }
+
+(* The entry the runtime calls, `zane.start`: [makes], the start-up
+   functions' calls and the constants, then a call to
    [entry], `main`'s symbol among [funcs], whose result the entry drops. When
    `main` declares its abort type, `@primitives$String`, the call is
    switched on how it ended: an abort hands its message to the runtime,
@@ -717,7 +739,7 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
         p.T.Program.packages;
       finish None
     end
-    else if plugin then finish None
+    else if plugin then finish ~start:(fun _ -> [ capabilities_start st p ]) None
     else
       let main =
         List.find_map
@@ -756,7 +778,7 @@ let program ?(library = false) ?(plugin = false) ?(import_bodies = false) ?(fore
              machine stack. *)
           let entry = symbol st main in
           (* Made before [finish] drains, so the functions they call are lowered. *)
-          let makes = List.map (fun decl -> Stat.Eval (constant st decl)) constants in
+          let makes = startups st p @ List.map (fun decl -> Stat.Eval (constant st decl)) constants in
           finish
             ~start:(fun funcs -> [ start_function st main span entry makes funcs ])
             (Some "zane.start")

@@ -9,8 +9,8 @@ alias String = @primitives$String;
 
 String rest(text String) foreign "own_rest";
 
-Unit main() {
-	@program$console!print(rest(String("xyz")));
-	@program$console!print(String.escaped("\n"));
+Unit main(console @runtime$Console) {
+	console!print(rest(String("xyz")));
+	console!print(String.escaped("\n"));
 	return Unit();
 }

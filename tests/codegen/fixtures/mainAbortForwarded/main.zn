@@ -15,14 +15,14 @@ Int?String check(name String, ok @primitives$Bool) {
 	return Int(1);
 }
 
-Int?String main() {
+Int?String main(console @runtime$Console) {
 	passed Int = check(String("first"), true) ? reason {
 		abort reason;
 	}
-	@program$console!print(String.escaped("first passed\n"));
+	console!print(String.escaped("first passed\n"));
 	failed Int = check(String("second"), false) ? reason {
 		abort reason;
 	}
-	@program$console!print(String.escaped("not reached\n"));
+	console!print(String.escaped("not reached\n"));
 	return failed;
 }

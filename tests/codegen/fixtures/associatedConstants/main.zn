@@ -24,23 +24,29 @@ Organ.voices Int(61);
 /// The constant of the type that fills `T`.
 Int voicesOf(x T Voiced) => T.voices;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
-	check(@operators$equal(Synth.voices, Int(16)));
-	check(@operators$equal(voicesOf(Synth(Int(1))), Int(16)));
-	check(@operators$equal(voicesOf(Organ(Int(2))), Int(61)));
-	@program$console!print(Synth.label);
-	@program$console!print(String.escaped("\n"));
+Unit main(out Out) {
+	out!check(@operators$equal(Synth.voices, Int(16)));
+	out!check(@operators$equal(voicesOf(Synth(Int(1))), Int(16)));
+	out!check(@operators$equal(voicesOf(Organ(Int(2))), Int(61)));
+	out.console!print(Synth.label);
+	out.console!print(String.escaped("\n"));
 	return Unit();
 }

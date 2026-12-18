@@ -87,14 +87,20 @@ type Person = #struct {
 
 Person(name String, age Int) => init{ name; age; }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -164,58 +170,58 @@ Int pick(n Int) {
 
 Int ageOf(p Person) => p.age;
 
-Unit main() {
+Unit main(out Out, runtime @runtime$Runtime) {
 	// The pool resized before it starts, and a thread count out of range.
-	@program$runtime!setThreads(Int(2)) ? u {
+	runtime!setThreads(Int(2)) ? u {
 		resolve Unit();
 	}
 	refused Int(0);
-	@program$runtime!setThreads(Int(0)) ? u {
+	runtime!setThreads(Int(0)) ? u {
 		refused = Int(1);
 		resolve Unit();
 	}
-	check(@operators$equal(refused, Int(1)));
+	out!check(@operators$equal(refused, Int(1)));
 
 	// A number, read after the caller goes on.
 	a Int = spawn fib(Int(20));
-	check(@operators$equal(a, Int(6765)));
+	out!check(@operators$equal(a, Int(6765)));
 
 	// A string made on another thread comes home with its bytes, and the
 	// value lent to the call lives until it returns.
 	who String("ada");
 	s String = spawn greet(who);
-	check(@operators$equal(s, String("hi ada")));
+	out!check(@operators$equal(s, String("hi ada")));
 
 	// A reference passed to a spawned call.
 	p Person(String("grace"), Int(85));
 	g &Person = p;
 	n String = spawn nameOf(g);
-	check(@operators$equal(n, String("grace!")));
+	out!check(@operators$equal(n, String("grace!")));
 
 	// An owner lent to a spawned call by a borrow may be borrowed again
 	// while the call reads it.
 	lent ^Person = Person(String("ada"), Int(36));
 	read Int = spawn ageOf(lent);
-	check(@operators$equal(ageOf(lent), Int(36)));
-	check(@operators$equal(read, Int(36)));
+	out!check(@operators$equal(ageOf(lent), Int(36)));
+	out!check(@operators$equal(read, Int(36)));
 
 	// An owner returned: it settles where it comes home, and a reference
 	// names it there.
 	q Person = spawn born(String("ada"), Int(36));
 	h &Person = q;
-	check(@operators$equal(h.name, String("ada lovelace")));
-	check(@operators$equal(h.age, Int(36)));
+	out!check(@operators$equal(h.name, String("ada lovelace")));
+	out!check(@operators$equal(h.age, Int(36)));
 
 	// A list built on another thread.
 	w ListRef[String] = spawn words(Int(50));
-	check(@operators$equal(w:size(), Int(50)));
+	out!check(@operators$equal(w:size(), Int(50)));
 
 	// A mutating call on a value, waited for when its block drains.
 	t Tally(Int(0));
 	@controlflow$branch(true, {
 		spawn t!add(Int(5));
 	});
-	check(@operators$equal(t.total, Int(5)));
+	out!check(@operators$equal(t.total, Int(5)));
 
 	// Mutating calls on values that own blocks, all at once: each returns
 	// and takes blocks in the caller's region while the others do.
@@ -227,7 +233,7 @@ Unit main() {
 		spawn c2!deepen(Int(300));
 		spawn c3!deepen(Int(400));
 	});
-	check(@operators$equal(@operators$add(@operators$add(depth(c1), depth(c2)), depth(c3)), Int(900)));
+	out!check(@operators$equal(@operators$add(@operators$add(depth(c1), depth(c2)), depth(c3)), Int(900)));
 
 	// A value in an owner written by a spawned call while another reads it:
 	// the writer works on a copy it writes back, and each read is a
@@ -238,16 +244,16 @@ Unit main() {
 		watched Int = spawn watch(seer, Int(300), Int(250));
 		spawn holder.count!deepen(Int(250));
 		spawn holder.tally!add(Int(3));
-		check(@operators$equal(watched, Int(300)));
+		out!check(@operators$equal(watched, Int(300)));
 	});
-	check(@operators$equal(depth(holder.count), Int(250)));
-	check(@operators$equal(holder.tally.total, Int(3)));
+	out!check(@operators$equal(depth(holder.count), Int(250)));
+	out!check(@operators$equal(holder.tally.total, Int(3)));
 
 	// Calls that spawn calls of their own, all at once.
 	x Int = spawn pair(Int(18));
 	y Int = spawn pair(Int(17));
 	z Int = spawn fib(Int(20));
-	check(@operators$equal(@operators$add(x, y), z));
+	out!check(@operators$equal(@operators$add(x, y), z));
 
 	// One spawn per pass of a loop, each waited for as its pass drains.
 	sum Int(0);
@@ -256,7 +262,7 @@ Unit main() {
 		f Int = spawn fib(i);
 		sum = @operators$add(sum, f);
 	}
-	check(@operators$equal(sum, Int(143)));
+	out!check(@operators$equal(sum, Int(143)));
 
 	// A result never read, and one dropped: both come home at the drain,
 	// which returns their blocks.
@@ -269,17 +275,17 @@ Unit main() {
 
 	// The pool resized while calls run, and back to one thread for each
 	// processor.
-	@program$runtime!setThreads(Int(8)) ? u {
+	runtime!setThreads(Int(8)) ? u {
 		resolve Unit();
 	}
 	@controlflow$branch(true, {
 		spawn words(Int(20));
-		@program$runtime!setThreads(Int(1)) ? u {
+		runtime!setThreads(Int(1)) ? u {
 			resolve Unit();
 		}
 		spawn words(Int(20));
 	});
-	@program$runtime!setThreadsAuto();
+	runtime!setThreadsAuto();
 
 	// A call that aborts settles where it is first read: its handler runs
 	// once, on this thread, and what it resolves is the result.
@@ -289,23 +295,23 @@ Unit main() {
 		resolve Int(0);
 	}
 	q2 Int = spawn divide(Int(9), Int(0)) ? e {
-		check(@operators$equal(e, String("by zero")));
+		out!check(@operators$equal(e, String("by zero")));
 		runs = @operators$add(runs, Int(1));
 		resolve Int(7);
 	}
-	check(@operators$equal(q1, Int(3)));
-	check(@operators$equal(@operators$add(q2, q2), Int(14)));
-	check(@operators$equal(runs, Int(1)));
+	out!check(@operators$equal(q1, Int(3)));
+	out!check(@operators$equal(@operators$add(q2, q2), Int(14)));
+	out!check(@operators$equal(runs, Int(1)));
 	q3 Int = spawn divide(Int(1), Int(0)) ?? Int(4);
-	check(@operators$equal(q3, Int(4)));
-	check(@operators$equal(relay(Int(8), Int(2)) ?? Int(0), Int(5)));
-	check(@operators$equal(relay(Int(8), Int(0)) ? e { resolve Int(100); }, Int(100)));
+	out!check(@operators$equal(q3, Int(4)));
+	out!check(@operators$equal(relay(Int(8), Int(2)) ?? Int(0), Int(5)));
+	out!check(@operators$equal(relay(Int(8), Int(0)) ? e { resolve Int(100); }, Int(100)));
 	relayed String = String("");
 	relay(Int(8), Int(0)) ? e {
 		relayed = e;
 		resolve Int(0);
 	}
-	check(@operators$equal(relayed, String("by zero!")));
+	out!check(@operators$equal(relayed, String("by zero!")));
 
 	// Calls nothing reads settle where their block ends.
 	ran Int(0);
@@ -323,7 +329,7 @@ Unit main() {
 			resolve Int(0);
 		}
 	});
-	check(@operators$equal(ran, Int(11)));
+	out!check(@operators$equal(ran, Int(11)));
 
 	// A call that exits ends the run of its block where it is read.
 	passes Int(0);
@@ -332,13 +338,13 @@ Unit main() {
 		k Int = spawn pick(j);
 		passes = @operators$add(passes, k);
 	}
-	check(@operators$equal(passes, Int(8)));
+	out!check(@operators$equal(passes, Int(8)));
 
 	// A spawned call read where it is written, and a local written after
 	// its call is spawned.
-	check(@operators$equal(spawn fib(Int(10)), Int(55)));
+	out!check(@operators$equal(spawn fib(Int(10)), Int(55)));
 	r Int = spawn fib(Int(12));
 	r = @operators$add(r, Int(1));
-	check(@operators$equal(r, Int(145)));
+	out!check(@operators$equal(r, Int(145)));
 	return Unit();
 }

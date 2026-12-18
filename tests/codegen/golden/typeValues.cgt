@@ -1,42 +1,46 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: typeValues$Pair[%primitives$I64]
+    │   ├── type: typeValues$Out
     │   └── positions:
     ├── layouts[1] > layout:
+    │   ├── type: typeValues$Pair[%primitives$I64]
+    │   └── positions:
+    ├── layouts[2] > layout:
     │   ├── type: typeValues$Bag[%primitives$I64]
     │   └── positions[0]: list @0 of typeValues$Pair[%primitives$I64] (16 bytes apart)
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$ListRef[typeValues$Pair[%primitives$I64]]
     │   └── positions[0]: list @0 of typeValues$Pair[%primitives$I64] (16 bytes apart)
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: typeValues$Tally[&typeValues$Port]
     │   └── positions:
-    ├── layouts[4] > layout:
+    ├── layouts[5] > layout:
     │   ├── type: typeValues$Tally[typeValues$Pair[&typeValues$Port]]
     │   └── positions:
-    ├── layouts[5] > layout:
+    ├── layouts[6] > layout:
     │   ├── type: [%primitives$I64|%primitives$I64]
     │   └── positions:
-    ├── layouts[6] > layout:
+    ├── layouts[7] > layout:
     │   ├── type: typeValues$Hooks[%primitives$I64]
     │   └── positions[0]: list @0 of [%primitives$I64|%primitives$I64] (8 bytes apart)
-    ├── layouts[7] > layout:
+    ├── layouts[8] > layout:
     │   ├── type: %primitives$ListRef[[%primitives$I64|%primitives$I64]]
     │   └── positions[0]: list @0 of [%primitives$I64|%primitives$I64] (8 bytes apart)
-    ├── layouts[8] > layout:
+    ├── layouts[9] > layout:
     │   ├── type: typeValues$Port
     │   └── positions:
-    ├── layouts[9] > layout:
+    ├── layouts[10] > layout:
     │   ├── type: typeValues$Tally[typeValues$Pair[%primitives$I64]]
     │   └── positions:
-    ├── layouts[10] > layout:
+    ├── layouts[11] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[11] > layout:
+    ├── layouts[12] > layout:
     │   ├── type: typeValues$Tally[%primitives$Array[%primitives$I64, 4]]
     │   └── positions:
-    ├── globals[0]: zane_self : i64, imported
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: zane_self : i64, imported
     ├── callbacks[0] > callback:
     │   ├── symbol: typeValues$main()$lambda1
     │   ├── entry: typeValues$entry typeValues$main()$lambda1
@@ -60,18 +64,40 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %4
+    │       ├── id: %5
     │       ├── body[0] > hold:
-    │       │   ├── local: #3
-    │       │   ├── scope: %4
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: typeValues$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: typeValues$Out
+    │       ├── body[1] > hold:
+    │       │   ├── local: #8
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {handle16}
-    │       │   │   ├── label: @1
-    │       │   │   ├── result: #2
+    │       │   │   ├── label: @6
+    │       │   │   ├── result: #7
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #2
+    │       │   │   │   ├── place: #7
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @1
+    │       │   │   │       ├── exit: @6
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {handle16}
     │       │   │   │       │   └── members[0] > member 0 > runtime:
@@ -79,24 +105,25 @@
     │       │   │   │       │       ├── fn: zane_list_new
     │       │   │   │       │       └── args:
     │       │   │   │       └── layout: typeValues$Bag[%primitives$I64]
-    │       │   │   └── body[1]: leave @1
+    │       │   │   └── body[1]: leave @6
     │       │   └── layout: typeValues$Bag[%primitives$I64]
-    │       ├── body[1] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: typeValues$add[%primitives$I64](this typeValues$Bag[%primitives$I64], %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #3 : ptr
-    │       │   ├── args[1]: 1 : i64
-    │       │   └── args[2]: 2 : i64
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: typeValues$add[%primitives$I64](this typeValues$Bag[%primitives$I64], %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #3 : ptr
-    │       │   ├── args[1]: 3 : i64
-    │       │   └── args[2]: 4 : i64
+    │       │   ├── args[0]: address of #8 : ptr
+    │       │   ├── args[1]: 1 : i64
+    │       │   └── args[2]: 2 : i64
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$add[%primitives$I64](this typeValues$Bag[%primitives$I64], %primitives$I64, %primitives$I64)
+    │       │   ├── args[0]: address of #8 : ptr
+    │       │   ├── args[1]: 3 : i64
+    │       │   └── args[2]: 4 : i64
+    │       ├── body[4] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > convert:
@@ -107,12 +134,13 @@
     │       │       │       └── value > member:
     │       │       │           ├── type: handle16
     │       │       │           ├── index: 0
-    │       │       │           └── value: local #3 : {handle16}
+    │       │       │           └── value: local #8 : {handle16}
     │       │       └── right: 2 : i64
-    │       ├── body[4] > eval > call:
+    │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -126,46 +154,47 @@
     │       │       │           ├── args[0] > offset:
     │       │       │           │   ├── within: {handle16}
     │       │       │           │   ├── path: 0
-    │       │       │           │   └── base: address of #3 : ptr
+    │       │       │           │   └── base: address of #8 : ptr
     │       │       │           ├── args[1]: 2 : i64
     │       │       │           └── args[2]: 16 : i64
     │       │       └── right: 4 : i64
-    │       ├── body[5] > hold:
-    │       │   ├── local: #5
-    │       │   ├── scope: %4
+    │       ├── body[6] > hold:
+    │       │   ├── local: #9
+    │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef[typeValues$Pair[%primitives$I64]]
-    │       ├── body[6] > eval > push:
-    │       │   ├── list: address of #5 : ptr
+    │       ├── body[7] > eval > push:
+    │       │   ├── list: address of #9 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64, i64}
-    │       │   │   ├── label: @8
-    │       │   │   ├── result: #9
+    │       │   │   ├── label: @12
+    │       │   │   ├── result: #13
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #6
+    │       │   │   │   ├── local: #10
     │       │   │   │   └── value: 5 : i64
     │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #7
+    │       │   │   │   ├── local: #11
     │       │   │   │   └── value: 6 : i64
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #9
+    │       │   │   │   ├── place: #13
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @8
+    │       │   │   │       ├── exit: @12
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64, i64}
-    │       │   │   │       │   ├── members[0] > member 0: local #6 : i64
-    │       │   │   │       │   └── members[1] > member 1: local #7 : i64
+    │       │   │   │       │   ├── members[0] > member 0: local #10 : i64
+    │       │   │   │       │   └── members[1] > member 1: local #11 : i64
     │       │   │   │       └── layout: typeValues$Pair[%primitives$I64]
-    │       │   │   └── body[3]: leave @8
+    │       │   │   └── body[3]: leave @12
     │       │   ├── stride: 16
     │       │   └── layout: typeValues$Pair[%primitives$I64]
-    │       ├── body[7] > eval > call:
+    │       ├── body[8] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -176,53 +205,20 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_list_at
-    │       │       │           ├── args[0]: address of #5 : ptr
+    │       │       │           ├── args[0]: address of #9 : ptr
     │       │       │           ├── args[1]: 1 : i64
     │       │       │           └── args[2]: 16 : i64
     │       │       └── right: 5 : i64
-    │       ├── body[8] > hold:
-    │       │   ├── local: #13
-    │       │   ├── scope: %4
-    │       │   ├── value > expand:
-    │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @11
-    │       │   │   ├── result: #12
-    │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #10
-    │       │   │   │   └── value: 2 : i64
-    │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #12
-    │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @11
-    │       │   │   │       ├── value > record:
-    │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #10 : i64
-    │       │   │   │       └── layout: typeValues$Tally[&typeValues$Port]
-    │       │   │   └── body[2]: leave @11
-    │       │   └── layout: typeValues$Tally[&typeValues$Port]
-    │       ├── body[9] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left > deref:
-    │       │       │   ├── type: i64
-    │       │       │   └── ptr > offset:
-    │       │       │       ├── within: {i64}
-    │       │       │       ├── path: 0
-    │       │       │       └── base: address of #13 : ptr
-    │       │       └── right: 2 : i64
-    │       ├── body[10] > hold:
+    │       ├── body[9] > hold:
     │       │   ├── local: #17
-    │       │   ├── scope: %4
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
     │       │   │   ├── label: @15
     │       │   │   ├── result: #16
     │       │   │   ├── body[0] > let:
     │       │   │   │   ├── local: #14
-    │       │   │   │   └── value: 3 : i64
+    │       │   │   │   └── value: 2 : i64
     │       │   │   ├── body[1] > assign:
     │       │   │   │   ├── place: #16
     │       │   │   │   └── value > escape:
@@ -230,13 +226,14 @@
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
     │       │   │   │       │   └── members[0] > member 0: local #14 : i64
-    │       │   │   │       └── layout: typeValues$Tally[typeValues$Pair[&typeValues$Port]]
+    │       │   │   │       └── layout: typeValues$Tally[&typeValues$Port]
     │       │   │   └── body[2]: leave @15
-    │       │   └── layout: typeValues$Tally[typeValues$Pair[&typeValues$Port]]
-    │       ├── body[11] > eval > call:
+    │       │   └── layout: typeValues$Tally[&typeValues$Port]
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -245,28 +242,62 @@
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
     │       │       │       └── base: address of #17 : ptr
-    │       │       └── right: 3 : i64
+    │       │       └── right: 2 : i64
+    │       ├── body[11] > hold:
+    │       │   ├── local: #21
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {i64}
+    │       │   │   ├── label: @19
+    │       │   │   ├── result: #20
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #18
+    │       │   │   │   └── value: 3 : i64
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #20
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @19
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {i64}
+    │       │   │   │       │   └── members[0] > member 0: local #18 : i64
+    │       │   │   │       └── layout: typeValues$Tally[typeValues$Pair[&typeValues$Port]]
+    │       │   │   └── body[2]: leave @19
+    │       │   └── layout: typeValues$Tally[typeValues$Pair[&typeValues$Port]]
     │       ├── body[12] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$sized[4](%concepts$Int)
-    │       │   └── args:
-    │       ├── body[13] > let:
-    │       │   ├── local: #18
-    │       │   └── value: function typeValues$main()$lambda1
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > deref:
+    │       │       │   ├── type: i64
+    │       │       │   └── ptr > offset:
+    │       │       │       ├── within: {i64}
+    │       │       │       ├── path: 0
+    │       │       │       └── base: address of #21 : ptr
+    │       │       └── right: 3 : i64
+    │       ├── body[13] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: typeValues$sized[4](this typeValues$Out, %concepts$Int)
+    │       │   └── args[0]: address of #4 : ptr
     │       ├── body[14] > let:
-    │       │   ├── local: #19
-    │       │   └── value: function typeValues$main()$lambda2
-    │       ├── body[15] > hold:
     │       │   ├── local: #22
-    │       │   ├── scope: %4
+    │       │   └── value: function typeValues$main()$lambda1
+    │       ├── body[15] > let:
+    │       │   ├── local: #23
+    │       │   └── value: function typeValues$main()$lambda2
+    │       ├── body[16] > hold:
+    │       │   ├── local: #26
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {handle16}
-    │       │   │   ├── label: @20
-    │       │   │   ├── result: #21
+    │       │   │   ├── label: @24
+    │       │   │   ├── result: #25
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #21
+    │       │   │   │   ├── place: #25
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @20
+    │       │   │   │       ├── exit: @24
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {handle16}
     │       │   │   │       │   └── members[0] > member 0 > runtime:
@@ -274,53 +305,55 @@
     │       │   │   │       │       ├── fn: zane_list_new
     │       │   │   │       │       └── args:
     │       │   │   │       └── layout: typeValues$Hooks[%primitives$I64]
-    │       │   │   └── body[1]: leave @20
+    │       │   │   └── body[1]: leave @24
     │       │   └── layout: typeValues$Hooks[%primitives$I64]
-    │       ├── body[16] > eval > push:
-    │       │   ├── list > offset:
-    │       │   │   ├── within: {handle16}
-    │       │   │   ├── path: 0
-    │       │   │   └── base: address of #22 : ptr
-    │       │   ├── value: local #18 : ptr
-    │       │   ├── stride: 8
-    │       │   └── layout: [%primitives$I64|%primitives$I64]
     │       ├── body[17] > eval > push:
     │       │   ├── list > offset:
     │       │   │   ├── within: {handle16}
     │       │   │   ├── path: 0
-    │       │   │   └── base: address of #22 : ptr
-    │       │   ├── value: local #19 : ptr
+    │       │   │   └── base: address of #26 : ptr
+    │       │   ├── value: local #22 : ptr
     │       │   ├── stride: 8
     │       │   └── layout: [%primitives$I64|%primitives$I64]
-    │       ├── body[18] > eval > call:
+    │       ├── body[18] > eval > push:
+    │       │   ├── list > offset:
+    │       │   │   ├── within: {handle16}
+    │       │   │   ├── path: 0
+    │       │   │   └── base: address of #26 : ptr
+    │       │   ├── value: local #23 : ptr
+    │       │   ├── stride: 8
+    │       │   └── layout: [%primitives$I64|%primitives$I64]
+    │       ├── body[19] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: typeValues$run[%primitives$I64](this typeValues$Hooks[%primitives$I64], %primitives$I64)
-    │       │       │   ├── args[0]: address of #22 : ptr
+    │       │       │   ├── args[0]: address of #26 : ptr
     │       │       │   └── args[1]: 5 : i64
     │       │       └── right: 11 : i64
-    │       ├── body[19] > hold:
-    │       │   ├── local: #23
-    │       │   ├── scope: %4
+    │       ├── body[20] > hold:
+    │       │   ├── local: #27
+    │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef[[%primitives$I64|%primitives$I64]]
-    │       ├── body[20] > eval > push:
-    │       │   ├── list: address of #23 : ptr
-    │       │   ├── value: local #19 : ptr
+    │       ├── body[21] > eval > push:
+    │       │   ├── list: address of #27 : ptr
+    │       │   ├── value: local #23 : ptr
     │       │   ├── stride: 8
     │       │   └── layout: [%primitives$I64|%primitives$I64]
-    │       ├── body[21] > eval > call:
+    │       ├── body[22] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call value:
@@ -330,57 +363,58 @@
     │       │       │   │   └── ptr > runtime:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: zane_list_at
-    │       │       │   │       ├── args[0]: address of #23 : ptr
+    │       │       │   │       ├── args[0]: address of #27 : ptr
     │       │       │   │       ├── args[1]: 1 : i64
     │       │       │   │       └── args[2]: 8 : i64
     │       │       │   └── args[0]: 1 : i64
     │       │       └── right: 2 : i64
-    │       ├── body[22] > hold:
-    │       │   ├── local: #26
-    │       │   ├── scope: %4
+    │       ├── body[23] > hold:
+    │       │   ├── local: #30
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: handle16
-    │       │   │   ├── label: @24
-    │       │   │   ├── result: #25
+    │       │   │   ├── label: @28
+    │       │   │   ├── result: #29
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #25
+    │       │   │   │   ├── place: #29
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @24
+    │       │   │   │       ├── exit: @28
     │       │   │   │       ├── value > runtime:
     │       │   │   │       │   ├── type: handle16
     │       │   │   │       │   ├── fn: zane_list_new
     │       │   │   │       │   └── args:
     │       │   │   │       └── layout: %primitives$ListRef[typeValues$Pair[%primitives$I64]]
-    │       │   │   └── body[1]: leave @24
+    │       │   │   └── body[1]: leave @28
     │       │   └── layout: %primitives$ListRef[typeValues$Pair[%primitives$I64]]
-    │       ├── body[23] > eval > push:
-    │       │   ├── list: address of #26 : ptr
+    │       ├── body[24] > eval > push:
+    │       │   ├── list: address of #30 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64, i64}
-    │       │   │   ├── label: @29
-    │       │   │   ├── result: #30
+    │       │   │   ├── label: @33
+    │       │   │   ├── result: #34
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #27
+    │       │   │   │   ├── local: #31
     │       │   │   │   └── value: 7 : i64
     │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #28
+    │       │   │   │   ├── local: #32
     │       │   │   │   └── value: 8 : i64
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #30
+    │       │   │   │   ├── place: #34
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @29
+    │       │   │   │       ├── exit: @33
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64, i64}
-    │       │   │   │       │   ├── members[0] > member 0: local #27 : i64
-    │       │   │   │       │   └── members[1] > member 1: local #28 : i64
+    │       │   │   │       │   ├── members[0] > member 0: local #31 : i64
+    │       │   │   │       │   └── members[1] > member 1: local #32 : i64
     │       │   │   │       └── layout: typeValues$Pair[%primitives$I64]
-    │       │   │   └── body[3]: leave @29
+    │       │   │   └── body[3]: leave @33
     │       │   ├── stride: 16
     │       │   └── layout: typeValues$Pair[%primitives$I64]
-    │       ├── body[24] > eval > call:
+    │       ├── body[25] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -391,66 +425,67 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_list_at
-    │       │       │           ├── args[0]: address of #26 : ptr
+    │       │       │           ├── args[0]: address of #30 : ptr
     │       │       │           ├── args[1]: 1 : i64
     │       │       │           └── args[2]: 16 : i64
     │       │       └── right: 8 : i64
-    │       ├── body[25] > hold:
-    │       │   ├── local: #35
-    │       │   ├── scope: %4
+    │       ├── body[26] > hold:
+    │       │   ├── local: #39
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: handle16
-    │       │   │   ├── label: @31
-    │       │   │   ├── result: #32
+    │       │   │   ├── label: @35
+    │       │   │   ├── result: #36
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #32
+    │       │   │   │   ├── place: #36
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @31
+    │       │   │   │       ├── exit: @35
     │       │   │   │       ├── value > expand:
     │       │   │   │       │   ├── type: handle16
-    │       │   │   │       │   ├── label: @33
-    │       │   │   │       │   ├── result: #34
+    │       │   │   │       │   ├── label: @37
+    │       │   │   │       │   ├── result: #38
     │       │   │   │       │   ├── body[0] > assign:
-    │       │   │   │       │   │   ├── place: #34
+    │       │   │   │       │   │   ├── place: #38
     │       │   │   │       │   │   └── value > escape:
-    │       │   │   │       │   │       ├── exit: @33
+    │       │   │   │       │   │       ├── exit: @37
     │       │   │   │       │   │       ├── value > runtime:
     │       │   │   │       │   │       │   ├── type: handle16
     │       │   │   │       │   │       │   ├── fn: zane_list_new
     │       │   │   │       │   │       │   └── args:
     │       │   │   │       │   │       └── layout: %primitives$ListRef[typeValues$Pair[%primitives$I64]]
-    │       │   │   │       │   └── body[1]: leave @33
+    │       │   │   │       │   └── body[1]: leave @37
     │       │   │   │       └── layout: %primitives$ListRef[typeValues$Pair[%primitives$I64]]
-    │       │   │   └── body[1]: leave @31
+    │       │   │   └── body[1]: leave @35
     │       │   └── layout: %primitives$ListRef[typeValues$Pair[%primitives$I64]]
-    │       ├── body[26] > eval > push:
-    │       │   ├── list: address of #35 : ptr
+    │       ├── body[27] > eval > push:
+    │       │   ├── list: address of #39 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64, i64}
-    │       │   │   ├── label: @38
-    │       │   │   ├── result: #39
+    │       │   │   ├── label: @42
+    │       │   │   ├── result: #43
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #36
+    │       │   │   │   ├── local: #40
     │       │   │   │   └── value: 9 : i64
     │       │   │   ├── body[1] > let:
-    │       │   │   │   ├── local: #37
+    │       │   │   │   ├── local: #41
     │       │   │   │   └── value: 10 : i64
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #39
+    │       │   │   │   ├── place: #43
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @38
+    │       │   │   │       ├── exit: @42
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64, i64}
-    │       │   │   │       │   ├── members[0] > member 0: local #36 : i64
-    │       │   │   │       │   └── members[1] > member 1: local #37 : i64
+    │       │   │   │       │   ├── members[0] > member 0: local #40 : i64
+    │       │   │   │       │   └── members[1] > member 1: local #41 : i64
     │       │   │   │       └── layout: typeValues$Pair[%primitives$I64]
-    │       │   │   └── body[3]: leave @38
+    │       │   │   └── body[3]: leave @42
     │       │   ├── stride: 16
     │       │   └── layout: typeValues$Pair[%primitives$I64]
-    │       ├── body[27] > eval > call:
+    │       ├── body[28] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -461,37 +496,38 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_list_at
-    │       │       │           ├── args[0]: address of #35 : ptr
+    │       │       │           ├── args[0]: address of #39 : ptr
     │       │       │           ├── args[1]: 1 : i64
     │       │       │           └── args[2]: 16 : i64
     │       │       └── right: 9 : i64
-    │       ├── body[28] > hold:
-    │       │   ├── local: #42
-    │       │   ├── scope: %4
+    │       ├── body[29] > hold:
+    │       │   ├── local: #46
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: handle16
-    │       │   │   ├── label: @40
-    │       │   │   ├── result: #41
+    │       │   │   ├── label: @44
+    │       │   │   ├── result: #45
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #41
+    │       │   │   │   ├── place: #45
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @40
+    │       │   │   │       ├── exit: @44
     │       │   │   │       ├── value > runtime:
     │       │   │   │       │   ├── type: handle16
     │       │   │   │       │   ├── fn: zane_list_new
     │       │   │   │       │   └── args:
     │       │   │   │       └── layout: %primitives$ListRef[[%primitives$I64|%primitives$I64]]
-    │       │   │   └── body[1]: leave @40
+    │       │   │   └── body[1]: leave @44
     │       │   └── layout: %primitives$ListRef[[%primitives$I64|%primitives$I64]]
-    │       ├── body[29] > eval > push:
-    │       │   ├── list: address of #42 : ptr
-    │       │   ├── value: local #18 : ptr
+    │       ├── body[30] > eval > push:
+    │       │   ├── list: address of #46 : ptr
+    │       │   ├── value: local #22 : ptr
     │       │   ├── stride: 8
     │       │   └── layout: [%primitives$I64|%primitives$I64]
-    │       ├── body[30] > eval > call:
+    │       ├── body[31] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call value:
@@ -501,109 +537,95 @@
     │       │       │   │   └── ptr > runtime:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: zane_list_at
-    │       │       │   │       ├── args[0]: address of #42 : ptr
+    │       │       │   │       ├── args[0]: address of #46 : ptr
     │       │       │   │       ├── args[1]: 1 : i64
     │       │       │   │       └── args[2]: 8 : i64
     │       │       │   └── args[0]: 3 : i64
     │       │       └── right: 6 : i64
-    │       ├── body[31] > let:
-    │       │   ├── local: #47
+    │       ├── body[32] > let:
+    │       │   ├── local: #51
     │       │   └── value: 0 : i64
-    │       ├── body[32] > eval > call:
+    │       ├── body[33] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #47 : i64
+    │       │       ├── left: local #51 : i64
     │       │       └── right: 0 : i64
-    │       ├── body[33] > let:
-    │       │   ├── local: #52
+    │       ├── body[34] > let:
+    │       │   ├── local: #56
     │       │   └── value: 0 : i32
-    │       ├── body[34] > eval > call:
+    │       ├── body[35] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #52 : i32
+    │       │       ├── left: local #56 : i32
     │       │       └── right: 0 : i32
-    │       ├── body[35] > hold:
-    │       │   ├── local: #56
-    │       │   ├── scope: %4
+    │       ├── body[36] > hold:
+    │       │   ├── local: #60
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @54
-    │       │   │   ├── result: #55
+    │       │   │   ├── label: @58
+    │       │   │   ├── result: #59
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #53
+    │       │   │   │   ├── local: #57
     │       │   │   │   └── value: 12 : i64
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #55
+    │       │   │   │   ├── place: #59
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @54
+    │       │   │   │       ├── exit: @58
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #53 : i64
+    │       │   │   │       │   └── members[0] > member 0: local #57 : i64
     │       │   │   │       └── layout: typeValues$Port
-    │       │   │   └── body[2]: leave @54
+    │       │   │   └── body[2]: leave @58
     │       │   └── layout: typeValues$Port
-    │       ├── body[36] > hold:
-    │       │   ├── local: #62
-    │       │   ├── scope: %4
+    │       ├── body[37] > hold:
+    │       │   ├── local: #66
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @57
-    │       │   │   ├── result: #58
+    │       │   │   ├── label: @61
+    │       │   │   ├── result: #62
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #58
+    │       │   │   │   ├── place: #62
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @57
+    │       │   │   │       ├── exit: @61
     │       │   │   │       ├── value > expand:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   ├── label: @60
-    │       │   │   │       │   ├── result: #61
+    │       │   │   │       │   ├── label: @64
+    │       │   │   │       │   ├── result: #65
     │       │   │   │       │   ├── body[0] > let:
-    │       │   │   │       │   │   ├── local: #59
+    │       │   │   │       │   │   ├── local: #63
     │       │   │   │       │   │   └── value > deref:
     │       │   │   │       │   │       ├── type: i64
     │       │   │   │       │   │       └── ptr > offset:
     │       │   │   │       │   │           ├── within: {i64}
     │       │   │   │       │   │           ├── path: 0
-    │       │   │   │       │   │           └── base: address of #56 : ptr
+    │       │   │   │       │   │           └── base: address of #60 : ptr
     │       │   │   │       │   ├── body[1] > assign:
-    │       │   │   │       │   │   ├── place: #61
+    │       │   │   │       │   │   ├── place: #65
     │       │   │   │       │   │   └── value > escape:
-    │       │   │   │       │   │       ├── exit: @60
+    │       │   │   │       │   │       ├── exit: @64
     │       │   │   │       │   │       ├── value > record:
     │       │   │   │       │   │       │   ├── type: {i64}
-    │       │   │   │       │   │       │   └── members[0] > member 0: local #59 : i64
+    │       │   │   │       │   │       │   └── members[0] > member 0: local #63 : i64
     │       │   │   │       │   │       └── layout: typeValues$Tally[typeValues$Pair[%primitives$I64]]
-    │       │   │   │       │   └── body[2]: leave @60
+    │       │   │   │       │   └── body[2]: leave @64
     │       │   │   │       └── layout: typeValues$Tally[typeValues$Pair[%primitives$I64]]
-    │       │   │   └── body[1]: leave @57
+    │       │   │   └── body[1]: leave @61
     │       │   └── layout: typeValues$Tally[typeValues$Pair[%primitives$I64]]
-    │       ├── body[37] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left > deref:
-    │       │       │   ├── type: i64
-    │       │       │   └── ptr > offset:
-    │       │       │       ├── within: {i64}
-    │       │       │       ├── path: 0
-    │       │       │       └── base: address of #62 : ptr
-    │       │       └── right: 12 : i64
     │       ├── body[38] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$grow[typeValues$Port, typeValues$Pair[%primitives$I64]](this typeValues$Tally[&typeValues$Port], Type)
-    │       │   └── args[0]: address of #13 : ptr
-    │       ├── body[39] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -611,9 +633,27 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #13 : ptr
+    │       │       │       └── base: address of #66 : ptr
+    │       │       └── right: 12 : i64
+    │       ├── body[39] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: typeValues$grow[typeValues$Port, typeValues$Pair[%primitives$I64]](this typeValues$Tally[&typeValues$Port], Type)
+    │       │   └── args[0]: address of #17 : ptr
+    │       ├── body[40] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > deref:
+    │       │       │   ├── type: i64
+    │       │       │   └── ptr > offset:
+    │       │       │       ├── within: {i64}
+    │       │       │       ├── path: 0
+    │       │       │       └── base: address of #17 : ptr
     │       │       └── right: 3 : i64
-    │       └── body[40] > return: unit : void
+    │       └── body[41] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: typeValues$add[%primitives$I64](this typeValues$Bag[%primitives$I64], %primitives$I64, %primitives$I64)
     │   ├── params[0]: local #1 : ptr
@@ -643,66 +683,68 @@
     │   │   └── layout: typeValues$Pair[%primitives$I64]
     │   └── body[1] > return: unit : void
     ├── funcs[3] > func:
-    │   ├── symbol: typeValues$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[4] > func:
-    │   ├── symbol: typeValues$sized[4](%concepts$Int)
-    │   ├── params:
+    │   ├── symbol: typeValues$sized[4](this typeValues$Out, %concepts$Int)
+    │   ├── params[0]: local #1 : ptr
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %5
+    │       ├── id: %6
     │       ├── body[0] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %5
+    │       │   ├── local: #5
+    │       │   ├── scope: %6
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @2
-    │       │   │   ├── result: #3
+    │       │   │   ├── label: @3
+    │       │   │   ├── result: #4
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #1
+    │       │   │   │   ├── local: #2
     │       │   │   │   └── value: 7 : i64
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #3
+    │       │   │   │   ├── place: #4
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── exit: @3
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #1 : i64
+    │       │   │   │       │   └── members[0] > member 0: local #2 : i64
     │       │   │   │       └── layout: typeValues$Tally[%primitives$Array[%primitives$I64, 4]]
-    │       │   │   └── body[2]: leave @2
+    │       │   │   └── body[2]: leave @3
     │       │   └── layout: typeValues$Tally[%primitives$Array[%primitives$I64, 4]]
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: typeValues$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: typeValues$check(this typeValues$Out, %primitives$Bool)
+    │       │   ├── args[0]: local #1 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -710,7 +752,7 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #4 : ptr
+    │       │       │       └── base: address of #5 : ptr
     │       │       └── right: 7 : i64
     │       └── body[2] > return: unit : void
     ├── funcs[5] > func:

@@ -20,6 +20,10 @@ type const =
   | Record of const array
   | Case of int * const
   | Func of string
+  (* The address of a capability's one instance that the compiler supplies,
+     such as the console's: a variable of the program's that holds nothing
+     a program reads (Cgt.Lower), named by its symbol. *)
+  | Instance of string
   (* A list's elements, made again by pushing each one [stride] bytes apart,
      moved in as [layout] says when they own blocks of their own. *)
   | List of { stride : int; element : Ty.t; layout : Layout.t option; items : const list }
@@ -301,6 +305,9 @@ let rec overwrite layouts layout t old incoming =
 (* Constants                                                              *)
 (* ---------------------------------------------------------------------- *)
 
+(* Whether [g] is the symbol of an [Instance]'s variable. *)
+let instance_symbol g = String.starts_with ~prefix:"zane.value." g
+
 let rec import = function
   | Int i -> VInt i
   | Float f -> VFloat f
@@ -310,6 +317,9 @@ let rec import = function
   | Record a -> VRecord (Array.map import a)
   | Case (i, p) -> VCase (i, import p)
   | Func s -> VFunc s
+  (* A variable that holds nothing a program reads, so a cell of its own
+     stands for it. *)
+  | Instance g -> VPtr { cell = cell ~origin:(Global g) Ty.I64 (VInt 0L); path = []; owned = false }
   | List { stride; element; layout; items } ->
       let items = Array.of_list (List.map (fun c -> cell ?layout element (import c)) items) in
       VList { items; count = Array.length items; stride }
@@ -340,6 +350,7 @@ let rec export = function
         in
         Some (List { stride = l.stride; element; layout; items = List.map Option.get items })
       else None
+  | VPtr { cell = { origin = Global g; _ }; path = []; owned = false } when instance_symbol g -> Some (Instance g)
   | VPtr { cell = c; path = []; owned = true } ->
       Option.map (fun payload -> Box { ty = c.ty; layout = c.layout; payload }) (export c.value)
   | VPtr _ | VNull | VLayout _ | VForeign _ -> None
@@ -357,7 +368,7 @@ let rec same a b =
       && List.for_all2 same l.items m.items
   | Box x, Box y -> x.ty = y.ty && x.layout = y.layout && same x.payload y.payload
   | (Float _ | Record _ | Case _ | List _ | Box _), _ -> false
-  | (Int _ | Bool _ | Unit | Text _ | Func _), _ -> a = b
+  | (Int _ | Bool _ | Unit | Text _ | Func _ | Instance _), _ -> a = b
 
 (* Constants as keys, compared with [same]. Equal floats hash alike, so
    constants that are the same do too. *)
@@ -375,7 +386,7 @@ let max_size = 65_536
 (* How many bytes a constant takes where it is written, which the size cap
    counts. *)
 let rec size = function
-  | Int _ | Float _ | Bool _ | Func _ -> 8
+  | Int _ | Float _ | Bool _ | Func _ | Instance _ -> 8
   | Unit -> 0
   | Text s -> 24 + String.length s
   | Record a -> Array.fold_left (fun n c -> n + size c) 0 a
@@ -389,4 +400,4 @@ let rec owns_block = function
   | List _ | Box _ -> true
   | Record a -> Array.exists owns_block a
   | Case (_, p) -> owns_block p
-  | Int _ | Float _ | Bool _ | Unit | Text _ | Func _ -> false
+  | Int _ | Float _ | Bool _ | Unit | Text _ | Func _ | Instance _ -> false

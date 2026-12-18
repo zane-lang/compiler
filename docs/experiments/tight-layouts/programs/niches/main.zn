@@ -18,8 +18,14 @@ Unit to(this Int, end Int, body @concepts$Block) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(@operators$concat(text, String.escaped("\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\n")));
 	return Unit();
 }
 
@@ -131,23 +137,23 @@ String entry(e Entry) => match (e) {
 	blank => String("-");
 }
 
-Unit main() {
-	say(String(maybe(Maybe.some(Flagged(Int(5), true)))));
-	say(String(maybe(Maybe.some(Flagged(Int(6), false)))));
-	say(String(maybe(Maybe.none(Unit()))));
+Unit main(out Out) {
+	out!say(String(maybe(Maybe.some(Flagged(Int(5), true)))));
+	out!say(String(maybe(Maybe.some(Flagged(Int(6), false)))));
+	out!say(String(maybe(Maybe.none(Unit()))));
 
-	say(String(several(Several.first(Unit()))));
-	say(String(several(Several.value(Flagged(Int(7), true)))));
-	say(String(several(Several.second(Unit()))));
-	say(String(several(Several.third(Unit()))));
+	out!say(String(several(Several.first(Unit()))));
+	out!say(String(several(Several.value(Flagged(Int(7), true)))));
+	out!say(String(several(Several.second(Unit()))));
+	out!say(String(several(Several.third(Unit()))));
 
-	say(shaded(Shaded.shade(Tagged(Int(3), Kind.blue))));
-	say(shaded(Shaded.shade(Tagged(Int(4), Kind.red))));
-	say(shaded(Shaded.plain(Unit())));
+	out!say(shaded(Shaded.shade(Tagged(Int(3), Kind.blue))));
+	out!say(shaded(Shaded.shade(Tagged(Int(4), Kind.red))));
+	out!say(shaded(Shaded.plain(Unit())));
 
-	say(String(twice(Twice.inner(Maybe.some(Flagged(Int(8), true))))));
-	say(String(twice(Twice.inner(Maybe.none(Unit())))));
-	say(String(twice(Twice.outer(Unit()))));
+	out!say(String(twice(Twice.inner(Maybe.some(Flagged(Int(8), true))))));
+	out!say(String(twice(Twice.inner(Maybe.none(Unit())))));
+	out!say(String(twice(Twice.outer(Unit()))));
 
 	// A list of each, built, copied and read back.
 	ms ListRef[Maybe] = @primitives$ListRef(Maybe);
@@ -190,7 +196,7 @@ Unit main() {
 		h Holder = hs[j];
 		text = @operators$concat(text, @operators$concat(entry(h.entry), String(h.after)));
 	}
-	say(String(total));
-	say(text);
+	out!say(String(total));
+	out!say(text);
 	return Unit();
 }

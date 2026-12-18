@@ -24,8 +24,8 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 
 /// The `n`th argument, or `fallback` when there is none or it spells no
 /// integer.
-Int argument(n Int, fallback Int) {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int argument(runtime @runtime$Runtime, n Int, fallback Int) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), n), {
 		return fallback;
 	});
@@ -85,8 +85,8 @@ Int spin(k Int) {
 	return x;
 }
 
-Unit main() {
-	n Int = argument(Int(1), Int(16));
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	n Int = argument(runtime, Int(1), Int(16));
 	table ListRef[Int] = @primitives$ListRef(Int);
 	links ListRef[Int] = @primitives$ListRef(Int);
 	i Int(1);
@@ -110,6 +110,6 @@ Unit main() {
 		deep = @operators$add(deep, depth(links, k));
 		heavy = @operators$add(heavy, weighed(table, k));
 	}
-	@program$console!print(@operators$concat(@operators$concat(@operators$concat(String(found), String(" ")), @operators$concat(String(find(table, Int(3))), String(" "))), @operators$concat(@operators$concat(String(spun), String(" ")), @operators$concat(@operators$concat(String(deep), String(" ")), @operators$concat(String(heavy), String.escaped("\n"))))));
+	console!print(@operators$concat(@operators$concat(@operators$concat(String(found), String(" ")), @operators$concat(String(find(table, Int(3))), String(" "))), @operators$concat(@operators$concat(String(spun), String(" ")), @operators$concat(@operators$concat(String(deep), String(" ")), @operators$concat(String(heavy), String.escaped("\n"))))));
 	return Unit();
 }

@@ -375,6 +375,10 @@ extern _Thread_local zane_context *zane_joining;
    changed only under `zane_constants` (value.c). */
 extern zane_mark *zane_constants_region;
 void zane_constants_start(void);
+/* A plugin's call of the start-up functions of the foreign capabilities
+   its exported lambdas receive, which its own code defines
+   (lib/cgt/program.ml), once as the library is loaded (spec ffi.md §5.1). */
+void zane_capabilities_start(void);
 extern pthread_mutex_t zane_constants;
 void zane_islands_home(zane_task *t);
 /* A context whose call is over, back in the pool (snapshot.c). */

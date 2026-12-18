@@ -1020,19 +1020,17 @@ class OperatorTests(ParserSyntaxTestCase):
 
 
 class ForeignTests(ParserSyntaxTestCase):
-    """The C interface's forms: foreign verbs, handles and variables."""
+    """The C interface's forms: foreign verbs, handles and capabilities."""
 
     def test_foreign_forms(self) -> None:
         self.assert_parses(
             """
-            type Fs = #handle{ cType = "zane_fs_t"; }
+            type Fs = #extern{ cType = "zane_fs_t"; global = "zane_fs"; init = "zane_fs_start"; }
             type File = #handle{ cType = "zane_file_t"; free = "zane_fclose"; }
             ^File?Unit open(this Fs, path String) mut foreign "zane_fopen";
             I64 crc(data String) foreign "zane_crc";
-            files Fs foreign "zane_fs";
 
-            Unit main() {
-                local Fs foreign "zane_fs";
+            Unit main(files Fs) {
                 return Unit();
             }
             """
@@ -1046,12 +1044,15 @@ class ForeignTests(ParserSyntaxTestCase):
             # Only a function or a method is foreign.
             'Clock(n I64) foreign "zane_clock";',
             'Int +(a Int, b Int) foreign "zane_add";',
-            # The symbol is a string literal, and a foreign variable has no `=`.
+            # The symbol is a string literal, and no variable is foreign.
             "I64 crc(data String) foreign zane_crc;",
             'files Fs = foreign "zane_fs";',
-            # A handle's entries are `name = "string";`.
+            'files Fs foreign "zane_fs";',
+            'Unit main() { local Fs foreign "zane_fs"; return Unit(); }',
+            # A handle's and a capability's entries are `name = "string";`.
             "type Fs = #handle{ cType = zane_fs_t; }",
             'type Fs = #handle{ cType = "zane_fs_t" }',
+            'type Fs = #extern{ cType = "zane_fs_t"; global = zane_fs; }',
         ):
             with self.subTest(source=source):
                 self.assert_rejects(source)

@@ -38,7 +38,7 @@ and decl v acc (d : Decl.t) =
 
 and expr v acc (e : Expr.t) =
   match e.Expr.node with
-  | Expr.IntLit _ | Expr.DecimalLit _ | Expr.StrLit _ | Expr.BoolLit _ | Expr.NameExpr _ | Expr.Foreign_global _
+  | Expr.IntLit _ | Expr.DecimalLit _ | Expr.StrLit _ | Expr.BoolLit _ | Expr.NameExpr _
   | Expr.TypeMember _ ->
       acc
   | Expr.TypeValue t -> v.type_expr acc t

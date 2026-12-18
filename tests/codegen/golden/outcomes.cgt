@@ -1,8 +1,12 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: outcomes$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -15,733 +19,774 @@
     │   ├── symbol: outcomes$main()
     │   ├── params:
     │   ├── ret: void
-    │   ├── body[0] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @1
-    │   │       │   ├── result: #2
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #3
-    │   │       │   │   └── value > call:
-    │   │       │   │       ├── type: <i64 | i64 | void>
-    │   │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
-    │   │       │   │       ├── args[0]: 6 : i64
-    │   │       │   │       └── args[1]: 3 : i64
-    │   │       │   └── body[1] > switch:
-    │   │       │       ├── value: local #3 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[0] > assign:
-    │   │       │       │   ├── place: #2
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #3 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[1]: leave @1
-    │   │       │       ├── cases[1] > case 1[0] > let:
-    │   │       │       │   ├── local: #4
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 1
-    │   │       │       │       └── value: local #3 : <i64 | i64 | void>
-    │   │       │       ├── cases[1] > case 1[1] > assign:
-    │   │       │       │   ├── place: #2
-    │   │       │       │   └── value: 0 : i64
-    │   │       │       └── cases[1] > case 1[2]: leave @1
-    │   │       └── right: 2 : i64
-    │   ├── body[1] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @5
-    │   │       │   ├── result: #6
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #7
-    │   │       │   │   └── value > call:
-    │   │       │   │       ├── type: <i64 | i64 | void>
-    │   │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
-    │   │       │   │       ├── args[0]: 6 : i64
-    │   │       │   │       └── args[1]: 0 : i64
-    │   │       │   └── body[1] > switch:
-    │   │       │       ├── value: local #7 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[0] > assign:
-    │   │       │       │   ├── place: #6
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #7 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[1]: leave @5
-    │   │       │       ├── cases[1] > case 1[0] > let:
-    │   │       │       │   ├── local: #8
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 1
-    │   │       │       │       └── value: local #7 : <i64 | i64 | void>
-    │   │       │       ├── cases[1] > case 1[1] > assign:
-    │   │       │       │   ├── place: #6
-    │   │       │       │   └── value > binary:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #8 : i64
-    │   │       │       │       └── right: 1 : i64
-    │   │       │       └── cases[1] > case 1[2]: leave @5
-    │   │       └── right: 7 : i64
-    │   ├── body[2] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @9
-    │   │       │   ├── result: #10
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #11
-    │   │       │   │   └── value > call:
-    │   │       │   │       ├── type: <i64 | i64 | void>
-    │   │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
-    │   │       │   │       ├── args[0]: 6 : i64
-    │   │       │   │       └── args[1]: 0 : i64
-    │   │       │   └── body[1] > switch:
-    │   │       │       ├── value: local #11 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[0] > assign:
-    │   │       │       │   ├── place: #10
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #11 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[1]: leave @9
-    │   │       │       ├── cases[1] > case 1[0] > eval > payload:
-    │   │       │       │   ├── type: i64
-    │   │       │       │   ├── index: 1
-    │   │       │       │   └── value: local #11 : <i64 | i64 | void>
-    │   │       │       ├── cases[1] > case 1[1] > assign:
-    │   │       │       │   ├── place: #10
-    │   │       │       │   └── value: 5 : i64
-    │   │       │       └── cases[1] > case 1[2]: leave @9
-    │   │       └── right: 5 : i64
-    │   ├── body[3] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @12
-    │   │       │   ├── result: #13
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #14
-    │   │       │   │   └── value > call:
-    │   │       │   │       ├── type: <i64 | i64 | void>
-    │   │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
-    │   │       │   │       ├── args[0]: 6 : i64
-    │   │       │   │       └── args[1]: 0 : i64
-    │   │       │   └── body[1] > switch:
-    │   │       │       ├── value: local #14 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[0] > assign:
-    │   │       │       │   ├── place: #13
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #14 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[1]: leave @12
-    │   │       │       ├── cases[1] > case 1[0] > let:
-    │   │       │       │   ├── local: #15
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 1
-    │   │       │       │       └── value: local #14 : <i64 | i64 | void>
-    │   │       │       ├── cases[1] > case 1[1] > eval > expand:
-    │   │       │       │   ├── type: i1
-    │   │       │       │   ├── label: @17
-    │   │       │       │   ├── result: #18
-    │   │       │       │   ├── body[0] > let:
-    │   │       │       │   │   ├── local: #16
-    │   │       │       │   │   └── value > binary:
-    │   │       │       │   │       ├── type: i1
-    │   │       │       │   │       ├── op: ==
-    │   │       │       │   │       ├── left: local #15 : i64
-    │   │       │       │   │       └── right: 6 : i64
-    │   │       │       │   ├── body[1] > if:
-    │   │       │       │   │   ├── cond: local #16 : i1
-    │   │       │       │   │   ├── body[0] > assign:
-    │   │       │       │   │   │   ├── place: #13
-    │   │       │       │   │   │   └── value: 1 : i64
-    │   │       │       │   │   └── body[1]: leave @12
-    │   │       │       │   ├── body[2] > assign:
-    │   │       │       │   │   ├── place: #18
-    │   │       │       │   │   └── value: local #16 : i1
-    │   │       │       │   └── body[3]: leave @17
-    │   │       │       ├── cases[1] > case 1[2] > assign:
-    │   │       │       │   ├── place: #13
-    │   │       │       │   └── value: 2 : i64
-    │   │       │       └── cases[1] > case 1[3]: leave @12
-    │   │       └── right: 1 : i64
-    │   ├── body[4] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @20
-    │   │       │   ├── result: #21
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #22
-    │   │       │   │   └── value > call:
-    │   │       │   │       ├── type: <i64 | i64 | void>
-    │   │       │   │       ├── fn: outcomes$doubled(%primitives$I64, %primitives$I64)
-    │   │       │   │       ├── args[0]: 8 : i64
-    │   │       │   │       └── args[1]: 2 : i64
-    │   │       │   └── body[1] > switch:
-    │   │       │       ├── value: local #22 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[0] > assign:
-    │   │       │       │   ├── place: #21
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #22 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[1]: leave @20
-    │   │       │       ├── cases[1] > case 1[0] > eval > payload:
-    │   │       │       │   ├── type: i64
-    │   │       │       │   ├── index: 1
-    │   │       │       │   └── value: local #22 : <i64 | i64 | void>
-    │   │       │       ├── cases[1] > case 1[1] > assign:
-    │   │       │       │   ├── place: #21
-    │   │       │       │   └── value: 0 : i64
-    │   │       │       └── cases[1] > case 1[2]: leave @20
-    │   │       └── right: 8 : i64
-    │   ├── body[5] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @23
-    │   │       │   ├── result: #24
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #25
-    │   │       │   │   └── value > call:
-    │   │       │   │       ├── type: <i64 | i64 | void>
-    │   │       │   │       ├── fn: outcomes$doubled(%primitives$I64, %primitives$I64)
-    │   │       │   │       ├── args[0]: 8 : i64
-    │   │       │   │       └── args[1]: 0 : i64
-    │   │       │   └── body[1] > switch:
-    │   │       │       ├── value: local #25 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[0] > assign:
-    │   │       │       │   ├── place: #24
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #25 : <i64 | i64 | void>
-    │   │       │       ├── cases[0] > case 0[1]: leave @23
-    │   │       │       ├── cases[1] > case 1[0] > let:
-    │   │       │       │   ├── local: #26
-    │   │       │       │   └── value > payload:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 1
-    │   │       │       │       └── value: local #25 : <i64 | i64 | void>
-    │   │       │       ├── cases[1] > case 1[1] > assign:
-    │   │       │       │   ├── place: #24
-    │   │       │       │   └── value: local #26 : i64
-    │   │       │       └── cases[1] > case 1[2]: leave @23
-    │   │       └── right: 80 : i64
-    │   ├── body[6] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > call:
-    │   │       │   ├── type: i64
-    │   │       │   ├── fn: outcomes$rescued(%primitives$I64, %primitives$I64)
-    │   │       │   ├── args[0]: 8 : i64
-    │   │       │   └── args[1]: 4 : i64
-    │   │       └── right: 2 : i64
-    │   ├── body[7] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > call:
-    │   │       │   ├── type: i64
-    │   │       │   ├── fn: outcomes$rescued(%primitives$I64, %primitives$I64)
-    │   │       │   ├── args[0]: 8 : i64
-    │   │       │   └── args[1]: 0 : i64
-    │   │       └── right: 42 : i64
-    │   ├── body[8] > let:
-    │   │   ├── local: #27
-    │   │   └── value: true : i1
-    │   ├── body[9] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @28
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #29
-    │   │   │   └── value > call:
-    │   │   │       ├── type: <void | void | void>
-    │   │   │       ├── fn: outcomes$require(%primitives$Bool)
-    │   │   │       └── args[0]: true : i1
-    │   │   └── body[1] > switch:
-    │   │       ├── value: local #29 : <void | void | void>
-    │   │       ├── cases[0] > case 0[0]: leave @28
-    │   │       ├── cases[1] > case 1[0] > let:
-    │   │       │   ├── local: #30
-    │   │       │   └── value > payload:
-    │   │       │       ├── type: void
-    │   │       │       ├── index: 1
-    │   │       │       └── value: local #29 : <void | void | void>
-    │   │       ├── cases[1] > case 1[1] > assign:
-    │   │       │   ├── place: #27
-    │   │       │   └── value: false : i1
-    │   │       ├── cases[1] > case 1[2] > eval: unit : void
-    │   │       └── cases[1] > case 1[3]: leave @28
-    │   ├── body[10] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0]: local #27 : i1
-    │   ├── body[11] > eval > expand:
-    │   │   ├── type: void
-    │   │   ├── label: @31
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #32
-    │   │   │   └── value > call:
-    │   │   │       ├── type: <void | void | void>
-    │   │   │       ├── fn: outcomes$require(%primitives$Bool)
-    │   │   │       └── args[0]: false : i1
-    │   │   └── body[1] > switch:
-    │   │       ├── value: local #32 : <void | void | void>
-    │   │       ├── cases[0] > case 0[0]: leave @31
-    │   │       ├── cases[1] > case 1[0] > let:
-    │   │       │   ├── local: #33
-    │   │       │   └── value > payload:
-    │   │       │       ├── type: void
-    │   │       │       ├── index: 1
-    │   │       │       └── value: local #32 : <void | void | void>
-    │   │       ├── cases[1] > case 1[1] > assign:
-    │   │       │   ├── place: #27
-    │   │       │   └── value: false : i1
-    │   │       ├── cases[1] > case 1[2] > eval: unit : void
-    │   │       └── cases[1] > case 1[3]: leave @31
-    │   ├── body[12] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > flip:
-    │   │       ├── type: i1
-    │   │       └── value: local #27 : i1
-    │   ├── body[13] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @35
-    │   │       │   ├── result: #36
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #34
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <i64 | void>
-    │   │       │   │       ├── index: 0
-    │   │       │   │       └── payload: 4 : i64
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #36
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @37
-    │   │       │   │       ├── result: #38
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #39
-    │   │       │   │       │   └── value: address of #34 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <i64 | void>
-    │   │       │   │           │   └── ptr: local #39 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #40
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <i64 | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #39 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #38
-    │   │       │   │           │   └── value > expand:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── label: @41
-    │   │       │   │           │       ├── result: #42
-    │   │       │   │           │       ├── body[0] > let:
-    │   │       │   │           │       │   ├── local: #43
-    │   │       │   │           │       │   └── value > call:
-    │   │       │   │           │       │       ├── type: <i64 | i64 | void>
-    │   │       │   │           │       │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
-    │   │       │   │           │       │       ├── args[0]: 12 : i64
-    │   │       │   │           │       │       └── args[1] > deref:
-    │   │       │   │           │       │           ├── type: i64
-    │   │       │   │           │       │           └── ptr: local #40 : ptr
-    │   │       │   │           │       └── body[1] > switch:
-    │   │       │   │           │           ├── value: local #43 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[0] > case 0[0] > assign:
-    │   │       │   │           │           │   ├── place: #42
-    │   │       │   │           │           │   └── value > payload:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── index: 0
-    │   │       │   │           │           │       └── value: local #43 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[0] > case 0[1]: leave @41
-    │   │       │   │           │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │           │   ├── local: #44
-    │   │       │   │           │           │   └── value > payload:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── index: 1
-    │   │       │   │           │           │       └── value: local #43 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │           │   ├── place: #38
-    │   │       │   │           │           │   └── value > binary:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── op: +
-    │   │       │   │           │           │       ├── left: local #44 : i64
-    │   │       │   │           │           │       └── right: 100 : i64
-    │   │       │   │           │           └── cases[1] > case 1[2]: leave @37
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @37
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #45
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <i64 | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #39 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > let:
-    │   │       │   │           │   ├── local: #46
-    │   │       │   │           │   └── value: 5 : i64
-    │   │       │   │           ├── cases[1] > case 1[2] > assign:
-    │   │       │   │           │   ├── place: #38
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: +
-    │   │       │   │           │       ├── left: local #46 : i64
-    │   │       │   │           │       └── right: 100 : i64
-    │   │       │   │           └── cases[1] > case 1[3]: leave @37
-    │   │       │   └── body[2]: leave @35
-    │   │       └── right: 3 : i64
-    │   ├── body[14] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @48
-    │   │       │   ├── result: #49
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #47
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <i64 | void>
-    │   │       │   │       ├── index: 0
-    │   │       │   │       └── payload: 0 : i64
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #49
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @50
-    │   │       │   │       ├── result: #51
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #52
-    │   │       │   │       │   └── value: address of #47 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <i64 | void>
-    │   │       │   │           │   └── ptr: local #52 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #53
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <i64 | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #52 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #51
-    │   │       │   │           │   └── value > expand:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── label: @54
-    │   │       │   │           │       ├── result: #55
-    │   │       │   │           │       ├── body[0] > let:
-    │   │       │   │           │       │   ├── local: #56
-    │   │       │   │           │       │   └── value > call:
-    │   │       │   │           │       │       ├── type: <i64 | i64 | void>
-    │   │       │   │           │       │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
-    │   │       │   │           │       │       ├── args[0]: 12 : i64
-    │   │       │   │           │       │       └── args[1] > deref:
-    │   │       │   │           │       │           ├── type: i64
-    │   │       │   │           │       │           └── ptr: local #53 : ptr
-    │   │       │   │           │       └── body[1] > switch:
-    │   │       │   │           │           ├── value: local #56 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[0] > case 0[0] > assign:
-    │   │       │   │           │           │   ├── place: #55
-    │   │       │   │           │           │   └── value > payload:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── index: 0
-    │   │       │   │           │           │       └── value: local #56 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[0] > case 0[1]: leave @54
-    │   │       │   │           │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │           │   ├── local: #57
-    │   │       │   │           │           │   └── value > payload:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── index: 1
-    │   │       │   │           │           │       └── value: local #56 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │           │   ├── place: #51
-    │   │       │   │           │           │   └── value > binary:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── op: +
-    │   │       │   │           │           │       ├── left: local #57 : i64
-    │   │       │   │           │           │       └── right: 100 : i64
-    │   │       │   │           │           └── cases[1] > case 1[2]: leave @50
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @50
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #58
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <i64 | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #52 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > let:
-    │   │       │   │           │   ├── local: #59
-    │   │       │   │           │   └── value: 5 : i64
-    │   │       │   │           ├── cases[1] > case 1[2] > assign:
-    │   │       │   │           │   ├── place: #51
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: +
-    │   │       │   │           │       ├── left: local #59 : i64
-    │   │       │   │           │       └── right: 100 : i64
-    │   │       │   │           └── cases[1] > case 1[3]: leave @50
-    │   │       │   └── body[2]: leave @48
-    │   │       └── right: 112 : i64
-    │   ├── body[15] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @61
-    │   │       │   ├── result: #62
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #60
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <i64 | void>
-    │   │       │   │       ├── index: 1
-    │   │       │   │       └── payload: unit : void
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #62
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @63
-    │   │       │   │       ├── result: #64
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #65
-    │   │       │   │       │   └── value: address of #60 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <i64 | void>
-    │   │       │   │           │   └── ptr: local #65 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #66
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <i64 | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #65 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #64
-    │   │       │   │           │   └── value > expand:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── label: @67
-    │   │       │   │           │       ├── result: #68
-    │   │       │   │           │       ├── body[0] > let:
-    │   │       │   │           │       │   ├── local: #69
-    │   │       │   │           │       │   └── value > call:
-    │   │       │   │           │       │       ├── type: <i64 | i64 | void>
-    │   │       │   │           │       │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
-    │   │       │   │           │       │       ├── args[0]: 12 : i64
-    │   │       │   │           │       │       └── args[1] > deref:
-    │   │       │   │           │       │           ├── type: i64
-    │   │       │   │           │       │           └── ptr: local #66 : ptr
-    │   │       │   │           │       └── body[1] > switch:
-    │   │       │   │           │           ├── value: local #69 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[0] > case 0[0] > assign:
-    │   │       │   │           │           │   ├── place: #68
-    │   │       │   │           │           │   └── value > payload:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── index: 0
-    │   │       │   │           │           │       └── value: local #69 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[0] > case 0[1]: leave @67
-    │   │       │   │           │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │           │   ├── local: #70
-    │   │       │   │           │           │   └── value > payload:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── index: 1
-    │   │       │   │           │           │       └── value: local #69 : <i64 | i64 | void>
-    │   │       │   │           │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │           │   ├── place: #64
-    │   │       │   │           │           │   └── value > binary:
-    │   │       │   │           │           │       ├── type: i64
-    │   │       │   │           │           │       ├── op: +
-    │   │       │   │           │           │       ├── left: local #70 : i64
-    │   │       │   │           │           │       └── right: 100 : i64
-    │   │       │   │           │           └── cases[1] > case 1[2]: leave @63
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @63
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #71
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <i64 | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #65 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > let:
-    │   │       │   │           │   ├── local: #72
-    │   │       │   │           │   └── value: 5 : i64
-    │   │       │   │           ├── cases[1] > case 1[2] > assign:
-    │   │       │   │           │   ├── place: #64
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: +
-    │   │       │   │           │       ├── left: local #72 : i64
-    │   │       │   │           │       └── right: 100 : i64
-    │   │       │   │           └── cases[1] > case 1[3]: leave @63
-    │   │       │   └── body[2]: leave @61
-    │   │       └── right: 105 : i64
-    │   ├── body[16] > let:
-    │   │   ├── local: #73
-    │   │   └── value > case:
-    │   │       ├── type: packed <i64 | void>
-    │   │       ├── index: 0
-    │   │       └── payload: 7 : i64
-    │   ├── body[17] > let:
-    │   │   ├── local: #74
-    │   │   └── value > case:
-    │   │       ├── type: packed <i64 | void>
-    │   │       ├── index: 1
-    │   │       └── payload: unit : void
-    │   ├── body[18] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @75
-    │   │       │   ├── result: #76
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #77
-    │   │       │   │   └── value: local #73 : packed <i64 | void>
-    │   │       │   ├── body[1] > switch:
-    │   │       │   │   ├── value: local #77 : packed <i64 | void>
-    │   │       │   │   ├── cases[0] > case 0[0] > assign:
-    │   │       │   │   │   ├── place: #76
-    │   │       │   │   │   └── value > payload:
-    │   │       │   │   │       ├── type: i64
-    │   │       │   │   │       ├── index: 0
-    │   │       │   │   │       └── value: local #77 : packed <i64 | void>
-    │   │       │   │   ├── cases[0] > case 0[1]: leave @75
-    │   │       │   │   └── cases[1] > case 1:
-    │   │       │   ├── body[2] > eval: unit : void
-    │   │       │   ├── body[3] > assign:
-    │   │       │   │   ├── place: #76
-    │   │       │   │   └── value: 0 : i64
-    │   │       │   └── body[4]: leave @75
-    │   │       └── right: 7 : i64
-    │   ├── body[19] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @78
-    │   │       │   ├── result: #79
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #80
-    │   │       │   │   └── value: local #74 : packed <i64 | void>
-    │   │       │   ├── body[1] > switch:
-    │   │       │   │   ├── value: local #80 : packed <i64 | void>
-    │   │       │   │   ├── cases[0] > case 0[0] > assign:
-    │   │       │   │   │   ├── place: #79
-    │   │       │   │   │   └── value > payload:
-    │   │       │   │   │       ├── type: i64
-    │   │       │   │   │       ├── index: 0
-    │   │       │   │   │       └── value: local #80 : packed <i64 | void>
-    │   │       │   │   ├── cases[0] > case 0[1]: leave @78
-    │   │       │   │   └── cases[1] > case 1:
-    │   │       │   ├── body[2] > let:
-    │   │       │   │   ├── local: #81
-    │   │       │   │   └── value: unit : void
-    │   │       │   ├── body[3] > assign:
-    │   │       │   │   ├── place: #79
-    │   │       │   │   └── value: 9 : i64
-    │   │       │   └── body[4]: leave @78
-    │   │       └── right: 9 : i64
-    │   ├── body[20] > let:
-    │   │   ├── local: #82
-    │   │   └── value: 0 : i64
-    │   ├── body[21] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$addAllBut(this %primitives$I64, %primitives$I64)
-    │   │   ├── args[0]: address of #82 : ptr
-    │   │   └── args[1]: 3 : i64
-    │   ├── body[22] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: outcomes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left: local #82 : i64
-    │   │       └── right: 52 : i64
-    │   ├── body[23] > eval > expand:
-    │   │   ├── type: i1
-    │   │   ├── label: @84
-    │   │   ├── result: #85
-    │   │   ├── body[0] > let:
-    │   │   │   ├── local: #83
-    │   │   │   └── value: true : i1
-    │   │   ├── body[1] > if:
-    │   │   │   ├── cond: local #83 : i1
-    │   │   │   └── body[0] > eval > expand:
-    │   │   │       ├── type: void
-    │   │   │       ├── label: @86
-    │   │   │       ├── body[0] > eval > expand:
-    │   │   │       │   ├── type: void
-    │   │   │       │   ├── label: @87
-    │   │   │       │   ├── body[0] > let:
-    │   │   │       │   │   ├── local: #88
-    │   │   │       │   │   └── value > call:
-    │   │   │       │   │       ├── type: <void | void | void>
-    │   │   │       │   │       ├── fn: outcomes$guard(%primitives$Bool)
-    │   │   │       │   │       └── args[0]: true : i1
-    │   │   │       │   └── body[1] > switch:
-    │   │   │       │       ├── value: local #88 : <void | void | void>
-    │   │   │       │       ├── cases[0] > case 0[0]: leave @87
-    │   │   │       │       └── cases[1] > case 2[0]: leave @86
-    │   │   │       └── body[1] > eval > call:
-    │   │   │           ├── type: void
-    │   │   │           ├── fn: outcomes$check(%primitives$Bool)
-    │   │   │           └── args[0]: false : i1
-    │   │   ├── body[2] > assign:
-    │   │   │   ├── place: #85
-    │   │   │   └── value: local #83 : i1
-    │   │   └── body[3]: leave @84
-    │   └── body[24] > return: unit : void
+    │   └── body[0] > scope:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: outcomes$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: outcomes$Out
+    │       ├── body[1] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @6
+    │       │       │   ├── result: #7
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #8
+    │       │       │   │   └── value > call:
+    │       │       │   │       ├── type: <i64 | i64 | void>
+    │       │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
+    │       │       │   │       ├── args[0]: 6 : i64
+    │       │       │   │       └── args[1]: 3 : i64
+    │       │       │   └── body[1] > switch:
+    │       │       │       ├── value: local #8 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[0] > assign:
+    │       │       │       │   ├── place: #7
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #8 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[1]: leave @6
+    │       │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │       │   ├── local: #9
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 1
+    │       │       │       │       └── value: local #8 : <i64 | i64 | void>
+    │       │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │       │   ├── place: #7
+    │       │       │       │   └── value: 0 : i64
+    │       │       │       └── cases[1] > case 1[2]: leave @6
+    │       │       └── right: 2 : i64
+    │       ├── body[2] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @10
+    │       │       │   ├── result: #11
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #12
+    │       │       │   │   └── value > call:
+    │       │       │   │       ├── type: <i64 | i64 | void>
+    │       │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
+    │       │       │   │       ├── args[0]: 6 : i64
+    │       │       │   │       └── args[1]: 0 : i64
+    │       │       │   └── body[1] > switch:
+    │       │       │       ├── value: local #12 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[0] > assign:
+    │       │       │       │   ├── place: #11
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #12 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[1]: leave @10
+    │       │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │       │   ├── local: #13
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 1
+    │       │       │       │       └── value: local #12 : <i64 | i64 | void>
+    │       │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │       │   ├── place: #11
+    │       │       │       │   └── value > binary:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #13 : i64
+    │       │       │       │       └── right: 1 : i64
+    │       │       │       └── cases[1] > case 1[2]: leave @10
+    │       │       └── right: 7 : i64
+    │       ├── body[3] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @14
+    │       │       │   ├── result: #15
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #16
+    │       │       │   │   └── value > call:
+    │       │       │   │       ├── type: <i64 | i64 | void>
+    │       │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
+    │       │       │   │       ├── args[0]: 6 : i64
+    │       │       │   │       └── args[1]: 0 : i64
+    │       │       │   └── body[1] > switch:
+    │       │       │       ├── value: local #16 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[0] > assign:
+    │       │       │       │   ├── place: #15
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #16 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[1]: leave @14
+    │       │       │       ├── cases[1] > case 1[0] > eval > payload:
+    │       │       │       │   ├── type: i64
+    │       │       │       │   ├── index: 1
+    │       │       │       │   └── value: local #16 : <i64 | i64 | void>
+    │       │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │       │   ├── place: #15
+    │       │       │       │   └── value: 5 : i64
+    │       │       │       └── cases[1] > case 1[2]: leave @14
+    │       │       └── right: 5 : i64
+    │       ├── body[4] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @17
+    │       │       │   ├── result: #18
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #19
+    │       │       │   │   └── value > call:
+    │       │       │   │       ├── type: <i64 | i64 | void>
+    │       │       │   │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
+    │       │       │   │       ├── args[0]: 6 : i64
+    │       │       │   │       └── args[1]: 0 : i64
+    │       │       │   └── body[1] > switch:
+    │       │       │       ├── value: local #19 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[0] > assign:
+    │       │       │       │   ├── place: #18
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #19 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[1]: leave @17
+    │       │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │       │   ├── local: #20
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 1
+    │       │       │       │       └── value: local #19 : <i64 | i64 | void>
+    │       │       │       ├── cases[1] > case 1[1] > eval > expand:
+    │       │       │       │   ├── type: i1
+    │       │       │       │   ├── label: @22
+    │       │       │       │   ├── result: #23
+    │       │       │       │   ├── body[0] > let:
+    │       │       │       │   │   ├── local: #21
+    │       │       │       │   │   └── value > binary:
+    │       │       │       │   │       ├── type: i1
+    │       │       │       │   │       ├── op: ==
+    │       │       │       │   │       ├── left: local #20 : i64
+    │       │       │       │   │       └── right: 6 : i64
+    │       │       │       │   ├── body[1] > if:
+    │       │       │       │   │   ├── cond: local #21 : i1
+    │       │       │       │   │   ├── body[0] > assign:
+    │       │       │       │   │   │   ├── place: #18
+    │       │       │       │   │   │   └── value: 1 : i64
+    │       │       │       │   │   └── body[1]: leave @17
+    │       │       │       │   ├── body[2] > assign:
+    │       │       │       │   │   ├── place: #23
+    │       │       │       │   │   └── value: local #21 : i1
+    │       │       │       │   └── body[3]: leave @22
+    │       │       │       ├── cases[1] > case 1[2] > assign:
+    │       │       │       │   ├── place: #18
+    │       │       │       │   └── value: 2 : i64
+    │       │       │       └── cases[1] > case 1[3]: leave @17
+    │       │       └── right: 1 : i64
+    │       ├── body[5] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @25
+    │       │       │   ├── result: #26
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #27
+    │       │       │   │   └── value > call:
+    │       │       │   │       ├── type: <i64 | i64 | void>
+    │       │       │   │       ├── fn: outcomes$doubled(%primitives$I64, %primitives$I64)
+    │       │       │   │       ├── args[0]: 8 : i64
+    │       │       │   │       └── args[1]: 2 : i64
+    │       │       │   └── body[1] > switch:
+    │       │       │       ├── value: local #27 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[0] > assign:
+    │       │       │       │   ├── place: #26
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #27 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[1]: leave @25
+    │       │       │       ├── cases[1] > case 1[0] > eval > payload:
+    │       │       │       │   ├── type: i64
+    │       │       │       │   ├── index: 1
+    │       │       │       │   └── value: local #27 : <i64 | i64 | void>
+    │       │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │       │   ├── place: #26
+    │       │       │       │   └── value: 0 : i64
+    │       │       │       └── cases[1] > case 1[2]: leave @25
+    │       │       └── right: 8 : i64
+    │       ├── body[6] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @28
+    │       │       │   ├── result: #29
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #30
+    │       │       │   │   └── value > call:
+    │       │       │   │       ├── type: <i64 | i64 | void>
+    │       │       │   │       ├── fn: outcomes$doubled(%primitives$I64, %primitives$I64)
+    │       │       │   │       ├── args[0]: 8 : i64
+    │       │       │   │       └── args[1]: 0 : i64
+    │       │       │   └── body[1] > switch:
+    │       │       │       ├── value: local #30 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[0] > assign:
+    │       │       │       │   ├── place: #29
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #30 : <i64 | i64 | void>
+    │       │       │       ├── cases[0] > case 0[1]: leave @28
+    │       │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │       │   ├── local: #31
+    │       │       │       │   └── value > payload:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 1
+    │       │       │       │       └── value: local #30 : <i64 | i64 | void>
+    │       │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │       │   ├── place: #29
+    │       │       │       │   └── value: local #31 : i64
+    │       │       │       └── cases[1] > case 1[2]: leave @28
+    │       │       └── right: 80 : i64
+    │       ├── body[7] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: outcomes$rescued(%primitives$I64, %primitives$I64)
+    │       │       │   ├── args[0]: 8 : i64
+    │       │       │   └── args[1]: 4 : i64
+    │       │       └── right: 2 : i64
+    │       ├── body[8] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > call:
+    │       │       │   ├── type: i64
+    │       │       │   ├── fn: outcomes$rescued(%primitives$I64, %primitives$I64)
+    │       │       │   ├── args[0]: 8 : i64
+    │       │       │   └── args[1]: 0 : i64
+    │       │       └── right: 42 : i64
+    │       ├── body[9] > let:
+    │       │   ├── local: #32
+    │       │   └── value: true : i1
+    │       ├── body[10] > eval > expand:
+    │       │   ├── type: void
+    │       │   ├── label: @33
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #34
+    │       │   │   └── value > call:
+    │       │   │       ├── type: <void | void | void>
+    │       │   │       ├── fn: outcomes$require(%primitives$Bool)
+    │       │   │       └── args[0]: true : i1
+    │       │   └── body[1] > switch:
+    │       │       ├── value: local #34 : <void | void | void>
+    │       │       ├── cases[0] > case 0[0]: leave @33
+    │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │   ├── local: #35
+    │       │       │   └── value > payload:
+    │       │       │       ├── type: void
+    │       │       │       ├── index: 1
+    │       │       │       └── value: local #34 : <void | void | void>
+    │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │   ├── place: #32
+    │       │       │   └── value: false : i1
+    │       │       ├── cases[1] > case 1[2] > eval: unit : void
+    │       │       └── cases[1] > case 1[3]: leave @33
+    │       ├── body[11] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: local #32 : i1
+    │       ├── body[12] > eval > expand:
+    │       │   ├── type: void
+    │       │   ├── label: @36
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #37
+    │       │   │   └── value > call:
+    │       │   │       ├── type: <void | void | void>
+    │       │   │       ├── fn: outcomes$require(%primitives$Bool)
+    │       │   │       └── args[0]: false : i1
+    │       │   └── body[1] > switch:
+    │       │       ├── value: local #37 : <void | void | void>
+    │       │       ├── cases[0] > case 0[0]: leave @36
+    │       │       ├── cases[1] > case 1[0] > let:
+    │       │       │   ├── local: #38
+    │       │       │   └── value > payload:
+    │       │       │       ├── type: void
+    │       │       │       ├── index: 1
+    │       │       │       └── value: local #37 : <void | void | void>
+    │       │       ├── cases[1] > case 1[1] > assign:
+    │       │       │   ├── place: #32
+    │       │       │   └── value: false : i1
+    │       │       ├── cases[1] > case 1[2] > eval: unit : void
+    │       │       └── cases[1] > case 1[3]: leave @36
+    │       ├── body[13] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > flip:
+    │       │       ├── type: i1
+    │       │       └── value: local #32 : i1
+    │       ├── body[14] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @40
+    │       │       │   ├── result: #41
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #39
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <i64 | void>
+    │       │       │   │       ├── index: 0
+    │       │       │   │       └── payload: 4 : i64
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #41
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @42
+    │       │       │   │       ├── result: #43
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #44
+    │       │       │   │       │   └── value: address of #39 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <i64 | void>
+    │       │       │   │           │   └── ptr: local #44 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #45
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <i64 | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #44 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #43
+    │       │       │   │           │   └── value > expand:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── label: @46
+    │       │       │   │           │       ├── result: #47
+    │       │       │   │           │       ├── body[0] > let:
+    │       │       │   │           │       │   ├── local: #48
+    │       │       │   │           │       │   └── value > call:
+    │       │       │   │           │       │       ├── type: <i64 | i64 | void>
+    │       │       │   │           │       │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
+    │       │       │   │           │       │       ├── args[0]: 12 : i64
+    │       │       │   │           │       │       └── args[1] > deref:
+    │       │       │   │           │       │           ├── type: i64
+    │       │       │   │           │       │           └── ptr: local #45 : ptr
+    │       │       │   │           │       └── body[1] > switch:
+    │       │       │   │           │           ├── value: local #48 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[0] > case 0[0] > assign:
+    │       │       │   │           │           │   ├── place: #47
+    │       │       │   │           │           │   └── value > payload:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── index: 0
+    │       │       │   │           │           │       └── value: local #48 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[0] > case 0[1]: leave @46
+    │       │       │   │           │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │           │   ├── local: #49
+    │       │       │   │           │           │   └── value > payload:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── index: 1
+    │       │       │   │           │           │       └── value: local #48 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │           │   ├── place: #43
+    │       │       │   │           │           │   └── value > binary:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── op: +
+    │       │       │   │           │           │       ├── left: local #49 : i64
+    │       │       │   │           │           │       └── right: 100 : i64
+    │       │       │   │           │           └── cases[1] > case 1[2]: leave @42
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @42
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #50
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <i64 | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #44 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > let:
+    │       │       │   │           │   ├── local: #51
+    │       │       │   │           │   └── value: 5 : i64
+    │       │       │   │           ├── cases[1] > case 1[2] > assign:
+    │       │       │   │           │   ├── place: #43
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: +
+    │       │       │   │           │       ├── left: local #51 : i64
+    │       │       │   │           │       └── right: 100 : i64
+    │       │       │   │           └── cases[1] > case 1[3]: leave @42
+    │       │       │   └── body[2]: leave @40
+    │       │       └── right: 3 : i64
+    │       ├── body[15] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @53
+    │       │       │   ├── result: #54
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #52
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <i64 | void>
+    │       │       │   │       ├── index: 0
+    │       │       │   │       └── payload: 0 : i64
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #54
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @55
+    │       │       │   │       ├── result: #56
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #57
+    │       │       │   │       │   └── value: address of #52 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <i64 | void>
+    │       │       │   │           │   └── ptr: local #57 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #58
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <i64 | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #57 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #56
+    │       │       │   │           │   └── value > expand:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── label: @59
+    │       │       │   │           │       ├── result: #60
+    │       │       │   │           │       ├── body[0] > let:
+    │       │       │   │           │       │   ├── local: #61
+    │       │       │   │           │       │   └── value > call:
+    │       │       │   │           │       │       ├── type: <i64 | i64 | void>
+    │       │       │   │           │       │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
+    │       │       │   │           │       │       ├── args[0]: 12 : i64
+    │       │       │   │           │       │       └── args[1] > deref:
+    │       │       │   │           │       │           ├── type: i64
+    │       │       │   │           │       │           └── ptr: local #58 : ptr
+    │       │       │   │           │       └── body[1] > switch:
+    │       │       │   │           │           ├── value: local #61 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[0] > case 0[0] > assign:
+    │       │       │   │           │           │   ├── place: #60
+    │       │       │   │           │           │   └── value > payload:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── index: 0
+    │       │       │   │           │           │       └── value: local #61 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[0] > case 0[1]: leave @59
+    │       │       │   │           │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │           │   ├── local: #62
+    │       │       │   │           │           │   └── value > payload:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── index: 1
+    │       │       │   │           │           │       └── value: local #61 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │           │   ├── place: #56
+    │       │       │   │           │           │   └── value > binary:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── op: +
+    │       │       │   │           │           │       ├── left: local #62 : i64
+    │       │       │   │           │           │       └── right: 100 : i64
+    │       │       │   │           │           └── cases[1] > case 1[2]: leave @55
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @55
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #63
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <i64 | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #57 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > let:
+    │       │       │   │           │   ├── local: #64
+    │       │       │   │           │   └── value: 5 : i64
+    │       │       │   │           ├── cases[1] > case 1[2] > assign:
+    │       │       │   │           │   ├── place: #56
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: +
+    │       │       │   │           │       ├── left: local #64 : i64
+    │       │       │   │           │       └── right: 100 : i64
+    │       │       │   │           └── cases[1] > case 1[3]: leave @55
+    │       │       │   └── body[2]: leave @53
+    │       │       └── right: 112 : i64
+    │       ├── body[16] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @66
+    │       │       │   ├── result: #67
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #65
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <i64 | void>
+    │       │       │   │       ├── index: 1
+    │       │       │   │       └── payload: unit : void
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #67
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @68
+    │       │       │   │       ├── result: #69
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #70
+    │       │       │   │       │   └── value: address of #65 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <i64 | void>
+    │       │       │   │           │   └── ptr: local #70 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #71
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <i64 | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #70 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #69
+    │       │       │   │           │   └── value > expand:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── label: @72
+    │       │       │   │           │       ├── result: #73
+    │       │       │   │           │       ├── body[0] > let:
+    │       │       │   │           │       │   ├── local: #74
+    │       │       │   │           │       │   └── value > call:
+    │       │       │   │           │       │       ├── type: <i64 | i64 | void>
+    │       │       │   │           │       │       ├── fn: outcomes$divide(%primitives$I64, %primitives$I64)
+    │       │       │   │           │       │       ├── args[0]: 12 : i64
+    │       │       │   │           │       │       └── args[1] > deref:
+    │       │       │   │           │       │           ├── type: i64
+    │       │       │   │           │       │           └── ptr: local #71 : ptr
+    │       │       │   │           │       └── body[1] > switch:
+    │       │       │   │           │           ├── value: local #74 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[0] > case 0[0] > assign:
+    │       │       │   │           │           │   ├── place: #73
+    │       │       │   │           │           │   └── value > payload:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── index: 0
+    │       │       │   │           │           │       └── value: local #74 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[0] > case 0[1]: leave @72
+    │       │       │   │           │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │           │   ├── local: #75
+    │       │       │   │           │           │   └── value > payload:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── index: 1
+    │       │       │   │           │           │       └── value: local #74 : <i64 | i64 | void>
+    │       │       │   │           │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │           │   ├── place: #69
+    │       │       │   │           │           │   └── value > binary:
+    │       │       │   │           │           │       ├── type: i64
+    │       │       │   │           │           │       ├── op: +
+    │       │       │   │           │           │       ├── left: local #75 : i64
+    │       │       │   │           │           │       └── right: 100 : i64
+    │       │       │   │           │           └── cases[1] > case 1[2]: leave @68
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @68
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #76
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <i64 | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #70 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > let:
+    │       │       │   │           │   ├── local: #77
+    │       │       │   │           │   └── value: 5 : i64
+    │       │       │   │           ├── cases[1] > case 1[2] > assign:
+    │       │       │   │           │   ├── place: #69
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: +
+    │       │       │   │           │       ├── left: local #77 : i64
+    │       │       │   │           │       └── right: 100 : i64
+    │       │       │   │           └── cases[1] > case 1[3]: leave @68
+    │       │       │   └── body[2]: leave @66
+    │       │       └── right: 105 : i64
+    │       ├── body[17] > let:
+    │       │   ├── local: #78
+    │       │   └── value > case:
+    │       │       ├── type: packed <i64 | void>
+    │       │       ├── index: 0
+    │       │       └── payload: 7 : i64
+    │       ├── body[18] > let:
+    │       │   ├── local: #79
+    │       │   └── value > case:
+    │       │       ├── type: packed <i64 | void>
+    │       │       ├── index: 1
+    │       │       └── payload: unit : void
+    │       ├── body[19] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @80
+    │       │       │   ├── result: #81
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #82
+    │       │       │   │   └── value: local #78 : packed <i64 | void>
+    │       │       │   ├── body[1] > switch:
+    │       │       │   │   ├── value: local #82 : packed <i64 | void>
+    │       │       │   │   ├── cases[0] > case 0[0] > assign:
+    │       │       │   │   │   ├── place: #81
+    │       │       │   │   │   └── value > payload:
+    │       │       │   │   │       ├── type: i64
+    │       │       │   │   │       ├── index: 0
+    │       │       │   │   │       └── value: local #82 : packed <i64 | void>
+    │       │       │   │   ├── cases[0] > case 0[1]: leave @80
+    │       │       │   │   └── cases[1] > case 1:
+    │       │       │   ├── body[2] > eval: unit : void
+    │       │       │   ├── body[3] > assign:
+    │       │       │   │   ├── place: #81
+    │       │       │   │   └── value: 0 : i64
+    │       │       │   └── body[4]: leave @80
+    │       │       └── right: 7 : i64
+    │       ├── body[20] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @83
+    │       │       │   ├── result: #84
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #85
+    │       │       │   │   └── value: local #79 : packed <i64 | void>
+    │       │       │   ├── body[1] > switch:
+    │       │       │   │   ├── value: local #85 : packed <i64 | void>
+    │       │       │   │   ├── cases[0] > case 0[0] > assign:
+    │       │       │   │   │   ├── place: #84
+    │       │       │   │   │   └── value > payload:
+    │       │       │   │   │       ├── type: i64
+    │       │       │   │   │       ├── index: 0
+    │       │       │   │   │       └── value: local #85 : packed <i64 | void>
+    │       │       │   │   ├── cases[0] > case 0[1]: leave @83
+    │       │       │   │   └── cases[1] > case 1:
+    │       │       │   ├── body[2] > let:
+    │       │       │   │   ├── local: #86
+    │       │       │   │   └── value: unit : void
+    │       │       │   ├── body[3] > assign:
+    │       │       │   │   ├── place: #84
+    │       │       │   │   └── value: 9 : i64
+    │       │       │   └── body[4]: leave @83
+    │       │       └── right: 9 : i64
+    │       ├── body[21] > let:
+    │       │   ├── local: #87
+    │       │   └── value: 0 : i64
+    │       ├── body[22] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$addAllBut(this %primitives$I64, %primitives$I64)
+    │       │   ├── args[0]: address of #87 : ptr
+    │       │   └── args[1]: 3 : i64
+    │       ├── body[23] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #87 : i64
+    │       │       └── right: 52 : i64
+    │       ├── body[24] > eval > expand:
+    │       │   ├── type: i1
+    │       │   ├── label: @89
+    │       │   ├── result: #90
+    │       │   ├── body[0] > let:
+    │       │   │   ├── local: #88
+    │       │   │   └── value: true : i1
+    │       │   ├── body[1] > if:
+    │       │   │   ├── cond: local #88 : i1
+    │       │   │   └── body[0] > eval > expand:
+    │       │   │       ├── type: void
+    │       │   │       ├── label: @91
+    │       │   │       ├── body[0] > eval > expand:
+    │       │   │       │   ├── type: void
+    │       │   │       │   ├── label: @92
+    │       │   │       │   ├── body[0] > let:
+    │       │   │       │   │   ├── local: #93
+    │       │   │       │   │   └── value > call:
+    │       │   │       │   │       ├── type: <void | void | void>
+    │       │   │       │   │       ├── fn: outcomes$guard(%primitives$Bool)
+    │       │   │       │   │       └── args[0]: true : i1
+    │       │   │       │   └── body[1] > switch:
+    │       │   │       │       ├── value: local #93 : <void | void | void>
+    │       │   │       │       ├── cases[0] > case 0[0]: leave @92
+    │       │   │       │       └── cases[1] > case 2[0]: leave @91
+    │       │   │       └── body[1] > eval > call:
+    │       │   │           ├── type: void
+    │       │   │           ├── fn: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │       │   │           ├── args[0]: address of #4 : ptr
+    │       │   │           └── args[1]: false : i1
+    │       │   ├── body[2] > assign:
+    │       │   │   ├── place: #90
+    │       │   │   └── value: local #88 : i1
+    │       │   └── body[3]: leave @89
+    │       └── body[25] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: outcomes$divide(%primitives$I64, %primitives$I64)
     │   ├── params[0]: local #1 : i64
@@ -777,35 +822,36 @@
     │           ├── left: local #1 : i64
     │           └── right: local #2 : i64
     ├── funcs[3] > func:
-    │   ├── symbol: outcomes$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: outcomes$check(this outcomes$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[4] > func:
     │   ├── symbol: outcomes$doubled(%primitives$I64, %primitives$I64)

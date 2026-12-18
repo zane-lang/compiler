@@ -145,7 +145,8 @@ calls a worker pool's step and its funnel (`zane.step.N`, `zane.funnel.N`,
 [`lowering.md`](lowering.md) §8, step 13), each string literal's bytes
 (`zane.text`), the entry that makes a program's constants and then calls
 `main` (`zane.start`), and the variable whose address a reference to a
-program value such as `@program$console` holds (`zane.value.@program$console`).
+program value such as the console an entry point receives holds
+(`zane.value.@instance$console`).
 
 ## The current implementation
 

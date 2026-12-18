@@ -11,14 +11,20 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -36,17 +42,17 @@ Int busy() {
 	return total;
 }
 
-Unit main() {
-	first Int = @program$runtime:monotonicNanoseconds();
-	second Int = @program$runtime:monotonicNanoseconds();
-	check(@operators$not(@operators$lessThan(second, first)));
+Unit main(out Out, runtime @runtime$Runtime) {
+	first Int = runtime:monotonicNanoseconds();
+	second Int = runtime:monotonicNanoseconds();
+	out!check(@operators$not(@operators$lessThan(second, first)));
 
 	work Int = busy();
-	check(@operators$equal(work, Int(300000)));
-	check(@operators$not(@operators$lessThan(elapsed(@program$runtime, first), Int(0))));
+	out!check(@operators$equal(work, Int(300000)));
+	out!check(@operators$not(@operators$lessThan(elapsed(runtime, first), Int(0))));
 
 	// Two readings that the same call returns are still two readings.
-	third Int = @program$runtime:monotonicNanoseconds();
-	check(@operators$not(@operators$lessThan(third, second)));
+	third Int = runtime:monotonicNanoseconds();
+	out!check(@operators$not(@operators$lessThan(third, second)));
 	return Unit();
 }

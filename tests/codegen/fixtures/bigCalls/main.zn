@@ -12,11 +12,17 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias Wide = @primitives$ArrayRef[Int, 65536];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -47,20 +53,20 @@ taker Int(a ^Wide) {
 	return ends(a);
 }
 
-Unit main() {
+Unit main(out Out) {
 	made ^Wide = make(Int(10));
-	check(@operators$equal(middle(made), Int(32768)));
+	out!check(@operators$equal(middle(made), Int(32768)));
 	passed ^Wide = pass(made);
-	check(@operators$equal(ends(passed), Int(65546)));
+	out!check(@operators$equal(ends(passed), Int(65546)));
 
 	// Through function values.
-	check(@operators$equal(taker(maker(Int(7))), Int(65543)));
+	out!check(@operators$equal(taker(maker(Int(7))), Int(65543)));
 
 	// Through spawned calls.
 	far ^Wide = spawn make(Int(100));
-	check(@operators$equal(far[Int(1)], Int(100)));
-	check(@operators$equal(middle(far), Int(32768)));
+	out!check(@operators$equal(far[Int(1)], Int(100)));
+	out!check(@operators$equal(middle(far), Int(32768)));
 	sum Int = spawn ends(make(Int(1)));
-	check(@operators$equal(sum, Int(65537)));
+	out!check(@operators$equal(sum, Int(65537)));
 	return Unit();
 }

@@ -2,7 +2,7 @@
 /// owner, copied from a reference, passed, and observing the owner when it
 /// is overwritten in place. A generic `&T #Type` parameter, stored in a
 /// generic mould's `&T` field. An `&T` abort type handing a reference to the
-/// handler. `@program$console` passed where a reference is wanted. A field
+/// handler. The console passed where a reference is wanted. A field
 /// constructor given an `&T` entry out of order. Each check prints
 /// `yes` when it holds and `no` when it does not.
 package references;
@@ -12,11 +12,17 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(ok Bool) {
+type Sink = #struct {
+	console &@runtime$Console;
+}
+
+Sink(console &@runtime$Console) => init{ console; }
+
+Unit check(this Sink, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -58,26 +64,26 @@ type Link = #struct {
 
 Link{ tag Int; to &Person; } => init{ tag; to; }
 
-Unit main() {
+Unit main(sink Sink) {
 	a Person(Int(3));
 	g &Person = a;
-	check(@operators$equal(@operators$add(ageOf(a), g.age), Int(6)));
+	sink!check(@operators$equal(@operators$add(ageOf(a), g.age), Int(6)));
 	h &Person = g;
 	a = Person(Int(4));
-	check(@operators$equal(h.age, Int(4)));
+	sink!check(@operators$equal(h.age, Int(4)));
 	pin Pin(a);
 	a = Person(Int(5));
-	check(@operators$equal(pin.at.age, Int(5)));
-	check(@operators$equal(ageOf(a, a), Int(5)));
+	sink!check(@operators$equal(pin.at.age, Int(5)));
+	sink!check(@operators$equal(ageOf(a, a), Int(5)));
 	w Wrap(Person(Int(9)));
 	n Int = refuse(w) ? e {
 		resolve e.age;
 	}
-	check(@operators$equal(n, Int(9)));
+	sink!check(@operators$equal(n, Int(9)));
 	link Link{ to = a; tag = Int(1); }
 	a = Person(Int(6));
-	check(@operators$equal(link.to.age, Int(6)));
-	pass(@program$console);
-	pass(@program$console);
+	sink!check(@operators$equal(link.to.age, Int(6)));
+	pass(sink.console);
+	pass(sink.console);
 	return Unit();
 }

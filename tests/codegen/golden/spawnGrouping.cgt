@@ -1,20 +1,24 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: spawnGrouping$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: spawnGrouping$Key
     │   └── positions:
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: %primitives$List[spawnGrouping$Key]
     │   └── positions[0]: list @0 of spawnGrouping$Key (8 bytes apart)
-    ├── layouts[4] > layout:
+    ├── layouts[5] > layout:
     │   ├── type: %primitives$List[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -28,147 +32,153 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
-    │       ├── body[0] > let:
-    │       │   ├── local: #3
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: spawnGrouping$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: spawnGrouping$Out
+    │       ├── body[1] > let:
+    │       │   ├── local: #7
     │       │   └── value > call:
     │       │       ├── type: i64
-    │       │       ├── fn: spawnGrouping$noted(%primitives$I64, %primitives$String)
-    │       │       ├── args[0]: 1 : i64
-    │       │       └── args[1] > held:
-    │       │           ├── local: #1
-    │       │           ├── scope: %2
+    │       │       ├── fn: spawnGrouping$noted(this spawnGrouping$Out, %primitives$I64, %primitives$String)
+    │       │       ├── args[0]: address of #4 : ptr
+    │       │       ├── args[1]: 1 : i64
+    │       │       └── args[2] > held:
+    │       │           ├── local: #6
+    │       │           ├── scope: %5
     │       │           ├── value: "a" : handle
     │       │           └── layout: %primitives$String
-    │       ├── body[1] > let:
-    │       │   ├── local: #4
+    │       ├── body[2] > let:
+    │       │   ├── local: #8
     │       │   └── value > call:
     │       │       ├── type: i64
-    │       │       ├── fn: spawnGrouping$noted(%primitives$I64, %primitives$String)
-    │       │       ├── args[0]: 1 : i64
-    │       │       └── args[1] > held:
-    │       │           ├── local: #5
-    │       │           ├── scope: %2
+    │       │       ├── fn: spawnGrouping$noted(this spawnGrouping$Out, %primitives$I64, %primitives$String)
+    │       │       ├── args[0]: address of #4 : ptr
+    │       │       ├── args[1]: 1 : i64
+    │       │       └── args[2] > held:
+    │       │           ├── local: #9
+    │       │           ├── scope: %5
     │       │           ├── value: "b" : handle
     │       │           └── layout: %primitives$String
-    │       ├── body[2] > let:
-    │       │   ├── local: #9
-    │       │   └── value: 4 : i64
     │       ├── body[3] > let:
-    │       │   ├── local: #10
-    │       │   └── value: 1 : i64
+    │       │   ├── local: #13
+    │       │   └── value: 4 : i64
     │       ├── body[4] > let:
     │       │   ├── local: #14
-    │       │   └── value: 8 : i64
-    │       ├── body[5] > let:
-    │       │   ├── local: #15
-    │       │   └── value: true : i1
-    │       ├── body[6] > let:
-    │       │   ├── local: #16
-    │       │   └── value: 0 : i64
-    │       ├── body[7] > let:
-    │       │   ├── local: #17
-    │       │   └── value: true : i1
-    │       ├── body[8] > let:
-    │       │   ├── local: #18
     │       │   └── value: 1 : i64
-    │       ├── body[9] > if:
+    │       ├── body[5] > let:
+    │       │   ├── local: #18
+    │       │   └── value: 8 : i64
+    │       ├── body[6] > let:
+    │       │   ├── local: #19
+    │       │   └── value: true : i1
+    │       ├── body[7] > let:
+    │       │   ├── local: #20
+    │       │   └── value: 0 : i64
+    │       ├── body[8] > let:
+    │       │   ├── local: #21
+    │       │   └── value: true : i1
+    │       ├── body[9] > let:
+    │       │   ├── local: #22
+    │       │   └── value: 1 : i64
+    │       ├── body[10] > if:
     │       │   ├── cond > binary:
     │       │   │   ├── type: i1
     │       │   │   ├── op: *
-    │       │   │   ├── left: local #17 : i1
-    │       │   │   └── right: local #15 : i1
+    │       │   │   ├── left: local #21 : i1
+    │       │   │   └── right: local #19 : i1
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #20
-    │       │   │   └── value: local #4 : i64
+    │       │   │   ├── local: #24
+    │       │   │   └── value: local #8 : i64
     │       │   ├── body[1] > let:
-    │       │   │   ├── local: #21
-    │       │   │   └── value: local #10 : i64
+    │       │   │   ├── local: #25
+    │       │   │   └── value: local #14 : i64
     │       │   └── body[2] > if:
-    │       │       ├── cond > call:
+    │       │       ├── cond > binary:
     │       │       │   ├── type: i1
-    │       │       │   ├── fn: spawnGrouping$==(spawnGrouping$Key, spawnGrouping$Key)
-    │       │       │   ├── args[0]: local #20 : i64
-    │       │       │   └── args[1]: local #21 : i64
+    │       │       │   ├── op: ==
+    │       │       │   ├── left: local #24 : i64
+    │       │       │   └── right: local #25 : i64
     │       │       ├── body[0] > assign:
-    │       │       │   ├── place: #16
-    │       │       │   └── value: local #18 : i64
+    │       │       │   ├── place: #20
+    │       │       │   └── value: local #22 : i64
     │       │       └── body[1] > assign:
-    │       │           ├── place: #17
+    │       │           ├── place: #21
     │       │           └── value: false : i1
-    │       ├── body[10] > spawn:
-    │       │   ├── task: #32
-    │       │   ├── scope: %2
+    │       ├── body[11] > spawn:
+    │       │   ├── task: #38
+    │       │   ├── scope: %5
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
-    │       │   ├── args[0]: local #3 : i64
-    │       │   ├── args[1]: local #4 : i64
-    │       │   ├── args[2]: local #9 : i64
-    │       │   ├── args[3]: local #10 : i64
-    │       │   ├── args[4]: local #14 : i64
-    │       │   ├── args[5]: local #15 : i1
-    │       │   ├── args[6]: local #16 : i64
-    │       │   ├── args[7]: local #17 : i1
-    │       │   ├── args[8]: local #18 : i64
-    │       │   ├── dest: #33
+    │       │   ├── args[0]: local #7 : i64
+    │       │   ├── args[1]: local #8 : i64
+    │       │   ├── args[2]: local #13 : i64
+    │       │   ├── args[3]: local #14 : i64
+    │       │   ├── args[4]: local #18 : i64
+    │       │   ├── args[5]: local #19 : i1
+    │       │   ├── args[6]: local #20 : i64
+    │       │   ├── args[7]: local #21 : i1
+    │       │   ├── args[8]: local #22 : i64
+    │       │   ├── dest: #39
     │       │   └── layout: %primitives$I64
-    │       ├── body[11] > eval > runtime:
+    │       ├── body[12] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0] > held:
-    │       │       ├── local: #34
-    │       │       ├── scope: %2
+    │       │       ├── local: #40
+    │       │       ├── scope: %5
     │       │       ├── value: "\n" : handle
     │       │       └── layout: %primitives$String
-    │       ├── body[12] > eval > call:
+    │       ├── body[13] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: spawnGrouping$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: spawnGrouping$check(this spawnGrouping$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @35
-    │       │       │   ├── result: #36
-    │       │       │   ├── body[0]: join #32
+    │       │       │   ├── label: @41
+    │       │       │   ├── result: #42
+    │       │       │   ├── body[0]: join #38
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #36
+    │       │       │       ├── place: #42
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #33 : ptr
+    │       │       │           └── ptr: address of #39 : ptr
     │       │       └── right: 118 : i64
-    │       └── body[13] > return: unit : void
+    │       └── body[14] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: spawnGrouping$noted(%primitives$I64, %primitives$String)
-    │   ├── params[0]: local #1 : i64
-    │   ├── params[1]: local #2 : handle
+    │   ├── symbol: spawnGrouping$noted(this spawnGrouping$Out, %primitives$I64, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i64
+    │   ├── params[2]: local #3 : handle
     │   ├── ret: i64
     │   ├── body[0] > eval > runtime:
     │   │   ├── type: void
     │   │   ├── fn: zane_print
-    │   │   └── args[0]: local #2 : handle
-    │   └── body[1] > return: local #1 : i64
+    │   │   └── args[0]: local #3 : handle
+    │   └── body[1] > return: local #2 : i64
     ├── funcs[3] > func:
-    │   ├── symbol: spawnGrouping$==(spawnGrouping$Key, spawnGrouping$Key)
-    │   ├── params[0]: local #1 : i64
-    │   ├── params[1]: local #2 : i64
-    │   ├── ret: i1
-    │   └── body[0] > scope:
-    │       ├── id: %4
-    │       ├── body[0] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0] > held:
-    │       │       ├── local: #3
-    │       │       ├── scope: %4
-    │       │       ├── value: "=" : handle
-    │       │       └── layout: %primitives$String
-    │       └── body[1] > return > binary:
-    │           ├── type: i1
-    │           ├── op: ==
-    │           ├── left: local #1 : i64
-    │           └── right: local #2 : i64
-    ├── funcs[4] > func:
     │   ├── symbol: zane.expanded.1
     │   ├── params[0]: local #1 : i64
     │   ├── params[1]: local #2 : i64
@@ -289,46 +299,47 @@
     │                       │       ├── index: 1
     │                       │       └── value: local #14 : handle16
     │                       └── args[2]: 8 : i64
-    ├── funcs[5] > func:
-    │   ├── symbol: spawnGrouping$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    ├── funcs[4] > func:
+    │   ├── symbol: spawnGrouping$check(this spawnGrouping$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
-    └── funcs[6] > func:
+    └── funcs[5] > func:
         ├── symbol: zane.spawn.1
-        ├── params[0]: local #31 : ptr
+        ├── params[0]: local #37 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
             │   ├── path: 0
-            │   └── base: local #31 : ptr
+            │   └── base: local #37 : ptr
             └── value > call:
                 ├── type: i64
                 ├── fn: zane.expanded.1
@@ -337,52 +348,52 @@
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 1
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 ├── args[1] > deref:
                 │   ├── type: i64
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 2
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 ├── args[2] > deref:
                 │   ├── type: i64
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 3
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 ├── args[3] > deref:
                 │   ├── type: i64
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 4
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 ├── args[4] > deref:
                 │   ├── type: i64
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 5
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 ├── args[5] > deref:
                 │   ├── type: i1
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 6
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 ├── args[6] > deref:
                 │   ├── type: i64
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 7
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 ├── args[7] > deref:
                 │   ├── type: i1
                 │   └── ptr > offset:
                 │       ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                 │       ├── path: 8
-                │       └── base: local #31 : ptr
+                │       └── base: local #37 : ptr
                 └── args[8] > deref:
                     ├── type: i64
                     └── ptr > offset:
                         ├── within: {i64, i64, i64, i64, i64, i64, i1, i64, i1, i64}
                         ├── path: 9
-                        └── base: local #31 : ptr
+                        └── base: local #37 : ptr

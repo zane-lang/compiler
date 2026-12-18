@@ -16,11 +16,17 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -96,28 +102,28 @@ Int firstTable(tables @concepts$Array[Table, 1]) {
 }
 Int relayTables(tables @concepts$Array[@concepts$Map[Num, Int], 1]) => firstTable(tables);
 
-Unit main() {
-	check(@operators$equal(weigh([7, 8, 9]), Int(709)));
-	check(@operators$equal(pass([1, 0, 5]), Int(105)));
-	check(@operators$equal(twice([2, 4, 6]), Int(206)));
-	check(@operators$equal(last([1.5, 2.5]), Float(2.5)));
-	check(@operators$equal(counted([1, 2, 3, 10], Num), Int(4)));
-	check(@operators$equal(countedFirst(Num, [1, 2]), Int(2)));
-	check(@operators$equal(length([5, 6, 7, 8, 9]), Int(5)));
-	check(@operators$equal(first([40, 1, 1]), Int(43)));
-	check(@operators$equal(firstOf([7, 0]), Int(9)));
+Unit main(out Out) {
+	out!check(@operators$equal(weigh([7, 8, 9]), Int(709)));
+	out!check(@operators$equal(pass([1, 0, 5]), Int(105)));
+	out!check(@operators$equal(twice([2, 4, 6]), Int(206)));
+	out!check(@operators$equal(last([1.5, 2.5]), Float(2.5)));
+	out!check(@operators$equal(counted([1, 2, 3, 10], Num), Int(4)));
+	out!check(@operators$equal(countedFirst(Num, [1, 2]), Int(2)));
+	out!check(@operators$equal(length([5, 6, 7, 8, 9]), Int(5)));
+	out!check(@operators$equal(first([40, 1, 1]), Int(43)));
+	out!check(@operators$equal(firstOf([7, 0]), Int(9)));
 	spawned Int = spawn pass([3, 1, 4]);
-	check(@operators$equal(spawned, Int(304)));
+	out!check(@operators$equal(spawned, Int(304)));
 	who String("element");
-	@program$console!print(relay(["interpolated \%who\n", "unused"]));
+	out.console!print(relay(["interpolated \%who\n", "unused"]));
 	spawnedWord String = spawn relay(["spawned \%who\n", "unused"]);
-	@program$console!print(spawnedWord);
+	out.console!print(spawnedWord);
 	five Int(5);
 	seven Int(7);
-	check(@operators$equal(relayTables([{ 1, five; }]), Int(5)));
+	out!check(@operators$equal(relayTables([{ 1, five; }]), Int(5)));
 	spawnedFive Int = spawn relayTables([{ 1, five; }]);
 	spawnedSeven Int = spawn relayTables([{ 2, seven; }]);
-	check(@operators$equal(spawnedFive, Int(5)));
-	check(@operators$equal(spawnedSeven, Int(7)));
+	out!check(@operators$equal(spawnedFive, Int(5)));
+	out!check(@operators$equal(spawnedSeven, Int(7)));
 	return Unit();
 }

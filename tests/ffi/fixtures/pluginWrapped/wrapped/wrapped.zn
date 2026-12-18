@@ -35,8 +35,8 @@ get I64(this Counted) => this.n export "counted_get";
 
 count I64(this Counted) => this.seen:size() export "counted_count";
 
-end Unit(counted ^Counted) {
-	@program$console!print(@operators$concat(@primitives$String.escaped("ended at "), @primitives$String(counted.n)));
-	@program$console!print(@primitives$String.escaped("\n"));
+end Unit(console @runtime$Console, counted ^Counted) {
+	console!print(@operators$concat(@primitives$String.escaped("ended at "), @primitives$String(counted.n)));
+	console!print(@primitives$String.escaped("\n"));
 	return Unit();
 } export "counted_end";

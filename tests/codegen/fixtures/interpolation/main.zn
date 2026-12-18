@@ -13,42 +13,48 @@ type Name = struct { _value String; }
 Name(value String) => init{ _value = value; }
 implicit String(name Name) => name._value;
 
-Unit line(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit line(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
 /// A concept parameter read twice, and passed on, prints the same text: the
 /// values were copied where the literal was written.
-Unit twice(text @concepts$String) {
-	line(String(text));
-	line(String(text));
+Unit twice(this Out, text @concepts$String) mut {
+	this!line(String(text));
+	this!line(String(text));
 	return Unit();
 }
 
-Unit relayed(text @concepts$String) => twice(text);
+Unit relayed(this Out, text @concepts$String) mut => this!twice(text);
 
 /// Runs `change` before reading the literal it was given.
-Unit later(text @concepts$String, change @concepts$Block[@primitives$Unit]) {
+Unit later(this Out, text @concepts$String, change @concepts$Block[@primitives$Unit]) mut {
 	@controlflow$branch(true, change);
-	line(String(text));
+	this!line(String(text));
 	return Unit();
 }
 
 String greet(who String) => String("hi \%who!");
 
-/// Prints `read loud` each time its implicit constructor runs.
+/// Read through its implicit constructor, which has a body of statements.
 type Loud = struct { _value String; }
 
 Loud(value String) => init{ _value = value; }
 implicit String(loud Loud) {
-	line(String("read loud"));
-	return loud._value;
+	read String = loud._value;
+	return read;
 }
 
-String noisy(text String) {
-	line(String("ran \%text"));
+String noisy(this Out, text String) mut {
+	this!line(String("ran \%text"));
 	return text;
 }
 
@@ -58,43 +64,43 @@ Pair{ first String; second @concepts$String; } => init{ first; second = String(s
 
 String tagged(text @concepts$String) => String(text);
 
-Unit main() {
+Unit main(out Out) {
 	raw String("enrique");
 	name Name(String("ana"));
 	count String(I64(42));
 
-	line(String("say \"hello\" \\ back\slash \n \w+"));
-	line(String("\\%raw is text"));
-	line(String("hello \%raw"));
-	line(String("\%raw"));
-	line(String("\%raw\%raw"));
-	line(String("\%raw.txt"));
-	line(String("count=\%count, raw=\%raw, name=\%name"));
-	twice("concept \%raw and \%name");
-	relayed("relayed \%raw");
-	line(greet(String("bob")));
+	out!line(String("say \"hello\" \\ back\slash \n \w+"));
+	out!line(String("\\%raw is text"));
+	out!line(String("hello \%raw"));
+	out!line(String("\%raw"));
+	out!line(String("\%raw\%raw"));
+	out!line(String("\%raw.txt"));
+	out!line(String("count=\%count, raw=\%raw, name=\%name"));
+	out!twice("concept \%raw and \%name");
+	out!relayed("relayed \%raw");
+	out!line(greet(String("bob")));
 	changing String("before");
-	later("captured \%changing", { changing = String("after"); });
-	line(changing);
+	out!later("captured \%changing", { changing = String("after"); });
+	out!line(changing);
 
-	line(String.escaped("tab[\t] kept[\w \q] backslash[\\\\n]"));
-	@program$console!print(String.escaped("value \%raw\n"));
-	twiceEscaped("escaped through a parameter: \%raw\n");
+	out!line(String.escaped("tab[\t] kept[\w \q] backslash[\\\\n]"));
+	out.console!print(String.escaped("value \%raw\n"));
+	out!twiceEscaped("escaped through a parameter: \%raw\n");
 
 	loud Loud(String("loud"));
-	pair Pair{ second = "second=\%loud"; first = noisy(String("first")); }
-	line(pair.first);
-	line(pair.second);
+	pair Pair{ second = "second=\%loud"; first = out!noisy(String("first")); }
+	out!line(pair.first);
+	out!line(pair.second);
 
 	after String = spawn tagged("\%raw\\%");
 	before String = spawn tagged("\\%\%raw");
-	line(after);
-	line(before);
+	out!line(after);
+	out!line(before);
 	return Unit();
 }
 
-Unit twiceEscaped(text @concepts$String) {
-	@program$console!print(String.escaped(text));
-	@program$console!print(String.escaped(text));
+Unit twiceEscaped(this Out, text @concepts$String) mut {
+	this.console!print(String.escaped(text));
+	this.console!print(String.escaped(text));
 	return Unit();
 }

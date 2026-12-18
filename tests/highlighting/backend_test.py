@@ -163,8 +163,8 @@ class BackendTests(unittest.TestCase):
 
     def test_intrinsic_values_and_types_are_builtins(self):
         self.assert_roles(
-            b'Unit main() { console Console(@program$console); return @primitives$Unit(); }',
-            **{'module.builtin': [b'program', b'primitives'], 'constant.builtin': [b'console'], 'type.builtin': [b'Unit']})
+            b'Unit main() { root Root(@math$sqrt); return @primitives$Unit(); }',
+            **{'module.builtin': [b'math', b'primitives'], 'constant.builtin': [b'sqrt'], 'type.builtin': [b'Unit']})
 
     def test_function_and_method_calls_with_and_without_trailing_blocks(self):
         for tail in (b';', b' {}'):

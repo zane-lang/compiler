@@ -3,10 +3,10 @@
 /// settled and released where they roam, a struct holding a connection and
 /// a statement prepared on it overwritten whole, the release order of a
 /// drain, a list of handles, handles in spawned calls, a null result
-/// aborting, a file opened, written and closed through a capability from a
-/// foreign variable, and a recursive verb reading outside state through a
-/// foreign variable of its own, which runs again rather than answering from
-/// a memoization table. The C code logs each object made, set and freed,
+/// aborting, a file opened, written and closed through a foreign capability
+/// `main` receives, and a recursive verb reading outside state through that
+/// capability, passed to it, which runs again rather than answering from a
+/// memoization table. The C code logs each object made, set and freed,
 /// and the program prints the log after each step, once the step's scope
 /// has drained.
 package handles;
@@ -17,7 +17,7 @@ alias I64 = @primitives$I64;
 alias String = @primitives$String;
 alias Bool = @primitives$Bool;
 
-type Fs = #handle{ cType = "fs_t"; }
+type Fs = #extern{ cType = "fs_t"; global = "zane_fs"; }
 type File = #handle{ cType = "file_t"; free = "fs_close"; }
 type Conn = #handle{ cType = "conn_t"; set = "conn_set"; free = "conn_free"; }
 type Stmt = #handle{ cType = "stmt_t"; set = "stmt_set"; free = "stmt_free"; }
@@ -48,21 +48,27 @@ Unit renew(this Session, id I32) mut {
 	return Unit();
 }
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
 /// A settled handle is replaced in place, through its setter, and keeps its
 /// place in the release order; one written through a `mut` method is read
 /// back.
-Unit settled() {
+Unit settled(this Out) mut {
 	d Conn = connect(I32(5));
 	d!bump();
-	show(String(d:connId()));
+	this!show(String(d:connId()));
 	d = connect(I32(7));
-	show(String(d:connId()));
+	this!show(String(d:connId()));
 	return Unit();
 }
 
@@ -72,54 +78,54 @@ Unit dropped(c ^Conn) {
 	return Unit();
 }
 
-Unit roaming() {
+Unit roaming(this Out) mut {
 	r ^Conn = connect(I32(1));
 	r = connect(I32(2));
 	dropped(connect(I32(3)));
-	show(String(r:connId()));
+	this!show(String(r:connId()));
 	return Unit();
 }
 
 /// A drain releases its handles in the reverse of the order they were made,
 /// so the statement goes before the connection it was prepared on.
-Unit order() {
+Unit order(this Out) mut {
 	a Conn = connect(I32(1));
 	s Stmt = a:prepare(I32(7));
 	b Conn = connect(I32(2));
-	show(String(s:stmtId()));
+	this!show(String(s:stmtId()));
 	return Unit();
 }
 
 /// One overwrite reaches both handles of a session: the statement's setter
 /// runs before the connection's, by the places' stamps. A field replaced
 /// through `this` keeps its place's stamp too.
-Unit session() {
+Unit session(this Out) mut {
 	c ^Conn = connect(I32(1));
 	t ^Stmt = c:prepare(I32(1));
 	x Session = Session(c, t);
 	d ^Conn = connect(I32(2));
 	u ^Stmt = d:prepare(I32(2));
 	x = Session(d, u);
-	show(String(x.stmt:stmtId()));
+	this!show(String(x.stmt:stmtId()));
 	x!renew(I32(3));
-	show(String(x.conn:connId()));
+	this!show(String(x.conn:connId()));
 	return Unit();
 }
 
 /// Each element of a list of handles is released with the list. An element
 /// overwritten is released at once, as a roaming owner's handle is, and so
 /// is each element of a list replaced whole.
-Unit listed() {
+Unit listed(this Out) mut {
 	cs @primitives$ListRef[^Conn] = @primitives$ListRef(^Conn);
 	cs!push(connect(I32(10)));
 	cs!push(connect(I32(11)));
-	show(String(cs[I64(2)]:connId()));
+	this!show(String(cs[I64(2)]:connId()));
 	cs[I64(1)] = connect(I32(12));
-	show(String(cs[I64(1)]:connId()));
+	this!show(String(cs[I64(1)]:connId()));
 	ds ^@primitives$ListRef[^Conn] = @primitives$ListRef(^Conn);
 	ds!push(connect(I32(13)));
 	cs = ds;
-	show(String(cs[I64(1)]:connId()));
+	this!show(String(cs[I64(1)]:connId()));
 	return Unit();
 }
 
@@ -130,20 +136,20 @@ I32 madeThere(id I32) {
 	return c:connId();
 }
 
-Unit spawned() {
+Unit spawned(this Out) mut {
 	n I32 = spawn madeThere(I32(20));
-	show(String(n));
+	this!show(String(n));
 	spawn dropped(connect(I32(21)));
 	return Unit();
 }
 
 /// A null pointer from C aborts a verb that declares a `Unit` abort.
-Unit attempt(id I32) {
+Unit attempt(this Out, id I32) mut {
 	m Conn = maybe(id) ? e {
-		show(String("no connection"));
+		this!show(String("no connection"));
 		return Unit();
 	}
-	show(String(m:connId()));
+	this!show(String(m:connId()));
 	return Unit();
 }
 
@@ -152,15 +158,14 @@ Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	return condition;
 }
 
-/// A verb that reads outside state through a foreign variable of its own
-/// runs on every call: though it recurses on a scalar, its result is not
+/// A verb that reads outside state through a capability it is passed runs
+/// on every call: though it recurses on a scalar, its result is not
 /// remembered from an earlier call.
-I64 seen(depth I64) {
-	files Fs foreign "zane_fs";
+I64 seen(files Fs, depth I64) {
 	if(@operators$equal(depth, I64(0))) {
 		return files:written();
 	}
-	return seen(@operators$add(depth, @operators$negate(I64(1))));
+	return seen(files, @operators$add(depth, @operators$negate(I64(1))));
 }
 
 Unit save(this Fs, path String) mut {
@@ -169,27 +174,26 @@ Unit save(this Fs, path String) mut {
 	return Unit();
 }
 
-Unit main() {
-	files Fs foreign "zane_fs";
-	settled();
-	show(files!drain());
-	roaming();
-	show(files!drain());
-	order();
-	show(files!drain());
-	session();
-	show(files!drain());
-	listed();
-	show(files!drain());
-	spawned();
-	show(files!drain());
-	attempt(@operators$negate(I32(1)));
-	attempt(I32(4));
-	show(files!drain());
-	show(String(seen(I64(3))));
+Unit main(out Out, files Fs) {
+	out!settled();
+	out!show(files!drain());
+	out!roaming();
+	out!show(files!drain());
+	out!order();
+	out!show(files!drain());
+	out!session();
+	out!show(files!drain());
+	out!listed();
+	out!show(files!drain());
+	out!spawned();
+	out!show(files!drain());
+	out!attempt(@operators$negate(I32(1)));
+	out!attempt(I32(4));
+	out!show(files!drain());
+	out!show(String(seen(files, I64(3))));
 	files!save(String("a.log"));
-	show(String(files:written()));
-	show(String(seen(I64(3))));
-	show(files!drain());
+	out!show(String(files:written()));
+	out!show(String(seen(files, I64(3))));
+	out!show(files!drain());
 	return Unit();
 }

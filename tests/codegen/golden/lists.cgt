@@ -1,35 +1,39 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: %primitives$I64
+    │   ├── type: lists$Out
     │   └── positions:
     ├── layouts[1] > layout:
+    │   ├── type: %primitives$I64
+    │   └── positions:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: %primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
-    ├── layouts[4] > layout:
+    ├── layouts[5] > layout:
     │   ├── type: lists$Person
     │   └── positions[0]: text @0
-    ├── layouts[5] > layout:
+    ├── layouts[6] > layout:
     │   ├── type: %primitives$ListRef[lists$Person]
     │   └── positions[0]: list @0 of lists$Person (32 bytes apart)
-    ├── layouts[6] > layout:
+    ├── layouts[7] > layout:
     │   ├── type: ^lists$Person
     │   └── positions[0]: text @0
-    ├── layouts[7] > layout:
+    ├── layouts[8] > layout:
     │   ├── type: %primitives$ListRef[%primitives$ListRef[%primitives$I64]]
     │   └── positions[0]: list @0 of %primitives$ListRef[%primitives$I64] (16 bytes apart)
-    ├── layouts[8] > layout:
+    ├── layouts[9] > layout:
     │   ├── type: ^%primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
-    ├── layouts[9] > layout:
+    ├── layouts[10] > layout:
     │   ├── type: lists$Stack[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -43,19 +47,42 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
+    │       ├── id: %5
     │       ├── body[0] > hold:
-    │       │   ├── local: #1
-    │       │   ├── scope: %2
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: lists$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: lists$Out
+    │       ├── body[1] > hold:
+    │       │   ├── local: #6
+    │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef[%primitives$I64]
-    │       ├── body[1] > eval > call:
+    │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > convert:
@@ -63,16 +90,16 @@
     │       │       │   └── value > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #1 : handle16
+    │       │       │       └── value: local #6 : handle16
     │       │       └── right: 0 : i64
-    │       ├── body[2] > let:
-    │       │   ├── local: #3
+    │       ├── body[3] > let:
+    │       │   ├── local: #7
     │       │   └── value: 1 : i64
-    │       ├── body[3] > eval > expand:
+    │       ├── body[4] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @5
+    │       │   ├── label: @9
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #4
+    │       │   │   ├── local: #8
     │       │   │   └── value: 100 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -81,42 +108,43 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #4 : i64
+    │       │   │   │   │   ├── left: local #8 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #3 : i64
+    │       │   │   │   │       └── value: local #7 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > eval > push:
-    │       │   │   │       ├── list: address of #1 : ptr
-    │       │   │   │       ├── value: local #3 : i64
+    │       │   │   │       ├── list: address of #6 : ptr
+    │       │   │   │       ├── value: local #7 : i64
     │       │   │   │       ├── stride: 8
     │       │   │   │       └── layout: %primitives$I64
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #3
+    │       │   │       ├── place: #7
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #3 : i64
+    │       │   │           ├── left: local #7 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @5
-    │       ├── body[4] > eval > call:
+    │       │   └── body[3]: leave @9
+    │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @9
-    │       │       │   ├── result: #10
+    │       │       │   ├── label: @13
+    │       │       │   ├── result: #14
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #8
-    │       │       │   │   └── value: address of #1 : ptr
+    │       │       │   │   ├── local: #12
+    │       │       │   │   └── value: address of #6 : ptr
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #10
+    │       │       │   │   ├── place: #14
     │       │       │   │   └── value > convert:
     │       │       │   │       ├── type: i64
     │       │       │   │       └── value > member:
@@ -124,13 +152,14 @@
     │       │       │   │           ├── index: 1
     │       │       │   │           └── value > deref:
     │       │       │   │               ├── type: handle16
-    │       │       │   │               └── ptr: local #8 : ptr
-    │       │       │   └── body[2]: leave @9
+    │       │       │   │               └── ptr: local #12 : ptr
+    │       │       │   └── body[2]: leave @13
     │       │       └── right: 100 : i64
-    │       ├── body[5] > eval > call:
+    │       ├── body[6] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -141,7 +170,7 @@
     │       │       │   │   └── ptr > runtime:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: zane_list_at
-    │       │       │   │       ├── args[0]: address of #1 : ptr
+    │       │       │   │       ├── args[0]: address of #6 : ptr
     │       │       │   │       ├── args[1]: 1 : i64
     │       │       │   │       └── args[2]: 8 : i64
     │       │       │   └── right > deref:
@@ -149,68 +178,70 @@
     │       │       │       └── ptr > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_list_at
-    │       │       │           ├── args[0]: address of #1 : ptr
+    │       │       │           ├── args[0]: address of #6 : ptr
     │       │       │           ├── args[1]: 100 : i64
     │       │       │           └── args[2]: 8 : i64
     │       │       └── right: 101 : i64
-    │       ├── body[6] > let:
-    │       │   ├── local: #11
-    │       │   └── value: 50 : i64
     │       ├── body[7] > let:
-    │       │   ├── local: #12
+    │       │   ├── local: #15
+    │       │   └── value: 50 : i64
+    │       ├── body[8] > let:
+    │       │   ├── local: #16
     │       │   └── value: 0 : i64
-    │       ├── body[8] > store:
+    │       ├── body[9] > store:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
-    │       │   │   ├── args[0]: address of #1 : ptr
-    │       │   │   ├── args[1]: local #11 : i64
+    │       │   │   ├── args[0]: address of #6 : ptr
+    │       │   │   ├── args[1]: local #15 : i64
     │       │   │   └── args[2]: 8 : i64
-    │       │   └── value: local #12 : i64
-    │       ├── body[9] > eval > call:
+    │       │   └── value: local #16 : i64
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: lists$sum(&%primitives$ListRef[%primitives$I64])
-    │       │       │   └── args[0]: address of #1 : ptr
+    │       │       │   └── args[0]: address of #6 : ptr
     │       │       └── right: 5000 : i64
-    │       ├── body[10] > hold:
-    │       │   ├── local: #13
-    │       │   ├── scope: %2
+    │       ├── body[11] > hold:
+    │       │   ├── local: #17
+    │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef[%primitives$String]
-    │       ├── body[11] > eval > push:
-    │       │   ├── list: address of #13 : ptr
+    │       ├── body[12] > eval > push:
+    │       │   ├── list: address of #17 : ptr
     │       │   ├── value: "to" : handle
     │       │   ├── stride: 24
     │       │   └── layout: %primitives$String
-    │       ├── body[12] > let:
-    │       │   ├── local: #14
+    │       ├── body[13] > let:
+    │       │   ├── local: #18
     │       │   └── value: "be" : handle
-    │       ├── body[13] > eval > push:
-    │       │   ├── list: address of #13 : ptr
-    │       │   ├── value: local #14 : handle
+    │       ├── body[14] > eval > push:
+    │       │   ├── list: address of #17 : ptr
+    │       │   ├── value: local #18 : handle
     │       │   ├── stride: 24
     │       │   └── layout: %primitives$String
-    │       ├── body[14] > eval > call:
+    │       ├── body[15] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
     │       │       │   ├── args[0] > held:
-    │       │       │   │   ├── local: #15
-    │       │       │   │   ├── scope: %2
+    │       │       │   │   ├── local: #19
+    │       │       │   │   ├── scope: %5
     │       │       │   │   ├── value > runtime:
     │       │       │   │   │   ├── type: handle
     │       │       │   │   │   ├── fn: zane_text_join
@@ -219,7 +250,7 @@
     │       │       │   │   │   │   └── ptr > runtime:
     │       │       │   │   │   │       ├── type: ptr
     │       │       │   │   │   │       ├── fn: zane_list_at
-    │       │       │   │   │   │       ├── args[0]: address of #13 : ptr
+    │       │       │   │   │   │       ├── args[0]: address of #17 : ptr
     │       │       │   │   │   │       ├── args[1]: 1 : i64
     │       │       │   │   │   │       └── args[2]: 24 : i64
     │       │       │   │   │   └── args[1] > deref:
@@ -227,35 +258,36 @@
     │       │       │   │   │       └── ptr > runtime:
     │       │       │   │   │           ├── type: ptr
     │       │       │   │   │           ├── fn: zane_list_at
-    │       │       │   │   │           ├── args[0]: address of #13 : ptr
+    │       │       │   │   │           ├── args[0]: address of #17 : ptr
     │       │       │   │   │           ├── args[1]: 2 : i64
     │       │       │   │   │           └── args[2]: 24 : i64
     │       │       │   │   └── layout: %primitives$String
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #16
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #20
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "tobe" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[15] > let:
-    │       │   ├── local: #17
-    │       │   └── value: 1 : i64
     │       ├── body[16] > let:
-    │       │   ├── local: #18
+    │       │   ├── local: #21
+    │       │   └── value: 1 : i64
+    │       ├── body[17] > let:
+    │       │   ├── local: #22
     │       │   └── value: "or" : handle
-    │       ├── body[17] > overwrite:
+    │       ├── body[18] > overwrite:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
-    │       │   │   ├── args[0]: address of #13 : ptr
-    │       │   │   ├── args[1]: local #17 : i64
+    │       │   │   ├── args[0]: address of #17 : ptr
+    │       │   │   ├── args[1]: local #21 : i64
     │       │   │   └── args[2]: 24 : i64
-    │       │   ├── value: local #18 : handle
+    │       │   ├── value: local #22 : handle
     │       │   └── layout: %primitives$String
-    │       ├── body[18] > eval > call:
+    │       ├── body[19] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
@@ -266,48 +298,48 @@
     │       │       │   │   └── ptr > runtime:
     │       │       │   │       ├── type: ptr
     │       │       │   │       ├── fn: zane_list_at
-    │       │       │   │       ├── args[0]: address of #13 : ptr
+    │       │       │   │       ├── args[0]: address of #17 : ptr
     │       │       │   │       ├── args[1]: 1 : i64
     │       │       │   │       └── args[2]: 24 : i64
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #19
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #23
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "or" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[19] > hold:
-    │       │   ├── local: #20
-    │       │   ├── scope: %2
+    │       ├── body[20] > hold:
+    │       │   ├── local: #24
+    │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef[lists$Person]
-    │       ├── body[20] > hold:
-    │       │   ├── local: #22
-    │       │   ├── scope: %2
+    │       ├── body[21] > hold:
+    │       │   ├── local: #26
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: {handle, i64}
     │       │   │   ├── fn: lists$Person(%primitives$String, %primitives$I64)
     │       │   │   ├── args[0]: "ada" : handle
     │       │   │   └── args[1]: 36 : i64
     │       │   └── layout: ^lists$Person
-    │       ├── body[21] > eval > push:
-    │       │   ├── list: address of #20 : ptr
+    │       ├── body[22] > eval > push:
+    │       │   ├── list: address of #24 : ptr
     │       │   ├── value > take:
     │       │   │   ├── type: {handle, i64}
-    │       │   │   ├── address: address of #22 : ptr
+    │       │   │   ├── address: address of #26 : ptr
     │       │   │   └── layout: lists$Person
     │       │   ├── stride: 32
     │       │   └── layout: lists$Person
-    │       ├── body[22] > let:
-    │       │   ├── local: #23
+    │       ├── body[23] > let:
+    │       │   ├── local: #27
     │       │   └── value: 1 : i64
-    │       ├── body[23] > eval > expand:
+    │       ├── body[24] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @25
+    │       │   ├── label: @29
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #24
+    │       │   │   ├── local: #28
     │       │   │   └── value: 1000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -316,35 +348,36 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #24 : i64
+    │       │   │   │   │   ├── left: local #28 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #23 : i64
+    │       │   │   │   │       └── value: local #27 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > eval > push:
-    │       │   │   │       ├── list: address of #20 : ptr
+    │       │   │   │       ├── list: address of #24 : ptr
     │       │   │   │       ├── value > call:
     │       │   │   │       │   ├── type: {handle, i64}
     │       │   │   │       │   ├── fn: lists$Person(%primitives$String, %primitives$I64)
     │       │   │   │       │   ├── args[0]: "x" : handle
-    │       │   │   │       │   └── args[1]: local #23 : i64
+    │       │   │   │       │   └── args[1]: local #27 : i64
     │       │   │   │       ├── stride: 32
     │       │   │   │       └── layout: lists$Person
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #23
+    │       │   │       ├── place: #27
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #23 : i64
+    │       │   │           ├── left: local #27 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @25
-    │       ├── body[24] > eval > call:
+    │       │   └── body[3]: leave @29
+    │       ├── body[25] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
@@ -358,19 +391,20 @@
     │       │       │   │       └── base > runtime:
     │       │       │   │           ├── type: ptr
     │       │       │   │           ├── fn: zane_list_at
-    │       │       │   │           ├── args[0]: address of #20 : ptr
+    │       │       │   │           ├── args[0]: address of #24 : ptr
     │       │       │   │           ├── args[1]: 1 : i64
     │       │       │   │           └── args[2]: 32 : i64
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #30
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #34
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "ada" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[25] > eval > call:
+    │       ├── body[26] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -381,33 +415,34 @@
     │       │       │       └── base > runtime:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: zane_list_at
-    │       │       │           ├── args[0]: address of #20 : ptr
+    │       │       │           ├── args[0]: address of #24 : ptr
     │       │       │           ├── args[1]: 1001 : i64
     │       │       │           └── args[2]: 32 : i64
     │       │       └── right: 1000 : i64
-    │       ├── body[26] > let:
-    │       │   ├── local: #31
-    │       │   └── value: 1 : i64
     │       ├── body[27] > let:
-    │       │   ├── local: #32
+    │       │   ├── local: #35
+    │       │   └── value: 1 : i64
+    │       ├── body[28] > let:
+    │       │   ├── local: #36
     │       │   └── value > call:
     │       │       ├── type: {handle, i64}
     │       │       ├── fn: lists$Person(%primitives$String, %primitives$I64)
     │       │       ├── args[0]: "grace" : handle
     │       │       └── args[1]: 45 : i64
-    │       ├── body[28] > overwrite:
+    │       ├── body[29] > overwrite:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
-    │       │   │   ├── args[0]: address of #20 : ptr
-    │       │   │   ├── args[1]: local #31 : i64
+    │       │   │   ├── args[0]: address of #24 : ptr
+    │       │   │   ├── args[1]: local #35 : i64
     │       │   │   └── args[2]: 32 : i64
-    │       │   ├── value: local #32 : {handle, i64}
+    │       │   ├── value: local #36 : {handle, i64}
     │       │   └── layout: lists$Person
-    │       ├── body[29] > eval > call:
+    │       ├── body[30] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
@@ -421,19 +456,20 @@
     │       │       │   │       └── base > runtime:
     │       │       │   │           ├── type: ptr
     │       │       │   │           ├── fn: zane_list_at
-    │       │       │   │           ├── args[0]: address of #20 : ptr
+    │       │       │   │           ├── args[0]: address of #24 : ptr
     │       │       │   │           ├── args[1]: 1 : i64
     │       │       │   │           └── args[2]: 32 : i64
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #34
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #38
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "grace" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[30] > eval > call:
+    │       ├── body[31] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > convert:
@@ -441,24 +477,24 @@
     │       │       │   └── value > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #20 : handle16
+    │       │       │       └── value: local #24 : handle16
     │       │       └── right: 1001 : i64
-    │       ├── body[31] > hold:
-    │       │   ├── local: #35
-    │       │   ├── scope: %2
+    │       ├── body[32] > hold:
+    │       │   ├── local: #39
+    │       │   ├── scope: %5
     │       │   ├── value > runtime:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: zane_list_new
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef[%primitives$ListRef[%primitives$I64]]
-    │       ├── body[32] > let:
-    │       │   ├── local: #36
+    │       ├── body[33] > let:
+    │       │   ├── local: #40
     │       │   └── value: 1 : i64
-    │       ├── body[33] > eval > expand:
+    │       ├── body[34] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @38
+    │       │   ├── label: @42
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #37
+    │       │   │   ├── local: #41
     │       │   │   └── value: 3 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -467,58 +503,59 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #37 : i64
+    │       │   │   │   │   ├── left: local #41 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #36 : i64
+    │       │   │   │   │       └── value: local #40 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %42
+    │       │   │   │       ├── id: %46
     │       │   │   │       ├── body[0] > hold:
-    │       │   │   │       │   ├── local: #41
-    │       │   │   │       │   ├── scope: %42
+    │       │   │   │       │   ├── local: #45
+    │       │   │   │       │   ├── scope: %46
     │       │   │   │       │   ├── value > runtime:
     │       │   │   │       │   │   ├── type: handle16
     │       │   │   │       │   │   ├── fn: zane_list_new
     │       │   │   │       │   │   └── args:
     │       │   │   │       │   └── layout: ^%primitives$ListRef[%primitives$I64]
     │       │   │   │       ├── body[1] > eval > push:
-    │       │   │   │       │   ├── list: address of #41 : ptr
-    │       │   │   │       │   ├── value: local #36 : i64
+    │       │   │   │       │   ├── list: address of #45 : ptr
+    │       │   │   │       │   ├── value: local #40 : i64
     │       │   │   │       │   ├── stride: 8
     │       │   │   │       │   └── layout: %primitives$I64
     │       │   │   │       ├── body[2] > eval > push:
-    │       │   │   │       │   ├── list: address of #41 : ptr
+    │       │   │   │       │   ├── list: address of #45 : ptr
     │       │   │   │       │   ├── value > binary:
     │       │   │   │       │   │   ├── type: i64
     │       │   │   │       │   │   ├── op: *
-    │       │   │   │       │   │   ├── left: local #36 : i64
+    │       │   │   │       │   │   ├── left: local #40 : i64
     │       │   │   │       │   │   └── right: 10 : i64
     │       │   │   │       │   ├── stride: 8
     │       │   │   │       │   └── layout: %primitives$I64
     │       │   │   │       └── body[3] > eval > push:
-    │       │   │   │           ├── list: address of #35 : ptr
+    │       │   │   │           ├── list: address of #39 : ptr
     │       │   │   │           ├── value > take:
     │       │   │   │           │   ├── type: handle16
-    │       │   │   │           │   ├── address: address of #41 : ptr
+    │       │   │   │           │   ├── address: address of #45 : ptr
     │       │   │   │           │   └── layout: %primitives$ListRef[%primitives$I64]
     │       │   │   │           ├── stride: 16
     │       │   │   │           └── layout: %primitives$ListRef[%primitives$I64]
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #36
+    │       │   │       ├── place: #40
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #36 : i64
+    │       │   │           ├── left: local #40 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @38
-    │       ├── body[34] > eval > call:
+    │       │   └── body[3]: leave @42
+    │       ├── body[35] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -529,23 +566,23 @@
     │       │       │       ├── args[0] > runtime:
     │       │       │       │   ├── type: ptr
     │       │       │       │   ├── fn: zane_list_at
-    │       │       │       │   ├── args[0]: address of #35 : ptr
+    │       │       │       │   ├── args[0]: address of #39 : ptr
     │       │       │       │   ├── args[1]: 3 : i64
     │       │       │       │   └── args[2]: 16 : i64
     │       │       │       ├── args[1]: 2 : i64
     │       │       │       └── args[2]: 8 : i64
     │       │       └── right: 30 : i64
-    │       ├── body[35] > hold:
-    │       │   ├── local: #45
-    │       │   ├── scope: %2
+    │       ├── body[36] > hold:
+    │       │   ├── local: #49
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {handle16}
-    │       │   │   ├── label: @43
-    │       │   │   ├── result: #44
+    │       │   │   ├── label: @47
+    │       │   │   ├── result: #48
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #44
+    │       │   │   │   ├── place: #48
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @43
+    │       │   │   │       ├── exit: @47
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {handle16}
     │       │   │   │       │   └── members[0] > member 0 > runtime:
@@ -553,22 +590,23 @@
     │       │   │   │       │       ├── fn: zane_list_new
     │       │   │   │       │       └── args:
     │       │   │   │       └── layout: lists$Stack[%primitives$String]
-    │       │   │   └── body[1]: leave @43
+    │       │   │   └── body[1]: leave @47
     │       │   └── layout: lists$Stack[%primitives$String]
-    │       ├── body[36] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: lists$add[%primitives$String](this lists$Stack[%primitives$String], %primitives$String)
-    │       │   ├── args[0]: address of #45 : ptr
-    │       │   └── args[1]: "first" : handle
     │       ├── body[37] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: lists$add[%primitives$String](this lists$Stack[%primitives$String], %primitives$String)
-    │       │   ├── args[0]: address of #45 : ptr
-    │       │   └── args[1]: "second" : handle
+    │       │   ├── args[0]: address of #49 : ptr
+    │       │   └── args[1]: "first" : handle
     │       ├── body[38] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$add[%primitives$String](this lists$Stack[%primitives$String], %primitives$String)
+    │       │   ├── args[0]: address of #49 : ptr
+    │       │   └── args[1]: "second" : handle
+    │       ├── body[39] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
@@ -578,49 +616,50 @@
     │       │       │   │   ├── type: handle
     │       │       │   │   └── ptr > expand:
     │       │       │   │       ├── type: ptr
-    │       │       │   │       ├── label: @50
-    │       │       │   │       ├── result: #51
+    │       │       │   │       ├── label: @54
+    │       │       │   │       ├── result: #55
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #48
-    │       │       │   │       │   └── value: address of #45 : ptr
+    │       │       │   │       │   ├── local: #52
+    │       │       │   │       │   └── value: address of #49 : ptr
     │       │       │   │       ├── body[1] > let:
-    │       │       │   │       │   ├── local: #49
+    │       │       │   │       │   ├── local: #53
     │       │       │   │       │   └── value: 2 : i64
     │       │       │   │       └── body[2] > assign:
-    │       │       │   │           ├── place: #51
+    │       │       │   │           ├── place: #55
     │       │       │   │           └── value > runtime:
     │       │       │   │               ├── type: ptr
     │       │       │   │               ├── fn: zane_list_at
     │       │       │   │               ├── args[0] > offset:
     │       │       │   │               │   ├── within: {handle16}
     │       │       │   │               │   ├── path: 0
-    │       │       │   │               │   └── base: local #48 : ptr
-    │       │       │   │               ├── args[1]: local #49 : i64
+    │       │       │   │               │   └── base: local #52 : ptr
+    │       │       │   │               ├── args[1]: local #53 : i64
     │       │       │   │               └── args[2]: 24 : i64
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #52
-    │       │       │       ├── scope: %2
+    │       │       │       ├── local: #56
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "second" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[39] > eval > call:
+    │       ├── body[40] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: lists$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: lists$check(this lists$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @54
-    │       │       │   ├── result: #55
+    │       │       │   ├── label: @58
+    │       │       │   ├── result: #59
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #53
+    │       │       │   │   ├── local: #57
     │       │       │   │   └── value > offset:
     │       │       │   │       ├── within: {handle16}
     │       │       │   │       ├── path: 0
-    │       │       │   │       └── base: address of #45 : ptr
+    │       │       │   │       └── base: address of #49 : ptr
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #55
+    │       │       │   │   ├── place: #59
     │       │       │   │   └── value > convert:
     │       │       │   │       ├── type: i64
     │       │       │   │       └── value > member:
@@ -628,40 +667,41 @@
     │       │       │   │           ├── index: 1
     │       │       │   │           └── value > deref:
     │       │       │   │               ├── type: handle16
-    │       │       │   │               └── ptr: local #53 : ptr
-    │       │       │   └── body[2]: leave @54
+    │       │       │   │               └── ptr: local #57 : ptr
+    │       │       │   └── body[2]: leave @58
     │       │       └── right: 2 : i64
-    │       └── body[40] > return: unit : void
+    │       └── body[41] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: lists$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: lists$check(this lists$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: lists$sum(&%primitives$ListRef[%primitives$I64])

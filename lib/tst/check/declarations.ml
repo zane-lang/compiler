@@ -58,8 +58,6 @@ let bare_generic env ctx (te : N.Type_expr.t) =
 type symbol = {
   declared : Ty.t;
   value : T.Expr.t;
-  (* A foreign variable: its value is the C global (ffi.md §5.1). *)
-  foreign : bool;
 }
 
 (* Types [value] and settles the type the declaration declares. A caller that
@@ -71,22 +69,15 @@ type symbol = {
    the value has the declared type already. *)
 let symbol env ctx ~what ~roaming ?declared (name : N.Name.t) (type_ : N.Type_expr.t) (value : N.Expr.t) =
   let settle resolve = match declared with Some t -> t | None -> resolve () in
-  let declared, v, foreign =
-    match value.N.Expr.node with
-    | N.Expr.Foreign_global symbol ->
-        let declared = settle (fun () -> Type_decls.resolve env (type_scope ctx) type_) in
-        (declared, Foreign_decls.global env ~root:ctx.is_root ~span:value.N.Expr.span ~declared symbol, true)
-    | _ ->
-        let v = Walk.expr env ctx value in
-        (settle (fun () -> declared_type env ctx type_ v.T.Expr.ty), v, false)
-  in
+  let v = Walk.expr env ctx value in
+  let declared = settle (fun () -> declared_type env ctx type_ v.T.Expr.ty) in
   let declared = Type_decls.storage env ~roaming type_.N.Type_expr.span (Type_decls.Stored what) declared in
   Type_decls.check_function_types env type_.N.Type_expr.span declared;
-  if (not foreign) && not (Ty.assignable ~dst:declared ~src:v.T.Expr.ty) then
+  if not (Ty.assignable ~dst:declared ~src:v.T.Expr.ty) then
     error env v.T.Expr.span
       (Printf.sprintf
          "%s is declared %s, and its value is %s; a declaration is not a coercion \
           site, so a conversion is written out"
          (quote name.N.Name.text) (quote (Ty.to_string declared))
          (quote (Ty.to_string v.T.Expr.ty)));
-  { declared; value = v; foreign }
+  { declared; value = v }

@@ -31,36 +31,42 @@ Vector2[T].zeros(T FromLiteral) => init{ x = T(0); y = T(0); }
 
 Vector2[T].splat(value T Type) => init{ x = value; y = value; }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// The type passed as an argument fills `T`, and `T(0)` is that type's zero.
 	ints Vector2.zeros(Whole);
-	check(@operators$equal(@operators$add(ints.x.n, Int(7)), Int(7)));
-	check(@operators$equal(ints.y.n, Int(0)));
+	out!check(@operators$equal(@operators$add(ints.x.n, Int(7)), Int(7)));
+	out!check(@operators$equal(ints.y.n, Int(0)));
 
 	smalls Vector2.zeros(Little);
-	check(@operators$equal(@operators$add(smalls.x.n, Small(3)), Small(3)));
-	check(@operators$equal(smalls.y.n, Small(0)));
+	out!check(@operators$equal(@operators$add(smalls.x.n, Small(3)), Small(3)));
+	out!check(@operators$equal(smalls.y.n, Small(0)));
 
 	// The declared type of the binding names the same instance.
 	spelled Vector2[Whole] = Vector2.zeros(Whole);
-	check(@operators$equal(spelled.x.n, ints.x.n));
+	out!check(@operators$equal(spelled.x.n, ints.x.n));
 
 	// A named constructor that infers `T` from its argument.
 	twos Vector2.splat(Int(2));
-	check(@operators$equal(@operators$add(twos.x, twos.y), Int(4)));
+	out!check(@operators$equal(@operators$add(twos.x, twos.y), Int(4)));
 	halves Vector2.splat(Float(0.5));
-	check(@operators$equal(@operators$add(halves.x, halves.y), Float(1.0)));
+	out!check(@operators$equal(@operators$add(halves.x, halves.y), Float(1.0)));
 	return Unit();
 }

@@ -10,13 +10,19 @@ alias I64 = @primitives$I64;
 alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 
-type Crowd = #handle{ cType = "crowd_t"; }
+type Crowd = #extern{ cType = "crowd_t"; global = "zane_crowd"; }
 
 I64 nearImage(this Crowd) mut foreign "crowd_near_image";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
@@ -42,9 +48,8 @@ I64 total(n I64) {
 	return sum;
 }
 
-Unit main() {
-	crowd Crowd foreign "zane_crowd";
-	show(String(crowd!nearImage()));
-	show(String(total(I64(100000))));
+Unit main(out Out, crowd Crowd) {
+	out!show(String(crowd!nearImage()));
+	out!show(String(total(I64(100000))));
 	return Unit();
 }

@@ -28,9 +28,15 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
-	@controlflow$branch(ok, { @program$console!print(String.escaped("yes\n")); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(String.escaped("no\n")); });
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
+	@controlflow$branch(ok, { this.console!print(String.escaped("yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(String.escaped("no\n")); });
 	return Unit();
 }
 
@@ -85,24 +91,24 @@ Some some(word String) {
 }
 
 /// Filled, element by element.
-Unit filled() {
+Unit filled(this Out) mut {
 	grid Strings = @primitives$ArrayRef.fill(100000, String(i Int) => String(i));
-	check(@operators$equal(sum(grid), Int(5000050000)));
+	this!check(@operators$equal(sum(grid), Int(5000050000)));
 	return Unit();
 }
 
 /// Moved whole, and settled where it lands.
-Unit moved() {
+Unit moved(this Out) mut {
 	spare ^Strings = @primitives$ArrayRef.fill(100000, String(i Int) => String(@operators$multiply(i, Int(2))));
 	kept Strings = spare;
-	check(@operators$equal(sum(kept), Int(10000100000)));
+	this!check(@operators$equal(sum(kept), Int(10000100000)));
 	return Unit();
 }
 
 /// Overwritten in place: the old strings end, the new strings stay. At 50,000,
 /// since making one and overwriting with it holds five copies of the array
 /// on the machine stack, past its 8 MiB at 100,000.
-Unit overwritten() {
+Unit overwritten(this Out) mut {
 	kept Half = @primitives$ArrayRef.fill(50000, String(i Int) => String(i));
 	kept!refill();
 	total Int(0);
@@ -110,7 +116,7 @@ Unit overwritten() {
 	i!to(Int(50000)) {
 		total = @operators$add(total, read(kept[i]));
 	}
-	check(@operators$equal(total, Int(3750075000)));
+	this!check(@operators$equal(total, Int(3750075000)));
 	return Unit();
 }
 
@@ -121,19 +127,19 @@ Unit refill(this Half) mut {
 
 /// A value array copied whole, and the copy changed: the original keeps
 /// its strings.
-Unit copied() {
+Unit copied(this Out) mut {
 	first Some = some(String("2"));
 	second Some = first;
 	second[Int(1)] = some(String("5"))[Int(1)];
-	check(@operators$equal(sumSome(first), Int(40000)));
-	check(@operators$equal(sumSome(second), Int(43000)));
+	this!check(@operators$equal(sumSome(first), Int(40000)));
+	this!check(@operators$equal(sumSome(second), Int(43000)));
 	return Unit();
 }
 
-Unit main() {
-	filled();
-	moved();
-	overwritten();
+Unit main(out Out) {
+	out!filled();
+	out!moved();
+	out!overwritten();
 
 	// Many made and dropped: each returns every block it made.
 	total Int(0);
@@ -141,7 +147,7 @@ Unit main() {
 	j!to(Int(20)) {
 		total = @operators$add(total, dropped());
 	}
-	check(@operators$equal(total, Int(100001000000)));
-	copied();
+	out!check(@operators$equal(total, Int(100001000000)));
+	out!copied();
 	return Unit();
 }

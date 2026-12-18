@@ -507,6 +507,7 @@ and mould (x : C.Mould.t) : S.Mould.t =
     | C.Mould.Variant fields -> S.Mould.Variant (List.map body_field fields)
     | C.Mould.Enum members -> S.Mould.Enum (List.map name members)
     | C.Mould.Handle entries -> S.Mould.Handle (List.map (fun (k, v) -> (name k, name v)) entries)
+    | C.Mould.Extern entries -> S.Mould.Extern (List.map (fun (k, v) -> (name k, name v)) entries)
   in
   { S.Mould.node; span }
 
@@ -767,11 +768,6 @@ and declaration (x : C.Decl.t) : S.Decl.t =
               List.map (fun (m, v) -> (name m, expression v)) entries;
           }
     | C.Decl.Verb v -> S.Decl.Verb (verb_decl v)
-    (* `name T foreign "sym"` is `name T = <the global sym>`: a symbol
-       declaration like any other, whose value [Tst] types as [T]. *)
-    | C.Decl.ForeignVar { name = n; type_; symbol } ->
-        let value = { S.Expr.node = S.Expr.Foreign_global (name symbol); span = symbol.C.Name.span } in
-        S.Decl.Var { name = name n; type_ = type_expr type_; value }
     | C.Decl.ExportedVar { name = n; type_; value; symbol } ->
         S.Decl.ExportedVar
           { name = name n; type_ = type_expr type_; value = expression value; symbol = name symbol }

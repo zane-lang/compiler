@@ -52,11 +52,17 @@ T run(this Hooks[T Either], value T) {
 	return out;
 }
 
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
 /// `n` is written only inside the type passed, which makes it a number
 /// parameter nonetheless.
-Unit sized(n @concepts$Int) {
+Unit sized(this Out, n @concepts$Int) mut {
 	made Tally(@primitives$Array[Int, n], Int(7));
-	check(@operators$equal(made.count, Int(7)));
+	this!check(@operators$equal(made.count, Int(7)));
 	return Unit();
 }
 
@@ -93,32 +99,32 @@ Unit grow(this Tally[&T #Type], U Either) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// The empty list made in generic code, at `Int`.
 	bag Bag(Int);
 	bag!add(Int(1), Int(2));
 	bag!add(Int(3), Int(4));
-	check(@operators$equal(bag.items:size(), Int(2)));
-	check(@operators$equal(bag.items[Int(2)].b, Int(4)));
+	out!check(@operators$equal(bag.items:size(), Int(2)));
+	out!check(@operators$equal(bag.items[Int(2)].b, Int(4)));
 	// The same list over a concrete applied type.
 	pairs ListRef[^Pair[Int]] = @primitives$ListRef(^Pair[Int]);
 	pairs!push(Pair(Int(5), Int(6)));
-	check(@operators$equal(pairs[Int(1)].a, Int(5)));
+	out!check(@operators$equal(pairs[Int(1)].a, Int(5)));
 	// A reference type, and an applied type over one.
 	ports Tally(&Port, Int(2));
-	check(@operators$equal(ports.count, Int(2)));
+	out!check(@operators$equal(ports.count, Int(2)));
 	pairsOfPorts Tally(Pair[&Port], Int(3));
-	check(@operators$equal(pairsOfPorts.count, Int(3)));
+	out!check(@operators$equal(pairsOfPorts.count, Int(3)));
 	// A number parameter written only inside a passed type.
-	sized(4);
+	out!sized(4);
 	// A verb type: the callbacks made in generic code, at `Int`, and the same
 	// list over a concrete one.
 	twice Int(x Int) { return @operators$multiply(x, Int(2)); }
@@ -126,31 +132,31 @@ Unit main() {
 	hooks Hooks(Int);
 	hooks.items!push(twice);
 	hooks.items!push(more);
-	check(@operators$equal(hooks:run(Int(5)), Int(11)));
+	out!check(@operators$equal(hooks:run(Int(5)), Int(11)));
 	plain ListRef[[Int|Int]] = @primitives$ListRef([Int|Int]);
 	plain!push(more);
-	check(@operators$equal(plain[Int(1)](Int(1)), Int(2)));
+	out!check(@operators$equal(plain[Int(1)](Int(1)), Int(2)));
 	// A function given a type: a list of a type it does not own, the same
 	// list made over a generic's own parameter, a list of a verb type, and a
 	// value of the type it is given.
 	made ListRef[^Pair[Int]] = emptyOf(^Pair[Int]);
 	made!push(Pair(Int(7), Int(8)));
-	check(@operators$equal(made[Int(1)].b, Int(8)));
+	out!check(@operators$equal(made[Int(1)].b, Int(8)));
 	generic ListRef[^Pair[Int]] = pairsOf(Int);
 	generic!push(Pair(Int(9), Int(10)));
-	check(@operators$equal(generic[Int(1)].a, Int(9)));
+	out!check(@operators$equal(generic[Int(1)].a, Int(9)));
 	steps ListRef[[Int|Int]] = emptyOf([Int|Int]);
 	steps!push(twice);
-	check(@operators$equal(steps[Int(1)](Int(3)), Int(6)));
+	out!check(@operators$equal(steps[Int(1)](Int(3)), Int(6)));
 	zero Whole = zeroOf(Whole);
-	check(@operators$equal(zero.n, Int(0)));
+	out!check(@operators$equal(zero.n, Int(0)));
 	small Little = zeroOf(Little);
-	check(@operators$equal(small.n, @primitives$I32(0)));
+	out!check(@operators$equal(small.n, @primitives$I32(0)));
 	// A method given a type.
 	port Port(Int(12));
 	counted Tally[Pair[Int]] = port:tallied(Pair[Int]);
-	check(@operators$equal(counted.count, Int(12)));
+	out!check(@operators$equal(counted.count, Int(12)));
 	ports!grow(Pair[Int]);
-	check(@operators$equal(ports.count, Int(3)));
+	out!check(@operators$equal(ports.count, Int(3)));
 	return Unit();
 }

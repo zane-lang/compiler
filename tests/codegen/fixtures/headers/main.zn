@@ -48,22 +48,28 @@ Unit add(this Bag, value Int) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(out Out, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
-	check(@operators$equal(n, Int(6)));
+	out!check(@operators$equal(n, Int(6)));
 
 	// A field written, then the same element read through the header again;
 	// each element's count is its index once the loop is done.
@@ -78,9 +84,9 @@ Unit main() {
 		pairs[k].weight = @operators$add(pairs[k].weight, Float(1.0));
 		pairs[k].count = @operators$add(pairs[k].count, pairs:size());
 	}
-	check(@operators$equal(pairs[Int(1)].count, @operators$add(Int(1), n)));
-	check(@operators$equal(pairs[n].count, @operators$add(n, n)));
-	check(@operators$equal(pairs[n].weight, Float(1.5)));
+	out!check(@operators$equal(pairs[Int(1)].count, @operators$add(Int(1), n)));
+	out!check(@operators$equal(pairs[n].count, @operators$add(n, n)));
+	out!check(@operators$equal(pairs[n].weight, Float(1.5)));
 
 	// A push between two reads of one element grows the list, which moves
 	// its elements into a new block: the second read finds the element there.
@@ -88,10 +94,10 @@ Unit main() {
 	m!to(Int(100)) {
 		before Int = pairs[Int(1)].count;
 		pairs!push(Pair(m, Float(0.0)));
-		check(@operators$equal(pairs[Int(1)].count, before));
+		out!check(@operators$equal(pairs[Int(1)].count, before));
 	}
-	check(@operators$equal(pairs:size(), @operators$add(n, Int(100))));
-	check(@operators$equal(pairs[pairs:size()].count, Int(100)));
+	out!check(@operators$equal(pairs:size(), @operators$add(n, Int(100))));
+	out!check(@operators$equal(pairs[pairs:size()].count, Int(100)));
 
 	// A swapping removal between two writes of the same index: the second
 	// writes the element that moved into the place, and one at the end
@@ -99,12 +105,12 @@ Unit main() {
 	pairs[Int(2)].count = Int(0);
 	pairs!swapRemove(Int(2));
 	pairs[Int(2)].count = @operators$add(pairs[Int(2)].count, Int(1));
-	check(@operators$equal(pairs[Int(2)].count, Int(101)));
+	out!check(@operators$equal(pairs[Int(2)].count, Int(101)));
 	last Pair = pairs!swapRemove(pairs:size());
-	check(@operators$equal(last.count, Int(99)));
-	check(@operators$equal(pairs:size(), @operators$add(n, Int(98))));
+	out!check(@operators$equal(last.count, Int(99)));
+	out!check(@operators$equal(pairs:size(), @operators$add(n, Int(98))));
 	pairs!remove(Int(1));
-	check(@operators$equal(pairs[Int(1)].count, Int(101)));
+	out!check(@operators$equal(pairs[Int(1)].count, Int(101)));
 
 	// Lists in a list: an inner list's header lives in the outer list's
 	// block, so a push to an element changes what an element read gives,
@@ -122,13 +128,13 @@ Unit main() {
 		}
 		rows[s][Int(1)] = @operators$add(rows[s][Int(1)], rows[s]:size());
 	}
-	check(@operators$equal(rows:size(), n));
-	check(@operators$equal(rows[n]:size(), n));
-	check(@operators$equal(rows[n][Int(1)], @operators$add(Int(1), n)));
+	out!check(@operators$equal(rows:size(), n));
+	out!check(@operators$equal(rows[n]:size(), n));
+	out!check(@operators$equal(rows[n][Int(1)], @operators$add(Int(1), n)));
 	rows[n]!swapRemove(Int(1));
-	check(@operators$equal(rows[n][Int(1)], n));
-	check(@operators$equal(rows[n]:size(), @operators$add(n, @operators$negate(Int(1)))));
-	check(@operators$equal(rows:size(), n));
+	out!check(@operators$equal(rows[n][Int(1)], n));
+	out!check(@operators$equal(rows[n]:size(), @operators$add(n, @operators$negate(Int(1)))));
+	out!check(@operators$equal(rows:size(), n));
 
 	// A list beside a scalar in one owner: writing the scalar leaves the
 	// list's count, and pushing leaves the scalar.
@@ -136,9 +142,9 @@ Unit main() {
 	t Int(1);
 	t!to(n) {
 		bag!add(t);
-		check(@operators$equal(bag.items:size(), t));
+		out!check(@operators$equal(bag.items:size(), t));
 	}
-	check(@operators$equal(bag.total, Int(21)));
-	check(@operators$equal(bag.items[n], n));
+	out!check(@operators$equal(bag.total, Int(21)));
+	out!check(@operators$equal(bag.items[n], n));
 	return Unit();
 }

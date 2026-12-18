@@ -25,11 +25,17 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -74,10 +80,9 @@ Int nested(this Countdown, n Int) mut {
 
 /// Whether `c` is as deep as it was before a writer spawned after this
 /// call deepened it by 20, or as deep as after.
-Unit sees(c Countdown, before Int) {
+Bool sees(c Countdown, before Int) {
 	d Int = depth(c);
-	check(@operators$disjoin(@operators$equal(d, before), @operators$equal(d, @operators$add(before, Int(20)))));
-	return Unit();
+	return @operators$disjoin(@operators$equal(d, before), @operators$equal(d, @operators$add(before, Int(20))));
 }
 
 /// The first word, taken out of the list.
@@ -95,7 +100,7 @@ banner String = @operators$concat(String("sub"), String("ject"));
 
 Bool bannerRight() => @operators$equal(banner, String("subject"));
 
-Unit main() {
+Unit main(out Out) {
 	// Two elements of one list.
 	xs ListRef[Countdown] = @primitives$ListRef(Countdown);
 	xs!push(Countdown.done(Unit()));
@@ -106,8 +111,8 @@ Unit main() {
 	@controlflow$branch(true, {
 		spawn xs[Int(2)]!deepen(Int(70));
 	});
-	check(@operators$equal(depth(xs[Int(1)]), Int(50)));
-	check(@operators$equal(depth(xs[Int(2)]), Int(70)));
+	out!check(@operators$equal(depth(xs[Int(1)]), Int(50)));
+	out!check(@operators$equal(depth(xs[Int(2)]), Int(70)));
 
 	// A subject passed to a function value.
 	grow Unit(this Countdown, n Int) mut {
@@ -121,23 +126,23 @@ Unit main() {
 	@controlflow$branch(true, {
 		spawn grow(f, Int(40));
 	});
-	check(@operators$equal(depth(f), Int(40)));
+	out!check(@operators$equal(depth(f), Int(40)));
 
 	// A spawned call that spawns on its subject and on a local of its own.
 	g Countdown = Countdown.done(Unit());
 	@controlflow$branch(true, {
 		both Int = spawn g!nested(Int(30));
-		check(@operators$equal(both, Int(90)));
+		out!check(@operators$equal(both, Int(90)));
 	});
-	check(@operators$equal(depth(g), Int(30)));
+	out!check(@operators$equal(depth(g), Int(30)));
 
 	// A spawned call that writes its subject, then aborts.
 	h Countdown = Countdown.done(Unit());
 	@controlflow$branch(true, {
 		reached Int = spawn h!deepenOrStop(Int(25), true) ?? Int(0);
-		check(@operators$equal(reached, Int(0)));
+		out!check(@operators$equal(reached, Int(0)));
 	});
-	check(@operators$equal(depth(h), Int(25)));
+	out!check(@operators$equal(depth(h), Int(25)));
 
 	// A reader spawned before the writer of what it reads.
 	k Countdown = Countdown.done(Unit());
@@ -145,9 +150,9 @@ Unit main() {
 	@controlflow$branch(true, {
 		seen Int = spawn depth(k);
 		spawn k!deepen(Int(20));
-		check(@operators$disjoin(@operators$equal(seen, Int(20)), @operators$equal(seen, Int(40))));
+		out!check(@operators$disjoin(@operators$equal(seen, Int(20)), @operators$equal(seen, Int(40))));
 	});
-	check(@operators$equal(depth(k), Int(40)));
+	out!check(@operators$equal(depth(k), Int(40)));
 
 	// The same local spawned on again, alone and from a loop.
 	@controlflow$branch(true, {
@@ -157,15 +162,16 @@ Unit main() {
 	round!to(Int(30)) {
 		k!tick();
 	}
-	check(@operators$equal(depth(k), Int(75)));
+	out!check(@operators$equal(depth(k), Int(75)));
 
-	// A reader still out when its scope drains, which joins the writer
-	// spawned after it first.
+	// A reader still out when the writer spawned after it starts, whose
+	// result is read before the scope drains.
 	@controlflow$branch(true, {
-		spawn sees(k, Int(75));
+		saw Bool = spawn sees(k, Int(75));
 		spawn k!deepen(Int(20));
+		out!check(saw);
 	});
-	check(@operators$equal(depth(k), Int(95)));
+	out!check(@operators$equal(depth(k), Int(95)));
 
 	// A result that owns a block it took from its subject, reached through
 	// an owner, so the block was in the call's subject region.
@@ -176,9 +182,9 @@ Unit main() {
 	@controlflow$branch(true, {
 		took String = spawn ys[Int(1)]!takeFirst();
 		filler String = @operators$concat(String("written over "), String("what was given back"));
-		check(@operators$equal(took, String("taken out of the subject")));
+		out!check(@operators$equal(took, String("taken out of the subject")));
 	});
-	check(@operators$equal(ys[Int(1)]:size(), Int(0)));
+	out!check(@operators$equal(ys[Int(1)]:size(), Int(0)));
 
 	// An intrinsic `mut` method spawned on a local, while the spawner grows
 	// a list of its own, and on an element reached through an owner.
@@ -189,14 +195,14 @@ Unit main() {
 		mine List[Int] = @primitives$List(Int);
 		@controlflow$repeat(Int(300), { mine!push(Int(4)); });
 	});
-	check(@operators$conjoin(@operators$equal(ns:size(), Int(301)), @operators$equal(ns[Int(301)], Int(3))));
+	out!check(@operators$conjoin(@operators$equal(ns:size(), Int(301)), @operators$equal(ns[Int(301)], Int(3))));
 	@controlflow$branch(true, {
 		spawn ys[Int(1)]!push(String("pushed through an owner"));
 	});
-	check(@operators$equal(ys[Int(1)][Int(1)], String("pushed through an owner")));
+	out!check(@operators$equal(ys[Int(1)][Int(1)], String("pushed through an owner")));
 
 	// A constant that owns a block, read from a spawned call.
 	right Bool = spawn bannerRight();
-	check(right);
+	out!check(right);
 	return Unit();
 }

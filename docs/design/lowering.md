@@ -188,10 +188,11 @@ needs a rule of its own. The
 program's console and runtime have reference types, `@runtime$Console`
 and `@runtime$Runtime` ([`types.md`](https://github.com/zane-lang/spec/blob/911d749/spec/types.md) §2.1,
 [`effects.md`](https://github.com/zane-lang/spec/blob/911d749/spec/effects.md) §6.6), so a parameter of
-either type declared without `&` is a borrow like any other. The caller passes
-the address of the program variable that holds the instance, such as
-`zane.value.@program$runtime`, exactly as it passes that address for an `&`
-parameter. The variable holds nothing the program reads, because the runtime
+either type declared without `&` is a borrow like any other. An entry
+point receives each as a capability parameter (`effects.md` §6.6): the
+start entry passes the address of the program variable that holds the
+instance, such as `zane.value.@instance$runtime`, exactly as it passes
+that address for an `&` parameter. The variable holds nothing the program reads, because the runtime
 functions that act on the console or runtime ignore the subject.
 
 A call site that mints a reference for an `&T` parameter, or moves an owner

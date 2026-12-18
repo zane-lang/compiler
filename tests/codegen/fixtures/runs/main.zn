@@ -20,15 +20,21 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out, runtime @runtime$Runtime) {
 	// The primes below 100, counted and summed.
 	bound Int(100);
 	composite ListRef[Bool] = @primitives$ListRef(Bool);
@@ -52,15 +58,15 @@ Unit main() {
 			});
 		});
 	}
-	check(@operators$equal(count, Int(25)));
-	check(@operators$equal(sum, Int(1060)));
+	out!check(@operators$equal(count, Int(25)));
+	out!check(@operators$equal(sum, Int(1060)));
 
 	// A list read after the arguments: it is made and pushed to where the
 	// program runs.
 	kept ListRef[Int] = @primitives$ListRef(Int);
 	kept!push(Int(1));
-	args @primitives$List[String] = @program$runtime:arguments();
+	args @primitives$List[String] = runtime:arguments();
 	kept!push(args:size());
-	check(@operators$equal(kept:size(), Int(2)));
+	out!check(@operators$equal(kept:size(), Int(2)));
 	return Unit();
 }

@@ -69,21 +69,27 @@ Truth <(left Num, right @concepts$Array[Num, 2]) {
 	return left < held[Int(1)] + held[Int(2)];
 }
 
-Unit check(holds Truth) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, holds Truth) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	ran Bool = if(holds.holds) {
-		@program$console!print(yes);
+		this.console!print(yes);
 	}
 	ran:else() {
-		@program$console!print(no);
+		this.console!print(no);
 	}
 	return Unit();
 }
 
 /// A value that prints its name when it is read.
-Num say(value Num, name String) {
-	@program$console!print(name);
+Num say(this Out, value Num, name String) mut {
+	this.console!print(name);
 	return value;
 }
 
@@ -98,85 +104,85 @@ Truth <(left Weight, right Weight) => left.grams < right.grams;
 /// literal it stands for.
 Num less(value Num, by @concepts$Int) => value - by;
 
-Weight heavy(grams Num, name String) {
-	@program$console!print(name);
+Weight heavy(this Out, grams Num, name String) mut {
+	this.console!print(name);
 	return Weight(grams);
 }
 
-Unit main() {
+Unit main(out Out) {
 	a String("a ");
 	b String("b ");
 	line String.escaped("\n");
 
 	// The derived comparisons, each way round, and subtraction.
-	check(Num(9) > Num(5));
-	check(~(Num(5) > Num(9)));
-	check(Num(5) <= Num(9));
-	check(Num(9) <= Num(9));
-	check(~(Num(9) <= Num(5)));
-	check(Num(9) >= Num(5));
-	check(~(Num(5) >= Num(9)));
-	check(Num(9) ~= Num(5));
-	check(~(Num(9) ~= Num(9)));
-	check(Num(9) - Num(5) == Num(4));
+	out!check(Num(9) > Num(5));
+	out!check(~(Num(5) > Num(9)));
+	out!check(Num(5) <= Num(9));
+	out!check(Num(9) <= Num(9));
+	out!check(~(Num(9) <= Num(5)));
+	out!check(Num(9) >= Num(5));
+	out!check(~(Num(5) >= Num(9)));
+	out!check(Num(9) ~= Num(5));
+	out!check(~(Num(9) ~= Num(9)));
+	out!check(Num(9) - Num(5) == Num(4));
 
 	// Written order, printed: every line reads `a b`.
-	greater Truth = say(Num(1), a) > say(Num(2), b);
-	@program$console!print(line);
-	atMost Truth = say(Num(1), a) <= say(Num(2), b);
-	@program$console!print(line);
-	atLeast Truth = say(Num(1), a) >= say(Num(2), b);
-	@program$console!print(line);
-	check(~greater and atMost and ~atLeast);
+	greater Truth = out!say(Num(1), a) > out!say(Num(2), b);
+	out.console!print(line);
+	atMost Truth = out!say(Num(1), a) <= out!say(Num(2), b);
+	out.console!print(line);
+	atLeast Truth = out!say(Num(1), a) >= out!say(Num(2), b);
+	out.console!print(line);
+	out!check(~greater and atMost and ~atLeast);
 
 	// A `<` declared over another declared `<`, reached through the derived
 	// forms.
-	check(Weight(Num(9)) > Weight(Num(5)));
-	check(~(Weight(Num(5)) > Weight(Num(9))));
-	check(Weight(Num(5)) <= Weight(Num(9)));
-	check(~(Weight(Num(9)) <= Weight(Num(5))));
-	lighter Truth = heavy(Num(1), a) > heavy(Num(2), b);
-	@program$console!print(line);
-	check(~lighter);
+	out!check(Weight(Num(9)) > Weight(Num(5)));
+	out!check(~(Weight(Num(5)) > Weight(Num(9))));
+	out!check(Weight(Num(5)) <= Weight(Num(9)));
+	out!check(~(Weight(Num(9)) <= Weight(Num(5))));
+	lighter Truth = out!heavy(Num(1), a) > out!heavy(Num(2), b);
+	out.console!print(line);
+	out!check(~lighter);
 
 	// `and` and `or`, below every comparison and `and` the tighter.
-	check(Num(1) < Num(2) and Num(3) < Num(4));
-	check(~(Num(1) < Num(2) and Num(4) < Num(3)));
-	check(Num(2) < Num(1) or Num(3) < Num(4));
-	check(Num(1) < Num(2) or Num(2) < Num(1) and Num(4) < Num(3));
-	check(~(Num(2) < Num(1) or Num(2) < Num(1) and Num(3) < Num(4)));
+	out!check(Num(1) < Num(2) and Num(3) < Num(4));
+	out!check(~(Num(1) < Num(2) and Num(4) < Num(3)));
+	out!check(Num(2) < Num(1) or Num(3) < Num(4));
+	out!check(Num(1) < Num(2) or Num(2) < Num(1) and Num(4) < Num(3));
+	out!check(~(Num(2) < Num(1) or Num(2) < Num(1) and Num(3) < Num(4)));
 
 	// Literal operands, each way round, and through the derived forms: `>`
 	// swaps a literal on the right to the left of `<`.
-	check(Num(9) + 1 == 10);
-	check(1 + Num(9) == 10);
-	check(Num(9) > 5);
-	check(~(Num(5) > 9));
-	check(5 < Num(9));
-	check(Num(9) >= 9);
-	check(Num(9) ~= 8);
-	check(Num(9) - Num(5) == 4);
+	out!check(Num(9) + 1 == 10);
+	out!check(1 + Num(9) == 10);
+	out!check(Num(9) > 5);
+	out!check(~(Num(5) > 9));
+	out!check(5 < Num(9));
+	out!check(Num(9) >= 9);
+	out!check(Num(9) ~= 8);
+	out!check(Num(9) - Num(5) == 4);
 
 	// A flipped literal is a literal: `- 1` is `+ ~1`, which the literal
 	// overload of `+` takes.
-	check(Num(9) - 1 == 8);
-	check(10 - Num(9) == 1);
-	check(Num(~2) + 3 == 1);
-	check(Num(~~2) == 2);
-	check(less(Num(9), 4) == 5);
-	written Truth = say(Num(9), a) > 5;
-	@program$console!print(line);
-	check(written);
+	out!check(Num(9) - 1 == 8);
+	out!check(10 - Num(9) == 1);
+	out!check(Num(~2) + 3 == 1);
+	out!check(Num(~~2) == 2);
+	out!check(less(Num(9), 4) == 5);
+	written Truth = out!say(Num(9), a) > 5;
+	out.console!print(line);
+	out!check(written);
 
 	// The array is made before the right operand runs: the line reads `a a b`.
-	summed Truth = [say(Num(2), a), say(Num(3), a)] > say(Num(4), b);
-	@program$console!print(line);
-	check(summed);
+	summed Truth = [out!say(Num(2), a), out!say(Num(3), a)] > out!say(Num(4), b);
+	out.console!print(line);
+	out!check(summed);
 
 	// Separated digits.
 	million Int(1'000'000);
-	check(Truth(@operators$equal(million, Int(1000000))));
+	out!check(Truth(@operators$equal(million, Int(1000000))));
 	ratio Float(1'000.25);
-	check(Truth(@operators$equal(ratio, Float(1000.25))));
+	out!check(Truth(@operators$equal(ratio, Float(1000.25))));
 	return Unit();
 }

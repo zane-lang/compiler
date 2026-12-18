@@ -15,9 +15,15 @@ I64 sum(left String, middle String, right String) foreign "c_sum";
 String echo(text String) foreign "c_echo";
 String rest(text String) foreign "c_rest";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
@@ -25,23 +31,23 @@ String join(left String, right String) {
 	return @operators$concat(left, right);
 }
 
-Unit main() {
-	show(String(length(String("hello"))));
-	show(String(length(String(""))));
+Unit main(out Out) {
+	out!show(String(length(String("hello"))));
+	out!show(String(length(String(""))));
 	ten String = String("abcdefghij");
 	twenty String = join(ten, ten);
 	forty String = join(twenty, twenty);
 	eighty String = join(forty, forty);
 	long String = join(join(eighty, eighty), join(eighty, eighty));
-	show(String(length(long)));
-	show(String(length(join(long, String("!")))));
+	out!show(String(length(long)));
+	out!show(String(length(join(long, String("!")))));
 	under String = join(join(join(eighty, eighty), eighty), String("abcdefghijklmno"));
-	show(String(length(under)));
-	show(String(length(join(under, String("!")))));
-	show(String(length(String.escaped("ab\0cd"))));
-	show(String(sum(String("abc"), String("de"), ten)));
-	show(echo(join(twenty, String("!"))));
-	show(rest(join(twenty, String("!"))));
-	show(rest(join(long, String("!"))));
+	out!show(String(length(under)));
+	out!show(String(length(join(under, String("!")))));
+	out!show(String(length(String.escaped("ab\0cd"))));
+	out!show(String(sum(String("abc"), String("de"), ten)));
+	out!show(echo(join(twenty, String("!"))));
+	out!show(rest(join(twenty, String("!"))));
+	out!show(rest(join(long, String("!"))));
 	return Unit();
 }

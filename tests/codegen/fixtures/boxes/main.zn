@@ -105,67 +105,73 @@ Int levels(this Storey) => match (this) {
 	m more => @operators$add(Int(1), m.next:levels());
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// A value that contains itself, copied whole.
 	a Countdown = Countdown.more(Countdown.more(Countdown.done(Unit())));
-	check(@operators$equal(depth(a), Int(2)));
+	out!check(@operators$equal(depth(a), Int(2)));
 	b Countdown = a;
 	a = Countdown.done(Unit());
-	check(@operators$equal(depth(b), Int(2)));
-	check(@operators$equal(depth(a), Int(0)));
+	out!check(@operators$equal(depth(b), Int(2)));
+	out!check(@operators$equal(depth(a), Int(0)));
 
 	// A case read copies the payload out, or takes what the handler
 	// resolves.
 	c Countdown = b.more ?? Countdown.done(Unit());
-	check(@operators$equal(depth(c), Int(1)));
-	check(@operators$equal(depth(a.more ?? Countdown.more(Countdown.done(Unit()))), Int(1)));
+	out!check(@operators$equal(depth(c), Int(1)));
+	out!check(@operators$equal(depth(a.more ?? Countdown.more(Countdown.done(Unit()))), Int(1)));
 
 	// A cycle through two types.
 	tree Tree = Tree.node(Pair(Tree.leaf(Int(1)), Tree.node(Pair(Tree.leaf(Int(2)), Tree.leaf(Int(3))))));
 	copy Tree = tree;
 	tree = Tree.leaf(Int(0));
-	check(@operators$equal(total(copy), Int(6)));
-	check(@operators$equal(total(tree), Int(0)));
+	out!check(@operators$equal(total(copy), Int(6)));
+	out!check(@operators$equal(total(tree), Int(0)));
 
 	// A roaming chain moves with its boxed links where they are, and settles
 	// where it lands.
 	chain ^Chain = Chain.link(Link(String("a"), Chain.link(Link(String("b"), Chain.end(Unit())))));
-	check(@operators$equal(chain:length(), Int(2)));
+	out!check(@operators$equal(chain:length(), Int(2)));
 	moved Chain = chain;
 	first &Chain = moved;
-	check(@operators$equal(first:length(), Int(2)));
-	check(@operators$equal((moved.link ? none { resolve Link(String("none"), Chain.end(Unit())); }).name, String("a")));
-	check(@operators$equal((Chain.end(Unit()).link ? none { resolve Link(String("none"), Chain.end(Unit())); }).name, String("none")));
+	out!check(@operators$equal(first:length(), Int(2)));
+	out!check(@operators$equal((moved.link ? none { resolve Link(String("none"), Chain.end(Unit())); }).name, String("a")));
+	out!check(@operators$equal((Chain.end(Unit()).link ? none { resolve Link(String("none"), Chain.end(Unit())); }).name, String("none")));
 
 	// A reference to a settled owner's boxed field observes an overwrite of
 	// the owner, which reuses the field's block.
 	tower Tower(Int(1), Storey.more(Tower(Int(2), Storey.top(Unit()))));
 	upper &Storey = tower.next;
-	check(@operators$equal(upper:levels(), Int(1)));
+	out!check(@operators$equal(upper:levels(), Int(1)));
 	tower = Tower(Int(5), Storey.more(Tower(Int(6), Storey.more(Tower(Int(7), Storey.top(Unit()))))));
-	check(@operators$equal(upper:levels(), Int(2)));
-	check(@operators$equal(tower.height, Int(5)));
+	out!check(@operators$equal(upper:levels(), Int(2)));
+	out!check(@operators$equal(tower.height, Int(5)));
 
 	// A value that is a single address, read out of a list, is one snapshot
 	// load; the copy made from it owns blocks of its own.
 	solos @primitives$ListRef[Solo] = @primitives$ListRef(Solo);
 	solos!push(Solo(Knot.go(Solo(Knot.go(Solo(Knot.stop(Unit())))))));
 	read Solo = solos[Int(1)];
-	check(@operators$equal(knots(read.next), Int(2)));
+	out!check(@operators$equal(knots(read.next), Int(2)));
 	solos[Int(1)] = Solo(Knot.stop(Unit()));
-	check(@operators$equal(knots(read.next), Int(2)));
+	out!check(@operators$equal(knots(read.next), Int(2)));
 
 	// Many built and dropped: each pass returns every block it made.
 	i Int(1);

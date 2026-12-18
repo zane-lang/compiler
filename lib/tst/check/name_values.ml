@@ -12,7 +12,7 @@ open Context
 open Verb_context
 
 let constant_ref env ctx (d : decl) span =
-  Exports.check_name env ~package:ctx.package d span;
+  Exports.check_name env ~package:ctx.package ~holds:ctx.holds ~fills:(fun () -> Constants.capabilities env d) d span;
   let ty = Constants.constant_type ~walk:ctx.walk env d in
   mk (T.Expr.Var (T.Name_ref.Global { decl = d.id; name = decl_name d })) ty span
 
@@ -37,11 +37,13 @@ let name_value env ctx (n : N.Name_expr.t) =
   | N.Name_expr.Ident id -> (
       let text = id.N.Name.text in
       probe_name env ctx id;
-      match find_local ctx text with
-      | Some b ->
+      match (find_local ctx text, List.assoc_opt text ctx.instances) with
+      | Some b, _ ->
           Uses.local (Env.uses env) ~span:id.N.Name.span b.local;
           mk (T.Expr.Var (T.Name_ref.Local b.local)) b.local.T.Local.ty span
-      | None -> (
+      (* A capability parameter names its type's one instance (effects.md §6.1). *)
+      | None, Some instance -> { instance with T.Expr.span }
+      | None, None -> (
           match List.assoc_opt text ctx.params with
           | Some (Ty.Number value) ->
               (match (List.assoc_opt text ctx.generics, value) with
@@ -89,22 +91,15 @@ let name_value env ctx (n : N.Name_expr.t) =
   | N.Name_expr.Intrinsic { package = ns; ident } -> (
       let ns = ns.N.Name.text and text = ident.N.Name.text in
       let spelling = "@" ^ ns ^ "$" ^ text in
-      if ns = "program" && not ctx.is_root then begin
+      (* No intrinsic namespace holds a value: a capability's one instance
+         reaches a program only as a capability parameter of an entry point
+         (effects.md §6.1). *)
+      if Intrinsics.find_functions ns text <> [] then
+        error env span (Printf.sprintf "%s is an intrinsic operation, and has no value form" (quote spelling))
+      else if ns = "program" then
         error env span
-          (Printf.sprintf
-             "only the root package reaches `@program$`; %s receives the console and \
-              runtime from it as an argument"
-             (quote ctx.package));
-        invalid span
-      end
-      else
-        match Intrinsics.find_value ns text with
-        | Some ty ->
-            Uses.add (Env.uses env) span (Uses.Intrinsic spelling);
-            mk (T.Expr.Var (T.Name_ref.Intrinsic spelling)) ty span
-        | None ->
-            if Intrinsics.find_functions ns text <> [] then
-              error env span
-                (Printf.sprintf "%s is an intrinsic operation, and has no value form" (quote spelling))
-            else error env span (Printf.sprintf "no intrinsic named %s" (quote spelling));
-            invalid span)
+          (Cite.spec "effects.md" [ "6.1" ] @@ Printf.sprintf
+             "no intrinsic namespace holds the program's capabilities: an entry point, `main` or an exported lambda, receives %s as a capability parameter"
+             (quote spelling))
+      else error env span (Printf.sprintf "no intrinsic named %s" (quote spelling));
+      invalid span)

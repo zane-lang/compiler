@@ -172,14 +172,13 @@ file against the code.
 - `walk_body` in `lib/tst/analyses/spawns.ml`
 - `stays` in `lib/tst/check/comptime_check.ml`
 
-### Without a default arm (14)
+### Without a default arm (13)
 
 - `stat` in `lib/cgt/lower.ml`
 - `of_program` in `lib/tst/analyses/bindings.ml`
 - `declared_at` in `lib/tst/analyses/comptime_locals.ml`
 - `free` in `lib/tst/analyses/comptime_locals.ml`
 - `leaves` in `lib/tst/analyses/comptime_locals.ml`
-- `taken_for` in `lib/tst/analyses/comptime_locals.ml`
 - `writes` in `lib/tst/analyses/comptime_locals.ml`
 - `stat` in `lib/tst/analyses/flow.ml`
 - `results` in `lib/tst/analyses/pool_elements.ml`
@@ -191,7 +190,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (158)
+### With a default arm (167)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -243,6 +242,8 @@ file against the code.
 - `rebinding` in `lib/tst/analyses/spawns.ml`
 - `through_reference` in `lib/tst/analyses/spawns.ml`
 - `walk_body` in `lib/tst/analyses/spawns.ml`
+- `capabilities` in `lib/tst/check/constants.ml`
+- `without_capabilities` in `lib/tst/check/constants.ml`
 - `constructor_call` in `lib/tst/check/constructor_calls.ml`
 - `constructor_named` in `lib/tst/check/constructor_calls.ml`
 - `positional_constructor_call` in `lib/tst/check/constructor_calls.ml`
@@ -276,6 +277,9 @@ file against the code.
 - `marked_nested` in `lib/tst/check/overloads.ml`
 - `report_resolution` in `lib/tst/check/overloads.ml`
 - `reported_at_origin` in `lib/tst/check/overloads.ml`
+- `check_handles` in `lib/tst/check/places.ml`
+- `reaches_capability` in `lib/tst/check/places.ml`
+- `startups` in `lib/tst/check/program.ml`
 - `escapes` in `lib/tst/check/statements.ml`
 - `param_ids` in `lib/tst/check/subscripts.ml`
 - `pool_method` in `lib/tst/check/supplied.ml`
@@ -304,6 +308,10 @@ file against the code.
 - `zip` in `lib/tst/model/ty.ml`
 - `distinct_step` in `lib/tst/model/types.ml`
 - `unroamed` in `lib/tst/model/types.ml`
+- `constructors` in `lib/tst/passes/entry_points.ml`
+- `from_capability` in `lib/tst/passes/entry_points.ml`
+- `instance` in `lib/tst/passes/entry_points.ml`
+- `resolve` in `lib/tst/passes/entry_points.ml`
 - `c_held` in `lib/tst/passes/foreign_decls.ml`
 - `check_form` in `lib/tst/passes/foreign_decls.ml`
 - `crossing` in `lib/tst/passes/foreign_decls.ml`
@@ -352,7 +360,7 @@ file against the code.
 - `type_head` in `lib/tst/passes/verb_signatures.ml`
 - `type_name` in `lib/tst/passes/verb_signatures.ml`
 
-### Without a default arm (33)
+### Without a default arm (35)
 
 - `ty_` in `lib/cgt/symbol.ml`
 - `mode` in `lib/tst/analyses/bindings.ml`
@@ -360,6 +368,7 @@ file against the code.
 - `store` in `lib/tst/analyses/references.ml`
 - `unsettable_handle` in `lib/tst/analyses/references.ml`
 - `local_state` in `lib/tst/analyses/states.ml`
+- `owned_handles` in `lib/tst/check/places.ml`
 - `fits` in `lib/tst/index.ml`
 - `block_params` in `lib/tst/model/signature.ml`
 - `canonical` in `lib/tst/model/ty.ml`
@@ -380,6 +389,7 @@ file against the code.
 - `is_value` in `lib/tst/model/types.ml`
 - `members` in `lib/tst/model/types.ml`
 - `bare_reference` in `lib/tst/passes/type_kinds.ml`
+- `capability_reference` in `lib/tst/passes/type_kinds.ml`
 - `check_function_types` in `lib/tst/passes/type_kinds.ml`
 - `param_concepts` in `lib/tst/passes/type_kinds.ml`
 - `satisfies` in `lib/tst/passes/type_kinds.ml`

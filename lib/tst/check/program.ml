@@ -31,12 +31,67 @@ let verb_body (d : decl) =
       | N.Verb_decl.Subscript _ -> None)
   | _ -> None
 
+(* The capability parameters of the root package's `main`, each written
+   parameter with its resolution, which pass 4 took out of its signature
+   (effects.md §6.1). *)
+let main_capabilities env (d : decl) =
+  match (Verbs.entry_params (Env.verbs env) d.id, d.kind) with
+  | [], _ -> None
+  | params, Verb { N.Verb_decl.node = N.Verb_decl.Func { params = written; _ }; _ } ->
+      Some
+        (List.filter_map
+           (fun (w : N.Param.t) ->
+             Option.map
+               (fun (p : S.param) -> (w, Entry_points.resolve env p.S.ty))
+               (List.find_opt (fun (p : S.param) -> p.S.name = w.N.Param.name.N.Name.text) params))
+           written)
+  | _ -> None
+
+(* The start-up functions of the foreign capabilities that the build's
+   entry points, its `main` and [exports], have capability parameters
+   resolving to (ffi.md §5.1), each once. *)
+let startups env (exports : T.Export.t list) =
+  let received =
+    List.concat_map
+      (fun (d : decl) ->
+        if (package env d.package).is_root then
+          match d.kind with
+          | Verb { N.Verb_decl.node = N.Verb_decl.Func { name; _ }; _ } when name.N.Name.text = "main" ->
+              List.filter_map
+                (fun (_, r) -> Entry_points.resolves_to r)
+                (Option.value ~default:[] (main_capabilities env d))
+          | _ -> []
+        else [])
+      (List.concat_map (fun name -> (package env name).decls) (Names.package_order (Env.names env)))
+    @ List.concat_map (fun (e : T.Export.t) -> Constants.capabilities env (Names.decl (Env.names env) e.T.Export.decl)) exports
+  in
+  List.fold_left
+    (fun acc t ->
+      match Ty.strip_mode t with
+      | Ty.Named (tid, []) -> (
+          match Type_decls.type_info_of_id env tid with
+          | Some { definition = Some (Handle { T.Handle.extern = Some { T.Handle.global; init = Some init }; _ }); _ } ->
+              let s = { T.Startup.symbol = global; package = tid.Ty.package; init } in
+              if List.mem s acc then acc else acc @ [ s ]
+          | _ -> acc)
+      (* Default: an intrinsic capability, or any other type, has no start-up function. *)
+      | _ -> acc)
+    [] received
+
+let is_main env (d : decl) =
+  (package env d.package).is_root
+  && match d.kind with Verb { N.Verb_decl.node = N.Verb_decl.Func { name; _ }; _ } -> name.N.Name.text = "main" | _ -> false
+
 let check_body env (d : decl) (s : S.t) subst =
   let ctx, params = verb_context env d s subst in
+  let ctx, prelude =
+    if is_main env d then Entry_bodies.enter env ctx ~package:d.package (Option.value ~default:[] (main_capabilities env d))
+    else (ctx, [])
+  in
   match verb_body d with
   | None -> None
   | Some body ->
-      let typed = block_in env ctx body in
+      let typed = block_in env ctx (Entry_bodies.with_prelude prelude body) in
       if not (ends ~resolve:false typed.T.Block.stats) then
         error env body.N.Block.span
           (Cite.spec "functions.md" [ "3.5" ] @@ Printf.sprintf
@@ -104,12 +159,11 @@ let type_definition env (info : type_info) : T.Decl.definition =
   match info.definition with
   | Some (Handle h) ->
       (* A handle that no foreign verb makes has no kind from a verb: it is a
-         data handle when it has a free function, and a capability
-         otherwise. *)
+         data handle, and a foreign capability is a capability. *)
       let kind =
         match Verbs.handle_kind (Env.verbs env) info.tid with
         | Some k -> k
-        | None -> if h.T.Handle.free = None then T.Decl.Capability else T.Decl.Data
+        | None -> if T.Handle.is_capability h then T.Decl.Capability else T.Decl.Data
       in
       T.Decl.Handle (h, kind)
   | Some (Struct fs) -> T.Decl.Struct fs
@@ -351,12 +405,14 @@ let run (env : Context.reads Env.t) : T.Program.t =
     (i.decl, String.concat "," (List.map (fun (_, a) -> Ty.arg_to_string a) i.args))
   in
   let all = List.rev !((Env.instances env).checked) @ subscript_bodies in
+  let exports = Exports.of_build env in
   {
     T.Program.packages;
     instances = List.sort (fun a b -> compare (key a) (key b)) all;
     defaults = List.rev !((Env.instances env).defaults);
-    exports = Exports.of_build env;
+    exports;
     export_lines = Exports.lines env;
+    startups = startups env exports;
     comptime = [];
     types = Type_table.table (Env.types env);
   }

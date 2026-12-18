@@ -51,49 +51,55 @@ String?String refuse(text String) {
 	abort @operators$concat(text, String("!"));
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// Joined, compared and printed.
 	a String("ab");
 	b String = @operators$concat(a, String.escaped("cd\n"));
-	@program$console!print(b);
-	check(@operators$equal(@operators$concat(a, String.escaped("cd\n")), b));
-	check(@operators$not(@operators$equal(a, b)));
-	check(@operators$equal(twice(a), String("abab")));
+	out.console!print(b);
+	out!check(@operators$equal(@operators$concat(a, String.escaped("cd\n")), b));
+	out!check(@operators$not(@operators$equal(a, b)));
+	out!check(@operators$equal(twice(a), String("abab")));
 
 	// A copy owns bytes of its own, so overwriting the original leaves the
 	// copy unchanged.
 	c String = b;
-	check(@operators$equal(c, String.escaped("abcd\n")));
+	out!check(@operators$equal(c, String.escaped("abcd\n")));
 	b = String("again");
-	check(@operators$equal(b, String("again")));
-	check(@operators$equal(c, String.escaped("abcd\n")));
+	out!check(@operators$equal(b, String("again")));
+	out!check(@operators$equal(c, String.escaped("abcd\n")));
 
 	// An owner holding a string, read through a reference, and its string
 	// replaced; a copy of the field keeps the old bytes.
 	p Person(String("ada"));
 	g &Person = p;
-	check(@operators$equal(g:greeting(), String("hello, ada")));
+	out!check(@operators$equal(g:greeting(), String("hello, ada")));
 	old String = p.name;
 	p.name = @operators$concat(a, String("!"));
-	check(@operators$equal(g:greeting(), String("hello, ab!")));
-	check(@operators$equal(old, String("ada")));
+	out!check(@operators$equal(g:greeting(), String("hello, ab!")));
+	out!check(@operators$equal(old, String("ada")));
 
 	// A payload read through a binder, and a payload owner that dies with
 	// its case.
 	t Tagged = Tagged.named(String("abcd?"));
-	check(match (t) {
+	out!check(match (t) {
 		k named => @operators$equal(k, String("abcd?"));
 		z anonymous => false;
 	});
@@ -101,7 +107,7 @@ Unit main() {
 	kept ^Person = Person(String("held"));
 	kept!rename(@operators$concat(a, String("?")));
 	holder Holder = Holder.some(kept);
-	check(match (holder) {
+	out!check(match (holder) {
 		h some => @operators$equal(h:greeting(), String("hello, ab?"));
 		z none => false;
 	});
@@ -109,7 +115,7 @@ Unit main() {
 
 	// A result nobody keeps, and a string aborted with.
 	twice(a);
-	check(@operators$equal(refuse(String("no")) ? e { resolve e; }, String("no!")));
+	out!check(@operators$equal(refuse(String("no")) ? e { resolve e; }, String("no!")));
 
 	// Many strings made and replaced: each pass returns the strings it
 	// replaced, and the strings it made itself.
@@ -119,6 +125,6 @@ Unit main() {
 		made String = @operators$concat(a, String("y"));
 		s = @operators$concat(made, String("z"));
 	}
-	check(@operators$equal(s, String("abyz")));
+	out!check(@operators$equal(s, String("abyz")));
 	return Unit();
 }

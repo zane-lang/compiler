@@ -27,15 +27,15 @@ I64 sum(text Text) {
 	return total;
 }
 
-Unit main() {
-	args @primitives$List[Str] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[Str] = runtime:arguments();
 	n I64 = args[I64(1)]:parseI64() ?? I64(0);
 	raw Str = Str.escaped("a");
 	@controlflow$repeat(n, {
 		raw = @operators$concat(raw, raw);
 	});
 	text Text(raw);
-	@program$console!print(Str(sum(text)));
-	@program$console!print(Str.escaped("\n"));
+	console!print(Str(sum(text)));
+	console!print(Str.escaped("\n"));
 	return Unit();
 }

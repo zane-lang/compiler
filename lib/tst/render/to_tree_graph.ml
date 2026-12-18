@@ -161,13 +161,17 @@ let definition = function
   | Decl.Variant cs -> ("variant", map_seq (fun (n, t) -> Leaf (n ^ " : " ^ Ty.to_string t)) cs)
   | Decl.Enum ms -> ("enum", map_seq (fun m -> Leaf m) ms)
   | Decl.Distinct t -> ("distinct", ty t)
-  | Decl.Handle ({ Handle.c_type; set; free }, kind) ->
+  | Decl.Handle ({ Handle.c_type; set; free; extern }, kind) ->
       let kind = match kind with Decl.Capability -> "capability" | Decl.Outside -> "outside" | Decl.Data -> "data" in
       ( "handle",
         fields
           ([ ("kind", Leaf kind); ("cType", Leaf c_type) ]
           @ Option.fold ~none:[] ~some:(fun v -> [ ("set", Leaf v) ]) set
-          @ Option.fold ~none:[] ~some:(fun v -> [ ("free", Leaf v) ]) free) )
+          @ Option.fold ~none:[] ~some:(fun v -> [ ("free", Leaf v) ]) free
+          @ Option.fold ~none:[]
+              ~some:(fun { Handle.global; init } ->
+                ("global", Leaf global) :: Option.fold ~none:[] ~some:(fun v -> [ ("init", Leaf v) ]) init)
+              extern) )
 
 let decl ~bodies (d : Decl.t) =
   let with_body xs = if bodies then xs else [] in

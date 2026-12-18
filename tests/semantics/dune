@@ -280,8 +280,8 @@
 ; instances included.
 ;
 ; `typing/reject` is one build that fails every way the passes can report: one
-; file per area in the root package `bad`, and `lib`, a dependency that reaches
-; for `@program$`. As with `assembly/reject` above, the golden file is what shows every
+; file per area in the root package `bad`, and `lib`, a dependency that writes
+; the console it is passed. As with `assembly/reject` above, the golden file is what shows every
 ; problem was reported in one run. `typing/exiting` is a root whose `main` can
 ; exit, which the runtime, calling it from no block, has nothing for.
 ;

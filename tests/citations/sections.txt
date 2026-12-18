@@ -1,4 +1,4 @@
-# The numbered headings of zane-lang/spec at bc40660063176e90470fee25d95e5ed9145d77d5; written by `just spec-sections`.
+# The numbered headings of zane-lang/spec at ea425608ea844e125e1bee25f3ae67cb9acee5e6; written by `just spec-sections`.
 adt.md §1
 adt.md §2
 adt.md §2.1
@@ -406,6 +406,7 @@ glossary.md §4.29
 glossary.md §4.30
 glossary.md §4.31
 glossary.md §4.32
+glossary.md §4.33
 lexical.md §1
 lexical.md §2
 lexical.md §3

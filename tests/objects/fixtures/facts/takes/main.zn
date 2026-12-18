@@ -6,18 +6,18 @@ package takes;
 import taking$;
 
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	kept String = String(n);
 	fresh Text = Text(@operators$concat(kept, String.escaped("!")));
 	copied Text = Text(kept);
 	made Text = named(n);
 	held Held[String] = Held(@operators$concat(String.escaped("h"), kept));
-	@program$console!print(@operators$concat(fresh.value, String.escaped(" ")));
-	@program$console!print(@operators$concat(copied.value, String.escaped(" ")));
-	@program$console!print(@operators$concat(kept, String.escaped(" ")));
-	@program$console!print(@operators$concat(made.value, String.escaped(" ")));
-	@program$console!print(@operators$concat(held.value, String.escaped("\n")));
+	console!print(@operators$concat(fresh.value, String.escaped(" ")));
+	console!print(@operators$concat(copied.value, String.escaped(" ")));
+	console!print(@operators$concat(kept, String.escaped(" ")));
+	console!print(@operators$concat(made.value, String.escaped(" ")));
+	console!print(@operators$concat(held.value, String.escaped("\n")));
 	return Unit();
 }

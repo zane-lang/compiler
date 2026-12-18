@@ -30,11 +30,17 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -160,22 +166,22 @@ Weapon{ rate Int(1); damage Int = comptime fib(Int(10)); } => init{ rate; damage
 /// Locals a marked call names (effects.md §5.6): each is computed at compile
 /// time from the statements before the call, in every build, unoptimized
 /// included.
-Unit locals() {
+Unit locals(this Out) mut {
 	// A local bound to a literal, and one computed from it.
 	seed Int(6);
-	check(@operators$equal(comptime fib(seed), Int(8)));
+	this!check(@operators$equal(comptime fib(seed), Int(8)));
 	next Int = @operators$add(seed, Int(1));
-	check(@operators$equal(comptime fib(next), Int(13)));
+	this!check(@operators$equal(comptime fib(next), Int(13)));
 	// A marked call in another's arguments computes the local it names
 	// itself.
-	check(@operators$equal(comptime double(comptime fib(seed)), Int(16)));
+	this!check(@operators$equal(comptime double(comptime fib(seed)), Int(16)));
 
 	// A local assigned again before the call, and again after it.
 	x Int(1);
 	x = @operators$add(x, Int(4));
-	check(@operators$equal(comptime double(x), Int(10)));
+	this!check(@operators$equal(comptime double(x), Int(10)));
 	x = comptime double(x);
-	check(@operators$equal(x, Int(10)));
+	this!check(@operators$equal(x, Int(10)));
 
 	// A local a loop computes, and a list a `!` call fills.
 	total Int(0);
@@ -183,81 +189,81 @@ Unit locals() {
 	i!to(Int(4)) {
 		total = @operators$add(total, i);
 	}
-	check(@operators$equal(comptime double(total), Int(20)));
-	check(@operators$equal(comptime double(i), Int(10)));
+	this!check(@operators$equal(comptime double(total), Int(20)));
+	this!check(@operators$equal(comptime double(i), Int(10)));
 	values List[Int] = @primitives$List(Int);
 	values!push(Int(3));
 	values!push(Int(4));
-	check(@operators$equal(comptime values:size(), Int(2)));
+	this!check(@operators$equal(comptime values:size(), Int(2)));
 
 	// A local bound inside a branch, and one the branch assigns before the
 	// call: the branch runs at most once.
 	if(true) {
 		inner Int = @operators$add(x, Int(1));
-		check(@operators$equal(comptime double(inner), Int(22)));
+		this!check(@operators$equal(comptime double(inner), Int(22)));
 		x = Int(7);
-		check(@operators$equal(comptime double(x), Int(14)));
+		this!check(@operators$equal(comptime double(x), Int(14)));
 	}
 
 	// A local bound inside a loop's body is bound again on each run.
 	j Int(1);
 	j!to(Int(3)) {
 		k Int(7);
-		check(@operators$equal(comptime double(k), Int(14)));
+		this!check(@operators$equal(comptime double(k), Int(14)));
 	}
 
 	// A lambda-variable in the body, which the marked call is given.
 	triple Int(n Int) { return @operators$multiply(n, Int(3)); }
-	check(@operators$equal(comptime twice(triple, Int(2)), Int(18)));
-
-	// A local bound to another marked call's value, which reads the build's
-	// arguments.
-	given Int = comptime count(@program$runtime);
-	check(@operators$equal(comptime double(given), Int(4)));
+	this!check(@operators$equal(comptime twice(triple, Int(2)), Int(18)));
 	return Unit();
 }
 
-Unit main() {
-	locals();
+Unit main(out Out, runtime @runtime$Runtime) {
+	out!locals();
+
+	// A local bound to another marked call's value, which reads the build's
+	// arguments through the entry point's runtime.
+	given Int = comptime count(runtime);
+	out!check(@operators$equal(comptime double(given), Int(4)));
 
 	// A scalar of each kind.
-	check(@operators$equal(base, Int(610)));
-	check(@operators$equal(derived, Int(55)));
+	out!check(@operators$equal(base, Int(610)));
+	out!check(@operators$equal(derived, Int(55)));
 	f Float = comptime @operators$divide(Float(1.0), Float(4.0));
-	check(@operators$equal(f, Float(0.25)));
+	out!check(@operators$equal(f, Float(0.25)));
 	b Bool = comptime @operators$lessThan(fib(Int(10)), Int(100));
-	check(b);
+	out!check(b);
 
 	// Values: a struct, a variant's case, a string and a list.
 	v Vec = comptime Vec(fib(Int(6)), fib(Int(7)));
-	check(@operators$equal(v.x, Int(8)));
-	check(@operators$equal(v.y, Int(13)));
-	check(@operators$equal(corners(comptime biggest(Int(20))), Int(60)));
-	check(@operators$equal(corners(comptime biggest(Int(2))), Int(0)));
+	out!check(@operators$equal(v.x, Int(8)));
+	out!check(@operators$equal(v.y, Int(13)));
+	out!check(@operators$equal(corners(comptime biggest(Int(20))), Int(60)));
+	out!check(@operators$equal(corners(comptime biggest(Int(2))), Int(0)));
 	s String = comptime repeated(String("ab"), Int(3));
-	check(@operators$equal(s, String("ababab")));
+	out!check(@operators$equal(s, String("ababab")));
 	l List[Int] = comptime squares(Int(5));
-	check(@operators$equal(l:size(), Int(5)));
-	check(@operators$equal(l[Int(5)], Int(25)));
+	out!check(@operators$equal(l:size(), Int(5)));
+	out!check(@operators$equal(l[Int(5)], Int(25)));
 	l!push(Int(36));
-	check(@operators$equal(l:size(), Int(6)));
+	out!check(@operators$equal(l:size(), Int(6)));
 
 	// A method call on a constant, a marked call in another's arguments,
 	// and a call through a function value.
-	check(@operators$equal(summed, Int(7)));
-	check(@operators$equal(comptime double(comptime fib(Int(12))), Int(288)));
-	check(@operators$equal(comptime twice(doubler, Int(5)), Int(20)));
-	check(@operators$equal(comptime doubler(Int(21)), Int(42)));
+	out!check(@operators$equal(summed, Int(7)));
+	out!check(@operators$equal(comptime double(comptime fib(Int(12))), Int(288)));
+	out!check(@operators$equal(comptime twice(doubler, Int(5)), Int(20)));
+	out!check(@operators$equal(comptime doubler(Int(21)), Int(42)));
 
 	// Handlers are evaluated with the call.
 	q Int = comptime divide(Int(7), Int(0)) ?? @operators$negate(Int(1));
-	check(@operators$equal(q, @operators$negate(Int(1))));
+	out!check(@operators$equal(q, @operators$negate(Int(1))));
 	r Int = comptime divide(Int(9), Int(0)) ? e {
 		resolve @operators$multiply(e, Int(10));
 	}
-	check(@operators$equal(r, Int(90)));
+	out!check(@operators$equal(r, Int(90)));
 	ok Int = comptime divide(Int(9), Int(3)) ?? Int(0);
-	check(@operators$equal(ok, Int(3)));
+	out!check(@operators$equal(ok, Int(3)));
 	m Int = comptime double(match (biggest(Int(20))) {
 		d dot => divide(d.y, d.x);
 		c circle => Int(0);
@@ -265,23 +271,23 @@ Unit main() {
 	} ? e {
 		resolve e;
 	});
-	check(@operators$equal(m, Int(4)));
+	out!check(@operators$equal(m, Int(4)));
 
 	// A default made by a marked call.
 	w Weapon{ rate = Int(3); }
-	check(@operators$equal(w.damage, Int(55)));
-	check(@operators$equal(w.rate, Int(3)));
+	out!check(@operators$equal(w.damage, Int(55)));
+	out!check(@operators$equal(w.rate, Int(3)));
 
 	// The arguments the build was started with, not the program's.
-	check(@operators$equal(comptime joined(@program$runtime), String("alpha,beta gamma")));
-	check(@operators$equal(comptime count(@program$runtime), Int(2)));
-	check(@operators$equal(@program$runtime:arguments():size(), Int(0)));
+	out!check(@operators$equal(comptime joined(runtime), String("alpha,beta gamma")));
+	out!check(@operators$equal(comptime count(runtime), Int(2)));
+	out!check(@operators$equal(runtime:arguments():size(), Int(0)));
 	// The build machine's clock, read twice in one marked call.
-	check(comptime ordered(@program$runtime));
+	out!check(comptime ordered(runtime));
 	// A lambda given to the marked call reads inside it.
-	check(@operators$equal(comptime twice(Int(x Int) { return @operators$add(x, count(@program$runtime)); }, Int(1)), Int(5)));
+	out!check(@operators$equal(comptime twice(Int(x Int) { return @operators$add(x, count(runtime)); }, Int(1)), Int(5)));
 
 	// Several times the steps one implicit fold may take (5,000,000).
-	check(@operators$equal(comptime counted(Int(3000000)), Int(4500001500000)));
+	out!check(@operators$equal(comptime counted(Int(3000000)), Int(4500001500000)));
 	return Unit();
 }

@@ -7,33 +7,39 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
 type Port = #struct { n Int; }
 Port(n Int) => init{ n; }
 
-Unit main() {
+Unit main(out Out) {
 	p Port(Int(1));
 	q Port(Int(2));
 	row @primitives$ArrayRef[&Port, 2] = @primitives$ArrayRef.refs([p, q]);
 	x &Port = row[Int(1)];
-	check(String("element read"), @operators$equal(x.n, Int(1)));
-	check(String("element field read"), @operators$equal(row[Int(2)].n, Int(2)));
+	out!check(String("element read"), @operators$equal(x.n, Int(1)));
+	out!check(String("element field read"), @operators$equal(row[Int(2)].n, Int(2)));
 	row[Int(1)] = q;
-	check(String("a copied reference keeps its owner"), @operators$equal(x.n, Int(1)));
-	check(String("the element names its new owner"), @operators$equal(row[Int(1)].n, Int(2)));
+	out!check(String("a copied reference keeps its owner"), @operators$equal(x.n, Int(1)));
+	out!check(String("the element names its new owner"), @operators$equal(row[Int(1)].n, Int(2)));
 	p = Port(Int(3));
-	check(String("the copy observes an overwrite"), @operators$equal(x.n, Int(3)));
+	out!check(String("the copy observes an overwrite"), @operators$equal(x.n, Int(3)));
 	return Unit();
 }

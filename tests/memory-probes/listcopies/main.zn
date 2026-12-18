@@ -10,16 +10,22 @@ alias List[T Type] = @primitives$List[T];
 alias ListRef[T Either] = @primitives$ListRef[T];
 alias Words = List[String];
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -51,55 +57,55 @@ Int grownSize(words List[String]) {
 	return mine:size();
 }
 
-Unit main() {
+Unit main(out Out) {
 	a List[String] = @primitives$List(String);
 	a!push(String("one"));
 	a!push(String("two"));
 	b List[String] = a;
 	b!push(String("three"));
 	b[Int(1)] = String("changed");
-	check(String("a bound copy grows on its own"), @operators$equal(a:size(), Int(2)));
-	check(String("a bound copy's element is its own"), @operators$equal(a[Int(1)], String("one")));
-	check(String("the copy holds what was written"), @operators$conjoin(@operators$equal(b[Int(1)], String("changed")), @operators$equal(b:size(), Int(3))));
+	out!check(String("a bound copy grows on its own"), @operators$equal(a:size(), Int(2)));
+	out!check(String("a bound copy's element is its own"), @operators$equal(a[Int(1)], String("one")));
+	out!check(String("the copy holds what was written"), @operators$conjoin(@operators$equal(b[Int(1)], String("changed")), @operators$equal(b:size(), Int(3))));
 
 	a = b;
 	b!push(String("four"));
-	check(String("an assigned copy is independent"), @operators$conjoin(@operators$equal(a:size(), Int(3)), @operators$equal(b:size(), Int(4))));
+	out!check(String("an assigned copy is independent"), @operators$conjoin(@operators$equal(a:size(), Int(3)), @operators$equal(b:size(), Int(4))));
 
-	check(String("a borrowed list reads the caller's"), @operators$equal(sizeOf(a), Int(3)));
-	check(String("a copy in the callee leaves the caller's alone"), @operators$conjoin(@operators$equal(grownSize(a), Int(4)), @operators$equal(a:size(), Int(3))));
+	out!check(String("a borrowed list reads the caller's"), @operators$equal(sizeOf(a), Int(3)));
+	out!check(String("a copy in the callee leaves the caller's alone"), @operators$conjoin(@operators$equal(grownSize(a), Int(4)), @operators$equal(a:size(), Int(3))));
 
 	r List[String] = made(Int(5));
-	check(String("a returned list keeps its elements"), @operators$conjoin(@operators$equal(r:size(), Int(5)), @operators$equal(r[Int(5)], String("w5"))));
+	out!check(String("a returned list keeps its elements"), @operators$conjoin(@operators$equal(r:size(), Int(5)), @operators$equal(r[Int(5)], String("w5"))));
 
 	bag Bag(r, Int(5));
 	r!push(String("w6"));
-	check(String("a value struct holds a copy of the list"), @operators$equal(bag.words:size(), Int(5)));
+	out!check(String("a value struct holds a copy of the list"), @operators$equal(bag.words:size(), Int(5)));
 	other Bag = bag;
 	other.words[Int(1)] = String("first");
-	check(String("a copied struct's list is its own"), @operators$equal(bag.words[Int(1)], String("w1")));
+	out!check(String("a copied struct's list is its own"), @operators$equal(bag.words[Int(1)], String("w1")));
 
 	shelf Shelf(bag);
 	shelf.bag.words!push(String("shelved"));
-	check(String("a list in an owner's value field grows in place"), @operators$conjoin(@operators$equal(shelf.bag.words:size(), Int(6)), @operators$equal(bag.words:size(), Int(5))));
+	out!check(String("a list in an owner's value field grows in place"), @operators$conjoin(@operators$equal(shelf.bag.words:size(), Int(6)), @operators$equal(bag.words:size(), Int(5))));
 
 	nested List[List[String]] = @primitives$List(Words);
 	nested!push(a);
 	nested!push(a);
 	nested[Int(1)]!push(String("inner"));
-	check(String("lists nested in a list are each their own"), @operators$conjoin(@operators$equal(nested[Int(1)]:size(), Int(4)), @operators$equal(nested[Int(2)]:size(), Int(3))));
+	out!check(String("lists nested in a list are each their own"), @operators$conjoin(@operators$equal(nested[Int(1)]:size(), Int(4)), @operators$equal(nested[Int(2)]:size(), Int(3))));
 	copy List[List[String]] = nested;
 	copy[Int(2)][Int(1)] = String("deep");
-	check(String("a copy of a nested list is deep"), @operators$equal(nested[Int(2)][Int(1)], String("changed")));
+	out!check(String("a copy of a nested list is deep"), @operators$equal(nested[Int(2)][Int(1)], String("changed")));
 
 	owners ListRef[List[String]] = @primitives$ListRef(Words);
 	owners!push(a);
 	owners[Int(1)]!push(String("held"));
-	check(String("a list pushed into a ListRef is a copy"), @operators$conjoin(@operators$equal(owners[Int(1)]:size(), Int(4)), @operators$equal(a:size(), Int(3))));
+	out!check(String("a list pushed into a ListRef is a copy"), @operators$conjoin(@operators$equal(owners[Int(1)]:size(), Int(4)), @operators$equal(a:size(), Int(3))));
 
 	taken String = a!remove(Int(1));
-	check(String("remove moves out the first"), @operators$conjoin(@operators$equal(taken, String("changed")), @operators$equal(a[Int(1)], String("two"))));
+	out!check(String("remove moves out the first"), @operators$conjoin(@operators$equal(taken, String("changed")), @operators$equal(a[Int(1)], String("two"))));
 	swapped String = b!swapRemove(Int(1));
-	check(String("swapRemove moves the last into its place"), @operators$conjoin(@operators$equal(swapped, String("changed")), @operators$equal(b[Int(1)], String("four"))));
+	out!check(String("swapRemove moves the last into its place"), @operators$conjoin(@operators$equal(swapped, String("changed")), @operators$equal(b[Int(1)], String("four"))));
 	return Unit();
 }
