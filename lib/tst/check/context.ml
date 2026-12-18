@@ -51,10 +51,10 @@ type reads =
   | `Uses
   | `Verbs ]
 
-(* What a name an entry point's body binds to a capability type's one
-   instance reads as: [value], the instance, and [parameter], the parameter as
-   the language server shows it, which no checked code reads. A wrapper's
-   hidden name, which no program writes, has none. *)
+(* What an identifier an entry point's body binds to a capability type's
+   one instance reads as: [value], the instance, and [parameter], the
+   parameter as the language server shows it, which no checked code reads.
+   A wrapper's hidden identifier, which no program writes, has none. *)
 type instance = { value : Nodes.Expr.t; parameter : Nodes.Local.t option }
 
 type ctx = {
