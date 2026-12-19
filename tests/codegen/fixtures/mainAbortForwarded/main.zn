@@ -15,7 +15,7 @@ Int?String check(name String, ok @primitives$Bool) {
 	return Int(1);
 }
 
-Int?String main(console @runtime$Console) {
+Int?String main(console @capabilities$Console) {
 	passed Int = check(String("first"), true) ? reason {
 		abort reason;
 	}

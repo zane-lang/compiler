@@ -5,7 +5,7 @@ package boundsNegative;
 alias Int = @primitives$I64;
 alias String = @primitives$String;
 
-@primitives$Unit main(console @runtime$Console) {
+@primitives$Unit main(console @capabilities$Console) {
 	before String.escaped("before\n");
 	after String.escaped("after\n");
 	numbers @primitives$Array[Int, 2] = @primitives$Array([Int(1), Int(2)]);

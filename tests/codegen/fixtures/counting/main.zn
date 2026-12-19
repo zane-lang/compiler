@@ -62,7 +62,7 @@ Int factorial(n Int) {
 	return @operators$multiply(n, factorial(@operators$add(n, @operators$negate(Int(1)))));
 }
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	dot String(".");

@@ -8,7 +8,7 @@ alias String = @primitives$String;
 
 unused Int(1);
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	done String.escaped("main returns unit\n");
 	console!print(done);
 	return Unit();

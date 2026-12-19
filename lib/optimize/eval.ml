@@ -28,11 +28,11 @@ let output_text o = List.fold_left (fun n (c, _) -> match c with Text s -> n + S
 (* A run of a call marked `comptime` (docs/design/comptime.md): it is not
    optional, so no budget, depth or output cap ends it, and it may read
    capability-backed state, through capabilities that stand for the build
-   machine's own. [arguments] is what the runtime's `arguments` gives: the
+   machine's own. [arguments] is what `arguments` gives: the
    arguments the build was started with. [reads] counts the reads the run
    has made, and the package constants it has made, so that a call that
    made one is not remembered as a call that reads nothing. [read_arguments]
-   becomes true once the run reads the runtime's `arguments`, so the build
+   becomes true once the run reads `arguments`, so the build
    can mark an object whose code depends on them. [clock] gives the
    readings of the monotonic clock. *)
 type explicit = {
@@ -431,7 +431,7 @@ let texts run strings =
   let items = Array.of_list (List.map (fun a -> cell ?layout Ty.Handle (VText a)) strings) in
   VList { items; count = Array.length items; stride = fst (Ty.size_align Ty.Handle) }
 
-(* The build's arguments as the runtime's `arguments` gives the program
+(* The build's arguments as `arguments` gives the program
    its own (spec effects.md §6.6). *)
 let build_arguments run =
   match run.explicit with

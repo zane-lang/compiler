@@ -20,10 +20,10 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, label String, ok Bool) mut {
 	this.console!print(label);

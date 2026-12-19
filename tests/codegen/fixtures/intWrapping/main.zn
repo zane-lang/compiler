@@ -14,10 +14,10 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, label String, value String) mut {
 	this.console!print(@operators$concat(@operators$concat(label, value), String.escaped("\n")));
@@ -91,7 +91,7 @@ Unit report(this Out, args @primitives$List[String]) mut {
 	return Unit();
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	out!report(runtime:arguments());
 	return Unit();
 }

@@ -100,13 +100,13 @@ let name_value env ctx (n : N.Name_expr.t) =
         error env span (Printf.sprintf "%s is an intrinsic operation, and has no value form" (quote spelling))
       else begin
         (* The retired `@program$` values were named after the capability
-           types an entry point now receives in their place: `console`,
-           `runtime` and `filesystem`, each its type's name in lower case. *)
+           types an entry point now receives in their place: `console` and
+           `filesystem`, each its type's name in lower case. *)
         let retired =
           if ns = "program" then
             List.find_opt
               (fun p -> String.lowercase_ascii (snd (Intrinsic.prim_spelling p)) = text)
-              [ Intrinsic.Console; Intrinsic.Runtime; Intrinsic.Filesystem ]
+              [ Intrinsic.Console; Intrinsic.Filesystem ]
             |> Option.map (fun p -> Ty.to_string (Ty.prim_ty p))
           else None
         in

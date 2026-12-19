@@ -81,7 +81,7 @@ type fn =
   | Constant_end
   | Writeback
   | Arguments
-  (* The monotonic clock, in nanoseconds (`@runtime$monotonicNanoseconds`). *)
+  (* The monotonic clock, in nanoseconds (`@capabilities$Clock`'s `monotonicNanoseconds`). *)
   | Monotonic_ns
   (* The program's files (effects.md §6.7, runtime/files.c): a file read,
      written or appended to, the file kind of a path, a file or directory removed, a

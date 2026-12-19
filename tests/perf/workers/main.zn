@@ -19,7 +19,7 @@ Unit work(this S Type, step [Bool|this S] mut) mut {
 
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
-Int size(runtime @runtime$Runtime, fallback Int) {
+Int size(runtime @capabilities$Arguments, fallback Int) {
 	args List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
@@ -46,7 +46,7 @@ Machine(limit Int) {
 	return init{ ops; pc = Int(1); acc = Int(1); other = Int(7); ran = Int(0); limit; }
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	m Machine = Machine(size(runtime, Int(1000)));
 	m!work(Bool(this Machine) mut {
 		op Int = this.ops[this.pc];

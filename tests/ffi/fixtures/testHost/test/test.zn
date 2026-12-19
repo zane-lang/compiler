@@ -16,7 +16,7 @@ I64 callWidgets(base I64) foreign "call_widgets";
 
 triple I64(x I64) => @operators$multiply(x, I64(3)) export "test_triple";
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	console!print(String(callWidgets(I64(4))));
 	console!print(String.escaped("\n"));
 	console!print(String(triple(I64(5))));

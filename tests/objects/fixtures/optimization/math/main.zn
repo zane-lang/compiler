@@ -35,7 +35,7 @@ Int fib(n Int) {
     return add(fib(add(n, @operators$negate(Int(1)))), fib(add(n, @operators$negate(Int(2)))));
 }
 
-Int loud(this @runtime$Console, n Int) mut {
+Int loud(this @capabilities$Console, n Int) mut {
     this!print(@primitives$String.escaped("library\n"));
     return add(n, n);
 }

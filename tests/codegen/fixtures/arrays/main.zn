@@ -14,10 +14,10 @@ alias String = @primitives$String;
 alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");

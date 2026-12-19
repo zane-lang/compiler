@@ -262,11 +262,9 @@ let is_pool ty = Ty.is_prim Intrinsic.Worker_pool ty
 let pool_args ty =
   match Ty.prim_args Intrinsic.Worker_pool ty with Some [ Ty.Type t; Ty.Type s; Ty.Type e ] -> Some (t, s, e) | _ -> None
 
-(* `@runtime$Console`, `@runtime$Runtime` and `@filesystem$Filesystem`,
-   the types of the program's console, runtime and filesystem (effects.md
-   §6.6, §6.7), whose one instance each an entry point receives as a
-   capability parameter (§6.1): the intrinsic types the table marks as
-   capabilities. *)
+(* The types of `@capabilities$` (effects.md §6.6, §6.7), whose one
+   instance each an entry point receives as a capability parameter (§6.1):
+   the intrinsic types the table marks as capabilities. *)
 let is_runtime ty =
   match Ty.prim ty with Some (p, _) -> (Intrinsics.type_info p).Intrinsics.capability | None -> false
 

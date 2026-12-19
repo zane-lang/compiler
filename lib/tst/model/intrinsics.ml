@@ -1,6 +1,6 @@
 (* The intrinsic namespaces (syntax.md §2.7): what `@primitives$`,
-   `@concepts$`, `@operators$`, `@math$`, `@controlflow$`, `@runtime$`,
-   and `@filesystem$` hold, and the one instance of each capability type.
+   `@concepts$`, `@operators$`, `@math$`, `@controlflow$` and `@capabilities$`
+   hold, and the one instance of each capability type.
 
    They are not packages, so they are not read from source. Most intrinsic
    operations have exactly one signature. The overloads the spec states are
@@ -15,7 +15,7 @@
    The spec names the intrinsics its examples need and leaves the rest of each
    namespace open. The intrinsics here beyond those are this compiler's
    choice, made so that `core` can be written over them: the element access on
-   the container primitives and the runtime types' methods.
+   the container primitives and the capability types' methods.
 
    This module owns what the namespaces hold as data: each primitive type
    with its parameters, reference flag and capability flag ([types]), and
@@ -96,9 +96,12 @@ let types =
        `findAny` and `findPair`. A value type whose handle owns the block
        the runtime lays the set out in, as a `List`'s owns its elements. *)
     t I.Byte_set;
+    (* The capability types of `@capabilities$` (effects.md §6.6, §6.7),
+       each its own resource. *)
     t ~reference:true ~capability:true I.Console;
-    t ~reference:true ~capability:true I.Runtime;
-    (* The program's filesystem (effects.md §6.7). *)
+    t ~reference:true ~capability:true I.Arguments;
+    t ~reference:true ~capability:true I.Clock;
+    t ~reference:true ~capability:true I.Threads;
     t ~reference:true ~capability:true I.Filesystem;
   ]
 
@@ -113,14 +116,16 @@ let runtime p = Ty.prim_ty p
 let filesystem = Ty.prim_ty I.Filesystem
 let pool t s e = prim I.Worker_pool ~args:[ Ty.Type t; Ty.Type s; Ty.Type e ]
 
-(* The one instance of each capability type the compiler supplies: the
-   console and the runtime (effects.md §6.6) and the filesystem (§6.7).
+(* The one instance of each capability type the compiler supplies
+   (effects.md §6.6, §6.7).
    No program names one: an entry point receives it as a capability
    parameter (§6.1), and the name here is the instance's spelling inside
    the compiler, which lowering makes the symbol of its place. *)
 let instance = function
   | I.Console -> Some "@instance$console"
-  | I.Runtime -> Some "@instance$runtime"
+  | I.Arguments -> Some "@instance$arguments"
+  | I.Clock -> Some "@instance$clock"
+  | I.Threads -> Some "@instance$threads"
   | I.Filesystem -> Some "@instance$filesystem"
   | _ -> None
 
@@ -594,20 +599,22 @@ let methods =
         ~row:(I.make ?rests spelling (I.Runtime_call lowering)) params ret )
   in
   [
-    meth ~is_mut:true "runtime" "print" I.Print
+    meth ~is_mut:true "capabilities" "print" I.Print
       [ param "this" (runtime I.Console); param "text" (prim I.String) ]
       (prim I.Unit);
-    meth ~abort:(Some (prim I.Unit)) ~is_mut:true "runtime" "setThreads" I.Set_threads
-      [ param "this" (runtime I.Runtime); param "count" (prim I.I64) ]
+    (* The thread pool's size (concurrency.md §2.2). *)
+    meth ~abort:(Some (prim I.Unit)) ~is_mut:true "capabilities" "setThreads" I.Set_threads
+      [ param "this" (runtime I.Threads); param "count" (prim I.I64) ]
       (prim I.Unit);
-    meth ~is_mut:true "runtime" "setThreadsAuto" I.Set_threads_auto [ param "this" (runtime I.Runtime) ] (prim I.Unit);
-    (* The program's arguments, a read of the runtime (effects.md §6.6). *)
-    meth "runtime" "arguments" I.Arguments
-      [ param "this" (runtime I.Runtime) ]
+    meth ~is_mut:true "capabilities" "setThreadsAuto" I.Set_threads_auto [ param "this" (runtime I.Threads) ] (prim I.Unit);
+    (* The program's arguments, a read of capability-backed state
+       (effects.md §6.6). *)
+    meth "capabilities" "arguments" I.Arguments
+      [ param "this" (runtime I.Arguments) ]
       (prim I.List ~args:[ Ty.Type (prim I.String) ]);
-    (* The monotonic clock in nanoseconds, a read of the runtime: it never
+    (* The monotonic clock in nanoseconds, a read (effects.md §6.6): it never
        goes back, and a program uses only the difference of two readings. *)
-    meth "runtime" "monotonicNanoseconds" I.Monotonic_nanoseconds [ param "this" (runtime I.Runtime) ] (prim I.I64);
+    meth "capabilities" "monotonicNanoseconds" I.Monotonic_nanoseconds [ param "this" (runtime I.Clock) ] (prim I.I64);
   ]
   (* The program's filesystem (effects.md §6.7). A path is a string's bytes. An
      operation that fails aborts with a code, the same on every system: 1
@@ -619,18 +626,18 @@ let methods =
   @ (let files = param "this" filesystem and path = param "path" (prim I.String) in
      let fails = Some (prim I.I64) in
      [
-       meth ~abort:fails "filesystem" "readFile" (I.File I.Read_file) [ files; path ] (prim I.String);
-       meth ~abort:fails ~is_mut:true "filesystem" "writeFile" (I.File I.Write_file) [ files; path; param "bytes" (prim I.String) ] (prim I.Unit);
-       meth ~abort:fails ~is_mut:true "filesystem" "appendFile" (I.File I.Append_file) [ files; path; param "bytes" (prim I.String) ] (prim I.Unit);
+       meth ~abort:fails "capabilities" "readFile" (I.File I.Read_file) [ files; path ] (prim I.String);
+       meth ~abort:fails ~is_mut:true "capabilities" "writeFile" (I.File I.Write_file) [ files; path; param "bytes" (prim I.String) ] (prim I.Unit);
+       meth ~abort:fails ~is_mut:true "capabilities" "appendFile" (I.File I.Append_file) [ files; path; param "bytes" (prim I.String) ] (prim I.Unit);
        (* 0 when nothing is at the path, 1 a file, 2 a directory, 3 anything
           else. *)
-       meth "filesystem" "fileKind" (I.File I.File_kind) [ files; path ] (prim I.I64);
-       meth ~abort:fails ~is_mut:true "filesystem" "removeFile" (I.File I.Remove_file) [ files; path ] (prim I.Unit);
-       meth ~abort:fails ~is_mut:true "filesystem" "makeDirectory" (I.File I.Make_directory) [ files; path ] (prim I.Unit);
-       meth ~abort:fails ~is_mut:true "filesystem" "removeDirectory" (I.File I.Remove_directory) [ files; path ] (prim I.Unit);
+       meth "capabilities" "fileKind" (I.File I.File_kind) [ files; path ] (prim I.I64);
+       meth ~abort:fails ~is_mut:true "capabilities" "removeFile" (I.File I.Remove_file) [ files; path ] (prim I.Unit);
+       meth ~abort:fails ~is_mut:true "capabilities" "makeDirectory" (I.File I.Make_directory) [ files; path ] (prim I.Unit);
+       meth ~abort:fails ~is_mut:true "capabilities" "removeDirectory" (I.File I.Remove_directory) [ files; path ] (prim I.Unit);
        (* The names in a directory, in bytewise order. *)
-       meth ~abort:fails "filesystem" "listDirectory" (I.File I.List_directory) [ files; path ] (prim I.List ~args:[ Ty.Type (prim I.String) ]);
-       meth ~abort:fails ~is_mut:true "filesystem" "rename" (I.File I.Rename)
+       meth ~abort:fails "capabilities" "listDirectory" (I.File I.List_directory) [ files; path ] (prim I.List ~args:[ Ty.Type (prim I.String) ]);
+       meth ~abort:fails ~is_mut:true "capabilities" "rename" (I.File I.Rename)
          [ files; param "from" (prim I.String); param "to" (prim I.String) ]
          (prim I.Unit);
      ])
@@ -971,7 +978,7 @@ let functions = control_functions @ operator_functions @ math_functions
 let find_functions namespace name =
   List.filter_map (fun (key, s) -> if key = (namespace, name) then Some s else None) functions
 
-let namespaces = [ "primitives"; "concepts"; "operators"; "math"; "controlflow"; "runtime"; "filesystem" ]
+let namespaces = [ "primitives"; "concepts"; "operators"; "math"; "controlflow"; "capabilities" ]
 
 (* The concepts `@concepts$` names as types (types.md §2.7). *)
 let concept_names = List.map I.concept_name I.concepts

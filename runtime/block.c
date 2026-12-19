@@ -296,7 +296,7 @@ void zane_text_f64(zane_text *out, double value) {
 	zane_text_from_buffer(out, buffer, zane_format_float(buffer, sizeof buffer, value, 0));
 }
 
-/* `@runtime$Console`'s `print` (effects.md §6.6): exactly the string's
+/* `@capabilities$Console`'s `print` (effects.md §6.6): exactly the string's
    length in bytes, with no terminator and nothing added. */
 void zane_print(const zane_text *text) {
 	zane_output(text->bytes, (size_t)text->length);
@@ -490,7 +490,7 @@ int64_t zane_parse_f64_at(const zane_text *text, double *out, int64_t start, int
 	return zane_parse_f64(&view, out);
 }
 
-/* `@runtime$Runtime`'s `arguments` (effects.md §6.6): a new list of the
+/* `@capabilities$Arguments`'s `arguments` (effects.md §6.6): a new list of the
    program's arguments, each a string that owns a copy of its bytes. The
    list's block is as big as `zane_list_push` would have grown it to, and
    it and the strings' bytes are in the current scope's region, where the

@@ -26,8 +26,9 @@ let namespaces =
     ( "@controlflow$",
       "The control-flow intrinsics: branching, repetition, leaving an invocation, and running a worker \
        (control-flow.md §4)." );
-    ("@runtime$", "The types of the program's console and runtime, and their methods (effects.md §6.6).");
-    ("@filesystem$", "The type of the program's filesystem, and its methods (effects.md §6.7).");
+    ( "@capabilities$",
+      "The capability types the compiler supplies, the console, the arguments, the clock, the threads and the filesystem, and their \
+       methods (effects.md §6.6, §6.7)." );
   ]
 
 let types =
@@ -78,12 +79,18 @@ let types =
     ( "@primitives$EventSource",
       "A worker's event source: a timer that is ready each time its interval has passed. Build one with \
        `@primitives$EventSource.every` (concurrency.md §6.3)." );
-    ( "@runtime$Console",
+    ( "@capabilities$Console",
       "The program's console, which an entry point receives as a capability parameter. Its method `print` writes text (effects.md §6.6)." );
-    ( "@runtime$Runtime",
-      "The program's runtime, which an entry point receives as a capability parameter: the size of its thread pool, the program's \
-       arguments and the monotonic clock (effects.md §6.6, concurrency.md §2.2)." );
-    ( "@filesystem$Filesystem",
+    ( "@capabilities$Arguments",
+      "The arguments the program was started with, which an entry point receives as a capability parameter. Its method `arguments` reads \
+       them (effects.md §6.6)." );
+    ( "@capabilities$Clock",
+      "The system's monotonic clock, which an entry point receives as a capability parameter. Its method `monotonicNanoseconds` reads it \
+       (effects.md §6.6)." );
+    ( "@capabilities$Threads",
+      "The size of the runtime's thread pool, which an entry point receives as a capability parameter. Its methods `setThreads` and \
+       `setThreadsAuto` resize the pool (concurrency.md §2.2)." );
+    ( "@capabilities$Filesystem",
       "The program's filesystem, which an entry point receives as a capability parameter: files read, written and removed, and directories made, \
        listed and removed (effects.md §6.7)." );
     ( "@concepts$Int",
@@ -191,53 +198,53 @@ let math =
 
 let methods =
   [
-    ("@runtime$print", "Writes `text` to the console (effects.md §6.6).");
-    ( "@runtime$setThreads",
+    ("@capabilities$print", "Writes `text` to the console (effects.md §6.6).");
+    ( "@capabilities$setThreads",
       "Sizes the runtime's thread pool to `count` threads. A `count` below 1 aborts the call and leaves the pool \
        as it was (concurrency.md §2.2)." );
-    ("@runtime$setThreadsAuto", "Sizes the runtime's thread pool to the hardware's concurrency again (concurrency.md §2.2).");
-    ( "@filesystem$readFile",
+    ("@capabilities$setThreadsAuto", "Sizes the runtime's thread pool to the hardware's concurrency again (concurrency.md §2.2).");
+    ( "@capabilities$readFile",
       "The bytes of the file at `path`. Reading a file reads capability-backed state, so no fold evaluates \
        it and no memoized call makes it; a call marked `comptime` reads the build machine's file instead. \
        It aborts with 1 when nothing is at the path, 2 when permission is denied, 4 when a directory is \
        there, and 6 on any other failure (effects.md §6.7)." );
-    ( "@filesystem$writeFile",
+    ( "@capabilities$writeFile",
       "Makes the file at `path` hold `bytes`, made when it does not exist. It aborts with 1 when the \
        directory it would be in is missing, 2 when permission is denied, 4 when a directory is there or \
        the path goes through a file, and 6 on any other failure (effects.md §6.7)." );
-    ( "@filesystem$appendFile",
+    ( "@capabilities$appendFile",
       "Adds `bytes` to the end of the file at `path`, made when it does not exist. It aborts with 1 when \
        the directory it would be in is missing, 2 when permission is denied, 4 when a directory is there \
        or the path goes through a file, and 6 on any other failure (effects.md §6.7)." );
-    ( "@filesystem$fileKind",
+    ( "@capabilities$fileKind",
       "What is at `path`: 0 for nothing, 1 for a file, 2 for a directory, and 3 for anything else or for a \
        path the system cannot look at; a call marked `comptime` looks on the build machine (effects.md \
        §6.7)." );
-    ( "@filesystem$removeFile",
+    ( "@capabilities$removeFile",
       "Removes the file at `path`. It aborts with 1 when nothing is at the path, 2 when permission is \
        denied, 4 when a directory is there, and 6 on any other failure (effects.md §6.7)." );
-    ( "@filesystem$makeDirectory",
+    ( "@capabilities$makeDirectory",
       "Makes a new, empty directory at `path`. It aborts with 1 when the directory it would be in is \
        missing, 2 when permission is denied, 3 when a file or a directory is already there, 4 when the \
        path goes through a file, and 6 on any other failure (effects.md §6.7)." );
-    ( "@filesystem$removeDirectory",
+    ( "@capabilities$removeDirectory",
       "Removes the empty directory at `path`. It aborts with 1 when nothing is at the path, 2 when \
        permission is denied, 4 when a file is there, 5 when the directory still holds entries, and 6 on \
        any other failure (effects.md §6.7)." );
-    ( "@filesystem$listDirectory",
+    ( "@capabilities$listDirectory",
       "The names in the directory at `path`, without `.` and `..`, in bytewise order; a call marked \
        `comptime` lists the build machine's directory. It aborts with 1 when nothing is at the path, 2 \
        when permission is denied, 4 when a file is there, and 6 on any other failure, a failure partway \
        through the listing included (effects.md §6.7)." );
-    ( "@filesystem$rename",
+    ( "@capabilities$rename",
       "Moves the file or directory at `from` to `to`, replacing a file there. It aborts with 1 when nothing \
        is at `from`, 2 when permission is denied, 3 or 5 when a directory at `to` is not empty (systems \
        differ), 4 when a file and a directory would replace each other, and 6 on any other failure \
        (effects.md §6.7)." );
-    ("@runtime$arguments", "The arguments the program was started with (effects.md §6.6).");
-    ( "@runtime$monotonicNanoseconds",
+    ("@capabilities$arguments", "The arguments the program was started with (effects.md §6.6).");
+    ( "@capabilities$monotonicNanoseconds",
       "The monotonic clock in nanoseconds. A later reading is never smaller than an earlier one, and only \
-       the difference between two readings means anything. Like `arguments`, it reads the runtime, so no \
+       the difference between two readings means anything. Like `arguments`, it reads capability-backed state, so no \
        fold evaluates it and no memoized call makes it. A call marked `comptime` reads the build \
        machine's clock instead (effects.md §5.6)." );
     ( "@primitives$parseI64",

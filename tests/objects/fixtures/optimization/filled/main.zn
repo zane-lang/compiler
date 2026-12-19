@@ -31,10 +31,10 @@ List[Int] counting(n Int) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit print(this Out, n Int) mut {
 	this.console!print(@operators$concat(String(n), String.escaped("\n")));
@@ -65,7 +65,7 @@ Int trues(list List[Bool]) {
 	return total;
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	args List[String] = runtime:arguments();
 	at Int = args[Int(1)]:parseI64() ?? Int(1);
 	long List[Bool] = flags(Int(256));

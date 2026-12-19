@@ -49,10 +49,10 @@ Unit renew(this Session, id I32) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, text String) mut {
 	this.console!print(text);

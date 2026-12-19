@@ -31,7 +31,7 @@ Int markedEach(n Int, body @concepts$Block[@primitives$I64]) {
 	return n;
 }
 
-Int markedCount(runtime &@runtime$Runtime) => runtime:arguments():size();
+Int markedCount(args &@capabilities$Arguments) => args:arguments():size();
 
 /// A constructor that takes a block, which a `comptime` call marks no more
 /// than a verb that takes one.
@@ -42,7 +42,7 @@ MarkedRun(n Int, body @concepts$Block[@primitives$I64]) {
 	return init{ n; }
 }
 
-Int markedClock(runtime &@runtime$Runtime) => runtime:monotonicNanoseconds();
+Int markedClock(clock &@capabilities$Clock) => clock:monotonicNanoseconds();
 
 Int markedApply(f [Int|Int]) => f(Int(0));
 
@@ -67,9 +67,10 @@ Int markedParameter(n Int) {
 	return comptime markedSame(n);
 }
 
-/// An exported lambda, an entry point, so `runtime` names the runtime's one
-/// instance, which a `comptime` call may read through.
-markedForms Unit(runtime @runtime$Runtime) {
+/// An exported lambda, an entry point, so `args` and `clock` name the
+/// instances of their capability types, which a `comptime` call may read
+/// through.
+markedForms Unit(args @capabilities$Arguments, clock @capabilities$Clock) {
 	counter MarkedTally(Int(1));
 	// A `!` call writes its subject, which is run-time storage.
 	comptime counter!markedBump();
@@ -82,19 +83,19 @@ markedForms Unit(runtime @runtime$Runtime) {
 	// The result is built into the program, so it is a value type.
 	c ^MarkedSlot = comptime markedSlot();
 	// A read is made only inside a marked call, never in its arguments.
-	d Int = comptime markedSame(markedCount(runtime));
+	d Int = comptime markedSame(markedCount(args));
 	// The marked call itself may read: this one is accepted.
-	e Int = comptime markedCount(runtime);
+	e Int = comptime markedCount(args);
 	// A constant is had at compile time: so is a call on it.
 	f Int = comptime markedTally:markedPeek();
 	// A lambda given to a call that is not marked may run while the
 	// arguments are computed, so it may not read either.
-	g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(runtime); }));
+	g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(args); }));
 	// A lambda given to the marked call runs inside it: accepted.
-	h Int = comptime markedApply(Int(n Int) { return markedCount(runtime); });
+	h Int = comptime markedApply(Int(n Int) { return markedCount(args); });
 	// The clock is a read too: never in the arguments, and accepted inside.
-	i Int = comptime markedSame(runtime:monotonicNanoseconds());
-	j Int = comptime markedClock(runtime);
+	i Int = comptime markedSame(clock:monotonicNanoseconds());
+	j Int = comptime markedClock(clock);
 	return Unit();
 } export "bad_marked_forms";
 
@@ -111,12 +112,12 @@ Int?Int markedHandlers() {
 
 /// The locals a marked call names are computed at compile time, so each
 /// must depend only on literals, constants and other marked calls.
-markedLocals Int(runtime @runtime$Runtime, n Int) {
+markedLocals Int(args @capabilities$Arguments, n Int) {
 	// A local computed from a parameter.
 	m Int = @operators$add(n, Int(1));
 	a Int = comptime markedSame(m);
 	// A local that reads capability-backed state outside a marked call.
-	r Int = markedCount(runtime);
+	r Int = markedCount(args);
 	b Int = comptime markedSame(r);
 	// A local written again in a block that runs more than once around the
 	// call.

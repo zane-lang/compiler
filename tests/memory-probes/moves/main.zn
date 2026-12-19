@@ -24,10 +24,10 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 }
 
 type Sink = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Sink(console &@runtime$Console) => init{ console; }
+Sink(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Sink, text String) mut {
 	this.console!print(text);

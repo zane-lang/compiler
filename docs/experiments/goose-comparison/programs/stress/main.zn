@@ -54,7 +54,7 @@ Int count(e Expr) => match (e) {
 	p mul => Int(1) + count(p.left) + count(p.right);
 }
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	console Console(console);
 	total Int = Int(0);
 	nodes Int = Int(0);

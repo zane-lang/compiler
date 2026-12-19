@@ -9,7 +9,7 @@ alias String = @primitives$String;
 
 unused Int(1);
 
-String main(console @runtime$Console) {
+String main(console @capabilities$Console) {
 	done String.escaped("main returns a string\n");
 	console!print(done);
 	return @operators$concat(String("owned "), String("text"));

@@ -25,10 +25,10 @@ Size scale(this Count, T Type) => Size(@operators$multiply(this.n, Int(5)));
 (this Count)[i Int, T Type] => this.n;
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit sayInt(this Out, n Int) mut {
 	this.console!print(String(n));

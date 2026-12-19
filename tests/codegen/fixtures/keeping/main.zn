@@ -35,10 +35,10 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 }
 
 type Sink = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Sink(console &@runtime$Console) => init{ console; }
+Sink(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Sink, ok Bool) mut {
 	yes String.escaped("yes\n");

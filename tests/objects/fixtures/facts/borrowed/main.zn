@@ -22,7 +22,7 @@ Float total(field &Field, depth Int) {
 	return @operators$add(field.xs[Int(1)], field.ys[Int(1)]);
 }
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	xs ^ListRef[Float] = @primitives$ListRef(Float);
 	ys ^ListRef[Float] = @primitives$ListRef(Float);
 	xs!push(Float(1.5));

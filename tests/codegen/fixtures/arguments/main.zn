@@ -24,10 +24,10 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
@@ -58,7 +58,7 @@ Int integer(text String, fallback Int) => text:parseI64() ? e {
 	resolve fallback;
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	out!check(@operators$equal(squares(), Int(385)));
 
 	// Text the source fixes is read while the program compiles.

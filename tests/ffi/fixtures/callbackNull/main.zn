@@ -11,7 +11,7 @@ type Obj = #handle{ cType = "obj_t"; free = "obj_free"; }
 
 I64 withNull(f [I64|Obj]) foreign "with_null";
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	console!print(String.escaped("before\n"));
 	n I64 = withNull(I64(o Obj) {
 		return I64(1);

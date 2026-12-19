@@ -66,7 +66,7 @@ Float step(this Field, moved Int) mut {
 	return sum;
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	points Int = argument(args, Int(1));
 	moved Int = argument(args, Int(2));

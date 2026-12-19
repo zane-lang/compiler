@@ -19,10 +19,10 @@ Unit to(this Int, end Int, body @concepts$Block) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(@operators$concat(text, String.escaped("\n")));

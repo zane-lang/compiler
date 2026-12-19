@@ -7,7 +7,7 @@ alias I32 = @primitives$I32;
 alias I64 = @primitives$I64;
 alias String = @primitives$String;
 
-@primitives$Unit main(console @runtime$Console) {
+@primitives$Unit main(console @capabilities$Console) {
 	before String.escaped("before\n");
 	after String.escaped("after\n");
 	keys @primitives$List[I64] = @primitives$List(I64);

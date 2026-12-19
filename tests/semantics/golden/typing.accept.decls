@@ -280,9 +280,9 @@
     │   ├── decls[105] > type:
     │   │   ├── name: Out #131
     │   │   ├── kind: reference
-    │   │   └── struct[0]: console : &@runtime$Console
+    │   │   └── struct[0]: console : &@capabilities$Console
     │   ├── decls[106] > verb:
-    │   │   └── signature: Out(&@runtime$Console) #132
+    │   │   └── signature: Out(&@capabilities$Console) #132
     │   ├── decls[107] > verb:
     │   │   └── signature: @primitives$Unit say(this app$Out, @primitives$String) mut #133
     │   ├── decls[108] > verb:

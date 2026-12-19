@@ -53,10 +53,10 @@ Int growAndGive(this ListRef[^Row], n Int) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 /// A list made by a call, which prints `list ` when it runs.
 ^Row made(this Out) mut {

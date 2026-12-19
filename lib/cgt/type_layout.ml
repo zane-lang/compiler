@@ -72,7 +72,7 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
      types are below. *)
   | Tty.Intrinsic _
     when match Tty.prim t with
-         | Some ((Ti.Console | Ti.Runtime | Ti.Filesystem), _) | None -> false
+         | Some ((Ti.Console | Ti.Arguments | Ti.Clock | Ti.Threads | Ti.Filesystem), _) | None -> false
          | Some (_, args) -> args = [] -> (
       match Tty.prim t with
       | Some (Ti.Unit, _) -> Nodes.Ty.Void
@@ -86,7 +86,7 @@ let rec shape st span (t : Tty.t) : Nodes.Ty.t =
       | Some (Ti.Event_source, _) -> Nodes.Ty.I64
       | Some
           ( ( Ti.String | Ti.Array | Ti.Array_ref | Ti.List | Ti.List_ref | Ti.Worker_pool | Ti.Byte_set | Ti.Console
-            | Ti.Runtime | Ti.Filesystem ),
+            | Ti.Arguments | Ti.Clock | Ti.Threads | Ti.Filesystem ),
             _ )
       | None ->
           unhandled span t)

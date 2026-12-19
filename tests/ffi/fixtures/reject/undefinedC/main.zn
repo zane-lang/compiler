@@ -10,7 +10,7 @@ alias String = @primitives$String;
 I64 here(x I64) foreign "defined_here";
 I64 nowhere(x I64) foreign "defined_nowhere";
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	console!print(String(here(I64(1))));
 	console!print(String(nowhere(I64(1))));
 	return Unit();

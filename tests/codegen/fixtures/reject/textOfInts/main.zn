@@ -6,7 +6,7 @@ alias I64 = @primitives$I64;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	numbers @primitives$List[I64] = @primitives$List(I64);
 	numbers!push(I64(65));
 	console!print(numbers:text());

@@ -2,7 +2,7 @@
 /// (types.md §2.7), and a guest to it handed to the runtime's console.
 package hello;
 
-@primitives$Unit main(console @runtime$Console) {
+@primitives$Unit main(console @capabilities$Console) {
 	text @primitives$String("hello world");
 	console!print(text);
 	return @primitives$Unit();

@@ -1255,24 +1255,24 @@
     │   ├── decls[105] > type:
     │   │   ├── name: Out #131
     │   │   ├── kind: reference
-    │   │   └── struct[0]: console : &@runtime$Console
+    │   │   └── struct[0]: console : &@capabilities$Console
     │   ├── decls[106] > verb:
-    │   │   ├── signature: Out(&@runtime$Console) #132
-    │   │   ├── params[0]: console #98 : &@runtime$Console
+    │   │   ├── signature: Out(&@capabilities$Console) #132
+    │   │   ├── params[0]: console #98 : &@capabilities$Console
     │   │   └── body[0] > return > init:
     │   │       ├── type: app$Out
     │   │       └── fields[0] > field:
     │   │           ├── name: console (slot 0)
-    │   │           └── value: console #98 : &@runtime$Console
+    │   │           └── value: console #98 : &@capabilities$Console
     │   ├── decls[107] > verb:
     │   │   ├── signature: @primitives$Unit say(this app$Out, @primitives$String) mut #133
     │   │   ├── params[0]: this #99 : app$Out
     │   │   ├── params[1]: text #100 : @primitives$String
     │   │   ├── body[0] > do > call:
     │   │   │   ├── type: @primitives$Unit
-    │   │   │   ├── callee: @runtime$print
+    │   │   │   ├── callee: @capabilities$print
     │   │   │   ├── args[0] > field:
-    │   │   │   │   ├── type: &@runtime$Console
+    │   │   │   │   ├── type: &@capabilities$Console
     │   │   │   │   ├── target: this #99 : app$Out
     │   │   │   │   └── field: console (slot 0)
     │   │   │   └── args[1]: text #100 : @primitives$String
@@ -1462,7 +1462,7 @@
     │   │   │   └── value > construct:
     │   │   │       ├── type: app$Out
     │   │   │       ├── ctor: Out #132
-    │   │   │       └── args[0]: @instance$console : @runtime$Console
+    │   │   │       └── args[0]: @instance$console : @capabilities$Console
     │   │   ├── body[1] > do > call:
     │   │   │   ├── type: @primitives$Unit
     │   │   │   ├── callee: say #133

@@ -6,7 +6,7 @@ alias I64 = @primitives$I64;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	words @primitives$List[String] = @primitives$List(String);
 	words!push(String("a"));
 	more @primitives$List[String] = @primitives$List(String);

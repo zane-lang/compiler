@@ -53,10 +53,10 @@ T run(this Hooks[T Either], value T) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 /// `n` is written only inside the type passed, which makes it a number
 /// parameter nonetheless.

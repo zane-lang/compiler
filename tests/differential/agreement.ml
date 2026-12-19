@@ -207,10 +207,10 @@ let source s =
   add "alias Values = @primitives$ListRef[%s];" s.name;
   add "";
   add "type Out = #struct {";
-  add "\tconsole &@runtime$Console;";
+  add "\tconsole &@capabilities$Console;";
   add "}";
   add "";
-  add "Out(console &@runtime$Console) => init{ console; }";
+  add "Out(console &@capabilities$Console) => init{ console; }";
   add "";
   add "Unit show(this Out, value String) mut {";
   add "\tthis.console!print(@operators$concat(value, String.escaped(\"\\n\")));";

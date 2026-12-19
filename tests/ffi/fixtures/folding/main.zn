@@ -44,10 +44,10 @@ I64 pick(f [I64|Trio], t Trio) foreign "fold_pick";
 Trio remap(f [Trio|Trio], t Trio) foreign "fold_remap";
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, text String) mut {
 	this.console!print(text);

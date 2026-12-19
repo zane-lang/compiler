@@ -14,10 +14,10 @@ Name(value String) => init{ _value = value; }
 implicit String(name Name) => name._value;
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit line(this Out, text String) mut {
 	this.console!print(text);

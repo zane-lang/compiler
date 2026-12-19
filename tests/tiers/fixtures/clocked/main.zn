@@ -7,7 +7,7 @@ alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Int reading(runtime &@runtime$Runtime) => runtime:monotonicNanoseconds();
+Int reading(clock &@capabilities$Clock) => clock:monotonicNanoseconds();
 
 /// A sum that a call of its own makes, so tier 1 has a function to take.
 Int counted(stamp Int) {
@@ -18,8 +18,8 @@ Int counted(stamp Int) {
 	return @operators$add(total, @math$bitAnd(stamp, Int(0)));
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
-	stamp Int = comptime reading(runtime);
+Unit main(console @capabilities$Console, clock @capabilities$Clock) {
+	stamp Int = comptime reading(clock);
 	console!print(@operators$concat(String(counted(stamp)), String.escaped("\n")));
 	return Unit();
 }

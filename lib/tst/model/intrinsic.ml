@@ -33,7 +33,9 @@ type prim =
   | Event_source
   | Byte_set
   | Console
-  | Runtime
+  | Arguments
+  | Clock
+  | Threads
   | Filesystem
 
 (* The namespace and name a program writes for [p], as `@primitives$List`. *)
@@ -53,9 +55,11 @@ let prim_spelling = function
   | Worker_pool -> ("primitives", "WorkerPool")
   | Event_source -> ("primitives", "EventSource")
   | Byte_set -> ("primitives", "ByteSet")
-  | Console -> ("runtime", "Console")
-  | Runtime -> ("runtime", "Runtime")
-  | Filesystem -> ("filesystem", "Filesystem")
+  | Console -> ("capabilities", "Console")
+  | Arguments -> ("capabilities", "Arguments")
+  | Clock -> ("capabilities", "Clock")
+  | Threads -> ("capabilities", "Threads")
+  | Filesystem -> ("capabilities", "Filesystem")
 
 (* `@primitives$I64`, as a message writes it. *)
 let prim_text p =
@@ -65,7 +69,7 @@ let prim_text p =
 let prims =
   [
     U8; I32; I64; F32; F64; Bool; Unit; String; Array; Array_ref; List; List_ref; Worker_pool; Event_source;
-    Byte_set; Console; Runtime; Filesystem;
+    Byte_set; Console; Arguments; Clock; Threads; Filesystem;
   ]
 
 let prim_table =

@@ -245,7 +245,7 @@ void zane_pool_wake(void) {
 	pthread_mutex_unlock(&zane_pool);
 }
 
-/* `@runtime$Runtime`'s `setThreads` and `setThreadsAuto` (§2.4): the pool
+/* `@capabilities$Threads`'s `setThreads` and `setThreadsAuto` (§2.4): the pool
    resized, now or when it starts. A count below one resizes nothing and
    returns 0, and the lowered call then aborts. A count past the deques the pool can
    make, 2^24 less the program thread's, becomes that many; a system stops

@@ -27,7 +27,7 @@ I64 sum(text Text) {
 	return total;
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	args @primitives$List[Str] = runtime:arguments();
 	n I64 = args[I64(1)]:parseI64() ?? I64(0);
 	raw Str = Str.escaped("a");

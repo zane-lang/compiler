@@ -25,7 +25,7 @@ Unit fill(this ListRef[Float], x Float) mut {
 	return Unit();
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	x Float = args[Int(1)]:parseF64() ?? Float(0.0);
 	more ListRef[Float] = @primitives$ListRef(Float);

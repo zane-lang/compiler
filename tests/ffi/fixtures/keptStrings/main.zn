@@ -42,10 +42,10 @@ I64?Unit refused() {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, before I64, now I64) mut {
 	this.console!print(String(before));

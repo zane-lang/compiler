@@ -5,7 +5,7 @@ package noisy;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit shout(console @runtime$Console) {
+Unit shout(console @capabilities$Console) {
 	text String.escaped("hi\n");
 	console!print(text);
 	return Unit();

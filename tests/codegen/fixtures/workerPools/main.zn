@@ -16,7 +16,7 @@ package workerPools;
 alias I64 = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias Console = @runtime$Console;
+alias Console = @capabilities$Console;
 alias Pool[T Either, S Either, E Type] = @primitives$WorkerPool[T, S, E];
 alias Source = @primitives$EventSource;
 
@@ -27,12 +27,12 @@ implicit Bool(v @primitives$Bool) => init{ _value = v; }
 implicit @primitives$Bool(v Bool) => v._value;
 
 /// What `main` gives the rest of the program: the console and the
-/// runtime, which only its `mut` methods write.
+/// thread pool, which only its `mut` methods write.
 type Host = #struct {
 	console &Console;
-	runtime &@runtime$Runtime;
+	pool &@capabilities$Threads;
 }
-Host(console &Console, runtime &@runtime$Runtime) => init{ console; runtime; }
+Host(console &Console, pool &@capabilities$Threads) => init{ console; pool; }
 
 /// Marks a pool's scope ended: every line its workers print comes
 /// before it.
@@ -175,7 +175,7 @@ Unit counted(this Count, event I64) mut {
 /// Runs ten counters, publishing 55 events in all; the funnel checks the
 /// sum and the order once the last arrives, and the scope waits for it.
 Unit counting(this Host, threads I64) mut {
-	this.runtime!setThreads(threads) ? ignored {
+	this.pool!setThreads(threads) ? ignored {
 		resolve Unit();
 	}
 	@controlflow$branch(true, {
@@ -194,7 +194,7 @@ Unit counting(this Host, threads I64) mut {
 		});
 	});
 	this!drained();
-	this.runtime!setThreadsAuto();
+	this.pool!setThreadsAuto();
 	return Unit();
 }
 
@@ -238,8 +238,8 @@ Unit summing(this Pool[Summer, Printer, @primitives$Bool], table &Squares) mut {
 	return Unit();
 }
 
-Unit main(console Console, runtime @runtime$Runtime) {
-	host Host(console, runtime);
+Unit main(console Console, pool @capabilities$Threads) {
+	host Host(console, pool);
 	host!counting(I64(4));
 	// With one thread, the scope that ends the pool runs its work.
 	host!counting(I64(1));

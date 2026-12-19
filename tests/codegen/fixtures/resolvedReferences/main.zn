@@ -23,8 +23,8 @@ Unit bump(this Box) mut {
 	return b;
 }
 
-type Out = #struct { console &@runtime$Console; }
-Out(console &@runtime$Console) => init{ console; }
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, n I64) mut {
 	this.console!print(String(n));

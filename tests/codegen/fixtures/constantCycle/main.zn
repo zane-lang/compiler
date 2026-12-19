@@ -19,7 +19,7 @@ Int viaSpawn() {
 first Int = viaSpawn();
 second Int = @operators$add(first, Int(1));
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	console!print(String.escaped("unreached\n"));
 	return Unit();
 }

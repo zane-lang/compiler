@@ -230,9 +230,9 @@ class HoverTest(ServerTest):
         text = self.text.replace("return Unit();", "console!print(label);\n\treturn Unit();")
         self.client.change(self.main, text, version=5)
         value = self.hover("print(label", text=text)
-        self.assertIn("print(this @runtime$Console, text @primitives$String) mut", value)
+        self.assertIn("print(this @capabilities$Console, text @primitives$String) mut", value)
         self.assertIn("Writes `text` to the console", value)
-        self.assertIn("@runtime$Console", self.hover("console!print", offset=2, text=text))
+        self.assertIn("@capabilities$Console", self.hover("console!print", offset=2, text=text))
 
     def test_an_enum_member_and_an_enum_map(self):
         self.assertIn("Color.red", self.hover("red;"))
@@ -526,7 +526,7 @@ class CompletionTest(ServerTest):
 
     def test_the_intrinsic_namespaces_after_an_at(self):
         found = self.items(self.main, self.text.replace("return Unit();", "@|\n\treturn Unit();"))
-        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "runtime", "filesystem"})
+        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "capabilities"})
         self.assertEqual(found["math"]["insertText"], "math$")
         self.assertIn("math functions", found["math"]["documentation"]["value"])
 
@@ -551,10 +551,10 @@ class CompletionTest(ServerTest):
     def test_the_methods_of_a_namespace_after_a_colon(self):
         found = self.complete(self.main, self.text.replace("return Unit();", "k = label:@primitives$byte|\n\treturn Unit();"))
         self.assertEqual(found, {"byteAt", "byteCount"})
-        found = self.complete(self.main, self.text.replace("return Unit();", "console!@runtime$pr|\n\treturn Unit();"))
+        found = self.complete(self.main, self.text.replace("return Unit();", "console!@capabilities$pr|\n\treturn Unit();"))
         self.assertEqual(found, {"print"})
         # `print` is `mut`, so it is called with `!`, never with `:`.
-        found = self.complete(self.main, self.text.replace("return Unit();", "console:@runtime$pr|\n\treturn Unit();"))
+        found = self.complete(self.main, self.text.replace("return Unit();", "console:@capabilities$pr|\n\treturn Unit();"))
         self.assertEqual(found, set())
         found = self.complete(self.main, self.text.replace("return Unit();", "console!@controlflow$|\n\treturn Unit();"))
         self.assertEqual(found, {"work", "register"})

@@ -6,7 +6,7 @@ package biglist;
 import core$;
 import bench$;
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	console Console(console);
 	runtime Runtime(runtime);
 	n Int = size(runtime, Int(1000));

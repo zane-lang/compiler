@@ -6,16 +6,16 @@ alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit print(this Out, n Int) mut {
     this.console!print(@operators$concat(String(n), String.escaped("\n")));
     return Unit();
 }
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
     // Outputs from a folded dependency call must stay before its result.
     out!print(out.console!math$loud(Int(21)));
     // The constant loop must fold across the dependency boundary.

@@ -50,7 +50,7 @@ Int scan(recs ListRef[Rec], idx ListRef[Int], reach Int) {
 	return sum;
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	n Int = argument(args, Int(1));
 	m Int = argument(args, Int(2));

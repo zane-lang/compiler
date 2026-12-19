@@ -15,7 +15,7 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Int rounds(runtime @runtime$Runtime) {
+Int rounds(runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return Int(10);
@@ -35,7 +35,7 @@ Int walk(start Int) {
 	return sum;
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	console!print(String.escaped("swap: started\n"));
 	total Int(0);
 	i Int(1);

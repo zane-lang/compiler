@@ -75,7 +75,7 @@ Unit hull(boats @concepts$Array[T Type, 2], U Type) => Unit();
 /// An array literal is no `Crock`, whatever its elements.
 Crock[T Type] /(left Crock[T Type], right Crock[T Type]) => left;
 
-Unit calls(runtime @runtime$Runtime) {
+Unit calls(arguments @capabilities$Arguments) {
 	a Int = paired(Int(1), Int(2));
 	b Int = paired(1, 2);
 	k Int = tallied(1, 2);
@@ -116,7 +116,7 @@ Unit calls(runtime @runtime$Runtime) {
 	i Int = count.raw ?? count.raw;
 	digits @primitives$String("7");
 	m @primitives$I64 = digits:parseI64();
-	args @primitives$List[@primitives$String] = runtime!arguments();
+	args @primitives$List[@primitives$String] = arguments!arguments();
 	j Int = parse(String("2")) ? err {
 		console Int = Int(0);
 	}
