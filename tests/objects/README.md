@@ -200,11 +200,18 @@ in the repository is Unicode.
 
 `arguments_test.py` checks the empty `STEM.arguments` marker that
 `--object` writes beside an object when a `comptime` call read the
-runtime's `arguments` (`docs/design/comptime.md` ct-K6). A root whose marked
+build's `arguments` (`docs/design/comptime.md` ct-K6). A root whose marked
 call reads them, directly or through a library's verb, gets the marker,
 also when the build was given no arguments; a root whose marked call reads
 nothing gets none; and a second build that reads nothing removes the marker
 the first build wrote.
+
+`clock_order_test.py` checks that an optimized build keeps the work a
+program times between the two clock readings around it (spec effects.md
+§6.6). The compiler adds no barrier at a reading, so the test holds LLVM's
+optimizations to the rule: it builds, for x86-64 Linux, `main` timing a loop
+once and three times inside an outer loop, and the optimized IR of `main`
+must hold a loop between every reading and the next.
 
 `memo_test.py` checks calls memoized while the program runs
 (docs/design/memoization.md). Its `memo` fixtures are programs, each built
