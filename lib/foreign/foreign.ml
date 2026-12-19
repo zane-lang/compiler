@@ -312,6 +312,40 @@ let archive ~triple dir (row : Settings.row) =
 (* One package's C: its interface headers read, its sources compiled, with
    the [fixed] flags and its own, those holding assembly emitted as objects
    for [triple] and [cpu], and its archives read. *)
+(* The variables a package defines, each with the object it is
+   (C_interface.t's [defined]), from what each source defines, by its
+   path, and the data symbols its object files define. An internal target
+   is an object of its source alone, so its name is qualified by the
+   source's path. A weak definition gives way to a strong one of its name,
+   as linking the package's modules makes it. An object file's symbols are
+   compared by name, since an object file keeps no record of aliases. *)
+let defined_objects (sources : (string * Clang.defined_variable list) list) object_data =
+  let entries =
+    List.concat_map
+      (fun (path, vars) ->
+        List.map
+          (fun (v : Clang.defined_variable) ->
+            (v.name, ((if v.internal then path ^ ":" ^ v.target else v.target), v.weak)))
+          vars)
+      sources
+    @ List.map (fun n -> (n, (n, false))) object_data
+  in
+  let kept = Hashtbl.create 64 in
+  let order =
+    List.filter_map
+      (fun (n, (o, weak)) ->
+        match Hashtbl.find_opt kept n with
+        | None ->
+            Hashtbl.replace kept n (o, weak);
+            Some n
+        | Some (_, true) when not weak ->
+            Hashtbl.replace kept n (o, weak);
+            None
+        | Some _ -> None)
+      entries
+  in
+  List.map (fun n -> (n, fst (Hashtbl.find kept n))) order
+
 let compile_package ?cache ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
   let maps = Compile.prefix_maps ~dir ~headers in
   (* `-Wall` before the package's own settings: [warnings] shows what it
@@ -339,18 +373,9 @@ let compile_package ?cache ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
   let archive_row (row : Settings.row) = if row.setting = Settings.Archive then Some (archive ~triple dir row) else None in
   let archives = combine (List.filter_map archive_row rows) in
   let defined (sources : Compile.source list) assembled archives =
-    (* An internal target is an object of its source alone, so its name
-       is qualified by the source's path. An object file's symbols are
-       compared by name, since an object file keeps no record of aliases. *)
-    let of_source (s : Compile.source) =
-      List.map
-        (fun (name, target, internal) -> (name, if internal then s.path ^ ":" ^ target else target))
-        (Clang.defined_variables s.bitcode)
-    in
-    let itself n = (n, n) in
-    List.concat_map of_source sources
-    @ List.concat_map (fun a -> List.map itself a.contents.Objects.data) assembled
-    @ List.concat_map (fun a -> List.map itself a.held.Objects.data) archives
+    defined_objects
+      (List.map (fun (s : Compile.source) -> (s.path, Clang.defined_variables s.bitcode)) sources)
+      (List.concat_map (fun a -> a.contents.Objects.data) assembled @ List.concat_map (fun a -> a.held.Objects.data) archives)
   in
   let directed (((sources : Compile.source list), assembled), archives) =
     let renamed =

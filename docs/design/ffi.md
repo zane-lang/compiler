@@ -377,7 +377,11 @@ or the target of an alias a source makes, with `ZANE_ALIAS` or C's `alias`
 attribute; an internal target is qualified by its source's path, since
 another source's internal variable of that name is another object. An
 assembled object's or an archive's symbols pair with themselves, since an
-object file keeps no record of which symbols alias which. Pass 5
+object file keeps no record of which symbols alias which
+(`docs/spec-divergences.md` §24); a source holding file-scope assembly is
+one of these. A weak definition gives way to a strong one of its name in
+another source, as linking the package's modules makes it
+(`Foreign.defined_objects`). Pass 5
 types the instance an entry point's body receives as a TST
 `Foreign_global { symbol; package }`, naming the package that declares the
 capability's type.
