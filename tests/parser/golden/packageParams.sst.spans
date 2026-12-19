@@ -1,4 +1,4 @@
-package | package clap[App AppKind,  …  export clap[synth$Synth];
+package | package clap[App AppKind,  … t[Int], n]$make(xs[i], 3);
   decl Package | package clap[App AppKind, n @concepts$Int]
     name clap | clap
     generic_param | App AppKind
@@ -75,3 +75,66 @@ package | package clap[App AppKind,  …  export clap[synth$Synth];
         name_type | synth$Synth
           package synth | synth
           ident Synth | Synth
+  decl Import | import store[App.Params, 16]
+    import | import store[App.Params, 16]
+      package store | store
+    generic_arg Type | App.Params
+      type_expr Path | App.Params
+        name_type | App.Params
+          name_type | App
+            ident App | App
+          member Params | Params
+    generic_arg Number | 16
+  decl Verb | store[App.Params, 16]$Slot … st[Int], n]$make(xs[i], 3)
+    verb_decl Func | store[App.Params, 16]$Slot … st[Int], n]$make(xs[i], 3)
+      name slot | slot
+      param | xs Ints
+        name xs | xs
+        param_type Concrete | Ints
+          type_expr Path | Ints
+            name_type | Ints
+              ident Ints | Ints
+      param | i Int
+        name i | i
+        param_type Concrete | Int
+          type_expr Path | Int
+            name_type | Int
+              ident Int | Int
+      ret_type Safe | store[App.Params, 16]$Slot
+        type_expr Path | store[App.Params, 16]$Slot
+          name_type | store[App.Params, 16]$Slot
+            package store | store
+            instance_arg | App.Params
+              name_type | App.Params
+                name_type | App
+                  ident App | App
+                member Params | Params
+            instance_arg | 16
+              number 16 | 16
+            ident Slot | Slot
+      block | => store[List[Int], n]$make(xs[i], 3)
+        stat Ret | => store[List[Int], n]$make(xs[i], 3)
+          expr VerbCall | store[List[Int], n]$make(xs[i], 3)
+            verb_call Call function | store[List[Int], n]$make(xs[i], 3)
+              expr NameExpr | store[List[Int], n]$make
+                name_expr | store[List[Int], n]$make
+                  package store | store
+                  instance_arg | List[Int]
+                    name_type | List
+                      ident List | List
+                    instance_arg | Int
+                      name_type | Int
+                        ident Int | Int
+                  instance_arg | n
+                    number_ref n | n
+                  ident make | make
+              call_arg Value | xs[i]
+                expr Subscript | xs[i]
+                  expr NameExpr | xs
+                    name_expr | xs
+                      ident xs | xs
+                  expr NameExpr | i
+                    name_expr | i
+                      ident i | i
+              call_arg Value | 3
+                expr IntLit | 3

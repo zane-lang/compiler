@@ -59,8 +59,39 @@
     │   │       ├── name: Store
     │   │       └── is_type: true
     │   └── args[0] > number_ref: n
-    └── declarations[7] > export_line:
-        ├── path: clap
-        └── args[0]:
-            ├── qualifier: synth$Synth
-            └── args:
+    ├── declarations[7] > export_line:
+    │   ├── path: clap
+    │   └── args[0]:
+    │       ├── qualifier: synth$Synth
+    │       └── args:
+    ├── declarations[8] > import_decl:
+    │   ├── import > import_package:
+    │   │   └── package: store
+    │   ├── args[0]:
+    │   │   ├── qualifier: App.Params
+    │   │   └── args:
+    │   └── args[1] > number: 16
+    └── declarations[9] > func_decl:
+        ├── name: slot
+        ├── param[0]:
+        │   ├── name: xs
+        │   └── type:
+        │       ├── qualifier: Ints
+        │       └── args:
+        ├── param[1]:
+        │   ├── name: i
+        │   └── type:
+        │       ├── qualifier: Int
+        │       └── args:
+        ├── ret_type:
+        │   ├── qualifier: store[App.Params, 16]$Slot
+        │   └── args:
+        └── body > scope:
+            └── stat[0] > ret_stat > call:
+                ├── form: function
+                ├── callee: store[List[Int], n]$make
+                ├── args[0] > subscript:
+                │   ├── target: xs
+                │   └── args[0]: i
+                ├── args[1]: 3
+                └── abort: none

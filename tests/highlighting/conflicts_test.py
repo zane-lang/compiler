@@ -115,9 +115,13 @@ class DiscoveryTests(unittest.TestCase):
         # is an operand, so an operator after a type in an argument either
         # continues the operand's expression or follows a lambda's return
         # type: one more. `<` no longer opens a type argument list, which
-        # removes the three conflicts it had.
-        self.assertEqual(len(report['conflicts']), 16)
-        self.assertEqual(len({tuple(c['rules']) for c in report['conflicts']}), 16)
+        # removes the three conflicts it had. An instance's full name,
+        # `clap[synth$Synth]$name`, opens with a package's name and `[`, which
+        # a subscript does too, so the `$` after the `]` settles three more:
+        # the name before the `[`, and an argument read as a type argument or
+        # an instance's argument.
+        self.assertEqual(len(report['conflicts']), 19)
+        self.assertEqual(len({tuple(c['rules']) for c in report['conflicts']}), 19)
         # No generated file or authored conflict list is read by discovery.
         self.assertIn('conflicts: $ => [', result['editors/tree-sitter-zane/grammar.js'])
 

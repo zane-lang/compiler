@@ -25,16 +25,27 @@ let export_path library package =
 let rec name_type_text (x : Nodes.Name_type.t) =
   match x.Nodes.Name_type.node with
   | Ident s -> text s
-  | Qualified { package; ident } -> text package ^ "$" ^ text ident
+  | Qualified { package; args; ident } -> text package ^ instance_args_text args ^ "$" ^ text ident
   | Intrinsic { package; ident } -> "@" ^ text package ^ "$" ^ text ident
   | Member { owner; member } -> name_type_text owner ^ "." ^ text member
+
+(* `[synth$Synth, 8]`, an instance's arguments as written, or nothing. *)
+and instance_args_text = function
+  | [] -> ""
+  | args -> "[" ^ String.concat ", " (List.map instance_arg_text args) ^ "]"
+
+and instance_arg_text (a : Nodes.Name_type.instance_arg) =
+  match a.Nodes.Name_type.arg with
+  | Arg_type (name, args) -> name_type_text name ^ instance_args_text args
+  | Arg_number n -> n
+  | Arg_number_ref n -> text n
 
 let name_type_to_node (x : Nodes.Name_type.t) = Leaf (name_type_text x)
 
 let name_expr_to_node (x : Nodes.Name_expr.t) =
   match x.Nodes.Name_expr.node with
   | Ident s -> Leaf (text s)
-  | Qualified { package; ident } -> Leaf (text package ^ "$" ^ text ident)
+  | Qualified { package; args; ident } -> Leaf (text package ^ instance_args_text args ^ "$" ^ text ident)
   | Intrinsic { package; ident } -> Leaf ("@" ^ text package ^ "$" ^ text ident)
 
 (* Seven tokens, not twelve: the derived operators have been written out into

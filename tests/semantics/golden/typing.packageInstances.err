@@ -22,10 +22,18 @@ File "fixtures/typing/packageInstances/app/main.zn", line 16, characters 16-19:
 16 | import nums[3, Int] as n;
    |                ^^^
 Error: the parameter `n` of `nums` is a number parameter, and this argument is a type (packages.md §2.6)
-File "fixtures/typing/packageInstances/app/main.zn", line 17, characters 1-23:
-17 | import clap[good$Good];
-   | ^^^^^^^^^^^^^^^^^^^^^^
-Error: this compiler does not read an instance's members after its full name, as `clap[...]$member`; give the instance an alias, `import clap[...] as name;`, or import its members
+File "fixtures/typing/packageInstances/app/main.zn", line 27, characters 21-41:
+27 | String missing() => clap[good$Good]$nope();
+   |                     ^^^^^^^^^^^^^^^^^^^^
+Error: the package `clap[good$Good]` has no function `nope`
+File "fixtures/typing/packageInstances/app/main.zn", line 28, characters 21-25:
+28 | String aliased() => clap[Other]$name();
+   |                     ^^^^
+Error: this file imports the instance `clap[plain$Other]` as `o`, and spells its members `o$member`
+File "fixtures/typing/packageInstances/app/main.zn", line 29, characters 26-30:
+29 | String unknown() => clap[Nope]$name();
+   |                          ^^^^
+Error: no type named `Nope` is in scope
 File "fixtures/typing/packageInstances/clap/clap.zn", line 14, characters 17-21:
 14 | Int broken() => nope();
    |                 ^^^^

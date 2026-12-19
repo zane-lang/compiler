@@ -294,10 +294,10 @@ let resolve_head env scope (name : N.Name_type.t) : head =
               let hint = missing_import_hint env scope.file text ~members:(package_types env) in
               error env span (Printf.sprintf "no type named %s is in scope%s" (quote text) hint);
               Unknown))
-  | N.Name_type.Qualified { package = q; ident } -> (
-      match qualified env scope.file q.N.Name.text ident.N.Name.text ~members:(package_types env) with
-      | Error message ->
-          error env q.N.Name.span message;
+  | N.Name_type.Qualified { package = q; args = written; ident } -> (
+      match Package_instances.qualified env scope.file q written ident.N.Name.text ~members:(package_types env) with
+      | Error (where, message) ->
+          error env where message;
           Unknown
       | Ok (pkg, found, reachable) -> (
           Uses.add (Env.uses env) q.N.Name.span (Uses.Package pkg);

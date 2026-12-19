@@ -72,10 +72,10 @@ let name_value env ctx (n : N.Name_expr.t) =
                     (Printf.sprintf "no name %s is in scope%s" (quote text)
                        (missing_import_hint env ctx.file text ~members:(package_values env)));
                   invalid span)))
-  | N.Name_expr.Qualified { package = q; ident } -> (
-      match qualified env ctx.file q.N.Name.text ident.N.Name.text ~members:(package_values env) with
-      | Error message ->
-          error env q.N.Name.span message;
+  | N.Name_expr.Qualified { package = q; args = written; ident } -> (
+      match Package_instances.qualified env ctx.file q written ident.N.Name.text ~members:(package_values env) with
+      | Error (where, message) ->
+          error env where message;
           invalid span
       | Ok (pkg, found, reachable) -> (
           Uses.add (Env.uses env) q.N.Name.span (Uses.Package pkg);

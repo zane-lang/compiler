@@ -4,7 +4,7 @@
 package clap[App AppKind];
 
 import gui[App] as g;
-import store[App.Params, 16] as st;
+import store[App.Params, 16];
 
 alias Int = @primitives$I64;
 alias String = @primitives$String;
@@ -17,7 +17,8 @@ alias AppKind.Params = Type;
 String name() => App.name;
 Int voices() => App.voiceCount;
 Int width() => g$open(Int(640)).width;
-Int slots() => st$capacity();
+Int slots() => store[App.Params, 16]$capacity();
+g$Window window() => g$open(Int(320));
 
 /// Recursive, so the instance's code is a function of its own.
 Int countdown(n Int) {

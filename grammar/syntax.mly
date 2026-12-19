@@ -182,7 +182,9 @@ kind_and_any:
 (* A type argument list follows a type's name in `[ ]` (generics.md §4). A
    `[` after a type opens one; after a value it opens a subscript, which only
    an [app] takes, and a type is never an [app] -- so the casing of the name
-   to its left settles which (lexical.md §5). *)
+   to its left settles which (lexical.md §5). The one exception is a
+   package's name before an instance's arguments, `clap[synth$Synth]$name`,
+   which the `$` after the `]` settles ([instance_args]). *)
 %inline generics:
   | LBRACKET generics=separated_nonempty_list(COMMA, generic_arg) RBRACKET {
       generics
@@ -1791,7 +1793,10 @@ stat:
 %inline name_expr:
   | name=lname { name_expr $loc (Nodes.Name_expr.Ident name) }
   | pkg=lname DOLLAR name=lname {
-      name_expr $loc (Nodes.Name_expr.Qualified { package = pkg; ident = name })
+      name_expr $loc (Nodes.Name_expr.Qualified { package = pkg; args = []; ident = name })
+    }
+  | pkg=lname args=instance_args DOLLAR name=lname {
+      name_expr $loc (Nodes.Name_expr.Qualified { package = pkg; args; ident = name })
     }
   | AT pkg=lname DOLLAR name=lname {
       name_expr $loc (Nodes.Name_expr.Intrinsic { package = pkg; ident = name })
@@ -1809,8 +1814,34 @@ name_type:
 %inline name_type_base:
   | name=uname { name_type $loc (Nodes.Name_type.Ident name) }
   | pkg=lname DOLLAR name=uname {
-      name_type $loc (Nodes.Name_type.Qualified { package = pkg; ident = name })
+      name_type $loc (Nodes.Name_type.Qualified { package = pkg; args = []; ident = name })
+    }
+  (* `clap[synth$Synth]$Instance`: a member of a package instance, after the
+     instance's full name (packages.md §3.10). The `$` after the `]` tells it
+     from a subscript of the value `clap`. *)
+  | pkg=lname args=instance_args DOLLAR name=uname {
+      name_type $loc (Nodes.Name_type.Qualified { package = pkg; args; ident = name })
     }
   | AT pkg=lname DOLLAR name=uname {
       name_type $loc (Nodes.Name_type.Intrinsic { package = pkg; ident = name })
+    }
+
+(* The arguments of an instance's full name: a type name with its own such
+   arguments, a compile-time integer, or a number parameter, all an import's
+   arguments may be (packages.md §3.10). *)
+%inline instance_args:
+  | LBRACKET args=separated_nonempty_list(COMMA, instance_arg) RBRACKET { args }
+
+instance_arg:
+  | name=name_type args=loption(instance_args) {
+      ({ Nodes.Name_type.arg = Nodes.Name_type.Arg_type (name, args); arg_span = Span.of_loc $loc }
+        : Nodes.Name_type.instance_arg)
+    }
+  | number=INT {
+      ({ Nodes.Name_type.arg = Nodes.Name_type.Arg_number number; arg_span = Span.of_loc $loc }
+        : Nodes.Name_type.instance_arg)
+    }
+  | name=lname {
+      ({ Nodes.Name_type.arg = Nodes.Name_type.Arg_number_ref name; arg_span = Span.of_loc $loc }
+        : Nodes.Name_type.instance_arg)
     }

@@ -133,6 +133,11 @@ VIEW_RECORD_WRITES = {
         "pass 3 defines each type and resolves each alias; a later pass asking for an alias's target "
         "finds it resolved, since pass 3 resolves every alias",
     ),
+    "lib/tst/passes/package_args.ml": (
+        1,
+        "after pass 4, an instance with an argument its parameter refuses keeps no declarations, before "
+        "pass 5 reads any (docs/design/semantics.md sem-D15)",
+    ),
 }
 # The fixed text of each template in Tst.Messages, as a string literal holds it.
 MESSAGE_TEMPLATES = {"lib/tst/model/messages.ml": (8, "the module that words each message")}

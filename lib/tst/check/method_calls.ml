@@ -137,10 +137,10 @@ let method_call env ~flow ctx span (callee : N.Expr.t) actuals ~is_mut handle =
             else named_in (S.Package ctx.package) text
           in
           resolve_in ~at:id.N.Name.span [ home_stage; current; any_subject env ctx text ] text))
-  | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package = q; ident }; _ } -> (
-      match qualified_package env ctx.file q.N.Name.text with
-      | Error message ->
-          error env q.N.Name.span message;
+  | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package = q; args = written; ident }; _ } -> (
+      match Package_instances.qualified_package env ctx.file q written with
+      | Error (where, message) ->
+          error env where message;
           skip_handler env ctx handle;
           invalid span
       | Ok pkg ->

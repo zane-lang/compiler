@@ -334,6 +334,18 @@ let bring_import env (forms : (string, form * Span.t) Hashtbl.t) (file : file) ~
   (* `import p` or `import p as q`: the package under one qualifier. *)
   let bring_package library (p : N.Name.t) alias span =
     let spelling = Option.value ~default:p alias in
+    (* A plain import of an instance gives the file its full name,
+       `clap[synth$Synth]$Instance` (packages.md §3.10): the qualifier is
+       the package's name with the arguments [id] spells after its home,
+       the key [Package_instances.qualifier_in] builds from the same
+       arguments at a use site. *)
+    let key =
+      match alias with
+      | None when args <> [] ->
+          let home = Assembly.home_of id in
+          name_of p ^ String.sub id (String.length home) (String.length id - String.length home)
+      | _ -> name_of spelling
+    in
     if Env.is_upper (name_of spelling) then
       error env spelling.N.Name.span
         (Printf.sprintf
@@ -341,22 +353,12 @@ let bring_import env (forms : (string, form * Span.t) Hashtbl.t) (file : file) ~
             be spelled %s"
            (quote (name_of p))
            (quote (name_of spelling)))
-    (* An instance's members are written after its full name,
-       `clap[synth$Synth]$Instance` (packages.md §3.10), which this
-       compiler does not parse at a use site; an `as` alias spells the
-       instance instead (docs/spec-divergences.md). *)
-    else if args <> [] && alias = None then
-      error env span
-        (Printf.sprintf
-           "this compiler does not read an instance's members after its full name, as `%s[...]$member`; \
-            give the instance an alias, `import %s[...] as name;`, or import its members"
-           (name_of p) (path_key library p))
     else
-      match Hashtbl.find_opt file.qualifiers (name_of spelling) with
+      match Hashtbl.find_opt file.qualifiers key with
       | Some (other, at) when String.equal other id ->
           error env spelling.N.Name.span
             (Printf.sprintf "%s already names the package %s, at %s"
-               (quote (name_of spelling))
+               (quote key)
                (quote other) (where at))
       (* Two packages of one name, as two libraries' shelves may be,
          cannot share a spelling in one file (packages.md §3.4). *)
@@ -369,9 +371,9 @@ let bring_import env (forms : (string, form * Span.t) Hashtbl.t) (file : file) ~
                (where at)
                (quote (path_key library p)))
       | None ->
-          if record id (Whole (name_of spelling)) span then begin
+          if record id (Whole key) span then begin
             Option.iter (fun (a : N.Name.t) -> Uses.add (Env.uses env) a.N.Name.span (Uses.Package id)) alias;
-            Hashtbl.replace file.qualifiers (name_of spelling) (id, span)
+            Hashtbl.replace file.qualifiers key (id, span)
           end
   in
   (* `import p$`: every public member of the package, bare, but those its

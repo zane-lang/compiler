@@ -114,11 +114,29 @@ module Name_type = struct
 
   and node =
     | Ident of Name.t
-    | Qualified of { package : Name.t; ident : Name.t }
+    (* `pkg$Ident`, or `clap[synth$Synth]$Ident`, a member of a package
+       instance written after the instance's full name (packages.md §3.10);
+       [args] is empty for a package that takes no parameters. *)
+    | Qualified of { package : Name.t; args : instance_arg list; ident : Name.t }
     (* intrinsic namespace, spelled @package$Ident, e.g. @primitives$I32 *)
     | Intrinsic of { package : Name.t; ident : Name.t }
     (* `Synth.Dsp`: an associated alias of the type [owner] names. *)
     | Member of { owner : t; member : Name.t }
+
+  (* An argument of an instance's full name: a type name with its own
+     arguments, a compile-time integer, or a number parameter of the
+     importing package. These are all an import's arguments may be
+     (packages.md §3.10), so the form needs nothing from the recursive core
+     below, and the CST and the SST share it. *)
+  and instance_arg = {
+    arg : instance_arg_node;
+    arg_span : Span.t;
+  }
+
+  and instance_arg_node =
+    | Arg_type of t * instance_arg list
+    | Arg_number of string
+    | Arg_number_ref of Name.t
 end
 
 module Constructor_name = struct
@@ -237,7 +255,8 @@ module Name_expr = struct
 
   and node =
     | Ident of Name.t
-    | Qualified of { package : Name.t; ident : Name.t }
+    (* `pkg$ident`, or `clap[synth$Synth]$ident` for an instance's member. *)
+    | Qualified of { package : Name.t; args : Name_type.instance_arg list; ident : Name.t }
     (* intrinsic namespace, spelled @package$ident, e.g. @funcs$strToI32 *)
     | Intrinsic of { package : Name.t; ident : Name.t }
 end

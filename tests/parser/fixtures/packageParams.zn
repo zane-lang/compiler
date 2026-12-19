@@ -1,6 +1,7 @@
 /// A parameterized package's declaration, the imports that name its
-/// instances in every form, and an export line naming one (packages.md
-/// §2.6, §3.10, §8.3).
+/// instances in every form, an export line naming one, and an instance's
+/// members after its full name, beside a subscript (packages.md §2.6,
+/// §3.10, §8.3).
 package clap[App AppKind, n @concepts$Int];
 
 import gui[App] as g;
@@ -10,3 +11,6 @@ import paramstore[Int]$[Store, Load];
 import paramstore[@primitives$I64]$;
 import paramstore[n]$ hide [Store];
 export clap[synth$Synth];
+import store[App.Params, 16];
+
+store[App.Params, 16]$Slot slot(xs Ints, i Int) => store[List[Int], n]$make(xs[i], 3);

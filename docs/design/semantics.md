@@ -1326,6 +1326,15 @@ reaches `plugingui[synth$Synth]`. A chain of instances that returns to a
 home it passed through is a cycle, reported once among the templates by
 the ordinary import-cycle check.
 
+A plain import of an instance, `import clap[synth$Synth];`, files the
+qualifier `clap[synth$Synth]`: the package's name, with the arguments
+spelled as the instance's id spells them. A use site writes the instance's
+full name, `clap[Synth]$describe()`, which the parser reads into
+`Name_type.Qualified` or `Name_expr.Qualified` with its arguments, and
+`Package_instances.qualified` reads the arguments in the file's scope and
+looks up the same qualifier, so any spelling of the arguments reaches the
+instance.
+
 `Package_args`, after pass 4, checks each use's arguments against the
 home's header: their number, a type for a kind and an integer for an
 `@concepts$Int`, and whether each type satisfies its parameter, with

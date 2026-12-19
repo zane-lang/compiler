@@ -134,9 +134,6 @@ only through the requirements of `AppKind` in `package clap[App
 AppKind];`, and a kind the package declares
 names none of its parameters, so it is the same in every instance. A build
 links one copy of each instance.
-[`packages.md`](https://github.com/zane-lang/spec/blob/fa2a787/spec/packages.md#310-an-import-of-a-parameterized-package-names-an-instance)
-§3.10: after a plain import, a file writes an instance's members
-`clap[synth$Synth]$Instance`.
 
 **Compiler** — each instance is a package of its own, checked with its
 arguments in place of the parameters
@@ -148,9 +145,6 @@ arguments in place of the parameters
   no build imports is not checked at all.
 - A kind the package declares is filed once per instance, so
   `clap[synth$Synth]$AppKind` and `clap[drum$Drum]$AppKind` are two kinds.
-- A plain import of an instance, `import clap[synth$Synth];`, is refused,
-  since the grammar has no `pkg[Args]$member` spelling at a use site; the
-  file gives the instance an `as` alias or imports its members.
 - Each compilation that reaches an instance emits its code as local symbols,
   so a program whose packages compile separately can hold more than one copy.
 

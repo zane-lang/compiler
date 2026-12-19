@@ -2,8 +2,8 @@
 /// §2.6, §3.10): a type that does not satisfy `AppKind`, an import with
 /// no arguments, arguments for a package that takes none, the wrong number
 /// of them, a number for a type parameter and a type for a number
-/// parameter, and an instance imported whole without an alias, which this
-/// compiler cannot spell at a use site.
+/// parameter; then full names of instances that no plain import gives the
+/// file, a missing member and an argument that names no type.
 package app;
 
 import good;
@@ -20,3 +20,10 @@ import cyclea[Other] as ca;
 import selfish[Other] as sf;
 
 alias Int = @primitives$I64;
+
+alias String = @primitives$String;
+
+String spelled() => clap[good$Good]$name();
+String missing() => clap[good$Good]$nope();
+String aliased() => clap[Other]$name();
+String unknown() => clap[Nope]$name();
