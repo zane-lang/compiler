@@ -108,8 +108,8 @@ LITERAL_PAYLOADS = {
 # listed here names a spelling for what it writes, not to find an intrinsic.
 INTRINSIC_SPELLINGS = {
     "lib/tst/check/name_values.ml": (
-        2,
-        "the retired `@program$` namespace, and its `runtime`, whose type no longer exists, are named to say where their capabilities went (effects.md §6.1), a rule on the names a program writes",
+        1,
+        "the retired `@program$` namespace is named to say where its capabilities went (effects.md §6.1), a rule on the namespace a program writes",
     ),
     "lib/tst/passes/verb_signatures.ml": (
         1,
