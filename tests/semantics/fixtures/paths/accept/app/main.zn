@@ -1,0 +1,16 @@
+package app;
+
+// Two libraries' shelves of one name: `std`'s is spelled `math`, and the
+// alias gives `impostor`'s another spelling (packages.md §3.1, §3.4).
+import std.math;
+import impostor.math as fakeMath;
+
+// `limit` and `max` are left out, so this package may declare its own
+// (§3.3); a constant could not share its name with an imported one.
+import std.core$ hide [limit, max];
+
+limit Int = Int(1);
+
+Int max(value Int) => value;
+
+Int both(value Int) => math$twice(fakeMath$twice(max(min(value, limit))));

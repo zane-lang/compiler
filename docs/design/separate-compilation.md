@@ -89,23 +89,36 @@ package of the build of its own, with types, verbs and symbols of its own
 `--stamp PATH=STAMP` says the same for the one package whose path is
 `PATH`.
 
-Source imports a package by its name (`dependencies.md` §8), and which
-packages a package may import depends on where it lies in its project
-(`packages.md` §4.3). So each package resolves its imports through keys the
-driver gives it, as the importing package, the key and the package it
-names:
+Source imports a package by its import path (`packages.md` §3.1): a
+package of its own project by its name, `import mesh`, and a dependency's
+shelf by the key its project's manifest gives the dependency's library, `.`,
+and the shelf's name, `import std.core`. Which packages a package may import
+depends on where it lies in its project (§4.3), and only `zane` reads the
+manifest that holds the keys. So each package resolves its imports through
+keys the driver gives it, as the importing package, the import path and the
+package it names:
 
 ```text
---import app:geo=v2.0%0123456789abcdef%geometry
---import v1.0%fedcba9876543210%atlas:geometry=v1.0%0123456789abcdef%geometry
+--import app:geo.geometry=v2.0%0123456789abcdef%geometry
+--import v1.0%fedcba9876543210%atlas:geo.geometry=v1.0%0123456789abcdef%geometry
+--import v1.0%0123456789abcdef%geometry:shapes=v1.0%0123456789abcdef%shapes
 ```
+
+A path names the package; its members are spelled after the path's package
+name, `geometry$Point`, so the library key never reaches a use site, and two
+libraries' shelves of one name are told apart by their paths. A file that
+imports both gives one of them an `as` alias, since one spelling naming two
+packages is an error at the import (§3.4).
 
 Once the driver gives any `--import`, every package imports through its
 keys alone, and a package given none imports nothing: an import of a
-package it was not given is an error stating that it may not import it. A build
+package it was not given is an error stating that it may not import it, or,
+for a dependency's shelf, that the package reaches no library under that
+key, or that the library offers it no such shelf. A build
 given no `--import` at all imports a package by its name, which then has to
 name one package of the build, as in the test fixtures; a package name two packages
-share is an error at the import, naming both.
+share is an error at the import, naming both, and a path with a library key
+is an error, since such a build has no keys.
 
 ---
 
@@ -318,6 +331,8 @@ test passing.
 6. **Identities and keys.** Stamped `--package` names and `--import` (sep-C10).
    A test links a program with two versions of one library, one of them
    through another library and the other under a key that is not its name.
+   Import paths that name a dependency's shelf after its library's key
+   (`packages.md` §3.1) reach the same `--import`, keyed by the whole path.
 7. **Remapping.** `--remap` (sep-C11). A test remaps a library's object from one
    version of its dependency onto another, checks no reference to the first
    is left, and links a program with the second alone.

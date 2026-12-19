@@ -453,7 +453,15 @@ val create : ?uses:Uses.t -> unit -> all t
 val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
 val package : [> `Names ] t -> string -> package
 
-type key = Found of string | Own | Unknown | Not_given | Ambiguous of string list
+type key =
+  | Found of string
+  | Own
+  | Unknown
+  | Not_given
+  | Ambiguous of string list
+  | No_libraries
+  | No_library of string
+  | No_shelf of string * string
 
 val resolve_key : [> `Names ] t -> file -> String.t -> key
 val key_message : string -> key -> string option

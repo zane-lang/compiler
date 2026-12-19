@@ -1,0 +1,19 @@
+package app;
+
+import std.math;
+// ILLEGAL: `math` already spells `std`'s `math` (packages.md §3.4).
+import impostor.math;
+
+// ILLEGAL: a hidden name names an accessible member of the package (§3.3).
+import std.core$ hide [max, nothing, _secret];
+
+// ILLEGAL: `std` offers this package no shelf `gui`, and no library is keyed
+// `audio` (§3.1).
+import std.gui;
+import audio.mixer$[mix];
+
+// ILLEGAL: `limit` is not hidden, so the import brought it (lexical.md §4.5).
+limit Int = Int(1);
+
+// ILLEGAL: `max` is hidden, so nothing in this file declares it.
+Int largest() => max(Int(1), Int(2));

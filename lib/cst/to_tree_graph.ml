@@ -27,6 +27,10 @@ open Tree_graph
    to point at, not for a reader of the tree, so the span is not rendered. *)
 let text (n: Nodes.Name.t) = n.Nodes.Name.text
 
+(* An export line's import path as it is written, `key.pkg` or `pkg`. *)
+let export_path library package =
+  match library with Some l -> text l ^ "." ^ text package | None -> text package
+
 let rec name_type_text (x: Nodes.Name_type.t) = match x.Nodes.Name_type.node with
   | Ident s -> text s
   | Qualified { package; ident } -> text package ^ "$" ^ text ident
@@ -355,31 +359,37 @@ and import_member_to_node (x: Nodes.Import_member.t) =
     ("is_type", Leaf (string_of_bool x.is_type));
   ]
 
-and import_to_node (x: Nodes.Import.t) = match x.Nodes.Import.node with
-  | Package { package; alias } ->
-      let fs = [("package", Leaf (text package))] in
-      let fs = match alias with
-        | Some alias -> fs @ [("alias", Leaf (text alias))]
+and import_to_node (x : Nodes.Import.t) =
+  (* The library key shows only when the path has one, so a path of the
+     importing project's own package reads as it always has. *)
+  let path library package =
+    (match library with Some l -> [ ("library", Leaf (text l)) ] | None -> [])
+    @ [ ("package", Leaf (text package)) ]
+  in
+  match x.Nodes.Import.node with
+  | Package { library; package; alias } ->
+      let fs = path library package in
+      let fs =
+        match alias with
+        | Some alias -> fs @ [ ("alias", Leaf (text alias)) ]
         | None -> fs
       in
       group "import_package" (fields fs)
-  | Member { package; member; alias } ->
-      let fs = [
-        ("package", Leaf (text package));
-        ("member", import_member_to_node member);
-      ] in
-      let fs = match alias with
-        | Some alias -> fs @ [("alias", import_member_to_node alias)]
+  | Member { library; package; member; alias } ->
+      let fs = path library package @ [ ("member", import_member_to_node member) ] in
+      let fs =
+        match alias with
+        | Some alias -> fs @ [ ("alias", import_member_to_node alias) ]
         | None -> fs
       in
       group "import_member" (fields fs)
-  | Members { package; members } ->
-      group "import_members" (fields [
-        ("package", Leaf (text package));
-        ("members", map_seq import_member_to_node members);
-      ])
-  | All { package } ->
-      group "import_all" (fields [("package", Leaf (text package))])
+  | Members { library; package; members } ->
+      group "import_members"
+        (fields (path library package @ [ ("members", map_seq import_member_to_node members) ]))
+  | All { library; package; hidden } ->
+      let fs = path library package in
+      let fs = if hidden = [] then fs else fs @ [ ("hidden", map_seq import_member_to_node hidden) ] in
+      group "import_all" (fields fs)
 
 and map_entry_to_node (key, value) =
   fields [
@@ -472,8 +482,7 @@ and decl_to_node (x: Nodes.Decl.t) = match x.Nodes.Decl.node with
         ("value", expr_to_node x.value);
         ("symbol", Leaf (text x.symbol));
       ])
-  | ExportLine x ->
-      group "export_line" (Leaf (text x.package))
+  | ExportLine x -> group "export_line" (Leaf (export_path x.library x.package))
 
 and verb_decl_to_node (x: Nodes.Verb_decl.t) = match x.Nodes.Verb_decl.node with
   | Func x ->

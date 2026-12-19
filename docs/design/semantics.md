@@ -142,8 +142,11 @@ directory when a bare `--package DIR` gives none, which is how the test
 fixtures name theirs. Each file must begin with a `package` line naming it
 (§2.4). A package given a
 stamp is known by its stamped name, and no two packages may share that
-identity; a package's imports name packages through the keys the driver
-gives it, or by name when the build is given no keys at all
+identity; a package's imports name packages by their import paths
+([`packages.md`](https://github.com/zane-lang/spec/blob/87f2a62/spec/packages.md) §3.1),
+`pkg` for a package of its own project and `key.pkg` for a dependency's
+shelf, through the keys the driver gives it, or by name when the build is
+given no keys at all, which then knows no library key
 ([`separate-compilation.md`](separate-compilation.md) sep-C10). `--check` runs semantics and prints only diagnostics, the C compiler's
 warnings of the packages being worked on among them ([`ffi.md`](ffi.md) ffi-F3), and
 `--root` makes a root without `main` an error (§6.2), unless it is a
@@ -328,9 +331,12 @@ its own walk, rather than with a fork.
    Check here: the `package` line matches the directory (§2.2); a non-verb name
    is not declared twice; `_` privacy (§4.1).
 2. **Imports.** For each file, build the map from the names the file may write
-   to their targets (§3.3). Check here: two spellings of one entity (§3.4); alias
-   casing (§3.7); collisions reported at the import (§3.8); no method or
-   operator import (§3.6).
+   to their targets (§3.3), each import's path resolved through the package's
+   keys (§3.1) and its members spelled after the path's package name. Check
+   here: two spellings of one entity, and one spelling of two packages
+   (§3.4); a `hide` list naming only members `pkg$` would bring, each of
+   which it leaves out whole (§3.3); alias casing (§3.7); collisions reported
+   at the import (§3.8); no method or operator import (§3.6).
 3. **Types.** Resolve every `type` and `alias` right-hand side to a `Ty.t`
    (§4). Check here: alias cycles; moulds only on a right-hand side
    (`types.md` §5.3); value-downstream (`memory.md` §2.10); `&` and `^` only

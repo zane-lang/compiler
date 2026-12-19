@@ -56,7 +56,7 @@ let print_usage () =
   prerr_endline
     "             [--target TRIPLE] [--optimize] [--stamp PATH=STAMP ...] [--link FILE ...] [--c-hashes FILE ...]";
   prerr_endline "             [--fixed-region BYTES] [--spawned-fixed-region BYTES] [--pack-aggregates] [--no-memoize]";
-  prerr_endline "             [--import PACKAGE:KEY=PACKAGE ...] [--build-argument ARGUMENT ...]";
+  prerr_endline "             [--import PACKAGE:PATH=PACKAGE ...] [--build-argument ARGUMENT ...]";
   prerr_endline "             --package [[STAMP]PATH=]DIR [--package [[STAMP]PATH=]DIR ...]";
   prerr_endline "       zanec --lsp [--zane PATH]";
   prerr_endline "       zanec --rewrite STAMP INPUT OUTPUT";

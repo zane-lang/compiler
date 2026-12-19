@@ -131,3 +131,16 @@ let import_alias (member : Nodes.Import_member.t)
          "an `as` alias has to keep the casing of the name it renames, since \
           an uppercase-initial name is a type and a lowercase one a value");
   alias
+
+(* `import pkg$ hide [a, b]`: the word before the list is `hide`, which is
+   not reserved (lexical.md §4.4), so the grammar reads any name there and the
+   word is checked here. No valid program has another name before a `[`
+   after `pkg$`: a member import ends in `;` or `as`. *)
+let import_hidden (word : string) (hidden : Nodes.Import_member.t list) =
+  if not (String.equal word "hide") then
+    raise
+      (Parse_error.Rejected
+         (Printf.sprintf
+            "after `pkg$` a list of members to leave out follows `hide`, not `%s`"
+            word));
+  hidden

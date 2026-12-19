@@ -25,6 +25,26 @@ package | package main; /// Every im … rk(step); return Unit(); }
       package math | math
       import_member floor | floor
       import_member ceil | ceil
+  decl Import | import impostor.math as fakeMath
+    import | import impostor.math as fakeMath
+      library impostor | impostor
+      package math | math
+      alias fakeMath | fakeMath
+  decl Import | import std.json$parse
+    import | import std.json$parse
+      library std | std
+      package json | json
+      import_member parse | parse
+  decl Import | import std.fmt$ hide [pad, Width]
+    import | import std.fmt$ hide [pad, Width]
+      library std | std
+      package fmt | fmt
+      hide pad | pad
+      hide Width | Width
+  decl Import | import tally$ hide [count]
+    import | import tally$ hide [count]
+      package tally | tally
+      hide count | count
   decl Type | type Operator = enum [ add, sub, mul, div ]
     name Operator | Operator
     type_or_moulded Moulded | enum [ add, sub, mul, div ]

@@ -34,6 +34,13 @@ Int count() => bücher$pages();
 # a leading digit, nothing at all, and a keyword.
 NOT_NAMES = ["Buecher", "Übersicht", "1bücher", "", "type"]
 
+# An import path holds a package name, after at most one library key and `.`
+# (packages.md §3.1); these hold no such path.
+NOT_PATHS = ["std.", ".bücher", "std.lib.bücher", "Std.bücher", "std.type"]
+
+# The app above, importing `bücher` as a dependency's shelf.
+KEYED_APP = APP.replace("import bücher;", "import shelf.bücher;")
+
 
 def zanec(*args):
     return subprocess.run([ZANEC, *map(str, args)], capture_output=True, text=True, encoding="utf-8",
@@ -71,6 +78,22 @@ class OptionTests(unittest.TestCase):
                        "--package", f"bücher={self.root / 'bücher'}",
                        "--import", "app:bücher=bücher")
         self.assert_status(result, 0)
+
+    def test_an_import_path_names_a_dependency_s_shelf(self):
+        (self.root / "app/app.zn").write_text(KEYED_APP, encoding="utf-8")
+        result = zanec("--check", "--package", f"app={self.root / 'app'}",
+                       "--package", f"bücher={self.root / 'bücher'}",
+                       "--import", "app:shelf.bücher=bücher")
+        self.assert_status(result, 0)
+
+    def test_an_import_key_that_is_no_path_is_a_usage_error(self):
+        for path in NOT_PATHS:
+            with self.subTest(path=path):
+                result = zanec("--check", "--package", f"app={self.root / 'app'}",
+                               "--package", f"bücher={self.root / 'bücher'}",
+                               "--import", f"app:{path}=bücher")
+                self.assert_status(result, 2)
+                self.assertIn("usage: zanec", result.stderr)
 
     def test_what_is_no_name_is_read_as_a_directory(self):
         # `NAME=DIR` whose NAME is no package name is a path holding a `=`

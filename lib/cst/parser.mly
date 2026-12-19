@@ -590,32 +590,57 @@ map_lit:
         : Nodes.Import_member.t)
     }
 
-(* The four import forms. What the file writes at the use site is what the
+(* An import path (packages.md §3.1): a package of the importing project by
+   its name alone, or a dependency's shelf by the key its project's manifest
+   gives the dependency's library, a `.`, and the shelf's name. A path holds
+   at most one `.`, so a dependency's subpackage has no path. *)
+%inline import_path:
+  | package=lname {
+      (None, package)
+    }
+  | library=lname DOT package=lname {
+      (Some library, package)
+    }
+
+(* The import forms. What the file writes at the use site is what the
    import wrote after `import`, so each form is its own production rather than
    one shape with optional parts.
 
    `import pkg$` takes everything past the separator and so ends on the `$`
    itself. What follows the `$` is settled by the terminator [header_decl]
-   requires, not by reading on: see there. *)
+   requires, not by reading on: see there. A `hide` list is the one thing
+   that may follow it: `hide` is not a reserved word (lexical.md §4.4), so it
+   is an ordinary name that a `[` after it tells from an imported member,
+   which a `;` or an `as` follows instead. *)
 import_decl:
-  | IMPORT package=lname alias=ioption(preceded(AS, lname)) {
-      import $loc (Nodes.Import.Package { package; alias })
+  | IMPORT path=import_path alias=ioption(preceded(AS, lname)) {
+      let library, package = path in
+      import $loc (Nodes.Import.Package { library; package; alias })
     }
-  | IMPORT package=lname DOLLAR member=import_member
+  | IMPORT path=import_path DOLLAR member=import_member
     alias=ioption(preceded(AS, import_member)) {
+      let library, package = path in
       import $loc
         (Nodes.Import.Member {
+          library;
           package;
           member;
           alias = Option.map (import_alias member) alias;
         })
     }
-  | IMPORT package=lname DOLLAR
+  | IMPORT path=import_path DOLLAR
     LBRACKET members=separated_nonempty_list(COMMA, import_member) RBRACKET {
-      import $loc (Nodes.Import.Members { package; members })
+      let library, package = path in
+      import $loc (Nodes.Import.Members { library; package; members })
     }
-  | IMPORT package=lname DOLLAR {
-      import $loc (Nodes.Import.All { package })
+  | IMPORT path=import_path DOLLAR {
+      let library, package = path in
+      import $loc (Nodes.Import.All { library; package; hidden = [] })
+    }
+  | IMPORT path=import_path DOLLAR word=LIDENT
+    LBRACKET hidden=separated_nonempty_list(COMMA, import_member) RBRACKET {
+      let library, package = path in
+      import $loc (Nodes.Import.All { library; package; hidden = import_hidden word hidden })
     }
 
 (* The two declarations that end in a bare name. Like every declaration that
@@ -645,12 +670,14 @@ header_decl:
       decl $loc (Nodes.Decl.Import value)
     }
   (* An export line (syntax.md §8.3, packages.md §8.3): a library package
-     whose exported lambdas this build gives C symbols. It ends in a name,
-     so it takes the `;` the other header declarations take. The form that
-     names an instance of a parameterized package, `export lib[Args]`,
-     waits for parameterized packages, which zanec does not implement. *)
-  | EXPORT package=lname {
-      decl $loc (Nodes.Decl.ExportLine { package })
+     whose exported lambdas this build gives C symbols, named by its import
+     path. It ends in a name, so it takes the `;` the other header
+     declarations take. The form that names an instance of a parameterized
+     package, `export lib[Args]`, waits for parameterized packages, which
+     zanec does not implement. *)
+  | EXPORT path=import_path {
+      let library, package = path in
+      decl $loc (Nodes.Decl.ExportLine { library; package })
     }
 
 (* A verb declaration and the declaration wrapping it span the same tokens:

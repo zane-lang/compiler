@@ -262,6 +262,18 @@
 
 (rule
  (with-stderr-to
+  reject.hide.err.actual
+  (with-accepted-exit-codes
+   1
+   (run %{exe:../../bin/zanec/zanec.exe} %{dep:fixtures/reject/hide.zn}))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.hide.err reject.hide.err.actual)))
+
+(rule
+ (with-stderr-to
   reject.identifier.err.actual
   (with-accepted-exit-codes
    1

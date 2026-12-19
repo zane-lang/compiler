@@ -12,6 +12,18 @@ module N = Sst.Nodes
 
 let name_of (n : N.Name.t) = n.N.Name.text
 
+(* An import path as the driver's keys spell it (packages.md §3.1): `pkg` for
+   a package of the importing project, `lib.pkg` for the shelf `pkg` of the
+   library its project's manifest keys `lib`. *)
+let path_key library package =
+  match library with Some l -> name_of l ^ "." ^ name_of package | None -> name_of package
+
+(* Where the path is written, from its key to its package's name. *)
+let path_span library (package : N.Name.t) =
+  match library with
+  | Some (l : N.Name.t) -> Span.join l.N.Name.span package.N.Name.span
+  | None -> package.N.Name.span
+
 (* ---------------------------------------------------------------------- *)
 (* Pass 1                                                                 *)
 (* ---------------------------------------------------------------------- *)
@@ -160,7 +172,8 @@ let members_of env pkg name = package_types env pkg name @ package_values env pk
    it names a library package of the build, which its key resolves as an
    import's does. Each package is named once, since a second line would give
    its exported lambdas their C names twice (§8.2). *)
-let export_line env (file : file) (p : N.Name.t) span =
+let export_line env (file : file) library (p : N.Name.t) span =
+  let key = path_key library p and at = path_span library p in
   let pkg = package env file.package in
   if not pkg.is_root then
     error env span
@@ -168,20 +181,21 @@ let export_line env (file : file) (p : N.Name.t) span =
          "only a plugin or test package carries export lines, and %s is a library package of this build"
          (quote pkg.declared))
   else
-    match resolve_key env file (name_of p) with
+    match resolve_key env file key with
     | Found id -> (
         Uses.add (Env.uses env) p.N.Name.span (Uses.Package id);
         match List.assoc_opt id pkg.export_lines with
         | Some earlier ->
             error env span
-              (Printf.sprintf "an export line already names %s, at %s" (quote (name_of p)) (where earlier))
+              (Printf.sprintf "an export line already names %s, at %s" (quote key) (where earlier))
         | None -> pkg.export_lines <- pkg.export_lines @ [ (id, span) ])
     | Own ->
-        error env p.N.Name.span
+        error env at
           (Cite.spec "packages.md" [ "8.3" ] @@ Printf.sprintf
              "%s is this file's own package; its exported lambdas get their C symbols without an export line, which names a library package"
-             (quote (name_of p)))
-    | (Unknown | Not_given | Ambiguous _) as key -> Option.iter (error env p.N.Name.span) (key_message (name_of p) key)
+             (quote key))
+    | (Unknown | Not_given | Ambiguous _ | No_libraries | No_library _ | No_shelf _) as found ->
+        Option.iter (error env at) (key_message key found)
 
 let import_file env (file : file) (decls : N.Decl.t list) =
   let forms : (string, form * Span.t) Hashtbl.t = Hashtbl.create 8 in
@@ -207,26 +221,29 @@ let import_file env (file : file) (decls : N.Decl.t list) =
   in
   (* The package an import's key names; an error is reported where the key
    names no package. *)
-  let imported (name : N.Name.t) =
-    match resolve_key env file (name_of name) with
+  let imported library (name : N.Name.t) =
+    let key = path_key library name and at = path_span library name in
+    match resolve_key env file key with
     | Found id ->
         Uses.add (Env.uses env) name.N.Name.span (Uses.Package id);
         Some id
     | Own ->
-        error env name.N.Name.span
+        error env at
           (Printf.sprintf
              "%s is this file's own package; its members are available without an \
               import"
-             (quote (name_of name)));
+             (quote key));
         None
-    | (Unknown | Not_given | Ambiguous _) as key ->
-        Option.iter (error env name.N.Name.span) (key_message (name_of name) key);
+    | (Unknown | Not_given | Ambiguous _ | No_libraries | No_library _ | No_shelf _) as found ->
+        Option.iter (error env at) (key_message key found);
         None
   in
-  let bring pkg (member : N.Import_member.t) (spelling : N.Import_member.t) at =
+  (* Whether [member] names a member an import of [pkg] may bring; a name
+     that does not is reported. *)
+  let importable pkg (member : N.Import_member.t) =
     let found = members_of env pkg member.N.Import_member.name in
     let any_method = Hashtbl.mem (package env pkg).any_methods member.N.Import_member.name in
-    if found = [] && not any_method then
+    if found = [] && not any_method then begin
       if Hashtbl.mem (package env pkg).method_names member.N.Import_member.name then
         error env member.N.Import_member.span
           (Printf.sprintf
@@ -236,10 +253,25 @@ let import_file env (file : file) (decls : N.Decl.t list) =
              pkg member.N.Import_member.name)
       else
         error env member.N.Import_member.span
-          (Messages.no_package_member ~package:pkg member.N.Import_member.name)
-    else if is_private member.N.Import_member.name then
+          (Messages.no_package_member ~package:pkg member.N.Import_member.name);
+      false
+    end
+    else if is_private member.N.Import_member.name then begin
       error env member.N.Import_member.span
-        (Messages.private_to ~package:pkg member.N.Import_member.name)
+        (Messages.private_to ~package:pkg member.N.Import_member.name);
+      false
+    end
+    else true
+  in
+  (* The declarations an imported or hidden name stands for, recorded as
+     uses of them at [spans]. *)
+  let mark_uses pkg name spans =
+    let found = members_of env pkg name in
+    let methods = Hashtbl.find_all (package env pkg).any_methods name in
+    List.iter (fun (d : decl) -> List.iter (fun at -> Uses.add (Env.uses env) at (Uses.Decl d.id)) spans) (found @ methods)
+  in
+  let bring pkg (member : N.Import_member.t) (spelling : N.Import_member.t) at =
+    if not (importable pkg member) then ()
     else if member.N.Import_member.is_type <> spelling.N.Import_member.is_type then
       error env spelling.N.Import_member.span
         (Printf.sprintf
@@ -254,15 +286,14 @@ let import_file env (file : file) (decls : N.Decl.t list) =
         if spelling.N.Import_member.span = member.N.Import_member.span then [ member.N.Import_member.span ]
         else [ member.N.Import_member.span; spelling.N.Import_member.span ]
       in
-      let methods = Hashtbl.find_all (package env pkg).any_methods member.N.Import_member.name in
-      List.iter (fun (d : decl) -> List.iter (fun at -> Uses.add (Env.uses env) at (Uses.Decl d.id)) spans) (found @ methods);
+      mark_uses pkg member.N.Import_member.name spans;
       Hashtbl.add file.bare spelling.N.Import_member.name
         { from = pkg; member = member.N.Import_member.name; at }
     end
   in
   (* `import p` or `import p as q`: the package under one qualifier. *)
-  let bring_package (p : N.Name.t) alias span =
-    match imported p with
+  let bring_package library (p : N.Name.t) alias span =
+    match imported library p with
     | None -> ()
     | Some id -> (
         let spelling = Option.value ~default:p alias in
@@ -275,22 +306,37 @@ let import_file env (file : file) (decls : N.Decl.t list) =
                (quote (name_of spelling)))
         else
           match Hashtbl.find_opt file.qualifiers (name_of spelling) with
-          | Some (other, at) ->
+          | Some (other, at) when String.equal other id ->
               error env spelling.N.Name.span
                 (Printf.sprintf "%s already names the package %s, at %s"
                    (quote (name_of spelling))
                    (quote other) (where at))
+          (* Two packages of one name, as two libraries' shelves may be,
+             cannot share a spelling in one file (packages.md §3.4). *)
+          | Some (_, at) ->
+              error env spelling.N.Name.span
+                (Cite.spec "packages.md" [ "3.4" ] @@ Printf.sprintf
+                   "%s already spells another package, imported at %s; an `as` alias gives %s a \
+                    spelling of its own"
+                   (quote (name_of spelling))
+                   (where at)
+                   (quote (path_key library p)))
           | None ->
               if record id (Whole (name_of spelling)) span then begin
                 Option.iter (fun (a : N.Name.t) -> Uses.add (Env.uses env) a.N.Name.span (Uses.Package id)) alias;
                 Hashtbl.replace file.qualifiers (name_of spelling) (id, span)
               end)
   in
-  (* `import p.*`: every public member of the package, bare. *)
-  let bring_all (p : N.Name.t) span =
-    match imported p with
+  (* `import p$`: every public member of the package, bare, but those its
+     `hide` list leaves out (packages.md §3.3). Each hidden name must be one
+     the import would bring, and leaves out every declaration of it. *)
+  let bring_all library (p : N.Name.t) (hidden : N.Import_member.t list) span =
+    match imported library p with
     | Some id when record id All_members span ->
         let target = package env id in
+        let kept = List.filter (importable id) hidden in
+        List.iter (fun (m : N.Import_member.t) -> mark_uses id m.N.Import_member.name [ m.N.Import_member.span ]) kept;
+        let hides n = List.exists (fun (m : N.Import_member.t) -> String.equal m.N.Import_member.name n) kept in
         let names =
           Hashtbl.fold (fun n _ acc -> n :: acc) target.types []
           @ Hashtbl.fold (fun n _ acc -> n :: acc) target.values []
@@ -298,7 +344,7 @@ let import_file env (file : file) (decls : N.Decl.t list) =
              whose subject is a type parameter, which is found by its name
              (functions.md §6.1). *)
           @ Hashtbl.fold (fun n _ acc -> n :: acc) target.any_methods []
-          |> List.filter (fun n -> not (is_private n))
+          |> List.filter (fun n -> not (is_private n || hides n))
           |> List.sort_uniq String.compare
         in
         List.iter (fun n -> Hashtbl.add file.bare n { from = id; member = n; at = span }) names
@@ -309,19 +355,19 @@ let import_file env (file : file) (decls : N.Decl.t list) =
       match d.N.Decl.node with
       | N.Decl.Import { N.Import.node; span } -> (
           match node with
-          | N.Import.Package { package = p; alias } -> bring_package p alias span
+          | N.Import.Package { library; package = p; alias } -> bring_package library p alias span
           (* An alias that names a kind the compiler provides would hide it
              from the file, so it is reported and brings nothing. *)
           | N.Import.Member { alias = Some a; _ } when List.mem_assoc a.N.Import_member.name Ty.provided_kinds ->
               provided_kind env a.N.Import_member.span ~name:a.N.Import_member.name ~what:"an import's alias"
-          | N.Import.Member { package = p; member; alias } ->
+          | N.Import.Member { library; package = p; member; alias } ->
               Option.iter
                 (fun id -> bring id member (Option.value ~default:member alias) span)
-                (imported p)
-          | N.Import.Members { package = p; members } ->
-              Option.iter (fun id -> List.iter (fun m -> bring id m m span) members) (imported p)
-          | N.Import.All { package = p } -> bring_all p span)
-      | N.Decl.ExportLine { package = p } -> export_line env file p d.N.Decl.span
+                (imported library p)
+          | N.Import.Members { library; package = p; members } ->
+              Option.iter (fun id -> List.iter (fun m -> bring id m m span) members) (imported library p)
+          | N.Import.All { library; package = p; hidden } -> bring_all library p hidden span)
+      | N.Decl.ExportLine { library; package = p } -> export_line env file library p d.N.Decl.span
       | _ -> ())
     decls
 
@@ -415,24 +461,17 @@ let check_import_overloads env (file : file) =
 let add_import_edge env edges (pkg : package) file (d : N.Decl.t) =
   match d.N.Decl.node with
   | N.Decl.Import { N.Import.node; span } -> (
-      let key =
-        match node with
-        | N.Import.Package { package = p; _ }
-        | N.Import.Member { package = p; _ }
-        | N.Import.Members { package = p; _ }
-        | N.Import.All { package = p } ->
-            name_of p
-      in
-      match resolve_key env file key with
+      let library, p = N.Import.path node in
+      match resolve_key env file (path_key library p) with
       | Found target -> Hashtbl.add edges pkg.name (target, span)
-      | Own | Unknown | Not_given | Ambiguous _ -> ())
+      | Own | Unknown | Not_given | Ambiguous _ | No_libraries | No_library _ | No_shelf _ -> ())
   (* An export line makes the root depend on the library it names, as an
      import does, so a library that imports the root closes a cycle. Only a
      root carries one; any other package's is refused where it is read. *)
-  | N.Decl.ExportLine { package = p } when pkg.is_root -> (
-      match resolve_key env file (name_of p) with
+  | N.Decl.ExportLine { library; package = p } when pkg.is_root -> (
+      match resolve_key env file (path_key library p) with
       | Found target -> Hashtbl.add edges pkg.name (target, d.N.Decl.span)
-      | Own | Unknown | Not_given | Ambiguous _ -> ())
+      | Own | Unknown | Not_given | Ambiguous _ | No_libraries | No_library _ | No_shelf _ -> ())
   | _ -> ()
 
 (* The tail of [path] that starts at [target]. *)

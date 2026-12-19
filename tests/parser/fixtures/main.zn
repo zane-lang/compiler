@@ -22,6 +22,14 @@ import math$sqrt;
 import math$Vector as Vec;
 import math$[floor, ceil];
 
+/// A dependency's shelf is named after the key its project's manifest gives
+/// the dependency's library, and the forms after the path are unchanged; a
+/// whole-shelf import may leave members out with `hide`.
+import impostor.math as fakeMath;
+import std.json$parse;
+import std.fmt$ hide [pad, Width];
+import tally$ hide [count];
+
 // ---------------------------------------------------------------------------
 // Peers, and the tables hung off them
 // ---------------------------------------------------------------------------

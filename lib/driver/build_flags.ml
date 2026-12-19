@@ -157,15 +157,24 @@ let package_request argument =
       | None -> whole)
   | None -> whole
 
-(* `PACKAGE:KEY=PACKAGE`: the package that imports, the key it imports by,
-   and the package the key names (dependencies.md §8). *)
+(* An import path (packages.md §3.1): a package name for a package of the
+   importing project, or a library key, `.`, and a shelf's name for a
+   dependency's shelf, as `std.core`. *)
+let is_import_path path =
+  match String.split_on_char '.' path with
+  | [ name ] -> is_package_name name
+  | [ library; shelf ] -> is_package_name library && is_package_name shelf
+  | _ -> false
+
+(* `PACKAGE:PATH=PACKAGE`: the package that imports, the import path it
+   imports by, and the package the path names (dependencies.md §8). *)
 let import_request argument =
   match (String.index_opt argument ':', String.index_opt argument '=') with
   | Some colon, Some equals when colon < equals ->
       let from = String.sub argument 0 colon
       and key = String.sub argument (colon + 1) (equals - colon - 1)
       and target = String.sub argument (equals + 1) (String.length argument - equals - 1) in
-      if package_id from <> None && is_package_name key && package_id target <> None then
+      if package_id from <> None && is_import_path key && package_id target <> None then
         Some (from, key, target)
       else None
   | _ -> None
