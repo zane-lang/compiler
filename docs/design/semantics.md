@@ -1363,7 +1363,10 @@ is never in a dependency's object (`separate-compilation.md` sep-C1).
 For the same reason the dependency's object holds no glue for an
 instance's foreign verbs: the driver writes that glue in the consuming
 build, against the C names the object defines under the home's prefix,
-and keeps no retained module of the home's C while it does. A header
+and keeps no retained module of the home's C while it does. Every build
+making the instance writes the same thunks, so they are shared, each in a
+COMDAT of its own where the target has COMDATs, as a generic instance is
+(`separate-compilation.md` sep-C4), and the linker keeps one copy. A header
 whose glue would hold a copy of private state the object's sources hold
 is refused instead, as for a source assembled apart (`ffi.md` ffi-F9).
 

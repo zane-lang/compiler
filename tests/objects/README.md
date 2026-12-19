@@ -55,6 +55,10 @@ program linked from several objects wrote.
   the instance `scaled[2]` and calls that verb. The library's object holds
   its C and no glue for an instance it never saw; the program's build
   writes the instance's glue against the C names the object defines.
+  `scaledmid` is a library built into an object of its own that makes
+  `scaled[2]` too, and `scaledboth` a program that links it and makes the
+  same instance: each object holds the instance's glue, shared, so the
+  linker keeps one copy.
   `counted` and `counteduser` are the same, except that `counted`'s
   interface header defines a counter its source and an inline reader share.
   That counter is in the library's object, so the program's build refuses

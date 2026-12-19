@@ -526,7 +526,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         in
         let objects, archives, libraries = apart f in
         let package ?(sources = []) ?(glue = []) ?(thunks = []) ?(objects = []) ?(archives = []) ?(defined = []) ?labels
-            () =
+            ?(shares_thunks = false) () =
           {
             Codegen.prefix = prefix p.Assembly.id;
             sources;
@@ -538,6 +538,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
             libraries;
             labels;
             keeps_names = keeps_c_names ~plugin p;
+            shares_thunks;
           }
         in
         (* A stamped dependency's C is in its objects, which link with its
@@ -588,7 +589,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                       ~labels ()))
           | None when fresh <> [] ->
               let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
-              Ok (Some (package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ()))
+              Ok (Some (package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ~shares_thunks:true ()))
           | None when archives <> [] -> Ok (Some (package ~archives ~defined ()))
           | None -> Ok (if libraries = [] then None else Some (package ()))
         else if f.Foreign.sources = [] && objects = [] && archives = [] && entries = [] then
@@ -673,6 +674,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                   libraries = [];
                   labels = None;
                   keeps_names = false;
+                  shares_thunks = false;
                 })
             (Result.bind
                (Result.map_error

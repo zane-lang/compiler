@@ -189,6 +189,23 @@ class OptimizationTests(unittest.TestCase):
                 "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaleduser:scaled={scaled}")
             self.assertEqual(run_program(exe), "scaled by 2\n")
 
+    def test_two_objects_making_one_instance_share_its_glue(self):
+        # A library and the program linking it each write the glue of
+        # `scaled[2]`; the linker keeps one copy.
+        scaled = "v1.0%0123456789abcdef%scaled"
+        mid = "v1.0%fedcba9876543210%scaledmid"
+        scaled_obj, mid_obj = self.out / "scaled-shared.o", self.out / "scaledmid.o"
+        run(ZANEC, "--no-root", "--object", scaled_obj, "--package", f"{scaled}={FIXTURES / 'scaled'}")
+        run(ZANEC, "--no-root", "--object", mid_obj, "--package", f"{mid}={FIXTURES / 'scaledmid'}",
+            "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"{mid}:scaled={scaled}")
+        for optimize in [False, True]:
+            exe = self.out / f"scaledboth-{optimize}"
+            run(ZANEC, "--build", exe, "--link", scaled_obj, "--link", mid_obj, *(["--optimize"] if optimize else []),
+                "--package", f"scaledboth={FIXTURES / 'scaledboth'}", "--package", f"{mid}={FIXTURES / 'scaledmid'}",
+                "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaledboth:scaled={scaled}",
+                "--import", f"scaledboth:scaledmid={mid}", "--import", f"{mid}:scaled={scaled}")
+            self.assertEqual(run_program(exe), "one glue\n")
+
     def test_an_instance_whose_glue_needs_the_librarys_private_state_is_refused(self):
         # The header's counter is in the library's object, which the glue
         # written for the program's instance could not share.

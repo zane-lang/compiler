@@ -44,6 +44,7 @@ type c_package = {
   libraries : c_library list;
   labels : string option;
   keeps_names : bool;
+  shares_thunks : bool;
 }
 
 (** [f] run on the program's module for [target], the host when it is

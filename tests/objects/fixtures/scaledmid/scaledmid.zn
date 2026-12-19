@@ -1,0 +1,9 @@
+/// A library built into an object of its own that makes the instance
+/// `scaled[2]`, as the program linking it does too.
+package scaledmid;
+
+import scaled[2] as two;
+
+alias I64 = @primitives$I64;
+
+I64 twice(x I64) => two$scale(x);
