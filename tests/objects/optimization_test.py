@@ -223,6 +223,25 @@ class OptimizationTests(unittest.TestCase):
             self.assertIn("counted.h", result.stderr)
             self.assertIn("cannot share it (docs/design/ffi.md ffi-F9)", result.stderr)
 
+    def test_an_instance_whose_glue_would_rerun_an_assembled_sources_constructor_is_refused(self):
+        # The library's source holds assembly, so it is assembled apart into
+        # the library's object, which already runs the header's constructor.
+        started = "v1.0%0123456789abcdef%started"
+        obj = self.out / "started.o"
+        run(ZANEC, "--no-root", "--object", obj, "--package", f"{started}={FIXTURES / 'started'}")
+        side = self.out / "started.c.0.o"
+        self.assertTrue(side.exists())
+        for optimize in [False, True]:
+            result = subprocess.run(
+                [ZANEC, "--build", str(self.out / f"starteduser-{optimize}"), "--link", str(obj), "--link", str(side),
+                 *(["--optimize"] if optimize else []),
+                 "--package", f"starteduser={FIXTURES / 'starteduser'}",
+                 "--package", f"{started}={FIXTURES / 'started'}", "--import", f"starteduser:started={started}"],
+                capture_output=True, text=True, timeout=BUILD_TIMEOUT)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("started.h", result.stderr)
+            self.assertIn("cannot share it (docs/design/ffi.md ffi-F9)", result.stderr)
+
     def test_versions_and_transitive_imports(self):
         versions = FIXTURES / "versions"
         geo1 = "v1.0%0123456789abcdef%geometry"

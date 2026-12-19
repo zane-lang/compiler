@@ -242,7 +242,10 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
        spelling of it, as Method_calls.any_subject finds it: among the methods of
        the importing package, which another package sees only when public. *)
     let imported =
-      match List.find_opt (analyzed ~path) (files ()) with
+      (* Each instance holds its own copy of the file, with the imports
+         its arguments read: the probe's package picks the copy. *)
+      let mine (f : file) = analyzed ~path f && String.equal f.package package in
+      match List.find_opt mine (files ()) with
       | None -> []
       | Some file ->
           let any_subject (b : bare) (s : S.t) =

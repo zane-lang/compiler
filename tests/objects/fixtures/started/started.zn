@@ -1,0 +1,9 @@
+/// A parameterized library whose interface header runs a constructor, and
+/// whose C source, which includes the header, holds assembly, so it is
+/// assembled apart.
+package started[n @concepts$Int];
+
+alias I64 = @primitives$I64;
+
+I64 runs() foreign "started_runs_read";
+I64 times() => runs();

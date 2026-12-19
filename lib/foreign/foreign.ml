@@ -731,8 +731,8 @@ let glue p (entries : Glue.entry list) =
    state, or a private constant or function whose address the program can
    see, that a source including the header defines too, or runs a
    constructor or destructor of the header's own: that source is in the
-   object, so the glue's copy could share none of it, as for a source
-   assembled apart (docs/design/ffi.md ffi-F9). *)
+   object, assembled apart or not, so the glue's copy could share none of
+   it (docs/design/ffi.md ffi-F9). *)
 let instance_glue (p : package) compiled =
   let refused (header, (glue : Compile.source)) =
     let seen = Clang.private_state glue.bitcode @ Clang.private_identities glue.bitcode in
@@ -742,7 +742,7 @@ let instance_glue (p : package) compiled =
       && (runs
          || List.exists (fun v -> List.mem v seen) (Clang.private_state s.bitcode @ Clang.private_identities s.bitcode))
     in
-    match List.filter holds p.sources with
+    match List.filter holds (p.sources @ List.map (fun a -> a.source) p.assembled) with
     | [] -> None
     | s :: _ ->
         let file =

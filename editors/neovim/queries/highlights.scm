@@ -68,7 +68,7 @@
 (comment) @comment
 ((name_expr . (identifier) @module "$") @_name (#not-match? @_name "^[@]"))
 ((name_type . (identifier) @module "$") @_name (#not-match? @_name "^[@]"))
-(header_decl "package" (identifier) @module)
+(header_decl "package" . (identifier) @module)
 (import_decl . (identifier) @module)
 (import_decl . (identifier) . "." . (identifier) @module)
 (import_decl "as" . (identifier) @module)

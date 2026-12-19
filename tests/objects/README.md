@@ -63,6 +63,11 @@ program linked from several objects wrote.
   interface header defines a counter its source and an inline reader share.
   That counter is in the library's object, so the program's build refuses
   to write glue holding a second copy of it.
+  `started` and `starteduser` are the same again, except that `started`'s
+  interface header runs a constructor and its source holds assembly, so it
+  is assembled into an object of its own that already runs the
+  constructor. The program's build refuses to write glue that would run it
+  a second time.
 - `versions` holds two versions of `geometry` whose `Point`s differ in
   layout, `atlas`, which uses the first, and `app`, a program that uses the
   second under the key `geo` and uses atlas. Each library is built into an

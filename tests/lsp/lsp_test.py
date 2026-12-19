@@ -638,7 +638,7 @@ class LooseFileTest(unittest.TestCase):
 class ParameterizedPackageTest(unittest.TestCase):
     """A parameterized package, whose files its instances share: navigation
     from an import reaches its package line, and a completion in its file
-    reads an instance's scope."""
+    reads the scope of the instance whose check reached it."""
 
     BOX = "package box[T Type];\n\nimport seed$sprout;\n\nalias Item = T;\n\nItem keep(x Item) => x;\n"
     SEED = "package seed;\n\n@primitives$I64 sprout() => @primitives$I64(1);\n"
@@ -673,6 +673,42 @@ class ParameterizedPackageTest(unittest.TestCase):
                 client.change(box, text.replace("|", ""), version=5)
                 items = labels(client.at("textDocument/completion", box, line, character)["items"])
                 self.assertTrue({"keep", "sprout"} <= items, items)
+            finally:
+                client.close()
+
+    HELPERS = "package helpers[P Type];\n\nP tag(this T Type, p P) => p;\n"
+    PAIRED = "package paired[U Type];\n\nimport helpers[U]$tag;\n\nU keep(x U) => x;\n"
+    TWO = (
+        "package app;\n\nimport paired[@primitives$I64] as a;\nimport paired[@primitives$F32] as b;\n\n"
+        "alias Unit = @primitives$Unit;\n\nUnit main() { return Unit(); }\n"
+    )
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_completion_in_a_shared_file_reads_the_probing_instance(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            files = {"lib/paired/paired.zn": self.PAIRED, "lib/helpers/helpers.zn": self.HELPERS, "bin/app/main.zn": self.TWO}
+            for name, text in files.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(text)
+            paired, app = root / "lib" / "paired" / "paired.zn", root / "bin" / "app" / "main.zn"
+            flags = ["--root", "--package", f"app={app.parent}", "--package", f"paired={paired.parent}"]
+            flags += ["--package", f"helpers={root / 'lib' / 'helpers'}"]
+            client = Client()
+            try:
+                client.initialize(root, [{"label": "bin/app/", "flags": flags}])
+                client.open(app)
+                self.assertFalse(client.diagnostics(app))
+                client.open(paired)
+                text = self.PAIRED.replace("=> x;", "=> x:t|;")
+                line, character = position_of(text, "|")
+                client.change(paired, text.replace("|", ""), version=5)
+                # The last instance checked probes, so its value is an F32;
+                # the method comes from the copy of the file that holds that
+                # instance's import, not the first instance's.
+                items = client.at("textDocument/completion", paired, line, character)["items"]
+                details = [i["detail"] for i in items if i["label"] == "tag"]
+                self.assertEqual(details, ["@primitives$F32 tag(this T, @primitives$F32)"], items)
             finally:
                 client.close()
 
