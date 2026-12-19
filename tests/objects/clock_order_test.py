@@ -3,7 +3,8 @@ readings around it (spec effects.md §6.6): no work is moved across a
 reading. The compiler adds no barrier of its own, so this test holds LLVM's
 optimizations to the rule. Each program times a loop no optimization can
 compute in closed form, once and inside an outer loop, and the optimized IR
-of `main` must hold a loop between every reading and the next."""
+of `main`, followed branch by branch, must run a loop between every reading
+and the next."""
 
 from pathlib import Path
 import re
@@ -57,28 +58,117 @@ REPEATED = """\
 # A reading as the IR spells it: the runtime's call, or the system call it
 # inlines to.
 READING = re.compile(r"call [^@]*@(zane_monotonic_ns|clock_gettime)\(")
-LABEL = re.compile(r"^(\"[^\"]+\"|[\w.$%]+):")
-BRANCH = re.compile(r"label %(\"[^\"]+\"|[\w.$%]+)")
+LABEL = re.compile(r'^("[^"]+"|[\w.$%-]+):')
+TARGET = re.compile(r'label %("[^"]+"|[\w.$%-]+)')
 
 
-def main_ir(ir):
-    """The lines of `zane_main`'s definition in `ir`."""
+def main_blocks(ir):
+    """The blocks of `zane_main`'s definition in `ir`, in order, each as its
+    label and its lines."""
     lines = ir.splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith("define") and "@zane_main(" in line)
-    end = next(i for i in range(start, len(lines)) if lines[i] == "}")
-    return lines[start:end]
-
-
-def has_loop(lines):
-    """Whether `lines` hold a branch back to a block they also hold."""
-    seen = set()
-    for line in lines:
+    blocks = [("entry", [])]
+    for line in lines[start + 1:]:
+        if line == "}":
+            break
         label = LABEL.match(line)
+        if label and label.group(1) == "entry" and not blocks[0][1]:
+            continue
         if label:
-            seen.add(label.group(1))
-        if line.lstrip().startswith("br ") and any(target in seen for target in BRANCH.findall(line)):
-            return True
-    return False
+            blocks.append((label.group(1), []))
+        elif line.strip():
+            blocks[-1][1].append(line)
+    return blocks
+
+
+def successors(lines):
+    """The blocks a block whose lines are `lines` branches to."""
+    return [target for line in lines for target in TARGET.findall(line)]
+
+
+def reached(graph, starts, stops):
+    """The blocks reached from `starts` along branches without entering a
+    block of `stops`, and the blocks of `stops` reached."""
+    seen, met, todo = set(), set(), list(starts)
+    while todo:
+        block = todo.pop()
+        if block in stops:
+            met.add(block)
+        elif block not in seen:
+            seen.add(block)
+            todo.extend(graph[block])
+    return seen, met
+
+
+def work_between_readings(blocks):
+    """Problems with the work between `main`'s readings, an empty list when
+    every reading is followed, on every path, by a loop and then the next
+    reading, and that loop runs after no other reading."""
+    graph = {label: successors(lines) for label, lines in blocks}
+    readings = [label for label, lines in blocks if any(READING.search(line) for line in lines)]
+    stops = set(readings)
+    problems = []
+    if len(readings) < 2 or len(readings) % 2:
+        return [f"readings in {readings} do not pair up"]
+    if any(sum(bool(READING.search(line)) for line in lines) > 1 for _, lines in blocks):
+        return ["two readings in one block have no loop between them"]
+    for first, second in zip(readings[::2], readings[1::2]):
+        between, met = reached(graph, graph[first], stops)
+        loop = {b for b in between if b in reached(graph, graph[b], stops)[0]}
+        after, _ = reached(graph, graph[second], stops)
+        if met != {second}:
+            problems.append(f"after {first} the next reading is {sorted(met)}, not {second}")
+        elif not loop:
+            problems.append(f"no loop runs between {first} and {second}")
+        elif loop & after:
+            problems.append(f"the loop between {first} and {second} also runs after {second}")
+    return problems
+
+
+# Hand-written `main`s for the check itself. In both, the loop's blocks sit
+# between the readings in the text; in MOVED the branches run it only after
+# the second reading, which a check of the text's order would miss.
+KEPT = """\
+define void @zane_main() {
+entry:
+  %a = call i64 @zane_monotonic_ns()
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %j, %loop ]
+  %j = add i64 %i, 1
+  %done = icmp eq i64 %j, 100
+  br i1 %done, label %end, label %loop
+end:
+  %b = call i64 @zane_monotonic_ns()
+  ret void
+}
+"""
+
+MOVED = """\
+define void @zane_main() {
+entry:
+  %a = call i64 @zane_monotonic_ns()
+  br label %end
+loop:
+  %i = phi i64 [ 0, %end ], [ %j, %loop ]
+  %j = add i64 %i, 1
+  %done = icmp eq i64 %j, 100
+  br i1 %done, label %exit, label %loop
+end:
+  %b = call i64 @zane_monotonic_ns()
+  br label %loop
+exit:
+  ret void
+}
+"""
+
+
+class CheckTests(unittest.TestCase):
+    def test_a_loop_run_between_the_readings_passes(self):
+        self.assertEqual(work_between_readings(main_blocks(KEPT)), [])
+
+    def test_a_loop_placed_between_but_run_after_the_readings_fails(self):
+        self.assertNotEqual(work_between_readings(main_blocks(MOVED)), [])
 
 
 class ClockOrderTests(unittest.TestCase):
@@ -87,18 +177,17 @@ class ClockOrderTests(unittest.TestCase):
             package = Path(directory) / "timed"
             package.mkdir()
             (package / "main.zn").write_text(PROGRAM.format(body=body), encoding="utf-8")
-            result = subprocess.run(
-                [ZANEC, "--target", "x86_64-unknown-linux-gnu", "--ll", "--optimize", "--package", package],
-                capture_output=True, text=True, encoding="utf-8", timeout=300)
+            try:
+                result = subprocess.run(
+                    [ZANEC, "--target", "x86_64-unknown-linux-gnu", "--ll", "--optimize", "--package", package],
+                    capture_output=True, text=True, encoding="utf-8", timeout=300)
+            except subprocess.TimeoutExpired as e:
+                raise AssertionError(f"zanec timed out\nstdout:\n{e.stdout}\nstderr:\n{e.stderr}") from e
         self.assertEqual(result.returncode, 0, result.stderr)
-        return main_ir(result.stdout)
+        return main_blocks(result.stdout)
 
-    def assert_work_between_readings(self, lines):
-        readings = [i for i, line in enumerate(lines) if READING.search(line)]
-        self.assertGreaterEqual(len(readings), 2, "no two readings in main")
-        self.assertEqual(len(readings) % 2, 0, "readings do not pair up")
-        for first, second in zip(readings[::2], readings[1::2]):
-            self.assertTrue(has_loop(lines[first:second]), f"no loop between the readings at lines {first} and {second}")
+    def assert_work_between_readings(self, blocks):
+        self.assertEqual(work_between_readings(blocks), [])
 
     def test_the_timed_work_stays_between_its_readings(self):
         self.assert_work_between_readings(self.ir(TIMED))

@@ -211,7 +211,9 @@ program times between the two clock readings around it (spec effects.md
 §6.6). The compiler adds no barrier at a reading, so the test holds LLVM's
 optimizations to the rule: it builds, for x86-64 Linux, `main` timing a loop
 once and three times inside an outer loop, and the optimized IR of `main`
-must hold a loop between every reading and the next.
+must run a loop between every reading and the next, on every path, and run
+it after no other reading. Two hand-written `main`s test the check itself,
+one whose loop sits between the readings in the text but runs after them.
 
 `memo_test.py` checks calls memoized while the program runs
 (docs/design/memoization.md). Its `memo` fixtures are programs, each built
