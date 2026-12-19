@@ -1,6 +1,6 @@
 #include "started.h"
 
-__asm__(".globl started_mark\nstarted_mark:\n");
+__asm__(".text\n");
 
 long long started_runs;
 
