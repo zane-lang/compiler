@@ -771,7 +771,8 @@ and declaration (x : C.Decl.t) : S.Decl.t =
     | C.Decl.ExportedVar { name = n; type_; value; symbol } ->
         S.Decl.ExportedVar
           { name = name n; type_ = type_expr type_; value = expression value; symbol = name symbol }
-    | C.Decl.ExportLine { package } -> S.Decl.ExportLine { package = name package }
+    | C.Decl.ExportLine { library; package } ->
+        S.Decl.ExportLine { library = Option.map name library; package = name package }
   in
   { S.Decl.node; span }
 

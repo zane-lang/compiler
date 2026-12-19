@@ -602,8 +602,9 @@ and Decl : sig
     (* An exported lambda (packages.md §8.2): the lambda-variable [value],
        which a build exporting it gives the C symbol [symbol]. *)
     | ExportedVar of { name : Name.t; type_ : Type_expr.t; value : Expr.t; symbol : Name.t }
-    (* An export line (packages.md §8.3): the library [package]. *)
-    | ExportLine of { package : Name.t }
+    (* An export line (packages.md §8.3): the library [package], after its
+       [library] key when it is a dependency's shelf. *)
+    | ExportLine of { library : Name.t option; package : Name.t }
 end = Decl
 
 module Package = struct

@@ -309,3 +309,77 @@
  (alias runtest)
  (action
   (diff dune.inc dune.inc.gen)))
+
+; Import paths (packages.md §3.1, dependencies.md §8), in builds keyed as
+; `zane` keys them: `--import` gives each package the paths it imports by, a
+; dependency's shelf after its library's key. Two libraries, `std` and
+; `impostor`, each have a shelf `math`, and the stamps give the two distinct
+; identities.
+; `paths.accept` imports both, one under an alias, and hides a member of
+; `core` to declare its own; `paths.reject` gives both one spelling, hides
+; names `core` does not offer, and names a shelf and a library it was given no
+; key for. `paths.unkeyed` writes a library key in a build given none.
+
+(rule
+ (deps (source_tree fixtures/paths))
+ (action
+  (with-outputs-to
+   paths.accept.check.actual
+   (run
+    %{exe:../../bin/zanec/zanec.exe}
+    --check
+    --package app=fixtures/paths/accept/app
+    --package v1.0.0%00000000000000aa%core=fixtures/paths/std/core
+    --package v1.0.0%00000000000000aa%math=fixtures/paths/std/math
+    --package v2.0.0%00000000000000bb%math=fixtures/paths/impostor/math
+    --import app:std.core=v1.0.0%00000000000000aa%core
+    --import app:std.math=v1.0.0%00000000000000aa%math
+    --import app:impostor.math=v2.0.0%00000000000000bb%math
+    --import v1.0.0%00000000000000aa%math:core=v1.0.0%00000000000000aa%core))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/paths.accept.check paths.accept.check.actual)))
+
+(rule
+ (deps (source_tree fixtures/paths))
+ (action
+  (with-outputs-to
+   paths.reject.err.actual
+   (with-accepted-exit-codes
+    1
+    (run
+     %{exe:../../bin/zanec/zanec.exe}
+     --check
+     --package app=fixtures/paths/reject/app
+     --package v1.0.0%00000000000000aa%core=fixtures/paths/std/core
+     --package v1.0.0%00000000000000aa%math=fixtures/paths/std/math
+     --package v2.0.0%00000000000000bb%math=fixtures/paths/impostor/math
+     --import app:std.core=v1.0.0%00000000000000aa%core
+     --import app:std.math=v1.0.0%00000000000000aa%math
+     --import app:impostor.math=v2.0.0%00000000000000bb%math
+     --import v1.0.0%00000000000000aa%math:core=v1.0.0%00000000000000aa%core)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/paths.reject.err paths.reject.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/paths))
+ (action
+  (with-outputs-to
+   paths.unkeyed.err.actual
+   (with-accepted-exit-codes
+    1
+    (run
+     %{exe:../../bin/zanec/zanec.exe}
+     --check
+     --package fixtures/paths/unkeyed/app
+     --package fixtures/paths/std/core)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/paths.unkeyed.err paths.unkeyed.err.actual)))

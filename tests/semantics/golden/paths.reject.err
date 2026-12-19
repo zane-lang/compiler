@@ -1,0 +1,28 @@
+File "fixtures/paths/reject/app/main.zn", line 5, characters 17-21:
+5 | import impostor.math;
+  |                 ^^^^
+Error: `math` already spells another package, imported at fixtures/paths/reject/app/main.zn:3; an `as` alias gives `impostor.math` a spelling of its own (packages.md §3.4)
+File "fixtures/paths/reject/app/main.zn", line 8, characters 1-46:
+8 | import std.core$ hide [max, nothing, _secret];
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `limit` names the declaration at fixtures/paths/reject/app/main.zn:16, and an import from `core` may not reuse an identifier in scope (lexical.md §4.5)
+File "fixtures/paths/reject/app/main.zn", line 8, characters 29-36:
+8 | import std.core$ hide [max, nothing, _secret];
+  |                             ^^^^^^^
+Error: the package `core` has no member `nothing`
+File "fixtures/paths/reject/app/main.zn", line 8, characters 38-45:
+8 | import std.core$ hide [max, nothing, _secret];
+  |                                      ^^^^^^^
+Error: `_secret` is private to the package `core` (packages.md §4.1)
+File "fixtures/paths/reject/app/main.zn", line 12, characters 8-15:
+12 | import std.gui;
+   |        ^^^^^^^
+Error: the library keyed `std` offers this package no shelf `gui` (packages.md §4.3)
+File "fixtures/paths/reject/app/main.zn", line 13, characters 8-19:
+13 | import audio.mixer$[mix];
+   |        ^^^^^^^^^^^
+Error: this package reaches no library keyed `audio`, so it cannot import `audio.mixer`; a key names a dependency in its project's manifest (packages.md §3.1)
+File "fixtures/paths/reject/app/main.zn", line 19, characters 18-21:
+19 | Int largest() => max(Int(1), Int(2));
+   |                  ^^^
+Error: no function named `max` is in scope; this file's import of `core` hides it

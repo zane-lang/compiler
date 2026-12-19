@@ -172,7 +172,14 @@ end
    detail of it. An alias belongs only to the two forms that import a single
    name to rename: a list holds several names, and the whole-package `pkg$`
    form qualifies nothing. An alias on either of those two forms is therefore
-   unrepresentable here rather than rejected later. *)
+   unrepresentable here rather than rejected later.
+
+   Every form names its package by an import path (packages.md §3.1):
+   [package] alone for a package of the importing project, or after
+   [library], the key a project's manifest gives a dependency's library, for
+   one of that library's shelves, as `std.core`. The key never reaches a use
+   site: the members are spelled after [package], whichever library it came
+   from. *)
 module Import = struct
   type t = {
     node : node;
@@ -182,18 +189,28 @@ module Import = struct
   and node =
     (* import pkg           -> pkg$member
        import pkg as alias  -> alias$member *)
-    | Package of { package : Name.t; alias : Name.t option }
+    | Package of { library : Name.t option; package : Name.t; alias : Name.t option }
     (* import pkg$member           -> member
        import pkg$member as alias  -> alias *)
     | Member of {
+        library : Name.t option;
         package : Name.t;
         member : Import_member.t;
         alias : Import_member.t option;
       }
     (* import pkg$[memberA, memberB] -> memberA, memberB *)
-    | Members of { package : Name.t; members : Import_member.t list }
-    (* import pkg$ -> every accessible member, unqualified *)
-    | All of { package : Name.t }
+    | Members of { library : Name.t option; package : Name.t; members : Import_member.t list }
+    (* import pkg$                  -> every accessible member, unqualified
+       import pkg$ hide [a, b]      -> every accessible member but [a] and [b] *)
+    | All of { library : Name.t option; package : Name.t; hidden : Import_member.t list }
+
+  (* The import path's library key and package name, whatever the form. *)
+  let path = function
+    | Package { library; package; _ }
+    | Member { library; package; _ }
+    | Members { library; package; _ }
+    | All { library; package; _ } ->
+        (library, package)
 end
 
 module Generic_param = struct
@@ -706,8 +723,9 @@ and Decl : sig
     (* An exported lambda: a lambda-variable [value] that a build exporting
        it gives the C symbol [symbol] (packages.md §8.2). *)
     | ExportedVar of { name : Name.t; type_ : Type_expr.t; value : Expr.t; symbol : Name.t }
-    (* An export line: the library [package] (packages.md §8.3). *)
-    | ExportLine of { package : Name.t }
+    (* An export line: the library [package], after its [library] key when
+       it is a dependency's shelf (packages.md §8.3). *)
+    | ExportLine of { library : Name.t option; package : Name.t }
 end = Decl
 
 (* ---------------------------------------------------------------------- *)

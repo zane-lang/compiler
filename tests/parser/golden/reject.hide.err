@@ -1,0 +1,4 @@
+File "fixtures/reject/hide.zn", line 3, characters 27-28:
+3 | import std.math$ keep [max];
+  |                           ^
+Error: after `pkg$` a list of members to leave out follows `hide`, not `keep`

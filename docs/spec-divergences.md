@@ -133,8 +133,10 @@ the call when it fixes the value on every run before the call.
 import fills.
 
 **Compiler** — a package declaration takes no parameters, and an import
-names a package only. Reconciling needs a parameter list on `package`, its
-arguments on `import`, and one instance of the package per distinct set of
+or an export line names a package only, by its import path (§3.1), so an
+argument list after one, `import std.math[Int]`, is a syntax error.
+Reconciling needs a parameter list on `package`, its arguments on `import`
+and `export`, and one instance of the package per distinct set of
 arguments.
 
 ---

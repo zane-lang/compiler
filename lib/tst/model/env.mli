@@ -46,6 +46,7 @@ type file = {
   package : string;
   qualifiers : (string, string * Span.t) Hashtbl.t;
   bare : (string, bare) Hashtbl.t;
+  hidden : (string, string) Hashtbl.t;
 }
 
 and bare = { from : string; member : string; at : Span.t }
@@ -453,7 +454,15 @@ val create : ?uses:Uses.t -> unit -> all t
 val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
 val package : [> `Names ] t -> string -> package
 
-type key = Found of string | Own | Unknown | Not_given | Ambiguous of string list
+type key =
+  | Found of string
+  | Own
+  | Unknown
+  | Not_given
+  | Ambiguous of string list
+  | No_libraries
+  | No_library of string
+  | No_shelf of string * string
 
 val resolve_key : [> `Names ] t -> file -> String.t -> key
 val key_message : string -> key -> string option
@@ -474,4 +483,4 @@ val qualified :
   (string * decl list * decl list, string) result
 
 val missing_import_hint :
-  [> `Names ] t -> file -> 'a -> members:(String.t -> 'a -> decl list) -> string
+  [> `Names ] t -> file -> string -> members:(String.t -> string -> decl list) -> string

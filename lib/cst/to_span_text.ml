@@ -83,18 +83,24 @@ let import_member d (x : Import_member.t) =
 
 let import d (x : Import.t) =
   line d "import" x.Import.span;
+  let path library package =
+    opt (deeper d) (fun d l -> name d "library" l) library;
+    name (deeper d) "package" package
+  in
   match x.Import.node with
-  | Import.Package { package; alias } ->
-      name (deeper d) "package" package;
+  | Import.Package { library; package; alias } ->
+      path library package;
       opt (deeper d) (fun d a -> name d "alias" a) alias
-  | Import.Member { package; member; alias } ->
-      name (deeper d) "package" package;
+  | Import.Member { library; package; member; alias } ->
+      path library package;
       import_member (deeper d) member;
       opt (deeper d) import_member alias
-  | Import.Members { package; members } ->
-      name (deeper d) "package" package;
+  | Import.Members { library; package; members } ->
+      path library package;
       each (deeper d) import_member members
-  | Import.All { package } -> name (deeper d) "package" package
+  | Import.All { library; package; hidden } ->
+      path library package;
+      each (deeper d) (fun d (m : Import_member.t) -> line d ("hide " ^ m.Import_member.name) m.Import_member.span) hidden
 
 let generic_param d (x : Generic_param.t) =
   line d "generic_param" x.Generic_param.span;
@@ -442,7 +448,9 @@ and decl d (x : Decl.t) =
       type_expr d type_;
       expr d value;
       name d "symbol" symbol
-  | Decl.ExportLine { package } -> name d "package" package
+  | Decl.ExportLine { library; package } ->
+      opt d (fun d l -> name d "library" l) library;
+      name d "package" package
 
 (* [source] is the text the spans index into, which is the text that was
    parsed. Handing it in rather than re-reading the file keeps this honest for

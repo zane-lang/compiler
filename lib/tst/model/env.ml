@@ -84,6 +84,9 @@ type file = {
      import brings is either a legal overload set of functions or an error at
      the import (§3.8). *)
   bare : (string, bare) Hashtbl.t;
+  (* The members an `import pkg$ hide [...]` leaves out, each with the
+     package it leaves it out of (packages.md §3.3). *)
+  hidden : (string, string) Hashtbl.t;
 }
 
 and bare = { from : string; member : string; at : Span.t }
@@ -857,11 +860,41 @@ let in_instance env (i : Nodes.Instance.t) = within env i.Nodes.Instance.provena
 let package env name = Names.package (names env) name
 
 (* The package that a key in an import, or a qualifier, names from a file
-   (dependencies.md §8). When the driver gave the build's imports, a package
-   imports through its keys alone, and a package given no keys imports
-   nothing (packages.md §4.3); otherwise a package imports another package by
-   its declared name, which then has to name one package of the build. *)
-type key = Found of string | Own | Unknown | Not_given | Ambiguous of string list
+   (dependencies.md §8). A key is an import path (packages.md §3.1): `pkg`
+   for a package of the importing project, or `lib.pkg` for the shelf `pkg`
+   of the dependency whose library its project's manifest keys `lib`. When
+   the driver gave the build's imports, a package imports through its keys
+   alone, and a package given no keys imports nothing (packages.md §4.3);
+   otherwise a package imports another package by its declared name, which
+   then has to name one package of the build, and a build that was given no
+   keys knows no library a path could name. *)
+type key =
+  | Found of string
+  | Own
+  | Unknown
+  | Not_given
+  | Ambiguous of string list
+  | No_libraries
+  | No_library of string
+  | No_shelf of string * string
+
+(* A path's library key and shelf name, when it names a dependency's
+   shelf. *)
+let library_path key =
+  match String.index_opt key '.' with
+  | Some i -> Some (String.sub key 0 i, String.sub key (i + 1) (String.length key - i - 1))
+  | None -> None
+
+(* A path a key the driver gave does not hold: a dependency's shelf names its
+   library, which the package may reach through no key at all, or which
+   offers it no such shelf. *)
+let not_given (own : package) key =
+  match library_path key with
+  | None -> Not_given
+  | Some (library, shelf) ->
+      let prefix = library ^ "." in
+      if List.exists (fun (k, _) -> String.starts_with ~prefix k) own.imports then No_shelf (library, shelf)
+      else No_library library
 
 let resolve_key env (file : file) key =
   let own = package env file.package in
@@ -870,9 +903,10 @@ let resolve_key env (file : file) key =
       match List.assoc_opt key own.imports with
       | Some id when String.equal id own.name -> Own
       | Some id -> Found id
-      | None -> if String.equal key own.declared then Own else Not_given)
+      | None -> if String.equal key own.declared then Own else not_given own key)
   | false -> (
-      if String.equal key own.declared then Own
+      if library_path key <> None then No_libraries
+      else if String.equal key own.declared then Own
       else
         match List.filter (fun id -> String.equal (package env id).declared key) (Names.package_order (names env)) with
         | [ id ] -> Found id
@@ -893,6 +927,23 @@ let key_message key = function
         (Cite.spec "packages.md" [ "4.3" ] @@ Printf.sprintf
            "this package may not import %s, which is not among the packages its place in \
             its project lets it import"
+           (quote key))
+  | No_library library ->
+      Some
+        (Cite.spec "packages.md" [ "3.1" ] @@ Printf.sprintf
+           "this package reaches no library keyed %s, so it cannot import %s; a key names a \
+            dependency in its project's manifest"
+           (quote library) (quote key))
+  | No_shelf (library, shelf) ->
+      Some
+        (Cite.spec "packages.md" [ "4.3" ] @@ Printf.sprintf
+           "the library keyed %s offers this package no shelf %s"
+           (quote library) (quote shelf))
+  | No_libraries ->
+      Some
+        (Cite.spec "packages.md" [ "3.1" ] @@ Printf.sprintf
+           "%s names a dependency's shelf through its library's key, and this build was given \
+            no library keys; the driver gives them with `--import`"
            (quote key))
   | Found _ | Own -> None
 
@@ -973,8 +1024,10 @@ let declared_elsewhere env (file : file) name ~members =
       && List.exists (fun d -> not (is_private (decl_name d))) (members pkg name))
     (Names.package_order (names env))
 
-let missing_import_hint env file name ~members =
+let missing_import_hint env (file : file) name ~members =
   match declared_elsewhere env file name ~members with
+  | Some pkg when Hashtbl.find_all file.hidden name |> List.mem pkg ->
+      Printf.sprintf "; this file's import of %s hides it" (quote pkg)
   | Some pkg ->
       Printf.sprintf "; the package %s declares one, and like every package it needs an import"
         (quote pkg)

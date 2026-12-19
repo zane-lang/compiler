@@ -6,6 +6,9 @@ package | package plugin; import syn … 00.0) export "synth_rate";
       package synth | synth
   decl | export synth
     package synth | synth
+  decl | export audio.mixer
+    library audio | audio
+    package mixer | mixer
   decl | create @primitives$I64(rat … ); } export "synth_create"
     name create | create
     type_expr | @primitives$I64(rate @prim … turn @primitives$I64(1); }

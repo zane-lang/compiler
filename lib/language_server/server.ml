@@ -289,7 +289,7 @@ let renamable (p : P.project) index (u : Uses.use) =
   in
   match u.Uses.target with
   | Uses.Intrinsic _ -> Error "an intrinsic cannot be renamed"
-  | Uses.Package _ -> Error "a package is renamed in its manifest, not in source"
+  | Uses.Package _ -> Error "a package is named by its directory, not in source"
   | Uses.Local id when (match Hashtbl.find_opt index.Index.locals id with Some l -> l.Tst.Nodes.Local.name = "this" | None -> false) ->
       Error "`this` cannot be renamed"
   | _ when not declared_in_project -> Error "this is declared outside the project, in a dependency"

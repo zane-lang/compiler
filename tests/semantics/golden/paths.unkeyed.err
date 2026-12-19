@@ -1,0 +1,4 @@
+File "fixtures/paths/unkeyed/app/main.zn", line 4, characters 8-16:
+4 | import std.core$;
+  |        ^^^^^^^^
+Error: `std.core` names a dependency's shelf through its library's key, and this build was given no library keys; the driver gives them with `--import` (packages.md §3.1)

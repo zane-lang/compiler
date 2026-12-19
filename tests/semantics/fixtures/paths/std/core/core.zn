@@ -1,0 +1,9 @@
+package core;
+
+alias Int = @primitives$I64;
+
+limit Int = Int(9);
+
+Int max(a Int, b Int) => a;
+Int min(a Int, b Int) => b;
+Int _secret() => Int(0);

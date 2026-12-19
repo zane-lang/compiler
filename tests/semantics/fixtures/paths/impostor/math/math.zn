@@ -1,0 +1,5 @@
+package math;
+
+alias Int = @primitives$I64;
+
+Int twice(value Int) => value;
