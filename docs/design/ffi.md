@@ -559,6 +559,10 @@ constant several sources define has one value, so the glue keeps a copy of
 its own, as C gives each source one. A header whose writable private
 state a source assembled apart (below) defines is refused too, since that
 copy is in an object of its own, which the glue's cannot share, and so is
+one whose state, private constant or function, or own constructor a
+dependency's source holds when the glue is an instance's that a later
+build writes, since that source is in the dependency's object
+(semantics.md sem-D15), and so is
 one an archive's member holds a variable of its own of the same name as,
 read from the member's local symbols: that member includes the header.
 Each is compared by its C name, so a variable an `__asm__` label names is

@@ -1363,7 +1363,9 @@ is never in a dependency's object (`separate-compilation.md` sep-C1).
 For the same reason the dependency's object holds no glue for an
 instance's foreign verbs: the driver writes that glue in the consuming
 build, against the C names the object defines under the home's prefix,
-and keeps no retained module of the home's C while it does.
+and keeps no retained module of the home's C while it does. A header
+whose glue would hold a copy of private state the object's sources hold
+is refused instead, as for a source assembled apart (`ffi.md` ffi-F9).
 
 The template is checked only through its instances, which see concrete
 types, so the divergences file lists what this leaves out

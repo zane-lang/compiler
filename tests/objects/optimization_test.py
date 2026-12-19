@@ -189,6 +189,23 @@ class OptimizationTests(unittest.TestCase):
                 "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaleduser:scaled={scaled}")
             self.assertEqual(run_program(exe), "scaled by 2\n")
 
+    def test_an_instance_whose_glue_needs_the_librarys_private_state_is_refused(self):
+        # The header's counter is in the library's object, which the glue
+        # written for the program's instance could not share.
+        counted = "v1.0%0123456789abcdef%counted"
+        obj = self.out / "counted.o"
+        run(ZANEC, "--no-root", "--object", obj, "--package", f"{counted}={FIXTURES / 'counted'}")
+        for optimize in [False, True]:
+            result = subprocess.run(
+                [ZANEC, "--build", str(self.out / f"counteduser-{optimize}"), "--link", str(obj),
+                 *(["--optimize"] if optimize else []),
+                 "--package", f"counteduser={FIXTURES / 'counteduser'}",
+                 "--package", f"{counted}={FIXTURES / 'counted'}", "--import", f"counteduser:counted={counted}"],
+                capture_output=True, text=True, timeout=BUILD_TIMEOUT)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("counted.h", result.stderr)
+            self.assertIn("cannot share it (docs/design/ffi.md ffi-F9)", result.stderr)
+
     def test_versions_and_transitive_imports(self):
         versions = FIXTURES / "versions"
         geo1 = "v1.0%0123456789abcdef%geometry"

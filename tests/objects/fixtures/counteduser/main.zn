@@ -1,0 +1,14 @@
+/// A program that makes an instance of `counted`, whose glue would need a
+/// copy of state the library's object holds.
+package counteduser;
+
+import counted[2] as two;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+
+Unit main() {
+	two$step();
+	two$read();
+	return Unit();
+}

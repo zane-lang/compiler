@@ -725,6 +725,40 @@ let glue p (entries : Glue.entry list) =
         (Result.bind (Result.bind (glue_files p ~dir files) (shared_state p)) (archived_constructors p))
         (directed_glue p)
 
+(* The glue [compiled] for instances that a build of [p]'s dependents
+   makes, after [p]'s own object was built (docs/design/semantics.md
+   sem-D15), unless an interface header's glue module defines private
+   state, or a private constant or function whose address the program can
+   see, that a source including the header defines too, or runs a
+   constructor or destructor of the header's own: that source is in the
+   object, so the glue's copy could share none of it, as for a source
+   assembled apart (docs/design/ffi.md ffi-F9). *)
+let instance_glue (p : package) compiled =
+  let refused (header, (glue : Compile.source)) =
+    let seen = Clang.private_state glue.bitcode @ Clang.private_identities glue.bitcode in
+    let runs = snd (Clang.definitions glue.bitcode) in
+    let holds (s : Compile.source) =
+      List.mem header s.includes
+      && (runs
+         || List.exists (fun v -> List.mem v seen) (Clang.private_state s.bitcode @ Clang.private_identities s.bitcode))
+    in
+    match List.filter holds p.sources with
+    | [] -> None
+    | s :: _ ->
+        let file =
+          List.find_opt (fun h -> Compile.real (Source.Files.in_directory p.dir h) = header) p.headers
+          |> Option.fold ~none:header ~some:(Source.Files.in_directory p.dir)
+        in
+        Some
+          (Diagnostic.in_file file
+             (Cite.design "ffi.md" "ffi-F9" @@ Printf.sprintf
+                "this interface header defines private state, a private constant or function whose address the program can see, or a constructor or destructor of its own, that `%s` holds too, since it includes it, and that source was built into its package's object before this build made an instance of the package, so the instance's glue, which calls the header's functions, cannot share it"
+                s.path))
+  in
+  match List.filter_map refused compiled with
+  | [] -> Ok compiled
+  | diagnostics -> Error { diagnostics; sources = [] }
+
 (* The C entries of the function values C can call
    (docs/design/ffi.md ffi-F11, Glue.callbacks_file), compiled for [target] and
    [cpu] by the linked clang, from the cache when it holds them. The file

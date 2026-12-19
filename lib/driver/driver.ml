@@ -567,7 +567,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
               Result.map
                 (List.map (fun (header, (s : Foreign.Compile.source)) ->
                      { Codegen.key = s.key; bitcode = s.bitcode; files = [ header ] }))
-                (Foreign.glue f (List.map entry fresh))
+                (Result.bind (Foreign.glue f (List.map entry fresh)) (Foreign.instance_glue f))
           in
           let fresh_thunks = List.map (fun (t : F.t) -> t.F.thunk) fresh in
           let sources_define () =

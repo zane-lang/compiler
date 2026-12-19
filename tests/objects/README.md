@@ -55,6 +55,10 @@ program linked from several objects wrote.
   the instance `scaled[2]` and calls that verb. The library's object holds
   its C and no glue for an instance it never saw; the program's build
   writes the instance's glue against the C names the object defines.
+  `counted` and `counteduser` are the same, except that `counted`'s
+  interface header defines a counter its source and an inline reader share.
+  That counter is in the library's object, so the program's build refuses
+  to write glue holding a second copy of it.
 - `versions` holds two versions of `geometry` whose `Point`s differ in
   layout, `atlas`, which uses the first, and `app`, a program that uses the
   second under the key `geo` and uses atlas. Each library is built into an
