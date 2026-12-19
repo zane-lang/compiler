@@ -106,7 +106,7 @@ package it names:
 
 A path names the package; its members are spelled after the path's package
 name, `geometry$Point`, so the library key never reaches a use site, and two
-libraries' shelves of one name are told apart by their paths. A file that
+libraries' shelves of one name have distinct paths. A file that
 imports both gives one of them an `as` alias, since one spelling naming two
 packages is an error at the import (§3.4).
 

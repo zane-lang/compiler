@@ -313,7 +313,8 @@
 ; Import paths (packages.md §3.1, dependencies.md §8), in builds keyed as
 ; `zane` keys them: `--import` gives each package the paths it imports by, a
 ; dependency's shelf after its library's key. Two libraries, `std` and
-; `impostor`, each ship a shelf `math`, told apart by their stamps.
+; `impostor`, each have a shelf `math`, and the stamps give the two distinct
+; identities.
 ; `paths.accept` imports both, one under an alias, and hides a member of
 ; `core` to declare its own; `paths.reject` gives both one spelling, hides
 ; names `core` does not offer, and names a shelf and a library it was given no

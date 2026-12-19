@@ -146,7 +146,7 @@ identity; a package's imports name packages by their import paths
 ([`packages.md`](https://github.com/zane-lang/spec/blob/87f2a62/spec/packages.md) §3.1),
 `pkg` for a package of its own project and `key.pkg` for a dependency's
 shelf, through the keys the driver gives it, or by name when the build is
-given no keys at all, which then knows no library key
+given no keys at all, where a path with a library key is an error
 ([`separate-compilation.md`](separate-compilation.md) sep-C10). `--check` runs semantics and prints only diagnostics, the C compiler's
 warnings of the packages being worked on among them ([`ffi.md`](ffi.md) ffi-F3), and
 `--root` makes a root without `main` an error (§6.2), unless it is a

@@ -133,8 +133,8 @@ let import_alias (member : Nodes.Import_member.t)
   alias
 
 (* `import pkg$ hide [a, b]`: the word before the list is `hide`, which is
-   not reserved (lexical.md §4.4), so the grammar reads any name there and the
-   word is checked here. No valid program has another name before a `[`
+   not reserved (lexical.md §4.4), so the grammar reads a lowercase identifier
+   there and the word is checked here. No valid program has another name before a `[`
    after `pkg$`: a member import ends in `;` or `as`. *)
 let import_hidden (word : string) (hidden : Nodes.Import_member.t list) =
   if not (String.equal word "hide") then
