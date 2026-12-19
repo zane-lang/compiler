@@ -12,7 +12,7 @@ alias String = @primitives$String;
 kind Holder = Type;
 alias Holder.Held = Float;
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	origin Point = Point(Float(0.0), Float(0.0));
 	far Point = Point(Float(3.0), Float(4.0));
 	d Float = dist(origin, far);

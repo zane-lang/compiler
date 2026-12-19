@@ -86,10 +86,10 @@ I64 onThreads(f [I64|I64], x I64) foreign "on_threads";
 I64 sorted(before [Bool|I64, I64], xs @primitives$Array[I64, 4]) foreign "sorted";
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, text String) mut {
 	this.console!print(text);

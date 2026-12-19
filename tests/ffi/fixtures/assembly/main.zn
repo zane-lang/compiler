@@ -18,10 +18,10 @@ I64 fenced(x I64) foreign "fenced";
 I64 definedTwice(x I64) foreign "defined_twice";
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, text String) mut {
 	this.console!print(text);

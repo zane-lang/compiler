@@ -7,7 +7,7 @@
    [agrees], which also accepts [Error] at any depth.
 
    The intrinsic namespaces supply types too. Those are [Intrinsic], carrying
-   the namespace they live in -- `primitives` or `runtime` -- rather than a
+   the namespace they live in -- `primitives` or `capabilities` -- rather than a
    package, since the namespace is also where their operators and methods are
    found (functions.md §6.1). The concept types of `@concepts$` and the `Type`
    parameter concept are [Concept]: they type literals, blocks and explicit

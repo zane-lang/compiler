@@ -94,7 +94,7 @@ Unit quick(this Sorter, low Int, high Int) mut {
 	return Unit();
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	n Int = argument(args, Int(1));
 	rounds Int = argument(args, Int(2));

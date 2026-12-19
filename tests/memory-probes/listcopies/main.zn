@@ -11,10 +11,10 @@ alias ListRef[T Either] = @primitives$ListRef[T];
 alias Words = List[String];
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(text);

@@ -709,9 +709,9 @@ package app
                   expr Integer_lit | 1
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
-  decl Type Out | type Out = #struct { console &@runtime$Console; }
-  decl Verb Out | Out(console &@runtime$Console) => init{ console; }
-    param console | console &@runtime$Console
+  decl Type Out | type Out = #struct { console &@capabilities$Console; }
+  decl Verb Out | Out(console &@capabilities$Console) => init{ console; }
+    param console | console &@capabilities$Console
     block | => init{ console; }
       stat Return | => init{ console; }
         expr Init | init{ console; }

@@ -6,7 +6,7 @@ package tally;
 
 alias I64 = @primitives$I64;
 
-add I64(console @runtime$Console, a I64, b I64) {
+add I64(console @capabilities$Console, a I64, b I64) {
 	console!print(@primitives$String.escaped("tally adds\n"));
 	return @operators$add(a, b);
 } export "tally_add";

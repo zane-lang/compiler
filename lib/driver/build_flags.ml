@@ -98,7 +98,7 @@ type t = {
   (* The places that the program, for which a library's object is built,
      writes back into, as `--write-backs` wrote them. *)
   program_write_backs : string option;
-  (* What the runtime's `arguments` gives inside a call marked `comptime`:
+  (* What `arguments` gives inside a call marked `comptime`:
      the arguments the build was started with, which `zane` passes on with
      `--build-argument`, in order (docs/design/comptime.md). *)
   build_arguments : string list;

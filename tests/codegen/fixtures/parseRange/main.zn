@@ -14,10 +14,10 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
@@ -35,7 +35,7 @@ Float field(text String, start Int, count Int) => text:parseF64At(start, count) 
 	resolve @operators$negate(Float(1.0));
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	row String = runtime:arguments()[Int(1)];
 	// The quick path: a fraction, and a negative one.
 	out!check(@operators$equal(field(row, Int(5), Int(4)), Float(4.35)));

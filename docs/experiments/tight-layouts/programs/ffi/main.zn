@@ -11,7 +11,7 @@ alias F64 = @primitives$F64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Int size(runtime @runtime$Runtime, fallback Int) {
+Int size(runtime @capabilities$Arguments, fallback Int) {
 	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(2)), {
 		return fallback;
@@ -19,7 +19,7 @@ Int size(runtime @runtime$Runtime, fallback Int) {
 	return args[Int(2)]:parseI64() ?? fallback;
 }
 
-Int which(runtime @runtime$Runtime) {
+Int which(runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return Int(0);
@@ -28,10 +28,10 @@ Int which(runtime @runtime$Runtime) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(@operators$concat(text, String.escaped("\n")));
@@ -73,7 +73,7 @@ Vec3 vecStep(v Vec3) foreign "vec_step";
 Tagged tagStep(t Tagged) foreign "tag_step";
 Nested nestStep(n Nested) foreign "nest_step";
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	rounds Int = size(runtime, Int(1000000));
 	shape Int = which(runtime);
 	@controlflow$branch(@operators$equal(shape, Int(1)), {

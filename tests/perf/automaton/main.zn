@@ -7,7 +7,7 @@ package automaton;
 import dfa$;
 
 /// The size the program was started with: its first argument, or 1000.
-Int size(runtime @runtime$Runtime) {
+Int size(runtime @capabilities$Arguments) {
 	args @primitives$List[@primitives$String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), @primitives$I64(1)), {
 		return Int(@primitives$I64(1000));
@@ -15,7 +15,7 @@ Int size(runtime @runtime$Runtime) {
 	return Int(args[@primitives$I64(1)]:parseI64() ?? @primitives$I64(1000));
 }
 
-@primitives$Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+@primitives$Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	n Int = size(runtime);
 	machine Machine(Int(@primitives$I64(64)), Int(@primitives$I64(16)));
 	input List[I32] = List(I32);

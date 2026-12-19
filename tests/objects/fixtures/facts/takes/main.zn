@@ -6,7 +6,7 @@ package takes;
 import taking$;
 
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	kept String = String(n);

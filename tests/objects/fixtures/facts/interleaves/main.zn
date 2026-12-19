@@ -252,17 +252,17 @@ Int capped(nodes ListRef[Node], root Int, keys ListRef[Int], reach Int) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(@operators$concat(text, String.escaped("\n")));
 	return Unit();
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	n Int = argument(args, Int(1));
 	m Int = argument(args, Int(2));

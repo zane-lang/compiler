@@ -19,16 +19,17 @@
     │   ├── type: comptimeCalls$Vec
     │   └── positions:
     ├── globals[0]: zane.value.@instance$console : i64
-    ├── globals[1]: zane.value.@instance$runtime : i64
-    ├── globals[2]: comptimeCalls$base.value : i64
-    ├── globals[3]: comptimeCalls$base.state : i64
-    ├── globals[4]: comptimeCalls$derived.value : i64
-    ├── globals[5]: comptimeCalls$derived.state : i64
-    ├── globals[6]: comptimeCalls$origin.value : {i64, i64}
-    ├── globals[7]: comptimeCalls$origin.state : i64
-    ├── globals[8]: comptimeCalls$summed.value : i64
-    ├── globals[9]: comptimeCalls$summed.state : i64
-    ├── globals[10]: zane_self : i64, imported
+    ├── globals[1]: zane.value.@instance$arguments : i64
+    ├── globals[2]: zane.value.@instance$clock : i64
+    ├── globals[3]: comptimeCalls$base.value : i64
+    ├── globals[4]: comptimeCalls$base.state : i64
+    ├── globals[5]: comptimeCalls$derived.value : i64
+    ├── globals[6]: comptimeCalls$derived.state : i64
+    ├── globals[7]: comptimeCalls$origin.value : {i64, i64}
+    ├── globals[8]: comptimeCalls$origin.state : i64
+    ├── globals[9]: comptimeCalls$summed.value : i64
+    ├── globals[10]: comptimeCalls$summed.state : i64
+    ├── globals[11]: zane_self : i64, imported
     ├── callbacks[0] > callback:
     │   ├── symbol: comptimeCalls$locals(this comptimeCalls$Out)$lambda13
     │   ├── entry: comptimeCalls$entry comptimeCalls$locals(this comptimeCalls$Out)$lambda13
@@ -1210,7 +1211,7 @@
     │           ├── left: local #1 : i64
     │           └── right: local #2 : i64
     ├── funcs[11] > func:
-    │   ├── symbol: comptimeCalls$joined(&%runtime$Runtime)
+    │   ├── symbol: comptimeCalls$joined(&%capabilities$Arguments)
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: handle
     │   └── body[0] > scope:
@@ -1319,7 +1320,7 @@
     │           │   └── layout: %primitives$String
     │           └── layout: %primitives$String
     ├── funcs[12] > func:
-    │   ├── symbol: comptimeCalls$ordered(&%runtime$Runtime)
+    │   ├── symbol: comptimeCalls$ordered(&%capabilities$Clock)
     │   ├── params[0]: local #1 : ptr
     │   ├── ret: i1
     │   ├── body[0] > let:
@@ -1355,7 +1356,7 @@
     │           ├── result: #4
     │           ├── body[0] > let:
     │           │   ├── local: #2
-    │           │   └── value: global zane.value.@instance$runtime
+    │           │   └── value: global zane.value.@instance$arguments
     │           └── body[1] > scope:
     │               ├── id: %6
     │               ├── body[0] > assign:

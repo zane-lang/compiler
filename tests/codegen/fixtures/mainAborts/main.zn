@@ -6,7 +6,7 @@ package mainAborts;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit?String main(console @runtime$Console) {
+Unit?String main(console @capabilities$Console) {
 	console!print(String.escaped("before\n"));
 	abort String("main gave up");
 }

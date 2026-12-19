@@ -31,10 +31,10 @@ type Point = struct {
 greeting String = String.escaped("hello from the plugin\n");
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(text);
@@ -42,7 +42,7 @@ Unit say(this Out, text String) mut {
 	return Unit();
 }
 
-hello Unit(console @runtime$Console) {
+hello Unit(console @capabilities$Console) {
 	console!print(greeting);
 	return Unit();
 } export "plugin_hello";
@@ -67,4 +67,4 @@ echo I64(out Out, text String) {
 	return I64(7);
 } export "plugin_echo";
 
-arguments I64(runtime @runtime$Runtime) => runtime:arguments():size() export "plugin_arguments";
+arguments I64(runtime @capabilities$Arguments) => runtime:arguments():size() export "plugin_arguments";

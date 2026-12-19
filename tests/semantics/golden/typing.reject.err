@@ -574,9 +574,9 @@ File "fixtures/typing/reject/bad/calls.zn", line 118, characters 25-42:
 118 |     m @primitives$I64 = digits:parseI64();
     |                         ^^^^^^^^^^^^^^^^^
 Error: `parseI64` can abort with `@primitives$Unit`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 119, characters 49-68:
-119 |     args @primitives$List[@primitives$String] = runtime!arguments();
-    |                                                 ^^^^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/calls.zn", line 119, characters 49-70:
+119 |     args @primitives$List[@primitives$String] = arguments!arguments();
+    |                                                 ^^^^^^^^^^^^^^^^^^^^^
 Error: `arguments` is not a `mut` method, so it is called with `:`
 File "fixtures/typing/reject/bad/calls.zn", line 120, characters 32-39:
 120 |     j Int = parse(String("2")) ? err {
@@ -594,76 +594,76 @@ File "fixtures/typing/reject/bad/comptime.zn", line 67, characters 32-33:
 67 |     return comptime markedSame(n);
    |                                ^
 Error: a `comptime` call is evaluated at compile time, and `n` is a parameter of the verb it is in, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 75, characters 5-35:
-75 |     comptime counter!markedBump();
+File "fixtures/typing/reject/bad/comptime.zn", line 76, characters 5-35:
+76 |     comptime counter!markedBump();
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no subject, so a `!` call is never marked; mark a `:` call or a function call
-File "fixtures/typing/reject/bad/comptime.zn", line 80, characters 13-45:
-80 |     b Int = comptime markedEach(Int(2), { });
+File "fixtures/typing/reject/bad/comptime.zn", line 81, characters 13-45:
+81 |     b Int = comptime markedEach(Int(2), { });
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `markedEach` takes a block, and a call to a verb that takes a block cannot be marked `comptime`
-File "fixtures/typing/reject/bad/comptime.zn", line 81, characters 22-53:
-81 |     bRun MarkedRun = comptime MarkedRun(Int(2), { });
+File "fixtures/typing/reject/bad/comptime.zn", line 82, characters 22-53:
+82 |     bRun MarkedRun = comptime MarkedRun(Int(2), { });
    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `MarkedRun` takes a block, and a call to a verb that takes a block cannot be marked `comptime`
-File "fixtures/typing/reject/bad/comptime.zn", line 83, characters 21-42:
-83 |     c ^MarkedSlot = comptime markedSlot();
+File "fixtures/typing/reject/bad/comptime.zn", line 84, characters 21-42:
+84 |     c ^MarkedSlot = comptime markedSlot();
    |                     ^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call's result is built into the program, so it must be a value type, and `bad$MarkedSlot` is not
-File "fixtures/typing/reject/bad/comptime.zn", line 85, characters 45-52:
-85 |     d Int = comptime markedSame(markedCount(runtime));
-   |                                             ^^^^^^^
-Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 92, characters 77-84:
-92 |     g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(runtime); }));
-   |                                                                             ^^^^^^^
-Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 96, characters 33-40:
-96 |     i Int = comptime markedSame(runtime:monotonicNanoseconds());
-   |                                 ^^^^^^^
-Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 104, characters 9-18:
-104 |         return e;
+File "fixtures/typing/reject/bad/comptime.zn", line 86, characters 45-49:
+86 |     d Int = comptime markedSame(markedCount(args));
+   |                                             ^^^^
+Error: a `comptime` call's arguments pass `@capabilities$Arguments`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
+File "fixtures/typing/reject/bad/comptime.zn", line 93, characters 77-81:
+93 |     g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(args); }));
+   |                                                                             ^^^^
+Error: a `comptime` call's arguments pass `@capabilities$Arguments`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
+File "fixtures/typing/reject/bad/comptime.zn", line 97, characters 33-38:
+97 |     i Int = comptime markedSame(clock:monotonicNanoseconds());
+   |                                 ^^^^^
+Error: a `comptime` call's arguments pass `@capabilities$Clock`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
+File "fixtures/typing/reject/bad/comptime.zn", line 105, characters 9-18:
+105 |         return e;
     |         ^^^^^^^^^
 Error: a `comptime` call is evaluated whole at compile time, so nothing in it may return from the verb it is in; finish its handler with `resolve`
-File "fixtures/typing/reject/bad/comptime.zn", line 107, characters 9-17:
-107 |         abort e;
+File "fixtures/typing/reject/bad/comptime.zn", line 108, characters 9-17:
+108 |         abort e;
     |         ^^^^^^^^
 Error: a `comptime` call is evaluated whole at compile time, so nothing in it may abort the verb it is in; finish its handler with `resolve`
-File "fixtures/typing/reject/bad/comptime.zn", line 117, characters 33-34:
-117 |     a Int = comptime markedSame(m);
+File "fixtures/typing/reject/bad/comptime.zn", line 118, characters 33-34:
+118 |     a Int = comptime markedSame(m);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `m` depends on `n`, which is a parameter of the verb it is in, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 120, characters 33-34:
-120 |     b Int = comptime markedSame(r);
+File "fixtures/typing/reject/bad/comptime.zn", line 121, characters 33-34:
+121 |     b Int = comptime markedSame(r);
     |                                 ^
-Error: a `comptime` call is evaluated at compile time, and `r` is computed by a call that is given `@runtime$Runtime`, which reaches a capability; capability-backed state is read only inside a marked call, so mark that call `comptime` too
-File "fixtures/typing/reject/bad/comptime.zn", line 126, characters 37-42:
-126 |         c Int = comptime markedSame(count);
+Error: a `comptime` call is evaluated at compile time, and `r` is computed by a call that is given `@capabilities$Arguments`, which reaches a capability; capability-backed state is read only inside a marked call, so mark that call `comptime` too
+File "fixtures/typing/reject/bad/comptime.zn", line 127, characters 37-42:
+127 |         c Int = comptime markedSame(count);
     |                                     ^^^^^
 Error: a `comptime` call is evaluated at compile time, and `count` is written again inside a block around the call that can run more than once, so each run of the call could see another value
-File "fixtures/typing/reject/bad/comptime.zn", line 130, characters 58-64:
-130 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
+File "fixtures/typing/reject/bad/comptime.zn", line 131, characters 58-64:
+131 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
     |                                                          ^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `marker` is written by the statement that holds the call, outside the blocks the call is in, so its value at the call is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 133, characters 33-37:
-133 |     e Int = comptime markedSame(slot.held);
+File "fixtures/typing/reject/bad/comptime.zn", line 134, characters 33-37:
+134 |     e Int = comptime markedSame(slot.held);
     |                                 ^^^^
 Error: a `comptime` call is evaluated at compile time, and `slot` is a local of type `^bad$MarkedSlot`, which is not a value type, so other storage can change it through a reference
-File "fixtures/typing/reject/bad/comptime.zn", line 136, characters 37-38:
-136 |         resolve comptime markedSame(x);
+File "fixtures/typing/reject/bad/comptime.zn", line 137, characters 37-38:
+137 |         resolve comptime markedSame(x);
     |                                     ^
 Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 144, characters 33-34:
-144 |     h Int = comptime markedSame(g);
+File "fixtures/typing/reject/bad/comptime.zn", line 145, characters 33-34:
+145 |     h Int = comptime markedSame(g);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `g` is computed by a statement that can return from or abort the verb, which a `comptime` call cannot do
-File "fixtures/typing/reject/bad/comptime.zn", line 149, characters 26-33:
-149 |         i Int = comptime stopper:markedPeek();
+File "fixtures/typing/reject/bad/comptime.zn", line 150, characters 26-33:
+150 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
-File "fixtures/typing/reject/bad/comptime.zn", line 155, characters 37-41:
-155 |         k Int = comptime markedSame(sack.n);
+File "fixtures/typing/reject/bad/comptime.zn", line 156, characters 37-41:
+156 |         k Int = comptime markedSame(sack.n);
     |                                     ^^^^
 Error: a `comptime` call is evaluated at compile time, and `sack` is computed by a call to `Bushel`, which can exit and end a block the `comptime` call is not in
 File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 13-35:
@@ -1545,7 +1545,7 @@ Error: no import in this file spells a package `nope`
 File "fixtures/typing/reject/bad/names.zn", line 30, characters 5-21:
 30 |     @program$console!print(@primitives$String("x"));
    |     ^^^^^^^^^^^^^^^^
-Error: no intrinsic namespace holds the program's capabilities: `@program$console` was retired, and an entry point, `main` or an exported lambda, receives a `@runtime$Console` as a capability parameter instead (effects.md §6.1)
+Error: no intrinsic namespace holds the program's capabilities: `@program$console` was retired, and an entry point, `main` or an exported lambda, receives a `@capabilities$Console` as a capability parameter instead (effects.md §6.1)
 File "fixtures/typing/reject/bad/names.zn", line 31, characters 13-28:
 31 |     t Int = @program$consle;
    |             ^^^^^^^^^^^^^^^
@@ -1705,11 +1705,11 @@ Error: `state` copies the shared state, and `bad$Pointing` is a reference type, 
 File "fixtures/typing/reject/bad/pools.zn", line 56, characters 13-38:
 56 |     calling Pool[Calling, Unit, Unit] = @primitives$WorkerPool(Calling);
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `&@runtime$Console` is an `&` to a capability, and it is reached by the elements of `@primitives$WorkerPool[bad$Calling, @primitives$Unit, @primitives$Unit]`; a worker pool's element holds an `&` only to a package constant, since a step writes its element and nothing else, and reaches a capability only through the shared state (concurrency.md §6.4)
+Error: `&@capabilities$Console` is an `&` to a capability, and it is reached by the elements of `@primitives$WorkerPool[bad$Calling, @primitives$Unit, @primitives$Unit]`; a worker pool's element holds an `&` only to a package constant, since a step writes its element and nothing else, and reaches a capability only through the shared state (concurrency.md §6.4)
 File "fixtures/typing/reject/bad/pools.zn", line 56, characters 41-72:
 56 |     calling Pool[Calling, Unit, Unit] = @primitives$WorkerPool(Calling);
    |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `&@runtime$Console` is an `&` to a capability, and it is reached by the elements of `@primitives$WorkerPool[bad$Calling, @primitives$Unit, @primitives$Unit]`; a worker pool's element holds an `&` only to a package constant, since a step writes its element and nothing else, and reaches a capability only through the shared state (concurrency.md §6.4)
+Error: `&@capabilities$Console` is an `&` to a capability, and it is reached by the elements of `@primitives$WorkerPool[bad$Calling, @primitives$Unit, @primitives$Unit]`; a worker pool's element holds an `&` only to a package constant, since a step writes its element and nothing else, and reaches a capability only through the shared state (concurrency.md §6.4)
 File "fixtures/typing/reject/bad/pools.zn", line 59, characters 70-85:
 59 |     aimedNear Pool[Int, Pointing, Int] = @primitives$WorkerPool(Int, Pointing(local), Unit(this Pointing, event Int) mut => Unit());
    |                                                                      ^^^^^^^^^^^^^^^

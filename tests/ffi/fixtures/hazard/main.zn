@@ -15,10 +15,10 @@ alias String = @primitives$String;
 I64 next() foreign "zane_counter_next";
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, text String) mut {
 	this.console!print(text);

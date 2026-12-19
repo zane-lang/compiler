@@ -28,7 +28,7 @@ Int count(node Node) => match (node) {
 	c inner => Int(1) + count(c[Int(1)]) + count(c[Int(2)]) + count(c[Int(3)]) + count(c[Int(4)]);
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	console Console(console);
 	runtime Runtime(runtime);
 	depth Int = size(runtime, Int(6));

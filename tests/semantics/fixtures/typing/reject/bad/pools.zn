@@ -33,7 +33,7 @@ type Speaking = #struct {
 
 /// An `&` to the console, a capability, which a step would write.
 type Calling = #struct {
-	out &@runtime$Console;
+	out &@capabilities$Console;
 }
 
 /// A reference type that owns another, which a snapshot cannot copy.

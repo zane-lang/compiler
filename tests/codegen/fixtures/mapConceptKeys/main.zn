@@ -48,10 +48,10 @@ Bool ==(left Pair[I64], right Pair[I64]) => @operators$equal(left.a, right.a);
 Bool ==(left Pair[T Type], right Pair[T]) => @operators$equal(I64(1), I64(2));
 
 type Sink = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Sink(console &@runtime$Console) => init{ console; }
+Sink(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Sink, ok Bool) mut {
 	yes String.escaped("yes\n");

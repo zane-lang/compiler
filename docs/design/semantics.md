@@ -167,7 +167,7 @@ has no operators (`operators.md` §2.2), so a fixture computes on one with the
 written over them.
 
 The intrinsic namespaces (`@primitives$`, `@concepts$`, `@operators$`,
-`@controlflow$`, `@runtime$`, `@filesystem$`) are not
+`@controlflow$`, `@capabilities$`) are not
 packages. They are an OCaml table in `lib/tst/model/intrinsics.ml`. Most intrinsic operations have one
 signature, and the overloads `syntax.md` §2.7 states are sets in the table,
 resolved like any other overload set (`functions.md` §5): an `@operators$`
@@ -733,7 +733,7 @@ exits non-zero if there is any.
 type t =
   | Named of type_id * arg list                   (* a declared type, applied *)
   | Intrinsic of { namespace : string; name : string; args : arg list }
-                                                  (* @primitives$I64, @runtime$List[T], ... *)
+                                                  (* @primitives$I64, @primitives$List[T], ... *)
   | Reference of t                                (* &T *)
   | Roaming of t                                  (* ^T *)
   | Concept of concept                            (* literals, blocks, Type *)

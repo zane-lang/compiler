@@ -12,7 +12,7 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	small @primitives$List[I32] = @primitives$List(I32);
 	seed I64 = I64(7);
 	@controlflow$repeat(I64(1000)) {

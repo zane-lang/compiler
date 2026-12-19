@@ -324,7 +324,7 @@ implemented associated aliases.
   pipe's callee.
 
 - **The console's `print` took a reference.** The spec declares
-  `print(this @runtime$Console, text @primitives$String)`, and while
+  `print(this @capabilities$Console, text @primitives$String)`, and while
   `@primitives$String` was a reference type a plain parameter of it consumed
   its argument, which would have spent the caller's string and left `core`'s
   `String` no way to pass the view it holds in a field. The compiler took

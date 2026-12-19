@@ -12,7 +12,7 @@ alias Wide = @primitives$ArrayRef[Int, 65536];
 	return @primitives$ArrayRef.fill(65536, Int(i Int) => i);
 }
 
-^Wide main(console @runtime$Console) {
+^Wide main(console @capabilities$Console) {
 	done String.escaped("main returns 512 KiB\n");
 	console!print(done);
 	return make();

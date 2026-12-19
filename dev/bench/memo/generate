@@ -33,8 +33,8 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Int size(runtime &@runtime$Runtime, fallback Int) {
-	args List[String] = runtime:arguments();
+Int size(arguments &@capabilities$Arguments, fallback Int) {
+	args List[String] = arguments:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
 	});
@@ -42,10 +42,10 @@ Int size(runtime &@runtime$Runtime, fallback Int) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(@operators$concat(text, String.escaped("\\n")));
@@ -235,8 +235,8 @@ top = funcs[0][0]
 depth = R.randint(6, 14)
 env = {"Int": ["i"]}
 args = ", ".join([f"Int({depth})"] + [narrow(t, env) for _, t in top["params"]])
-src.append(f"""Unit main(out Out, runtime @runtime$Runtime) {{
-	n Int = size(runtime, Int({R.randint(3, 40)}));
+src.append(f"""Unit main(out Out, arguments @capabilities$Arguments) {{
+	n Int = size(arguments, Int({R.randint(3, 40)}));
 	i Int(1);
 	i!to(n) {{
 		r {top['ret']} = {top['name']}({args});

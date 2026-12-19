@@ -1,5 +1,5 @@
 """The marker `--object OUT` writes beside the object when a `comptime` call
-read the runtime's `arguments` (docs/design/comptime.md,
+read the build's `arguments` (docs/design/comptime.md,
 docs/design/separate-compilation.md): an empty `STEM.arguments` when some
 marked call read them, and none otherwise, with a marker an earlier build
 left at that path removed. A package manager keys its cache of the object on
@@ -18,7 +18,7 @@ package counts;
 
 alias Int = @primitives$I64;
 
-Int count(runtime &@runtime$Runtime) => runtime:arguments():size();
+Int count(arguments &@capabilities$Arguments) => arguments:arguments():size();
 """
 
 # The root's `main` returns a value a marked call gave. `{call}` is that call.
@@ -32,9 +32,9 @@ alias Unit = @primitives$Unit;
 
 Int seven() => Int(7);
 
-Int read(runtime &@runtime$Runtime) => runtime:arguments():size();
+Int read(arguments &@capabilities$Arguments) => arguments:arguments():size();
 
-Unit main(runtime @runtime$Runtime) {{
+Unit main(arguments @capabilities$Arguments) {{
 	n Int = {call};
 	return Unit();
 }}
@@ -42,8 +42,8 @@ Unit main(runtime @runtime$Runtime) {{
 
 # A marked call that reads the arguments in the root, one that reads them
 # through a library's verb, and one that reads nothing.
-READS_IN_ROOT = "comptime read(runtime)"
-READS_IN_LIBRARY = "comptime counts$count(runtime)"
+READS_IN_ROOT = "comptime read(arguments)"
+READS_IN_LIBRARY = "comptime counts$count(arguments)"
 READS_NOTHING = "comptime seven()"
 
 

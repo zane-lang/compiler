@@ -26,10 +26,10 @@ implicit Bool(v @primitives$Bool) => init{ _value = v; }
 implicit @primitives$Bool(v Bool) => v._value;
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok @primitives$Bool) mut {
 	yes String.escaped("yes\n");
@@ -95,7 +95,7 @@ Unit work(this Own, step [Bool|this Own] mut) mut {
 	return Unit();
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	limit I64 = runtime:arguments()[I64(1)]:parseI64() ?? I64(0);
 
 	c Counter = Counter(limit);

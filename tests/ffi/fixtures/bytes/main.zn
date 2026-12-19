@@ -32,10 +32,10 @@ U8 apply(f [U8|U8], b U8) foreign "apply";
 Packet remake(f [Packet|Packet], p Packet) foreign "remake";
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, text String) mut {
 	this.console!print(text);

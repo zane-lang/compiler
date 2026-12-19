@@ -1,10 +1,10 @@
-/// The program's console and runtime passed to parameters declared without
-/// `&` (effects.md §6.6). `@runtime$Console` and `@runtime$Runtime` are
+/// The program's console and arguments passed to parameters declared without
+/// `&` (effects.md §6.6). `@capabilities$Console` and `@capabilities$Arguments` are
 /// reference types (types.md §2.1), so such a parameter is a borrow
 /// (memory.md §2.9), and lowering passes it as the address of the
 /// program's instance, as it passes any borrowed reference-type argument
 /// (docs/design/lowering.md low-L6). A borrow is read-only, so a function that
-/// holds one reads the runtime's arguments, or passes either capability on
+/// holds one reads the arguments, or passes either capability on
 /// to another borrow, and writes neither. Each build runs with the
 /// `arguments` file beside this one, a line each. Each check prints `yes`
 /// when it holds and `no` when it does not.
@@ -16,10 +16,10 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
@@ -30,12 +30,12 @@ Unit check(this Out, ok Bool) mut {
 }
 
 /// One expression, which lowering expands where it is called.
-Int count(runtime @runtime$Runtime) => runtime:arguments():size();
+Int count(arguments @capabilities$Arguments) => arguments:arguments():size();
 
 /// A body of statements, so a call to it is a call to its function: 1 when
 /// the first argument is `one`, and 0 otherwise.
-Int first(runtime @runtime$Runtime) {
-	args @primitives$List[String] = runtime:arguments();
+Int first(arguments @capabilities$Arguments) {
+	args @primitives$List[String] = arguments:arguments();
 	@controlflow$branch(@operators$equal(args:size(), Int(0)), {
 		return Int(0);
 	});
@@ -45,25 +45,25 @@ Int first(runtime @runtime$Runtime) {
 	return Int(0);
 }
 
-/// A borrowed runtime passed on to another borrow.
-Int counted(runtime @runtime$Runtime) {
-	n Int = count(runtime);
-	return @operators$add(n, first(runtime));
+/// Borrowed arguments passed on to another borrow.
+Int counted(arguments @capabilities$Arguments) {
+	n Int = count(arguments);
+	return @operators$add(n, first(arguments));
 }
 
 /// A borrowed console, only read: passed on to another borrow.
-Bool reached(console @runtime$Console) => holds(console);
+Bool reached(console @capabilities$Console) => holds(console);
 
-Bool holds(console @runtime$Console) {
+Bool holds(console @capabilities$Console) {
 	return true;
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
-	out!check(@operators$equal(count(runtime), Int(3)));
-	out!check(@operators$equal(first(runtime), Int(1)));
-	out!check(@operators$equal(counted(runtime), Int(4)));
+Unit main(out Out, arguments @capabilities$Arguments) {
+	out!check(@operators$equal(count(arguments), Int(3)));
+	out!check(@operators$equal(first(arguments), Int(1)));
+	out!check(@operators$equal(counted(arguments), Int(4)));
 	out!check(reached(out.console));
-	n Int = spawn counted(runtime);
+	n Int = spawn counted(arguments);
 	out!check(@operators$equal(n, Int(4)));
 	return Unit();
 }

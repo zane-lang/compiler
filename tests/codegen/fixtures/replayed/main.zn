@@ -30,10 +30,10 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(text);
@@ -147,7 +147,7 @@ String repeated(word String, times Int) {
 	return out;
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, threads @capabilities$Threads) {
 	out!say(String.escaped("first\n"));
 	out!check(@operators$equal(out!loud(Int(21)), Int(42)));
 	out!say(String.escaped("between\n"));
@@ -219,11 +219,11 @@ Unit main(out Out, runtime @runtime$Runtime) {
 	out!check(@operators$equal(long, repeated(String("0123456789"), Int(7000))));
 
 	// The pool resized, and a thread count out of range, both replayed in order.
-	runtime!setThreads(Int(2)) ? u {
+	threads!setThreads(Int(2)) ? u {
 		resolve Unit();
 	}
 	refused Int(0);
-	runtime!setThreads(Int(0)) ? u {
+	threads!setThreads(Int(0)) ? u {
 		refused = Int(1);
 		resolve Unit();
 	}

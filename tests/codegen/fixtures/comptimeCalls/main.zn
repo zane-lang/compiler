@@ -31,10 +31,10 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
@@ -114,10 +114,10 @@ Int?Int divide(a Int, b Int) {
 	return @operators$divide(a, b);
 }
 
-/// The build's arguments, joined with `,`: the runtime's `arguments` reads
+/// The build's arguments, joined with `,`: `arguments` reads
 /// the build machine inside a marked call.
-String joined(runtime &@runtime$Runtime) {
-	args List[String] = runtime:arguments();
+String joined(arguments &@capabilities$Arguments) {
+	args List[String] = arguments:arguments();
 	out String("");
 	i Int(1);
 	i!to(args:size()) {
@@ -129,13 +129,13 @@ String joined(runtime &@runtime$Runtime) {
 	return out;
 }
 
-Int count(runtime &@runtime$Runtime) => runtime:arguments():size();
+Int count(arguments &@capabilities$Arguments) => arguments:arguments():size();
 
 /// Whether two readings of the clock come in order: inside a marked call,
 /// the build machine's monotonic clock.
-Bool ordered(runtime &@runtime$Runtime) {
-	first Int = runtime:monotonicNanoseconds();
-	second Int = runtime:monotonicNanoseconds();
+Bool ordered(clock &@capabilities$Clock) {
+	first Int = clock:monotonicNanoseconds();
+	second Int = clock:monotonicNanoseconds();
 	return @operators$not(@operators$lessThan(second, first));
 }
 
@@ -218,12 +218,12 @@ Unit locals(this Out) mut {
 	return Unit();
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, arguments @capabilities$Arguments, clock @capabilities$Clock) {
 	out!locals();
 
 	// A local bound to another marked call's value, which reads the build's
-	// arguments through the entry point's runtime.
-	given Int = comptime count(runtime);
+	// arguments through the entry point's `arguments`.
+	given Int = comptime count(arguments);
 	out!check(@operators$equal(comptime double(given), Int(4)));
 
 	// A scalar of each kind.
@@ -279,13 +279,13 @@ Unit main(out Out, runtime @runtime$Runtime) {
 	out!check(@operators$equal(w.rate, Int(3)));
 
 	// The arguments the build was started with, not the program's.
-	out!check(@operators$equal(comptime joined(runtime), String("alpha,beta gamma")));
-	out!check(@operators$equal(comptime count(runtime), Int(2)));
-	out!check(@operators$equal(runtime:arguments():size(), Int(0)));
+	out!check(@operators$equal(comptime joined(arguments), String("alpha,beta gamma")));
+	out!check(@operators$equal(comptime count(arguments), Int(2)));
+	out!check(@operators$equal(arguments:arguments():size(), Int(0)));
 	// The build machine's clock, read twice in one marked call.
-	out!check(comptime ordered(runtime));
+	out!check(comptime ordered(clock));
 	// A lambda given to the marked call reads inside it.
-	out!check(@operators$equal(comptime twice(Int(x Int) { return @operators$add(x, count(runtime)); }, Int(1)), Int(5)));
+	out!check(@operators$equal(comptime twice(Int(x Int) { return @operators$add(x, count(arguments)); }, Int(1)), Int(5)));
 
 	// Several times the steps one implicit fold may take (5,000,000).
 	out!check(@operators$equal(comptime counted(Int(3000000)), Int(4500001500000)));

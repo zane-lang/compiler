@@ -22,10 +22,10 @@ String inside(this Texts, s String) mut foreign "texts_inside";
 String twice(this Texts, s String) mut foreign "texts_twice";
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, text String) mut {
 	this.console!print(text);

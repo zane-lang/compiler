@@ -7,7 +7,7 @@
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── globals[0]: zane.value.@instance$console : i64
-    ├── globals[1]: zane.value.@instance$runtime : i64
+    ├── globals[1]: zane.value.@instance$clock : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -77,7 +77,7 @@
     │       │           │   ├── result: #11
     │       │           │   ├── body[0] > let:
     │       │           │   │   ├── local: #9
-    │       │           │   │   └── value: global zane.value.@instance$runtime
+    │       │           │   │   └── value: global zane.value.@instance$clock
     │       │           │   ├── body[1] > assign:
     │       │           │   │   ├── place: #11
     │       │           │   │   └── value > binary:

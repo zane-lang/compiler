@@ -15,10 +15,10 @@ Unit when(condition Bool, body @concepts$Block[@primitives$Unit]) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit shown(this Out, items @primitives$List[T Type]) mut {
 	when(true) {

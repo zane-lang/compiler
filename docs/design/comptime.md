@@ -168,7 +168,7 @@ whose class is input stops the run:
 
 | Read | At compile time |
 |---|---|
-| The runtime's `arguments` | The arguments the build was started with: each `--build-argument ARGUMENT` given to `zanec`, in order, which `zane` passes on (zane's [`docs/design/cli.md`](https://github.com/zane-lang/zane/blob/main/docs/design/cli.md)). When a marked call reads them, `--object OUT` writes an empty `STEM.arguments` beside the object (below) |
+| `arguments` | The arguments the build was started with: each `--build-argument ARGUMENT` given to `zanec`, in order, which `zane` passes on (zane's [`docs/design/cli.md`](https://github.com/zane-lang/zane/blob/main/docs/design/cli.md)). When a marked call reads them, `--object OUT` writes an empty `STEM.arguments` beside the object (below) |
 | The runtime's `monotonicNanoseconds` | The build machine's monotonic clock, which `lib/optimize/clock_stubs.c` reads as `zane_monotonic_ns` reads the program's; tier 1 of a tiered build replays tier 0's readings instead ([`tiers.md`](tiers.md) tier-T12) |
 | A method without `mut` on a foreign capability | Its C, run by the C evaluator against the build's own C memory, where the capability's C global holds its first value, as each run's C memory starts (ffi-F16) |
 | An approximate `@math$` function | The build machine's C math library, through OCaml's, in double precision and rounded once for an `F32` |
@@ -186,7 +186,7 @@ library, which leaves the program on tier 0. Writing a file stays refused
 An object built from code whose marked calls read the arguments depends on
 them, while any other object is the same whatever arguments the build was
 given. So `--object OUT` marks a dependent object: when any marked call of the
-build read the runtime's `arguments`, `zanec` writes an empty file
+build read `arguments`, `zanec` writes an empty file
 `STEM.arguments` beside the object, `STEM` being `OUT` without its
 extension, and when none did, it removes such a file an earlier build left
 there ([`separate-compilation.md`](separate-compilation.md) sep-C3). The marker

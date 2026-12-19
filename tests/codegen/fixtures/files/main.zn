@@ -15,10 +15,10 @@ alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
@@ -37,10 +37,10 @@ Bool sameText(a String, b String) => @operators$equal(a, b);
 
 /// The filesystem, which the operations that write it are methods of.
 type Files = #struct {
-	fs &@filesystem$Filesystem;
+	fs &@capabilities$Filesystem;
 }
 
-Files(fs &@filesystem$Filesystem) => init{ fs; }
+Files(fs &@capabilities$Filesystem) => init{ fs; }
 
 /// The code an operation aborts with, or 0 when it does not abort.
 I64 removed(this Files, path String) mut {
@@ -50,7 +50,7 @@ I64 removed(this Files, path String) mut {
 	return I64(0);
 }
 
-I64 read(fs @filesystem$Filesystem, path String) {
+I64 read(fs @capabilities$Filesystem, path String) {
 	text String = fs:readFile(path) ? code {
 		return code;
 	}
@@ -71,7 +71,7 @@ I64 unmade(this Files, path String) mut {
 	return I64(0);
 }
 
-I64 listed(fs @filesystem$Filesystem, path String) {
+I64 listed(fs @capabilities$Filesystem, path String) {
 	names @primitives$List[String] = fs:listDirectory(path) ? code {
 		return code;
 	}
@@ -81,7 +81,7 @@ I64 listed(fs @filesystem$Filesystem, path String) {
 /// The kind of this fixture's source, the number of names beside it, and
 /// the code reading a missing file gives, as one number, read at compile
 /// time: 1, 1 and 1 make 111.
-I64 atBuild(fs @filesystem$Filesystem) {
+I64 atBuild(fs @capabilities$Filesystem) {
 	names @primitives$List[String] = fs:listDirectory(String("fixtures/files")) ? code {
 		return code;
 	}
@@ -96,18 +96,18 @@ I64 atBuild(fs @filesystem$Filesystem) {
 /// number `fileKind` gives for it. The runtime and the compiler
 /// reject such a path before any system call, so 6, 6 and 3 make 663 at
 /// compile time and when the program runs, on every system.
-I64 zeroByte(fs @filesystem$Filesystem) {
+I64 zeroByte(fs @capabilities$Filesystem) {
 	path String = String.escaped("fixtures\0files");
 	return @operators$add(@operators$add(@operators$multiply(read(fs, path), I64(100)), @operators$multiply(listed(fs, path), I64(10))), fs:fileKind(path));
 }
 
-Unit?String main(out Out, fs @filesystem$Filesystem, runtime @runtime$Runtime) {
+Unit?String main(out Out, fs @capabilities$Filesystem, clock @capabilities$Clock) {
 	files Files(fs);
 	known I64 = comptime atBuild(fs);
 	out!check(same(known, I64(111)));
 	refused I64 = comptime zeroByte(fs);
 	out!check(@operators$conjoin(same(refused, I64(663)), same(zeroByte(fs), I64(663))));
-	dir String = @operators$concat(String("zane-files-"), String(runtime:monotonicNanoseconds()));
+	dir String = @operators$concat(String("zane-files-"), String(clock:monotonicNanoseconds()));
 	slash String = @operators$concat(dir, String("/"));
 	a String = @operators$concat(slash, String("a.txt"));
 	b String = @operators$concat(slash, String("b.txt"));

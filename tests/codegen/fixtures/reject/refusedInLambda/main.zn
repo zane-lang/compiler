@@ -11,7 +11,7 @@ String shown(items @primitives$List[T Type]) {
 	return f(items);
 }
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	numbers @primitives$List[I64] = @primitives$List(I64);
 	numbers!push(I64(65));
 	console!print(shown(numbers));

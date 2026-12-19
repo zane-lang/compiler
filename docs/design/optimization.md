@@ -142,12 +142,12 @@ the class of the machine operation it is (`Cgt.Machine.folds` of what
 | storage: slots, boxes, copies, moves, overwrites, scopes | the nodes and the runtime calls codegen makes for them | computed (opt-O5) |
 | `spawn` | `Spawn`, `Join`, `Snapshot`, `Writeback` | computed (opt-O8) |
 | package constants | `Constant_begin`, `Constant_end` | computed (opt-O9) |
-| `@runtime$print` | `Print` | output (opt-O4) |
-| `@runtime$setThreads`, `setThreadsAuto` | `Set_threads`, `Set_threads_auto` | output (opt-O4) |
-| `@runtime$arguments` | `Arguments` | input |
-| `@runtime$monotonicNanoseconds` | `Monotonic_ns` | input |
-| `@filesystem$readFile`, `fileKind`, `listDirectory` | `File_read`, `File_kind`, `Dir_list` | input |
-| `@filesystem$writeFile`, `appendFile`, `removeFile`, `makeDirectory`, `removeDirectory`, `rename` | `File_write`, `File_remove`, `Dir_make`, `File_rename` | input |
+| `@capabilities$print` | `Print` | output (opt-O4) |
+| `@capabilities$setThreads`, `setThreadsAuto` | `Set_threads`, `Set_threads_auto` | output (opt-O4) |
+| `@capabilities$arguments` | `Arguments` | input |
+| `@capabilities$monotonicNanoseconds` | `Monotonic_ns` | input |
+| `@capabilities$readFile`, `fileKind`, `listDirectory` | `File_read`, `File_kind`, `Dir_list` | input |
+| `@capabilities$writeFile`, `appendFile`, `removeFile`, `makeDirectory`, `removeDirectory`, `rename` | `File_write`, `File_remove`, `Dir_make`, `File_rename` | input |
 | a foreign call touching no capability, its C body in the build | `Foreign_call` | computed, by the C evaluator ([`ffi.md`](ffi.md) ffi-F16–ffi-F19) |
 | a foreign call touching no capability, its C in an archive or a system library | `Foreign_call` | input |
 | a foreign call reading or writing a capability | `Foreign_call` | input, and left in place |

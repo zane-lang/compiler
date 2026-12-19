@@ -38,10 +38,10 @@ I64 sum(text Text) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit show(this Out, n I64) mut {
 	this.console!print(String(n));

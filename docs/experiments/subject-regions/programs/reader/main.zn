@@ -35,7 +35,7 @@ Unit deepen(this Countdown, n Int) mut {
 
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
-Int size(runtime @runtime$Runtime, fallback Int) {
+Int size(runtime @capabilities$Arguments, fallback Int) {
 	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
@@ -44,10 +44,10 @@ Int size(runtime @runtime$Runtime, fallback Int) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
@@ -57,7 +57,7 @@ Unit check(this Out, ok Bool) mut {
 	return Unit();
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	n Int = size(runtime, Int(3000));
 	a Countdown = Countdown.done(Unit());
 	a!deepen(n);

@@ -42,10 +42,10 @@ I64 growAndGive(this @primitives$List[Row], n I64) mut {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 /// The first index, which prints ` pick ` each time it runs.
 I64 pick(this Out) mut {

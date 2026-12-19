@@ -20,7 +20,7 @@ Unit start(this Tally) mut {
 	return Unit();
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	args @primitives$List[String] = runtime:arguments();
 	tally Tally(args[Int(1)]:parseI64() ?? Int(0));
 	tally!start();

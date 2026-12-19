@@ -6,7 +6,7 @@ alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit main(console @runtime$Console) {
+Unit main(console @capabilities$Console) {
 	done String.escaped("main returns unit\n");
 	console!print(done);
 	return Unit();

@@ -185,15 +185,15 @@ Lowering takes whether an intrinsic type is a reference type from
 `Tst.Types.is_reference`, which reads the `reference` flag of its entry in
 `lib/tst/model/intrinsics.ml`, as the type checker does, so no intrinsic type
 needs a rule of its own. The
-program's console and runtime have reference types, `@runtime$Console`
-and `@runtime$Runtime` ([`types.md`](https://github.com/zane-lang/spec/blob/911d749/spec/types.md) §2.1,
+compiler's capability types, such as `@capabilities$Console` and
+`@capabilities$Arguments`, are reference types ([`types.md`](https://github.com/zane-lang/spec/blob/911d749/spec/types.md) §2.1,
 [`effects.md`](https://github.com/zane-lang/spec/blob/911d749/spec/effects.md) §6.6), so a parameter of
-either type declared without `&` is a borrow like any other. An entry
+any of them declared without `&` is a borrow like any other. An entry
 point receives each as a capability parameter (`effects.md` §6.6): the
 start entry passes the address of the program variable that holds the
-instance, such as `zane.value.@instance$runtime`, exactly as it passes
+instance, such as `zane.value.@instance$arguments`, exactly as it passes
 that address for an `&` parameter. The variable holds nothing the program reads, because the runtime
-functions that act on the console or runtime ignore the subject.
+functions that act on a capability ignore the subject.
 
 A call site that mints a reference for an `&T` parameter, or moves an owner
 into a `^T` one, does so with an explicit CGT operation (§3), not inside the
@@ -887,7 +887,7 @@ The binary takes the same `--package` flags as the semantic views:
 | `--ll` | prints the LLVM module |
 | `--build OUT` | builds the program into the executable `OUT` |
 | `--library OUT` | builds a plugin package, a root without `main` that carries an export line or declares an exported lambda, into the dynamic library at the path `OUT`, whose extension the caller chooses, linked with the runtime compiled for one, offering its exports ([`ffi.md`](ffi.md) ffi-F20, ffi-F21) |
-| `--object OUT` | writes the object file `OUT` of the project's own packages, with no runtime and no link ([`separate-compilation.md`](separate-compilation.md) sep-C3), and beside it `STEM.c.hashes`, the file of their C modules' hashes when they have any, and `STEM.c.N.o`, the objects of their C sources holding assembly ([`ffi.md`](ffi.md) ffi-F15), and an empty `STEM.arguments` when a `comptime` call read the runtime's `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) ct-K6) |
+| `--object OUT` | writes the object file `OUT` of the project's own packages, with no runtime and no link ([`separate-compilation.md`](separate-compilation.md) sep-C3), and beside it `STEM.c.hashes`, the file of their C modules' hashes when they have any, and `STEM.c.N.o`, the objects of their C sources holding assembly ([`ffi.md`](ffi.md) ffi-F15), and an empty `STEM.arguments` when a `comptime` call read `arguments`, removing a marker an earlier build left there when none did ([`comptime.md`](comptime.md) ct-K6) |
 | `--tiered` | with `--build`, makes tier 0 of a tiered build, whose calls go through slots tier 1 fills while it runs, linked with the runtime compiled with `-O2` ([`tiers.md`](tiers.md) tier-T1, tier-T4, tier-T5) |
 | `--tier-up OUT` | makes tier 1 of a tiered build, the program optimized into the shared library `OUT` ([`tiers.md`](tiers.md) tier-T1, tier-T2) |
 | `--write-backs OUT` | writes `OUT`, the file of the places the program's spawned calls write back into, and builds nothing; with a root only (§9, "Snapshots") |

@@ -21,20 +21,20 @@ type AppIo = #extern{ cType = "app_io_t"; global = "io_global"; }
 
 /// A wrapper of the console.
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
-/// A type made from either the console or the runtime, which resolves to
+/// A type made from either the console or the arguments, which resolves to
 /// neither.
 type Two = #struct {
 	n I64;
 }
 
-Two(console &@runtime$Console) => init{ n = I64(1); }
-Two(runtime &@runtime$Runtime) => init{ n = I64(2); }
+Two(console &@capabilities$Console) => init{ n = I64(1); }
+Two(arguments &@capabilities$Arguments) => init{ n = I64(2); }
 
-Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+Unit main(io lib$Io, again lib$Io, out Out, console @capabilities$Console, two Two, data Data, n I64) {
 	return Unit();
 }

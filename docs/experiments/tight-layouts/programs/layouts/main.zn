@@ -34,7 +34,7 @@ Unit to(this Int, end Int, body @concepts$Block) mut {
 	return Unit();
 }
 
-Int argument(runtime @runtime$Runtime, at Int, fallback Int) {
+Int argument(runtime @capabilities$Arguments, at Int, fallback Int) {
 	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), at), {
 		return fallback;
@@ -43,10 +43,10 @@ Int argument(runtime @runtime$Runtime, at Int, fallback Int) {
 }
 
 type Out = #struct {
-	console &@runtime$Console;
+	console &@capabilities$Console;
 }
 
-Out(console &@runtime$Console) => init{ console; }
+Out(console &@capabilities$Console) => init{ console; }
 
 Unit say(this Out, text String) mut {
 	this.console!print(@operators$concat(text, String.escaped("\n")));
@@ -346,7 +346,7 @@ Int wides(n Int, passes Int, spread Bool) {
 	return total;
 }
 
-Unit main(out Out, runtime @runtime$Runtime) {
+Unit main(out Out, runtime @capabilities$Arguments) {
 	shape Int = argument(runtime, Int(1), Int(1));
 	n Int = argument(runtime, Int(2), Int(1000));
 	passes Int = argument(runtime, Int(3), Int(1));

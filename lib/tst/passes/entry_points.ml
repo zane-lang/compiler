@@ -64,9 +64,9 @@ let resolves_to = function
   | Capability t | Wrapper { capability = t; _ } -> Some t
   | Ambiguous _ | Not_capability -> None
 
-(* The one instance of the capability type [t] (effects.md §2.2): the
-   console's, the runtime's or the filesystem's, or a foreign capability's
-   C global (ffi.md §5.1). *)
+(* The one instance of the capability type [t] (effects.md §2.2): one of
+   the compiler's capabilities (§6.6), or a foreign capability's C global
+   (ffi.md §5.1). *)
 let instance env (t : Ty.t) span : Nodes.Expr.t =
   match Ty.strip_mode t with
   | Ty.Named (tid, []) as named -> (

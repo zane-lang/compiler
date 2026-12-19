@@ -23,7 +23,7 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 
 /// The `n`th argument, or `fallback` when there is none or it spells no
 /// integer.
-Int argument(runtime @runtime$Runtime, n Int, fallback Int) {
+Int argument(runtime @capabilities$Arguments, n Int, fallback Int) {
 	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), n), {
 		return fallback;
@@ -67,7 +67,7 @@ Int first(from Int, until Int) {
 	return Int(0);
 }
 
-Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+Unit main(console @capabilities$Console, runtime @capabilities$Arguments) {
 	n Int = argument(runtime, Int(1), Int(40));
 	escaped Int(0);
 	x Int(0);
