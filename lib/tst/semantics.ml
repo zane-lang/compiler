@@ -33,17 +33,6 @@ let in_files paths (r : Env.report) =
   (* Default: a report about a file, a directory or the invocation is about no declaration. *)
   | _ -> false
 
-(* The reports of passes 3 and 4 without those in the files of the homes of
-   [misfits], the instances whose arguments do not fit their parameters:
-   those reports follow from the misfit, which is reported at its
-   argument. *)
-let without_misfits env misfits reports =
-  let homes =
-    List.filter_map (fun id -> Option.map (fun (i : Env.instance) -> i.Env.home) (Env.Names.package (Env.names env) id).Env.instance_of) misfits
-  in
-  let paths = template_files env homes in
-  List.filter (fun r -> not (in_files paths r)) reports
-
 (* Every instance checks its home's declarations, so a mistake in a
    parameterized package's files is reported by each instance at the same
    place: the first report at each place in those files stands for all. *)
@@ -70,19 +59,36 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   Collect.run (named :> Collect.reads Env.t) names packages;
   let collected = !(Env.reports named) in
   Env.reports named := [];
-  let types = Env.empty_types () in
-  let defining = Env.with_types named (Env.Type_table.defining types) in
-  Type_decls.run (defining :> Type_decls.reads Env.t) types;
-  let typed = Env.with_types named (Env.Type_table.view types) in
-  let verbs = Env.empty_verbs () in
-  let signed = Env.with_verbs typed verbs in
-  Verb_signatures.run (signed :> Verb_signatures.reads Env.t) verbs;
+  (* Passes 3 and 4, on tables of their own. *)
+  let declare () =
+    let types = Env.empty_types () in
+    let defining = Env.with_types named (Env.Type_table.defining types) in
+    Type_decls.run (defining :> Type_decls.reads Env.t) types;
+    let typed = Env.with_types named (Env.Type_table.view types) in
+    let verbs = Env.empty_verbs () in
+    let signed = Env.with_verbs typed verbs in
+    Verb_signatures.run (signed :> Verb_signatures.reads Env.t) verbs;
+    signed
+  in
+  let signed = declare () in
   (* Whether each instance's arguments satisfy its parameters, under the
-     requirements pass 4 has just built. *)
+     requirements pass 4 has just built. An instance whose arguments do not
+     keeps no declarations, and passes 3 and 4 run again without it: their
+     reports in its files follow from the misfit, which is reported at its
+     argument, while every other instance's stand. *)
   let earlier = !(Env.reports signed) in
   Env.reports signed := [];
   let misfits = Package_args.run (signed :> Package_args.reads Env.t) in
-  Env.reports signed := !(Env.reports signed) @ without_misfits signed misfits earlier @ collected;
+  let argued = !(Env.reports signed) in
+  let signed =
+    if misfits = [] then signed
+    else begin
+      Env.reports signed := [];
+      declare ()
+    end
+  in
+  let declared = if misfits = [] then earlier else !(Env.reports signed) in
+  Env.reports signed := argued @ declared @ collected;
   let env = Env.with_instances signed (Env.empty_instances ()) in
   let program = Program.run (env :> Context.reads Env.t) in
   (* The analyses over the finished tree (sem-D1). The blocks that run more than

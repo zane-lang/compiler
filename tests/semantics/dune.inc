@@ -85,7 +85,7 @@
    typing.packageHeaders.err.actual
    (with-accepted-exit-codes
     1
-    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageHeaders/app --package fixtures/typing/packageHeaders/hdr)))))
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageHeaders/app --package fixtures/typing/packageHeaders/hdr --package fixtures/typing/packageHeaders/spaced)))))
 
 (rule
  (alias runtest)

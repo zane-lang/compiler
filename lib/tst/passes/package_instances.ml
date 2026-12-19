@@ -122,7 +122,9 @@ and head env ~visiting (file : file) (name : N.Name_type.t) (args : Ty.arg list)
   | N.Name_type.Member { owner; member } -> (
       let* owner_ty = head env ~visiting file owner [] in
       match owner_ty with
-      | Ty.Named (tid, []) -> (
+      (* The owner's own arguments leave its associated aliases as they
+         are, as [Type_decls.associated_member] reads them. *)
+      | Ty.Named (tid, _) -> (
           let qualified = tid.Ty.name ^ "." ^ member.N.Name.text in
           match package_types env tid.Ty.package qualified with
           | d :: _ -> declared env ~visiting span d args

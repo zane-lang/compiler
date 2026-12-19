@@ -1,39 +1,43 @@
-File "fixtures/typing/packageInstances/app/main.zn", line 12, characters 13-18:
-12 | import clap[Thing] as c;
+File "fixtures/typing/packageInstances/app/main.zn", line 13, characters 13-18:
+13 | import clap[Thing] as c;
    |             ^^^^^
 Error: `bad$Thing` does not satisfy the kind `AppKind` of the parameter `App` of `clap`: the home package of `bad$Thing` declares no match for `bad$Thing.name @primitives$String`, a requirement of the kind `AppKind` (packages.md §2.6, generics.md §3.6)
-File "fixtures/typing/packageInstances/app/main.zn", line 13, characters 8-12:
-13 | import clap$;
+File "fixtures/typing/packageInstances/app/main.zn", line 14, characters 8-12:
+14 | import clap$;
    |        ^^^^
 Error: `clap` is a parameterized package, and an import of it names an instance by writing its 1 argument after its name, as `clap[...]` (packages.md §3.10)
-File "fixtures/typing/packageInstances/app/main.zn", line 14, characters 8-13:
-14 | import plain[Int] as p;
+File "fixtures/typing/packageInstances/app/main.zn", line 15, characters 8-13:
+15 | import plain[Int] as p;
    |        ^^^^^
 Error: `plain` declares no parameters, so an import of it writes no arguments (packages.md §3.10)
-File "fixtures/typing/packageInstances/app/main.zn", line 15, characters 8-12:
-15 | import clap[Thing, Thing] as cc;
+File "fixtures/typing/packageInstances/app/main.zn", line 16, characters 8-12:
+16 | import clap[Thing, Thing] as cc;
    |        ^^^^
 Error: `clap` takes 1 argument, and this import writes 2 (packages.md §3.10)
-File "fixtures/typing/packageInstances/app/main.zn", line 16, characters 13-14:
-16 | import nums[3, Int] as n;
+File "fixtures/typing/packageInstances/app/main.zn", line 17, characters 13-14:
+17 | import nums[3, Int] as n;
    |             ^
 Error: the parameter `T` of `nums` is a type parameter, and this argument is a number (packages.md §2.6)
-File "fixtures/typing/packageInstances/app/main.zn", line 16, characters 16-19:
-16 | import nums[3, Int] as n;
+File "fixtures/typing/packageInstances/app/main.zn", line 17, characters 16-19:
+17 | import nums[3, Int] as n;
    |                ^^^
 Error: the parameter `n` of `nums` is a number parameter, and this argument is a type (packages.md §2.6)
-File "fixtures/typing/packageInstances/app/main.zn", line 27, characters 21-41:
-27 | String missing() => clap[good$Good]$nope();
+File "fixtures/typing/packageInstances/app/main.zn", line 28, characters 21-41:
+28 | String missing() => clap[good$Good]$nope();
    |                     ^^^^^^^^^^^^^^^^^^^^
 Error: the package `clap[good$Good]` has no function `nope`
-File "fixtures/typing/packageInstances/app/main.zn", line 28, characters 21-25:
-28 | String aliased() => clap[Other]$name();
+File "fixtures/typing/packageInstances/app/main.zn", line 29, characters 21-25:
+29 | String aliased() => clap[Other]$name();
    |                     ^^^^
 Error: this file imports the instance `clap[plain$Other]` as `o`, and spells its members `o$member`
-File "fixtures/typing/packageInstances/app/main.zn", line 29, characters 26-30:
-29 | String unknown() => clap[Nope]$name();
+File "fixtures/typing/packageInstances/app/main.zn", line 30, characters 26-30:
+30 | String unknown() => clap[Nope]$name();
    |                          ^^^^
 Error: no type named `Nope` is in scope
+File "fixtures/typing/packageInstances/app/main.zn", line 32, characters 13-18:
+32 | import clap[later$Thing] as never;
+   |             ^^^^^
+Error: no import in this file spells a package `later`
 File "fixtures/typing/packageInstances/clap/clap.zn", line 14, characters 17-21:
 14 | Int broken() => nope();
    |                 ^^^^
@@ -42,6 +46,10 @@ File "fixtures/typing/packageInstances/clap/clap.zn", line 16, characters 6-9:
 16 | type App = struct { n Int; }
    |      ^^^
 Error: `App` names a parameter of this package, at fixtures/typing/packageInstances/clap/clap.zn:4, and no declaration of the package reuses a parameter's name (packages.md §2.6)
+File "fixtures/typing/packageInstances/clap/clap.zn", line 18, characters 23-30:
+18 | type Gap = struct { v Missing; }
+   |                       ^^^^^^^
+Error: no type named `Missing` is in scope
 File "fixtures/typing/packageInstances/cycleb/cycleb.zn", line 3, characters 1-22:
 3 | import cyclea[U] as a;
   | ^^^^^^^^^^^^^^^^^^^^^

@@ -203,13 +203,12 @@ let export_line env ~instance (file : file) library (p : N.Name.t) args span =
     | (Unknown | Not_given | Ambiguous _ | No_libraries | No_library _ | No_shelf _) as found ->
         Option.iter (error env at) (key_message key found)
 
-(* An import of a parameterized package waits until every file's other
-   imports are read, since its arguments are read in its file's scope
-   ([Package_instances]); [run] then makes the instance it names. *)
+(* An import or an export line that writes arguments waits until every
+   file's other imports are read, since its arguments are read in its file's
+   scope ([Package_instances]); [run] then makes the instance it names. *)
 type deferred = {
   d_file : file;
-  d_import : N.Import.t;
-  d_home : string;
+  d_line : [ `Import of N.Import.t * string | `Export of N.Name.t option * N.Name.t * Span.t ];
   d_args : N.Generic_arg.t list;
 }
 
@@ -445,8 +444,10 @@ let import_file env ~(forms : forms_table) ~instance ~defer (file : file) (decls
               match arity env ~key ~at (package env id) args with
               | `Plain -> bring_import env (forms_of forms file) file ~id node ~args span
               | `Refused -> ()
-              | `Instance -> defer { d_file = file; d_import = import; d_home = id; d_args = args }))
-      | N.Decl.ExportLine { library; package = p; args } -> export_line env ~instance file library p args d.N.Decl.span
+              | `Instance -> defer { d_file = file; d_line = `Import (import, id); d_args = args }))
+      | N.Decl.ExportLine { library; package = p; args = [] } -> export_line env ~instance file library p [] d.N.Decl.span
+      | N.Decl.ExportLine { library; package = p; args } ->
+          defer { d_file = file; d_line = `Export (library, p, d.N.Decl.span); d_args = args }
       | _ -> ())
     decls
 
@@ -749,16 +750,39 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
     import_file env ~forms ~instance ~defer:(fun d -> Queue.push d deferred) file f.sst.N.Package.decls
   in
   List.iter (fun ((pkg : package), files) -> if pkg.params = [] then List.iter (fun (file, f) -> imports_of file f) files) loaded;
-  (* The imports of instances, once every other import of their files is
-     read; a new instance's own imports join the queue. *)
-  while not (Queue.is_empty deferred) do
-    let d = Queue.pop deferred in
-    let { N.Import.node; span } = d.d_import in
-    let library, p = N.Import.path node in
-    match instance d.d_file ~home:d.d_home ~args:d.d_args ~at:(path_span library p) with
-    | Some id -> bring_import env (forms_of forms d.d_file) d.d_file ~id node ~args:d.d_args span
-    | None -> ()
-  done;
+  let settle d =
+    match d.d_line with
+    | `Import ({ N.Import.node; span }, home) -> (
+        let library, p = N.Import.path node in
+        match instance d.d_file ~home ~args:d.d_args ~at:(path_span library p) with
+        | Some id -> bring_import env (forms_of forms d.d_file) d.d_file ~id node ~args:d.d_args span
+        | None -> ())
+    | `Export (library, p, span) -> export_line env ~instance d.d_file library p d.d_args span
+  in
+  (* The lines that write arguments, once every other import of their files
+     is read; a new instance's own imports join the queue. An argument may
+     name a package that another such import brings, `import c[p$Thing];`
+     before `import p[Int] as p;`, so a line whose arguments cannot be read
+     yet waits for the next round, and is reported only once a round
+     settles no line. *)
+  let rec rounds () =
+    let waiting = ref [] and settled = ref false in
+    while not (Queue.is_empty deferred) do
+      let d = Queue.pop deferred in
+      match Package_instances.arguments env d.d_file d.d_args with
+      | Error _ -> waiting := d :: !waiting
+      | Ok _ ->
+          settled := true;
+          settle d
+    done;
+    let waiting = List.rev !waiting in
+    if waiting <> [] && !settled then begin
+      List.iter (fun d -> Queue.push d deferred) waiting;
+      rounds ()
+    end
+    else List.iter settle waiting
+  in
+  rounds ();
   List.iter
     (fun name -> List.iter (check_import_collisions env) (package env name).files)
     (Names.package_order (Env.names env));

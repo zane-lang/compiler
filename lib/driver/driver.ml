@@ -520,7 +520,10 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                 link))
       in
       let one (p : Assembly.package) (f : Foreign.package) =
-        let entries = List.filter (fun (t : F.t) -> t.F.package = p.Assembly.id) cgt.Cgt.Nodes.Program.foreign in
+        (* An instance's foreign verbs call its home package's C (packages.md §2.6). *)
+        let entries =
+          List.filter (fun (t : F.t) -> Assembly.home_of t.F.package = p.Assembly.id) cgt.Cgt.Nodes.Program.foreign
+        in
         let objects, archives, libraries = apart f in
         let package ?(sources = []) ?(glue = []) ?(thunks = []) ?(objects = []) ?(archives = []) ?(defined = []) ?labels
             () =

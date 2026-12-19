@@ -1,0 +1,4 @@
+/// The same list, over three lines and with a comment inside a parameter.
+package spaced[ n  // the count
+	@concepts$Int ,
+	T   Type ];

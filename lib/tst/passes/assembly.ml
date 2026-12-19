@@ -213,16 +213,41 @@ let params_of (f : file) =
     f.sst.Sst.Nodes.Package.decls
   |> Option.value ~default:[]
 
-(* A parameter as written, each run of spacing in it one space: what two files' lists are
-   compared by. *)
-let param_text (f : file) (p : Sst.Nodes.Generic_param.t) =
-  let span = p.Sst.Nodes.Generic_param.span in
-  let start = span.Span.start_.Lexing.pos_cnum and stop = span.Span.end_.Lexing.pos_cnum in
-  String.sub f.source start (stop - start)
-  |> String.map (fun c -> if List.mem c [ '\t'; '\n'; '\r' ] then ' ' else c)
-  |> String.split_on_char ' '
-  |> List.filter (fun w -> w <> "")
-  |> String.concat " "
+(* A parameter as the parser read it, `App AppKind` or `n @concepts$Int`,
+   whatever spacing or comments the file writes in it: what two files'
+   lists are compared by. `and` and `or` are parenthesized, so two lists
+   that group a kind differently differ. *)
+let param_text (p : Sst.Nodes.Generic_param.t) =
+  let module N = Sst.Nodes in
+  let rec name (n : N.Name_type.t) =
+    match n.N.Name_type.node with
+    | N.Name_type.Ident i -> i.N.Name.text
+    | N.Name_type.Qualified { package; args; ident } -> package.N.Name.text ^ instance_args args ^ "$" ^ ident.N.Name.text
+    | N.Name_type.Intrinsic { package; ident } -> "@" ^ package.N.Name.text ^ "$" ^ ident.N.Name.text
+    | N.Name_type.Member { owner; member } -> name owner ^ "." ^ member.N.Name.text
+  and instance_args = function
+    | [] -> ""
+    | args -> "[" ^ String.concat ", " (List.map instance_arg args) ^ "]"
+  and instance_arg (a : N.Name_type.instance_arg) =
+    match a.N.Name_type.arg with
+    | N.Name_type.Arg_type (t, args) -> name t ^ instance_args args
+    | N.Name_type.Arg_number n -> n
+    | N.Name_type.Arg_number_ref n -> n.N.Name.text
+  in
+  let rec kind (k : N.Kind.t) =
+    match k.N.Kind.node with
+    | N.Kind.Value -> "Type"
+    | N.Kind.Reference -> "#Type"
+    | N.Kind.Named n -> name n
+    | N.Kind.And (a, b) -> "(" ^ kind a ^ " and " ^ kind b ^ ")"
+    | N.Kind.Or (a, b) -> "(" ^ kind a ^ " or " ^ kind b ^ ")"
+  in
+  let concept =
+    match p.N.Generic_param.type_.N.Concept.node with
+    | N.Concept.Kind k -> kind k
+    | N.Concept.Named n -> name n
+  in
+  p.N.Generic_param.name.N.Name.text ^ " " ^ concept
 
 (* Every file of a parameterized package repeats its parameter list, with
    the same names, kinds and order, since each file's imports may use the
@@ -232,7 +257,7 @@ let package_params ~is_root files =
   | [] -> Ok []
   | first :: rest -> (
       let params = params_of first in
-      let texts f = List.map (param_text f) (params_of f) in
+      let texts f = List.map param_text (params_of f) in
       let expected = texts first in
       let differing =
         List.filter_map

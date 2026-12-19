@@ -828,7 +828,11 @@ end = struct
   let fresh_local_id env = Fresh.next env.counters.local_ids
   let fresh_block_id env = Fresh.next env.counters.block_ids
   let next_block_id env = Fresh.peek env.counters.block_ids
-  let interface env pkg = Hashtbl.find_opt env.interfaces pkg
+  (* An instance, `clap[synth$Synth]`, reads its home package's C
+     interface, since it shares its home's files (packages.md §2.6). *)
+  let interface env pkg =
+    let home = match String.index_opt pkg '[' with Some i -> String.sub pkg 0 i | None -> pkg in
+    Hashtbl.find_opt env.interfaces home
   let constant_values env = env.constant_values
 
   (* Runs [f] on a fork of [env] whose [per_check] is fresh, so nothing [f]

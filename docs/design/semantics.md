@@ -1326,6 +1326,12 @@ reaches `plugingui[synth$Synth]`. A chain of instances that returns to a
 home it passed through is a cycle, reported once among the templates by
 the ordinary import-cycle check.
 
+The lines that write arguments wait in a queue until the other imports of
+every file are read. An argument may name a package another queued line
+brings, `import c[p$Thing];` before `import p[Int] as p;`, so a line whose
+arguments cannot be read yet waits for the next round, and is reported
+only once a round settles no line.
+
 A plain import of an instance, `import clap[synth$Synth];`, files the
 qualifier `clap[synth$Synth]`: the package's name, with the arguments
 spelled as the instance's id spells them. A use site writes the instance's
@@ -1339,13 +1345,17 @@ instance.
 home's header: their number, a type for a kind and an integer for an
 `@concepts$Int`, and whether each type satisfies its parameter, with
 `Type_decls.satisfies`, reporting at the argument. An instance with a misfit
-argument keeps no declarations, and the reports passes 3 and 4 made in its
-files are dropped, since each restates the misfit. A report in a template
-file is made once per instance that reaches it, so the checker keeps one
-per location.
+argument keeps no declarations, and passes 3 and 4 run again, on fresh
+tables, without it: a report does not record which instance made it, and
+the misfit's reports in the files it shares with its home restate the
+misfit, while another instance's stand. A report in a template file is
+made once per instance that reaches it, so the checker keeps one per
+location.
 
 An instance belongs to its home: `Tst.Assembly.home_of` strips the
-arguments, so the stamp and the library are the home's, and its symbols read
+arguments, so the stamp, the library and the C are the home's (`Env.interface`
+reads the home's interface, and the driver gives the home's C the glue of
+every instance's foreign verbs), and its symbols read
 `clap[synth$Synth]$describe(...)`. A compilation emits the code of every
 instance it reaches, a stamped dependency's included, since an instance
 is never in a dependency's object (`separate-compilation.md` sep-C1).
