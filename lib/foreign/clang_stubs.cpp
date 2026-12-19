@@ -744,11 +744,19 @@ extern "C" value zane_clang_interface(value args) {
 
 /* The global variables [bitcode]'s module defines for other modules to
    see, a weak definition among them, and the aliases it gives them: what
-   a foreign capability's `global` may name (spec ffi.md §5.1). */
+   a foreign capability's `global` may name (spec ffi.md §5.1). Each comes
+   with the variable it is: itself, or an alias's target, whether that
+   target has internal linkage, and whether the definition is weak, which
+   a strong one of its name in another module replaces, so that two
+   capabilities on one object are found whichever name each uses. */
 extern "C" value zane_bitcode_defined_variables(value bitcode) {
   CAMLparam1(bitcode);
-  CAMLlocal2(list, cell);
-  std::vector<std::string> names;
+  CAMLlocal3(list, cell, entry);
+  struct Defined {
+    std::string name, object;
+    bool local, weak;
+  };
+  std::vector<Defined> names;
   {
     llvm::LLVMContext context;
     llvm::MemoryBufferRef buffer(llvm::StringRef(String_val(bitcode), caml_string_length(bitcode)), "c");
@@ -756,19 +764,25 @@ extern "C" value zane_bitcode_defined_variables(value bitcode) {
     if (module) {
       for (const llvm::GlobalVariable &g : (*module)->globals())
         if (!g.isDeclaration() && !g.hasLocalLinkage() && !g.hasAvailableExternallyLinkage())
-          names.push_back(g.getName().str());
-      for (const llvm::GlobalAlias &a : (*module)->aliases())
-        if (!a.hasLocalLinkage() && llvm::isa_and_nonnull<llvm::GlobalVariable>(a.getAliaseeObject()) &&
-            !a.getAliaseeObject()->isDeclaration())
-          names.push_back(a.getName().str());
+          names.push_back({g.getName().str(), g.getName().str(), false, g.isWeakForLinker()});
+      for (const llvm::GlobalAlias &a : (*module)->aliases()) {
+        const llvm::GlobalObject *target = a.getAliaseeObject();
+        if (!a.hasLocalLinkage() && llvm::isa_and_nonnull<llvm::GlobalVariable>(target) && !target->isDeclaration())
+          names.push_back({a.getName().str(), target->getName().str(), target->hasLocalLinkage(), a.isWeakForLinker()});
+      }
     } else {
       llvm::consumeError(module.takeError());
     }
   }
   list = Val_emptylist;
   for (auto it = names.rbegin(); it != names.rend(); ++it) {
+    entry = caml_alloc_tuple(4);
+    Store_field(entry, 0, caml_copy_string(it->name.c_str()));
+    Store_field(entry, 1, caml_copy_string(it->object.c_str()));
+    Store_field(entry, 2, Val_bool(it->local));
+    Store_field(entry, 3, Val_bool(it->weak));
     cell = caml_alloc(2, 0);
-    Store_field(cell, 0, caml_copy_string(it->c_str()));
+    Store_field(cell, 0, entry);
     Store_field(cell, 1, list);
     list = cell;
   }

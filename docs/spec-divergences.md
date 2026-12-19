@@ -181,17 +181,21 @@ but its result `List[X]` then holds a reference type in a value slot, which
 the kind check rejects. To reconcile, either the spec states the rule for
 every such verb, or the compiler checks the callee by name.
 
-## 24. Two capabilities on one C object are refused only by name
+## 24. Two capabilities on one C object are refused only by name in object files
 
 **Spec** — [`ffi.md`](https://github.com/zane-lang/spec/blob/ea42560/spec/ffi.md#51-foreign-capabilities-come-from-c-globals)
 §5.1: "Two foreign capability types whose globals are one C object, named
 directly or through an alias (§2.5), are a compile-time error."
 
-**Compiler** — refuses two `#extern` types that name the same `global`
-(`Foreign_decls.check_globals`), but does not follow a `ZANE_ALIAS`: a
-capability naming an alias and another naming its target both compile,
-and their methods write one C object through two capabilities. To reconcile, the interface table records each alias's target
-(ffi-F6), and the check compares targets.
+**Compiler** — follows an alias a C source compiled to bitcode makes,
+`ZANE_ALIAS` or C's `alias` attribute, to its target (`Foreign_decls.check_globals`,
+[`design/ffi.md`](design/ffi.md) ffi-F6). An object file keeps no record of
+which symbols alias which, so a capability naming an alias that an
+assembled source, an assembled object or an archive defines, and another
+naming its target, both compile. A source holding file-scope assembly is
+one of these, since it is assembled into an object of its own. To
+reconcile, the compiler reads an object file's symbols by address and
+section, or the spec limits the rule to aliases it can see.
 
 ---
 

@@ -71,14 +71,16 @@ type var = { ty : ctype; external_ : bool; thread_local : bool; constant : bool 
 (* A package's table of declarations, by name, and the variables its C
    code defines with external linkage. Those variables come from the
    package's compiled sources rather than its headers, and a foreign
-   variable names one of them (spec ffi.md §5.1). *)
+   capability's global names one of them (spec ffi.md §5.1). Each is
+   paired with the object it is: its own name, or for an alias the name
+   of its target, so two names for one object pair with one name. *)
 type t = {
   functions : (string * func) list;
   variables : (string * var) list;
   typedefs : (string * ctype) list;
   records : (string * record) list;
   reached : (string * string) list;
-  defined : string list;
+  defined : (string * string) list;
 }
 
 let empty = { functions = []; variables = []; typedefs = []; records = []; reached = []; defined = [] }
@@ -235,7 +237,7 @@ let merge a b =
     typedefs = union_by_name a.typedefs b.typedefs;
     records = union_by_name records b.records;
     reached = union_by_name a.reached b.reached;
-    defined = a.defined @ List.filter (fun n -> not (List.mem n a.defined)) b.defined;
+    defined = union_by_name a.defined b.defined;
   }
 
 (* A type as C writes it, for a diagnostic. *)

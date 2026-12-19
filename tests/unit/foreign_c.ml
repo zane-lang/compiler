@@ -528,6 +528,48 @@ let c_processor () =
       check "C compiles for 64-bit RISC-V"
         (ir ~cc:zig ~cpu:"" "riscv64-linux-gnu" "long plain(long x) { return x + 1; }\n" <> None))
 
+(* Two capability types whose globals are one C object are refused
+   (spec ffi.md §5.1), so the interface table pairs each variable a
+   package defines with the object it is: an alias pairs with its target,
+   an internal target is its own source's alone, and a weak alias gives
+   way to a strong definition of its name in another source, as linking
+   the package's modules makes it. C's `alias` attribute writes the
+   aliases here, since `ZANE_ALIAS` refuses an internal or weak one. *)
+let defined_objects () =
+  let base = Filename.temp_dir "zane-defined-" "" in
+  Fun.protect ~finally:(fun () -> remove_tree base) @@ fun () ->
+  let cc = Option.value ~default:"clang" (Switches.get Switches.cc) in
+  let dir = Filename.concat base "p" in
+  Sys.mkdir dir 0o755;
+  write_all (Filename.concat dir "a.c")
+    "#include <stdint.h>\n\
+     static int64_t hidden = 1;\n\
+     extern int64_t seen_a __attribute__((alias(\"hidden\")));\n\
+     static int64_t shared = 1;\n\
+     extern int64_t first __attribute__((alias(\"shared\")));\n\
+     extern int64_t second __attribute__((alias(\"shared\")));\n\
+     int64_t base_value = 1;\n\
+     extern int64_t chosen __attribute__((weak, alias(\"base_value\")));\n\
+     extern int64_t fallback __attribute__((weak, alias(\"base_value\")));\n";
+  write_all (Filename.concat dir "b.c")
+    "#include <stdint.h>\n\
+     static int64_t hidden = 2;\n\
+     extern int64_t seen_b __attribute__((alias(\"hidden\")));\n\
+     int64_t chosen = 2;\n";
+  match Foreign.compile_packages ~cache:None ~cc ~cpu:"" ~target:(Some "x86_64-unknown-linux-gnu") [ dir ] with
+  | Ok [ p ] ->
+      let defined = p.Foreign.interface.C_interface.defined in
+      let object_of n = List.assoc_opt n defined in
+      let same a b = object_of a <> None && object_of a = object_of b in
+      check "an alias is the object its target is" (same "fallback" "base_value");
+      check "two aliases of one internal variable are one object" (same "first" "second");
+      check "two sources' internal variables of one name are two objects"
+        (object_of "seen_a" <> None && object_of "seen_b" <> None && not (same "seen_a" "seen_b"));
+      check "a strong definition replaces a weak alias of its name"
+        (object_of "chosen" = Some "chosen" && not (same "chosen" "base_value"))
+  | Ok _ -> check "one package compiles" false
+  | Error _ -> check "a package of aliases compiles" false
+
 (* `ZANE_ALIAS` (zane_ffi.h) makes the declaration it marks an alias of its
    target, the same on an ELF target and on Mach-O, whose C has no `alias`
    attribute, and the declaration's uses become the alias's. The alias has
@@ -1023,6 +1065,7 @@ let run () =
   interface_header ();
   glue_refusals ();
   zane_aliases ();
+  defined_objects ();
   c_processor ();
   linker_sets ();
   glue_paths ();

@@ -282,7 +282,7 @@ and check_extern env (info : type_info) (h : Nodes.Handle.t) record =
       | (None | Some { C.external_ = false; _ }) when Type_decls.is_c_identifier name ->
           fail (Printf.sprintf "no interface header of %s declares a global %s with external linkage" (quote owner) (quote name))
       | None | Some { C.external_ = false; _ } -> ()
-      | Some _ when not (List.mem name iface.C.defined) ->
+      | Some _ when not (List.mem_assoc name iface.C.defined) ->
           fail
             (Printf.sprintf
                "no C source of %s defines %s, which its interface header declares: a foreign capability names a global the package's C code defines"
@@ -317,22 +317,29 @@ and check_extern env (info : type_info) (h : Nodes.Handle.t) record =
     h.Nodes.Handle.extern
 
 (* Two foreign capability types whose globals are one C object (§5.1): the
-   same symbol in one package. A package's C symbols belong to it (§2.5), so
-   another package's global of that name is another object. *)
+   same variable in one package, named directly or through an alias. A
+   package's C symbols belong to it (§2.5), so another package's global of
+   that name is another object. *)
 let check_globals env =
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (info : type_info) ->
       match info.definition with
       | Some (Handle { Nodes.Handle.extern = Some { global; _ }; _ }) -> (
-          let key = (info.tid.Ty.package, global) in
+          let defined = (interface env info.decl.package).C.defined in
+          let key = (info.tid.Ty.package, Option.value (List.assoc_opt global defined) ~default:global) in
           match Hashtbl.find_opt seen key with
-          | Some (earlier : type_info) ->
+          | Some ((earlier : type_info), earlier_global) when earlier_global = global ->
               error env info.decl.span
                 (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf
                    "%s names the global %s, which the foreign capability %s already names: two capability types would reach one C object"
                    (quote info.tid.Ty.name) (quote global) (quote earlier.tid.Ty.name))
-          | None -> Hashtbl.replace seen key info)
+          | Some ((earlier : type_info), earlier_global) ->
+              error env info.decl.span
+                (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf
+                   "%s names the global %s, and the foreign capability %s names %s, which is the same C object through an alias: two capability types would reach one C object"
+                   (quote info.tid.Ty.name) (quote global) (quote earlier.tid.Ty.name) (quote earlier_global))
+          | None -> Hashtbl.replace seen key (info, global))
       | _ -> ())
     (Type_table.fold_type_infos (fun _ info acc -> info :: acc) (Env.types env) []
     |> List.sort (fun (a : type_info) b -> compare a.decl.id b.decl.id))

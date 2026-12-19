@@ -371,8 +371,17 @@ a foreign verb's C function does, so it may come from the package's C, an
 archive or a `system` library, and a missing one is a link error. The
 global differs because §5.1 makes it the package's own object, which the
 one-object rule and the package's C renaming (ffi-F9) rely on.
-`check_globals` refuses two capability types naming one global, but follows
-no alias (`docs/spec-divergences.md` §24). Pass 5
+`check_globals` refuses two capability types whose globals are one
+variable. The table pairs each defined name with the variable it is: itself,
+or the target of an alias a source makes, with `ZANE_ALIAS` or C's `alias`
+attribute; an internal target is qualified by its source's path, since
+another source's internal variable of that name is another object. An
+assembled object's or an archive's symbols pair with themselves, since an
+object file keeps no record of which symbols alias which
+(`docs/spec-divergences.md` §24); a source holding file-scope assembly is
+one of these. A weak definition gives way to a strong one of its name in
+another source, as linking the package's modules makes it
+(`Foreign.defined_objects`). Pass 5
 types the instance an entry point's body receives as a TST
 `Foreign_global { symbol; package }`, naming the package that declares the
 capability's type.
@@ -384,8 +393,11 @@ through what it owns or through an `&`, writes that capability
 the capability may be written: in an entry point's body holding it, or in
 a `mut` method whose `this` reaches it, being the capability or holding
 an `&` to it through fields and the references they hold
-(`Places.reaches_capability`, `effects.md` §3). Both walks follow
-references only to ask what a call writes; ownership is unchanged.
+(`Places.reaches_capability`, `effects.md` §3). A write to an instance
+itself, through an assignment or a `!` call, is checked by the same rule
+(`Places.writes_capability`), which `Places.check_writable` asks for the
+instance's own capability type. Both walks follow references only to ask
+what a call writes; ownership is unchanged.
 
 ---
 

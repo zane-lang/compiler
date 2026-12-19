@@ -17,7 +17,17 @@ external compile_raw : string array -> bool * string * raw_problem list * raw_pr
 external preprocess_raw : string array -> bool * string * raw_problem list * raw_problem list = "zane_clang_preprocess"
 external interface_raw : string array -> bool * string * raw_problem list * raw_problem list = "zane_clang_interface"
 external version : unit -> string = "zane_clang_version"
-external defined_variables : string -> string list = "zane_bitcode_defined_variables"
+(* What [bitcode]'s module defines for other modules, each a variable or an
+   alias of one. *)
+type defined_variable = { name : string; target : string; internal : bool; weak : bool }
+
+(* The variables [bitcode]'s module defines for other modules, each with
+   the variable it is (an alias's target), whether that one is internal,
+   and whether the definition is weak. *)
+external defined_variables_raw : string -> (string * string * bool * bool) list = "zane_bitcode_defined_variables"
+
+let defined_variables bitcode =
+  List.map (fun (name, target, internal, weak) -> { name; target; internal; weak }) (defined_variables_raw bitcode)
 external private_state : string -> string list = "zane_bitcode_private_state"
 external private_identities : string -> string list = "zane_bitcode_private_identities"
 external sections : string -> (string * string) list = "zane_bitcode_sections"
