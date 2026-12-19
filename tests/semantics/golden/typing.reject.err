@@ -1546,8 +1546,12 @@ File "fixtures/typing/reject/bad/names.zn", line 30, characters 5-21:
 30 |     @program$console!print(@primitives$String("x"));
    |     ^^^^^^^^^^^^^^^^
 Error: no intrinsic namespace holds the program's capabilities: `@program$console` was retired, and an entry point, `main` or an exported lambda, receives a `@capabilities$Console` as a capability parameter instead (effects.md §6.1)
-File "fixtures/typing/reject/bad/names.zn", line 31, characters 13-28:
-31 |     t Int = @program$consle;
+File "fixtures/typing/reject/bad/names.zn", line 31, characters 5-21:
+31 |     @program$runtime!setThreadsAuto();
+   |     ^^^^^^^^^^^^^^^^
+Error: no intrinsic namespace holds the program's capabilities: `@program$runtime` was retired, and an entry point, `main` or an exported lambda, receives a `@capabilities$Arguments`, a `@capabilities$Clock` or a `@capabilities$Threads` as a capability parameter instead (effects.md §6.1)
+File "fixtures/typing/reject/bad/names.zn", line 32, characters 13-28:
+32 |     t Int = @program$consle;
    |             ^^^^^^^^^^^^^^^
 Error: no intrinsic named `@program$consle`
 File "fixtures/typing/reject/bad/operands.zn", line 14, characters 19-24:

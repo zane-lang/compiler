@@ -101,13 +101,21 @@ let name_value env ctx (n : N.Name_expr.t) =
       else begin
         (* The retired `@program$` values were named after the capability
            types an entry point now receives in their place: `console` and
-           `filesystem`, each its type's name in lower case. *)
+           `filesystem`, each its type's name in lower case, and `runtime`,
+           whose type was split into the arguments, the clock and the
+           threads. *)
+        let named p = quote (Ty.to_string (Ty.prim_ty p)) in
         let retired =
           if ns = "program" then
-            List.find_opt
-              (fun p -> String.lowercase_ascii (snd (Intrinsic.prim_spelling p)) = text)
-              [ Intrinsic.Console; Intrinsic.Filesystem ]
-            |> Option.map (fun p -> Ty.to_string (Ty.prim_ty p))
+            if text = "runtime" then
+              Some
+                (Printf.sprintf "%s, a %s or a %s" (named Intrinsic.Arguments) (named Intrinsic.Clock)
+                   (named Intrinsic.Threads))
+            else
+              List.find_opt
+                (fun p -> String.lowercase_ascii (snd (Intrinsic.prim_spelling p)) = text)
+                [ Intrinsic.Console; Intrinsic.Filesystem ]
+              |> Option.map named
           else None
         in
         (match retired with
@@ -115,7 +123,7 @@ let name_value env ctx (n : N.Name_expr.t) =
             error env span
               (Cite.spec "effects.md" [ "6.1" ] @@ Printf.sprintf
                  "no intrinsic namespace holds the program's capabilities: %s was retired, and an entry point, `main` or an exported lambda, receives a %s as a capability parameter instead"
-                 (quote spelling) (quote capability))
+                 (quote spelling) capability)
         | None -> error env span (Printf.sprintf "no intrinsic named %s" (quote spelling)))
       end;
       invalid span)

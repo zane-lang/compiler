@@ -123,7 +123,7 @@ check pass
 # A removed exception must leave the list.
 fresh
 values="$scratch/repo/lib/tst/check/name_values.ml"
-sed 's/ns = "program"/ns = program/' "$values" >"$values.new"
+sed -e 's/ns = "program"/ns = program/' -e 's/text = "runtime"/text = runtime/' "$values" >"$values.new"
 mv "$values.new" "$values"
 check "lib/tst/check/name_values.ml has no matches left"
 

@@ -25,9 +25,10 @@ Unit names() {
 }
 
 /// A retired `@program$` value names the capability type an entry point
-/// receives in its place; any other `@program$` name is no intrinsic.
+/// receives in its place, or the three `@program$runtime` was split into; any other `@program$` name is no intrinsic.
 Unit retired() {
 	@program$console!print(@primitives$String("x"));
+	@program$runtime!setThreadsAuto();
 	t Int = @program$consle;
 	return Unit();
 }
