@@ -1,0 +1,38 @@
+/// Two instances of one parameterized package, named by a qualified and a
+/// bare argument, and the instances they import in turn (packages.md §2.6,
+/// §3.10). `clap[Drum]` and `gui[synth$Synth]` are imported plainly, so
+/// their members follow their full names, in values and in types. Each
+/// check prints its line when it holds.
+package app;
+
+import synth;
+import drum$Drum;
+import clap[synth$Synth] as s;
+import clap[Drum];
+import gui[synth$Synth];
+
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias Int = @primitives$I64;
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit line(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+Unit main(out Out) {
+	out!line(s$name());
+	out!line(clap[Drum]$name());
+	@controlflow$branch(@operators$equal(s$countdown(Int(5)), Int(0)), { out!line(String.escaped("counted")); });
+	@controlflow$branch(@operators$equal(s$voices(), Int(8)), { out!line(String.escaped("8 voices")); });
+	@controlflow$branch(@operators$equal(clap[Drum]$voices(), Int(4)), { out!line(String.escaped("4 voices")); });
+	@controlflow$branch(@operators$equal(s$width(), Int(640)), { out!line(String.escaped("640 wide")); });
+	w gui[synth$Synth]$Window = s$window();
+	@controlflow$branch(@operators$equal(w.width, Int(320)), { out!line(String.escaped("320 wide")); });
+	@controlflow$branch(@operators$equal(clap[Drum]$slots(), Int(16)), { out!line(String.escaped("16 slots")); });
+	return Unit();
+}

@@ -2493,6 +2493,250 @@
   (diff golden/ownBytes.out ownBytes.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/packageForeign))
+ (targets packageForeign.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.exe --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+
+(rule
+ (deps (source_tree fixtures/packageForeign))
+ (targets packageForeign.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.optimized.exe --optimize --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+
+(rule
+ (deps (source_tree fixtures/packageForeign))
+ (targets packageForeign.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageForeign.tiered.exe --tiered --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+
+(rule
+ (deps (source_tree fixtures/packageForeign))
+ (targets packageForeign.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up packageForeign.tier1 --package fixtures/packageForeign/app --package fixtures/packageForeign/scaled --package fixtures/packageForeign/tagged)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packageForeign.checked.out.actual
+    (run ./packageForeign.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageForeign.out packageForeign.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packageForeign.unchecked.out.actual
+    (run ./packageForeign.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageForeign.out packageForeign.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packageForeign.optimized.checked.out.actual
+    (run ./packageForeign.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageForeign.out packageForeign.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packageForeign.optimized.unchecked.out.actual
+    (run ./packageForeign.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageForeign.out packageForeign.optimized.unchecked.out.actual)))
+
+(rule
+ (deps packageForeign.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./packageForeign.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packageForeign.tiered.checked.out.actual
+    (run ./packageForeign.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageForeign.out packageForeign.tiered.checked.out.actual)))
+
+(rule
+ (deps packageForeign.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./packageForeign.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packageForeign.tiered.unchecked.out.actual
+    (run ./packageForeign.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageForeign.out packageForeign.tiered.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/packageInstances))
+ (targets packageInstances.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageInstances.exe --package fixtures/packageInstances/app --package fixtures/packageInstances/clap --package fixtures/packageInstances/drum --package fixtures/packageInstances/gui --package fixtures/packageInstances/store --package fixtures/packageInstances/synth)))
+
+(rule
+ (deps (source_tree fixtures/packageInstances))
+ (targets packageInstances.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageInstances.optimized.exe --optimize --package fixtures/packageInstances/app --package fixtures/packageInstances/clap --package fixtures/packageInstances/drum --package fixtures/packageInstances/gui --package fixtures/packageInstances/store --package fixtures/packageInstances/synth)))
+
+(rule
+ (deps (source_tree fixtures/packageInstances))
+ (targets packageInstances.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build packageInstances.tiered.exe --tiered --package fixtures/packageInstances/app --package fixtures/packageInstances/clap --package fixtures/packageInstances/drum --package fixtures/packageInstances/gui --package fixtures/packageInstances/store --package fixtures/packageInstances/synth)))
+
+(rule
+ (deps (source_tree fixtures/packageInstances))
+ (targets packageInstances.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up packageInstances.tier1 --package fixtures/packageInstances/app --package fixtures/packageInstances/clap --package fixtures/packageInstances/drum --package fixtures/packageInstances/gui --package fixtures/packageInstances/store --package fixtures/packageInstances/synth)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packageInstances.checked.out.actual
+    (run ./packageInstances.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageInstances.out packageInstances.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packageInstances.unchecked.out.actual
+    (run ./packageInstances.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageInstances.out packageInstances.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packageInstances.optimized.checked.out.actual
+    (run ./packageInstances.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageInstances.out packageInstances.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packageInstances.optimized.unchecked.out.actual
+    (run ./packageInstances.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageInstances.out packageInstances.optimized.unchecked.out.actual)))
+
+(rule
+ (deps packageInstances.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./packageInstances.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    packageInstances.tiered.checked.out.actual
+    (run ./packageInstances.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageInstances.out packageInstances.tiered.checked.out.actual)))
+
+(rule
+ (deps packageInstances.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./packageInstances.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    packageInstances.tiered.unchecked.out.actual
+    (run ./packageInstances.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageInstances.out packageInstances.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/retained))
  (targets retained.exe)
  (action

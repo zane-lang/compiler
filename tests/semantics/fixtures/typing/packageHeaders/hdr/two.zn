@@ -1,0 +1,2 @@
+/// This file gives its parameter another kind.
+package hdr[T #Type];

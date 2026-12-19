@@ -1,0 +1,10 @@
+/// A package that takes no parameters, and a second type that satisfies
+/// `AppKind`.
+package plain;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+type Other = struct { n Int; }
+Other.name String("other");
+Other.voiceCount Int(3);

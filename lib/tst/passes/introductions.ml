@@ -30,9 +30,20 @@ let is_integer_concept (n : N.Name_type.t) =
 let rec name_type_text (n : N.Name_type.t) =
   match n.N.Name_type.node with
   | N.Name_type.Ident i -> i.N.Name.text
-  | N.Name_type.Qualified { package; ident } -> package.N.Name.text ^ "$" ^ ident.N.Name.text
+  | N.Name_type.Qualified { package; args; ident } ->
+      package.N.Name.text ^ instance_args_text args ^ "$" ^ ident.N.Name.text
   | N.Name_type.Intrinsic { package; ident } -> "@" ^ package.N.Name.text ^ "$" ^ ident.N.Name.text
   | N.Name_type.Member { owner; member } -> name_type_text owner ^ "." ^ member.N.Name.text
+
+and instance_args_text = function
+  | [] -> ""
+  | args -> "[" ^ String.concat ", " (List.map instance_arg_text args) ^ "]"
+
+and instance_arg_text (a : N.Name_type.instance_arg) =
+  match a.N.Name_type.arg with
+  | N.Name_type.Arg_type (t, args) -> name_type_text t ^ instance_args_text args
+  | N.Name_type.Arg_number n -> n
+  | N.Name_type.Arg_number_ref n -> n.N.Name.text
 
 let is_integer_concept_type (te : N.Type_expr.t) =
   match te.N.Type_expr.node with

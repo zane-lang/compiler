@@ -1,0 +1,4 @@
+File "fixtures/typing/packageDuplicate/twice/twice.zn", line 2, characters 23-24:
+2 | package twice[T Type, T Type];
+  |                       ^
+Error: the parameter `T` is already declared in this package's parameter list

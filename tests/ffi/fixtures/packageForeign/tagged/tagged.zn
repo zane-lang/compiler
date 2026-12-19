@@ -1,0 +1,7 @@
+/// A parameterized package whose argument the importing file names through
+/// another instance, or through an associated alias of a generic type.
+package tagged[T Type];
+
+alias I64 = @primitives$I64;
+
+I64 tag() => I64(7);

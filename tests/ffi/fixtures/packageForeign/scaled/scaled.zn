@@ -1,0 +1,10 @@
+/// A parameterized package with a foreign verb: every instance calls the
+/// package's own C, which its interface header declares (packages.md §2.6).
+package scaled[n @concepts$Int];
+
+alias I64 = @primitives$I64;
+
+I64 addScaled(x I64, k I64) foreign "add_scaled";
+I64 scale(x I64) => addScaled(x, I64(n));
+
+type Reading = struct { value I64; }

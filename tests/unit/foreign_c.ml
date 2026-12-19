@@ -990,7 +990,7 @@ let hashes () =
    package's own, though one package's name ends another's. *)
 let own_hashes () =
   let package id =
-    ( { Tst.Assembly.id; name = id; dir = "."; is_root = false; files = []; imports = []; keyed = true },
+    ( { Tst.Assembly.id; name = id; dir = "."; is_root = false; files = []; params = []; imports = []; keyed = true },
       {
         Foreign.dir = ".";
         rows = [];
@@ -1016,6 +1016,7 @@ let own_hashes () =
         libraries = [];
         labels = None;
         keeps_names = false;
+        shares_thunks = false;
       } )
   in
   let ps = [ package "lib"; package "olib" ] in

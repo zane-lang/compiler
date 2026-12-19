@@ -152,6 +152,15 @@ class BackendTests(unittest.TestCase):
         self.assert_roles(
             b'package core; import lib; import lib as other; import lib$value as local; import lib$Thing as Alias; import lib$[value, Thing]; import lib$;',
             module=[b'core', b'lib', b'lib', b'other', b'lib', b'lib', b'lib', b'lib'])
+        # An instance's arguments are no namespace, even a bare number
+        # parameter written among them.
+        self.assert_roles(
+            b'import store[n] as s; import lib.store[n, Item] as t; import store[n]$make; '
+            b'Int f() => store[n]$make(); alias A = store[n, lib$Item]$Thing;',
+            module=[b'store', b's', b'lib', b'store', b't', b'store', b'store', b'store', b'lib'],
+            **{'function.call': [b'make']})
+        # Nor is a header's number parameter, written bare.
+        self.assert_roles(b'package clap[App AppKind, n @concepts$Int];', module=[b'clap'], **{'module.builtin': [b'concepts'], 'type.builtin': [b'Int']})
         self.assert_roles(
             b'type Wrapper = struct { value @primitives$I64; } alias Ref = &pkg$Thing;',
             module=[b'pkg'], **{'variable.member': [b'value'], 'module.builtin': [b'primitives'], 'type.builtin': [b'I64']})

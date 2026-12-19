@@ -87,6 +87,10 @@ type file = {
   (* The members an `import pkg$ hide [...]` leaves out, each with the
      package it leaves it out of (packages.md §3.3). *)
   hidden : (string, string) Hashtbl.t;
+  (* In a file of an instance of a parameterized package, each of the
+     package's parameters by name with the argument the instance fills it
+     with (packages.md §2.6); every scope of the file holds them. *)
+  bound : (string * Ty.arg) list;
 }
 
 and bare = { from : string; member : string; at : Span.t }
@@ -125,7 +129,24 @@ type package = {
      function is, and an import may bring it (packages.md §3.6). Each
      declaration of the name is bound to it. *)
   any_methods : (string, decl) Hashtbl.t;
+  (* A parameterized package's parameters (packages.md §2.6). Such a
+     package is a template: its declarations are filed and checked once
+     for each of its instances, never for itself. *)
+  params : N.Generic_param.t list;
+  (* For an instance of a parameterized package, the package it is an
+     instance of and its arguments. *)
+  instance_of : instance option;
+  (* The instances this package's imports and export lines name, each as
+     written, for pass 4 to check whether each argument satisfies its
+     parameter ([Package_args]). *)
+  mutable instance_uses : instance_use list;
 }
+
+and instance = { home : string; args : Ty.arg list }
+
+(* An import or export line of the file [use_file] that names the instance
+   [use_instance] with the arguments [written], whose path is at [use_at]. *)
+and instance_use = { use_file : file; written : N.Generic_arg.t list; use_instance : string; use_at : Span.t }
 
 let decl_name d =
   match d.kind with
@@ -807,7 +828,11 @@ end = struct
   let fresh_local_id env = Fresh.next env.counters.local_ids
   let fresh_block_id env = Fresh.next env.counters.block_ids
   let next_block_id env = Fresh.peek env.counters.block_ids
-  let interface env pkg = Hashtbl.find_opt env.interfaces pkg
+  (* An instance, `clap[synth$Synth]`, reads its home package's C
+     interface, since it shares its home's files (packages.md §2.6). *)
+  let interface env pkg =
+    let home = match String.index_opt pkg '[' with Some i -> String.sub pkg 0 i | None -> pkg in
+    Hashtbl.find_opt env.interfaces home
   let constant_values env = env.constant_values
 
   (* Runs [f] on a fork of [env] whose [per_check] is fresh, so nothing [f]
@@ -859,6 +884,17 @@ let in_instance env (i : Nodes.Instance.t) = within env i.Nodes.Instance.provena
 
 let package env name = Names.package (names env) name
 
+(* The span of the parameter [name] of [pkg], or of its home when [pkg] is an
+   instance: a name in scope in every file of the package (packages.md
+   §2.6). *)
+let package_param env pkg name =
+  let p = package env pkg in
+  let params = match p.instance_of with Some i -> (package env i.home).params | None -> p.params in
+  List.find_map
+    (fun (g : N.Generic_param.t) ->
+      if String.equal g.N.Generic_param.name.N.Name.text name then Some g.N.Generic_param.name.N.Name.span else None)
+    params
+
 (* The package that a key in an import, or a qualifier, names from a file
    (dependencies.md §8). A key is an import path (packages.md §3.1): `pkg`
    for a package of the importing project, or `lib.pkg` for the shelf `pkg`
@@ -908,7 +944,13 @@ let resolve_key env (file : file) key =
       if library_path key <> None then No_libraries
       else if String.equal key own.declared then Own
       else
-        match List.filter (fun id -> String.equal (package env id).declared key) (Names.package_order (names env)) with
+        (* An instance shares its home package's name, and is named only
+           through an import of its home with its arguments. *)
+        let named id =
+          let p = package env id in
+          p.instance_of = None && String.equal p.declared key
+        in
+        match List.filter named (Names.package_order (names env)) with
         | [ id ] -> Found id
         | [] -> Unknown
         | ids -> Ambiguous ids)
@@ -1021,6 +1063,7 @@ let declared_elsewhere env (file : file) name ~members =
   List.find_opt
     (fun pkg ->
       (not (String.equal pkg file.package))
+      && (package env pkg).instance_of = None
       && List.exists (fun d -> not (is_private (decl_name d))) (members pkg name))
     (Names.package_order (names env))
 

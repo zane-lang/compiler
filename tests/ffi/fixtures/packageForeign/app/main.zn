@@ -1,0 +1,34 @@
+/// Two instances of a package with a foreign verb, each calling its home's
+/// C; an import whose argument names a package a later import brings; and
+/// one whose argument is an associated alias of a generic type.
+package app;
+
+import tagged[three$Reading] as early;
+import scaled[2] as two;
+import scaled[3] as three;
+import tagged[Boxed.Item] as boxed;
+
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias I64 = @primitives$I64;
+
+type Box[T Type] = struct { value T; }
+alias Box.Item = I64;
+alias Boxed = Box[I64];
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit line(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+Unit main(out Out) {
+	@controlflow$branch(@operators$equal(two$scale(I64(1)), I64(21)), { out!line(String.escaped("scaled by 2")); });
+	@controlflow$branch(@operators$equal(three$scale(I64(1)), I64(31)), { out!line(String.escaped("scaled by 3")); });
+	@controlflow$branch(@operators$equal(early$tag(), I64(7)), { out!line(String.escaped("tagged early")); });
+	@controlflow$branch(@operators$equal(boxed$tag(), I64(7)), { out!line(String.escaped("tagged boxed")); });
+	return Unit();
+}

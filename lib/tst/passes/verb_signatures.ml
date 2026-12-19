@@ -335,11 +335,11 @@ let call_targets env index (d : decl) (c : N.Verb_call.t) =
       | N.Call_form.Method _ -> (Hashtbl.find_all index.methods id.N.Name.text, args))
   | N.Verb_call.Call
       {
-        callee = { N.Expr.node = N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package; ident }; _ }; _ };
+        callee = { N.Expr.node = N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package; args = written; ident }; _ }; _ };
         args;
         _;
       } -> (
-      match qualified env d.file package.N.Name.text ident.N.Name.text ~members:(package_values env) with
+      match Package_instances.qualified env d.file package written ident.N.Name.text ~members:(package_values env) with
       | Ok (_, _, reachable) -> (functions reachable, args)
       | Error _ -> ([], args))
   | N.Verb_call.Constructor

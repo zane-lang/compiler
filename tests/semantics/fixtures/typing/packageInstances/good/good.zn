@@ -1,0 +1,9 @@
+/// A type that satisfies `AppKind`.
+package good;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+type Good = struct { n Int; }
+Good.name String("good");
+Good.voiceCount Int(2);

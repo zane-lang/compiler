@@ -1,0 +1,5 @@
+/// Two parameterized packages that import instances of each other close a
+/// cycle (packages.md §4.3, dependencies.md §10).
+package cyclea[T Type];
+
+import cycleb[T] as b;

@@ -82,7 +82,7 @@ let verb_context ~walk env (d : decl) (s : S.t) subst =
   | Verb { N.Verb_decl.node = N.Verb_decl.Constructor { params = { N.Constructor_params.node = N.Constructor_params.Fields _; _ }; _ }; _ } ->
       List.iter (fun (name, span) -> Uses.add (Env.uses env) ~declaration:true span (Uses.Label (d.id, name))) name_spans
   | _ -> ());
-  let params = List.map (fun ((p : Ty.param), a) -> (p.name, a)) (binding_args s subst) in
+  let params = List.map (fun ((p : Ty.param), a) -> (p.name, a)) (binding_args s subst) @ d.file.bound in
   let scope = Scope.push ~kind:Scope.List (Scope.create ~generics:(generic_spans d s) d.file) in
   let parameters =
     List.concat

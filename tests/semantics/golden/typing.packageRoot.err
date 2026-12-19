@@ -1,0 +1,4 @@
+File "fixtures/typing/packageRoot/app/main.zn", line 3, characters 13-19:
+3 | package app[T Type];
+  |             ^^^^^^
+Error: a program, plugin or test package takes no parameters; only a library package is parameterized (packages.md §2.6)

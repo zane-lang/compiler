@@ -125,10 +125,10 @@ let function_call env ~flow ctx span (callee : N.Expr.t) actuals handle =
               skip_handler env ctx handle;
               invalid span
           | fns -> call_decls ~at:id.N.Name.span ~name:text fns))
-  | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package = q; ident }; span = at } -> (
-      match qualified env ctx.file q.N.Name.text ident.N.Name.text ~members:(package_values env) with
-      | Error message ->
-          error env q.N.Name.span message;
+  | N.Expr.NameExpr { N.Name_expr.node = N.Name_expr.Qualified { package = q; args = written; ident }; span = at } -> (
+      match Package_instances.qualified env ctx.file q written ident.N.Name.text ~members:(package_values env) with
+      | Error (where, message) ->
+          error env where message;
           skip_handler env ctx handle;
           invalid span
       | Ok (pkg, found, reachable) -> (

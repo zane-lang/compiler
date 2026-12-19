@@ -1,0 +1,13 @@
+/// An app that fills `clap`'s parameter: its associated members carry what
+/// the library reads (packages.md §2.6, types.md §3.4).
+package synth;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+type Synth = struct { voices Int; }
+type Params = struct { volume Int; }
+
+Synth.name String("Synth");
+Synth.voiceCount Int(8);
+alias Synth.Params = Params;

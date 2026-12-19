@@ -1,0 +1,4 @@
+/// Imports a package whose parameter list declares one name twice.
+package app;
+
+import twice[@primitives$I64, @primitives$U8] as t;

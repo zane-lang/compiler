@@ -1,0 +1,80 @@
+File "fixtures/typing/packageInstances/app/main.zn", line 15, characters 13-18:
+15 | import clap[Thing] as c;
+   |             ^^^^^
+Error: `bad$Thing` does not satisfy the kind `AppKind` of the parameter `App` of `clap`: the home package of `bad$Thing` declares no match for `bad$Thing.name @primitives$String`, a requirement of the kind `AppKind` (packages.md §2.6, generics.md §3.6)
+File "fixtures/typing/packageInstances/app/main.zn", line 16, characters 8-12:
+16 | import clap$;
+   |        ^^^^
+Error: `clap` is a parameterized package, and an import of it names an instance by writing its 1 argument after its name, as `clap[...]` (packages.md §3.10)
+File "fixtures/typing/packageInstances/app/main.zn", line 17, characters 8-13:
+17 | import plain[Int] as p;
+   |        ^^^^^
+Error: `plain` declares no parameters, so an import of it writes no arguments (packages.md §3.10)
+File "fixtures/typing/packageInstances/app/main.zn", line 18, characters 8-12:
+18 | import clap[Thing, Thing] as cc;
+   |        ^^^^
+Error: `clap` takes 1 argument, and this import writes 2 (packages.md §3.10)
+File "fixtures/typing/packageInstances/app/main.zn", line 19, characters 13-14:
+19 | import nums[3, Int] as n;
+   |             ^
+Error: the parameter `T` of `nums` is a type parameter, and this argument is a number (packages.md §2.6)
+File "fixtures/typing/packageInstances/app/main.zn", line 19, characters 16-19:
+19 | import nums[3, Int] as n;
+   |                ^^^
+Error: the parameter `n` of `nums` is a number parameter, and this argument is a type (packages.md §2.6)
+File "fixtures/typing/packageInstances/app/main.zn", line 25, characters 13-17:
+25 | import nums[Pair, 3] as np;
+   |             ^^^^
+Error: `Pair` takes 1 type arguments, and is given 0
+File "fixtures/typing/packageInstances/app/main.zn", line 26, characters 13-18:
+26 | import nums[Fixed[3], 3] as nf;
+   |             ^^^^^
+Error: `Fixed` expects a type, not a number, for its parameter `T`
+File "fixtures/typing/packageInstances/app/main.zn", line 37, characters 21-41:
+37 | String missing() => clap[good$Good]$nope();
+   |                     ^^^^^^^^^^^^^^^^^^^^
+Error: the package `clap[good$Good]` has no function `nope`
+File "fixtures/typing/packageInstances/app/main.zn", line 38, characters 21-25:
+38 | String aliased() => clap[Other]$name();
+   |                     ^^^^
+Error: this file imports the instance `clap[plain$Other]` as `o`, and spells its members `o$member`
+File "fixtures/typing/packageInstances/app/main.zn", line 39, characters 26-30:
+39 | String unknown() => clap[Nope]$name();
+   |                          ^^^^
+Error: no type named `Nope` is in scope
+File "fixtures/typing/packageInstances/app/main.zn", line 40, characters 21-26:
+40 | Int fixed() => nums[Fixed[4], 3]$same(Int(1));
+   |                     ^^^^^
+Error: `Fixed` expects a type, not a number, for its parameter `T`
+File "fixtures/typing/packageInstances/app/main.zn", line 42, characters 13-18:
+42 | import clap[later$Thing] as never;
+   |             ^^^^^
+Error: no import in this file spells a package `later`
+File "fixtures/typing/packageInstances/clap/clap.zn", line 14, characters 17-21:
+14 | Int broken() => nope();
+   |                 ^^^^
+Error: no function named `nope` is in scope
+File "fixtures/typing/packageInstances/clap/clap.zn", line 16, characters 6-9:
+16 | type App = struct { n Int; }
+   |      ^^^
+Error: `App` names a parameter of this package, at fixtures/typing/packageInstances/clap/clap.zn:4, and no declaration of the package reuses a parameter's name (packages.md §2.6)
+File "fixtures/typing/packageInstances/clap/clap.zn", line 18, characters 23-30:
+18 | type Gap = struct { v Missing; }
+   |                       ^^^^^^^
+Error: no type named `Missing` is in scope
+File "fixtures/typing/packageInstances/cycleb/cycleb.zn", line 3, characters 1-22:
+3 | import cyclea[U] as a;
+  | ^^^^^^^^^^^^^^^^^^^^^
+Error: this import closes a cycle of packages, `cyclea` -> `cycleb` -> `cyclea`; the packages of a build import one another without a cycle (dependencies.md §10)
+File "fixtures/typing/packageInstances/selfish/selfish.zn", line 5, characters 1-24:
+5 | import selfish[T] as me;
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+Error: this import closes a cycle of packages, `selfish` -> `selfish`; the packages of a build import one another without a cycle (dependencies.md §10)
+File "fixtures/typing/packageInstances/shadowed/shadowed.zn", line 5, characters 1-22:
+5 | import good$Good as T;
+  | ^^^^^^^^^^^^^^^^^^^^^
+Error: `T` names a parameter of this package, at fixtures/typing/packageInstances/shadowed/shadowed.zn:3, and no declaration of the package reuses a parameter's name (packages.md §2.6)
+File "fixtures/typing/packageInstances/shadowed/shadowed.zn", line 7, characters 12-13:
+7 | alias Same[U Type] = U;
+  |            ^
+Error: `U` names a parameter of this package, at fixtures/typing/packageInstances/shadowed/shadowed.zn:3, and no declaration of the package reuses a parameter's name (packages.md §2.6)

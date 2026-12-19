@@ -30,7 +30,7 @@ let package_context ~walk env (d : decl) =
     holds = None;
     writes_instances = false;
     exported = (match d.kind with Constant { export = Some _; _ } -> true | _ -> false);
-    params = [];
+    params = d.file.bound;
     generics = [];
     scope = Scope.push (Scope.create d.file);
     ret_target = No_return;

@@ -1,0 +1,4 @@
+/// A type parameter and a number parameter.
+package nums[T Type, n @concepts$Int];
+
+T same(x T) => x;

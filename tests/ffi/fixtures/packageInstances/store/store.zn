@@ -1,0 +1,8 @@
+/// A type parameter and a number parameter, which `clap` fills with an
+/// associated alias reached through its own parameter and an integer
+/// (packages.md §2.6, §3.10).
+package store[P Type, n @concepts$Int];
+
+alias Int = @primitives$I64;
+
+Int capacity() => Int(n);

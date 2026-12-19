@@ -31,17 +31,28 @@ let text (n: Nodes.Name.t) = n.Nodes.Name.text
 let export_path library package =
   match library with Some l -> text l ^ "." ^ text package | None -> text package
 
-let rec name_type_text (x: Nodes.Name_type.t) = match x.Nodes.Name_type.node with
+let rec name_type_text (x : Nodes.Name_type.t) = match x.Nodes.Name_type.node with
   | Ident s -> text s
-  | Qualified { package; ident } -> text package ^ "$" ^ text ident
+  | Qualified { package; args; ident } -> text package ^ instance_args_text args ^ "$" ^ text ident
   | Intrinsic { package; ident } -> "@" ^ text package ^ "$" ^ text ident
   | Member { owner; member } -> name_type_text owner ^ "." ^ text member
+
+(* `[synth$Synth, 8]`, an instance's arguments as written, or nothing. *)
+and instance_args_text = function
+  | [] -> ""
+  | args -> "[" ^ String.concat ", " (List.map instance_arg_text args) ^ "]"
+
+and instance_arg_text (a : Nodes.Name_type.instance_arg) =
+  match a.Nodes.Name_type.arg with
+  | Arg_type (name, args) -> name_type_text name ^ instance_args_text args
+  | Arg_number n -> n
+  | Arg_number_ref n -> text n
 
 let name_type_to_node (x: Nodes.Name_type.t) = Leaf (name_type_text x)
 
 let name_expr_to_node (x: Nodes.Name_expr.t) = match x.Nodes.Name_expr.node with
   | Ident s -> Leaf (text s)
-  | Qualified { package; ident } -> Leaf (text package ^ "$" ^ text ident)
+  | Qualified { package; args; ident } -> Leaf (text package ^ instance_args_text args ^ "$" ^ text ident)
   | Intrinsic { package; ident } -> Leaf ("@" ^ text package ^ "$" ^ text ident)
 
 let rec kind_to_node (x: Nodes.Kind.t) = match x.Nodes.Kind.node with
@@ -404,8 +415,14 @@ and enum_map_entry_to_node (member, value) =
   ]
 
 and decl_to_node (x: Nodes.Decl.t) = match x.Nodes.Decl.node with
-  | Package name -> group "package_decl" (Leaf (text name))
-  | Import value -> group "import_decl" (import_to_node value)
+  | Package { name; params = [] } -> group "package_decl" (Leaf (text name))
+  | Package { name; params } ->
+      group "package_decl"
+        (fields [ ("name", Leaf (text name)); ("params", map_seq generic_param_to_node params) ])
+  | Import { import; args = [] } -> group "import_decl" (import_to_node import)
+  | Import { import; args } ->
+      group "import_decl"
+        (fields [ ("import", import_to_node import); ("args", map_seq generic_arg_to_node args) ])
   | Var { name; type_; value } ->
       group "var_decl" (fields [
         ("name",  Leaf (text name));
@@ -482,7 +499,10 @@ and decl_to_node (x: Nodes.Decl.t) = match x.Nodes.Decl.node with
         ("value", expr_to_node x.value);
         ("symbol", Leaf (text x.symbol));
       ])
-  | ExportLine x -> group "export_line" (Leaf (export_path x.library x.package))
+  | ExportLine { library; package; args = [] } -> group "export_line" (Leaf (export_path library package))
+  | ExportLine { library; package; args } ->
+      group "export_line"
+        (fields [ ("path", Leaf (export_path library package)); ("args", map_seq generic_arg_to_node args) ])
 
 and verb_decl_to_node (x: Nodes.Verb_decl.t) = match x.Nodes.Verb_decl.node with
   | Func x ->

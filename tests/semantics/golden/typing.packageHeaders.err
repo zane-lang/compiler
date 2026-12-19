@@ -1,0 +1,2 @@
+File "fixtures/typing/packageHeaders/hdr/two.zn":
+Error: this file's package line writes the parameter list `[T #Type]`, and `fixtures/typing/packageHeaders/hdr/one.zn` writes `[T Type]`; every file of a parameterized package repeats one list, with the same names, kinds and order (packages.md §2.4)

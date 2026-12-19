@@ -194,6 +194,10 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
       | None -> Option.iter (fun (kind, detail) -> add kind detail) (describe env d))
     (Env.names env) ();
   let files () = List.concat_map (fun name -> (package env name).files) (Names.package_order (Env.names env)) in
+  (* The file at [path]. A parameterized package and its instances share
+     their files; an instance's copy holds the filed declarations and the
+     read imports, and the template's holds neither. *)
+  let analyzed ~path (f : file) = String.equal f.path path && (package env f.package).params = [] in
   let members_of (t : Ty.t) ~package ~path =
     let visible_field (tid : Ty.type_id) n = String.equal tid.Ty.package package || not (is_private n) in
     let tid, own =
@@ -238,7 +242,10 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
        spelling of it, as Method_calls.any_subject finds it: among the methods of
        the importing package, which another package sees only when public. *)
     let imported =
-      match List.find_opt (fun (f : file) -> String.equal f.path path) (files ()) with
+      (* Each instance holds its own copy of the file, with the imports
+         its arguments read: the probe's package picks the copy. *)
+      let mine (f : file) = analyzed ~path f && String.equal f.package package in
+      match List.find_opt mine (files ()) with
       | None -> []
       | Some file ->
           let any_subject (b : bare) (s : S.t) =
@@ -264,7 +271,7 @@ let build (env : reads Env.t) (uses : Uses.t) : t =
     | _ -> []
   in
   let in_scope ~path =
-    match List.find_opt (fun (f : file) -> String.equal f.path path) (files ()) with
+    match List.find_opt (analyzed ~path) (files ()) with
     | None -> ([], [])
     | Some file ->
         let entry (d : decl) =

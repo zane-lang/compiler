@@ -1,0 +1,7 @@
+/// A parameterized package whose import reuses one parameter's name and
+/// whose alias's type parameter reuses the other's.
+package shadowed[T Type, U Type];
+
+import good$Good as T;
+
+alias Same[U Type] = U;

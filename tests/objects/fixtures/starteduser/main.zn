@@ -1,0 +1,12 @@
+/// A program that makes an instance of `started`, whose glue would run the
+/// header's constructor a second time.
+package starteduser;
+
+import started[1] as one;
+
+alias Unit = @primitives$Unit;
+
+Unit main() {
+	one$times();
+	return Unit();
+}

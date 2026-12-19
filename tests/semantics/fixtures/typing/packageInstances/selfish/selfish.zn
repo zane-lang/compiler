@@ -1,0 +1,5 @@
+/// A parameterized package that imports an instance of itself closes a
+/// cycle (packages.md §4.3).
+package selfish[T Type];
+
+import selfish[T] as me;

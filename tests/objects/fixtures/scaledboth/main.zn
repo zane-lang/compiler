@@ -1,0 +1,18 @@
+/// A program that makes the instance `scaled[2]` and links `scaledmid`,
+/// whose object holds the instance's glue too.
+package scaledboth;
+
+import scaled[2] as two;
+import scaledmid;
+
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias I64 = @primitives$I64;
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit main(out Out) {
+	@controlflow$branch(@operators$equal(two$scale(I64(1)), scaledmid$twice(I64(1))), { out.console!print(String.escaped("one glue\n")); });
+	return Unit();
+}

@@ -66,10 +66,12 @@
 "resolve" @keyword
 (doc_comment) @comment.documentation
 (comment) @comment
-((name_expr (identifier) @module "$") @_name (#not-match? @_name "^[@]"))
-((name_type (identifier) @module "$") @_name (#not-match? @_name "^[@]"))
-(header_decl "package" (identifier) @module)
-(import_decl (identifier) @module)
+((name_expr . (identifier) @module "$") @_name (#not-match? @_name "^[@]"))
+((name_type . (identifier) @module "$") @_name (#not-match? @_name "^[@]"))
+(header_decl "package" . (identifier) @module)
+(import_decl . (identifier) @module)
+(import_decl . (identifier) . "." . (identifier) @module)
+(import_decl "as" . (identifier) @module)
 (func_callee "." (identifier) @variable.member)
 (app (name_type) "." (identifier) @variable.member)
 (body_field . (identifier) @variable.member)
@@ -92,5 +94,5 @@
 [(unbraced_verb_call (primary (name_expr "@" "$" (identifier) @function.builtin .))) (block_call (primary (name_expr "@" "$" (identifier) @function.builtin .)))]
 
 ; Neovim's own captures (grammar/tree-sitter.coda neovim_highlights).
-((name_expr . (identifier) @variable.parameter .) (#zane-bound? @variable.parameter "constructor_field param" "abort_ret_type block_decl enum_map_decl expr expr_braced simple_decl simple_decl_braced top_decl type_expr"))
-((field_arg . (identifier) @variable.parameter .) (#zane-bound? @variable.parameter "constructor_field param" "abort_ret_type block_decl enum_map_decl expr expr_braced simple_decl simple_decl_braced top_decl type_expr"))
+((name_expr . (identifier) @variable.parameter .) (#zane-bound? @variable.parameter "constructor_field param" "abort_ret_type block_decl enum_map_decl expr expr_braced header_decl import_decl simple_decl simple_decl_braced top_decl type_expr"))
+((field_arg . (identifier) @variable.parameter .) (#zane-bound? @variable.parameter "constructor_field param" "abort_ret_type block_decl enum_map_decl expr expr_braced header_decl import_decl simple_decl simple_decl_braced top_decl type_expr"))

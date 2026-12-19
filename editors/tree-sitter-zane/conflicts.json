@@ -16,6 +16,19 @@
     },
     {
       "rules": [
+        "name_expr",
+        "name_type"
+      ],
+      "symbol_sequence": [
+        "identifier",
+        "name_type",
+        "'('",
+        "identifier"
+      ],
+      "lookahead": "'['"
+    },
+    {
+      "rules": [
         "block_call",
         "type_expr",
         "unbraced_verb_call"
@@ -30,7 +43,36 @@
     },
     {
       "rules": [
+        "_instance_arg",
+        "_separated_nonempty_list_COMMA_generic_arg_"
+      ],
+      "symbol_sequence": [
+        "identifier",
+        "'['",
+        "name_type",
+        "'['",
+        "integer_literal"
+      ],
+      "lookahead": "']'"
+    },
+    {
+      "rules": [
+        "_instance_arg",
+        "type_expr"
+      ],
+      "symbol_sequence": [
+        "identifier",
+        "'['",
+        "name_type",
+        "'['",
+        "name_type"
+      ],
+      "lookahead": "']'"
+    },
+    {
+      "rules": [
         "name_expr",
+        "name_type",
         "simple_decl",
         "simple_decl_braced"
       ],
@@ -215,6 +257,7 @@
     {
       "rules": [
         "name_expr",
+        "name_type",
         "param"
       ],
       "symbol_sequence": [

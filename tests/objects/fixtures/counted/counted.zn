@@ -1,0 +1,9 @@
+/// A parameterized library whose interface header defines private state,
+/// which its C source and the header's inline reader share.
+package counted[n @concepts$Int];
+
+alias I64 = @primitives$I64;
+
+I64 bump(by I64) foreign "counted_bump";
+I64 read() foreign "counted_read";
+I64 step() => bump(I64(n));

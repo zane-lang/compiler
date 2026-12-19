@@ -50,6 +50,24 @@ program linked from several objects wrote.
   `golden/geometry.windows-x86_64.symbols` list two of those rewritten
   objects' symbols, showing the instance a weak definition on macOS and in a
   COMDAT on Windows.
+- `scaled` is a parameterized library with a foreign verb, built into an
+  object of its own with its stamp, and `scaleduser` a program that makes
+  the instance `scaled[2]` and calls that verb. The library's object holds
+  its C and no glue for an instance it never saw; the program's build
+  writes the instance's glue against the C names the object defines.
+  `scaledmid` is a library built into an object of its own that makes
+  `scaled[2]` too, and `scaledboth` a program that links it and makes the
+  same instance: each object holds the instance's glue, shared, so the
+  linker keeps one copy.
+  `counted` and `counteduser` are the same, except that `counted`'s
+  interface header defines a counter its source and an inline reader share.
+  That counter is in the library's object, so the program's build refuses
+  to write glue holding a second copy of it.
+  `started` and `starteduser` are the same again, except that `started`'s
+  interface header runs a constructor and its source holds assembly, so it
+  is assembled into an object of its own that already runs the
+  constructor. The program's build refuses to write glue that would run it
+  a second time.
 - `versions` holds two versions of `geometry` whose `Point`s differ in
   layout, `atlas`, which uses the first, and `app`, a program that uses the
   second under the key `geo` and uses atlas. Each library is built into an

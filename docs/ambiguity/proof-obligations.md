@@ -59,8 +59,8 @@ numbers in a proof report refer to.
 
 | Automaton | Conflict states | with shift/reduce | with reduce/reduce |
 | --------- | --------------: | ----------------: | -----------------: |
-| `--GLR`, the parser that ships | 41 | 36 | 6 |
-| stock | 30 | 25 | 6 |
+| `--GLR`, the parser that ships | 28 | 22 | 9 |
+| stock | 27 | 21 | 9 |
 
 Menhir explains each conflict state once, so the explanations file holds one
 block per state; a state with both kinds of conflict counts in both of Menhir's
@@ -100,11 +100,23 @@ are not independent problems:
 | `(`             | 9 | `loption_generics_ ->` | a named type before a call, a lambda or a declaration's parameter list |
 | `(`             | 3 | `type_expr -> UIDENT loption_generics_` and its qualified forms | the same fork, reported at the named type once its argument list is read |
 | `(` `{` `.`     | 3 | `loption_generics_ ->` | a named type opening a constructor body |
-| `[`             | 2 | `primary -> LIDENT`, `primary -> THIS` | a name before a function type it declares, against a subscript of the name |
+| `[`             | 3 | `primary -> LIDENT`, `primary -> THIS` | a name before a function type it declares, or a package before an instance's full name, against a subscript of the name |
 | `*` `/` `+` `<` `==` `and` `or` `?` | 1 | `expr -> type_expr` | a type in an argument, as an operand against a lambda's return type |
 | `export`        | 5 | `body -> block_body`, and the `expr -> …` forms of a block call, a braced application and a braced `spawn` or `comptime` call | a lambda-variable ending in `}` against an `export` suffix (reduce/reduce) |
 | `?` `??`        | 6 | `expr -> SPAWN unbraced_verb_call`, `expr -> SPAWN braced_verb_call`, `expr -> COMPTIME unbraced_verb_call`, `expr -> COMPTIME braced_verb_call`, `func_callee -> unbraced_verb_call`, `member_braced -> braced_verb_call` | a spawned or `comptime` call against what follows it |
-| `)`             | 1 | `primary -> LIDENT` | a block argument's binder `(name);` against a statement that opens with a parenthesized name, such as `(name)!step();` |
+| `)` `[`         | 1 | `primary -> LIDENT` | a block argument's binder `(name);` against a statement that opens with a parenthesized name, such as `(name)!step();`, or with a parenthesized instance member |
+| `]` `,`         | 3 | `instance_arg -> INT`, `instance_arg -> LIDENT`, `loption_generics_ ->` against `loption_instance_args_ ->` | an argument of an instance's full name, `clap[synth$Synth]$name`, against a subscript's index or a type argument |
+
+**An instance's full name is settled by its `$`.** After a lowercase name,
+`[` opens a subscript, `clap[i]`, or the arguments of an instance's full
+name, `clap[synth$Synth]$name` ([`packages.md`](https://github.com/zane-lang/spec/blob/fa2a787/spec/packages.md#310-an-import-of-a-parameterized-package-names-an-instance)
+§3.10). Inside the brackets an integer, a lowercase name or a type is
+read both ways, as an index or a type argument and as an instance's
+argument, so each `]` or `,` forks the reductions. Only the instance reading
+continues past the `]` with a `$`, and no subscript or type is followed by
+one, so the parser keeps one parse. The shipped census reports the same
+forks as reduce/reduce between `instance_arg` and the generic argument it
+might be.
 
 `&` begins no expression: a reference is minted by storing a place into an
 `&` slot, so `&` only ever marks a type. A type is an expression, but only a

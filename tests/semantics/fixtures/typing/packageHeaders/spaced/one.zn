@@ -1,0 +1,2 @@
+/// The same parameter list as `two.zn`, spaced differently.
+package spaced[n @concepts$Int, T Type];

@@ -1,4 +1,4 @@
-23 conflict states
+27 conflict states
 
   3  shift/reduce  [DOT]  loption(generics) ->
   1  reduce/reduce  [EXPORT]  body -> block_body ; body_braced -> block_body
@@ -6,7 +6,7 @@
   1  reduce/reduce  [EXPORT]  expr -> SPAWN braced_verb_call ; expr_braced -> SPAWN braced_verb_call
   1  reduce/reduce  [EXPORT]  expr -> app_braced ; expr_braced -> app_braced
   1  reduce/reduce  [EXPORT]  expr -> block_call ; expr_braced -> block_call
-  1  shift/reduce  [LBRACKET]  primary -> LIDENT
+  2  shift/reduce  [LBRACKET]  primary -> LIDENT
   1  shift/reduce  [LBRACKET]  primary -> THIS
   3  shift/reduce  [LPAREN]  loption(generics) ->
   1  shift/reduce  [LPAREN]  type_expr -> name_type loption(generics)
@@ -17,5 +17,8 @@
   1  shift/reduce  [QSTNQSTN QSTNMARK]  expr -> SPAWN unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  func_callee -> unbraced_verb_call
   1  shift/reduce  [QSTNQSTN QSTNMARK]  member_braced -> braced_verb_call
-  1  shift/reduce  [RPAREN]  primary -> LIDENT
+  1  shift/reduce  [RBRACKET COMMA]  instance_arg -> INT
+  1  shift/reduce  [RBRACKET COMMA]  instance_arg -> LIDENT
+  1  reduce/reduce  [RBRACKET COMMA]  loption(generics) -> ; loption(instance_args) ->
+  1  shift/reduce  [RPAREN LBRACKET]  primary -> LIDENT
   1  shift/reduce  [STAR SLASH QSTNMARK PLUS OR LESS EQEQ AND]  expr -> type_expr

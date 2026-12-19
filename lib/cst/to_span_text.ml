@@ -34,12 +34,26 @@ let rec name_type d (x : Name_type.t) =
   line d "name_type" x.Name_type.span;
   match x.Name_type.node with
   | Name_type.Ident n -> name (deeper d) "ident" n
-  | Name_type.Qualified { package; ident } | Name_type.Intrinsic { package; ident } ->
+  | Name_type.Qualified { package; args; ident } ->
+      name (deeper d) "package" package;
+      each (deeper d) instance_arg args;
+      name (deeper d) "ident" ident
+  | Name_type.Intrinsic { package; ident } ->
       name (deeper d) "package" package;
       name (deeper d) "ident" ident
   | Name_type.Member { owner; member } ->
       name_type (deeper d) owner;
       name (deeper d) "member" member
+
+(* An argument of an instance's full name (packages.md §3.10). *)
+and instance_arg d (a : Name_type.instance_arg) =
+  line d "instance_arg" a.Name_type.arg_span;
+  match a.Name_type.arg with
+  | Name_type.Arg_type (t, args) ->
+      name_type (deeper d) t;
+      each (deeper d) instance_arg args
+  | Name_type.Arg_number n -> line (deeper d) ("number " ^ n) a.Name_type.arg_span
+  | Name_type.Arg_number_ref n -> name (deeper d) "number_ref" n
 
 
 let rec kind d (x : Kind.t) =
@@ -72,7 +86,11 @@ let name_expr d (x : Name_expr.t) =
   line d "name_expr" x.Name_expr.span;
   match x.Name_expr.node with
   | Name_expr.Ident n -> name (deeper d) "ident" n
-  | Name_expr.Qualified { package; ident } | Name_expr.Intrinsic { package; ident } ->
+  | Name_expr.Qualified { package; args; ident } ->
+      name (deeper d) "package" package;
+      each (deeper d) instance_arg args;
+      name (deeper d) "ident" ident
+  | Name_expr.Intrinsic { package; ident } ->
       name (deeper d) "package" package;
       name (deeper d) "ident" ident
 
@@ -402,8 +420,12 @@ and decl d (x : Decl.t) =
   line d "decl" x.Decl.span;
   let d = deeper d in
   match x.Decl.node with
-  | Decl.Package n -> name d "name" n
-  | Decl.Import i -> import d i
+  | Decl.Package { name = n; params } ->
+      name d "name" n;
+      each d generic_param params
+  | Decl.Import { import = i; args } ->
+      import d i;
+      each d generic_arg args
   | Decl.Var { name = n; type_; value } ->
       name d "name" n;
       type_expr d type_;
@@ -448,9 +470,10 @@ and decl d (x : Decl.t) =
       type_expr d type_;
       expr d value;
       name d "symbol" symbol
-  | Decl.ExportLine { library; package } ->
+  | Decl.ExportLine { library; package; args } ->
       opt d (fun d l -> name d "library" l) library;
-      name d "package" package
+      name d "package" package;
+      each d generic_arg args
 
 (* [source] is the text the spans index into, which is the text that was
    parsed. Handing it in rather than re-reading the file keeps this honest for

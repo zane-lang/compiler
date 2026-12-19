@@ -47,6 +47,7 @@ type file = {
   qualifiers : (string, string * Span.t) Hashtbl.t;
   bare : (string, bare) Hashtbl.t;
   hidden : (string, string) Hashtbl.t;
+  bound : (string * Ty.arg) list;
 }
 
 and bare = { from : string; member : string; at : Span.t }
@@ -66,7 +67,13 @@ type package = {
   values : (string, decl list) Hashtbl.t;
   method_names : (string, unit) Hashtbl.t;
   any_methods : (string, decl) Hashtbl.t;
+  params : N.Generic_param.t list;
+  instance_of : instance option;
+  mutable instance_uses : instance_use list;
 }
+
+and instance = { home : string; args : Ty.arg list }
+and instance_use = { use_file : file; written : N.Generic_arg.t list; use_instance : string; use_at : Span.t }
 
 val decl_name : decl -> string
 val name_span : decl -> Cst.Nodes.Span.t option
@@ -453,6 +460,10 @@ val quietly : 'c t -> ('c t -> 'a) -> 'a
 val create : ?uses:Uses.t -> unit -> all t
 val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
 val package : [> `Names ] t -> string -> package
+
+(* The span of the parameter [name] of a package, or of its home when the
+   package is an instance (packages.md §2.6). *)
+val package_param : [> `Names ] t -> string -> string -> Span.t option
 
 type key =
   | Found of string

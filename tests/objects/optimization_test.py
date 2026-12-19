@@ -176,6 +176,72 @@ class OptimizationTests(unittest.TestCase):
             "--package", FIXTURES / "geometry")
         self.assertEqual(run_program(exe), (FIXTURES.parent / "golden/survey.out").read_text())
 
+    def test_an_instance_of_a_library_built_before_it(self):
+        # The library's object holds its C but no glue for an instance that
+        # only the program makes; the program's build writes that glue.
+        scaled = "v1.0%0123456789abcdef%scaled"
+        obj = self.out / "scaled.o"
+        run(ZANEC, "--no-root", "--object", obj, "--package", f"{scaled}={FIXTURES / 'scaled'}")
+        for optimize in [False, True]:
+            exe = self.out / f"scaleduser-{optimize}"
+            run(ZANEC, "--build", exe, "--link", obj, *(["--optimize"] if optimize else []),
+                "--package", f"scaleduser={FIXTURES / 'scaleduser'}",
+                "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaleduser:scaled={scaled}")
+            self.assertEqual(run_program(exe), "scaled by 2\n")
+
+    def test_two_objects_making_one_instance_share_its_glue(self):
+        # A library and the program linking it each write the glue of
+        # `scaled[2]`; the linker keeps one copy.
+        scaled = "v1.0%0123456789abcdef%scaled"
+        mid = "v1.0%fedcba9876543210%scaledmid"
+        scaled_obj, mid_obj = self.out / "scaled-shared.o", self.out / "scaledmid.o"
+        run(ZANEC, "--no-root", "--object", scaled_obj, "--package", f"{scaled}={FIXTURES / 'scaled'}")
+        run(ZANEC, "--no-root", "--object", mid_obj, "--package", f"{mid}={FIXTURES / 'scaledmid'}",
+            "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"{mid}:scaled={scaled}")
+        for optimize in [False, True]:
+            exe = self.out / f"scaledboth-{optimize}"
+            run(ZANEC, "--build", exe, "--link", scaled_obj, "--link", mid_obj, *(["--optimize"] if optimize else []),
+                "--package", f"scaledboth={FIXTURES / 'scaledboth'}", "--package", f"{mid}={FIXTURES / 'scaledmid'}",
+                "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaledboth:scaled={scaled}",
+                "--import", f"scaledboth:scaledmid={mid}", "--import", f"{mid}:scaled={scaled}")
+            self.assertEqual(run_program(exe), "one glue\n")
+
+    def test_an_instance_whose_glue_needs_the_librarys_private_state_is_refused(self):
+        # The header's counter is in the library's object, which the glue
+        # written for the program's instance could not share.
+        counted = "v1.0%0123456789abcdef%counted"
+        obj = self.out / "counted.o"
+        run(ZANEC, "--no-root", "--object", obj, "--package", f"{counted}={FIXTURES / 'counted'}")
+        for optimize in [False, True]:
+            result = subprocess.run(
+                [ZANEC, "--build", str(self.out / f"counteduser-{optimize}"), "--link", str(obj),
+                 *(["--optimize"] if optimize else []),
+                 "--package", f"counteduser={FIXTURES / 'counteduser'}",
+                 "--package", f"{counted}={FIXTURES / 'counted'}", "--import", f"counteduser:counted={counted}"],
+                capture_output=True, text=True, timeout=BUILD_TIMEOUT)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("counted.h", result.stderr)
+            self.assertIn("cannot share it (docs/design/ffi.md ffi-F9)", result.stderr)
+
+    def test_an_instance_whose_glue_would_rerun_an_assembled_sources_constructor_is_refused(self):
+        # The library's source holds assembly, so it is assembled apart into
+        # the library's object, which already runs the header's constructor.
+        started = "v1.0%0123456789abcdef%started"
+        obj = self.out / "started.o"
+        run(ZANEC, "--no-root", "--object", obj, "--package", f"{started}={FIXTURES / 'started'}")
+        side = self.out / "started.c.0.o"
+        self.assertTrue(side.exists())
+        for optimize in [False, True]:
+            result = subprocess.run(
+                [ZANEC, "--build", str(self.out / f"starteduser-{optimize}"), "--link", str(obj), "--link", str(side),
+                 *(["--optimize"] if optimize else []),
+                 "--package", f"starteduser={FIXTURES / 'starteduser'}",
+                 "--package", f"{started}={FIXTURES / 'started'}", "--import", f"starteduser:started={started}"],
+                capture_output=True, text=True, timeout=BUILD_TIMEOUT)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("started.h", result.stderr)
+            self.assertIn("cannot share it (docs/design/ffi.md ffi-F9)", result.stderr)
+
     def test_versions_and_transitive_imports(self):
         versions = FIXTURES / "versions"
         geo1 = "v1.0%0123456789abcdef%geometry"

@@ -99,6 +99,14 @@ let report_reuse env span ~what name ~first =
     (Cite.spec "lexical.md" [ "4.5" ] @@ Printf.sprintf "%s names the declaration at %s, and %s may not reuse an identifier in scope"
        (quote name) (where first) (article what))
 
+(* A declaration at [span] that reuses [name], a parameter of its package
+   declared at [first] (packages.md §2.6). *)
+let report_parameter_reuse env span name ~first =
+  error env span
+    (Cite.spec "packages.md" [ "2.6" ] @@ Printf.sprintf
+       "%s names a parameter of this package, at %s, and no declaration of the package reuses a parameter's name"
+       (quote name) (where first))
+
 (* The package member or imported name the file writes as [name]: a type
    for a type parameter ([types]), and a function or package constant for
    every other declaration. *)
@@ -126,7 +134,13 @@ let check env t ?(introduces = false) ~types ~what name span =
       | None -> (
           match Hashtbl.find_opt t.generics name with
           | Some first -> reuse first
-          | None -> Option.iter reuse (package_member env t ~types name)))
+          | None -> (
+              match package_member env t ~types name with
+              | Some first -> reuse first
+              | None ->
+                  Option.iter
+                    (fun first -> report_parameter_reuse env span name ~first)
+                    (Env.package_param env t.file.Env.package name))))
 
 (* Declares [name] in the innermost frame, bound to [value], after
    reporting a duplicate or a reuse. [what] names the declaration, such as

@@ -141,6 +141,46 @@
   (diff golden/main.sst.spans main.sst.spans.actual)))
 
 (rule
+ (with-stdout-to
+  packageParams.cst.spans.actual
+  (run %{exe:../../tools/inspect/span_dump.exe} --cst %{dep:fixtures/packageParams.zn})))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageParams.cst.spans packageParams.cst.spans.actual)))
+
+(rule
+ (with-stdout-to
+  packageParams.cst.tree.actual
+  (run %{exe:../../bin/zanec/zanec.exe} --cst %{dep:fixtures/packageParams.zn})))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageParams.cst.tree packageParams.cst.tree.actual)))
+
+(rule
+ (with-stdout-to
+  packageParams.sst.spans.actual
+  (run %{exe:../../tools/inspect/span_dump.exe} --sst %{dep:fixtures/packageParams.zn})))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageParams.sst.spans packageParams.sst.spans.actual)))
+
+(rule
+ (with-stdout-to
+  packageParams.sst.tree.actual
+  (run %{exe:../../bin/zanec/zanec.exe} --sst %{dep:fixtures/packageParams.zn})))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/packageParams.sst.tree packageParams.sst.tree.actual)))
+
+(rule
  (with-stderr-to
   reject.bidi-061c.err.actual
   (with-accepted-exit-codes

@@ -1,0 +1,42 @@
+/// The imports of parameterized packages that are refused (packages.md
+/// §2.6, §3.10): a type that does not satisfy `AppKind`, an import with
+/// no arguments, arguments for a package that takes none, the wrong number
+/// of them, a number for a type parameter and a type for a number
+/// parameter; then full names of instances that no plain import gives the
+/// file, a missing member and an argument that names no type; a generic
+/// type given no arguments, and an alias given a number for its type
+/// parameter, in an import and in a full name; and last, an import whose
+/// argument names a package no import brings.
+package app;
+
+import good;
+import bad$Thing;
+import plain$Other;
+import clap[Thing] as c;
+import clap$;
+import plain[Int] as p;
+import clap[Thing, Thing] as cc;
+import nums[3, Int] as n;
+import clap[good$Good];
+import clap[Other] as o;
+import cyclea[Other] as ca;
+import selfish[Other] as sf;
+import shadowed[Int, Int] as sh;
+import nums[Pair, 3] as np;
+import nums[Fixed[3], 3] as nf;
+
+alias Int = @primitives$I64;
+
+alias String = @primitives$String;
+
+alias Fixed[T Type] = Int;
+
+type Pair[T Type] = struct { value T; }
+
+String spelled() => clap[good$Good]$name();
+String missing() => clap[good$Good]$nope();
+String aliased() => clap[Other]$name();
+String unknown() => clap[Nope]$name();
+Int fixed() => nums[Fixed[4], 3]$same(Int(1));
+
+import clap[later$Thing] as never;

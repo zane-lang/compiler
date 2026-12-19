@@ -52,6 +52,10 @@ type package = {
   libraries : library list;
   labels : string option;
   keeps_names : bool;
+  (* Whether the glue's thunks are an instance's, which every build making
+     the instance writes again (docs/design/semantics.md sem-D15): each
+     copy is then shared, and the linker keeps one. *)
+  shares_thunks : bool;
 }
 
 (* What reaches the link beside the C module: the objects and archives of
@@ -71,6 +75,7 @@ external drop_defined_apart : Llvm.llmodule -> string -> string list -> unit = "
 external share_state : Llvm.llmodule -> Llvm.llmodule -> string -> unit = "zane_share_state"
 external localize_shared : Llvm.llmodule -> unit = "zane_localize_shared"
 external retain : Llvm.llmodule -> bool = "zane_retain_c"
+external set_own_comdat : Llvm.llmodule -> Llvm.llvalue -> string -> unit = "zane_set_own_comdat"
 
 external write_archive : int -> (string * string) list -> (string, string) result
   = "zane_write_archive"
@@ -175,6 +180,21 @@ let relabel ~global_prefix p glue labels =
     (Llvm.iter_functions (fun f -> Option.iter (fun n -> Llvm.set_value_name n f) (relabelled (Llvm.value_name f))))
     glue
 
+(* The thunks among [m]'s definitions made shared, each in a COMDAT of its
+   own where the target has COMDATs, as a generic instance is
+   (docs/design/separate-compilation.md sep-C4): another object built
+   with the same instance defines the same thunks. *)
+let share_thunks ~triple m thunks =
+  let apple = archive_kind triple = 1 in
+  let thunk name = List.exists (fun t -> String.ends_with ~suffix:t name) thunks in
+  Llvm.iter_functions
+    (fun f ->
+      if (not (Llvm.is_declaration f)) && Llvm.linkage f = Llvm.Linkage.External && thunk (Llvm.value_name f) then begin
+        Llvm.set_linkage Llvm.Linkage.Weak_odr f;
+        if not apple then set_own_comdat m f (Llvm.value_name f)
+      end)
+    m
+
 (* [packages] without what a build that compiles the C apart leaves out:
    the retained modules of stamped dependencies, whose bodies only an
    optimized build linking the C in can inline (ffi-F13, ffi-F14). *)
@@ -224,6 +244,7 @@ let package_module ctx ~triple ~data_layout p =
         localize_shared m;
         let names = rename m p.prefix global_prefix p.thunks p.defined in
         if p.keeps_names then offer_c_names m p.prefix names (List.mem "windows" (String.split_on_char '-' triple));
+        if p.shares_thunks then share_thunks ~triple m p.thunks;
         names
     | None -> []
   in
@@ -284,6 +305,7 @@ let key ?(library = false) ~triple ~compiler packages =
                (fun p ->
                  (p.prefix
                   :: (if p.keeps_names then "keeps names" else "renames")
+                  :: (if p.shares_thunks then "shares thunks" else "owns thunks")
                   :: List.map (fun c -> c.key) (p.sources @ p.glue))
                  @ List.map (fun (c, _) -> c.key) p.objects
                  @ List.map (fun (a : archive) -> a.digest) p.archives

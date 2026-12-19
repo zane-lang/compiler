@@ -1,0 +1,3 @@
+/// A program package takes no parameters (packages.md §2.6), even where its
+/// two files write different lists.
+package app[T Type];
