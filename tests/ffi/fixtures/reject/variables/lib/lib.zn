@@ -1,6 +1,7 @@
 /// Foreign capabilities (ffi.md §5.1): each names a global its package
 /// defines with external linkage and declares with the type's C type, not
-/// `const` and not thread-local, reached by no other capability type, and
+/// `const` and not thread-local, reached by no other capability type, even
+/// through an alias, and
 /// a start-up function taking one non-`const` pointer to it and returning
 /// nothing.
 package lib;
@@ -24,3 +25,6 @@ type NoStart = #extern{ cType = "io_t"; global = "io_a"; init = "nowhere"; }
 type Counted = #extern{ cType = "io_t"; global = "io_b"; init = "io_start_counted"; }
 type ConstStart = #extern{ cType = "io_t"; global = "io_c"; init = "io_start_const"; }
 type Bare = #extern{ cType = "io_t"; global = "io_d"; init = "io_start_bare"; }
+type Aliased = #extern{ cType = "io_t"; global = "io_alias"; }
+type TwinA = #extern{ cType = "io_t"; global = "io_twin_a"; }
+type TwinB = #extern{ cType = "io_t"; global = "io_twin_b"; }

@@ -181,18 +181,6 @@ but its result `List[X]` then holds a reference type in a value slot, which
 the kind check rejects. To reconcile, either the spec states the rule for
 every such verb, or the compiler checks the callee by name.
 
-## 24. Two capabilities on one C object are refused only by name
-
-**Spec** — [`ffi.md`](https://github.com/zane-lang/spec/blob/ea42560/spec/ffi.md#51-foreign-capabilities-come-from-c-globals)
-§5.1: "Two foreign capability types whose globals are one C object, named
-directly or through an alias (§2.5), are a compile-time error."
-
-**Compiler** — refuses two `#extern` types that name the same `global`
-(`Foreign_decls.check_globals`), but does not follow a `ZANE_ALIAS`: a
-capability naming an alias and another naming its target both compile,
-and their methods write one C object through two capabilities. To reconcile, the interface table records each alias's target
-(ffi-F6), and the check compares targets.
-
 ---
 
 ## Closed
@@ -228,8 +216,9 @@ shadowing for every declaration, which the compiler had forbidden for locals
 alone, the next, which was §21, when a parameter of kind `A` began carrying
 a requirement of `B` that `A` declares under its own name, the next,
 which was §18, when the checker stopped accepting a veiled value where
-another type is expected, and the last, which was §19, when the compiler
-implemented associated aliases.
+another type is expected, the next, which was §19, when the compiler
+implemented associated aliases, and the last, which was §24, when the
+interface table began recording each alias's target.
 
 - **Statements are terminated, not separated.** The spec separated statements
   by newline and called it "the one place a newline is structural"; the
@@ -613,3 +602,13 @@ implemented associated aliases.
   declare alike, and drops a requirement that writes an alias `A or B`
   does not carry ([`design/semantics.md`](design/semantics.md) §9, "A
   kind's requirements").
+
+- **Two capabilities on one C object were refused only by name.** The spec
+  makes "two foreign capability types whose globals are one C object,
+  named directly or through an alias (§2.5)" a compile-time error
+  ([`ffi.md`](https://github.com/zane-lang/spec/blob/ea42560/spec/ffi.md#51-foreign-capabilities-come-from-c-globals)
+  §5.1). The compiler compared the `global` names, so a capability naming
+  an alias and another naming its target both compiled. The interface
+  table now pairs each variable a package's C sources define with the
+  variable it is, an alias's target included, and the check compares
+  those ([`design/ffi.md`](design/ffi.md) ffi-F6).

@@ -17,7 +17,9 @@ external compile_raw : string array -> bool * string * raw_problem list * raw_pr
 external preprocess_raw : string array -> bool * string * raw_problem list * raw_problem list = "zane_clang_preprocess"
 external interface_raw : string array -> bool * string * raw_problem list * raw_problem list = "zane_clang_interface"
 external version : unit -> string = "zane_clang_version"
-external defined_variables : string -> string list = "zane_bitcode_defined_variables"
+(* The variables [bitcode]'s module defines for other modules, each with
+   the variable it is (an alias's target) and whether that one is internal. *)
+external defined_variables : string -> (string * string * bool) list = "zane_bitcode_defined_variables"
 external private_state : string -> string list = "zane_bitcode_private_state"
 external private_identities : string -> string list = "zane_bitcode_private_identities"
 external sections : string -> (string * string) list = "zane_bitcode_sections"

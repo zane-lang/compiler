@@ -339,9 +339,18 @@ let compile_package ?cache ~fixed ~headers ~triple ~cpu (dir, rows, sources) =
   let archive_row (row : Settings.row) = if row.setting = Settings.Archive then Some (archive ~triple dir row) else None in
   let archives = combine (List.filter_map archive_row rows) in
   let defined (sources : Compile.source list) assembled archives =
-    List.concat_map (fun (s : Compile.source) -> Clang.defined_variables s.bitcode) sources
-    @ List.concat_map (fun a -> a.contents.Objects.data) assembled
-    @ List.concat_map (fun a -> a.held.Objects.data) archives
+    (* An internal target is an object of its source alone, so its name
+       is qualified by the source's path. An object file's symbols are
+       compared by name, since an object file keeps no record of aliases. *)
+    let of_source (s : Compile.source) =
+      List.map
+        (fun (name, target, internal) -> (name, if internal then s.path ^ ":" ^ target else target))
+        (Clang.defined_variables s.bitcode)
+    in
+    let itself n = (n, n) in
+    List.concat_map of_source sources
+    @ List.concat_map (fun a -> List.map itself a.contents.Objects.data) assembled
+    @ List.concat_map (fun a -> List.map itself a.held.Objects.data) archives
   in
   let directed (((sources : Compile.source list), assembled), archives) =
     let renamed =
