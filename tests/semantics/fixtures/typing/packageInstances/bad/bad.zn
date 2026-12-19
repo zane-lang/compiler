@@ -1,0 +1,7 @@
+/// A type that declares one of `clap`'s requirements and not the other.
+package bad;
+
+alias Int = @primitives$I64;
+
+type Thing = struct { n Int; }
+Thing.voiceCount Int(1);

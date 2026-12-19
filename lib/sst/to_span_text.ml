@@ -514,12 +514,14 @@ and verb_decl d (x : Verb_decl.t) =
 and decl d (x : Decl.t) =
   let at = x.Decl.span in
   match x.Decl.node with
-  | Decl.Package n ->
+  | Decl.Package { name = n; params } ->
       line d "decl Package" at;
-      name (deeper d) "name" n
-  | Decl.Import i ->
+      name (deeper d) "name" n;
+      each (deeper d) generic_param params
+  | Decl.Import { import = i; args } ->
       line d "decl Import" at;
-      import (deeper d) i
+      import (deeper d) i;
+      each (deeper d) generic_arg args
   | Decl.Var { name = n; type_; value } ->
       line d "decl Var" at;
       name (deeper d) "name" n;
@@ -569,10 +571,11 @@ and decl d (x : Decl.t) =
       type_expr (deeper d) type_;
       expr (deeper d) value;
       name (deeper d) "symbol" symbol
-  | Decl.ExportLine { library; package } ->
+  | Decl.ExportLine { library; package; args } ->
       line d "decl ExportLine" at;
       opt (deeper d) (fun d l -> name d "library" l) library;
-      name (deeper d) "package" package
+      name (deeper d) "package" package;
+      each (deeper d) generic_arg args
 
 (* [source] is the text the spans index into -- the text the CST this tree was
    lowered from was parsed out of, since a desugared node keeps the span of the

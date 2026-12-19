@@ -402,8 +402,12 @@ and decl d (x : Decl.t) =
   line d "decl" x.Decl.span;
   let d = deeper d in
   match x.Decl.node with
-  | Decl.Package n -> name d "name" n
-  | Decl.Import i -> import d i
+  | Decl.Package { name = n; params } ->
+      name d "name" n;
+      each d generic_param params
+  | Decl.Import { import = i; args } ->
+      import d i;
+      each d generic_arg args
   | Decl.Var { name = n; type_; value } ->
       name d "name" n;
       type_expr d type_;
@@ -448,9 +452,10 @@ and decl d (x : Decl.t) =
       type_expr d type_;
       expr d value;
       name d "symbol" symbol
-  | Decl.ExportLine { library; package } ->
+  | Decl.ExportLine { library; package; args } ->
       opt d (fun d l -> name d "library" l) library;
-      name d "package" package
+      name d "package" package;
+      each d generic_arg args
 
 (* [source] is the text the spans index into, which is the text that was
    parsed. Handing it in rather than re-reading the file keeps this honest for

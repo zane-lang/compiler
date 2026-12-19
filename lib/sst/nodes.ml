@@ -572,8 +572,12 @@ and Decl : sig
   }
 
   and node =
-    | Package of Name.t
-    | Import of Import.t
+    (* A parameterized package's declaration carries its parameter list
+       (packages.md §2.6); any other package's carries none. *)
+    | Package of { name : Name.t; params : Generic_param.t list }
+    (* [args] is the argument list of an import of an instance
+       (packages.md §3.10), empty for any other import. *)
+    | Import of { import : Import.t; args : Generic_arg.t list }
     | Var of { name : Name.t; type_ : Type_expr.t; value : Expr.t }
     | Type of {
         name : Name.t;
@@ -603,8 +607,9 @@ and Decl : sig
        which a build exporting it gives the C symbol [symbol]. *)
     | ExportedVar of { name : Name.t; type_ : Type_expr.t; value : Expr.t; symbol : Name.t }
     (* An export line (packages.md §8.3): the library [package], after its
-       [library] key when it is a dependency's shelf. *)
-    | ExportLine of { library : Name.t option; package : Name.t }
+       [library] key when it is a dependency's shelf, with [args] when it
+       names an instance of a parameterized package. *)
+    | ExportLine of { library : Name.t option; package : Name.t; args : Generic_arg.t list }
 end = Decl
 
 module Package = struct

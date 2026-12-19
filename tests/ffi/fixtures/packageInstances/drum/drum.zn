@@ -1,0 +1,13 @@
+/// A second app, whose instance of `clap` is a package apart from the
+/// first's (packages.md §2.6).
+package drum;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+type Drum = struct { voices Int; }
+type Params = struct { volume Int; }
+
+Drum.name String("Drum");
+Drum.voiceCount Int(4);
+alias Drum.Params = Params;

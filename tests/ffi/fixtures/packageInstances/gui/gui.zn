@@ -1,0 +1,9 @@
+/// A parameterized package that `clap` passes its own parameter to
+/// (packages.md §3.10).
+package gui[A Type];
+
+alias Int = @primitives$I64;
+
+type Window = struct { width Int; }
+Window(width Int) => init{ width; }
+Window open(w Int) => Window(w);

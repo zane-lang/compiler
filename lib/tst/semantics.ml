@@ -20,11 +20,56 @@ type result = {
    code, by package identity (docs/design/ffi.md ffi-F6); a package missing from
    [interfaces] has no C. With [record], the check records each name it
    resolves, and what it finds at [placeholder], in a recorder of its own. *)
+(* The paths of the files of the parameterized packages [homes], whose
+   declarations each instance checks again (packages.md §2.6). *)
+let template_files env homes =
+  List.concat_map
+    (fun home -> List.map (fun (f : Env.file) -> f.Env.path) (Env.Names.package (Env.names env) home).Env.files)
+    homes
+
+let in_files paths (r : Env.report) =
+  match r.Env.diagnostic.Diagnostic.location with
+  | Diagnostic.Location.Span span -> List.mem span.Source.Span.start_.Lexing.pos_fname paths
+  (* Default: a report about a file, a directory or the invocation is about no declaration. *)
+  | _ -> false
+
+(* The reports of passes 3 and 4 without those in the files of the homes of
+   [misfits], the instances whose arguments do not fit their parameters:
+   those reports follow from the misfit, which is reported at its
+   argument. *)
+let without_misfits env misfits reports =
+  let homes =
+    List.filter_map (fun id -> Option.map (fun (i : Env.instance) -> i.Env.home) (Env.Names.package (Env.names env) id).Env.instance_of) misfits
+  in
+  let paths = template_files env homes in
+  List.filter (fun r -> not (in_files paths r)) reports
+
+(* Every instance checks its home's declarations, so a mistake in a
+   parameterized package's files is reported by each instance at the same
+   place: the first report at each place in those files stands for all. *)
+let once_per_place env (diagnostics : Diagnostic.t list) =
+  let homes =
+    List.filter (fun id -> (Env.Names.package (Env.names env) id).Env.params <> []) (Env.Names.package_order (Env.names env))
+  in
+  let paths = template_files env homes in
+  let seen = Hashtbl.create 16 in
+  List.filter
+    (fun (d : Diagnostic.t) ->
+      if not (in_files paths { Env.diagnostic = d; about = None; veiled = false }) then true
+      else if Hashtbl.mem seen d.Diagnostic.location then false
+      else begin
+        Hashtbl.replace seen d.Diagnostic.location ();
+        true
+      end)
+    diagnostics
+
 let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly.package list) =
   let start = Env.start ~interfaces ~uses:(Uses.create ?placeholder record) () in
   let names = Env.empty_names () in
   let named = Env.with_names start names in
   Collect.run (named :> Collect.reads Env.t) names packages;
+  let collected = !(Env.reports named) in
+  Env.reports named := [];
   let types = Env.empty_types () in
   let defining = Env.with_types named (Env.Type_table.defining types) in
   Type_decls.run (defining :> Type_decls.reads Env.t) types;
@@ -32,6 +77,12 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
   let verbs = Env.empty_verbs () in
   let signed = Env.with_verbs typed verbs in
   Verb_signatures.run (signed :> Verb_signatures.reads Env.t) verbs;
+  (* Whether each instance's arguments satisfy its parameters, under the
+     requirements pass 4 has just built. *)
+  let earlier = !(Env.reports signed) in
+  Env.reports signed := [];
+  let misfits = Package_args.run (signed :> Package_args.reads Env.t) in
+  Env.reports signed := !(Env.reports signed) @ without_misfits signed misfits earlier @ collected;
   let env = Env.with_instances signed (Env.empty_instances ()) in
   let program = Program.run (env :> Context.reads Env.t) in
   (* The analyses over the finished tree (sem-D1). The blocks that run more than
@@ -62,7 +113,7 @@ let check ?(interfaces = []) ?(record = false) ?placeholder (packages : Assembly
         match compare (Diagnostic.position a) (Diagnostic.position b) with
         | 0 -> compare a.Diagnostic.message b.Diagnostic.message
         | c -> c)
-      (Env.diagnostics env)
+      (once_per_place env (Env.diagnostics env))
   in
   { program; diagnostics; index = lazy (Index.build (env :> Index.reads Env.t) (Env.uses env)) }
 

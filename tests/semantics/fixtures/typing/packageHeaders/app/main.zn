@@ -1,0 +1,5 @@
+/// A build of a parameterized package whose two files declare different
+/// parameter lists (packages.md §2.4).
+package app;
+
+import hdr[@primitives$I64] as h;

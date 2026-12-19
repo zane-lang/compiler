@@ -1,0 +1,2 @@
+/// Every file of a parameterized package repeats one parameter list.
+package hdr[T Type];

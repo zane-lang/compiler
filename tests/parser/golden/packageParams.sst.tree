@@ -1,0 +1,66 @@
+└── package:
+    ├── declarations[0] > package_decl:
+    │   ├── name: clap
+    │   ├── params[0]:
+    │   │   ├── name: App
+    │   │   └── type: AppKind
+    │   └── params[1]:
+    │       ├── name: n
+    │       └── type: @concepts$Int
+    ├── declarations[1] > import_decl:
+    │   ├── import > import_package:
+    │   │   ├── package: gui
+    │   │   └── alias: g
+    │   └── args[0]:
+    │       ├── qualifier: App
+    │       └── args:
+    ├── declarations[2] > import_decl:
+    │   ├── import > import_package:
+    │   │   ├── library: audio
+    │   │   ├── package: store
+    │   │   └── alias: st
+    │   ├── args[0]:
+    │   │   ├── qualifier: App.Params
+    │   │   └── args:
+    │   └── args[1] > number: 16
+    ├── declarations[3] > import_decl:
+    │   ├── import > import_member:
+    │   │   ├── package: paramstore
+    │   │   └── member:
+    │   │       ├── name: Store
+    │   │       └── is_type: true
+    │   └── args[0]:
+    │       ├── qualifier: List
+    │       └── args[0]:
+    │           ├── qualifier: Int
+    │           └── args:
+    ├── declarations[4] > import_decl:
+    │   ├── import > import_members:
+    │   │   ├── package: paramstore
+    │   │   ├── members[0]:
+    │   │   │   ├── name: Store
+    │   │   │   └── is_type: true
+    │   │   └── members[1]:
+    │   │       ├── name: Load
+    │   │       └── is_type: true
+    │   └── args[0]:
+    │       ├── qualifier: Int
+    │       └── args:
+    ├── declarations[5] > import_decl:
+    │   ├── import > import_all:
+    │   │   └── package: paramstore
+    │   └── args[0]:
+    │       ├── qualifier: @primitives$I64
+    │       └── args:
+    ├── declarations[6] > import_decl:
+    │   ├── import > import_all:
+    │   │   ├── package: paramstore
+    │   │   └── hidden[0]:
+    │   │       ├── name: Store
+    │   │       └── is_type: true
+    │   └── args[0] > number_ref: n
+    └── declarations[7] > export_line:
+        ├── path: clap
+        └── args[0]:
+            ├── qualifier: synth$Synth
+            └── args:

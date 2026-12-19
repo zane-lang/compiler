@@ -39,6 +39,9 @@ type package = {
   dir : string;
   is_root : bool;
   files : file list;
+  (* A parameterized package's parameters (packages.md §2.6), as its files'
+     package lines write them; empty for any other package. *)
+  params : Sst.Nodes.Generic_param.t list;
   (* The packages that this package's imports name, each as the import key
      and the imported package's [id], when the driver gives them. *)
   imports : (string * string) list;
@@ -69,6 +72,12 @@ let reason ~path message =
   else message
 
 let source_extension = ".zn"
+
+(* The home package of a package identity: the identity itself, but for an
+   instance of a parameterized package, whose identity carries its
+   arguments in `[ ]` after its home's (packages.md §2.6). No package's own
+   identity holds a `[`. *)
+let home_of id = match String.index_opt id '[' with Some i -> String.sub id 0 i | None -> id
 
 (* An empty span at the start of the file, for a report about a declaration
    that was not written at all. *)
@@ -138,7 +147,7 @@ let check_package_line ~name ~given ~path ~source (cst : Cst.Nodes.Package.t) =
     List.filter_map
       (fun (decl : Cst.Nodes.Decl.t) ->
         match decl.Cst.Nodes.Decl.node with
-        | Cst.Nodes.Decl.Package declared -> Some (decl, declared)
+        | Cst.Nodes.Decl.Package { name = declared; _ } -> Some (decl, declared)
         | _ -> None)
       cst.Cst.Nodes.Package.decls
   in
@@ -192,6 +201,65 @@ let check_package_line ~name ~given ~path ~source (cst : Cst.Nodes.Package.t) =
           rest
       in
       placement @ mismatch @ repeated
+
+(* The parameter list a file's package line writes (packages.md §2.6). *)
+let params_of (f : file) =
+  List.find_map
+    (fun (d : Sst.Nodes.Decl.t) ->
+      match d.Sst.Nodes.Decl.node with
+      | Sst.Nodes.Decl.Package { params; _ } -> Some params
+      (* Default: only a package line carries the package's parameters. *)
+      | _ -> None)
+    f.sst.Sst.Nodes.Package.decls
+  |> Option.value ~default:[]
+
+(* A parameter as written, each run of spacing in it one space: what two files' lists are
+   compared by. *)
+let param_text (f : file) (p : Sst.Nodes.Generic_param.t) =
+  let span = p.Sst.Nodes.Generic_param.span in
+  let start = span.Span.start_.Lexing.pos_cnum and stop = span.Span.end_.Lexing.pos_cnum in
+  String.sub f.source start (stop - start)
+  |> String.map (fun c -> if List.mem c [ '\t'; '\n'; '\r' ] then ' ' else c)
+  |> String.split_on_char ' '
+  |> List.filter (fun w -> w <> "")
+  |> String.concat " "
+
+(* Every file of a parameterized package repeats its parameter list, with
+   the same names, kinds and order, since each file's imports may use the
+   parameters (§2.4); a program, plugin or test package takes none (§2.6). *)
+let package_params ~is_root files =
+  match files with
+  | [] -> Ok []
+  | first :: rest -> (
+      let params = params_of first in
+      let texts f = List.map (param_text f) (params_of f) in
+      let expected = texts first in
+      let differing =
+        List.filter_map
+          (fun f ->
+            if texts f = expected then None
+            else
+              Some
+                ( Diagnostic.in_file f.path
+                    (Diagnostic.Cite.spec "packages.md" [ "2.4" ] @@ Printf.sprintf
+                       "this file's package line writes the parameter list `[%s]`, and `%s` writes `[%s]`; every \
+                        file of a parameterized package repeats one list, with the same names, kinds and order"
+                       (String.concat ", " (texts f)) first.path (String.concat ", " expected)),
+                  [ (f.path, f.source) ] ))
+          rest
+      in
+      match (differing, params) with
+      | [], p :: _ when is_root ->
+          Error
+            [
+              ( Diagnostic.error p.Sst.Nodes.Generic_param.span
+                  (Diagnostic.Cite.spec "packages.md" [ "2.6" ]
+                     "a program, plugin or test package takes no parameters; only a library package is \
+                      parameterized"),
+                [ (first.path, first.source) ] );
+            ]
+      | [], _ -> Ok params
+      | problems, _ -> Error problems)
 
 let load_file ?(buffers = []) ~name ~given path =
   match match List.assoc_opt path buffers with Some text -> text | None -> read_file path with
@@ -273,7 +341,10 @@ let load_package ?buffers ~is_root request =
            in one run (docs/design/semantics.md sem-D4). *)
         List.map (load_file ?buffers ~name ~given) paths
         |> all_or_problems
-        |> Result.map (fun files -> { id; name; dir; is_root; files; imports = []; keyed = false })
+        |> Fun.flip Result.bind (fun files ->
+               match package_params ~is_root files with
+               | Ok params -> Ok { id; name; dir; is_root; files; params; imports = []; keyed = false }
+               | Error problems -> Error problems)
 
 (* An identity names one package. Two directories with the same identity
    would both be that package, and nothing in the source would determine

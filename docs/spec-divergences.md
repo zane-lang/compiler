@@ -126,18 +126,33 @@ the call when it fixes the value on every run before the call.
 
 ---
 
-## 20. A library package takes no parameters
+## 20. A parameterized package is checked only through its instances
 
-**Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/bc40660/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
-§2.6: a library package may take type and number parameters, which an
-import fills.
+**Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/fa2a787/spec/packages.md#26-a-library-package-may-take-type-and-number-parameters)
+§2.6: a value whose type is a package parameter is a veiled value, reached
+only through the requirements of `AppKind` in `package clap[App
+AppKind];`, and a kind the package declares
+names none of its parameters, so it is the same in every instance. A build
+links one copy of each instance.
+[`packages.md`](https://github.com/zane-lang/spec/blob/fa2a787/spec/packages.md#310-an-import-of-a-parameterized-package-names-an-instance)
+§3.10: after a plain import, a file writes an instance's members
+`clap[synth$Synth]$Instance`.
 
-**Compiler** — a package declaration takes no parameters, and an import
-or an export line names a package only, by its import path (§3.1), so an
-argument list after one, `import std.math[Int]`, is a syntax error.
-Reconciling needs a parameter list on `package`, its arguments on `import`
-and `export`, and one instance of the package per distinct set of
-arguments.
+**Compiler** — each instance is a package of its own, checked with its
+arguments in place of the parameters
+([`design/semantics.md`](design/semantics.md) sem-D15), so:
+
+- The package's own files are never checked under the veiled-value rules:
+  a body that calls a verb on a value of type `App` that `AppKind` does not
+  require is accepted when every instance's argument allows it, and a package that
+  no build imports is not checked at all.
+- A kind the package declares is filed once per instance, so
+  `clap[synth$Synth]$AppKind` and `clap[drum$Drum]$AppKind` are two kinds.
+- A plain import of an instance, `import clap[synth$Synth];`, is refused,
+  since the grammar has no `pkg[Args]$member` spelling at a use site; the
+  file gives the instance an `as` alias or imports its members.
+- Each compilation that reaches an instance emits its code as local symbols,
+  so a program whose packages compile separately can hold more than one copy.
 
 ---
 

@@ -1,0 +1,2 @@
+/// A program package takes no parameters (packages.md §2.6).
+package app[T Type];

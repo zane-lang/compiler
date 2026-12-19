@@ -391,8 +391,14 @@ and enum_map_entry_to_node (member, value) =
    into an ordinary `var_decl` whose type is the constructor's base type. *)
 and decl_to_node (x : Nodes.Decl.t) =
   match x.Nodes.Decl.node with
-  | Package name -> group "package_decl" (Leaf (text name))
-  | Import value -> group "import_decl" (import_to_node value)
+  | Package { name; params = [] } -> group "package_decl" (Leaf (text name))
+  | Package { name; params } ->
+      group "package_decl"
+        (fields [ ("name", Leaf (text name)); ("params", map_seq generic_param_to_node params) ])
+  | Import { import; args = [] } -> group "import_decl" (import_to_node import)
+  | Import { import; args } ->
+      group "import_decl"
+        (fields [ ("import", import_to_node import); ("args", map_seq generic_arg_to_node args) ])
   | Var { name; type_; value } ->
       group "var_decl"
         (fields
@@ -445,7 +451,10 @@ and decl_to_node (x : Nodes.Decl.t) =
              ("value", expr_to_node x.value);
              ("symbol", Leaf (text x.symbol));
            ])
-  | ExportLine x -> group "export_line" (Leaf (export_path x.library x.package))
+  | ExportLine { library; package; args = [] } -> group "export_line" (Leaf (export_path library package))
+  | ExportLine { library; package; args } ->
+      group "export_line"
+        (fields [ ("path", Leaf (export_path library package)); ("args", map_seq generic_arg_to_node args) ])
 
 (* A foreign verb's C symbol, which only a foreign verb shows. *)
 and foreign_field = function Some symbol -> [ ("foreign", Leaf (text symbol)) ] | None -> []

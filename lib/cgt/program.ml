@@ -509,14 +509,23 @@ let start_function st main span entry makes (funcs : Func.t list) =
    is one. Also which packages are the project's own and which are
    stamped. *)
 let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_write_backs (p : T.Program.t) =
+  (* A package's stamp is its home's: an instance of a parameterized
+     package carries its arguments after its home's identity, and they may
+     hold a `%` of their own (packages.md §2.6). *)
   let stamp_of id =
-    match String.rindex_opt id '%' with Some i -> String.sub id 0 (i + 1) | None -> ""
+    let home = Tst.Assembly.home_of id in
+    match String.rindex_opt home '%' with Some i -> String.sub home 0 (i + 1) | None -> ""
   in
+  (* An instance is made by each object that needs it, as a generic
+     instance is (separate-compilation.md sep-C4): no object exports it,
+     and no stamped dependency's objects hold it, since it was built before
+     its arguments existed. *)
+  let instance p = not (String.equal (Tst.Assembly.home_of p) p) in
   let root = match p.T.Program.packages with r :: _ -> stamp_of r.T.Package.name | [] -> "" in
   let own p = String.equal (stamp_of p) root in
-  let exports p = library && own p in
+  let exports p = library && own p && not (instance p) in
   let stamp p = if library && own p && root = "" then "!" else "" in
-  let stamped p = (not (own p)) && stamp_of p <> "" in
+  let stamped p = (not (own p)) && stamp_of p <> "" && not (instance p) in
   (* A program none of whose code spawns or makes a worker pool runs on one
      thread, so nothing writes back while the program reads (lowering.md
      §9). A library's code may run in a program that spawns. *)

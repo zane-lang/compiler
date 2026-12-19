@@ -1,0 +1,77 @@
+package | package clap[App AppKind,  …  export clap[synth$Synth];
+  decl Package | package clap[App AppKind, n @concepts$Int]
+    name clap | clap
+    generic_param | App AppKind
+      name App | App
+      concept Kind | AppKind
+        kind Named | AppKind
+          name_type | AppKind
+            ident AppKind | AppKind
+    generic_param | n @concepts$Int
+      name n | n
+      concept Named | @concepts$Int
+        name_type | @concepts$Int
+          package concepts | concepts
+          ident Int | Int
+  decl Import | import gui[App] as g
+    import | import gui[App] as g
+      package gui | gui
+      alias g | g
+    generic_arg Type | App
+      type_expr Path | App
+        name_type | App
+          ident App | App
+  decl Import | import audio.store[App.Params, 16] as st
+    import | import audio.store[App.Params, 16] as st
+      library audio | audio
+      package store | store
+      alias st | st
+    generic_arg Type | App.Params
+      type_expr Path | App.Params
+        name_type | App.Params
+          name_type | App
+            ident App | App
+          member Params | Params
+    generic_arg Number | 16
+  decl Import | import paramstore[List[Int]]$Store
+    import | import paramstore[List[Int]]$Store
+      package paramstore | paramstore
+      import_member Store | Store
+    generic_arg Type | List[Int]
+      type_expr Path | List[Int]
+        name_type | List
+          ident List | List
+        generic_arg Type | Int
+          type_expr Path | Int
+            name_type | Int
+              ident Int | Int
+  decl Import | import paramstore[Int]$[Store, Load]
+    import | import paramstore[Int]$[Store, Load]
+      package paramstore | paramstore
+      import_member Store | Store
+      import_member Load | Load
+    generic_arg Type | Int
+      type_expr Path | Int
+        name_type | Int
+          ident Int | Int
+  decl Import | import paramstore[@primitives$I64]$
+    import | import paramstore[@primitives$I64]$
+      package paramstore | paramstore
+    generic_arg Type | @primitives$I64
+      type_expr Path | @primitives$I64
+        name_type | @primitives$I64
+          package primitives | primitives
+          ident I64 | I64
+  decl Import | import paramstore[n]$ hide [Store]
+    import | import paramstore[n]$ hide [Store]
+      package paramstore | paramstore
+      hide Store | Store
+    generic_arg NumberRef | n
+      name n | n
+  decl ExportLine | export clap[synth$Synth]
+    package clap | clap
+    generic_arg Type | synth$Synth
+      type_expr Path | synth$Synth
+        name_type | synth$Synth
+          package synth | synth
+          ident Synth | Synth

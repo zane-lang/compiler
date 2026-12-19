@@ -527,13 +527,16 @@ map_lit:
 (* An import path (packages.md §3.1): a package of the importing project by
    its name alone, or a dependency's shelf by the key its project's manifest
    gives the dependency's library, a `.`, and the shelf's name. A path holds
-   at most one `.`, so a dependency's subpackage has no path. *)
+   at most one `.`, so a dependency's subpackage has no path. An argument
+   list in `[ ]` after the package's name names an instance of a
+   parameterized package (packages.md §3.10); a `[` there opens nothing
+   else, since every import form continues with `$`, `as` or the `;`. *)
 %inline import_path:
-  | package=lname {
-      (None, package)
+  | package=lname args=loption(generics) {
+      (None, package, args)
     }
-  | library=lname DOT package=lname {
-      (Some library, package)
+  | library=lname DOT package=lname args=loption(generics) {
+      (Some library, package, args)
     }
 
 (* The import forms. What the file writes at the use site is what the
@@ -548,33 +551,34 @@ map_lit:
    which a `;` or an `as` follows instead. *)
 import_decl:
   | IMPORT path=import_path alias=ioption(preceded(AS, lname)) {
-      let library, package = path in
-      import $loc (Nodes.Import.Package { library; package; alias })
+      let library, package, args = path in
+      (import $loc (Nodes.Import.Package { library; package; alias }), args)
     }
   | IMPORT path=import_path DOLLAR member=import_member
     alias=ioption(preceded(AS, import_member)) {
-      let library, package = path in
-      import $loc
-        (Nodes.Import.Member {
-          library;
-          package;
-          member;
-          alias = Option.map (import_alias member) alias;
-        })
+      let library, package, args = path in
+      ( import $loc
+          (Nodes.Import.Member {
+            library;
+            package;
+            member;
+            alias = Option.map (import_alias member) alias;
+          }),
+        args )
     }
   | IMPORT path=import_path DOLLAR
     LBRACKET members=separated_nonempty_list(COMMA, import_member) RBRACKET {
-      let library, package = path in
-      import $loc (Nodes.Import.Members { library; package; members })
+      let library, package, args = path in
+      (import $loc (Nodes.Import.Members { library; package; members }), args)
     }
   | IMPORT path=import_path DOLLAR {
-      let library, package = path in
-      import $loc (Nodes.Import.All { library; package; hidden = [] })
+      let library, package, args = path in
+      (import $loc (Nodes.Import.All { library; package; hidden = [] }), args)
     }
   | IMPORT path=import_path DOLLAR word=LIDENT
     LBRACKET hidden=separated_nonempty_list(COMMA, import_member) RBRACKET {
-      let library, package = path in
-      import $loc (Nodes.Import.All { library; package; hidden = import_hidden word hidden })
+      let library, package, args = path in
+      (import $loc (Nodes.Import.All { library; package; hidden = import_hidden word hidden }), args)
     }
 
 (* The two declarations that end in a bare name. Like every declaration that
@@ -597,21 +601,24 @@ import_decl:
    declaration, and the same `;` is what ends `package pkg` and the three
    import forms that do end in a name. *)
 header_decl:
-  | PACKAGE name=lname {
-      decl $loc (Nodes.Decl.Package name)
+  (* A parameterized package's declaration carries its parameter list, in
+     the `[ ]` form a type's header uses (packages.md §2.6). *)
+  | PACKAGE name=lname
+    params=loption(delimited(LBRACKET, separated_nonempty_list(COMMA, generic_param), RBRACKET)) {
+      decl $loc (Nodes.Decl.Package { name; params })
     }
   | value=import_decl {
-      decl $loc (Nodes.Decl.Import value)
+      let import, args = value in
+      decl $loc (Nodes.Decl.Import { import; args })
     }
   (* An export line (syntax.md §8.3, packages.md §8.3): a library package
      whose exported lambdas this build gives C symbols, named by its import
-     path. It ends in a name, so it takes the `;` the other header
-     declarations take. The form that names an instance of a parameterized
-     package, `export lib[Args]`, waits for parameterized packages, which
-     zanec does not implement. *)
+     path, with an instance's arguments when the package is parameterized.
+     It ends in a name or a `]`, so it takes the `;` the other header
+     declarations take. *)
   | EXPORT path=import_path {
-      let library, package = path in
-      decl $loc (Nodes.Decl.ExportLine { library; package })
+      let library, package, args = path in
+      decl $loc (Nodes.Decl.ExportLine { library; package; args })
     }
 
 (* A verb declaration and the declaration wrapping it span the same tokens:

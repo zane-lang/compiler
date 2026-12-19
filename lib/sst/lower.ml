@@ -665,8 +665,8 @@ and declaration (x : C.Decl.t) : S.Decl.t =
   let span = x.C.Decl.span in
   let node =
     match x.C.Decl.node with
-    | C.Decl.Package n -> S.Decl.Package (name n)
-    | C.Decl.Import i -> S.Decl.Import (import i)
+    | C.Decl.Package { name = n; params } -> S.Decl.Package { name = name n; params }
+    | C.Decl.Import { import = i; args } -> S.Decl.Import { import = import i; args = List.map generic_arg args }
     | C.Decl.Var { name = n; type_; value } ->
         S.Decl.Var
           {
@@ -771,8 +771,8 @@ and declaration (x : C.Decl.t) : S.Decl.t =
     | C.Decl.ExportedVar { name = n; type_; value; symbol } ->
         S.Decl.ExportedVar
           { name = name n; type_ = type_expr type_; value = expression value; symbol = name symbol }
-    | C.Decl.ExportLine { library; package } ->
-        S.Decl.ExportLine { library = Option.map name library; package = name package }
+    | C.Decl.ExportLine { library; package; args } ->
+        S.Decl.ExportLine { library = Option.map name library; package = name package; args = List.map generic_arg args }
   in
   { S.Decl.node; span }
 

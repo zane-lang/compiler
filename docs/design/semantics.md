@@ -244,6 +244,7 @@ tags:
 | 3, Types | `Type_decls.reads` | `Diagnostics`, `Names`, `Param_ids`, `Types`, `Uses` |
 | 4, Signatures | `Verb_signatures.reads` | `Diagnostics`, `Interfaces`, `Names`, `Param_ids`, `Types`, `Uses`, `Verbs` |
 | 4, the C interface's declarations | `Foreign_decls.reads` | `Diagnostics`, `Interfaces`, `Names`, `Types`, `Verbs` |
+| After 4, the arguments of package instances | `Package_args.reads` | `Diagnostics`, `Names`, `Types`, `Uses` |
 | 5, Bodies | `Context.reads` | `Block_ids`, `Constant_values`, `Diagnostics`, `Instances`, `Interfaces`, `Local_ids`, `Names`, `Param_ids`, `Pending_blocks`, `Provenance`, `Set_constant_types`, `Types`, `Uses`, `Verbs` |
 | The analyses that follow places through types | `Read_only.reads`, `References.reads`, `Moves.reads`, `Scopes.reads`, `Spawns.reads`, `Pool_elements.reads`, `Borrows.reads` | `Diagnostics`, `Provenance`, `Types` |
 | Literal ranges | `Literal_ranges.reads` | `Diagnostics`, `Provenance` |
@@ -1304,6 +1305,46 @@ The fourth question, what `core` declares, turned out not to be one. `core` is
 an ordinary package, so the compiler has no more need to know its declarations
 than any other package's, as sem-D3 states.
 
+**sem-D15. Each package instance is a package of its own, made in pass 2.**
+`packages.md` §2.6 makes every distinct argument list on a parameterized
+package name a package instance, and §3.10 has every import of one write the
+arguments in full. `Collect` files no declaration of a parameterized package
+itself. An import or export line whose arguments it can read creates the
+instance: `Package_instances.arguments` resolves each argument in the
+importing file's scope, syntactically, so `synth$Synth`, a `@primitives$`
+type, a number, a parameter of the importing instance or an associated alias
+reached through one becomes a `Ty.arg`. The instance's id is the home's key
+followed by its arguments' spelling, `clap[synth$Synth]`, and two imports
+that spell the same arguments reach one instance. `Collect.instantiate`
+then makes a new `Env.file` for each of the home's files, sharing its SST,
+with `bound` mapping each header parameter to its argument;
+`Type_decls.scope` and every body context add `bound` to the parameters in
+scope, so the instance's declarations are filed and checked with the
+arguments in place of the parameters. Its imports are read afresh in the
+instance, which is how `import plugingui[App];` inside `clap[synth$Synth]`
+reaches `plugingui[synth$Synth]`. A chain of instances that returns to a
+home it passed through is a cycle, reported once among the templates by
+the ordinary import-cycle check.
+
+`Package_args`, after pass 4, checks each use's arguments against the
+home's header: their number, a type for a kind and an integer for an
+`@concepts$Int`, and whether each type satisfies its parameter, with
+`Type_decls.satisfies`, reporting at the argument. An instance with a misfit
+argument keeps no declarations, and the reports passes 3 and 4 made in its
+files are dropped, since each restates the misfit. A report in a template
+file is made once per instance that reaches it, so the checker keeps one
+per location.
+
+An instance belongs to its home: `Tst.Assembly.home_of` strips the
+arguments, so the stamp and the library are the home's, and its symbols read
+`clap[synth$Synth]$describe(...)`. A compilation emits the code of every
+instance it reaches, a stamped dependency's included, since an instance
+is never in a dependency's object (`separate-compilation.md` sep-C1).
+
+The template is checked only through its instances, which see concrete
+types, so the divergences file lists what this leaves out
+(`spec-divergences.md` §20).
+
 ---
 
 ## 9. Where the spec is silent
@@ -1828,9 +1869,9 @@ type, whose value is discarded (`packages.md` §6.2).
 exported lambda as a constant that records its C symbol, and pass 2
 resolves each export line's package by its key, as it resolves an
 import's, refusing a line outside the root, one naming the file's own
-package, and a package named twice. The grammar has no form yet for a
-line naming an instance of a parameterized package, `export lib[Args];`,
-since zanec does not support parameterized packages. Pass 5 checks an exported lambda's signature (no abort
+package, and a package named twice. A line naming an instance of a
+parameterized package, `export clap[synth$Synth];`, creates the instance
+as an import does (sem-D15) and exports its lambdas. Pass 5 checks an exported lambda's signature (no abort
 type, no subject, parameters and a result C passes and takes, a C
 identifier for a lambda name), checks its body with root-package rights, and
 refuses a name resolving to one in any package but the root. A root that

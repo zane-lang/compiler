@@ -1,0 +1,26 @@
+/// A parameterized library (packages.md §2.6): each argument list names an
+/// instance, a package of its own, and the library reads what it needs
+/// through the associated members that `AppKind` requires.
+package clap[App AppKind];
+
+import gui[App] as g;
+import store[App.Params, 16] as st;
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+kind AppKind = Type;
+AppKind.name String;
+AppKind.voiceCount Int;
+alias AppKind.Params = Type;
+
+String name() => App.name;
+Int voices() => App.voiceCount;
+Int width() => g$open(Int(640)).width;
+Int slots() => st$capacity();
+
+/// Recursive, so the instance's code is a function of its own.
+Int countdown(n Int) {
+	@controlflow$branch(@operators$equal(n, Int(0)), { return Int(0); });
+	return countdown(@operators$add(n, @operators$negate(Int(1))));
+}

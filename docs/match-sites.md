@@ -190,7 +190,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (165)
+### With a default arm (167)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -316,6 +316,8 @@ file against the code.
 - `function_param` in `lib/tst/passes/foreign_decls.ml`
 - `handle_of` in `lib/tst/passes/foreign_decls.ml`
 - `value_struct` in `lib/tst/passes/foreign_decls.ml`
+- `head` in `lib/tst/passes/package_instances.ml`
+- `spell_ty` in `lib/tst/passes/package_instances.ml`
 - `converts_to_bool` in `lib/tst/passes/requirements.ml`
 - `home` in `lib/tst/passes/requirements.ml`
 - `introduces_alike` in `lib/tst/passes/requirements.ml`

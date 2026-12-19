@@ -1,0 +1,22 @@
+/// The imports of parameterized packages that are refused (packages.md
+/// §2.6, §3.10): a type that does not satisfy `AppKind`, an import with
+/// no arguments, arguments for a package that takes none, the wrong number
+/// of them, a number for a type parameter and a type for a number
+/// parameter, and an instance imported whole without an alias, which this
+/// compiler cannot spell at a use site.
+package app;
+
+import good;
+import bad$Thing;
+import plain$Other;
+import clap[Thing] as c;
+import clap$;
+import plain[Int] as p;
+import clap[Thing, Thing] as cc;
+import nums[3, Int] as n;
+import clap[good$Good];
+import clap[Other] as o;
+import cyclea[Other] as ca;
+import selfish[Other] as sf;
+
+alias Int = @primitives$I64;

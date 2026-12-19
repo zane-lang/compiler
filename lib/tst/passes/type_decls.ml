@@ -28,7 +28,11 @@ type scope = {
   generics : (string * Ty.param) list;
 }
 
-let scope ?(params = []) ?signature ?(generics = []) file = { file; params; signature; generics }
+(* A file of an instance of a parameterized package holds the package's
+   parameters in every scope, after any of the scope's own (packages.md
+   §2.6). *)
+let scope ?(params = []) ?signature ?(generics = []) (file : Env.file) =
+  { file; params = params @ file.bound; signature; generics }
 
 (* The scope of [file] alone, with no parameter in it: where a kind
    declaration's value is resolved, and where pass 4 resolves the types of

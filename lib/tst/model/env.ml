@@ -87,6 +87,10 @@ type file = {
   (* The members an `import pkg$ hide [...]` leaves out, each with the
      package it leaves it out of (packages.md §3.3). *)
   hidden : (string, string) Hashtbl.t;
+  (* In a file of an instance of a parameterized package, each of the
+     package's parameters by name with the argument the instance fills it
+     with (packages.md §2.6); every scope of the file holds them. *)
+  bound : (string * Ty.arg) list;
 }
 
 and bare = { from : string; member : string; at : Span.t }
@@ -125,7 +129,24 @@ type package = {
      function is, and an import may bring it (packages.md §3.6). Each
      declaration of the name is bound to it. *)
   any_methods : (string, decl) Hashtbl.t;
+  (* A parameterized package's parameters (packages.md §2.6). Such a
+     package is a template: its declarations are filed and checked once
+     for each of its instances, never for itself. *)
+  params : N.Generic_param.t list;
+  (* For an instance of a parameterized package, the package it is an
+     instance of and its arguments. *)
+  instance_of : instance option;
+  (* The instances this package's imports and export lines name, each as
+     written, for pass 4 to check whether each argument satisfies its
+     parameter ([Package_args]). *)
+  mutable instance_uses : instance_use list;
 }
+
+and instance = { home : string; args : Ty.arg list }
+
+(* An import or export line of the file [use_file] that names the instance
+   [use_instance] with the arguments [written], whose path is at [use_at]. *)
+and instance_use = { use_file : file; written : N.Generic_arg.t list; use_instance : string; use_at : Span.t }
 
 let decl_name d =
   match d.kind with
@@ -908,7 +929,13 @@ let resolve_key env (file : file) key =
       if library_path key <> None then No_libraries
       else if String.equal key own.declared then Own
       else
-        match List.filter (fun id -> String.equal (package env id).declared key) (Names.package_order (names env)) with
+        (* An instance shares its home package's name, and is named only
+           through an import of its home with its arguments. *)
+        let named id =
+          let p = package env id in
+          p.instance_of = None && String.equal p.declared key
+        in
+        match List.filter named (Names.package_order (names env)) with
         | [ id ] -> Found id
         | [] -> Unknown
         | ids -> Ambiguous ids)
@@ -1021,6 +1048,7 @@ let declared_elsewhere env (file : file) name ~members =
   List.find_opt
     (fun pkg ->
       (not (String.equal pkg file.package))
+      && (package env pkg).instance_of = None
       && List.exists (fun d -> not (is_private (decl_name d))) (members pkg name))
     (Names.package_order (names env))
 

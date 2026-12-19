@@ -79,6 +79,48 @@
   (diff golden/typing.exports.err typing.exports.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/typing/packageHeaders))
+ (action
+  (with-stderr-to
+   typing.packageHeaders.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageHeaders/app --package fixtures/typing/packageHeaders/hdr)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typing.packageHeaders.err typing.packageHeaders.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/typing/packageInstances))
+ (action
+  (with-stderr-to
+   typing.packageInstances.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageInstances/app --package fixtures/typing/packageInstances/bad --package fixtures/typing/packageInstances/clap --package fixtures/typing/packageInstances/cyclea --package fixtures/typing/packageInstances/cycleb --package fixtures/typing/packageInstances/good --package fixtures/typing/packageInstances/nums --package fixtures/typing/packageInstances/plain --package fixtures/typing/packageInstances/selfish)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typing.packageInstances.err typing.packageInstances.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/typing/packageRoot))
+ (action
+  (with-stderr-to
+   typing.packageRoot.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageRoot/app)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typing.packageRoot.err typing.packageRoot.err.actual)))
+
+(rule
  (deps (source_tree fixtures/typing/reject))
  (action
   (with-stderr-to

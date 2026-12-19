@@ -1,0 +1,16 @@
+/// A parameterized package with a mistake in a body, which each of its
+/// instances checks and which is reported once, and a declaration that
+/// reuses its parameter's name.
+package clap[App AppKind];
+
+alias Int = @primitives$I64;
+alias String = @primitives$String;
+
+kind AppKind = Type;
+AppKind.name String;
+AppKind.voiceCount Int;
+
+String name() => App.name;
+Int broken() => nope();
+
+type App = struct { n Int; }

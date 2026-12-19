@@ -677,8 +677,13 @@ and Decl : sig
   }
 
   and node =
-    | Package of Name.t
-    | Import of Import.t
+    (* `package name;`, or for a parameterized package `package name[P K];`
+       with its parameter list (packages.md §2.4, §2.6). *)
+    | Package of { name : Name.t; params : Generic_param.t list }
+    (* An import, with the argument list written after its path's package
+       name when it names an instance of a parameterized package
+       (packages.md §3.10); empty otherwise. *)
+    | Import of { import : Import.t; args : Generic_arg.t list }
     | Var of { name : Name.t; type_ : Type_expr.t; value : Expr.t }
     (* [roaming] is the span of the `^` that declares a roaming owner. *)
     | VarShorthand of {
@@ -724,8 +729,9 @@ and Decl : sig
        it gives the C symbol [symbol] (packages.md §8.2). *)
     | ExportedVar of { name : Name.t; type_ : Type_expr.t; value : Expr.t; symbol : Name.t }
     (* An export line: the library [package], after its [library] key when
-       it is a dependency's shelf (packages.md §8.3). *)
-    | ExportLine of { library : Name.t option; package : Name.t }
+       it is a dependency's shelf, and with [args] when it names an instance
+       of a parameterized package (packages.md §8.3). *)
+    | ExportLine of { library : Name.t option; package : Name.t; args : Generic_arg.t list }
 end = Decl
 
 (* ---------------------------------------------------------------------- *)
