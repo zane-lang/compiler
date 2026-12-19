@@ -67,10 +67,12 @@ binders [
 # unless it is called or is a type; the call patterns follow it, and the later
 # pattern wins, as `@function.call` wins over `@variable`.
 highlights [
-  "((name_expr (identifier) @module \"$\") @_name (#not-match? @_name \"^[@]\"))"
-  "((name_type (identifier) @module \"$\") @_name (#not-match? @_name \"^[@]\"))"
+  "((name_expr . (identifier) @module \"$\") @_name (#not-match? @_name \"^[@]\"))"
+  "((name_type . (identifier) @module \"$\") @_name (#not-match? @_name \"^[@]\"))"
   "(header_decl \"package\" (identifier) @module)"
-  "(import_decl (identifier) @module)"
+  "(import_decl . (identifier) @module)"
+  "(import_decl . (identifier) . \".\" . (identifier) @module)"
+  "(import_decl \"as\" . (identifier) @module)"
   "(func_callee \".\" (identifier) @variable.member)"
   "(app (name_type) \".\" (identifier) @variable.member)"
   "(body_field . (identifier) @variable.member)"

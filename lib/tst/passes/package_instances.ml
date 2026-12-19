@@ -73,19 +73,37 @@ let number_ref span (file : file) (n : N.Name.t) =
   | Some (Ty.Type _) -> Error (span, Printf.sprintf "%s is a type parameter, not a number" (quote n.N.Name.text))
   | None -> unsupported span (quote n.N.Name.text)
 
+(* The first of [params] whose argument in [args] does not fill it, with
+   the argument it takes: a type for a parameter a kind declares, a number
+   for an `@concepts$Int` parameter (generics.md §4.2). *)
+let misfit (params : N.Generic_param.t list) (args : Ty.arg list) =
+  List.find_map
+    (fun ((p : N.Generic_param.t), a) ->
+      match (p.N.Generic_param.type_.N.Concept.node, a) with
+      | N.Concept.Kind _, Ty.Number _ -> Some (p, "a type, not a number,")
+      | N.Concept.Named _, Ty.Type t when t <> Ty.Error -> Some (p, "a number, not a type,")
+      | _ -> None)
+    (List.combine params args)
+
 (* [d]'s type with [args], following an alias to what it names. [visiting]
    holds the aliases being read, so a cycle among them ends here; pass 3
    reports it at the alias. *)
 let rec declared env ~visiting span (d : decl) (args : Ty.arg list) : (Ty.t, problem) result =
   match d.kind with
+  | Type_decl { params; _ } when List.length params <> List.length args ->
+      Error
+        ( span,
+          Printf.sprintf "%s takes %d type arguments, and is given %d" (quote (decl_name d)) (List.length params)
+            (List.length args) )
+  | Type_decl { params; _ } when Option.is_some (misfit params args) ->
+      let p, expected = Option.get (misfit params args) in
+      Error
+        ( span,
+          Printf.sprintf "%s expects %s for its parameter %s" (quote (decl_name d)) expected
+            (quote p.N.Generic_param.name.N.Name.text) )
   | Type_decl { alias = false; name; _ } -> Ok (Ty.Named ({ Ty.package = d.package; name = name.N.Name.text }, args))
   | Type_decl { alias = true; params; value; _ } -> (
       if List.mem d.id visiting then Error (span, Printf.sprintf "the alias %s names itself" (quote (decl_name d)))
-      else if List.length params <> List.length args then
-        Error
-          ( span,
-            Printf.sprintf "%s takes %d type arguments, and is given %d" (quote (decl_name d)) (List.length params)
-              (List.length args) )
       else
         let names = List.map (fun (p : N.Generic_param.t) -> p.N.Generic_param.name.N.Name.text) params in
         match value.N.Type_or_moulded.node with

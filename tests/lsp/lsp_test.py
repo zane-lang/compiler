@@ -635,6 +635,48 @@ class LooseFileTest(unittest.TestCase):
                 client.close()
 
 
+class ParameterizedPackageTest(unittest.TestCase):
+    """A parameterized package, whose files its instances share: navigation
+    from an import reaches its package line, and a completion in its file
+    reads an instance's scope."""
+
+    BOX = "package box[T Type];\n\nimport seed$sprout;\n\nalias Item = T;\n\nItem keep(x Item) => x;\n"
+    SEED = "package seed;\n\n@primitives$I64 sprout() => @primitives$I64(1);\n"
+    APP = (
+        "package app;\n\nimport box[@primitives$I64] as b;\n\n"
+        "alias Unit = @primitives$Unit;\n\nUnit main() { return Unit(); }\n"
+    )
+
+    @unittest.skipUnless(ZANEC.exists(), "zanec is not built; run dune build")
+    def test_an_import_reaches_the_package_line_and_completion_reads_an_instance(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d).resolve()
+            files = {"lib/box/box.zn": self.BOX, "lib/seed/seed.zn": self.SEED, "bin/app/main.zn": self.APP}
+            for name, text in files.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(text)
+            box, app = root / "lib" / "box" / "box.zn", root / "bin" / "app" / "main.zn"
+            flags = ["--root", "--package", f"app={app.parent}", "--package", f"box={box.parent}"]
+            flags += ["--package", f"seed={root / 'lib' / 'seed'}"]
+            client = Client()
+            try:
+                client.initialize(root, [{"label": "bin/app/", "flags": flags}])
+                client.open(app)
+                self.assertFalse(client.diagnostics(app))
+                line, character = position_of(self.APP, "box[")
+                found = client.at("textDocument/definition", app, line, character)
+                self.assertTrue(found and found[0]["uri"] == uri(box))
+                self.assertEqual(found[0]["range"]["start"]["line"], 0)
+                client.open(box)
+                text = self.BOX.replace("=> x;", "=> |")
+                line, character = position_of(text, "|")
+                client.change(box, text.replace("|", ""), version=5)
+                items = labels(client.at("textDocument/completion", box, line, character)["items"])
+                self.assertTrue({"keep", "sprout"} <= items, items)
+            finally:
+                client.close()
+
+
 class SymlinkTest(unittest.TestCase):
     """A project the editor opens through a symbolic link, as on macOS, where
     the temporary directory `/var` links to `/private/var`."""

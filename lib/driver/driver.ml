@@ -556,7 +556,24 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                   Error { Foreign.Compile.diagnostics = [ Diagnostic.about_invocation message ]; sources = [] }
               | Ok names -> Ok (Foreign.object_defined f @ after (prefix p.Assembly.id) (List.concat names))
           in
-          let* retained = retained_c ~hashes ~entry p f entries in
+          (* The thunks of instances this build makes have no glue in the
+             dependency's objects, which were built before any of them:
+             their glue is written here, against the C names those objects
+             define under the package's prefix. *)
+          let fresh = List.filter (fun (t : F.t) -> t.F.package <> p.Assembly.id) entries in
+          let* fresh_glue =
+            if fresh = [] then Ok []
+            else
+              Result.map
+                (List.map (fun (header, (s : Foreign.Compile.source)) ->
+                     { Codegen.key = s.key; bitcode = s.bitcode; files = [ header ] }))
+                (Foreign.glue f (List.map entry fresh))
+          in
+          let fresh_thunks = List.map (fun (t : F.t) -> t.F.thunk) fresh in
+          let sources_define () =
+            List.concat_map (fun (s : Foreign.Compile.source) -> fst (Foreign.Clang.definitions s.bitcode)) f.Foreign.sources
+          in
+          let* retained = if fresh = [] then retained_c ~hashes ~entry p f entries else Ok None in
           match retained with
           | Some (labels, sources, glue) ->
               (* Every C name that the package's sources define, including
@@ -564,14 +581,14 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
                  is renamed the same way, declarations included: a retained
                  module calls into a source by the name the dependency's
                  objects define it under. *)
-              let defined =
-                (if archives = [] then Foreign.object_defined f else defined)
-                @ List.concat_map (fun (s : Foreign.Compile.source) -> fst (Foreign.Clang.definitions s.bitcode)) f.Foreign.sources
-              in
+              let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
               Ok
                 (Some
                    (package ~sources ~glue ~thunks:(List.map (fun (t : F.t) -> t.F.thunk) entries) ~archives ~defined
                       ~labels ()))
+          | None when fresh <> [] ->
+              let defined = (if archives = [] then Foreign.object_defined f else defined) @ sources_define () in
+              Ok (Some (package ~glue:fresh_glue ~thunks:fresh_thunks ~archives ~defined ()))
           | None when archives <> [] -> Ok (Some (package ~archives ~defined ()))
           | None -> Ok (if libraries = [] then None else Some (package ()))
         else if f.Foreign.sources = [] && objects = [] && archives = [] && entries = [] then

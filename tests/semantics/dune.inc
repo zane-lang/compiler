@@ -79,6 +79,20 @@
   (diff golden/typing.exports.err typing.exports.err.actual)))
 
 (rule
+ (deps (source_tree fixtures/typing/packageDuplicate))
+ (action
+  (with-stderr-to
+   typing.packageDuplicate.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageDuplicate/app --package fixtures/typing/packageDuplicate/twice)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/typing.packageDuplicate.err typing.packageDuplicate.err.actual)))
+
+(rule
  (deps (source_tree fixtures/typing/packageHeaders))
  (action
   (with-stderr-to
@@ -99,7 +113,7 @@
    typing.packageInstances.err.actual
    (with-accepted-exit-codes
     1
-    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageInstances/app --package fixtures/typing/packageInstances/bad --package fixtures/typing/packageInstances/clap --package fixtures/typing/packageInstances/cyclea --package fixtures/typing/packageInstances/cycleb --package fixtures/typing/packageInstances/good --package fixtures/typing/packageInstances/nums --package fixtures/typing/packageInstances/plain --package fixtures/typing/packageInstances/selfish)))))
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/typing/packageInstances/app --package fixtures/typing/packageInstances/bad --package fixtures/typing/packageInstances/clap --package fixtures/typing/packageInstances/cyclea --package fixtures/typing/packageInstances/cycleb --package fixtures/typing/packageInstances/good --package fixtures/typing/packageInstances/nums --package fixtures/typing/packageInstances/plain --package fixtures/typing/packageInstances/selfish --package fixtures/typing/packageInstances/shadowed)))))
 
 (rule
  (alias runtest)

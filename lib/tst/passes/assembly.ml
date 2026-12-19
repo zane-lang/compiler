@@ -286,7 +286,23 @@ let package_params ~is_root files =
                       parameterized"),
                 [ (f.path, f.source) ] );
             ]
-      | _, [] -> Ok params
+      | _, [] -> (
+          let rec repeated seen = function
+            | [] -> None
+            | (p : Sst.Nodes.Generic_param.t) :: rest ->
+                let text = p.Sst.Nodes.Generic_param.name.Sst.Nodes.Name.text in
+                if List.mem text seen then Some p else repeated (text :: seen) rest
+          in
+          match repeated [] params with
+          | None -> Ok params
+          | Some p ->
+              Error
+                [
+                  ( Diagnostic.error p.Sst.Nodes.Generic_param.name.Sst.Nodes.Name.span
+                      (Printf.sprintf "the parameter `%s` is already declared in this package's parameter list"
+                         p.Sst.Nodes.Generic_param.name.Sst.Nodes.Name.text),
+                    [ (first.path, first.source) ] );
+                ])
       | _, problems -> Error problems)
 
 let load_file ?(buffers = []) ~name ~given path =

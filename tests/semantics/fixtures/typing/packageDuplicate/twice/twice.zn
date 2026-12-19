@@ -1,0 +1,4 @@
+/// A parameterized package that declares the parameter `T` twice.
+package twice[T Type, T Type];
+
+type Held = struct { v T; }

@@ -884,6 +884,17 @@ let in_instance env (i : Nodes.Instance.t) = within env i.Nodes.Instance.provena
 
 let package env name = Names.package (names env) name
 
+(* The span of the parameter [name] of [pkg], or of its home when [pkg] is an
+   instance: a name in scope in every file of the package (packages.md
+   §2.6). *)
+let package_param env pkg name =
+  let p = package env pkg in
+  let params = match p.instance_of with Some i -> (package env i.home).params | None -> p.params in
+  List.find_map
+    (fun (g : N.Generic_param.t) ->
+      if String.equal g.N.Generic_param.name.N.Name.text name then Some g.N.Generic_param.name.N.Name.span else None)
+    params
+
 (* The package that a key in an import, or a qualifier, names from a file
    (dependencies.md §8). A key is an import path (packages.md §3.1): `pkg`
    for a package of the importing project, or `lib.pkg` for the shelf `pkg`

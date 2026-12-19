@@ -476,6 +476,9 @@ let check_import_collisions env (file : file) =
     (fun name ->
       let imports = List.rev (Hashtbl.find_all file.bare name) in
       let own = members_of env file.package name in
+      (match (Env.package_param env file.package name, imports) with
+      | Some first, b :: _ -> Scope.report_parameter_reuse env b.at name ~first
+      | _ -> ());
       let seen = ref (List.map (fun d -> (d, None)) own) in
       let bring b (d : decl) =
         report_collision env name b d !seen;
@@ -616,11 +619,9 @@ let parameter_reuse env (pkg : package) (params : N.Generic_param.t list) =
       let name = p.N.Generic_param.name.N.Name.text in
       Option.to_list (Hashtbl.find_opt pkg.types name) @ Option.value ~default:[] (Hashtbl.find_opt pkg.values name)
       |> List.iter (fun (d : decl) ->
-             error env (Option.value ~default:d.span (name_span d))
-               (Cite.spec "packages.md" [ "2.6" ] @@ Printf.sprintf
-                  "%s names a parameter of this package, at %s, and no declaration of the package reuses \
-                   a parameter's name"
-                  (quote name) (where p.N.Generic_param.name.N.Name.span))))
+             Scope.report_parameter_reuse env
+               (Option.value ~default:d.span (name_span d))
+               name ~first:p.N.Generic_param.name.N.Name.span))
     params
 
 let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list) =
@@ -649,7 +650,8 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
     (pkg, files)
   in
   (* Pass 1 for one package. A parameterized package files nothing of its
-     own: each of its instances files its declarations ([instantiate]). *)
+     own but its package lines: each of its instances files its
+     declarations ([instantiate]). *)
   let file_declarations ((pkg : package), files) =
     if pkg.params = [] then begin
       (* The names of the package's `kind` declarations, which own its requirements. *)
@@ -674,6 +676,20 @@ let run (env : reads Env.t) (tables : names) (assembled : Assembly.package list)
       pkg.decls <- List.rev pkg.decls;
       List.iter (file_under_names env pkg) pkg.decls
     end
+    else
+      (* The package lines alone, which an import of the package by its
+         name navigates to. *)
+      List.iter
+        (fun (_, (f : Assembly.file)) ->
+          List.iter
+            (fun (d : N.Decl.t) ->
+              match d.N.Decl.node with
+              | N.Decl.Package { name; _ } ->
+                  Uses.add (Env.uses env) ~declaration:true name.N.Name.span (Uses.Package pkg.name)
+              (* Default: every other declaration is filed by each instance. *)
+              | _ -> ())
+            f.sst.N.Package.decls)
+        files
   in
   (* Every package is registered before any import is read, so an import may
      name a package given later on the command line. *)

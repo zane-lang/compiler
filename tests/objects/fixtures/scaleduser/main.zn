@@ -1,0 +1,17 @@
+/// A program that makes an instance of `scaled` and calls its foreign verb,
+/// linked with the object `scaled` was built into without it.
+package scaleduser;
+
+import scaled[2] as two;
+
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias I64 = @primitives$I64;
+
+type Out = #struct { console &@capabilities$Console; }
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit main(out Out) {
+	@controlflow$branch(@operators$equal(two$scale(I64(1)), I64(21)), { out.console!print(String.escaped("scaled by 2\n")); });
+	return Unit();
+}

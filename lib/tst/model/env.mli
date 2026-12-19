@@ -461,6 +461,10 @@ val create : ?uses:Uses.t -> unit -> all t
 val in_instance : ([> `Provenance ] as 'c) t -> Nodes.Instance.t -> 'c t
 val package : [> `Names ] t -> string -> package
 
+(* The span of the parameter [name] of a package, or of its home when the
+   package is an instance (packages.md §2.6). *)
+val package_param : [> `Names ] t -> string -> string -> Span.t option
+
 type key =
   | Found of string
   | Own

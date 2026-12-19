@@ -1350,7 +1350,8 @@ tables, without it: a report does not record which instance made it, and
 the misfit's reports in the files it shares with its home restate the
 misfit, while another instance's stand. A report in a template file is
 made once per instance that reaches it, so the checker keeps one per
-location.
+location and message: two instances' identical reports are one, and two
+different reports at one place both stand.
 
 An instance belongs to its home: `Tst.Assembly.home_of` strips the
 arguments, so the stamp, the library and the C are the home's (`Env.interface`
@@ -1359,6 +1360,10 @@ every instance's foreign verbs), and its symbols read
 `clap[synth$Synth]$describe(...)`. A compilation emits the code of every
 instance it reaches, a stamped dependency's included, since an instance
 is never in a dependency's object (`separate-compilation.md` sep-C1).
+For the same reason the dependency's object holds no glue for an
+instance's foreign verbs: the driver writes that glue in the consuming
+build, against the C names the object defines under the home's prefix,
+and keeps no retained module of the home's C while it does.
 
 The template is checked only through its instances, which see concrete
 types, so the divergences file lists what this leaves out

@@ -35,7 +35,8 @@ let in_files paths (r : Env.report) =
 
 (* Every instance checks its home's declarations, so a mistake in a
    parameterized package's files is reported by each instance at the same
-   place: the first report at each place in those files stands for all. *)
+   place: in those files, a report repeated word for word at one place is
+   made once, while two different reports at a place both stand. *)
 let once_per_place env (diagnostics : Diagnostic.t list) =
   let homes =
     List.filter (fun id -> (Env.Names.package (Env.names env) id).Env.params <> []) (Env.Names.package_order (Env.names env))
@@ -45,9 +46,9 @@ let once_per_place env (diagnostics : Diagnostic.t list) =
   List.filter
     (fun (d : Diagnostic.t) ->
       if not (in_files paths { Env.diagnostic = d; about = None; veiled = false }) then true
-      else if Hashtbl.mem seen d.Diagnostic.location then false
+      else if Hashtbl.mem seen (d.Diagnostic.location, d.Diagnostic.message) then false
       else begin
-        Hashtbl.replace seen d.Diagnostic.location ();
+        Hashtbl.replace seen (d.Diagnostic.location, d.Diagnostic.message) ();
         true
       end)
     diagnostics

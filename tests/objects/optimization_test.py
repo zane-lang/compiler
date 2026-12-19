@@ -176,6 +176,19 @@ class OptimizationTests(unittest.TestCase):
             "--package", FIXTURES / "geometry")
         self.assertEqual(run_program(exe), (FIXTURES.parent / "golden/survey.out").read_text())
 
+    def test_an_instance_of_a_library_built_before_it(self):
+        # The library's object holds its C but no glue for an instance that
+        # only the program makes; the program's build writes that glue.
+        scaled = "v1.0%0123456789abcdef%scaled"
+        obj = self.out / "scaled.o"
+        run(ZANEC, "--no-root", "--object", obj, "--package", f"{scaled}={FIXTURES / 'scaled'}")
+        for optimize in [False, True]:
+            exe = self.out / f"scaleduser-{optimize}"
+            run(ZANEC, "--build", exe, "--link", obj, *(["--optimize"] if optimize else []),
+                "--package", f"scaleduser={FIXTURES / 'scaleduser'}",
+                "--package", f"{scaled}={FIXTURES / 'scaled'}", "--import", f"scaleduser:scaled={scaled}")
+            self.assertEqual(run_program(exe), "scaled by 2\n")
+
     def test_versions_and_transitive_imports(self):
         versions = FIXTURES / "versions"
         geo1 = "v1.0%0123456789abcdef%geometry"
