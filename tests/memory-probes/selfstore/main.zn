@@ -23,16 +23,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -61,33 +67,33 @@ Kit(engine ^Engine, spare ^Engine, mount ^Mount) => init{ engine; spare; mount; 
 	return kept;
 }
 
-Unit main() {
+Unit main(out Out) {
 	r ^Car = Car(Engine(Int(1), String("e")), String("r"));
 	r = r;
-	check(String("r = r keeps the car"), @operators$equal(r.engine.power, Int(1)));
-	check(String("r = r keeps its string"), @operators$equal(r.name, String("r")));
+	out!check(String("r = r keeps the car"), @operators$equal(r.engine.power, Int(1)));
+	out!check(String("r = r keeps its string"), @operators$equal(r.name, String("r")));
 	r = relay(r);
-	check(String("r = relay(r)"), @operators$equal(r.engine.label, String("e")));
+	out!check(String("r = relay(r)"), @operators$equal(r.engine.label, String("e")));
 	r.engine = r.engine;
-	check(String("r.engine = r.engine"), @operators$equal(r.engine.label, String("e")));
+	out!check(String("r.engine = r.engine"), @operators$equal(r.engine.label, String("e")));
 
 	settled Car(Engine(Int(5), String("s")), String("c"));
 	view &Engine = settled.engine;
 	settled = rebuilt(settled);
-	check(String("settled = rebuilt(settled)"), @operators$equal(view.power, Int(6)));
-	check(String("its strings"), @operators$conjoin(@operators$equal(view.label, String("s+")), @operators$equal(settled.name, String("c+"))));
+	out!check(String("settled = rebuilt(settled)"), @operators$equal(view.power, Int(6)));
+	out!check(String("its strings"), @operators$conjoin(@operators$equal(view.label, String("s+")), @operators$equal(settled.name, String("c+"))));
 	settled.engine = Engine(@operators$multiply(settled.engine.power, Int(10)), @operators$concat(settled.engine.label, settled.name));
-	check(String("field rebuilt from itself"), @operators$equal(view.power, Int(60)));
-	check(String("its string"), @operators$equal(view.label, String("s+c+")));
+	out!check(String("field rebuilt from itself"), @operators$equal(view.power, Int(60)));
+	out!check(String("its string"), @operators$equal(view.label, String("s+c+")));
 
 	far Engine(Int(0), String("far"));
 	kit Kit(Engine(Int(1), String("one")), Engine(Int(2), String("two")), Mount(far));
 	kit.mount!attach(kit.engine);
-	check(String("wired to its own part"), @operators$equal(kit.mount.at.power, Int(1)));
+	out!check(String("wired to its own part"), @operators$equal(kit.mount.at.power, Int(1)));
 	kit.engine = Engine(Int(10), String("ten"));
-	check(String("its part overwritten"), @operators$equal(kit.mount.at.label, String("ten")));
+	out!check(String("its part overwritten"), @operators$equal(kit.mount.at.label, String("ten")));
 	kit.mount!attach(kit.spare);
 	kit = Kit(Engine(Int(20), String("a")), Engine(Int(30), String("b")), Mount(kit.engine));
-	check(String("whole kit overwritten; new mount names the slot"), @operators$equal(kit.mount.at.power, Int(20)));
+	out!check(String("whole kit overwritten; new mount names the slot"), @operators$equal(kit.mount.at.power, Int(20)));
 	return Unit();
 }

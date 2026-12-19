@@ -13,17 +13,22 @@ alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 alias List[T Type] = @primitives$List[T];
 
-/// A key whose `==` prints `=`.
+/// A key whose `==` is a body of statements.
 type Key = struct { n I64; }
 Key(n I64) => init{ n; }
 Bool ==(left Key, right Key) {
-	@program$console!print(String("="));
 	return @operators$equal(left.n, right.n);
 }
 
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
 /// [n], once [said] is printed.
-I64 noted(n I64, said String) {
-	@program$console!print(said);
+I64 noted(this Out, n I64, said String) mut {
+	this.console!print(said);
 	return n;
 }
 
@@ -37,21 +42,21 @@ I64 keyed(first I64, values @concepts$Map[Key, I64]) {
 		@operators$add(@operators$multiply(keys:size(), I64(10)), items[items:size()]));
 }
 
-Unit check(ok Bool) {
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
-	later I64 = spawn keyed(noted(I64(1), String("a")), { Key(noted(I64(1), String("b"))), I64(4); Key(I64(1)), I64(8); });
-	@program$console!print(String.escaped("\n"));
-	check(@operators$equal(later, I64(118)));
+Unit main(out Out) {
+	later I64 = spawn keyed(out!noted(I64(1), String("a")), { Key(out!noted(I64(1), String("b"))), I64(4); Key(I64(1)), I64(8); });
+	out.console!print(String.escaped("\n"));
+	out!check(@operators$equal(later, I64(118)));
 	return Unit();
 }

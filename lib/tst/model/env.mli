@@ -192,6 +192,13 @@ type verbs = {
   promoted : (int, string list) Hashtbl.t;
   own_numbers : (int, string list) Hashtbl.t;
   handle_kinds : (Ty.type_id, Nodes.Decl.handle_kind) Hashtbl.t;
+  (* The foreign capability each outside handle type belongs to (ffi.md
+     §4.1). *)
+  handle_owners : (Ty.type_id, Ty.type_id) Hashtbl.t;
+  (* The capability parameters of the root package's `main` (effects.md
+     §6.1), which its signature leaves out: the start-up code fills them,
+     and its body binds them ([Verb_context]). *)
+  entry_params : (int, Signature.param list) Hashtbl.t;
   foreign_verbs : (int, Nodes.Foreign.t) Hashtbl.t;
   (* Each declared kind's requirements, keyed by its type id; kept apart from
      [signatures], so lookup on a concrete type never finds one. *)
@@ -276,6 +283,8 @@ module Verbs : sig
   val subscripts : t -> Signature.t list
   val enum_maps : t -> Ty.type_id * string -> enum_map list option
   val handle_kind : t -> Ty.type_id -> Nodes.Decl.handle_kind option
+  val handle_owner : t -> Ty.type_id -> Ty.type_id option
+  val entry_params : t -> int -> Signature.param list
   val foreign_verb : t -> int -> Nodes.Foreign.t option
   val requirements : t -> Ty.type_id -> requirement list
   val fold_signatures : (int -> Signature.t -> 'a -> 'a) -> t -> 'a -> 'a
@@ -304,13 +313,11 @@ type base =
   | `Constant_values
   | `Decl_ids
   | `Diagnostics
-  | `Foreign_locals
   | `Interfaces
   | `Local_ids
   | `Param_ids
   | `Pending_blocks
   | `Provenance
-  | `Set_foreign_locals
   | `Uses ]
 
 type named =
@@ -318,14 +325,12 @@ type named =
   | `Constant_values
   | `Decl_ids
   | `Diagnostics
-  | `Foreign_locals
   | `Interfaces
   | `Local_ids
   | `Names
   | `Param_ids
   | `Pending_blocks
   | `Provenance
-  | `Set_foreign_locals
   | `Uses ]
 
 type typed =
@@ -333,14 +338,12 @@ type typed =
   | `Constant_values
   | `Decl_ids
   | `Diagnostics
-  | `Foreign_locals
   | `Interfaces
   | `Local_ids
   | `Names
   | `Param_ids
   | `Pending_blocks
   | `Provenance
-  | `Set_foreign_locals
   | `Types
   | `Uses ]
 
@@ -349,7 +352,6 @@ type signed =
   | `Constant_values
   | `Decl_ids
   | `Diagnostics
-  | `Foreign_locals
   | `Interfaces
   | `Local_ids
   | `Names
@@ -357,7 +359,6 @@ type signed =
   | `Pending_blocks
   | `Provenance
   | `Set_constant_types
-  | `Set_foreign_locals
   | `Types
   | `Uses
   | `Verbs ]
@@ -367,7 +368,6 @@ type all =
   | `Constant_values
   | `Decl_ids
   | `Diagnostics
-  | `Foreign_locals
   | `Instances
   | `Interfaces
   | `Local_ids
@@ -376,7 +376,6 @@ type all =
   | `Pending_blocks
   | `Provenance
   | `Set_constant_types
-  | `Set_foreign_locals
   | `Types
   | `Uses
   | `Verbs ]
@@ -413,8 +412,6 @@ module Core : sig
   val fresh_block_id : [> `Block_ids ] t -> int
   val next_block_id : [> `Block_ids ] t -> int
   val interface : [> `Interfaces ] t -> string -> C_interface.t option
-  val is_foreign_local : [> `Foreign_locals ] t -> int -> bool
-  val set_foreign_local : [> `Set_foreign_locals ] t -> int -> unit
   val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
   val quietly : 'c t -> ('c t -> 'a) -> 'a
 end
@@ -450,8 +447,6 @@ val fresh_local_id : [> `Local_ids ] t -> int
 val fresh_block_id : [> `Block_ids ] t -> int
 val next_block_id : [> `Block_ids ] t -> int
 val interface : [> `Interfaces ] t -> string -> C_interface.t option
-val is_foreign_local : [> `Foreign_locals ] t -> int -> bool
-val set_foreign_local : [> `Set_foreign_locals ] t -> int -> unit
 val constant_values : [> `Constant_values ] t -> (int, Nodes.Expr.t option) Hashtbl.t
 val quietly : 'c t -> ('c t -> 'a) -> 'a
 val create : ?uses:Uses.t -> unit -> all t

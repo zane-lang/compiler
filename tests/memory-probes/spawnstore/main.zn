@@ -21,16 +21,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 alias Block = @concepts$Block[@primitives$Unit];
@@ -49,7 +55,7 @@ Unit wire(this Plug, port &Port) mut {
 &Port pass(port &Port) => port;
 ^Plug plugInto(port &Port) => Plug(port);
 
-Unit main() {
+Unit main(out Out) {
 	far Port(Int(1));
 	r &Port = far;
 	plug Plug(far);

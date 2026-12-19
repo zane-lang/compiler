@@ -21,16 +21,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 type Engine = #struct { power Int; label String; }
@@ -51,26 +57,26 @@ Engine(power Int, label String) => init{ power; label; }
 	return Engine(n, String("ok"));
 }
 
-Unit main() {
+Unit main(out Out) {
 	a ^Engine = pick(Int(1)) ? e {
 		resolve e;
 	}
-	check(String("abort value moved out of the handler"), @operators$conjoin(@operators$equal(a.power, Int(100)), @operators$equal(a.label, String("abort-value"))));
+	out!check(String("abort value moved out of the handler"), @operators$conjoin(@operators$equal(a.power, Int(100)), @operators$equal(a.label, String("abort-value"))));
 	b ^Engine = pick(Int(2)) ?? Engine(Int(0), String("fallback"));
-	check(String("result moved through ??"), @operators$equal(b.label, String("made-here")));
+	out!check(String("result moved through ??"), @operators$equal(b.label, String("made-here")));
 	c Engine = maybe(Int(1)) ?? Engine(Int(5), String("fb"));
-	check(String("fallback settled"), @operators$equal(c.power, Int(5)));
+	out!check(String("fallback settled"), @operators$equal(c.power, Int(5)));
 	r &Engine = c;
 	pick(Int(1)) ?? Engine(Int(0), String("dropped"));
 	maybe(Int(2)) ?? Engine(Int(0), String("dropped"));
-	check(String("ignored abortable results"), @operators$equal(r.power, Int(5)));
+	out!check(String("ignored abortable results"), @operators$equal(r.power, Int(5)));
 	i Int(1);
 	i!to(Int(100000)) {
 		x ^Engine = pick(Int(1)) ? e { resolve e; }
 		y Engine = x;
 	}
-	check(String("loop of aborted owners"), true);
+	out!check(String("loop of aborted owners"), true);
 	b = pick(Int(1)) ? e { resolve e; }
-	check(String("refill an owning symbol from a handler"), @operators$equal(b.power, Int(100)));
+	out!check(String("refill an owning symbol from a handler"), @operators$equal(b.power, Int(100)));
 	return Unit();
 }

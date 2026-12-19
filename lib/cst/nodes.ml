@@ -359,6 +359,8 @@ and Mould : sig
     (* A foreign handle's entries, each a name and the string written for
        it, without its quotes. *)
     | Handle of (Name.t * Name.t) list
+    (* A foreign capability's entries, written as a handle's are. *)
+    | Extern of (Name.t * Name.t) list
 end = Mould
 
 and Moulded : sig
@@ -701,8 +703,6 @@ and Decl : sig
     | AssociatedRequirement of { owner : Type_expr.t; name : Name.t; type_ : Type_expr.t }
     (* `alias Synth.Dsp = SynthDsp;`: an associated alias, or after a kind a requirement. *)
     | AssociatedAlias of { owner : Name.t; name : Name.t; value : Alias_value.t }
-    (* A foreign variable: a handle to the C global [symbol] names. *)
-    | ForeignVar of { name : Name.t; type_ : Type_expr.t; symbol : Name.t }
     (* An exported lambda: a lambda-variable [value] that a build exporting
        it gives the C symbol [symbol] (packages.md §8.2). *)
     | ExportedVar of { name : Name.t; type_ : Type_expr.t; value : Expr.t; symbol : Name.t }

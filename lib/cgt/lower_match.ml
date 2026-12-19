@@ -31,7 +31,7 @@ let handle w ?resolve ?dropped st ctx (h : T.Handler.t) label result span (value
     | Some r -> r
     | None -> fun t value -> leave label result (escape st span t (Some label) value)
   in
-  let inner = { ctx with resolve = Some resolve; scope } in
+  let inner = { ctx with resolve = Some (h.T.Handler.ok, resolve); scope } in
   let body = bind @ w.block st inner h.T.Handler.body in
   close st scope body
 

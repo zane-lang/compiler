@@ -13,8 +13,7 @@ open State
 (* The lambda [inner] is lifted into, and its body, by which lowering names
    it (Program.name_lambdas). The body runs [computes] first: the statements
    of the verb that compute the locals [inner] names
-   (Tst.Comptime_locals), a foreign variable's declaration among them, whose
-   value is the same C global. *)
+   (Tst.Comptime_locals). *)
 let lambda ~computes (inner : T.Expr.t) =
   let span = inner.T.Expr.span in
   let body = { T.Block.binder = None; stats = computes @ [ { T.Stat.node = T.Stat.Return inner; span } ]; span } in

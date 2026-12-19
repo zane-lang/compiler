@@ -28,11 +28,17 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -192,66 +198,66 @@ Int pair(n Int) {
 	return @operators$add(a, b);
 }
 
-Unit main() {
+Unit main(out Out) {
 	// Each scalar at its edges: a wrap, the only quotient that wraps, a NaN
 	// and a negative zero.
-	check(@operators$lessThan(@operators$add(Int(9223372036854775807), Int(1)), Int(0)));
-	check(@operators$lessThan(@operators$add(@operators$negate(Int(9223372036854775807)), @operators$divide(@operators$negate(Int(1)), @operators$negate(Int(1)))), Int(0)));
-	check(@operators$equal(@operators$add(I32(2147483647), I32(1)), @operators$add(@operators$negate(I32(2147483647)), @operators$negate(I32(1)))));
-	check(@operators$equal(@operators$multiply(I32(65536), I32(65536)), I32(0)));
-	check(@operators$equal(@operators$divide(I32(7), @operators$negate(I32(2))), @operators$negate(I32(3))));
+	out!check(@operators$lessThan(@operators$add(Int(9223372036854775807), Int(1)), Int(0)));
+	out!check(@operators$lessThan(@operators$add(@operators$negate(Int(9223372036854775807)), @operators$divide(@operators$negate(Int(1)), @operators$negate(Int(1)))), Int(0)));
+	out!check(@operators$equal(@operators$add(I32(2147483647), I32(1)), @operators$add(@operators$negate(I32(2147483647)), @operators$negate(I32(1)))));
+	out!check(@operators$equal(@operators$multiply(I32(65536), I32(65536)), I32(0)));
+	out!check(@operators$equal(@operators$divide(I32(7), @operators$negate(I32(2))), @operators$negate(I32(3))));
 	nan Float = @operators$divide(Float(0.0), Float(0.0));
-	check(@operators$not(@operators$equal(nan, nan)));
-	check(@operators$conjoin(@operators$not(@operators$lessThan(nan, Float(1.0))), @operators$not(@operators$lessThan(Float(1.0), nan))));
-	check(@operators$equal(@operators$negate(Float(0.0)), Float(0.0)));
-	check(@operators$lessThan(@operators$divide(Float(1.0), @operators$negate(Float(0.0))), Float(0.0)));
-	check(@operators$lessThan(Float(0.0), inverse(Float(0.0))));
-	check(@operators$lessThan(inverse(@operators$negate(Float(0.0))), Float(0.0)));
+	out!check(@operators$not(@operators$equal(nan, nan)));
+	out!check(@operators$conjoin(@operators$not(@operators$lessThan(nan, Float(1.0))), @operators$not(@operators$lessThan(Float(1.0), nan))));
+	out!check(@operators$equal(@operators$negate(Float(0.0)), Float(0.0)));
+	out!check(@operators$lessThan(@operators$divide(Float(1.0), @operators$negate(Float(0.0))), Float(0.0)));
+	out!check(@operators$lessThan(Float(0.0), inverse(Float(0.0))));
+	out!check(@operators$lessThan(inverse(@operators$negate(Float(0.0))), Float(0.0)));
 	zero Float(0.0);
 	zero!negate();
-	check(@operators$lessThan(@operators$divide(Float(1.0), zero), Float(0.0)));
-	check(@operators$conjoin(@operators$disjoin(true, false), @operators$not(@operators$conjoin(true, false))));
+	out!check(@operators$lessThan(@operators$divide(Float(1.0), zero), Float(0.0)));
+	out!check(@operators$conjoin(@operators$disjoin(true, false), @operators$not(@operators$conjoin(true, false))));
 
 	// Strings, joined and compared.
-	check(@operators$equal(repeated(String("ab"), Int(3)), String("ababab")));
-	check(@operators$not(@operators$equal(@operators$concat(String("a"), String("b")), String("ba"))));
+	out!check(@operators$equal(repeated(String("ab"), Int(3)), String("ababab")));
+	out!check(@operators$not(@operators$equal(@operators$concat(String("a"), String("b")), String("ba"))));
 
 	// Values: a struct written by a `mut` call, and a variant matched.
 	v Vec = Vec(Int(2), Int(3));
 	v!scale(Int(10));
-	check(@operators$equal(@operators$add(v.x, v.y), Int(50)));
-	check(@operators$equal(corners(Shape.dot(Vec(Int(4), Int(5)))), Int(9)));
-	check(@operators$equal(corners(Shape.none(Unit())), @operators$negate(Int(1))));
-	check(@operators$equal(copied(), Int(1)));
-	check(@operators$equal(unchanged(Vec(Int(1), Int(2))), Int(1)));
+	out!check(@operators$equal(@operators$add(v.x, v.y), Int(50)));
+	out!check(@operators$equal(corners(Shape.dot(Vec(Int(4), Int(5)))), Int(9)));
+	out!check(@operators$equal(corners(Shape.none(Unit())), @operators$negate(Int(1))));
+	out!check(@operators$equal(copied(), Int(1)));
+	out!check(@operators$equal(unchanged(Vec(Int(1), Int(2))), Int(1)));
 
 	// An abort is a value the handler gets.
-	check(@operators$equal(rescued(Int(7), Int(0)), Int(107)));
-	check(@operators$equal(rescued(Int(8), Int(2)), Int(4)));
+	out!check(@operators$equal(rescued(Int(7), Int(0)), Int(107)));
+	out!check(@operators$equal(rescued(Int(8), Int(2)), Int(4)));
 
 	// Recursion, a list and a box, each inside a call that gives an Int.
-	check(@operators$equal(fib(Int(20)), Int(6765)));
-	check(@operators$equal(squares(Int(10)), Int(385)));
-	check(@operators$equal(boxed(Int(5)), Int(5)));
+	out!check(@operators$equal(fib(Int(20)), Int(6765)));
+	out!check(@operators$equal(squares(Int(10)), Int(385)));
+	out!check(@operators$equal(boxed(Int(5)), Int(5)));
 
 	// A list and a box made by a call, then changed: the statements that
 	// make, change and read them fold as one run.
 	made ListRef[Int] = upTo(Int(4));
-	check(@operators$equal(sum(made), Int(10)));
+	out!check(@operators$equal(sum(made), Int(10)));
 	made!push(Int(10));
 	made[Int(1)] = Int(7);
-	check(@operators$equal(sum(made), Int(26)));
+	out!check(@operators$equal(sum(made), Int(26)));
 	text ListRef[String] = words();
-	check(@operators$equal(@operators$concat(text[Int(1)], text[Int(2)]), String("folded")));
+	out!check(@operators$equal(@operators$concat(text[Int(1)], text[Int(2)]), String("folded")));
 	text!push(String("!"));
-	check(@operators$equal(text:size(), Int(3)));
+	out!check(@operators$equal(text:size(), Int(3)));
 	built Countdown = countdown(Int(3));
-	check(@operators$equal(depth(built), Int(3)));
+	out!check(@operators$equal(depth(built), Int(3)));
 	built = Countdown.more(built);
-	check(@operators$equal(depth(built), Int(4)));
+	out!check(@operators$equal(depth(built), Int(4)));
 
 	// A function value, and calls spawned inside a call.
-	check(@operators$equal(twice(Int(x Int) { return @operators$multiply(x, Int(3)); }, Int(2)), Int(18)));
-	check(@operators$equal(pair(Int(10)), Int(89)));
+	out!check(@operators$equal(twice(Int(x Int) { return @operators$multiply(x, Int(3)); }, Int(2)), Int(18)));
+	out!check(@operators$equal(pair(Int(10)), Int(89)));
 	return Unit();
 }

@@ -1,14 +1,18 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: expressions$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: expressions$Row
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -22,130 +26,159 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %13
-    │       ├── body[0] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: expressions$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left > expand:
-    │       │       │   ├── type: i64
-    │       │       │   ├── label: @2
-    │       │       │   ├── result: #3
-    │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #1
-    │       │       │   │   └── value: 21 : i64
-    │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #3
-    │       │       │   │   └── value > expand:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @10
-    │       │       │   │       ├── result: #11
-    │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #6
-    │       │       │   │       │   └── value: local #1 : i64
-    │       │       │   │       ├── body[1] > let:
-    │       │       │   │       │   ├── local: #9
-    │       │       │   │       │   └── value: local #1 : i64
-    │       │       │   │       ├── body[2] > assign:
-    │       │       │   │       │   ├── place: #11
-    │       │       │   │       │   └── value > binary:
-    │       │       │   │       │       ├── type: i64
-    │       │       │   │       │       ├── op: +
-    │       │       │   │       │       ├── left: local #6 : i64
-    │       │       │   │       │       └── right: local #9 : i64
-    │       │       │   │       └── body[3]: leave @10
-    │       │       │   └── body[2]: leave @2
-    │       │       └── right: 42 : i64
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: expressions$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: expressions$Out
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: expressions$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: expressions$check(this expressions$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @15
-    │       │       │   ├── result: #16
+    │       │       │   ├── label: @7
+    │       │       │   ├── result: #8
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #14
-    │       │       │   │   └── value > call:
-    │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: expressions$noted(%primitives$I64, %primitives$String)
-    │       │       │   │       ├── args[0]: 21 : i64
-    │       │       │   │       └── args[1] > held:
-    │       │       │   │           ├── local: #12
-    │       │       │   │           ├── scope: %13
-    │       │       │   │           ├── value: "once\n" : handle
-    │       │       │   │           └── layout: %primitives$String
+    │       │       │   │   ├── local: #6
+    │       │       │   │   └── value: 21 : i64
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #16
+    │       │       │   │   ├── place: #8
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @23
-    │       │       │   │       ├── result: #24
+    │       │       │   │       ├── label: @15
+    │       │       │   │       ├── result: #16
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #19
-    │       │       │   │       │   └── value: local #14 : i64
+    │       │       │   │       │   ├── local: #11
+    │       │       │   │       │   └── value: local #6 : i64
     │       │       │   │       ├── body[1] > let:
-    │       │       │   │       │   ├── local: #22
-    │       │       │   │       │   └── value: local #14 : i64
+    │       │       │   │       │   ├── local: #14
+    │       │       │   │       │   └── value: local #6 : i64
     │       │       │   │       ├── body[2] > assign:
-    │       │       │   │       │   ├── place: #24
+    │       │       │   │       │   ├── place: #16
     │       │       │   │       │   └── value > binary:
     │       │       │   │       │       ├── type: i64
     │       │       │   │       │       ├── op: +
-    │       │       │   │       │       ├── left: local #19 : i64
-    │       │       │   │       │       └── right: local #22 : i64
-    │       │       │   │       └── body[3]: leave @23
-    │       │       │   └── body[2]: leave @15
+    │       │       │   │       │       ├── left: local #11 : i64
+    │       │       │   │       │       └── right: local #14 : i64
+    │       │       │   │       └── body[3]: leave @15
+    │       │       │   └── body[2]: leave @7
     │       │       └── right: 42 : i64
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: expressions$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: expressions$check(this expressions$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @29
-    │       │       │   ├── result: #30
+    │       │       │   ├── label: @19
+    │       │       │   ├── result: #20
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #26
+    │       │       │   │   ├── local: #18
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: expressions$noted(%primitives$I64, %primitives$String)
-    │       │       │   │       ├── args[0]: 1 : i64
-    │       │       │   │       └── args[1] > held:
-    │       │       │   │           ├── local: #25
-    │       │       │   │           ├── scope: %13
+    │       │       │   │       ├── fn: expressions$noted(this expressions$Out, %primitives$I64, %primitives$String)
+    │       │       │   │       ├── args[0]: address of #4 : ptr
+    │       │       │   │       ├── args[1]: 21 : i64
+    │       │       │   │       └── args[2] > held:
+    │       │       │   │           ├── local: #17
+    │       │       │   │           ├── scope: %5
+    │       │       │   │           ├── value: "once\n" : handle
+    │       │       │   │           └── layout: %primitives$String
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #20
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @27
+    │       │       │   │       ├── result: #28
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #23
+    │       │       │   │       │   └── value: local #18 : i64
+    │       │       │   │       ├── body[1] > let:
+    │       │       │   │       │   ├── local: #26
+    │       │       │   │       │   └── value: local #18 : i64
+    │       │       │   │       ├── body[2] > assign:
+    │       │       │   │       │   ├── place: #28
+    │       │       │   │       │   └── value > binary:
+    │       │       │   │       │       ├── type: i64
+    │       │       │   │       │       ├── op: +
+    │       │       │   │       │       ├── left: local #23 : i64
+    │       │       │   │       │       └── right: local #26 : i64
+    │       │       │   │       └── body[3]: leave @27
+    │       │       │   └── body[2]: leave @19
+    │       │       └── right: 42 : i64
+    │       ├── body[3] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: expressions$check(this expressions$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @33
+    │       │       │   ├── result: #34
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #30
+    │       │       │   │   └── value > call:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── fn: expressions$noted(this expressions$Out, %primitives$I64, %primitives$String)
+    │       │       │   │       ├── args[0]: address of #4 : ptr
+    │       │       │   │       ├── args[1]: 1 : i64
+    │       │       │   │       └── args[2] > held:
+    │       │       │   │           ├── local: #29
+    │       │       │   │           ├── scope: %5
     │       │       │   │           ├── value: "first\n" : handle
     │       │       │   │           └── layout: %primitives$String
     │       │       │   ├── body[1] > let:
-    │       │       │   │   ├── local: #28
+    │       │       │   │   ├── local: #32
     │       │       │   │   └── value > call:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: expressions$noted(%primitives$I64, %primitives$String)
-    │       │       │   │       ├── args[0]: 2 : i64
-    │       │       │   │       └── args[1] > held:
-    │       │       │   │           ├── local: #27
-    │       │       │   │           ├── scope: %13
+    │       │       │   │       ├── fn: expressions$noted(this expressions$Out, %primitives$I64, %primitives$String)
+    │       │       │   │       ├── args[0]: address of #4 : ptr
+    │       │       │   │       ├── args[1]: 2 : i64
+    │       │       │   │       └── args[2] > held:
+    │       │       │   │           ├── local: #31
+    │       │       │   │           ├── scope: %5
     │       │       │   │           ├── value: "second\n" : handle
     │       │       │   │           └── layout: %primitives$String
     │       │       │   ├── body[2] > assign:
-    │       │       │   │   ├── place: #30
+    │       │       │   │   ├── place: #34
     │       │       │   │   └── value > binary:
     │       │       │   │       ├── type: i64
     │       │       │   │       ├── op: +
-    │       │       │   │       ├── left: local #26 : i64
-    │       │       │   │       └── right: local #28 : i64
-    │       │       │   └── body[3]: leave @29
+    │       │       │   │       ├── left: local #30 : i64
+    │       │       │   │       └── right: local #32 : i64
+    │       │       │   └── body[3]: leave @33
     │       │       └── right: 3 : i64
-    │       ├── body[3] > eval > call:
+    │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: expressions$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: expressions$check(this expressions$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -153,21 +186,21 @@
     │       │       │   ├── fn: expressions$tripled(%primitives$I64)
     │       │       │   └── args[0]: 6 : i64
     │       │       └── right: 42 : i64
-    │       ├── body[4] > eval > call:
+    │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: expressions$starts()
-    │       │   └── args:
-    │       ├── body[5] > hold:
-    │       │   ├── local: #33
-    │       │   ├── scope: %13
+    │       │   ├── fn: expressions$starts(this expressions$Out)
+    │       │   └── args[0]: address of #4 : ptr
+    │       ├── body[6] > hold:
+    │       │   ├── local: #37
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {handle16}
-    │       │   │   ├── label: @31
-    │       │   │   ├── result: #32
+    │       │   │   ├── label: @35
+    │       │   │   ├── result: #36
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #32
+    │       │   │   │   ├── place: #36
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @31
+    │       │   │   │       ├── exit: @35
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {handle16}
     │       │   │   │       │   └── members[0] > member 0 > runtime:
@@ -175,95 +208,99 @@
     │       │   │   │       │       ├── fn: zane_list_new
     │       │   │   │       │       └── args:
     │       │   │   │       └── layout: expressions$Row
-    │       │   │   └── body[1]: leave @31
+    │       │   │   └── body[1]: leave @35
     │       │   └── layout: expressions$Row
-    │       ├── body[6] > eval > push:
+    │       ├── body[7] > eval > push:
     │       │   ├── list > offset:
     │       │   │   ├── within: {handle16}
     │       │   │   ├── path: 0
-    │       │   │   └── base: address of #33 : ptr
+    │       │   │   └── base: address of #37 : ptr
     │       │   ├── value: 7 : i64
     │       │   ├── stride: 8
     │       │   └── layout: %primitives$I64
-    │       ├── body[7] > eval > call:
+    │       ├── body[8] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: expressions$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: expressions$check(this expressions$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: expressions$first(expressions$Row)
-    │       │       │   └── args[0]: address of #33 : ptr
+    │       │       │   └── args[0]: address of #37 : ptr
     │       │       └── right: 7 : i64
-    │       ├── body[8] > spawn:
-    │       │   ├── task: #35
-    │       │   ├── scope: %13
+    │       ├── body[9] > spawn:
+    │       │   ├── task: #39
+    │       │   ├── scope: %5
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64, i64, i64}
     │       │   ├── args[0]: 4 : i64
     │       │   ├── args[1]: 5 : i64
-    │       │   ├── dest: #36
+    │       │   ├── dest: #40
     │       │   └── layout: %primitives$I64
-    │       ├── body[9] > eval > call:
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: expressions$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: expressions$check(this expressions$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @37
-    │       │       │   ├── result: #38
-    │       │       │   ├── body[0]: join #35
+    │       │       │   ├── label: @41
+    │       │       │   ├── result: #42
+    │       │       │   ├── body[0]: join #39
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #38
+    │       │       │       ├── place: #42
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #36 : ptr
+    │       │       │           └── ptr: address of #40 : ptr
     │       │       └── right: 9 : i64
-    │       └── body[10] > return: unit : void
+    │       └── body[11] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: expressions$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: expressions$check(this expressions$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[3] > func:
-    │   ├── symbol: expressions$noted(%primitives$I64, %primitives$String)
-    │   ├── params[0]: local #1 : i64
-    │   ├── params[1]: local #2 : handle
+    │   ├── symbol: expressions$noted(this expressions$Out, %primitives$I64, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i64
+    │   ├── params[2]: local #3 : handle
     │   ├── ret: i64
     │   ├── body[0] > eval > runtime:
     │   │   ├── type: void
     │   │   ├── fn: zane_print
-    │   │   └── args[0]: local #2 : handle
-    │   └── body[1] > return: local #1 : i64
+    │   │   └── args[0]: local #3 : handle
+    │   └── body[1] > return: local #2 : i64
     ├── funcs[4] > func:
     │   ├── symbol: expressions$tripled(%primitives$I64)
     │   ├── params[0]: local #1 : i64
@@ -364,29 +401,44 @@
     │       │   └── value: local #16 : i64
     │       └── body[14]: leave @2
     ├── funcs[5] > func:
-    │   ├── symbol: expressions$starts()
-    │   ├── params:
+    │   ├── symbol: expressions$starts(this expressions$Out)
+    │   ├── params[0]: local #1 : ptr
     │   ├── ret: void
     │   └── body[0] > return > expand:
     │       ├── type: void
-    │       ├── label: @1
+    │       ├── label: @2
     │       └── body[0] > scope:
-    │           ├── id: %3
+    │           ├── id: %6
     │           ├── body[0] > spawn:
-    │           │   ├── task: #5
-    │           │   ├── scope: %3
+    │           │   ├── task: #4
+    │           │   ├── scope: %6
     │           │   ├── thunk: zane.spawn.2
-    │           │   ├── frame: {i64, i64, handle}
+    │           │   ├── frame: {i64, i64, i64}
     │           │   ├── args[0]: 1 : i64
-    │           │   ├── args[1] > held:
-    │           │   │   ├── local: #2
-    │           │   │   ├── scope: %3
-    │           │   │   ├── value: "spawned\n" : handle
-    │           │   │   └── layout: %primitives$String
-    │           │   ├── dest: #6
+    │           │   ├── args[1]: 0 : i64
+    │           │   ├── dest: #5
     │           │   └── layout: %primitives$I64
-    │           ├── body[1] > eval: unit : void
-    │           └── body[2]: leave @1
+    │           ├── body[1] > eval > call:
+    │           │   ├── type: i64
+    │           │   ├── fn: expressions$noted(this expressions$Out, %primitives$I64, %primitives$String)
+    │           │   ├── args[0]: local #1 : ptr
+    │           │   ├── args[1] > expand:
+    │           │   │   ├── type: i64
+    │           │   │   ├── label: @7
+    │           │   │   ├── result: #8
+    │           │   │   ├── body[0]: join #4
+    │           │   │   └── body[1] > assign:
+    │           │   │       ├── place: #8
+    │           │   │       └── value > deref:
+    │           │   │           ├── type: i64
+    │           │   │           └── ptr: address of #5 : ptr
+    │           │   └── args[2] > held:
+    │           │       ├── local: #9
+    │           │       ├── scope: %6
+    │           │       ├── value: "spawned\n" : handle
+    │           │       └── layout: %primitives$String
+    │           ├── body[2] > eval: unit : void
+    │           └── body[3]: leave @2
     ├── funcs[6] > func:
     │   ├── symbol: expressions$first(expressions$Row)
     │   ├── params[0]: local #1 : ptr
@@ -482,13 +534,13 @@
     │       └── right: local #2 : i64
     ├── funcs[8] > func:
     │   ├── symbol: zane.spawn.1
-    │   ├── params[0]: local #34 : ptr
+    │   ├── params[0]: local #38 : ptr
     │   ├── ret: void
     │   └── body[0] > store:
     │       ├── address > offset:
     │       │   ├── within: {i64, i64, i64}
     │       │   ├── path: 0
-    │       │   └── base: local #34 : ptr
+    │       │   └── base: local #38 : ptr
     │       └── value > call:
     │           ├── type: i64
     │           ├── fn: expressions$plus(%primitives$I64, %primitives$I64)
@@ -497,34 +549,34 @@
     │           │   └── ptr > offset:
     │           │       ├── within: {i64, i64, i64}
     │           │       ├── path: 1
-    │           │       └── base: local #34 : ptr
+    │           │       └── base: local #38 : ptr
     │           └── args[1] > deref:
     │               ├── type: i64
     │               └── ptr > offset:
     │                   ├── within: {i64, i64, i64}
     │                   ├── path: 2
-    │                   └── base: local #34 : ptr
+    │                   └── base: local #38 : ptr
     └── funcs[9] > func:
         ├── symbol: zane.spawn.2
-        ├── params[0]: local #4 : ptr
+        ├── params[0]: local #3 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
-            │   ├── within: {i64, i64, handle}
+            │   ├── within: {i64, i64, i64}
             │   ├── path: 0
-            │   └── base: local #4 : ptr
+            │   └── base: local #3 : ptr
             └── value > call:
                 ├── type: i64
-                ├── fn: expressions$noted(%primitives$I64, %primitives$String)
+                ├── fn: expressions$plus(%primitives$I64, %primitives$I64)
                 ├── args[0] > deref:
                 │   ├── type: i64
                 │   └── ptr > offset:
-                │       ├── within: {i64, i64, handle}
+                │       ├── within: {i64, i64, i64}
                 │       ├── path: 1
-                │       └── base: local #4 : ptr
+                │       └── base: local #3 : ptr
                 └── args[1] > deref:
-                    ├── type: handle
+                    ├── type: i64
                     └── ptr > offset:
-                        ├── within: {i64, i64, handle}
+                        ├── within: {i64, i64, i64}
                         ├── path: 2
-                        └── base: local #4 : ptr
+                        └── base: local #3 : ptr

@@ -72,7 +72,6 @@ let generic_spans (d : decl) (s : S.t) =
    its parameters as locals, and the explicit `T Type` / `n @concepts$Int`
    parameters bound to the types and numbers they were given. *)
 let verb_context ~walk env (d : decl) (s : S.t) subst =
-  let pkg = package env d.package in
   let spans = param_spans d in
   let span_of name = Option.value ~default:d.span (List.assoc_opt name spans) in
   let identifier_spans = param_name_spans d in
@@ -108,7 +107,10 @@ let verb_context ~walk env (d : decl) (s : S.t) subst =
     {
       file = d.file;
       package = d.package;
-      is_root = pkg.is_root;
+      instances = [];
+      holds = None;
+      writes_instances = false;
+      exported = false;
       params;
       generics = List.map (fun (p : Ty.param) -> (p.Ty.name, p)) s.S.generics;
       (* The body's locals are declared in a block of their own, so a local

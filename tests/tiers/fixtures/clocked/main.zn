@@ -18,8 +18,8 @@ Int counted(stamp Int) {
 	return @operators$add(total, @math$bitAnd(stamp, Int(0)));
 }
 
-Unit main() {
-	stamp Int = comptime reading(@program$runtime);
-	@program$console!print(@operators$concat(String(counted(stamp)), String.escaped("\n")));
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	stamp Int = comptime reading(runtime);
+	console!print(@operators$concat(String(counted(stamp)), String.escaped("\n")));
 	return Unit();
 }

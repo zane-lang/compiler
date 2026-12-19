@@ -16,7 +16,7 @@ alias Unit = @primitives$Unit;
 
 I64 add(a I64, b I64) foreign "add";
 I64 square(i I64) foreign "square";
-type State = #handle{ cType = "lib_state_t"; }
+type State = #extern{ cType = "lib_state_t"; global = "lib_state"; }
 
 I64 next(this State) mut foreign "next";
 Unit tokenRecord(this State) mut foreign "token_record";

@@ -20,31 +20,37 @@ type Pick = #variant {
 	none Unit;
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	a Node(Int(1));
 	b Node(Int(2));
 	// Repointed in its arm, the binder repoints the payload.
 	p Pick = Pick.one(a);
-	check(match (p) {
+	out!check(match (p) {
 		k one {
 			k = b;
 			return @operators$equal(k.value, Int(2));
 		}
 		z none => false;
 	});
-	check(match (p) {
+	out!check(match (p) {
 		k one => @operators$equal(k.value, Int(2));
 		z none => false;
 	});

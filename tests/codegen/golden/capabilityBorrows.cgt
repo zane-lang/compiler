@@ -1,16 +1,19 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: capabilityBorrows$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$List[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
-    ├── globals[0]: zane.value.@program$runtime : i64
-    ├── globals[1]: zane.value.@program$console : i64
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: zane.value.@instance$runtime : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -24,131 +27,164 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %14
-    │       ├── body[0] > eval > call:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: capabilityBorrows$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: capabilityBorrows$Out
+    │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: capabilityBorrows$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: capabilityBorrows$check(this capabilityBorrows$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @2
-    │       │       │   ├── result: #3
+    │       │       │   ├── label: @7
+    │       │       │   ├── result: #8
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #1
-    │       │       │   │   └── value: global zane.value.@program$runtime
+    │       │       │   │   ├── local: #6
+    │       │       │   │   └── value: global zane.value.@instance$runtime
     │       │       │   └── body[1] > scope:
-    │       │       │       ├── id: %5
+    │       │       │       ├── id: %10
     │       │       │       ├── body[0] > assign:
-    │       │       │       │   ├── place: #3
+    │       │       │       │   ├── place: #8
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: i64
     │       │       │       │       └── value > member:
     │       │       │       │           ├── type: i32
     │       │       │       │           ├── index: 1
     │       │       │       │           └── value > held:
-    │       │       │       │               ├── local: #4
-    │       │       │       │               ├── scope: %5
+    │       │       │       │               ├── local: #9
+    │       │       │       │               ├── scope: %10
     │       │       │       │               ├── value > runtime:
     │       │       │       │               │   ├── type: handle16
     │       │       │       │               │   ├── fn: zane_arguments
     │       │       │       │               │   └── args:
     │       │       │       │               └── layout: %primitives$List[%primitives$String]
-    │       │       │       └── body[1]: leave @2
+    │       │       │       └── body[1]: leave @7
     │       │       └── right: 3 : i64
-    │       ├── body[1] > eval > call:
+    │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: capabilityBorrows$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: capabilityBorrows$check(this capabilityBorrows$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: capabilityBorrows$first(%runtime$Runtime)
-    │       │       │   └── args[0]: global zane.value.@program$runtime
+    │       │       │   └── args[0]: global zane.value.@instance$runtime
     │       │       └── right: 1 : i64
-    │       ├── body[2] > eval > call:
+    │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: capabilityBorrows$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: capabilityBorrows$check(this capabilityBorrows$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: capabilityBorrows$counted(%runtime$Runtime)
-    │       │       │   └── args[0]: global zane.value.@program$runtime
+    │       │       │   └── args[0]: global zane.value.@instance$runtime
     │       │       └── right: 4 : i64
-    │       ├── body[3] > eval > call:
+    │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: capabilityBorrows$check(%primitives$Bool)
-    │       │   └── args[0] > expand:
+    │       │   ├── fn: capabilityBorrows$check(this capabilityBorrows$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
     │       │       ├── type: i1
-    │       │       ├── label: @7
-    │       │       ├── result: #8
+    │       │       ├── label: @12
+    │       │       ├── result: #13
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #6
-    │       │       │   └── value: global zane.value.@program$console
+    │       │       │   ├── local: #11
+    │       │       │   └── value > convert:
+    │       │       │       ├── type: ptr
+    │       │       │       └── value > member:
+    │       │       │           ├── type: ref
+    │       │       │           ├── index: 0
+    │       │       │           └── value: local #4 : {ref}
     │       │       ├── body[1] > assign:
-    │       │       │   ├── place: #8
+    │       │       │   ├── place: #13
     │       │       │   └── value: true : i1
-    │       │       └── body[2]: leave @7
-    │       ├── body[4] > spawn:
-    │       │   ├── task: #12
-    │       │   ├── scope: %14
+    │       │       └── body[2]: leave @12
+    │       ├── body[5] > spawn:
+    │       │   ├── task: #17
+    │       │   ├── scope: %5
     │       │   ├── thunk: zane.spawn.1
     │       │   ├── frame: {i64, ptr}
-    │       │   ├── args[0]: global zane.value.@program$runtime
-    │       │   ├── dest: #13
+    │       │   ├── args[0]: global zane.value.@instance$runtime
+    │       │   ├── dest: #18
     │       │   └── layout: %primitives$I64
-    │       ├── body[5] > eval > call:
+    │       ├── body[6] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: capabilityBorrows$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: capabilityBorrows$check(this capabilityBorrows$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @15
-    │       │       │   ├── result: #16
-    │       │       │   ├── body[0]: join #12
+    │       │       │   ├── label: @19
+    │       │       │   ├── result: #20
+    │       │       │   ├── body[0]: join #17
     │       │       │   └── body[1] > assign:
-    │       │       │       ├── place: #16
+    │       │       │       ├── place: #20
     │       │       │       └── value > deref:
     │       │       │           ├── type: i64
-    │       │       │           └── ptr: address of #13 : ptr
+    │       │       │           └── ptr: address of #18 : ptr
     │       │       └── right: 4 : i64
-    │       └── body[6] > return: unit : void
+    │       └── body[7] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: capabilityBorrows$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: capabilityBorrows$check(this capabilityBorrows$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: capabilityBorrows$first(%runtime$Runtime)
@@ -237,13 +273,13 @@
     │           └── args[0]: local #1 : ptr
     └── funcs[5] > func:
         ├── symbol: zane.spawn.1
-        ├── params[0]: local #11 : ptr
+        ├── params[0]: local #16 : ptr
         ├── ret: void
         └── body[0] > store:
             ├── address > offset:
             │   ├── within: {i64, ptr}
             │   ├── path: 0
-            │   └── base: local #11 : ptr
+            │   └── base: local #16 : ptr
             └── value > call:
                 ├── type: i64
                 ├── fn: capabilityBorrows$counted(%runtime$Runtime)
@@ -252,4 +288,4 @@
                     └── ptr > offset:
                         ├── within: {i64, ptr}
                         ├── path: 1
-                        └── base: local #11 : ptr
+                        └── base: local #16 : ptr

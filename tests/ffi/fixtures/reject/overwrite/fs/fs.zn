@@ -9,7 +9,7 @@ alias F32 = @primitives$F32;
 alias F64 = @primitives$F64;
 alias String = @primitives$String;
 
-type Fs = #handle{ cType = "zane_fs_t"; }
+type Fs = #extern{ cType = "zane_fs_t"; global = "zane_fs"; }
 type File = #handle{ cType = "zane_file_t"; free = "zane_fclose"; }
 
 ^File open(this Fs, path String) mut foreign "zane_fopen";

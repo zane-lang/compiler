@@ -1,0 +1,16 @@
+/// A read through a foreign capability in a `comptime` call of an exported
+/// lambda, in a build with no root (packages.md §8.1): the library makes no
+/// start-up call, but the build calls the start-up function before the
+/// read, as for a program (ffi.md §5.1, §5.4), so the constant is the
+/// global's value after it.
+package comptimeLibrary;
+
+alias I64 = @primitives$I64;
+
+type Counter = #extern{ cType = "counter_t"; global = "zane_counter"; init = "counter_start"; }
+
+I64 read(this Counter) foreign "counter_read";
+
+peek I64(counter Counter) {
+	return comptime counter:read();
+} export "library_peek";

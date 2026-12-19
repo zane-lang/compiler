@@ -20,12 +20,16 @@ open Context
 
 (* A constant's value, an enum-map entry and an exported lambda are typed in
    the context of their package, with no locals and no generic parameters.
-   An exported constant is root-package code ([Exports]). *)
+   An exported lambda's value binds its capability parameters
+   ([Lambdas]). *)
 let package_context ~walk env (d : decl) =
   {
     file = d.file;
     package = d.package;
-    is_root = (package env d.package).is_root || (match d.kind with Constant { export = Some _; _ } -> true | _ -> false);
+    instances = [];
+    holds = None;
+    writes_instances = false;
+    exported = (match d.kind with Constant { export = Some _; _ } -> true | _ -> false);
     params = [];
     generics = [];
     scope = Scope.push (Scope.create d.file);
@@ -81,6 +85,28 @@ and constant_type ~walk env (d : decl) =
           Option.value ~default:Ty.Error (Verbs.constant_type (Env.verbs env) d.id)
         end
       in
+      let ty = match d.kind with Constant { export = Some _; _ } -> without_capabilities env ty | _ -> ty in
       Env.set_constant_type env d.id ty;
       ty
   | None, _ -> Ty.Error
+
+(* An exported lambda's type without its capability parameters, which the
+   start-up code fills and no caller passes (packages.md §8.2, §8.4). *)
+and without_capabilities env (t : Ty.t) =
+  match t with
+  | Ty.Verb v -> Ty.Verb { v with Ty.params = List.filter (fun p -> Entry_points.resolve env p = Entry_points.Not_capability) v.Ty.params }
+  (* Default: only a function type has parameters to leave out. *)
+  | t -> t
+
+(* The capability types an exported lambda's capability parameters resolve
+   to, read from its written type. *)
+let capabilities env (d : decl) =
+  match d.kind with
+  (* A type that failed to resolve was reported where the constant's type was settled. *)
+  | Constant { export = Some _; _ } when (match Verbs.constant_type (Env.verbs env) d.id with Some t -> Ty.unknown t | None -> true) -> []
+  | Constant { export = Some _; type_; _ } -> (
+      match Type_decls.resolve env (Type_decls.scope d.file) type_ with
+      | Ty.Verb v -> List.filter_map (fun p -> Entry_points.resolves_to (Entry_points.resolve env p)) v.Ty.params
+      (* Default: only a function type has capability parameters. *)
+      | _ -> [])
+  | _ -> []

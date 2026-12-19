@@ -88,26 +88,32 @@ Unit addAllBut(this Int, skipped Int) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// The primary path, and the handler's `resolve`.
-	check(@operators$equal(divide(Int(6), Int(3)) ? e { resolve Int(0); }, Int(2)));
-	check(@operators$equal(divide(Int(6), Int(0)) ? e { resolve @operators$add(e, Int(1)); }, Int(7)));
-	check(@operators$equal(divide(Int(6), Int(0)) ?? Int(5), Int(5)));
+	out!check(@operators$equal(divide(Int(6), Int(3)) ? e { resolve Int(0); }, Int(2)));
+	out!check(@operators$equal(divide(Int(6), Int(0)) ? e { resolve @operators$add(e, Int(1)); }, Int(7)));
+	out!check(@operators$equal(divide(Int(6), Int(0)) ?? Int(5), Int(5)));
 
 	// A `resolve` in a block finishes the handler the block is written in.
-	check(@operators$equal(divide(Int(6), Int(0)) ? e {
+	out!check(@operators$equal(divide(Int(6), Int(0)) ? e {
 		if(@operators$equal(e, Int(6))) {
 			resolve Int(1);
 		}
@@ -115,10 +121,10 @@ Unit main() {
 	}, Int(1)));
 
 	// A handler that aborts, and one that returns.
-	check(@operators$equal(doubled(Int(8), Int(2)) ?? Int(0), Int(8)));
-	check(@operators$equal(doubled(Int(8), Int(0)) ? e { resolve e; }, Int(80)));
-	check(@operators$equal(rescued(Int(8), Int(4)), Int(2)));
-	check(@operators$equal(rescued(Int(8), Int(0)), Int(42)));
+	out!check(@operators$equal(doubled(Int(8), Int(2)) ?? Int(0), Int(8)));
+	out!check(@operators$equal(doubled(Int(8), Int(0)) ? e { resolve e; }, Int(80)));
+	out!check(@operators$equal(rescued(Int(8), Int(4)), Int(2)));
+	out!check(@operators$equal(rescued(Int(8), Int(0)), Int(42)));
 
 	// A `Unit` primary path.
 	passed Bool = true;
@@ -126,31 +132,31 @@ Unit main() {
 		passed = false;
 		resolve Unit();
 	}
-	check(passed);
+	out!check(passed);
 	require(false) ? u {
 		passed = false;
 		resolve Unit();
 	}
-	check(@operators$not(passed));
+	out!check(@operators$not(passed));
 
 	// A `match` handler.
-	check(@operators$equal(ratio(Input.num(Int(4))), Int(3)));
-	check(@operators$equal(ratio(Input.num(Int(0))), Int(112)));
-	check(@operators$equal(ratio(Input.nothing(Unit())), Int(105)));
+	out!check(@operators$equal(ratio(Input.num(Int(4))), Int(3)));
+	out!check(@operators$equal(ratio(Input.num(Int(0))), Int(112)));
+	out!check(@operators$equal(ratio(Input.nothing(Unit())), Int(105)));
 
 	// Case reads.
 	some Input = Input.num(Int(7));
 	none Input = Input.nothing(Unit());
-	check(@operators$equal(some.num ?? Int(0), Int(7)));
-	check(@operators$equal(none.num ? u { resolve Int(9); }, Int(9)));
+	out!check(@operators$equal(some.num ?? Int(0), Int(7)));
+	out!check(@operators$equal(none.num ? u { resolve Int(9); }, Int(9)));
 
 	// `guard` ends the run of the block its call is written in.
 	sum Int(0);
 	sum!addAllBut(Int(3));
-	check(@operators$equal(sum, Int(52)));
+	out!check(@operators$equal(sum, Int(52)));
 	if(true) {
 		guard(true);
-		check(false);
+		out!check(false);
 	}
 	return Unit();
 }

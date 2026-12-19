@@ -21,8 +21,7 @@ val prim : ?args:Ty.arg list -> Intrinsic.prim -> Ty.t
 val runtime : Intrinsic.prim -> Ty.t
 val filesystem : Ty.t
 val pool : Ty.t -> Ty.t -> Ty.t -> Ty.t
-val values : (string * string * Ty.t) list
-val find_value : string -> string -> Ty.t option
+val instance : I.prim -> string option
 val param : ?binds:Ty.param -> string -> Ty.t -> S.param
 val mark_params : Ty.param list -> S.param list -> S.param list
 
@@ -73,7 +72,7 @@ val signature_text : S.t -> string
 val signatures : string -> S.t list
 val signature : ?where:(S.t -> bool) -> I.lowering -> S.t
 
-type entry_kind = Type_entry | Value_entry | Function_entry | Method_entry
+type entry_kind = Type_entry | Function_entry | Method_entry
 type entry = { namespace : string; name : string; kind : entry_kind; signatures : S.t list }
 
 val spelling_of : entry -> string

@@ -1,4 +1,4 @@
-File "fixtures/layout/lib/noisy/noisy.zn", line 10, characters 5-21:
-10 |     @program$console!print(text);
-   |     ^^^^^^^^^^^^^^^^
-Error: only the root package reaches `@program$`; `noisy` receives the console and runtime from it as an argument
+File "fixtures/layout/lib/noisy/noisy.zn", line 10, characters 5-12:
+10 |     console!print(text);
+   |     ^^^^^^^
+Error: a `!` call writes its subject, and `console` is a parameter, which is read-only

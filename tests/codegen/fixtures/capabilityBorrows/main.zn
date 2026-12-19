@@ -15,11 +15,17 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -52,12 +58,12 @@ Bool holds(console @runtime$Console) {
 	return true;
 }
 
-Unit main() {
-	check(@operators$equal(count(@program$runtime), Int(3)));
-	check(@operators$equal(first(@program$runtime), Int(1)));
-	check(@operators$equal(counted(@program$runtime), Int(4)));
-	check(reached(@program$console));
-	n Int = spawn counted(@program$runtime);
-	check(@operators$equal(n, Int(4)));
+Unit main(out Out, runtime @runtime$Runtime) {
+	out!check(@operators$equal(count(runtime), Int(3)));
+	out!check(@operators$equal(first(runtime), Int(1)));
+	out!check(@operators$equal(counted(runtime), Int(4)));
+	out!check(reached(out.console));
+	n Int = spawn counted(runtime);
+	out!check(@operators$equal(n, Int(4)));
 	return Unit();
 }

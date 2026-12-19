@@ -12,7 +12,7 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit main() {
+Unit main(console @runtime$Console) {
 	small @primitives$List[I32] = @primitives$List(I32);
 	seed I64 = I64(7);
 	@controlflow$repeat(I64(1000)) {
@@ -39,8 +39,8 @@ Unit main() {
 		});
 		i = @operators$add(i, I64(1));
 	}
-	@program$console!print(String(bad));
-	@program$console!print(String(@operators$add(after, @operators$negate(before))));
+	console!print(String(bad));
+	console!print(String(@operators$add(after, @operators$negate(before))));
 	// Each of the eight keys, -4 to 3, keeps its count from before the sort.
 	moved I64 = I64(0);
 	key I64 = @operators$negate(I64(4));
@@ -62,10 +62,10 @@ Unit main() {
 		});
 		key = @operators$add(key, I64(1));
 	}
-	@program$console!print(String(moved));
-	@program$console!print(String(I64(small[I64(1)])));
-	@program$console!print(String(I64(small[I64(500)])));
-	@program$console!print(String(I64(small[I64(1000)])));
+	console!print(String(moved));
+	console!print(String(I64(small[I64(1)])));
+	console!print(String(I64(small[I64(500)])));
+	console!print(String(I64(small[I64(1000)])));
 	big @primitives$List[I64] = @primitives$List(I64);
 	n I64 = I64(300);
 	@controlflow$repeat(I64(300)) {
@@ -81,9 +81,9 @@ Unit main() {
 		});
 		i = @operators$add(i, I64(1));
 	}
-	@program$console!print(String(off));
-	@program$console!print(String(big[I64(1)]));
-	@program$console!print(String(big[I64(150)]));
-	@program$console!print(String(big[I64(300)]));
+	console!print(String(off));
+	console!print(String(big[I64(1)]));
+	console!print(String(big[I64(150)]));
+	console!print(String(big[I64(300)]));
 	return Unit();
 }

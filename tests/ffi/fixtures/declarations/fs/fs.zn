@@ -1,5 +1,5 @@
-/// A package whose C reaches outside state through a capability (ffi.md
-/// §5.1).
+/// A package whose C reaches outside state through capabilities (ffi.md
+/// §5.1): one a C definition, one a weak C definition and one an alias.
 package fs;
 
 alias Unit = @primitives$Unit;
@@ -10,9 +10,15 @@ alias F32 = @primitives$F32;
 alias F64 = @primitives$F64;
 alias String = @primitives$String;
 
-type Fs = #handle{ cType = "zane_fs_t"; }
+type Fs = #extern{ cType = "zane_fs_t"; global = "zane_fs"; }
+type Spare = #extern{ cType = "zane_fs_t"; global = "zane_spare"; }
+type Other = #extern{ cType = "zane_fs_t"; global = "zane_other"; }
 type File = #handle{ cType = "zane_file_t"; free = "zane_fclose"; }
+type SpareFile = #handle{ cType = "zane_file_t"; free = "zane_fclose"; }
+type OtherFile = #handle{ cType = "zane_file_t"; free = "zane_fclose"; }
 
 ^File open(this Fs, path String) mut foreign "zane_fopen";
 Unit write(this Fs, file File, data String) mut foreign "zane_fwrite";
 I64 size(this Fs, file File) foreign "zane_fsize";
+^SpareFile spareOpen(this Spare, path String) mut foreign "zane_fopen";
+^OtherFile otherOpen(this Other, path String) mut foreign "zane_fopen";

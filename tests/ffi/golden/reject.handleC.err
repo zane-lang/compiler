@@ -1,24 +1,28 @@
-File "fixtures/reject/handleC/main.zn", line 13, characters 1-47:
-13 | type Missing = #handle{ cType = "missing_t"; }
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "fixtures/reject/handleC/main.zn", line 14, characters 1-64:
+14 | type Missing = #handle{ cType = "missing_t"; free = "a_free"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no interface header of `handleC`, nor a header one includes, declares `missing_t` as a struct, or as a typedef of one, which a handle's `cType` names (ffi.md §4.1)
-File "fixtures/reject/handleC/main.zn", line 14, characters 1-39:
-14 | type Union = #handle{ cType = "u_t"; }
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "fixtures/reject/handleC/main.zn", line 15, characters 1-56:
+15 | type Union = #handle{ cType = "u_t"; free = "a_free"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no interface header of `handleC`, nor a header one includes, declares `u_t` as a struct, or as a typedef of one, which a handle's `cType` names (ffi.md §4.1)
-File "fixtures/reject/handleC/main.zn", line 15, characters 1-58:
-15 | type NoFree = #handle{ cType = "a_t"; free = "nowhere"; }
+File "fixtures/reject/handleC/main.zn", line 16, characters 1-58:
+16 | type NoFree = #handle{ cType = "a_t"; free = "nowhere"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no interface header of `handleC` declares the free function `nowhere` as a function (ffi.md §4.1)
-File "fixtures/reject/handleC/main.zn", line 16, characters 1-63:
-16 | type ConstFree = #handle{ cType = "a_t"; free = "a_release"; }
+File "fixtures/reject/handleC/main.zn", line 17, characters 1-63:
+17 | type ConstFree = #handle{ cType = "a_t"; free = "a_release"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the free function `a_release` is `void (const struct a_t *)`; it takes one non-`const` pointer to the handle's C type and returns `void` or an integer, which is ignored (ffi.md §4.1)
-File "fixtures/reject/handleC/main.zn", line 19, characters 1-63:
-19 | type FloatFree = #handle{ cType = "a_t"; free = "a_measure"; }
+File "fixtures/reject/handleC/main.zn", line 20, characters 1-63:
+20 | type FloatFree = #handle{ cType = "a_t"; free = "a_measure"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the free function `a_measure` is `float (struct a_t *)`; it takes one non-`const` pointer to the handle's C type and returns `void` or an integer, which is ignored (ffi.md §4.1)
-File "fixtures/reject/handleC/main.zn", line 20, characters 1-73:
-20 | type BadSet = #handle{ cType = "a_t"; set = "a_swap"; free = "a_free"; }
+File "fixtures/reject/handleC/main.zn", line 21, characters 1-73:
+21 | type BadSet = #handle{ cType = "a_t"; set = "a_swap"; free = "a_free"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: the setter `a_swap` is `void (struct a_t *)`; it takes two non-`const` pointers to the handle's C type and returns `void` or an integer, which is ignored (ffi.md §4.1)
+File "fixtures/reject/handleC/main.zn", line 26, characters 1-77:
+26 | type MissingCap = #extern{ cType = "missing_t"; global = "missing_global"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no interface header of `handleC`, nor a header one includes, declares `missing_t` as a struct, or as a typedef of one, which a capability's `cType` names (ffi.md §5.1)

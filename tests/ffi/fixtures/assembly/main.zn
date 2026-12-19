@@ -17,16 +17,22 @@ I64 throughJump(x I64) foreign "through_jump";
 I64 fenced(x I64) foreign "fenced";
 I64 definedTwice(x I64) foreign "defined_twice";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	show(String(jump(I64(14))));
-	show(String(throughJump(I64(14))));
-	show(String(fenced(I64(41))));
-	show(String(definedTwice(I64(20))));
+Unit main(out Out) {
+	out!show(String(jump(I64(14))));
+	out!show(String(throughJump(I64(14))));
+	out!show(String(fenced(I64(41))));
+	out!show(String(definedTwice(I64(20))));
 	return Unit();
 }

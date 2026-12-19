@@ -1,8 +1,8 @@
 /// A program package, named by its directory in `bin/` (packages.md §2.2).
 package demo;
 
-@primitives$Unit main() {
+@primitives$Unit main(console @runtime$Console) {
 	text @primitives$String("hello world");
-	@program$console!print(text);
+	console!print(text);
 	return @primitives$Unit();
 }

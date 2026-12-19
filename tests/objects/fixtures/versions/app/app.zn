@@ -12,24 +12,30 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
-	check(@operators$equal(geo$version(), Int(2)));
-	check(@operators$equal(atlas$legacy(), Int(1)));
-	check(@operators$equal(geo$Point(Int(1), Int(2), Int(3)):size(), Int(6)));
-	check(@operators$equal(atlas$measure(), Int(3)));
-	check(@operators$equal(geo$same(Int(4)), Int(4)));
-	check(@operators$equal(atlas$echo(Int(5)), Int(5)));
+Unit main(out Out) {
+	out!check(@operators$equal(geo$version(), Int(2)));
+	out!check(@operators$equal(atlas$legacy(), Int(1)));
+	out!check(@operators$equal(geo$Point(Int(1), Int(2), Int(3)):size(), Int(6)));
+	out!check(@operators$equal(atlas$measure(), Int(3)));
+	out!check(@operators$equal(geo$same(Int(4)), Int(4)));
+	out!check(@operators$equal(atlas$echo(Int(5)), Int(5)));
 	return Unit();
 }

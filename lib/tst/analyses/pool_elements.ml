@@ -1,11 +1,12 @@
-(* A worker pool's element may hold an `&` only to a package constant or a
-   capability (concurrency.md §6.4): an analysis over the finished TST
+(* A worker pool's element may hold an `&` only to a package constant
+   (concurrency.md §6.4), and its shared state only to a package constant or
+   a capability (§6.1): an analysis over the finished TST
    (docs/design/semantics.md sem-D1).
 
    An `&` whose target type is a capability names a capability wherever it
-   was taken. Every other `&` an element holds must have been taken from a
-   package constant, or from a path through a reference that was itself
-   taken from one. The analysis gives each local a provenance, which covers
+   was taken; an element's type holds none (Type_kinds). Every other `&` an
+   element or a state holds must have been taken from a package constant,
+   or from a path through a reference that was itself taken from one. The analysis gives each local a provenance, which covers
    every `&` the local's value holds, at any depth:
 
    - [Needs ps]: every such `&` names a package constant, provided the
@@ -23,8 +24,8 @@
    arguments'. A `mut` call, and a call passed an `&` to a local's place,
    may store the other arguments' references in that local.
 
-   A pool's `start` requires its element's provenance to be [Needs] of no
-   parameter; [Needs ps] instead makes [ps] a requirement of the enclosing
+   A pool's `start` requires its element's provenance, and a new pool its
+   state's, to be [Needs] of no parameter; [Needs ps] instead makes [ps] a requirement of the enclosing
    verb, which every call of the verb checks of its arguments. These
    requirements are per-verb summaries, settled to a fixed point
    ([Fixpoint]). A block's binder holds what its call's arguments hold. A
@@ -193,6 +194,13 @@ let pool_start (r : T.Verb_ref.t) =
   | S.Intrinsic row -> Option.is_some (Intrinsic.pool_start row)
   | S.Declared _ -> false
 
+(* A new pool with shared state, whose `state` is its parameter 1. *)
+let pool_new (r : T.Verb_ref.t) =
+  match r.T.Verb_ref.owner with
+  | S.Intrinsic { Intrinsic.lowering = Intrinsic.Construct Intrinsic.New_pool; _ } -> true
+  (* Default: any other verb, a new intrinsic included, takes no state. *)
+  | _ -> false
+
 (* What a call may store: the arguments other than the [i]th, into the
    subject's local when the call is [mutating], and into the local of each
    place an `&` is taken of. *)
@@ -228,12 +236,24 @@ let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
           require w p (fun why ->
               Env.error w.env v.T.Expr.span
                 (Printf.sprintf
-                   "a worker pool's element may hold an `&` only to a package constant or a capability, \
-                    since nothing else it could name is safe from the writes of the program while its \
-                    workers run %s, and %s"
+                   "a worker pool's element may hold an `&` only to a package constant, since nothing \
+                    else it could name is safe from the writes of the program while its workers run %s, \
+                    and %s"
                    (Diagnostic.Cite.ref "concurrency.md" [ "6.4" ]) why)))
       given
   end;
+  if pool_new callee then
+    List.iter
+      (fun (i, (v : T.Expr.t), p) ->
+        if i = 1 then
+          require w p (fun why ->
+              Env.error w.env v.T.Expr.span
+                (Printf.sprintf
+                   "a worker pool's shared state may hold an `&` only to a package constant or a \
+                    capability, since nothing else it could name is safe from the writes of the program \
+                    while its workers read it %s, and %s"
+                   (Diagnostic.Cite.ref "concurrency.md" [ "6.1" ]) why)))
+      given;
   match callee.T.Verb_ref.owner with
   | S.Declared id ->
       (* A summary names each parameter by its index in the signature. *)
@@ -244,9 +264,10 @@ let call w (callee : T.Verb_ref.t) (a : T.Arg.t list) =
             require w p (fun why ->
                 Env.error w.env v.T.Expr.span
                   (Printf.sprintf
-                     "this argument reaches the element of a worker pool in %s, which may hold an `&` \
-                      only to a package constant or a capability %s, and %s"
-                     (Env.quote callee.T.Verb_ref.name) (Diagnostic.Cite.ref "concurrency.md" [ "6.4" ]) why)))
+                     "this argument reaches the element or the shared state of a worker pool in %s, \
+                      where an `&` may name only a package constant, or in the state a capability %s, \
+                      and %s"
+                     (Env.quote callee.T.Verb_ref.name) (Diagnostic.Cite.ref "concurrency.md" [ "6.1"; "6.4" ]) why)))
         given
   | S.Intrinsic _ -> ()
 

@@ -30,6 +30,12 @@
     ├── exports[1]: heldSnapshot$push as held_push
     ├── exports[2]: heldSnapshot$at as held_at
     ├── funcs[0] > func:
+    │   ├── symbol: zane_capabilities_start
+    │   ├── linkage: exported
+    │   ├── params:
+    │   ├── ret: void
+    │   └── body:
+    ├── funcs[1] > func:
     │   ├── symbol: heldSnapshot$make
     │   ├── params:
     │   ├── ret: {handle16}
@@ -52,7 +58,7 @@
     │       │   │       └── layout: heldSnapshot$Log
     │       │   └── body[1]: leave @1
     │       └── layout: ^heldSnapshot$Log
-    ├── funcs[1] > func:
+    ├── funcs[2] > func:
     │   ├── symbol: heldSnapshot$push
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : i64
@@ -66,7 +72,7 @@
     │   │   ├── stride: 8
     │   │   └── layout: %primitives$I64
     │   └── body[1] > return: unit : void
-    ├── funcs[2] > func:
+    ├── funcs[3] > func:
     │   ├── symbol: heldSnapshot$at
     │   ├── params[0]: local #1 : ptr
     │   ├── params[1]: local #2 : i64
@@ -93,7 +99,7 @@
     │                   ├── args[0]: address of #3 : ptr
     │                   ├── args[1]: local #2 : i64
     │                   └── args[2]: 8 : i64
-    ├── funcs[3] > func:
+    ├── funcs[4] > func:
     │   ├── symbol: heldSnapshot$make.adapter
     │   ├── linkage: shared
     │   ├── params[0]: local #0 : ptr
@@ -144,7 +150,7 @@
     │           ├── type: void
     │           ├── fn: zane_callback_detach
     │           └── args:
-    ├── funcs[4] > func:
+    ├── funcs[5] > func:
     │   ├── symbol: heldSnapshot$push.adapter
     │   ├── linkage: shared
     │   ├── params[0]: local #0 : ptr
@@ -212,7 +218,7 @@
     │           ├── type: void
     │           ├── fn: zane_callback_detach
     │           └── args:
-    └── funcs[5] > func:
+    └── funcs[6] > func:
         ├── symbol: heldSnapshot$at.adapter
         ├── linkage: shared
         ├── params[0]: local #0 : ptr

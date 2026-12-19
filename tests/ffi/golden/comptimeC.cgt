@@ -1,33 +1,41 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: comptimeC$Counter
+    │   ├── type: comptimeC$Out
     │   └── positions:
     ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
     ├── globals[0]: comptimeC$%c$zane_counter : i64, imported
+    ├── globals[1]: zane.value.@instance$console : i64
     ├── thunks[0] > thunk:
-    │   ├── symbol: comptimeC$bump(this comptimeC$Counter).ffi
+    │   ├── symbol: comptimeC$%c$zane_counter.init
     │   ├── package: comptimeC
-    │   ├── calls: counter_bump
-    │   ├── params[0]: handle
+    │   ├── calls: counter_start
+    │   ├── params[0]: address
     │   ├── result: void
     │   └── reaches: a capability
     ├── thunks[1] > thunk:
+    │   ├── symbol: comptimeC$bump(this comptimeC$Counter).ffi
+    │   ├── package: comptimeC
+    │   ├── calls: counter_bump
+    │   ├── params[0]: address
+    │   ├── result: void
+    │   └── reaches: a capability
+    ├── thunks[2] > thunk:
     │   ├── symbol: comptimeC$read(this comptimeC$Counter).ffi
     │   ├── package: comptimeC
     │   ├── calls: counter_read
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── result: i64
     │   └── reaches: a capability
-    ├── thunks[2] > thunk:
+    ├── thunks[3] > thunk:
     │   ├── symbol: comptimeC$checksum(%primitives$String).ffi
     │   ├── package: comptimeC
     │   ├── calls: marked_checksum
     │   ├── params[0]: view
     │   └── result: i64
-    ├── thunks[3] > thunk:
+    ├── thunks[4] > thunk:
     │   ├── symbol: comptimeC$depth(%primitives$I64).ffi
     │   ├── package: comptimeC
     │   ├── calls: marked_depth
@@ -37,7 +45,11 @@
     │   ├── symbol: zane.start
     │   ├── params:
     │   ├── ret: void
-    │   └── body[0] > eval > call:
+    │   ├── body[0] > eval > foreign call:
+    │   │   ├── type: void
+    │   │   ├── fn: comptimeC$%c$zane_counter.init
+    │   │   └── args[0]: global comptimeC$%c$zane_counter
+    │   └── body[1] > eval > call:
     │       ├── type: void
     │       ├── fn: comptimeC$main()
     │       └── args:
@@ -46,62 +58,125 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
+    │       ├── id: %5
     │       ├── body[0] > hold:
-    │       │   ├── local: #1
-    │       │   ├── scope: %2
-    │       │   ├── value > record:
-    │       │   │   ├── type: {ptr, i64}
-    │       │   │   ├── members[0] > member 0: global comptimeC$%c$zane_counter
-    │       │   │   └── members[1] > member 1: 0 : i64
-    │       │   └── layout: comptimeC$Counter
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: comptimeC$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: comptimeC$Out
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: comptimeC$show(%primitives$I64)
-    │       │   └── args[0]: 1338629280707156159 : i64
+    │       │   ├── fn: comptimeC$show(this comptimeC$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 1338629280707156159 : i64
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: comptimeC$show(%primitives$I64)
-    │       │   └── args[0]: 3000 : i64
+    │       │   ├── fn: comptimeC$show(this comptimeC$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 3000 : i64
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: comptimeC$bump(this comptimeC$Counter)
-    │       │   └── args[0]: address of #1 : ptr
+    │       │   └── args[0]: global comptimeC$%c$zane_counter
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: comptimeC$show(%primitives$I64)
-    │       │   └── args[0]: 7 : i64
+    │       │   ├── fn: comptimeC$show(this comptimeC$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 107 : i64
     │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: comptimeC$show(%primitives$I64)
-    │       │   └── args[0] > call:
+    │       │   ├── fn: comptimeC$show(this comptimeC$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > call:
     │       │       ├── type: i64
     │       │       ├── fn: comptimeC$read(this comptimeC$Counter)
-    │       │       └── args[0]: address of #1 : ptr
-    │       └── body[6] > return: unit : void
+    │       │       └── args[0]: global comptimeC$%c$zane_counter
+    │       ├── body[6] > let:
+    │       │   ├── local: #10
+    │       │   └── value > expand:
+    │       │       ├── type: ptr
+    │       │       ├── label: @6
+    │       │       ├── result: #7
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #8
+    │       │       │   └── value > call:
+    │       │       │       ├── type: <ptr | void | void>
+    │       │       │       ├── fn: comptimeC$chosen(&comptimeC$Counter, %primitives$Bool)
+    │       │       │       ├── args[0]: global comptimeC$%c$zane_counter
+    │       │       │       └── args[1]: true : i1
+    │       │       └── body[1] > switch:
+    │       │           ├── value: local #8 : <ptr | void | void>
+    │       │           ├── cases[0] > case 0[0] > assign:
+    │       │           │   ├── place: #7
+    │       │           │   └── value > payload:
+    │       │           │       ├── type: ptr
+    │       │           │       ├── index: 0
+    │       │           │       └── value: local #8 : <ptr | void | void>
+    │       │           ├── cases[0] > case 0[1]: leave @6
+    │       │           ├── cases[1] > case 1[0] > let:
+    │       │           │   ├── local: #9
+    │       │           │   └── value > payload:
+    │       │           │       ├── type: void
+    │       │           │       ├── index: 1
+    │       │           │       └── value: local #8 : <ptr | void | void>
+    │       │           ├── cases[1] > case 1[1] > assign:
+    │       │           │   ├── place: #7
+    │       │           │   └── value: global comptimeC$%c$zane_counter
+    │       │           └── cases[1] > case 1[2]: leave @6
+    │       ├── body[7] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: comptimeC$bump(this comptimeC$Counter)
+    │       │   └── args[0]: local #10 : ptr
+    │       ├── body[8] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: comptimeC$show(this comptimeC$Out, %primitives$I64)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > call:
+    │       │       ├── type: i64
+    │       │       ├── fn: comptimeC$read(this comptimeC$Counter)
+    │       │       └── args[0]: global comptimeC$%c$zane_counter
+    │       └── body[9] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: comptimeC$show(%primitives$I64)
-    │   ├── params[0]: local #1 : i64
+    │   ├── symbol: comptimeC$show(this comptimeC$Out, %primitives$I64)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i64
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0] > held:
-    │       │       ├── local: #2
-    │       │       ├── scope: %3
+    │       │       ├── local: #3
+    │       │       ├── scope: %4
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
-    │       │       │   └── args[0]: local #1 : i64
+    │       │       │   └── args[0]: local #2 : i64
     │       │       └── layout: %primitives$String
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0] > held:
-    │       │       ├── local: #4
-    │       │       ├── scope: %3
+    │       │       ├── local: #5
+    │       │       ├── scope: %4
     │       │       ├── value: "\n" : handle
     │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void
@@ -112,9 +187,7 @@
     │   └── body[0] > eval > foreign call:
     │       ├── type: void
     │       ├── fn: comptimeC$bump(this comptimeC$Counter).ffi
-    │       └── args[0] > deref:
-    │           ├── type: {ptr, i64}
-    │           └── ptr: local #1 : ptr
+    │       └── args[0]: local #1 : ptr
     ├── funcs[4] > func:
     │   ├── symbol: comptimeC$read(this comptimeC$Counter)
     │   ├── params[0]: local #1 : ptr
@@ -122,10 +195,23 @@
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
     │       ├── fn: comptimeC$read(this comptimeC$Counter).ffi
-    │       └── args[0] > deref:
-    │           ├── type: {ptr, i64}
-    │           └── ptr: local #1 : ptr
+    │       └── args[0]: local #1 : ptr
     ├── funcs[5] > func:
+    │   ├── symbol: comptimeC$chosen(&comptimeC$Counter, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
+    │   ├── ret: <ptr | void | void>
+    │   ├── body[0] > if:
+    │   │   ├── cond: local #2 : i1
+    │   │   └── body[0] > return > case:
+    │   │       ├── type: <ptr | void | void>
+    │   │       ├── index: 1
+    │   │       └── payload: unit : void
+    │   └── body[1] > return > case:
+    │       ├── type: <ptr | void | void>
+    │       ├── index: 0
+    │       └── payload: local #1 : ptr
+    ├── funcs[6] > func:
     │   ├── symbol: comptimeC$checksum(%primitives$String)
     │   ├── params[0]: local #1 : handle
     │   ├── ret: i64
@@ -133,7 +219,7 @@
     │       ├── type: i64
     │       ├── fn: comptimeC$checksum(%primitives$String).ffi
     │       └── args[0]: local #1 : handle
-    └── funcs[6] > func:
+    └── funcs[7] > func:
         ├── symbol: comptimeC$depth(%primitives$I64)
         ├── params[0]: local #1 : i64
         ├── ret: i64

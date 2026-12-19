@@ -98,33 +98,39 @@ Person(name String, age Int) => init{ name; age; }
 	return person;
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// The pass numbers, 1 through the count.
 	total Int(0);
 	loop(Int(4)) {
 		(i);
 		total = @operators$add(total, i);
 	}
-	check(@operators$equal(total, Int(10)));
+	out!check(@operators$equal(total, Int(10)));
 
 	// A count below 1 runs the block zero times.
 	loop(Int(0)) {
 		(i);
 		total = @operators$add(total, i);
 	}
-	check(@operators$equal(total, Int(10)));
+	out!check(@operators$equal(total, Int(10)));
 
 	// A range, through `run`.
 	total = Int(0);
@@ -132,7 +138,7 @@ Unit main() {
 		(i);
 		total = @operators$add(total, i);
 	}
-	check(@operators$equal(total, Int(18)));
+	out!check(@operators$equal(total, Int(18)));
 
 	// An exit ends one pass, and the next pass still gets its own number.
 	total = Int(0);
@@ -141,7 +147,7 @@ Unit main() {
 		guard(@operators$equal(i, Int(3)));
 		total = @operators$add(total, i);
 	}
-	check(@operators$equal(total, Int(12)));
+	out!check(@operators$equal(total, Int(12)));
 
 	// Nested loops name their binders apart.
 	total = Int(0);
@@ -152,18 +158,18 @@ Unit main() {
 			total = @operators$add(total, @operators$multiply(row, column));
 		}
 	}
-	check(@operators$equal(total, Int(60)));
+	out!check(@operators$equal(total, Int(60)));
 
 	// A block without a binder ignores the value.
 	runs Int(0);
 	loop(Int(3)) {
 		runs = @operators$add(runs, Int(1));
 	}
-	check(@operators$equal(runs, Int(3)));
+	out!check(@operators$equal(runs, Int(3)));
 	@controlflow$run(Int(9), {
 		runs = @operators$add(runs, Int(1));
 	});
-	check(@operators$equal(runs, Int(4)));
+	out!check(@operators$equal(runs, Int(4)));
 
 	// A bare literal stands for itself, as it does for a concept-typed
 	// parameter, so the binder `seven` is the literal `7`.
@@ -174,7 +180,7 @@ Unit main() {
 	@controlflow$run(1, {
 		runs = @operators$add(runs, Int(1));
 	});
-	check(@operators$equal(runs, Int(12)));
+	out!check(@operators$equal(runs, Int(12)));
 
 	// `branch` passes the Unit value, which a binder holds in a place of its
 	// own, so a method can borrow it as its `this`.
@@ -184,7 +190,7 @@ Unit main() {
 			runs = @operators$add(runs, Int(1));
 		}
 	}
-	check(@operators$equal(runs, Int(13)));
+	out!check(@operators$equal(runs, Int(13)));
 
 	// `run` from a generic verb, twice over one block.
 	total = Int(0);
@@ -192,7 +198,7 @@ Unit main() {
 		(n);
 		total = @operators$add(total, n);
 	}
-	check(@operators$equal(total, Int(13)));
+	out!check(@operators$equal(total, Int(13)));
 
 	// Owners in a list are lent to the binder, which reads them in place.
 	people ListRef[^Person] = @primitives$ListRef(^Person);
@@ -203,7 +209,7 @@ Unit main() {
 		(person);
 		ages = @operators$add(ages, person.age);
 	}
-	check(@operators$equal(ages, Int(81)));
+	out!check(@operators$equal(ages, Int(81)));
 
 	// A list of references passes each reference.
 	first Person(String("Alan"), Int(41));
@@ -218,10 +224,10 @@ Unit main() {
 			oldest = person.age;
 		}
 	}
-	check(@operators$equal(oldest, Int(41)));
+	out!check(@operators$equal(oldest, Int(41)));
 
 	// A roaming owner given to `run` is borrowed, never moved.
 	kept ^Person = keep(Person(String("Edsger"), Int(72)));
-	check(@operators$equal(kept.age, Int(72)));
+	out!check(@operators$equal(kept.age, Int(72)));
 	return Unit();
 }

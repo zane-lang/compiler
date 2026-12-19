@@ -217,7 +217,7 @@ Error: this writes `coin`, which may be part of an owner lent through `seen` to 
 File "fixtures/typing/reject/bad/binders.zn", line 157, characters 24-39:
 157 |         pointing!start(Pointing(aimed), Bool(this Pointing) mut => false);
     |                        ^^^^^^^^^^^^^^^
-Error: a worker pool's element may hold an `&` only to a package constant or a capability, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 154 names `box`, a local of the program
+Error: a worker pool's element may hold an `&` only to a package constant, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 154 names `box`, a local of the program
 File "fixtures/typing/reject/bad/binders.zn", line 174, characters 37-38:
 174 |         x Int = comptime markedSame(n);
     |                                     ^
@@ -574,9 +574,9 @@ File "fixtures/typing/reject/bad/calls.zn", line 118, characters 25-42:
 118 |     m @primitives$I64 = digits:parseI64();
     |                         ^^^^^^^^^^^^^^^^^
 Error: `parseI64` can abort with `@primitives$Unit`, so the call needs a `?` or `??` handler
-File "fixtures/typing/reject/bad/calls.zn", line 119, characters 49-77:
-119 |     args @primitives$List[@primitives$String] = @program$runtime!arguments();
-    |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/calls.zn", line 119, characters 49-68:
+119 |     args @primitives$List[@primitives$String] = runtime!arguments();
+    |                                                 ^^^^^^^^^^^^^^^^^^^
 Error: `arguments` is not a `mut` method, so it is called with `:`
 File "fixtures/typing/reject/bad/calls.zn", line 120, characters 32-39:
 120 |     j Int = parse(String("2")) ? err {
@@ -594,76 +594,76 @@ File "fixtures/typing/reject/bad/comptime.zn", line 67, characters 32-33:
 67 |     return comptime markedSame(n);
    |                                ^
 Error: a `comptime` call is evaluated at compile time, and `n` is a parameter of the verb it is in, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 73, characters 5-35:
-73 |     comptime counter!markedBump();
+File "fixtures/typing/reject/bad/comptime.zn", line 75, characters 5-35:
+75 |     comptime counter!markedBump();
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call writes no subject, so a `!` call is never marked; mark a `:` call or a function call
-File "fixtures/typing/reject/bad/comptime.zn", line 78, characters 13-45:
-78 |     b Int = comptime markedEach(Int(2), { });
+File "fixtures/typing/reject/bad/comptime.zn", line 80, characters 13-45:
+80 |     b Int = comptime markedEach(Int(2), { });
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `markedEach` takes a block, and a call to a verb that takes a block cannot be marked `comptime`
-File "fixtures/typing/reject/bad/comptime.zn", line 79, characters 22-53:
-79 |     bRun MarkedRun = comptime MarkedRun(Int(2), { });
+File "fixtures/typing/reject/bad/comptime.zn", line 81, characters 22-53:
+81 |     bRun MarkedRun = comptime MarkedRun(Int(2), { });
    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `MarkedRun` takes a block, and a call to a verb that takes a block cannot be marked `comptime`
-File "fixtures/typing/reject/bad/comptime.zn", line 81, characters 21-42:
-81 |     c ^MarkedSlot = comptime markedSlot();
+File "fixtures/typing/reject/bad/comptime.zn", line 83, characters 21-42:
+83 |     c ^MarkedSlot = comptime markedSlot();
    |                     ^^^^^^^^^^^^^^^^^^^^^
 Error: a `comptime` call's result is built into the program, so it must be a value type, and `bad$MarkedSlot` is not
-File "fixtures/typing/reject/bad/comptime.zn", line 83, characters 45-61:
-83 |     d Int = comptime markedSame(markedCount(@program$runtime));
-   |                                             ^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/comptime.zn", line 85, characters 45-52:
+85 |     d Int = comptime markedSame(markedCount(runtime));
+   |                                             ^^^^^^^
 Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 90, characters 77-93:
-90 |     g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(@program$runtime); }));
-   |                                                                             ^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/comptime.zn", line 92, characters 77-84:
+92 |     g Int = comptime markedSame(markedApply(Int(n Int) { return markedCount(runtime); }));
+   |                                                                             ^^^^^^^
 Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 94, characters 33-49:
-94 |     i Int = comptime markedSame(@program$runtime:monotonicNanoseconds());
-   |                                 ^^^^^^^^^^^^^^^^
+File "fixtures/typing/reject/bad/comptime.zn", line 96, characters 33-40:
+96 |     i Int = comptime markedSame(runtime:monotonicNanoseconds());
+   |                                 ^^^^^^^
 Error: a `comptime` call's arguments pass `@runtime$Runtime`, which reaches a capability, to a call that is not marked; capability-backed state is read only inside a marked call, so mark this call `comptime` too or pass the capability to the marked call itself
-File "fixtures/typing/reject/bad/comptime.zn", line 102, characters 9-18:
-102 |         return e;
+File "fixtures/typing/reject/bad/comptime.zn", line 104, characters 9-18:
+104 |         return e;
     |         ^^^^^^^^^
 Error: a `comptime` call is evaluated whole at compile time, so nothing in it may return from the verb it is in; finish its handler with `resolve`
-File "fixtures/typing/reject/bad/comptime.zn", line 105, characters 9-17:
-105 |         abort e;
+File "fixtures/typing/reject/bad/comptime.zn", line 107, characters 9-17:
+107 |         abort e;
     |         ^^^^^^^^
 Error: a `comptime` call is evaluated whole at compile time, so nothing in it may abort the verb it is in; finish its handler with `resolve`
-File "fixtures/typing/reject/bad/comptime.zn", line 115, characters 33-34:
-115 |     a Int = comptime markedSame(m);
+File "fixtures/typing/reject/bad/comptime.zn", line 117, characters 33-34:
+117 |     a Int = comptime markedSame(m);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `m` depends on `n`, which is a parameter of the verb it is in, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 118, characters 33-34:
-118 |     b Int = comptime markedSame(r);
+File "fixtures/typing/reject/bad/comptime.zn", line 120, characters 33-34:
+120 |     b Int = comptime markedSame(r);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `r` is computed by a call that is given `@runtime$Runtime`, which reaches a capability; capability-backed state is read only inside a marked call, so mark that call `comptime` too
-File "fixtures/typing/reject/bad/comptime.zn", line 124, characters 37-42:
-124 |         c Int = comptime markedSame(count);
+File "fixtures/typing/reject/bad/comptime.zn", line 126, characters 37-42:
+126 |         c Int = comptime markedSame(count);
     |                                     ^^^^^
 Error: a `comptime` call is evaluated at compile time, and `count` is written again inside a block around the call that can run more than once, so each run of the call could see another value
-File "fixtures/typing/reject/bad/comptime.zn", line 128, characters 58-64:
-128 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
+File "fixtures/typing/reject/bad/comptime.zn", line 130, characters 58-64:
+130 |     d Int = @operators$add(marker!markedNext(), comptime marker:markedPeek());
     |                                                          ^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `marker` is written by the statement that holds the call, outside the blocks the call is in, so its value at the call is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 131, characters 33-37:
-131 |     e Int = comptime markedSame(slot.held);
+File "fixtures/typing/reject/bad/comptime.zn", line 133, characters 33-37:
+133 |     e Int = comptime markedSame(slot.held);
     |                                 ^^^^
 Error: a `comptime` call is evaluated at compile time, and `slot` is a local of type `^bad$MarkedSlot`, which is not a value type, so other storage can change it through a reference
-File "fixtures/typing/reject/bad/comptime.zn", line 134, characters 37-38:
-134 |         resolve comptime markedSame(x);
+File "fixtures/typing/reject/bad/comptime.zn", line 136, characters 37-38:
+136 |         resolve comptime markedSame(x);
     |                                     ^
 Error: a `comptime` call is evaluated at compile time, and `x` is bound by a `match` arm, a handler or a block's binder around the call, whose value is known only when the verb runs
-File "fixtures/typing/reject/bad/comptime.zn", line 142, characters 33-34:
-142 |     h Int = comptime markedSame(g);
+File "fixtures/typing/reject/bad/comptime.zn", line 144, characters 33-34:
+144 |     h Int = comptime markedSame(g);
     |                                 ^
 Error: a `comptime` call is evaluated at compile time, and `g` is computed by a statement that can return from or abort the verb, which a `comptime` call cannot do
-File "fixtures/typing/reject/bad/comptime.zn", line 147, characters 26-33:
-147 |         i Int = comptime stopper:markedPeek();
+File "fixtures/typing/reject/bad/comptime.zn", line 149, characters 26-33:
+149 |         i Int = comptime stopper:markedPeek();
     |                          ^^^^^^^
 Error: a `comptime` call is evaluated at compile time, and `stopper` is computed by a call to `markedStop`, which can exit and end a block the `comptime` call is not in
-File "fixtures/typing/reject/bad/comptime.zn", line 153, characters 37-41:
-153 |         k Int = comptime markedSame(sack.n);
+File "fixtures/typing/reject/bad/comptime.zn", line 155, characters 37-41:
+155 |         k Int = comptime markedSame(sack.n);
     |                                     ^^^^
 Error: a `comptime` call is evaluated at compile time, and `sack` is computed by a call to `Bushel`, which can exit and end a block the `comptime` call is not in
 File "fixtures/typing/reject/bad/concepts.zn", line 16, characters 13-35:
@@ -1542,6 +1542,14 @@ File "fixtures/typing/reject/bad/names.zn", line 23, characters 13-17:
 23 |     z Int = nope$value;
    |             ^^^^
 Error: no import in this file spells a package `nope`
+File "fixtures/typing/reject/bad/names.zn", line 30, characters 5-21:
+30 |     @program$console!print(@primitives$String("x"));
+   |     ^^^^^^^^^^^^^^^^
+Error: no intrinsic namespace holds the program's capabilities: `@program$console` was retired, and an entry point, `main` or an exported lambda, receives a `@runtime$Console` as a capability parameter instead (effects.md §6.1)
+File "fixtures/typing/reject/bad/names.zn", line 31, characters 13-28:
+31 |     t Int = @program$consle;
+   |             ^^^^^^^^^^^^^^^
+Error: no intrinsic named `@program$consle`
 File "fixtures/typing/reject/bad/operands.zn", line 14, characters 19-24:
 14 |     feet Meters = a + b;
    |                   ^^^^^
@@ -1598,10 +1606,10 @@ File "fixtures/typing/reject/bad/overloads.zn", line 40, characters 1-7:
 40 | Engine.power Int {
    | ^^^^^^
 Error: an enum map ranges over an enum, and `bad$Engine` is not one
-File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 1-34:
+File "fixtures/typing/reject/bad/overloads.zn", line 44, characters 11-23:
 44 | Unit main(argument Int) => Unit();
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `main` takes no parameters: the root package reaches the console and runtime through `@program$`
+   |           ^^^^^^^^^^^^
+Error: every parameter of `main` is a capability parameter, and `argument` is of type `@primitives$I64`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
 File "fixtures/typing/reject/bad/overloads.zn", line 48, characters 1-18:
 48 | Int?Unit main() {
    | ^^^^^^^^^^^^^^^^^
@@ -1670,56 +1678,76 @@ File "fixtures/typing/reject/bad/pairing.zn", line 78, characters 9-12:
 78 |         own = @primitives$ListRef(^Mug);
    |         ^^^
 Error: this writes `own`, which overlaps `own[]`, which this call borrows: nothing else in a call writes what the call borrows (memory.md §2.9.1)
-File "fixtures/typing/reject/bad/pools.zn", line 37, characters 21-28:
-37 |     owned Pool[Int, PoolBox, Int] = @primitives$WorkerPool(Int, PoolBox(), Unit(this PoolBox, event Int) mut => Unit());
-   |                     ^^^^^^^
-Error: `bad$PoolBox` does not satisfy the kind `Type` of the parameter `S` of the alias `Pool`: `bad$PoolBox` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/pools.zn", line 37, characters 65-74:
-37 |     owned Pool[Int, PoolBox, Int] = @primitives$WorkerPool(Int, PoolBox(), Unit(this PoolBox, event Int) mut => Unit());
-   |                                                                 ^^^^^^^^^
-Error: `bad$PoolBox` is a reference type, and it fills the state of `@primitives$WorkerPool[@primitives$I64, bad$PoolBox, @primitives$I64]`; a worker pool's state and events are values, since its workers read the state by snapshot and an event waits in the funnel's queue (concurrency.md §6.1)
-File "fixtures/typing/reject/bad/pools.zn", line 38, characters 25-32:
-38 |     sent Pool[Int, Int, PoolBox] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event PoolBox) mut => Unit());
+File "fixtures/typing/reject/bad/pools.zn", line 49, characters 10-33:
+49 |     held Pool[Int, Holding, Int] = @primitives$WorkerPool(Int, Holding(), Unit(this Holding, event Int) mut => Unit());
+   |          ^^^^^^^^^^^^^^^^^^^^^^^
+Error: `bad$PoolBox` is a reference type, and it is a field of the state of `@primitives$WorkerPool[@primitives$I64, bad$Holding, @primitives$I64]`; a worker pool's state is a value type, or a reference type whose every field is a value or an `&`, since its workers read it by snapshot (concurrency.md §6.1)
+File "fixtures/typing/reject/bad/pools.zn", line 49, characters 36-119:
+49 |     held Pool[Int, Holding, Int] = @primitives$WorkerPool(Int, Holding(), Unit(this Holding, event Int) mut => Unit());
+   |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `bad$PoolBox` is a reference type, and it is a field of the state of `@primitives$WorkerPool[@primitives$I64, bad$Holding, @primitives$I64]`; a worker pool's state is a value type, or a reference type whose every field is a value or an `&`, since its workers read it by snapshot (concurrency.md §6.1)
+File "fixtures/typing/reject/bad/pools.zn", line 50, characters 25-32:
+50 |     sent Pool[Int, Int, PoolBox] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event PoolBox) mut => Unit());
    |                         ^^^^^^^
 Error: `bad$PoolBox` does not satisfy the kind `Type` of the parameter `E` of the alias `Pool`: `bad$PoolBox` is a reference type, and `Type` takes only value types and concept types (generics.md §3.6, §3.12)
-File "fixtures/typing/reject/bad/pools.zn", line 38, characters 72-115:
-38 |     sent Pool[Int, Int, PoolBox] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event PoolBox) mut => Unit());
+File "fixtures/typing/reject/bad/pools.zn", line 50, characters 72-115:
+50 |     sent Pool[Int, Int, PoolBox] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event PoolBox) mut => Unit());
    |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `bad$PoolBox` is a reference type, and it fills the events of `@primitives$WorkerPool[@primitives$I64, @primitives$I64, bad$PoolBox]`; a worker pool's state and events are values, since its workers read the state by snapshot and an event waits in the funnel's queue (concurrency.md §6.1)
-File "fixtures/typing/reject/bad/pools.zn", line 43, characters 20-35:
-43 |     pointing!start(Pointing(local), Bool(this Pointing) mut => false);
+Error: `bad$PoolBox` is a reference type, and it fills the events of `@primitives$WorkerPool[@primitives$I64, @primitives$I64, bad$PoolBox]`; a worker pool's events are values, since an event waits in the funnel's queue (concurrency.md §6.1)
+File "fixtures/typing/reject/bad/pools.zn", line 54, characters 5-12:
+54 |     aimedAt:state();
+   |     ^^^^^^^
+Error: `bad$Pointing` is a reference type, and it fills the result of `state`, written bare; a borrow is never returned or aborted, so that position needs `^` or `&` to take this type
+File "fixtures/typing/reject/bad/pools.zn", line 54, characters 5-20:
+54 |     aimedAt:state();
+   |     ^^^^^^^^^^^^^^^
+Error: `state` copies the shared state, and `bad$Pointing` is a reference type, which its pool alone owns and which is never copied (concurrency.md §6.6)
+File "fixtures/typing/reject/bad/pools.zn", line 56, characters 13-38:
+56 |     calling Pool[Calling, Unit, Unit] = @primitives$WorkerPool(Calling);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `&@runtime$Console` is an `&` to a capability, and it is reached by the elements of `@primitives$WorkerPool[bad$Calling, @primitives$Unit, @primitives$Unit]`; a worker pool's element holds an `&` only to a package constant, since a step writes its element and nothing else, and reaches a capability only through the shared state (concurrency.md §6.4)
+File "fixtures/typing/reject/bad/pools.zn", line 56, characters 41-72:
+56 |     calling Pool[Calling, Unit, Unit] = @primitives$WorkerPool(Calling);
+   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `&@runtime$Console` is an `&` to a capability, and it is reached by the elements of `@primitives$WorkerPool[bad$Calling, @primitives$Unit, @primitives$Unit]`; a worker pool's element holds an `&` only to a package constant, since a step writes its element and nothing else, and reaches a capability only through the shared state (concurrency.md §6.4)
+File "fixtures/typing/reject/bad/pools.zn", line 59, characters 70-85:
+59 |     aimedNear Pool[Int, Pointing, Int] = @primitives$WorkerPool(Int, Pointing(local), Unit(this Pointing, event Int) mut => Unit());
+   |                                                                      ^^^^^^^^^^^^^^^
+Error: a worker pool's shared state may hold an `&` only to a package constant or a capability, since nothing else it could name is safe from the writes of the program while its workers read it (concurrency.md §6.1), and the `&` taken at line 59 names `local`, a local of the program
+File "fixtures/typing/reject/bad/pools.zn", line 61, characters 20-35:
+61 |     pointing!start(Pointing(local), Bool(this Pointing) mut => false);
    |                    ^^^^^^^^^^^^^^^
-Error: a worker pool's element may hold an `&` only to a package constant or a capability, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 43 names `local`, a local of the program
-File "fixtures/typing/reject/bad/pools.zn", line 45, characters 22-27:
-45 |     pointing!pointAt(local);
+Error: a worker pool's element may hold an `&` only to a package constant, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 61 names `local`, a local of the program
+File "fixtures/typing/reject/bad/pools.zn", line 63, characters 22-27:
+63 |     pointing!pointAt(local);
    |                      ^^^^^
-Error: this argument reaches the element of a worker pool in `pointAt`, which may hold an `&` only to a package constant or a capability (concurrency.md §6.4), and the `&` taken at line 45 names `local`, a local of the program
-File "fixtures/typing/reject/bad/pools.zn", line 46, characters 27-42:
-46 |     pointing!pointAs(Int, Pointing(local));
+Error: this argument reaches the element or the shared state of a worker pool in `pointAt`, where an `&` may name only a package constant, or in the state a capability (concurrency.md §6.1, §6.4), and the `&` taken at line 63 names `local`, a local of the program
+File "fixtures/typing/reject/bad/pools.zn", line 64, characters 27-42:
+64 |     pointing!pointAs(Int, Pointing(local));
    |                           ^^^^^^^^^^^^^^^
-Error: this argument reaches the element of a worker pool in `pointAs`, which may hold an `&` only to a package constant or a capability (concurrency.md §6.4), and the `&` taken at line 46 names `local`, a local of the program
-File "fixtures/typing/reject/bad/pools.zn", line 54, characters 20-25:
-54 |     pointing!start(aimed, Bool(this Pointing) mut => false);
+Error: this argument reaches the element or the shared state of a worker pool in `pointAs`, where an `&` may name only a package constant, or in the state a capability (concurrency.md §6.1, §6.4), and the `&` taken at line 64 names `local`, a local of the program
+File "fixtures/typing/reject/bad/pools.zn", line 72, characters 20-25:
+72 |     pointing!start(aimed, Bool(this Pointing) mut => false);
    |                    ^^^^^
-Error: a worker pool's element may hold an `&` only to a package constant or a capability, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 53 names `local`, a local of the program
-File "fixtures/typing/reject/bad/pools.zn", line 64, characters 21-35:
-64 |         inner!start(Pointing(near), Bool(this Pointing) mut => false);
+Error: a worker pool's element may hold an `&` only to a package constant, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 71 names `local`, a local of the program
+File "fixtures/typing/reject/bad/pools.zn", line 82, characters 21-35:
+82 |         inner!start(Pointing(near), Bool(this Pointing) mut => false);
    |                     ^^^^^^^^^^^^^^
-Error: a worker pool's element may hold an `&` only to a package constant or a capability, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 64 names `near`, a local of the program
-File "fixtures/typing/reject/bad/pools.zn", line 69, characters 5-13:
-69 |     speaking:elements();
+Error: a worker pool's element may hold an `&` only to a package constant, since nothing else it could name is safe from the writes of the program while its workers run (concurrency.md §6.4), and the `&` taken at line 82 names `near`, a local of the program
+File "fixtures/typing/reject/bad/pools.zn", line 87, characters 5-13:
+87 |     speaking:elements();
    |     ^^^^^^^^
 Error: `bad$Speaking` is a reference type, and it reaches the elements of `@primitives$List[bad$Speaking]`, a value type's slot; a value type holds only values, all the way down
-File "fixtures/typing/reject/bad/pools.zn", line 69, characters 5-24:
-69 |     speaking:elements();
+File "fixtures/typing/reject/bad/pools.zn", line 87, characters 5-24:
+87 |     speaking:elements();
    |     ^^^^^^^^^^^^^^^^^^^
 Error: `elements` copies each element, and `bad$Speaking` is a reference type, which its pool alone owns and which is never copied (concurrency.md §6.6)
-File "fixtures/typing/reject/bad/pools.zn", line 72, characters 5-52:
-72 |     counts!start(Int(1), Int(this Int) mut => this);
+File "fixtures/typing/reject/bad/pools.zn", line 90, characters 5-52:
+90 |     counts!start(Int(1), Int(this Int) mut => this);
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: a worker's step returns `@primitives$I64`, and it must convert to `@primitives$Bool`, as a condition does, with no implicit constructor between them (control-flow.md §4.1)
-File "fixtures/typing/reject/bad/pools.zn", line 74, characters 5-24:
-74 |     @primitives$publish(Int(1));
+File "fixtures/typing/reject/bad/pools.zn", line 92, characters 5-24:
+92 |     @primitives$publish(Int(1));
    |     ^^^^^^^^^^^^^^^^^^^
 Error: no intrinsic operation named `@primitives$publish`
 File "fixtures/typing/reject/bad/privacy.zn", line 8, characters 37-44:
@@ -2598,7 +2626,7 @@ File "fixtures/typing/reject/lib/lib.zn", line 7, characters 1-11:
 7 | import bad;
   | ^^^^^^^^^^
 Error: this import closes a cycle of packages, `bad` -> `lib` -> `bad`; the packages of a build import one another without a cycle (dependencies.md §10)
-File "fixtures/typing/reject/lib/lib.zn", line 31, characters 5-21:
-31 |     @program$console!print(text);
-   |     ^^^^^^^^^^^^^^^^
-Error: only the root package reaches `@program$`; `lib` receives the console and runtime from it as an argument
+File "fixtures/typing/reject/lib/lib.zn", line 31, characters 5-12:
+31 |     console!print(text);
+   |     ^^^^^^^
+Error: a `!` call writes its subject, and `console` is a parameter, which is read-only

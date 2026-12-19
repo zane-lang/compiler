@@ -66,8 +66,8 @@ Float step(this Field, moved Int) mut {
 	return sum;
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	points Int = argument(args, Int(1));
 	moved Int = argument(args, Int(2));
 	passes Int = argument(args, Int(3));
@@ -96,7 +96,7 @@ Unit main() {
 		}
 		back = @operators$add(back, x);
 	}
-	@program$console!print(@operators$concat(String(@primitives$I64.truncate(total)), String(" ")));
-	@program$console!print(@operators$concat(String(@primitives$I64.truncate(back)), String.escaped("\n")));
+	console!print(@operators$concat(String(@primitives$I64.truncate(total)), String(" ")));
+	console!print(@operators$concat(String(@primitives$I64.truncate(back)), String.escaped("\n")));
 	return Unit();
 }

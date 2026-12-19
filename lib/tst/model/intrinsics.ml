@@ -1,6 +1,6 @@
 (* The intrinsic namespaces (syntax.md §2.7): what `@primitives$`,
    `@concepts$`, `@operators$`, `@math$`, `@controlflow$`, `@runtime$`,
-   `@filesystem$` and `@program$` hold.
+   and `@filesystem$` hold, and the one instance of each capability type.
 
    They are not packages, so they are not read from source. Most intrinsic
    operations have exactly one signature. The overloads the spec states are
@@ -44,8 +44,8 @@ type type_info = {
      [params]' order; a number parameter's entry is unused. *)
   of_kinds : Ty.kind_expr list;
   reference : bool;
-  (* A capability (effects.md §2.2): the program's console, runtime and
-     filesystem, whose only values are `@program$`'s. *)
+  (* A capability type (effects.md §2.2): the program's console, runtime
+     and filesystem, each with one instance ([instance]). *)
   capability : bool;
 }
 
@@ -84,9 +84,10 @@ let types =
     t ~params:[ Ty.Type_kind ] ~reference:true I.List_ref;
     (* A worker pool (concurrency.md §6.1): its elements `T`, its shared
        state `S` and the events `E` its steps publish. A reference type,
-       which only a scope's local or an owner's field holds. *)
+       which only a scope's local or an owner's field holds. `S` may be a
+       reference type whose fields are values and `&`s (Type_kinds). *)
     t ~params:[ Ty.Type_kind; Ty.Type_kind; Ty.Type_kind ]
-      ~of_kinds:[ Ty.either_kind; Ty.Value_kind; Ty.Value_kind ]
+      ~of_kinds:[ Ty.either_kind; Ty.either_kind; Ty.Value_kind ]
       ~reference:true I.Worker_pool;
     (* A worker's event source (§6.3): a timer, its interval in
        nanoseconds. *)
@@ -112,19 +113,16 @@ let runtime p = Ty.prim_ty p
 let filesystem = Ty.prim_ty I.Filesystem
 let pool t s e = prim I.Worker_pool ~args:[ Ty.Type t; Ty.Type s; Ty.Type e ]
 
-(* `@program$console`, `@program$runtime` (effects.md §6.6) and
-   `@program$filesystem` (§6.7). *)
-let values =
-  [
-    ("program", "console", runtime I.Console);
-    ("program", "runtime", runtime I.Runtime);
-    ("program", "filesystem", filesystem);
-  ]
-
-let find_value namespace name =
-  List.find_map
-    (fun (ns, n, ty) -> if ns = namespace && n = name then Some ty else None)
-    values
+(* The one instance of each capability type the compiler supplies: the
+   console and the runtime (effects.md §6.6) and the filesystem (§6.7).
+   No program names one: an entry point receives it as a capability
+   parameter (§6.1), and the name here is the instance's spelling inside
+   the compiler, which lowering makes the symbol of its place. *)
+let instance = function
+  | I.Console -> Some "@instance$console"
+  | I.Runtime -> Some "@instance$runtime"
+  | I.Filesystem -> Some "@instance$filesystem"
+  | _ -> None
 
 let param ?binds name ty = S.param ?binds name ty
 
@@ -480,9 +478,9 @@ let constructors =
       ctor ~generics:[ literal_roaming_element; literal_roaming_length ] ~member:"roaming" I.List_ref I.List_literal
         [ param "values" (moded (fun t -> Ty.Roaming t) literal_roaming_element literal_roaming_length) ]
         (prim I.List_ref ~args:[ Ty.Type (Ty.Roaming (Ty.Param literal_roaming_element)) ]);
-      (* A worker pool (concurrency.md §6.1), with shared state and the
-         funnel that writes it, or with none. `E` is read off the funnel's
-         parameter. The funnel's result is any `F`, so that `core` can pass
+      (* A worker pool (concurrency.md §6.1), with shared state, which it
+         takes as `start` takes an element, and the funnel that writes it, or
+         with none. `E` is read off the funnel's parameter. The funnel's result is any `F`, so that `core` can pass
          a funnel returning its own `Unit`; the runtime drops it. *)
       (let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
        and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
@@ -491,7 +489,7 @@ let constructors =
        ctor ~generics:[ t; st; e; f ] I.Worker_pool I.New_pool
          [
            param ~binds:t "T" (Ty.Concept Ty.Type_value);
-           param "state" (Ty.Param st);
+           param "state" (Ty.Roaming (Ty.Param st));
            param "funnel"
              (Ty.Verb
                 { Ty.this_ = Some (Ty.Param st); params = [ Ty.Param e ]; ret = Ty.Param f; abort = None; is_mut = true });
@@ -973,7 +971,7 @@ let functions = control_functions @ operator_functions @ math_functions
 let find_functions namespace name =
   List.filter_map (fun (key, s) -> if key = (namespace, name) then Some s else None) functions
 
-let namespaces = [ "primitives"; "concepts"; "operators"; "math"; "controlflow"; "runtime"; "filesystem"; "program" ]
+let namespaces = [ "primitives"; "concepts"; "operators"; "math"; "controlflow"; "runtime"; "filesystem" ]
 
 (* The concepts `@concepts$` names as types (types.md §2.7). *)
 let concept_names = List.map I.concept_name I.concepts
@@ -1024,7 +1022,6 @@ let signature ?(where = fun _ -> true) (lowering : I.lowering) =
 (* What a program writes after `@namespace$`, and how. *)
 type entry_kind =
   | Type_entry  (** a type, which also names the type's constructors *)
-  | Value_entry
   | Function_entry
   | Method_entry  (** called on a subject, as `subject:@namespace$name()` *)
 
@@ -1070,7 +1067,6 @@ let entries =
   in
   List.map (fun (t : type_info) -> type_entry t.namespace t.name) types
   @ List.map (fun name -> { namespace = "concepts"; name; kind = Type_entry; signatures = [] }) concept_names
-  @ List.map (fun (namespace, name, _) -> { namespace; name; kind = Value_entry; signatures = [] }) values
   @ named Function_entry
       (List.filter (fun (s : S.t) -> s.S.kind <> S.Method) (List.map snd functions))
       after_dollar

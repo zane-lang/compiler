@@ -21,16 +21,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 alias Block = @concepts$Block[@primitives$Unit];
@@ -60,11 +66,11 @@ String doubled(times Int) {
 	return s;
 }
 
-Unit main() {
+Unit main(out Out) {
 	// 400,000 Ints is 3.2 MB of elements: an oversized span.
 	bag Bag = filled(Int(400000));
-	check(String("big list returned"), @operators$equal(bag.items:size(), Int(400000)));
-	check(String("its first and last"), @operators$conjoin(@operators$equal(bag.items[Int(1)], Int(1)), @operators$equal(bag.items[Int(400000)], Int(400000))));
+	out!check(String("big list returned"), @operators$equal(bag.items:size(), Int(400000)));
+	out!check(String("its first and last"), @operators$conjoin(@operators$equal(bag.items[Int(1)], Int(1)), @operators$equal(bag.items[Int(400000)], Int(400000))));
 
 	// 16 bytes doubled 17 times is 2 MiB.
 	big String("");
@@ -73,9 +79,9 @@ Unit main() {
 		big = local;
 	});
 	copy String = big;
-	check(String("big string copied out of an inner block"), @operators$equal(copy, big));
+	out!check(String("big string copied out of an inner block"), @operators$equal(copy, big));
 	big = @operators$concat(big, String("!"));
-	check(String("copy independent of the source"), @operators$not(@operators$equal(copy, big)));
+	out!check(String("copy independent of the source"), @operators$not(@operators$equal(copy, big)));
 
 	// A list of strings growing: each element's block stays its own.
 	words ListRef[String] = @primitives$ListRef(String);
@@ -83,13 +89,13 @@ Unit main() {
 	j!to(Int(100000)) {
 		words!push(@operators$concat(String("w"), String("ord")));
 	}
-	check(String("list of 100000 strings"), @operators$conjoin(@operators$equal(words:size(), Int(100000)), @operators$equal(words[Int(77777)], String("word"))));
+	out!check(String("list of 100000 strings"), @operators$conjoin(@operators$equal(words:size(), Int(100000)), @operators$equal(words[Int(77777)], String("word"))));
 
 	// A big list overwritten in place many times.
 	k Int(1);
 	k!to(Int(20)) {
 		bag = filled(Int(200000));
 	}
-	check(String("big list overwritten 20 times"), @operators$equal(bag.items[Int(200000)], Int(200000)));
+	out!check(String("big list overwritten 20 times"), @operators$equal(bag.items[Int(200000)], Int(200000)));
 	return Unit();
 }

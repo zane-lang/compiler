@@ -1,7 +1,7 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: callbackValues$Log
+    │   ├── type: callbackValues$Out
     │   └── positions:
     ├── layouts[1] > layout:
     │   ├── type: %primitives$String
@@ -15,8 +15,9 @@
     ├── layouts[4] > layout:
     │   ├── type: ^callbackValues$Obj
     │   └── positions[0]: handle @0 freed by callbackValues$Obj.free
-    ├── globals[0]: callbackValues$%c$zane_log : i64, imported
-    ├── globals[1]: zane_self : i64, imported
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: callbackValues$%c$zane_log : i64, imported
+    ├── globals[2]: zane_self : i64, imported
     ├── thunks[0] > thunk:
     │   ├── symbol: callbackValues$Obj.free
     │   ├── package: callbackValues
@@ -59,7 +60,7 @@
     │   ├── symbol: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64).ffi
     │   ├── package: callbackValues
     │   ├── calls: log_give
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── params[1]: function
     │   ├── params[2]: i64
     │   ├── result: void
@@ -68,7 +69,7 @@
     │   ├── symbol: callbackValues$freed(this callbackValues$Log).ffi
     │   ├── package: callbackValues
     │   ├── calls: log_freed
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── result: i64
     │   └── reaches: a capability
     ├── thunks[8] > thunk:
@@ -132,21 +133,36 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
+    │       ├── id: %5
     │       ├── body[0] > hold:
-    │       │   ├── local: #1
-    │       │   ├── scope: %2
-    │       │   ├── value > record:
-    │       │   │   ├── type: {ptr, i64}
-    │       │   │   ├── members[0] > member 0: global callbackValues$%c$zane_log
-    │       │   │   └── members[1] > member 1: 0 : i64
-    │       │   └── layout: callbackValues$Log
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: callbackValues$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: callbackValues$Out
     │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: callbackValues$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #4
-    │       │       ├── scope: %2
+    │       │   ├── fn: callbackValues$show(this callbackValues$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #7
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -155,17 +171,18 @@
     │       │       │       ├── fn: callbackValues$eachWord([%primitives$I64|%primitives$String], %primitives$String)
     │       │       │       ├── args[0]: function callbackValues$main()$lambda1
     │       │       │       └── args[1] > held:
-    │       │       │           ├── local: #3
-    │       │       │           ├── scope: %2
+    │       │       │           ├── local: #6
+    │       │       │           ├── scope: %5
     │       │       │           ├── value: "one three five" : handle
     │       │       │           └── layout: %primitives$String
     │       │       └── layout: %primitives$String
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: callbackValues$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #5
-    │       │       ├── scope: %2
+    │       │   ├── fn: callbackValues$show(this callbackValues$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #8
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -176,10 +193,11 @@
     │       │       └── layout: %primitives$String
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: callbackValues$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #6
-    │       │       ├── scope: %2
+    │       │   ├── fn: callbackValues$show(this callbackValues$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #9
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -189,8 +207,8 @@
     │       │       │       └── args[0]: function callbackValues$main()$lambda3
     │       │       └── layout: %primitives$String
     │       ├── body[4] > hold:
-    │       │   ├── local: #7
-    │       │   ├── scope: %2
+    │       │   ├── local: #10
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: {ptr, i64}
     │       │   │   ├── fn: callbackValues$make(%primitives$I64)
@@ -198,10 +216,11 @@
     │       │   └── layout: ^callbackValues$Obj
     │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: callbackValues$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #8
-    │       │       ├── scope: %2
+    │       │   ├── fn: callbackValues$show(this callbackValues$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #11
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -209,34 +228,36 @@
     │       │       │       ├── type: i64
     │       │       │       ├── fn: callbackValues$withObject([%primitives$I64|callbackValues$Obj], callbackValues$Obj)
     │       │       │       ├── args[0]: function callbackValues$main()$lambda4
-    │       │       │       └── args[1]: address of #7 : ptr
+    │       │       │       └── args[1]: address of #10 : ptr
     │       │       └── layout: %primitives$String
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64)
-    │       │   ├── args[0]: address of #1 : ptr
+    │       │   ├── args[0]: global callbackValues$%c$zane_log
     │       │   ├── args[1]: function callbackValues$main()$lambda5
     │       │   └── args[2]: 7 : i64
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: callbackValues$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #9
-    │       │       ├── scope: %2
+    │       │   ├── fn: callbackValues$show(this callbackValues$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #12
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: callbackValues$freed(this callbackValues$Log)
-    │       │       │       └── args[0]: address of #1 : ptr
+    │       │       │       └── args[0]: global callbackValues$%c$zane_log
     │       │       └── layout: %primitives$String
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: callbackValues$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #10
-    │       │       ├── scope: %2
+    │       │   ├── fn: callbackValues$show(this callbackValues$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #13
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
@@ -250,11 +271,10 @@
     │   ├── symbol: callbackValues$main()$lambda1
     │   ├── params[0]: local #1 : handle
     │   ├── ret: i64
-    │   ├── body[0] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: callbackValues$show(%primitives$String)
-    │   │   └── args[0]: local #1 : handle
-    │   └── body[1] > return: 1 : i64
+    │   └── body[0] > return > member:
+    │       ├── type: i64
+    │       ├── index: 1
+    │       └── value: local #1 : handle
     ├── funcs[3] > func:
     │   ├── symbol: callbackValues$eachWord([%primitives$I64|%primitives$String], %primitives$String)
     │   ├── params[0]: local #1 : ptr
@@ -266,21 +286,22 @@
     │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : handle
     ├── funcs[4] > func:
-    │   ├── symbol: callbackValues$show(%primitives$String)
-    │   ├── params[0]: local #1 : handle
+    │   ├── symbol: callbackValues$show(this callbackValues$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: local #1 : handle
+    │       │   └── args[0]: local #2 : handle
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
     │       │   └── args[0] > held:
-    │       │       ├── local: #2
-    │       │       ├── scope: %3
+    │       │       ├── local: #3
+    │       │       ├── scope: %4
     │       │       ├── value: "\n" : handle
     │       │       └── layout: %primitives$String
     │       └── body[2] > return: unit : void
@@ -407,20 +428,12 @@
     │       │   ├── scope: %3
     │       │   ├── value: local #1 : {ptr, i64}
     │       │   └── layout: ^callbackValues$Obj
-    │       ├── body[1] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: callbackValues$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #4
-    │       │       ├── scope: %3
-    │       │       ├── value > runtime:
-    │       │       │   ├── type: handle
-    │       │       │   ├── fn: zane_text_i64
-    │       │       │   └── args[0] > call:
-    │       │       │       ├── type: i64
-    │       │       │       ├── fn: callbackValues$value(this callbackValues$Obj)
-    │       │       │       └── args[0]: address of #2 : ptr
-    │       │       └── layout: %primitives$String
+    │       ├── body[1] > let:
+    │       │   ├── local: #4
+    │       │   └── value > call:
+    │       │       ├── type: i64
+    │       │       ├── fn: callbackValues$value(this callbackValues$Obj)
+    │       │       └── args[0]: address of #2 : ptr
     │       └── body[2] > return: unit : void
     ├── funcs[13] > func:
     │   ├── symbol: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64)
@@ -431,9 +444,7 @@
     │   └── body[0] > eval > foreign call:
     │       ├── type: void
     │       ├── fn: callbackValues$give(this callbackValues$Log, [%primitives$Unit|^callbackValues$Obj], %primitives$I64).ffi
-    │       ├── args[0] > deref:
-    │       │   ├── type: {ptr, i64}
-    │       │   └── ptr: local #1 : ptr
+    │       ├── args[0]: local #1 : ptr
     │       ├── args[1]: local #2 : ptr
     │       └── args[2]: local #3 : i64
     ├── funcs[14] > func:
@@ -443,24 +454,35 @@
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
     │       ├── fn: callbackValues$freed(this callbackValues$Log).ffi
-    │       └── args[0] > deref:
-    │           ├── type: {ptr, i64}
-    │           └── ptr: local #1 : ptr
+    │       └── args[0]: local #1 : ptr
     ├── funcs[15] > func:
     │   ├── symbol: callbackValues$main()$lambda6
     │   ├── params[0]: local #1 : handle
     │   ├── ret: i64
-    │   ├── body[0] > let:
-    │   │   ├── local: #2
-    │   │   └── value > call:
-    │   │       ├── type: i64
-    │   │       ├── fn: callbackValues$scribble()
-    │   │       └── args:
-    │   ├── body[1] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: callbackValues$show(%primitives$String)
-    │   │   └── args[0]: local #1 : handle
-    │   └── body[2] > return: local #2 : i64
+    │   └── body[0] > scope:
+    │       ├── id: %4
+    │       ├── body[0] > let:
+    │       │   ├── local: #2
+    │       │   └── value > call:
+    │       │       ├── type: i64
+    │       │       ├── fn: callbackValues$scribble()
+    │       │       └── args:
+    │       ├── body[1] > if:
+    │       │   ├── cond > binary:
+    │       │   │   ├── type: i1
+    │       │   │   ├── op: ==
+    │       │   │   ├── left > runtime:
+    │       │   │   │   ├── type: i64
+    │       │   │   │   ├── fn: zane_text_equal
+    │       │   │   │   ├── args[0]: local #1 : handle
+    │       │   │   │   └── args[1] > held:
+    │       │   │   │       ├── local: #3
+    │       │   │   │       ├── scope: %4
+    │       │   │   │       ├── value: "abc" : handle
+    │       │   │   │       └── layout: %primitives$String
+    │       │   │   └── right: 1 : i64
+    │       │   └── body[0] > return: local #2 : i64
+    │       └── body[2] > return: 0 : i64
     ├── funcs[16] > func:
     │   ├── symbol: callbackValues$withScratch([%primitives$I64|%primitives$String])
     │   ├── params[0]: local #1 : ptr

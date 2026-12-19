@@ -1,20 +1,24 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: settled$Node
+    │   ├── type: settled$Out
     │   └── positions:
     ├── layouts[1] > layout:
-    │   ├── type: ^settled$Node
+    │   ├── type: settled$Node
     │   └── positions:
     ├── layouts[2] > layout:
-    │   ├── type: settled$Car
+    │   ├── type: ^settled$Node
     │   └── positions:
     ├── layouts[3] > layout:
-    │   ├── type: settled$Holder
+    │   ├── type: settled$Car
     │   └── positions:
     ├── layouts[4] > layout:
+    │   ├── type: settled$Holder
+    │   └── positions:
+    ├── layouts[5] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -33,50 +37,56 @@
     │       │   ├── local: #4
     │       │   ├── scope: %5
     │       │   ├── value > expand:
-    │       │   │   ├── type: {i64}
+    │       │   │   ├── type: {ref}
     │       │   │   ├── label: @2
     │       │   │   ├── result: #3
     │       │   │   ├── body[0] > let:
     │       │   │   │   ├── local: #1
-    │       │   │   │   └── value: 1 : i64
+    │       │   │   │   └── value: global zane.value.@instance$console
     │       │   │   ├── body[1] > assign:
     │       │   │   │   ├── place: #3
     │       │   │   │   └── value > escape:
     │       │   │   │       ├── exit: @2
     │       │   │   │       ├── value > record:
-    │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #1 : i64
-    │       │   │   │       └── layout: settled$Node
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: settled$Out
     │       │   │   └── body[2]: leave @2
+    │       │   └── layout: settled$Out
+    │       ├── body[1] > hold:
+    │       │   ├── local: #9
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {i64}
+    │       │   │   ├── label: @7
+    │       │   │   ├── result: #8
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #6
+    │       │   │   │   └── value: 1 : i64
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #8
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @7
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {i64}
+    │       │   │   │       │   └── members[0] > member 0: local #6 : i64
+    │       │   │   │       └── layout: settled$Node
+    │       │   │   └── body[2]: leave @7
     │       │   └── layout: settled$Node
-    │       ├── body[1] > let:
-    │       │   ├── local: #6
-    │       │   └── value: address of #4 : ptr
-    │       ├── body[2] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: settled$bump(this settled$Node)
-    │       │   └── args[0]: address of #4 : ptr
+    │       ├── body[2] > let:
+    │       │   ├── local: #10
+    │       │   └── value: address of #9 : ptr
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left > deref:
-    │       │       │   ├── type: i64
-    │       │       │   └── ptr > offset:
-    │       │       │       ├── within: {i64}
-    │       │       │       ├── path: 0
-    │       │       │       └── base: local #6 : ptr
-    │       │       └── right: 2 : i64
+    │       │   ├── fn: settled$bump(this settled$Node)
+    │       │   └── args[0]: address of #9 : ptr
     │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$bump(this settled$Node)
-    │       │   └── args[0]: local #6 : ptr
-    │       ├── body[5] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -84,12 +94,31 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #4 : ptr
-    │       │       └── right: 3 : i64
+    │       │       │       └── base: local #10 : ptr
+    │       │       └── right: 2 : i64
+    │       ├── body[5] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: settled$bump(this settled$Node)
+    │       │   └── args[0]: local #10 : ptr
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > deref:
+    │       │       │   ├── type: i64
+    │       │       │   └── ptr > offset:
+    │       │       │       ├── within: {i64}
+    │       │       │       ├── path: 0
+    │       │       │       └── base: address of #9 : ptr
+    │       │       └── right: 3 : i64
+    │       ├── body[7] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: *
     │       │       ├── left > binary:
@@ -97,56 +126,57 @@
     │       │       │   ├── op: ==
     │       │       │   ├── left > expand:
     │       │       │   │   ├── type: i64
-    │       │       │   │   ├── label: @8
-    │       │       │   │   ├── result: #9
+    │       │       │   │   ├── label: @12
+    │       │       │   │   ├── result: #13
     │       │       │   │   ├── body[0] > let:
-    │       │       │   │   │   ├── local: #7
-    │       │       │   │   │   └── value: local #6 : ptr
+    │       │       │   │   │   ├── local: #11
+    │       │       │   │   │   └── value: local #10 : ptr
     │       │       │   │   ├── body[1] > assign:
-    │       │       │   │   │   ├── place: #9
+    │       │       │   │   │   ├── place: #13
     │       │       │   │   │   └── value > deref:
     │       │       │   │   │       ├── type: i64
     │       │       │   │   │       └── ptr > offset:
     │       │       │   │   │           ├── within: {i64}
     │       │       │   │   │           ├── path: 0
-    │       │       │   │   │           └── base: local #7 : ptr
-    │       │       │   │   └── body[2]: leave @8
+    │       │       │   │   │           └── base: local #11 : ptr
+    │       │       │   │   └── body[2]: leave @12
     │       │       │   └── right: 3 : i64
     │       │       └── right > binary:
     │       │           ├── type: i1
     │       │           ├── op: ==
     │       │           ├── left > expand:
     │       │           │   ├── type: i64
-    │       │           │   ├── label: @11
-    │       │           │   ├── result: #12
+    │       │           │   ├── label: @15
+    │       │           │   ├── result: #16
     │       │           │   ├── body[0] > let:
-    │       │           │   │   ├── local: #10
-    │       │           │   │   └── value: address of #4 : ptr
+    │       │           │   │   ├── local: #14
+    │       │           │   │   └── value: address of #9 : ptr
     │       │           │   ├── body[1] > assign:
-    │       │           │   │   ├── place: #12
+    │       │           │   │   ├── place: #16
     │       │           │   │   └── value > deref:
     │       │           │   │       ├── type: i64
     │       │           │   │       └── ptr > offset:
     │       │           │   │           ├── within: {i64}
     │       │           │   │           ├── path: 0
-    │       │           │   │           └── base: local #10 : ptr
-    │       │           │   └── body[2]: leave @11
+    │       │           │   │           └── base: local #14 : ptr
+    │       │           │   └── body[2]: leave @15
     │       │           └── right: 3 : i64
-    │       ├── body[7] > eval > call:
+    │       ├── body[8] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @14
-    │       │       │   ├── result: #15
+    │       │       │   ├── label: @18
+    │       │       │   ├── result: #19
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #13
-    │       │       │   │   └── value: local #6 : ptr
+    │       │       │   │   ├── local: #17
+    │       │       │   │   └── value: local #10 : ptr
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #15
+    │       │       │   │   ├── place: #19
     │       │       │   │   └── value > binary:
     │       │       │   │       ├── type: i64
     │       │       │   │       ├── op: *
@@ -155,33 +185,34 @@
     │       │       │   │       │   └── ptr > offset:
     │       │       │   │       │       ├── within: {i64}
     │       │       │   │       │       ├── path: 0
-    │       │       │   │       │       └── base: local #13 : ptr
+    │       │       │   │       │       └── base: local #17 : ptr
     │       │       │   │       └── right: 2 : i64
-    │       │       │   └── body[2]: leave @14
+    │       │       │   └── body[2]: leave @18
     │       │       └── right: 6 : i64
-    │       ├── body[8] > overwrite:
-    │       │   ├── address: address of #4 : ptr
+    │       ├── body[9] > overwrite:
+    │       │   ├── address: address of #9 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @17
-    │       │   │   ├── result: #18
+    │       │   │   ├── label: @21
+    │       │   │   ├── result: #22
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #16
+    │       │   │   │   ├── local: #20
     │       │   │   │   └── value: 7 : i64
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #18
+    │       │   │   │   ├── place: #22
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @17
+    │       │   │   │       ├── exit: @21
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #16 : i64
+    │       │   │   │       │   └── members[0] > member 0: local #20 : i64
     │       │   │   │       └── layout: settled$Node
-    │       │   │   └── body[2]: leave @17
+    │       │   │   └── body[2]: leave @21
     │       │   └── layout: settled$Node
-    │       ├── body[9] > eval > call:
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -189,47 +220,48 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #6 : ptr
+    │       │       │       └── base: local #10 : ptr
     │       │       └── right: 7 : i64
-    │       ├── body[10] > hold:
-    │       │   ├── local: #22
+    │       ├── body[11] > hold:
+    │       │   ├── local: #26
     │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @20
-    │       │   │   ├── result: #21
+    │       │   │   ├── label: @24
+    │       │   │   ├── result: #25
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #19
+    │       │   │   │   ├── local: #23
     │       │   │   │   └── value: 20 : i64
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #21
+    │       │   │   │   ├── place: #25
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @20
+    │       │   │   │       ├── exit: @24
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #19 : i64
+    │       │   │   │       │   └── members[0] > member 0: local #23 : i64
     │       │   │   │       └── layout: settled$Node
-    │       │   │   └── body[2]: leave @20
+    │       │   │   └── body[2]: leave @24
     │       │   └── layout: ^settled$Node
-    │       ├── body[11] > eval > call:
+    │       ├── body[12] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: settled$bump(this settled$Node)
-    │       │   └── args[0]: address of #22 : ptr
-    │       ├── body[12] > hold:
-    │       │   ├── local: #23
+    │       │   └── args[0]: address of #26 : ptr
+    │       ├── body[13] > hold:
+    │       │   ├── local: #27
     │       │   ├── scope: %5
     │       │   ├── value > take:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── address: address of #22 : ptr
+    │       │   │   ├── address: address of #26 : ptr
     │       │   │   └── layout: settled$Node
     │       │   └── layout: settled$Node
-    │       ├── body[13] > let:
-    │       │   ├── local: #24
-    │       │   └── value: address of #23 : ptr
-    │       ├── body[14] > eval > call:
+    │       ├── body[14] > let:
+    │       │   ├── local: #28
+    │       │   └── value: address of #27 : ptr
+    │       ├── body[15] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -237,31 +269,32 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #24 : ptr
+    │       │       │       └── base: local #28 : ptr
     │       │       └── right: 21 : i64
-    │       ├── body[15] > overwrite:
-    │       │   ├── address: address of #23 : ptr
+    │       ├── body[16] > overwrite:
+    │       │   ├── address: address of #27 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @26
-    │       │   │   ├── result: #27
+    │       │   │   ├── label: @30
+    │       │   │   ├── result: #31
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #25
+    │       │   │   │   ├── local: #29
     │       │   │   │   └── value: 100 : i64
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #27
+    │       │   │   │   ├── place: #31
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @26
+    │       │   │   │       ├── exit: @30
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #25 : i64
+    │       │   │   │       │   └── members[0] > member 0: local #29 : i64
     │       │   │   │       └── layout: settled$Node
-    │       │   │   └── body[2]: leave @26
+    │       │   │   └── body[2]: leave @30
     │       │   └── layout: settled$Node
-    │       ├── body[16] > eval > call:
+    │       ├── body[17] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -269,12 +302,13 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #24 : ptr
+    │       │       │       └── base: local #28 : ptr
     │       │       └── right: 100 : i64
-    │       ├── body[17] > eval > call:
+    │       ├── body[18] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -285,16 +319,17 @@
     │       │       │       └── base > call:
     │       │       │           ├── type: ptr
     │       │       │           ├── fn: settled$larger(&settled$Node, &settled$Node)
-    │       │       │           ├── args[0]: address of #4 : ptr
-    │       │       │           └── args[1]: address of #23 : ptr
+    │       │       │           ├── args[0]: address of #9 : ptr
+    │       │       │           └── args[1]: address of #27 : ptr
     │       │       └── right: 100 : i64
-    │       ├── body[18] > assign:
-    │       │   ├── place: #6
-    │       │   └── value: address of #23 : ptr
-    │       ├── body[19] > eval > call:
+    │       ├── body[19] > assign:
+    │       │   ├── place: #10
+    │       │   └── value: address of #27 : ptr
+    │       ├── body[20] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -302,55 +337,55 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #6 : ptr
+    │       │       │       └── base: local #10 : ptr
     │       │       └── right: 100 : i64
-    │       ├── body[20] > hold:
-    │       │   ├── local: #35
+    │       ├── body[21] > hold:
+    │       │   ├── local: #39
     │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: packed {{i64}, ref}
-    │       │   │   ├── label: @33
-    │       │   │   ├── result: #34
+    │       │   │   ├── label: @37
+    │       │   │   ├── result: #38
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #28
-    │       │   │   │   └── value: address of #4 : ptr
-    │       │   │   ├── body[1] > hold:
     │       │   │   │   ├── local: #32
+    │       │   │   │   └── value: address of #9 : ptr
+    │       │   │   ├── body[1] > hold:
+    │       │   │   │   ├── local: #36
     │       │   │   │   ├── scope: %5
     │       │   │   │   ├── value > expand:
     │       │   │   │   │   ├── type: {i64}
-    │       │   │   │   │   ├── label: @30
-    │       │   │   │   │   ├── result: #31
+    │       │   │   │   │   ├── label: @34
+    │       │   │   │   │   ├── result: #35
     │       │   │   │   │   ├── body[0] > let:
-    │       │   │   │   │   │   ├── local: #29
+    │       │   │   │   │   │   ├── local: #33
     │       │   │   │   │   │   └── value: 5 : i64
     │       │   │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   │   ├── place: #31
+    │       │   │   │   │   │   ├── place: #35
     │       │   │   │   │   │   └── value > escape:
-    │       │   │   │   │   │       ├── exit: @30
+    │       │   │   │   │   │       ├── exit: @34
     │       │   │   │   │   │       ├── value > record:
     │       │   │   │   │   │       │   ├── type: {i64}
-    │       │   │   │   │   │       │   └── members[0] > member 0: local #29 : i64
+    │       │   │   │   │   │       │   └── members[0] > member 0: local #33 : i64
     │       │   │   │   │   │       └── layout: settled$Node
-    │       │   │   │   │   └── body[2]: leave @30
+    │       │   │   │   │   └── body[2]: leave @34
     │       │   │   │   └── layout: ^settled$Node
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #34
+    │       │   │   │   ├── place: #38
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @33
+    │       │   │   │       ├── exit: @37
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: packed {{i64}, ref}
     │       │   │   │       │   ├── members[0] > member 1 > convert:
     │       │   │   │       │   │   ├── type: ref
-    │       │   │   │       │   │   └── value: local #28 : ptr
+    │       │   │   │       │   │   └── value: local #32 : ptr
     │       │   │   │       │   └── members[1] > member 0 > take:
     │       │   │   │       │       ├── type: {i64}
-    │       │   │   │       │       ├── address: address of #32 : ptr
+    │       │   │   │       │       ├── address: address of #36 : ptr
     │       │   │   │       │       └── layout: settled$Node
     │       │   │   │       └── layout: settled$Car
-    │       │   │   └── body[3]: leave @33
+    │       │   │   └── body[3]: leave @37
     │       │   └── layout: settled$Car
-    │       ├── body[21] > eval > call:
+    │       ├── body[22] > eval > call:
     │       │   ├── type: void
     │       │   ├── fn: settled$bump(this settled$Node)
     │       │   └── args[0] > convert:
@@ -358,11 +393,12 @@
     │       │       └── value > member:
     │       │           ├── type: ref
     │       │           ├── index: 1
-    │       │           └── value: local #35 : packed {{i64}, ref}
-    │       ├── body[22] > eval > call:
+    │       │           └── value: local #39 : packed {{i64}, ref}
+    │       ├── body[23] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -370,22 +406,23 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: address of #4 : ptr
+    │       │       │       └── base: address of #9 : ptr
     │       │       └── right: 8 : i64
-    │       ├── body[23] > let:
-    │       │   ├── local: #36
+    │       ├── body[24] > let:
+    │       │   ├── local: #40
     │       │   └── value > offset:
     │       │       ├── within: packed {{i64}, ref}
     │       │       ├── path: 0
-    │       │       └── base: address of #35 : ptr
-    │       ├── body[24] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: settled$bump(this settled$Node)
-    │       │   └── args[0]: local #36 : ptr
+    │       │       └── base: address of #39 : ptr
     │       ├── body[25] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$bump(this settled$Node)
+    │       │   └── args[0]: local #40 : ptr
+    │       ├── body[26] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -396,34 +433,35 @@
     │       │       │       └── base > offset:
     │       │       │           ├── within: packed {{i64}, ref}
     │       │       │           ├── path: 0
-    │       │       │           └── base: address of #35 : ptr
+    │       │       │           └── base: address of #39 : ptr
     │       │       └── right: 6 : i64
-    │       ├── body[26] > overwrite:
+    │       ├── body[27] > overwrite:
     │       │   ├── address > offset:
     │       │   │   ├── within: packed {{i64}, ref}
     │       │   │   ├── path: 0
-    │       │   │   └── base: address of #35 : ptr
+    │       │   │   └── base: address of #39 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: {i64}
-    │       │   │   ├── label: @38
-    │       │   │   ├── result: #39
+    │       │   │   ├── label: @42
+    │       │   │   ├── result: #43
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #37
+    │       │   │   │   ├── local: #41
     │       │   │   │   └── value: 50 : i64
     │       │   │   ├── body[1] > assign:
-    │       │   │   │   ├── place: #39
+    │       │   │   │   ├── place: #43
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @38
+    │       │   │   │       ├── exit: @42
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   └── members[0] > member 0: local #37 : i64
+    │       │   │   │       │   └── members[0] > member 0: local #41 : i64
     │       │   │   │       └── layout: settled$Node
-    │       │   │   └── body[2]: leave @38
+    │       │   │   └── body[2]: leave @42
     │       │   └── layout: settled$Node
-    │       ├── body[27] > eval > call:
+    │       ├── body[28] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -431,57 +469,58 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #36 : ptr
+    │       │       │       └── base: local #40 : ptr
     │       │       └── right: 50 : i64
-    │       ├── body[28] > overwrite:
-    │       │   ├── address: address of #35 : ptr
+    │       ├── body[29] > overwrite:
+    │       │   ├── address: address of #39 : ptr
     │       │   ├── value > expand:
     │       │   │   ├── type: packed {{i64}, ref}
-    │       │   │   ├── label: @45
-    │       │   │   ├── result: #46
+    │       │   │   ├── label: @49
+    │       │   │   ├── result: #50
     │       │   │   ├── body[0] > let:
-    │       │   │   │   ├── local: #40
-    │       │   │   │   └── value: address of #23 : ptr
-    │       │   │   ├── body[1] > hold:
     │       │   │   │   ├── local: #44
+    │       │   │   │   └── value: address of #27 : ptr
+    │       │   │   ├── body[1] > hold:
+    │       │   │   │   ├── local: #48
     │       │   │   │   ├── scope: %5
     │       │   │   │   ├── value > expand:
     │       │   │   │   │   ├── type: {i64}
-    │       │   │   │   │   ├── label: @42
-    │       │   │   │   │   ├── result: #43
+    │       │   │   │   │   ├── label: @46
+    │       │   │   │   │   ├── result: #47
     │       │   │   │   │   ├── body[0] > let:
-    │       │   │   │   │   │   ├── local: #41
+    │       │   │   │   │   │   ├── local: #45
     │       │   │   │   │   │   └── value: 60 : i64
     │       │   │   │   │   ├── body[1] > assign:
-    │       │   │   │   │   │   ├── place: #43
+    │       │   │   │   │   │   ├── place: #47
     │       │   │   │   │   │   └── value > escape:
-    │       │   │   │   │   │       ├── exit: @42
+    │       │   │   │   │   │       ├── exit: @46
     │       │   │   │   │   │       ├── value > record:
     │       │   │   │   │   │       │   ├── type: {i64}
-    │       │   │   │   │   │       │   └── members[0] > member 0: local #41 : i64
+    │       │   │   │   │   │       │   └── members[0] > member 0: local #45 : i64
     │       │   │   │   │   │       └── layout: settled$Node
-    │       │   │   │   │   └── body[2]: leave @42
+    │       │   │   │   │   └── body[2]: leave @46
     │       │   │   │   └── layout: ^settled$Node
     │       │   │   ├── body[2] > assign:
-    │       │   │   │   ├── place: #46
+    │       │   │   │   ├── place: #50
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @45
+    │       │   │   │       ├── exit: @49
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: packed {{i64}, ref}
     │       │   │   │       │   ├── members[0] > member 1 > convert:
     │       │   │   │       │   │   ├── type: ref
-    │       │   │   │       │   │   └── value: local #40 : ptr
+    │       │   │   │       │   │   └── value: local #44 : ptr
     │       │   │   │       │   └── members[1] > member 0 > take:
     │       │   │   │       │       ├── type: {i64}
-    │       │   │   │       │       ├── address: address of #44 : ptr
+    │       │   │   │       │       ├── address: address of #48 : ptr
     │       │   │   │       │       └── layout: settled$Node
     │       │   │   │       └── layout: settled$Car
-    │       │   │   └── body[3]: leave @45
+    │       │   │   └── body[3]: leave @49
     │       │   └── layout: settled$Car
-    │       ├── body[29] > eval > call:
+    │       ├── body[30] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -489,12 +528,13 @@
     │       │       │   └── ptr > offset:
     │       │       │       ├── within: {i64}
     │       │       │       ├── path: 0
-    │       │       │       └── base: local #36 : ptr
+    │       │       │       └── base: local #40 : ptr
     │       │       └── right: 60 : i64
-    │       ├── body[30] > eval > call:
+    │       ├── body[31] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -507,57 +547,58 @@
     │       │       │           └── value > member:
     │       │       │               ├── type: ref
     │       │       │               ├── index: 1
-    │       │       │               └── value: local #35 : packed {{i64}, ref}
+    │       │       │               └── value: local #39 : packed {{i64}, ref}
     │       │       └── right: 100 : i64
-    │       ├── body[31] > hold:
-    │       │   ├── local: #50
+    │       ├── body[32] > hold:
+    │       │   ├── local: #54
     │       │   ├── scope: %5
     │       │   ├── value > case:
     │       │   │   ├── type: packed <{i64} | void>
     │       │   │   ├── index: 0
     │       │   │   └── payload > expand:
     │       │   │       ├── type: {i64}
-    │       │   │       ├── label: @48
-    │       │   │       ├── result: #49
+    │       │   │       ├── label: @52
+    │       │   │       ├── result: #53
     │       │   │       ├── body[0] > let:
-    │       │   │       │   ├── local: #47
+    │       │   │       │   ├── local: #51
     │       │   │       │   └── value: 30 : i64
     │       │   │       ├── body[1] > assign:
-    │       │   │       │   ├── place: #49
+    │       │   │       │   ├── place: #53
     │       │   │       │   └── value > escape:
-    │       │   │       │       ├── exit: @48
+    │       │   │       │       ├── exit: @52
     │       │   │       │       ├── value > record:
     │       │   │       │       │   ├── type: {i64}
-    │       │   │       │       │   └── members[0] > member 0: local #47 : i64
+    │       │   │       │       │   └── members[0] > member 0: local #51 : i64
     │       │   │       │       └── layout: settled$Node
-    │       │   │       └── body[2]: leave @48
+    │       │   │       └── body[2]: leave @52
     │       │   └── layout: settled$Holder
-    │       ├── body[32] > eval > call:
+    │       ├── body[33] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > expand:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
     │       │       ├── type: i1
-    │       │       ├── label: @51
-    │       │       ├── result: #52
+    │       │       ├── label: @55
+    │       │       ├── result: #56
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #53
-    │       │       │   └── value: address of #50 : ptr
+    │       │       │   ├── local: #57
+    │       │       │   └── value: address of #54 : ptr
     │       │       └── body[1] > switch:
     │       │           ├── value > deref:
     │       │           │   ├── type: packed <{i64} | void>
-    │       │           │   └── ptr: local #53 : ptr
+    │       │           │   └── ptr: local #57 : ptr
     │       │           ├── cases[0] > case 0[0] > let:
-    │       │           │   ├── local: #54
+    │       │           │   ├── local: #58
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <{i64} | void>
     │       │           │       ├── path: 0
-    │       │           │       └── base: local #53 : ptr
+    │       │           │       └── base: local #57 : ptr
     │       │           ├── cases[0] > case 0[1] > eval > call:
     │       │           │   ├── type: void
     │       │           │   ├── fn: settled$bump(this settled$Node)
-    │       │           │   └── args[0]: local #54 : ptr
+    │       │           │   └── args[0]: local #58 : ptr
     │       │           ├── cases[0] > case 0[2] > assign:
-    │       │           │   ├── place: #52
+    │       │           │   ├── place: #56
     │       │           │   └── value > binary:
     │       │           │       ├── type: i1
     │       │           │       ├── op: ==
@@ -566,41 +607,42 @@
     │       │           │       │   └── ptr > offset:
     │       │           │       │       ├── within: {i64}
     │       │           │       │       ├── path: 0
-    │       │           │       │       └── base: local #54 : ptr
+    │       │           │       │       └── base: local #58 : ptr
     │       │           │       └── right: 31 : i64
-    │       │           ├── cases[0] > case 0[3]: leave @51
+    │       │           ├── cases[0] > case 0[3]: leave @55
     │       │           ├── cases[1] > case 1[0] > let:
-    │       │           │   ├── local: #55
-    │       │           │   └── value > offset:
-    │       │           │       ├── within: packed <{i64} | void>
-    │       │           │       ├── path: 1
-    │       │           │       └── base: local #53 : ptr
-    │       │           ├── cases[1] > case 1[1] > assign:
-    │       │           │   ├── place: #52
-    │       │           │   └── value: false : i1
-    │       │           └── cases[1] > case 1[2]: leave @51
-    │       ├── body[33] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > expand:
-    │       │       ├── type: i1
-    │       │       ├── label: @56
-    │       │       ├── result: #57
-    │       │       ├── body[0] > let:
-    │       │       │   ├── local: #58
-    │       │       │   └── value: address of #50 : ptr
-    │       │       └── body[1] > switch:
-    │       │           ├── value > deref:
-    │       │           │   ├── type: packed <{i64} | void>
-    │       │           │   └── ptr: local #58 : ptr
-    │       │           ├── cases[0] > case 0[0] > let:
     │       │           │   ├── local: #59
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <{i64} | void>
+    │       │           │       ├── path: 1
+    │       │           │       └── base: local #57 : ptr
+    │       │           ├── cases[1] > case 1[1] > assign:
+    │       │           │   ├── place: #56
+    │       │           │   └── value: false : i1
+    │       │           └── cases[1] > case 1[2]: leave @55
+    │       ├── body[34] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @60
+    │       │       ├── result: #61
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #62
+    │       │       │   └── value: address of #54 : ptr
+    │       │       └── body[1] > switch:
+    │       │           ├── value > deref:
+    │       │           │   ├── type: packed <{i64} | void>
+    │       │           │   └── ptr: local #62 : ptr
+    │       │           ├── cases[0] > case 0[0] > let:
+    │       │           │   ├── local: #63
+    │       │           │   └── value > offset:
+    │       │           │       ├── within: packed <{i64} | void>
     │       │           │       ├── path: 0
-    │       │           │       └── base: local #58 : ptr
+    │       │           │       └── base: local #62 : ptr
     │       │           ├── cases[0] > case 0[1] > assign:
-    │       │           │   ├── place: #57
+    │       │           │   ├── place: #61
     │       │           │   └── value > binary:
     │       │           │       ├── type: i1
     │       │           │       ├── op: ==
@@ -609,68 +651,69 @@
     │       │           │       │   └── ptr > offset:
     │       │           │       │       ├── within: {i64}
     │       │           │       │       ├── path: 0
-    │       │           │       │       └── base: local #59 : ptr
+    │       │           │       │       └── base: local #63 : ptr
     │       │           │       └── right: 31 : i64
-    │       │           ├── cases[0] > case 0[2]: leave @56
+    │       │           ├── cases[0] > case 0[2]: leave @60
     │       │           ├── cases[1] > case 1[0] > let:
-    │       │           │   ├── local: #60
+    │       │           │   ├── local: #64
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <{i64} | void>
     │       │           │       ├── path: 1
-    │       │           │       └── base: local #58 : ptr
+    │       │           │       └── base: local #62 : ptr
     │       │           ├── cases[1] > case 1[1] > assign:
-    │       │           │   ├── place: #57
+    │       │           │   ├── place: #61
     │       │           │   └── value: false : i1
-    │       │           └── cases[1] > case 1[2]: leave @56
-    │       ├── body[34] > eval > call:
+    │       │           └── cases[1] > case 1[2]: leave @60
+    │       ├── body[35] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > expand:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
     │       │       ├── type: i1
-    │       │       ├── label: @61
-    │       │       ├── result: #62
+    │       │       ├── label: @65
+    │       │       ├── result: #66
     │       │       ├── body[0] > hold:
-    │       │       │   ├── local: #66
+    │       │       │   ├── local: #70
     │       │       │   ├── scope: %5
     │       │       │   ├── value > case:
     │       │       │   │   ├── type: packed <{i64} | void>
     │       │       │   │   ├── index: 0
     │       │       │   │   └── payload > expand:
     │       │       │   │       ├── type: {i64}
-    │       │       │   │       ├── label: @64
-    │       │       │   │       ├── result: #65
+    │       │       │   │       ├── label: @68
+    │       │       │   │       ├── result: #69
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #63
+    │       │       │   │       │   ├── local: #67
     │       │       │   │       │   └── value: 40 : i64
     │       │       │   │       ├── body[1] > assign:
-    │       │       │   │       │   ├── place: #65
+    │       │       │   │       │   ├── place: #69
     │       │       │   │       │   └── value > escape:
-    │       │       │   │       │       ├── exit: @64
+    │       │       │   │       │       ├── exit: @68
     │       │       │   │       │       ├── value > record:
     │       │       │   │       │       │   ├── type: {i64}
-    │       │       │   │       │       │   └── members[0] > member 0: local #63 : i64
+    │       │       │   │       │       │   └── members[0] > member 0: local #67 : i64
     │       │       │   │       │       └── layout: settled$Node
-    │       │       │   │       └── body[2]: leave @64
+    │       │       │   │       └── body[2]: leave @68
     │       │       │   └── layout: settled$Holder
     │       │       ├── body[1] > let:
-    │       │       │   ├── local: #67
-    │       │       │   └── value: address of #66 : ptr
+    │       │       │   ├── local: #71
+    │       │       │   └── value: address of #70 : ptr
     │       │       └── body[2] > switch:
     │       │           ├── value > deref:
     │       │           │   ├── type: packed <{i64} | void>
-    │       │           │   └── ptr: local #67 : ptr
+    │       │           │   └── ptr: local #71 : ptr
     │       │           ├── cases[0] > case 0[0] > let:
-    │       │           │   ├── local: #68
+    │       │           │   ├── local: #72
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <{i64} | void>
     │       │           │       ├── path: 0
-    │       │           │       └── base: local #67 : ptr
+    │       │           │       └── base: local #71 : ptr
     │       │           ├── cases[0] > case 0[1] > eval > call:
     │       │           │   ├── type: void
     │       │           │   ├── fn: settled$bump(this settled$Node)
-    │       │           │   └── args[0]: local #68 : ptr
+    │       │           │   └── args[0]: local #72 : ptr
     │       │           ├── cases[0] > case 0[2] > assign:
-    │       │           │   ├── place: #62
+    │       │           │   ├── place: #66
     │       │           │   └── value > binary:
     │       │           │       ├── type: i1
     │       │           │       ├── op: ==
@@ -679,30 +722,30 @@
     │       │           │       │   └── ptr > offset:
     │       │           │       │       ├── within: {i64}
     │       │           │       │       ├── path: 0
-    │       │           │       │       └── base: local #68 : ptr
+    │       │           │       │       └── base: local #72 : ptr
     │       │           │       └── right: 41 : i64
-    │       │           ├── cases[0] > case 0[3]: leave @61
+    │       │           ├── cases[0] > case 0[3]: leave @65
     │       │           ├── cases[1] > case 1[0] > let:
-    │       │           │   ├── local: #69
+    │       │           │   ├── local: #73
     │       │           │   └── value > offset:
     │       │           │       ├── within: packed <{i64} | void>
     │       │           │       ├── path: 1
-    │       │           │       └── base: local #67 : ptr
+    │       │           │       └── base: local #71 : ptr
     │       │           ├── cases[1] > case 1[1] > assign:
-    │       │           │   ├── place: #62
+    │       │           │   ├── place: #66
     │       │           │   └── value: false : i1
-    │       │           └── cases[1] > case 1[2]: leave @61
-    │       ├── body[35] > let:
-    │       │   ├── local: #70
-    │       │   └── value: 0 : i64
+    │       │           └── cases[1] > case 1[2]: leave @65
     │       ├── body[36] > let:
-    │       │   ├── local: #71
+    │       │   ├── local: #74
+    │       │   └── value: 0 : i64
+    │       ├── body[37] > let:
+    │       │   ├── local: #75
     │       │   └── value: 1 : i64
-    │       ├── body[37] > eval > expand:
+    │       ├── body[38] > eval > expand:
     │       │   ├── type: void
-    │       │   ├── label: @73
+    │       │   ├── label: @77
     │       │   ├── body[0] > let:
-    │       │   │   ├── local: #72
+    │       │   │   ├── local: #76
     │       │   │   └── value: 100000 : i64
     │       │   ├── body[1] > repeat:
     │       │   │   ├── count > binary:
@@ -711,75 +754,76 @@
     │       │   │   │   ├── left > binary:
     │       │   │   │   │   ├── type: i64
     │       │   │   │   │   ├── op: +
-    │       │   │   │   │   ├── left: local #72 : i64
+    │       │   │   │   │   ├── left: local #76 : i64
     │       │   │   │   │   └── right > flip:
     │       │   │   │   │       ├── type: i64
-    │       │   │   │   │       └── value: local #71 : i64
+    │       │   │   │   │       └── value: local #75 : i64
     │       │   │   │   └── right: 1 : i64
     │       │   │   ├── body[0] > if:
     │       │   │   │   ├── cond: true : i1
     │       │   │   │   └── body[0] > scope:
-    │       │   │   │       ├── id: %79
+    │       │   │   │       ├── id: %83
     │       │   │   │       ├── body[0] > hold:
-    │       │   │   │       │   ├── local: #78
-    │       │   │   │       │   ├── scope: %79
+    │       │   │   │       │   ├── local: #82
+    │       │   │   │       │   ├── scope: %83
     │       │   │   │       │   ├── value > expand:
     │       │   │   │       │   │   ├── type: {i64}
-    │       │   │   │       │   │   ├── label: @76
-    │       │   │   │       │   │   ├── result: #77
+    │       │   │   │       │   │   ├── label: @80
+    │       │   │   │       │   │   ├── result: #81
     │       │   │   │       │   │   ├── body[0] > assign:
-    │       │   │   │       │   │   │   ├── place: #77
+    │       │   │   │       │   │   │   ├── place: #81
     │       │   │   │       │   │   │   └── value > escape:
-    │       │   │   │       │   │   │       ├── exit: @76
+    │       │   │   │       │   │   │       ├── exit: @80
     │       │   │   │       │   │   │       ├── value > record:
     │       │   │   │       │   │   │       │   ├── type: {i64}
-    │       │   │   │       │   │   │       │   └── members[0] > member 0: local #71 : i64
+    │       │   │   │       │   │   │       │   └── members[0] > member 0: local #75 : i64
     │       │   │   │       │   │   │       └── layout: settled$Node
-    │       │   │   │       │   │   └── body[1]: leave @76
+    │       │   │   │       │   │   └── body[1]: leave @80
     │       │   │   │       │   └── layout: settled$Node
     │       │   │   │       ├── body[1] > let:
-    │       │   │   │       │   ├── local: #80
-    │       │   │   │       │   └── value: address of #78 : ptr
+    │       │   │   │       │   ├── local: #84
+    │       │   │   │       │   └── value: address of #82 : ptr
     │       │   │   │       └── body[2] > assign:
-    │       │   │   │           ├── place: #70
+    │       │   │   │           ├── place: #74
     │       │   │   │           └── value > binary:
     │       │   │   │               ├── type: i64
     │       │   │   │               ├── op: +
-    │       │   │   │               ├── left: local #70 : i64
+    │       │   │   │               ├── left: local #74 : i64
     │       │   │   │               └── right > expand:
     │       │   │   │                   ├── type: i64
-    │       │   │   │                   ├── label: @82
-    │       │   │   │                   ├── result: #83
+    │       │   │   │                   ├── label: @86
+    │       │   │   │                   ├── result: #87
     │       │   │   │                   ├── body[0] > let:
-    │       │   │   │                   │   ├── local: #81
-    │       │   │   │                   │   └── value: local #80 : ptr
+    │       │   │   │                   │   ├── local: #85
+    │       │   │   │                   │   └── value: local #84 : ptr
     │       │   │   │                   ├── body[1] > assign:
-    │       │   │   │                   │   ├── place: #83
+    │       │   │   │                   │   ├── place: #87
     │       │   │   │                   │   └── value > deref:
     │       │   │   │                   │       ├── type: i64
     │       │   │   │                   │       └── ptr > offset:
     │       │   │   │                   │           ├── within: {i64}
     │       │   │   │                   │           ├── path: 0
-    │       │   │   │                   │           └── base: local #81 : ptr
-    │       │   │   │                   └── body[2]: leave @82
+    │       │   │   │                   │           └── base: local #85 : ptr
+    │       │   │   │                   └── body[2]: leave @86
     │       │   │   └── body[1] > assign:
-    │       │   │       ├── place: #71
+    │       │   │       ├── place: #75
     │       │   │       └── value > binary:
     │       │   │           ├── type: i64
     │       │   │           ├── op: +
-    │       │   │           ├── left: local #71 : i64
+    │       │   │           ├── left: local #75 : i64
     │       │   │           └── right: 1 : i64
     │       │   ├── body[2] > eval: unit : void
-    │       │   └── body[3]: leave @73
-    │       ├── body[38] > eval > call:
+    │       │   └── body[3]: leave @77
+    │       ├── body[39] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: settled$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: settled$check(this settled$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
-    │       │       ├── left: local #70 : i64
+    │       │       ├── left: local #74 : i64
     │       │       └── right: 5000050000 : i64
-    │       └── body[39] > return: unit : void
+    │       └── body[40] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: settled$bump(this settled$Node)
     │   ├── params[0]: local #1 : ptr
@@ -798,35 +842,36 @@
     │   │       └── right: 1 : i64
     │   └── body[1] > return: unit : void
     ├── funcs[3] > func:
-    │   ├── symbol: settled$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: settled$check(this settled$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     └── funcs[4] > func:
         ├── symbol: settled$larger(&settled$Node, &settled$Node)

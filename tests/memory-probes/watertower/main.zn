@@ -21,17 +21,23 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not, in
 /// one print: spawned readers report at once, and a line written in two
 /// prints can have another reader's line land in the middle.
-Unit check(label String, ok Bool) {
-	@controlflow$branch(ok, { say(@operators$concat(label, String.escaped(" yes\n"))); });
-	@controlflow$branch(@operators$not(ok), { say(@operators$concat(label, String.escaped(" NO\n"))); });
+Unit check(this Out, label String, ok Bool) mut {
+	@controlflow$branch(ok, { this!say(@operators$concat(label, String.escaped(" yes\n"))); });
+	@controlflow$branch(@operators$not(ok), { this!say(@operators$concat(label, String.escaped(" NO\n"))); });
 	return Unit();
 }
 alias Block = @concepts$Block[@primitives$Unit];
@@ -41,9 +47,13 @@ Unit inner(body Block) {
 }
 type Port = #struct { n Int; label String; }
 Port(n Int, label String) => init{ n; label; }
-/// Reads the port many times, adding what it sees, and reports whether
+/// Whether a spawned reader saw its port intact, which the caller reports.
+type Seen = struct { ok Bool; }
+Seen() => init{ ok = false; }
+
+/// Reads the port many times, adding what it sees, and records whether
 /// every read saw it intact.
-Unit report(port &Port, times Int, expect Int) {
+Unit report(this Seen, port &Port, times Int, expect Int) mut {
 	total Int(0);
 	i Int(1);
 	i!to(times) {
@@ -51,19 +61,23 @@ Unit report(port &Port, times Int, expect Int) {
 			total = @operators$add(total, port.n);
 		}
 	}
-	check(String("a spawned reader saw its port"), @operators$equal(total, expect));
+	this.ok = @operators$equal(total, expect);
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	k Int(1);
 	k!to(Int(5)) {
+		first Seen();
+		second Seen();
 		inner({
 			near Port(Int(1), @operators$concat(String("still"), String(" here")));
 			other Port(Int(2), @operators$concat(String("still"), String(" here")));
-			spawn report(near, Int(200000), Int(200000));
-			spawn report(other, Int(200000), Int(400000));
+			spawn first!report(near, Int(200000), Int(200000));
+			spawn second!report(other, Int(200000), Int(400000));
 		});
+		out!check(String("a spawned reader saw its port"), first.ok);
+		out!check(String("a spawned reader saw its port"), second.ok);
 		// The next pass reuses the slots; a read after the drain would see a
 		// different port.
 	}

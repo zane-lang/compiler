@@ -41,16 +41,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
-Int size(fallback Int) {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int size(runtime @runtime$Runtime, fallback Int) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), I64(1)), {
 		return fallback;
 	});
 	return Int(args[I64(1)]:parseI64() ?? fallback._value);
 }
 
-Unit say(text String) {
-	@program$console!print(@operators$concat(text, String.escaped("\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\n")));
 	return Unit();
 }
 
@@ -141,8 +147,8 @@ Unit round(this State, seed Int) mut {
 	return Unit();
 }
 
-Unit main() {
-	bytes Int = size(Int(1000)) / Int(20);
+Unit main(out Out, runtime @runtime$Runtime) {
+	bytes Int = size(runtime, Int(1000)) / Int(20);
 	state State(@operators$lessThan(bytes._value, I64(0)));
 	@controlflow$branch(@operators$lessThan(bytes._value, I64(1)), {
 		bytes = Int(1);
@@ -152,6 +158,6 @@ Unit main() {
 	r!to(Int(20)) {
 		state!round(r);
 	}
-	say(String(state.checksum._value));
+	out!say(String(state.checksum._value));
 	return Unit();
 }

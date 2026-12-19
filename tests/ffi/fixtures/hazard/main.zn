@@ -14,16 +14,22 @@ alias String = @primitives$String;
 
 I64 next() foreign "zane_counter_next";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	show(String(next()));
-	show(String(next()));
-	show(String(next()));
+Unit main(out Out) {
+	out!show(String(next()));
+	out!show(String(next()));
+	out!show(String(next()));
 	next();
 	return Unit();
 }

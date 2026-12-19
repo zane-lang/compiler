@@ -1,7 +1,7 @@
 File "fixtures/reject/positions/app/main.zn", line 17, characters 23-28:
 17 | I64 capabilityParam(c io$Io) foreign "capability_param";
    |                       ^^^^^
-Error: a foreign capability stands in a foreign verb only as the subject of a method (ffi.md §4.4)
+Error: a foreign capability stands in a foreign verb only as the subject of a method (ffi.md §3.7, §5.1)
 File "fixtures/reject/positions/app/main.zn", line 18, characters 23-27:
 18 | I64 dataWritable(this Data) foreign "data_writable";
    |                       ^^^^
@@ -21,24 +21,52 @@ Error: C receives a writable pointer to `data_t` here (ffi.md §4.2, §4.4), and
 File "fixtures/reject/positions/app/main.zn", line 22, characters 1-7:
 22 | ^io$Io capabilityResult() foreign "capability_result";
    | ^^^^^^
-Error: no foreign verb returns a foreign capability: one is made only by a foreign variable (ffi.md §4.2)
-File "fixtures/reject/positions/io/io.zn", line 15, characters 1-63:
-15 | type Mixed = #handle{ cType = "port_t"; free = "port_close"; }
+Error: no foreign verb returns a foreign capability: its one instance is its C global, which an entry point receives (ffi.md §5.1)
+File "fixtures/reject/positions/app/main.zn", line 38, characters 17-21:
+38 |     s ^io$Sub = mine!io$sub();
+   |                 ^^^^
+Error: a `!` call writes its subject, and `mine` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 44, characters 17-21:
+44 |     s ^io$Sub = mine!io$sub();
+   |                 ^^^^
+Error: a `!` call writes its subject, and `mine` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 57, characters 5-8:
+57 |     box!poke();
+   |     ^^^
+Error: a `!` call writes its subject, and `box` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 86, characters 17-21:
+86 |     s ^io$Sub = view!io$sub();
+   |                 ^^^^
+Error: a `!` call writes its subject, and `view` reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 97, characters 17-27:
+97 |     s ^io$Sub = pass(port)!io$sub();
+   |                 ^^^^^^^^^^
+Error: a `!` call writes its subject, and the temporary it is called on reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/app/main.zn", line 102, characters 5-14:
+102 |     Box(port)!poke();
+    |     ^^^^^^^^^
+Error: a `!` call writes its subject, and the temporary it is called on reaches an outside handle of the capability `io$Io`, which a verb writes only where it may write that capability: in an entry point's body holding it as a capability parameter, or in a `mut` method whose `this` reaches it (effects.md §3)
+File "fixtures/reject/positions/io/io.zn", line 18, characters 1-63:
+18 | type Mixed = #handle{ cType = "port_t"; free = "port_close"; }
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `Mixed` is made by `fromIo`, a method on a foreign capability, and by `plain`, which is not one: the handle would be outside state and program state at once (ffi.md §4.2)
-File "fixtures/reject/positions/io/io.zn", line 17, characters 1-40:
-17 | ^Port open(this Io) foreign "port_open";
+Error: `Mixed` is made by `fromIo`, a method on a foreign capability or an outside handle, and by `plain`, which is not one: the handle would be outside state and program state at once (ffi.md §4.2)
+File "fixtures/reject/positions/io/io.zn", line 19, characters 1-64:
+19 | type Shared = #handle{ cType = "port_t"; free = "port_close"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `Shared` would belong to two foreign capabilities, `Io` and `Other`: an outside handle's state is part of one capability's (ffi.md §4.2)
+File "fixtures/reject/positions/io/io.zn", line 22, characters 1-40:
+22 | ^Port open(this Io) foreign "port_open";
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: `Port` is an outside handle, which only a `mut` method on a foreign capability makes: opening one is a write to outside state (ffi.md §5.3)
-File "fixtures/reject/positions/io/io.zn", line 18, characters 18-22:
-18 | I64 subject(this Port) foreign "port_subject";
-   |                  ^^^^
-Error: an outside handle is no subject of a foreign verb; it is passed to a method on the foreign capability that reaches its state (ffi.md §4.4)
-File "fixtures/reject/positions/io/io.zn", line 19, characters 20-24:
-19 | I64 outsideParam(p Port) foreign "port_param";
+Error: `Port` is an outside handle, which only a `mut` method on the foreign capability it belongs to, or on an outside handle that belongs to it, makes: opening one is a write to outside state (ffi.md §5.3)
+File "fixtures/reject/positions/io/io.zn", line 26, characters 29-33:
+26 | I64 elsewhere(this Other, p Port) foreign "port_elsewhere";
+   |                             ^^^^
+Error: an outside handle is passed only to a method on the foreign capability it belongs to, `Io`, which reaches its state; a method on the handle itself takes it as its subject (ffi.md §4.4)
+File "fixtures/reject/positions/io/io.zn", line 27, characters 20-24:
+27 | I64 outsideParam(p Port) foreign "port_param";
    |                    ^^^^
-Error: an outside handle is passed only to a method on a foreign capability, which reaches its state (ffi.md §4.4)
-File "fixtures/reject/positions/io/io.zn", line 23, characters 1-27:
-23 | Port(other ^Port) => other;
+Error: an outside handle is passed only to a method on the foreign capability it belongs to, `Io`, which reaches its state; a method on the handle itself takes it as its subject (ffi.md §4.4)
+File "fixtures/reject/positions/io/io.zn", line 33, characters 1-27:
+33 | Port(other ^Port) => other;
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: a foreign handle has no constructor: one is made only by a foreign verb that returns it, and a capability by a foreign variable (ffi.md §4.1, §4.2)
+Error: a foreign handle has no constructor: one is made only by a foreign verb that returns it, and a foreign capability's one instance is its C global (ffi.md §4.2, §5.1)

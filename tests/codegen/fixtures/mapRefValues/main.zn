@@ -26,14 +26,20 @@ type Key = struct { n I64; }
 Key(n I64) => init{ n; }
 Bool ==(left Key, right Key) => @operators$equal(left.n, right.n);
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -41,14 +47,14 @@ Unit check(ok Bool) {
 Bool same(a I64, b I64) => @operators$equal(a, b);
 
 /// `n`, after printing `label`.
-I64 tick(label String, n I64) {
-	@program$console!print(label);
+I64 tick(this Out, label String, n I64) mut {
+	this.console!print(label);
 	return n;
 }
 
 /// `j`, after printing `label`.
-&Jar pick(label String, j &Jar) {
-	@program$console!print(label);
+&Jar pick(this Out, label String, j &Jar) mut {
+	this.console!print(label);
 	return j;
 }
 
@@ -67,27 +73,27 @@ I64 firstLast(values @concepts$Map[Key, &Jar]) {
 	return @operators$add(@operators$multiply(refs[I64(1)].beans, I64(10)), refs[refs:size()].beans);
 }
 
-Unit main() {
+Unit main(out Out) {
 	red Jar(I64(1));
 	blue Jar(I64(2));
 	b &Jar = blue;
 	// Settled owners, `&` values, and both in one literal.
-	check(same(firstLast({ Key(I64(1)), red; Key(I64(2)), blue; }), I64(12)));
-	check(same(firstLast({ Key(I64(1)), b; Key(I64(2)), b; }), I64(22)));
-	check(same(firstLast({ Key(I64(1)), red; Key(I64(2)), b; }), I64(12)));
+	out!check(same(firstLast({ Key(I64(1)), red; Key(I64(2)), blue; }), I64(12)));
+	out!check(same(firstLast({ Key(I64(1)), b; Key(I64(2)), b; }), I64(22)));
+	out!check(same(firstLast({ Key(I64(1)), red; Key(I64(2)), b; }), I64(12)));
 	// The second `1` replaces the first reference in place: blue, then red.
-	check(same(firstLast({ Key(I64(1)), red; Key(I64(2)), red; Key(I64(1)), b; }), I64(21)));
+	out!check(same(firstLast({ Key(I64(1)), red; Key(I64(2)), red; Key(I64(1)), b; }), I64(21)));
 	// The references name the owners, which stay where they are.
 	held ListRef[&Jar] = @primitives$ListRef.refValues({ Key(I64(1)), red; Key(I64(2)), b; });
 	red.beans = I64(5);
-	check(same(@operators$add(@operators$multiply(held[I64(1)].beans, I64(10)), held[I64(2)].beans), I64(52)));
-	check(same(red.beans, I64(5)));
+	out!check(same(@operators$add(@operators$multiply(held[I64(1)].beans, I64(10)), held[I64(2)].beans), I64(52)));
+	out!check(same(red.beans, I64(5)));
 	// Passed on as a parameter; each entry runs once, key before value.
 	n I64 = tally({
-		Key(tick(String("k1"), I64(3))), pick(String("v1"), red);
-		Key(tick(String("k2"), I64(4))), pick(String("v2"), b);
+		Key(out!tick(String("k1"), I64(3))), out!pick(String("v1"), red);
+		Key(out!tick(String("k2"), I64(4))), out!pick(String("v2"), b);
 	});
-	@program$console!print(String.escaped("\n"));
-	check(same(n, I64(3002)));
+	out.console!print(String.escaped("\n"));
+	out!check(same(n, I64(3002)));
 	return Unit();
 }

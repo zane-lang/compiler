@@ -1,8 +1,12 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: shapes$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -15,1059 +19,1097 @@
     │   ├── symbol: shapes$main()
     │   ├── params:
     │   ├── ret: void
-    │   ├── body[0] > let:
-    │   │   ├── local: #5
-    │   │   └── value > expand:
-    │   │       ├── type: {i64, i64}
-    │   │       ├── label: @3
-    │   │       ├── result: #4
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #1
-    │   │       │   └── value: 1 : i64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #2
-    │   │       │   └── value: 2 : i64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #4
-    │   │       │   └── value > record:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── members[0] > member 0: local #1 : i64
-    │   │       │       └── members[1] > member 1: local #2 : i64
-    │   │       └── body[3]: leave @3
-    │   ├── body[1] > let:
-    │   │   ├── local: #6
-    │   │   └── value: local #5 : {i64, i64}
-    │   ├── body[2] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$scale(this shapes$Vec, %primitives$I64)
-    │   │   ├── args[0]: address of #6 : ptr
-    │   │   └── args[1]: 3 : i64
-    │   ├── body[3] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @12
-    │   │       ├── result: #13
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #11
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── label: @9
-    │   │       │       ├── result: #10
-    │   │       │       ├── body[0] > let:
-    │   │       │       │   ├── local: #7
-    │   │       │       │   └── value: 1 : i64
-    │   │       │       ├── body[1] > let:
-    │   │       │       │   ├── local: #8
-    │   │       │       │   └── value: 2 : i64
-    │   │       │       ├── body[2] > assign:
-    │   │       │       │   ├── place: #10
-    │   │       │       │   └── value > record:
-    │   │       │       │       ├── type: {i64, i64}
-    │   │       │       │       ├── members[0] > member 0: local #7 : i64
-    │   │       │       │       └── members[1] > member 1: local #8 : i64
-    │   │       │       └── body[3]: leave @9
-    │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #13
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: *
-    │   │       │       ├── left > binary:
-    │   │       │       │   ├── type: i1
-    │   │       │       │   ├── op: ==
-    │   │       │       │   ├── left > member:
-    │   │       │       │   │   ├── type: i64
-    │   │       │       │   │   ├── index: 0
-    │   │       │       │   │   └── value: local #5 : {i64, i64}
-    │   │       │       │   └── right > member:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #11 : {i64, i64}
-    │   │       │       └── right > binary:
-    │   │       │           ├── type: i1
-    │   │       │           ├── op: ==
-    │   │       │           ├── left > member:
-    │   │       │           │   ├── type: i64
-    │   │       │           │   ├── index: 1
-    │   │       │           │   └── value: local #5 : {i64, i64}
-    │   │       │           └── right > member:
-    │   │       │               ├── type: i64
-    │   │       │               ├── index: 1
-    │   │       │               └── value: local #11 : {i64, i64}
-    │   │       └── body[2]: leave @12
-    │   ├── body[4] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @19
-    │   │       ├── result: #20
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #18
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── label: @16
-    │   │       │       ├── result: #17
-    │   │       │       ├── body[0] > let:
-    │   │       │       │   ├── local: #14
-    │   │       │       │   └── value: 3 : i64
-    │   │       │       ├── body[1] > let:
-    │   │       │       │   ├── local: #15
-    │   │       │       │   └── value: 6 : i64
-    │   │       │       ├── body[2] > assign:
-    │   │       │       │   ├── place: #17
-    │   │       │       │   └── value > record:
-    │   │       │       │       ├── type: {i64, i64}
-    │   │       │       │       ├── members[0] > member 0: local #14 : i64
-    │   │       │       │       └── members[1] > member 1: local #15 : i64
-    │   │       │       └── body[3]: leave @16
-    │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #20
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: *
-    │   │       │       ├── left > binary:
-    │   │       │       │   ├── type: i1
-    │   │       │       │   ├── op: ==
-    │   │       │       │   ├── left > member:
-    │   │       │       │   │   ├── type: i64
-    │   │       │       │   │   ├── index: 0
-    │   │       │       │   │   └── value: local #6 : {i64, i64}
-    │   │       │       │   └── right > member:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #18 : {i64, i64}
-    │   │       │       └── right > binary:
-    │   │       │           ├── type: i1
-    │   │       │           ├── op: ==
-    │   │       │           ├── left > member:
-    │   │       │           │   ├── type: i64
-    │   │       │           │   ├── index: 1
-    │   │       │           │   └── value: local #6 : {i64, i64}
-    │   │       │           └── right > member:
-    │   │       │               ├── type: i64
-    │   │       │               ├── index: 1
-    │   │       │               └── value: local #18 : {i64, i64}
-    │   │       └── body[2]: leave @19
-    │   ├── body[5] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @33
-    │   │       ├── result: #34
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #27
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── label: @25
-    │   │       │       ├── result: #26
-    │   │       │       ├── body[0] > let:
-    │   │       │       │   ├── local: #23
-    │   │       │       │   └── value > binary:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left > member:
-    │   │       │       │       │   ├── type: i64
-    │   │       │       │       │   ├── index: 0
-    │   │       │       │       │   └── value: local #5 : {i64, i64}
-    │   │       │       │       └── right > member:
-    │   │       │       │           ├── type: i64
-    │   │       │       │           ├── index: 0
-    │   │       │       │           └── value: local #6 : {i64, i64}
-    │   │       │       ├── body[1] > let:
-    │   │       │       │   ├── local: #24
-    │   │       │       │   └── value > binary:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left > member:
-    │   │       │       │       │   ├── type: i64
-    │   │       │       │       │   ├── index: 1
-    │   │       │       │       │   └── value: local #5 : {i64, i64}
-    │   │       │       │       └── right > member:
-    │   │       │       │           ├── type: i64
-    │   │       │       │           ├── index: 1
-    │   │       │       │           └── value: local #6 : {i64, i64}
-    │   │       │       ├── body[2] > assign:
-    │   │       │       │   ├── place: #26
-    │   │       │       │   └── value > record:
-    │   │       │       │       ├── type: {i64, i64}
-    │   │       │       │       ├── members[0] > member 0: local #23 : i64
-    │   │       │       │       └── members[1] > member 1: local #24 : i64
-    │   │       │       └── body[3]: leave @25
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #32
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── label: @30
-    │   │       │       ├── result: #31
-    │   │       │       ├── body[0] > let:
-    │   │       │       │   ├── local: #28
-    │   │       │       │   └── value: 4 : i64
-    │   │       │       ├── body[1] > let:
-    │   │       │       │   ├── local: #29
-    │   │       │       │   └── value: 8 : i64
-    │   │       │       ├── body[2] > assign:
-    │   │       │       │   ├── place: #31
-    │   │       │       │   └── value > record:
-    │   │       │       │       ├── type: {i64, i64}
-    │   │       │       │       ├── members[0] > member 0: local #28 : i64
-    │   │       │       │       └── members[1] > member 1: local #29 : i64
-    │   │       │       └── body[3]: leave @30
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #34
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: *
-    │   │       │       ├── left > binary:
-    │   │       │       │   ├── type: i1
-    │   │       │       │   ├── op: ==
-    │   │       │       │   ├── left > member:
-    │   │       │       │   │   ├── type: i64
-    │   │       │       │   │   ├── index: 0
-    │   │       │       │   │   └── value: local #27 : {i64, i64}
-    │   │       │       │   └── right > member:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #32 : {i64, i64}
-    │   │       │       └── right > binary:
-    │   │       │           ├── type: i1
-    │   │       │           ├── op: ==
-    │   │       │           ├── left > member:
-    │   │       │           │   ├── type: i64
-    │   │       │           │   ├── index: 1
-    │   │       │           │   └── value: local #27 : {i64, i64}
-    │   │       │           └── right > member:
-    │   │       │               ├── type: i64
-    │   │       │               ├── index: 1
-    │   │       │               └── value: local #32 : {i64, i64}
-    │   │       └── body[3]: leave @33
-    │   ├── body[6] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$square(this shapes$Vec)
-    │   │   └── args[0]: address of #6 : ptr
-    │   ├── body[7] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @40
-    │   │       ├── result: #41
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #39
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── label: @37
-    │   │       │       ├── result: #38
-    │   │       │       ├── body[0] > let:
-    │   │       │       │   ├── local: #35
-    │   │       │       │   └── value: 12 : i64
-    │   │       │       ├── body[1] > let:
-    │   │       │       │   ├── local: #36
-    │   │       │       │   └── value: 24 : i64
-    │   │       │       ├── body[2] > assign:
-    │   │       │       │   ├── place: #38
-    │   │       │       │   └── value > record:
-    │   │       │       │       ├── type: {i64, i64}
-    │   │       │       │       ├── members[0] > member 0: local #35 : i64
-    │   │       │       │       └── members[1] > member 1: local #36 : i64
-    │   │       │       └── body[3]: leave @37
-    │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #41
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: *
-    │   │       │       ├── left > binary:
-    │   │       │       │   ├── type: i1
-    │   │       │       │   ├── op: ==
-    │   │       │       │   ├── left > member:
-    │   │       │       │   │   ├── type: i64
-    │   │       │       │   │   ├── index: 0
-    │   │       │       │   │   └── value: local #6 : {i64, i64}
-    │   │       │       │   └── right > member:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #39 : {i64, i64}
-    │   │       │       └── right > binary:
-    │   │       │           ├── type: i1
-    │   │       │           ├── op: ==
-    │   │       │           ├── left > member:
-    │   │       │           │   ├── type: i64
-    │   │       │           │   ├── index: 1
-    │   │       │           │   └── value: local #6 : {i64, i64}
-    │   │       │           └── right > member:
-    │   │       │               ├── type: i64
-    │   │       │               ├── index: 1
-    │   │       │               └── value: local #39 : {i64, i64}
-    │   │       └── body[2]: leave @40
-    │   ├── body[8] > let:
-    │   │   ├── local: #50
-    │   │   └── value > expand:
-    │   │       ├── type: {{i64, i64}, f64, void}
-    │   │       ├── label: @48
-    │   │       ├── result: #49
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #46
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── label: @44
-    │   │       │       ├── result: #45
-    │   │       │       ├── body[0] > let:
-    │   │       │       │   ├── local: #42
-    │   │       │       │   └── value: 5 : i64
-    │   │       │       ├── body[1] > let:
-    │   │       │       │   ├── local: #43
-    │   │       │       │   └── value: 7 : i64
-    │   │       │       ├── body[2] > assign:
-    │   │       │       │   ├── place: #45
-    │   │       │       │   └── value > record:
-    │   │       │       │       ├── type: {i64, i64}
-    │   │       │       │       ├── members[0] > member 0: local #42 : i64
-    │   │       │       │       └── members[1] > member 1: local #43 : i64
-    │   │       │       └── body[3]: leave @44
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #47
-    │   │       │   └── value: 0x1.4p+1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #49
-    │   │       │   └── value > record:
-    │   │       │       ├── type: {{i64, i64}, f64, void}
-    │   │       │       ├── members[0] > member 0: local #46 : {i64, i64}
-    │   │       │       ├── members[1] > member 2: unit : void
-    │   │       │       └── members[2] > member 1: local #47 : f64
-    │   │       └── body[3]: leave @48
-    │   ├── body[9] > assign:
-    │   │   ├── place: #50.0.1
-    │   │   └── value: 9 : i64
-    │   ├── body[10] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @57
-    │   │       ├── result: #58
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #51
-    │   │       │   └── value > member:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── index: 0
-    │   │       │       └── value: local #50 : {{i64, i64}, f64, void}
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #56
-    │   │       │   └── value > expand:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── label: @54
-    │   │       │       ├── result: #55
-    │   │       │       ├── body[0] > let:
-    │   │       │       │   ├── local: #52
-    │   │       │       │   └── value: 5 : i64
-    │   │       │       ├── body[1] > let:
-    │   │       │       │   ├── local: #53
-    │   │       │       │   └── value: 9 : i64
-    │   │       │       ├── body[2] > assign:
-    │   │       │       │   ├── place: #55
-    │   │       │       │   └── value > record:
-    │   │       │       │       ├── type: {i64, i64}
-    │   │       │       │       ├── members[0] > member 0: local #52 : i64
-    │   │       │       │       └── members[1] > member 1: local #53 : i64
-    │   │       │       └── body[3]: leave @54
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #58
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: *
-    │   │       │       ├── left > binary:
-    │   │       │       │   ├── type: i1
-    │   │       │       │   ├── op: ==
-    │   │       │       │   ├── left > member:
-    │   │       │       │   │   ├── type: i64
-    │   │       │       │   │   ├── index: 0
-    │   │       │       │   │   └── value: local #51 : {i64, i64}
-    │   │       │       │   └── right > member:
-    │   │       │       │       ├── type: i64
-    │   │       │       │       ├── index: 0
-    │   │       │       │       └── value: local #56 : {i64, i64}
-    │   │       │       └── right > binary:
-    │   │       │           ├── type: i1
-    │   │       │           ├── op: ==
-    │   │       │           ├── left > member:
-    │   │       │           │   ├── type: i64
-    │   │       │           │   ├── index: 1
-    │   │       │           │   └── value: local #51 : {i64, i64}
-    │   │       │           └── right > member:
-    │   │       │               ├── type: i64
-    │   │       │               ├── index: 1
-    │   │       │               └── value: local #56 : {i64, i64}
-    │   │       └── body[3]: leave @57
-    │   ├── body[11] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > member:
-    │   │       │   ├── type: f64
-    │   │       │   ├── index: 1
-    │   │       │   └── value: local #50 : {{i64, i64}, f64, void}
-    │   │       └── right: 0x1.4p+1 : f64
-    │   ├── body[12] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @60
-    │   │       │   ├── result: #61
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #59
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │       ├── index: 0
-    │   │       │   │       └── payload: local #5 : {i64, i64}
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #61
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @62
-    │   │       │   │       ├── result: #63
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #64
-    │   │       │   │       │   └── value: address of #59 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │   └── ptr: local #64 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #65
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #64 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #63
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @62
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #66
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #64 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │   ├── place: #63
-    │   │       │   │           │   └── value: 3 : i64
-    │   │       │   │           ├── cases[1] > case 1[2]: leave @62
-    │   │       │   │           ├── cases[2] > case 2[0] > let:
-    │   │       │   │           │   ├── local: #67
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 2
-    │   │       │   │           │       └── base: local #64 : ptr
-    │   │       │   │           ├── cases[2] > case 2[1] > if:
-    │   │       │   │           │   ├── cond > binary:
-    │   │       │   │           │   │   ├── type: i1
-    │   │       │   │           │   │   ├── op: <
-    │   │       │   │           │   │   ├── left > member:
-    │   │       │   │           │   │   │   ├── type: f64
-    │   │       │   │           │   │   │   ├── index: 1
-    │   │       │   │           │   │   │   └── value > deref:
-    │   │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │   │   │       └── ptr: local #67 : ptr
-    │   │       │   │           │   │   └── right: 0x1p+0 : f64
-    │   │       │   │           │   ├── body[0] > assign:
-    │   │       │   │           │   │   ├── place: #63
-    │   │       │   │           │   │   └── value: 1 : i64
-    │   │       │   │           │   └── body[1]: leave @62
-    │   │       │   │           ├── cases[2] > case 2[2] > assign:
-    │   │       │   │           │   ├── place: #63
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: *
-    │   │       │   │           │       ├── left > member:
-    │   │       │   │           │       │   ├── type: i64
-    │   │       │   │           │       │   ├── index: 0
-    │   │       │   │           │       │   └── value > member:
-    │   │       │   │           │       │       ├── type: {i64, i64}
-    │   │       │   │           │       │       ├── index: 0
-    │   │       │   │           │       │       └── value > deref:
-    │   │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │       │           └── ptr: local #67 : ptr
-    │   │       │   │           │       └── right > member:
-    │   │       │   │           │           ├── type: i64
-    │   │       │   │           │           ├── index: 1
-    │   │       │   │           │           └── value > member:
-    │   │       │   │           │               ├── type: {i64, i64}
-    │   │       │   │           │               ├── index: 0
-    │   │       │   │           │               └── value > deref:
-    │   │       │   │           │                   ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │                   └── ptr: local #67 : ptr
-    │   │       │   │           ├── cases[2] > case 2[3]: leave @62
-    │   │       │   │           ├── cases[3] > case 3[0] > assign:
-    │   │       │   │           │   ├── place: #63
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           └── cases[3] > case 3[1]: leave @62
-    │   │       │   └── body[2]: leave @60
-    │   │       └── right: 0 : i64
-    │   ├── body[13] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @70
-    │   │       │   ├── result: #71
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #69
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │       ├── index: 1
-    │   │       │   │       └── payload: 0x1p+1 : f64
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #71
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @72
-    │   │       │   │       ├── result: #73
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #74
-    │   │       │   │       │   └── value: address of #69 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │   └── ptr: local #74 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #75
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #74 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #73
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @72
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #76
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #74 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │   ├── place: #73
-    │   │       │   │           │   └── value: 3 : i64
-    │   │       │   │           ├── cases[1] > case 1[2]: leave @72
-    │   │       │   │           ├── cases[2] > case 2[0] > let:
-    │   │       │   │           │   ├── local: #77
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 2
-    │   │       │   │           │       └── base: local #74 : ptr
-    │   │       │   │           ├── cases[2] > case 2[1] > if:
-    │   │       │   │           │   ├── cond > binary:
-    │   │       │   │           │   │   ├── type: i1
-    │   │       │   │           │   │   ├── op: <
-    │   │       │   │           │   │   ├── left > member:
-    │   │       │   │           │   │   │   ├── type: f64
-    │   │       │   │           │   │   │   ├── index: 1
-    │   │       │   │           │   │   │   └── value > deref:
-    │   │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │   │   │       └── ptr: local #77 : ptr
-    │   │       │   │           │   │   └── right: 0x1p+0 : f64
-    │   │       │   │           │   ├── body[0] > assign:
-    │   │       │   │           │   │   ├── place: #73
-    │   │       │   │           │   │   └── value: 1 : i64
-    │   │       │   │           │   └── body[1]: leave @72
-    │   │       │   │           ├── cases[2] > case 2[2] > assign:
-    │   │       │   │           │   ├── place: #73
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: *
-    │   │       │   │           │       ├── left > member:
-    │   │       │   │           │       │   ├── type: i64
-    │   │       │   │           │       │   ├── index: 0
-    │   │       │   │           │       │   └── value > member:
-    │   │       │   │           │       │       ├── type: {i64, i64}
-    │   │       │   │           │       │       ├── index: 0
-    │   │       │   │           │       │       └── value > deref:
-    │   │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │       │           └── ptr: local #77 : ptr
-    │   │       │   │           │       └── right > member:
-    │   │       │   │           │           ├── type: i64
-    │   │       │   │           │           ├── index: 1
-    │   │       │   │           │           └── value > member:
-    │   │       │   │           │               ├── type: {i64, i64}
-    │   │       │   │           │               ├── index: 0
-    │   │       │   │           │               └── value > deref:
-    │   │       │   │           │                   ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │                   └── ptr: local #77 : ptr
-    │   │       │   │           ├── cases[2] > case 2[3]: leave @72
-    │   │       │   │           ├── cases[3] > case 3[0] > assign:
-    │   │       │   │           │   ├── place: #73
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           └── cases[3] > case 3[1]: leave @72
-    │   │       │   └── body[2]: leave @70
-    │   │       └── right: 3 : i64
-    │   ├── body[14] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @80
-    │   │       │   ├── result: #81
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #79
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │       ├── index: 2
-    │   │       │   │       └── payload: local #50 : {{i64, i64}, f64, void}
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #81
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @82
-    │   │       │   │       ├── result: #83
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #84
-    │   │       │   │       │   └── value: address of #79 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │   └── ptr: local #84 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #85
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #84 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #83
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @82
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #86
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #84 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │   ├── place: #83
-    │   │       │   │           │   └── value: 3 : i64
-    │   │       │   │           ├── cases[1] > case 1[2]: leave @82
-    │   │       │   │           ├── cases[2] > case 2[0] > let:
-    │   │       │   │           │   ├── local: #87
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 2
-    │   │       │   │           │       └── base: local #84 : ptr
-    │   │       │   │           ├── cases[2] > case 2[1] > if:
-    │   │       │   │           │   ├── cond > binary:
-    │   │       │   │           │   │   ├── type: i1
-    │   │       │   │           │   │   ├── op: <
-    │   │       │   │           │   │   ├── left > member:
-    │   │       │   │           │   │   │   ├── type: f64
-    │   │       │   │           │   │   │   ├── index: 1
-    │   │       │   │           │   │   │   └── value > deref:
-    │   │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │   │   │       └── ptr: local #87 : ptr
-    │   │       │   │           │   │   └── right: 0x1p+0 : f64
-    │   │       │   │           │   ├── body[0] > assign:
-    │   │       │   │           │   │   ├── place: #83
-    │   │       │   │           │   │   └── value: 1 : i64
-    │   │       │   │           │   └── body[1]: leave @82
-    │   │       │   │           ├── cases[2] > case 2[2] > assign:
-    │   │       │   │           │   ├── place: #83
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: *
-    │   │       │   │           │       ├── left > member:
-    │   │       │   │           │       │   ├── type: i64
-    │   │       │   │           │       │   ├── index: 0
-    │   │       │   │           │       │   └── value > member:
-    │   │       │   │           │       │       ├── type: {i64, i64}
-    │   │       │   │           │       │       ├── index: 0
-    │   │       │   │           │       │       └── value > deref:
-    │   │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │       │           └── ptr: local #87 : ptr
-    │   │       │   │           │       └── right > member:
-    │   │       │   │           │           ├── type: i64
-    │   │       │   │           │           ├── index: 1
-    │   │       │   │           │           └── value > member:
-    │   │       │   │           │               ├── type: {i64, i64}
-    │   │       │   │           │               ├── index: 0
-    │   │       │   │           │               └── value > deref:
-    │   │       │   │           │                   ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │                   └── ptr: local #87 : ptr
-    │   │       │   │           ├── cases[2] > case 2[3]: leave @82
-    │   │       │   │           ├── cases[3] > case 3[0] > assign:
-    │   │       │   │           │   ├── place: #83
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           └── cases[3] > case 3[1]: leave @82
-    │   │       │   └── body[2]: leave @80
-    │   │       └── right: 45 : i64
-    │   ├── body[15] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @93
-    │   │       │   ├── result: #94
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #92
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │       ├── index: 2
-    │   │       │   │       └── payload > expand:
-    │   │       │   │           ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           ├── label: @90
-    │   │       │   │           ├── result: #91
-    │   │       │   │           ├── body[0] > let:
-    │   │       │   │           │   ├── local: #89
-    │   │       │   │           │   └── value: 0x1p-1 : f64
-    │   │       │   │           ├── body[1] > assign:
-    │   │       │   │           │   ├── place: #91
-    │   │       │   │           │   └── value > record:
-    │   │       │   │           │       ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │       ├── members[0] > member 0: local #5 : {i64, i64}
-    │   │       │   │           │       ├── members[1] > member 2: unit : void
-    │   │       │   │           │       └── members[2] > member 1: local #89 : f64
-    │   │       │   │           └── body[2]: leave @90
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #94
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @95
-    │   │       │   │       ├── result: #96
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #97
-    │   │       │   │       │   └── value: address of #92 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │   └── ptr: local #97 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #98
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #97 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #96
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @95
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #99
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #97 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │   ├── place: #96
-    │   │       │   │           │   └── value: 3 : i64
-    │   │       │   │           ├── cases[1] > case 1[2]: leave @95
-    │   │       │   │           ├── cases[2] > case 2[0] > let:
-    │   │       │   │           │   ├── local: #100
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 2
-    │   │       │   │           │       └── base: local #97 : ptr
-    │   │       │   │           ├── cases[2] > case 2[1] > if:
-    │   │       │   │           │   ├── cond > binary:
-    │   │       │   │           │   │   ├── type: i1
-    │   │       │   │           │   │   ├── op: <
-    │   │       │   │           │   │   ├── left > member:
-    │   │       │   │           │   │   │   ├── type: f64
-    │   │       │   │           │   │   │   ├── index: 1
-    │   │       │   │           │   │   │   └── value > deref:
-    │   │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │   │   │       └── ptr: local #100 : ptr
-    │   │       │   │           │   │   └── right: 0x1p+0 : f64
-    │   │       │   │           │   ├── body[0] > assign:
-    │   │       │   │           │   │   ├── place: #96
-    │   │       │   │           │   │   └── value: 1 : i64
-    │   │       │   │           │   └── body[1]: leave @95
-    │   │       │   │           ├── cases[2] > case 2[2] > assign:
-    │   │       │   │           │   ├── place: #96
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: *
-    │   │       │   │           │       ├── left > member:
-    │   │       │   │           │       │   ├── type: i64
-    │   │       │   │           │       │   ├── index: 0
-    │   │       │   │           │       │   └── value > member:
-    │   │       │   │           │       │       ├── type: {i64, i64}
-    │   │       │   │           │       │       ├── index: 0
-    │   │       │   │           │       │       └── value > deref:
-    │   │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │       │           └── ptr: local #100 : ptr
-    │   │       │   │           │       └── right > member:
-    │   │       │   │           │           ├── type: i64
-    │   │       │   │           │           ├── index: 1
-    │   │       │   │           │           └── value > member:
-    │   │       │   │           │               ├── type: {i64, i64}
-    │   │       │   │           │               ├── index: 0
-    │   │       │   │           │               └── value > deref:
-    │   │       │   │           │                   ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │                   └── ptr: local #100 : ptr
-    │   │       │   │           ├── cases[2] > case 2[3]: leave @95
-    │   │       │   │           ├── cases[3] > case 3[0] > assign:
-    │   │       │   │           │   ├── place: #96
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           └── cases[3] > case 3[1]: leave @95
-    │   │       │   └── body[2]: leave @93
-    │   │       └── right: 1 : i64
-    │   ├── body[16] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > expand:
-    │   │       │   ├── type: i64
-    │   │       │   ├── label: @103
-    │   │       │   ├── result: #104
-    │   │       │   ├── body[0] > let:
-    │   │       │   │   ├── local: #102
-    │   │       │   │   └── value > case:
-    │   │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │       ├── index: 3
-    │   │       │   │       └── payload: unit : void
-    │   │       │   ├── body[1] > assign:
-    │   │       │   │   ├── place: #104
-    │   │       │   │   └── value > expand:
-    │   │       │   │       ├── type: i64
-    │   │       │   │       ├── label: @105
-    │   │       │   │       ├── result: #106
-    │   │       │   │       ├── body[0] > let:
-    │   │       │   │       │   ├── local: #107
-    │   │       │   │       │   └── value: address of #102 : ptr
-    │   │       │   │       └── body[1] > switch:
-    │   │       │   │           ├── value > deref:
-    │   │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │   └── ptr: local #107 : ptr
-    │   │       │   │           ├── cases[0] > case 0[0] > let:
-    │   │       │   │           │   ├── local: #108
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 0
-    │   │       │   │           │       └── base: local #107 : ptr
-    │   │       │   │           ├── cases[0] > case 0[1] > assign:
-    │   │       │   │           │   ├── place: #106
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           ├── cases[0] > case 0[2]: leave @105
-    │   │       │   │           ├── cases[1] > case 1[0] > let:
-    │   │       │   │           │   ├── local: #109
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 1
-    │   │       │   │           │       └── base: local #107 : ptr
-    │   │       │   │           ├── cases[1] > case 1[1] > assign:
-    │   │       │   │           │   ├── place: #106
-    │   │       │   │           │   └── value: 3 : i64
-    │   │       │   │           ├── cases[1] > case 1[2]: leave @105
-    │   │       │   │           ├── cases[2] > case 2[0] > let:
-    │   │       │   │           │   ├── local: #110
-    │   │       │   │           │   └── value > offset:
-    │   │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       │   │           │       ├── path: 2
-    │   │       │   │           │       └── base: local #107 : ptr
-    │   │       │   │           ├── cases[2] > case 2[1] > if:
-    │   │       │   │           │   ├── cond > binary:
-    │   │       │   │           │   │   ├── type: i1
-    │   │       │   │           │   │   ├── op: <
-    │   │       │   │           │   │   ├── left > member:
-    │   │       │   │           │   │   │   ├── type: f64
-    │   │       │   │           │   │   │   ├── index: 1
-    │   │       │   │           │   │   │   └── value > deref:
-    │   │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │   │   │       └── ptr: local #110 : ptr
-    │   │       │   │           │   │   └── right: 0x1p+0 : f64
-    │   │       │   │           │   ├── body[0] > assign:
-    │   │       │   │           │   │   ├── place: #106
-    │   │       │   │           │   │   └── value: 1 : i64
-    │   │       │   │           │   └── body[1]: leave @105
-    │   │       │   │           ├── cases[2] > case 2[2] > assign:
-    │   │       │   │           │   ├── place: #106
-    │   │       │   │           │   └── value > binary:
-    │   │       │   │           │       ├── type: i64
-    │   │       │   │           │       ├── op: *
-    │   │       │   │           │       ├── left > member:
-    │   │       │   │           │       │   ├── type: i64
-    │   │       │   │           │       │   ├── index: 0
-    │   │       │   │           │       │   └── value > member:
-    │   │       │   │           │       │       ├── type: {i64, i64}
-    │   │       │   │           │       │       ├── index: 0
-    │   │       │   │           │       │       └── value > deref:
-    │   │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │       │           └── ptr: local #110 : ptr
-    │   │       │   │           │       └── right > member:
-    │   │       │   │           │           ├── type: i64
-    │   │       │   │           │           ├── index: 1
-    │   │       │   │           │           └── value > member:
-    │   │       │   │           │               ├── type: {i64, i64}
-    │   │       │   │           │               ├── index: 0
-    │   │       │   │           │               └── value > deref:
-    │   │       │   │           │                   ├── type: {{i64, i64}, f64, void}
-    │   │       │   │           │                   └── ptr: local #110 : ptr
-    │   │       │   │           ├── cases[2] > case 2[3]: leave @105
-    │   │       │   │           ├── cases[3] > case 3[0] > assign:
-    │   │       │   │           │   ├── place: #106
-    │   │       │   │           │   └── value: 0 : i64
-    │   │       │   │           └── cases[3] > case 3[1]: leave @105
-    │   │       │   └── body[2]: leave @103
-    │   │       └── right: 0 : i64
-    │   ├── body[17] > let:
-    │   │   ├── local: #112
-    │   │   └── value > case:
-    │   │       ├── type: packed <void | void | void>
-    │   │       ├── index: 1
-    │   │       └── payload: unit : void
-    │   ├── body[18] > let:
-    │   │   ├── local: #113
-    │   │   └── value > case:
-    │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │       ├── index: 1
-    │   │       └── payload: 0x1p+0 : f64
-    │   ├── body[19] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @114
-    │   │       ├── result: #115
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #116
-    │   │       │   └── value: address of #112 : ptr
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #117
-    │   │       │   └── value: address of #113 : ptr
-    │   │       └── body[2] > switch:
-    │   │           ├── value > deref:
-    │   │           │   ├── type: packed <void | void | void>
-    │   │           │   └── ptr: local #116 : ptr
-    │   │           ├── cases[0] > case 0[0] > switch:
-    │   │           │   ├── value > deref:
-    │   │           │   │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │           │   │   └── ptr: local #117 : ptr
-    │   │           │   ├── cases[0] > case 0[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: false : i1
-    │   │           │   ├── cases[0] > case 0[1]: leave @114
-    │   │           │   ├── cases[1] > case 1[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: false : i1
-    │   │           │   ├── cases[1] > case 1[1]: leave @114
-    │   │           │   ├── cases[2] > case 2[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: false : i1
-    │   │           │   ├── cases[2] > case 2[1]: leave @114
-    │   │           │   ├── cases[3] > case 3[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: false : i1
-    │   │           │   └── cases[3] > case 3[1]: leave @114
-    │   │           ├── cases[1] > case 1[0] > switch:
-    │   │           │   ├── value > deref:
-    │   │           │   │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │           │   │   └── ptr: local #117 : ptr
-    │   │           │   ├── cases[0] > case 0[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: false : i1
-    │   │           │   ├── cases[0] > case 0[1]: leave @114
-    │   │           │   ├── cases[1] > case 1[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: true : i1
-    │   │           │   ├── cases[1] > case 1[1]: leave @114
-    │   │           │   ├── cases[2] > case 2[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: false : i1
-    │   │           │   ├── cases[2] > case 2[1]: leave @114
-    │   │           │   ├── cases[3] > case 3[0] > assign:
-    │   │           │   │   ├── place: #115
-    │   │           │   │   └── value: false : i1
-    │   │           │   └── cases[3] > case 3[1]: leave @114
-    │   │           └── cases[2] > case 2[0] > switch:
-    │   │               ├── value > deref:
-    │   │               │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
-    │   │               │   └── ptr: local #117 : ptr
-    │   │               ├── cases[0] > case 0[0] > assign:
-    │   │               │   ├── place: #115
-    │   │               │   └── value: false : i1
-    │   │               ├── cases[0] > case 0[1]: leave @114
-    │   │               ├── cases[1] > case 1[0] > assign:
-    │   │               │   ├── place: #115
-    │   │               │   └── value: false : i1
-    │   │               ├── cases[1] > case 1[1]: leave @114
-    │   │               ├── cases[2] > case 2[0] > assign:
-    │   │               │   ├── place: #115
-    │   │               │   └── value: false : i1
-    │   │               ├── cases[2] > case 2[1]: leave @114
-    │   │               ├── cases[3] > case 3[0] > assign:
-    │   │               │   ├── place: #115
-    │   │               │   └── value: false : i1
-    │   │               └── cases[3] > case 3[1]: leave @114
-    │   ├── body[20] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @118
-    │   │       ├── result: #119
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #120
-    │   │       │   └── value > case:
-    │   │       │       ├── type: packed <void | void | void>
-    │   │       │       ├── index: 0
-    │   │       │       └── payload: unit : void
-    │   │       └── body[1] > switch:
-    │   │           ├── value: local #120 : packed <void | void | void>
-    │   │           ├── cases[0] > case 0[0] > assign:
-    │   │           │   ├── place: #119
-    │   │           │   └── value: true : i1
-    │   │           ├── cases[0] > case 0[1]: leave @118
-    │   │           ├── cases[1] > case 1[0] > assign:
-    │   │           │   ├── place: #119
-    │   │           │   └── value: false : i1
-    │   │           ├── cases[1] > case 1[1]: leave @118
-    │   │           ├── cases[2] > case 2[0] > assign:
-    │   │           │   ├── place: #119
-    │   │           │   └── value: false : i1
-    │   │           └── cases[2] > case 2[1]: leave @118
-    │   ├── body[21] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: shapes$check(%primitives$Bool)
-    │   │   └── args[0] > flip:
-    │   │       ├── type: i1
-    │   │       └── value > expand:
-    │   │           ├── type: i1
-    │   │           ├── label: @121
-    │   │           ├── result: #122
-    │   │           ├── body[0] > let:
-    │   │           │   ├── local: #123
-    │   │           │   └── value: local #112 : packed <void | void | void>
-    │   │           └── body[1] > switch:
-    │   │               ├── value: local #123 : packed <void | void | void>
-    │   │               ├── cases[0] > case 0[0] > assign:
-    │   │               │   ├── place: #122
-    │   │               │   └── value: true : i1
-    │   │               ├── cases[0] > case 0[1]: leave @121
-    │   │               ├── cases[1] > case 1[0] > assign:
-    │   │               │   ├── place: #122
-    │   │               │   └── value: false : i1
-    │   │               ├── cases[1] > case 1[1]: leave @121
-    │   │               ├── cases[2] > case 2[0] > assign:
-    │   │               │   ├── place: #122
-    │   │               │   └── value: false : i1
-    │   │               └── cases[2] > case 2[1]: leave @121
-    │   └── body[22] > return: unit : void
+    │   └── body[0] > scope:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: shapes$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: shapes$Out
+    │       ├── body[1] > let:
+    │       │   ├── local: #10
+    │       │   └── value > expand:
+    │       │       ├── type: {i64, i64}
+    │       │       ├── label: @8
+    │       │       ├── result: #9
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #6
+    │       │       │   └── value: 1 : i64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #7
+    │       │       │   └── value: 2 : i64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #9
+    │       │       │   └── value > record:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── members[0] > member 0: local #6 : i64
+    │       │       │       └── members[1] > member 1: local #7 : i64
+    │       │       └── body[3]: leave @8
+    │       ├── body[2] > let:
+    │       │   ├── local: #11
+    │       │   └── value: local #10 : {i64, i64}
+    │       ├── body[3] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$scale(this shapes$Vec, %primitives$I64)
+    │       │   ├── args[0]: address of #11 : ptr
+    │       │   └── args[1]: 3 : i64
+    │       ├── body[4] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @17
+    │       │       ├── result: #18
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #16
+    │       │       │   └── value > expand:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── label: @14
+    │       │       │       ├── result: #15
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #12
+    │       │       │       │   └── value: 1 : i64
+    │       │       │       ├── body[1] > let:
+    │       │       │       │   ├── local: #13
+    │       │       │       │   └── value: 2 : i64
+    │       │       │       ├── body[2] > assign:
+    │       │       │       │   ├── place: #15
+    │       │       │       │   └── value > record:
+    │       │       │       │       ├── type: {i64, i64}
+    │       │       │       │       ├── members[0] > member 0: local #12 : i64
+    │       │       │       │       └── members[1] > member 1: local #13 : i64
+    │       │       │       └── body[3]: leave @14
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #18
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: *
+    │       │       │       ├── left > binary:
+    │       │       │       │   ├── type: i1
+    │       │       │       │   ├── op: ==
+    │       │       │       │   ├── left > member:
+    │       │       │       │   │   ├── type: i64
+    │       │       │       │   │   ├── index: 0
+    │       │       │       │   │   └── value: local #10 : {i64, i64}
+    │       │       │       │   └── right > member:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #16 : {i64, i64}
+    │       │       │       └── right > binary:
+    │       │       │           ├── type: i1
+    │       │       │           ├── op: ==
+    │       │       │           ├── left > member:
+    │       │       │           │   ├── type: i64
+    │       │       │           │   ├── index: 1
+    │       │       │           │   └── value: local #10 : {i64, i64}
+    │       │       │           └── right > member:
+    │       │       │               ├── type: i64
+    │       │       │               ├── index: 1
+    │       │       │               └── value: local #16 : {i64, i64}
+    │       │       └── body[2]: leave @17
+    │       ├── body[5] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @24
+    │       │       ├── result: #25
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #23
+    │       │       │   └── value > expand:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── label: @21
+    │       │       │       ├── result: #22
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #19
+    │       │       │       │   └── value: 3 : i64
+    │       │       │       ├── body[1] > let:
+    │       │       │       │   ├── local: #20
+    │       │       │       │   └── value: 6 : i64
+    │       │       │       ├── body[2] > assign:
+    │       │       │       │   ├── place: #22
+    │       │       │       │   └── value > record:
+    │       │       │       │       ├── type: {i64, i64}
+    │       │       │       │       ├── members[0] > member 0: local #19 : i64
+    │       │       │       │       └── members[1] > member 1: local #20 : i64
+    │       │       │       └── body[3]: leave @21
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #25
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: *
+    │       │       │       ├── left > binary:
+    │       │       │       │   ├── type: i1
+    │       │       │       │   ├── op: ==
+    │       │       │       │   ├── left > member:
+    │       │       │       │   │   ├── type: i64
+    │       │       │       │   │   ├── index: 0
+    │       │       │       │   │   └── value: local #11 : {i64, i64}
+    │       │       │       │   └── right > member:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #23 : {i64, i64}
+    │       │       │       └── right > binary:
+    │       │       │           ├── type: i1
+    │       │       │           ├── op: ==
+    │       │       │           ├── left > member:
+    │       │       │           │   ├── type: i64
+    │       │       │           │   ├── index: 1
+    │       │       │           │   └── value: local #11 : {i64, i64}
+    │       │       │           └── right > member:
+    │       │       │               ├── type: i64
+    │       │       │               ├── index: 1
+    │       │       │               └── value: local #23 : {i64, i64}
+    │       │       └── body[2]: leave @24
+    │       ├── body[6] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @38
+    │       │       ├── result: #39
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #32
+    │       │       │   └── value > expand:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── label: @30
+    │       │       │       ├── result: #31
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #28
+    │       │       │       │   └── value > binary:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left > member:
+    │       │       │       │       │   ├── type: i64
+    │       │       │       │       │   ├── index: 0
+    │       │       │       │       │   └── value: local #10 : {i64, i64}
+    │       │       │       │       └── right > member:
+    │       │       │       │           ├── type: i64
+    │       │       │       │           ├── index: 0
+    │       │       │       │           └── value: local #11 : {i64, i64}
+    │       │       │       ├── body[1] > let:
+    │       │       │       │   ├── local: #29
+    │       │       │       │   └── value > binary:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left > member:
+    │       │       │       │       │   ├── type: i64
+    │       │       │       │       │   ├── index: 1
+    │       │       │       │       │   └── value: local #10 : {i64, i64}
+    │       │       │       │       └── right > member:
+    │       │       │       │           ├── type: i64
+    │       │       │       │           ├── index: 1
+    │       │       │       │           └── value: local #11 : {i64, i64}
+    │       │       │       ├── body[2] > assign:
+    │       │       │       │   ├── place: #31
+    │       │       │       │   └── value > record:
+    │       │       │       │       ├── type: {i64, i64}
+    │       │       │       │       ├── members[0] > member 0: local #28 : i64
+    │       │       │       │       └── members[1] > member 1: local #29 : i64
+    │       │       │       └── body[3]: leave @30
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #37
+    │       │       │   └── value > expand:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── label: @35
+    │       │       │       ├── result: #36
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #33
+    │       │       │       │   └── value: 4 : i64
+    │       │       │       ├── body[1] > let:
+    │       │       │       │   ├── local: #34
+    │       │       │       │   └── value: 8 : i64
+    │       │       │       ├── body[2] > assign:
+    │       │       │       │   ├── place: #36
+    │       │       │       │   └── value > record:
+    │       │       │       │       ├── type: {i64, i64}
+    │       │       │       │       ├── members[0] > member 0: local #33 : i64
+    │       │       │       │       └── members[1] > member 1: local #34 : i64
+    │       │       │       └── body[3]: leave @35
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #39
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: *
+    │       │       │       ├── left > binary:
+    │       │       │       │   ├── type: i1
+    │       │       │       │   ├── op: ==
+    │       │       │       │   ├── left > member:
+    │       │       │       │   │   ├── type: i64
+    │       │       │       │   │   ├── index: 0
+    │       │       │       │   │   └── value: local #32 : {i64, i64}
+    │       │       │       │   └── right > member:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #37 : {i64, i64}
+    │       │       │       └── right > binary:
+    │       │       │           ├── type: i1
+    │       │       │           ├── op: ==
+    │       │       │           ├── left > member:
+    │       │       │           │   ├── type: i64
+    │       │       │           │   ├── index: 1
+    │       │       │           │   └── value: local #32 : {i64, i64}
+    │       │       │           └── right > member:
+    │       │       │               ├── type: i64
+    │       │       │               ├── index: 1
+    │       │       │               └── value: local #37 : {i64, i64}
+    │       │       └── body[3]: leave @38
+    │       ├── body[7] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$square(this shapes$Vec)
+    │       │   └── args[0]: address of #11 : ptr
+    │       ├── body[8] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @45
+    │       │       ├── result: #46
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #44
+    │       │       │   └── value > expand:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── label: @42
+    │       │       │       ├── result: #43
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #40
+    │       │       │       │   └── value: 12 : i64
+    │       │       │       ├── body[1] > let:
+    │       │       │       │   ├── local: #41
+    │       │       │       │   └── value: 24 : i64
+    │       │       │       ├── body[2] > assign:
+    │       │       │       │   ├── place: #43
+    │       │       │       │   └── value > record:
+    │       │       │       │       ├── type: {i64, i64}
+    │       │       │       │       ├── members[0] > member 0: local #40 : i64
+    │       │       │       │       └── members[1] > member 1: local #41 : i64
+    │       │       │       └── body[3]: leave @42
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #46
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: *
+    │       │       │       ├── left > binary:
+    │       │       │       │   ├── type: i1
+    │       │       │       │   ├── op: ==
+    │       │       │       │   ├── left > member:
+    │       │       │       │   │   ├── type: i64
+    │       │       │       │   │   ├── index: 0
+    │       │       │       │   │   └── value: local #11 : {i64, i64}
+    │       │       │       │   └── right > member:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #44 : {i64, i64}
+    │       │       │       └── right > binary:
+    │       │       │           ├── type: i1
+    │       │       │           ├── op: ==
+    │       │       │           ├── left > member:
+    │       │       │           │   ├── type: i64
+    │       │       │           │   ├── index: 1
+    │       │       │           │   └── value: local #11 : {i64, i64}
+    │       │       │           └── right > member:
+    │       │       │               ├── type: i64
+    │       │       │               ├── index: 1
+    │       │       │               └── value: local #44 : {i64, i64}
+    │       │       └── body[2]: leave @45
+    │       ├── body[9] > let:
+    │       │   ├── local: #55
+    │       │   └── value > expand:
+    │       │       ├── type: {{i64, i64}, f64, void}
+    │       │       ├── label: @53
+    │       │       ├── result: #54
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #51
+    │       │       │   └── value > expand:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── label: @49
+    │       │       │       ├── result: #50
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #47
+    │       │       │       │   └── value: 5 : i64
+    │       │       │       ├── body[1] > let:
+    │       │       │       │   ├── local: #48
+    │       │       │       │   └── value: 7 : i64
+    │       │       │       ├── body[2] > assign:
+    │       │       │       │   ├── place: #50
+    │       │       │       │   └── value > record:
+    │       │       │       │       ├── type: {i64, i64}
+    │       │       │       │       ├── members[0] > member 0: local #47 : i64
+    │       │       │       │       └── members[1] > member 1: local #48 : i64
+    │       │       │       └── body[3]: leave @49
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #52
+    │       │       │   └── value: 0x1.4p+1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #54
+    │       │       │   └── value > record:
+    │       │       │       ├── type: {{i64, i64}, f64, void}
+    │       │       │       ├── members[0] > member 0: local #51 : {i64, i64}
+    │       │       │       ├── members[1] > member 2: unit : void
+    │       │       │       └── members[2] > member 1: local #52 : f64
+    │       │       └── body[3]: leave @53
+    │       ├── body[10] > assign:
+    │       │   ├── place: #55.0.1
+    │       │   └── value: 9 : i64
+    │       ├── body[11] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @62
+    │       │       ├── result: #63
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #56
+    │       │       │   └── value > member:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── index: 0
+    │       │       │       └── value: local #55 : {{i64, i64}, f64, void}
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #61
+    │       │       │   └── value > expand:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── label: @59
+    │       │       │       ├── result: #60
+    │       │       │       ├── body[0] > let:
+    │       │       │       │   ├── local: #57
+    │       │       │       │   └── value: 5 : i64
+    │       │       │       ├── body[1] > let:
+    │       │       │       │   ├── local: #58
+    │       │       │       │   └── value: 9 : i64
+    │       │       │       ├── body[2] > assign:
+    │       │       │       │   ├── place: #60
+    │       │       │       │   └── value > record:
+    │       │       │       │       ├── type: {i64, i64}
+    │       │       │       │       ├── members[0] > member 0: local #57 : i64
+    │       │       │       │       └── members[1] > member 1: local #58 : i64
+    │       │       │       └── body[3]: leave @59
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #63
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: *
+    │       │       │       ├── left > binary:
+    │       │       │       │   ├── type: i1
+    │       │       │       │   ├── op: ==
+    │       │       │       │   ├── left > member:
+    │       │       │       │   │   ├── type: i64
+    │       │       │       │   │   ├── index: 0
+    │       │       │       │   │   └── value: local #56 : {i64, i64}
+    │       │       │       │   └── right > member:
+    │       │       │       │       ├── type: i64
+    │       │       │       │       ├── index: 0
+    │       │       │       │       └── value: local #61 : {i64, i64}
+    │       │       │       └── right > binary:
+    │       │       │           ├── type: i1
+    │       │       │           ├── op: ==
+    │       │       │           ├── left > member:
+    │       │       │           │   ├── type: i64
+    │       │       │           │   ├── index: 1
+    │       │       │           │   └── value: local #56 : {i64, i64}
+    │       │       │           └── right > member:
+    │       │       │               ├── type: i64
+    │       │       │               ├── index: 1
+    │       │       │               └── value: local #61 : {i64, i64}
+    │       │       └── body[3]: leave @62
+    │       ├── body[12] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: f64
+    │       │       │   ├── index: 1
+    │       │       │   └── value: local #55 : {{i64, i64}, f64, void}
+    │       │       └── right: 0x1.4p+1 : f64
+    │       ├── body[13] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @65
+    │       │       │   ├── result: #66
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #64
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │       ├── index: 0
+    │       │       │   │       └── payload: local #10 : {i64, i64}
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #66
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @67
+    │       │       │   │       ├── result: #68
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #69
+    │       │       │   │       │   └── value: address of #64 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │   └── ptr: local #69 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #70
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #69 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #68
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @67
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #71
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #69 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │   ├── place: #68
+    │       │       │   │           │   └── value: 3 : i64
+    │       │       │   │           ├── cases[1] > case 1[2]: leave @67
+    │       │       │   │           ├── cases[2] > case 2[0] > let:
+    │       │       │   │           │   ├── local: #72
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 2
+    │       │       │   │           │       └── base: local #69 : ptr
+    │       │       │   │           ├── cases[2] > case 2[1] > if:
+    │       │       │   │           │   ├── cond > binary:
+    │       │       │   │           │   │   ├── type: i1
+    │       │       │   │           │   │   ├── op: <
+    │       │       │   │           │   │   ├── left > member:
+    │       │       │   │           │   │   │   ├── type: f64
+    │       │       │   │           │   │   │   ├── index: 1
+    │       │       │   │           │   │   │   └── value > deref:
+    │       │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │   │   │       └── ptr: local #72 : ptr
+    │       │       │   │           │   │   └── right: 0x1p+0 : f64
+    │       │       │   │           │   ├── body[0] > assign:
+    │       │       │   │           │   │   ├── place: #68
+    │       │       │   │           │   │   └── value: 1 : i64
+    │       │       │   │           │   └── body[1]: leave @67
+    │       │       │   │           ├── cases[2] > case 2[2] > assign:
+    │       │       │   │           │   ├── place: #68
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: *
+    │       │       │   │           │       ├── left > member:
+    │       │       │   │           │       │   ├── type: i64
+    │       │       │   │           │       │   ├── index: 0
+    │       │       │   │           │       │   └── value > member:
+    │       │       │   │           │       │       ├── type: {i64, i64}
+    │       │       │   │           │       │       ├── index: 0
+    │       │       │   │           │       │       └── value > deref:
+    │       │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │       │           └── ptr: local #72 : ptr
+    │       │       │   │           │       └── right > member:
+    │       │       │   │           │           ├── type: i64
+    │       │       │   │           │           ├── index: 1
+    │       │       │   │           │           └── value > member:
+    │       │       │   │           │               ├── type: {i64, i64}
+    │       │       │   │           │               ├── index: 0
+    │       │       │   │           │               └── value > deref:
+    │       │       │   │           │                   ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │                   └── ptr: local #72 : ptr
+    │       │       │   │           ├── cases[2] > case 2[3]: leave @67
+    │       │       │   │           ├── cases[3] > case 3[0] > assign:
+    │       │       │   │           │   ├── place: #68
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           └── cases[3] > case 3[1]: leave @67
+    │       │       │   └── body[2]: leave @65
+    │       │       └── right: 0 : i64
+    │       ├── body[14] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @75
+    │       │       │   ├── result: #76
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #74
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │       ├── index: 1
+    │       │       │   │       └── payload: 0x1p+1 : f64
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #76
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @77
+    │       │       │   │       ├── result: #78
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #79
+    │       │       │   │       │   └── value: address of #74 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │   └── ptr: local #79 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #80
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #79 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #78
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @77
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #81
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #79 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │   ├── place: #78
+    │       │       │   │           │   └── value: 3 : i64
+    │       │       │   │           ├── cases[1] > case 1[2]: leave @77
+    │       │       │   │           ├── cases[2] > case 2[0] > let:
+    │       │       │   │           │   ├── local: #82
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 2
+    │       │       │   │           │       └── base: local #79 : ptr
+    │       │       │   │           ├── cases[2] > case 2[1] > if:
+    │       │       │   │           │   ├── cond > binary:
+    │       │       │   │           │   │   ├── type: i1
+    │       │       │   │           │   │   ├── op: <
+    │       │       │   │           │   │   ├── left > member:
+    │       │       │   │           │   │   │   ├── type: f64
+    │       │       │   │           │   │   │   ├── index: 1
+    │       │       │   │           │   │   │   └── value > deref:
+    │       │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │   │   │       └── ptr: local #82 : ptr
+    │       │       │   │           │   │   └── right: 0x1p+0 : f64
+    │       │       │   │           │   ├── body[0] > assign:
+    │       │       │   │           │   │   ├── place: #78
+    │       │       │   │           │   │   └── value: 1 : i64
+    │       │       │   │           │   └── body[1]: leave @77
+    │       │       │   │           ├── cases[2] > case 2[2] > assign:
+    │       │       │   │           │   ├── place: #78
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: *
+    │       │       │   │           │       ├── left > member:
+    │       │       │   │           │       │   ├── type: i64
+    │       │       │   │           │       │   ├── index: 0
+    │       │       │   │           │       │   └── value > member:
+    │       │       │   │           │       │       ├── type: {i64, i64}
+    │       │       │   │           │       │       ├── index: 0
+    │       │       │   │           │       │       └── value > deref:
+    │       │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │       │           └── ptr: local #82 : ptr
+    │       │       │   │           │       └── right > member:
+    │       │       │   │           │           ├── type: i64
+    │       │       │   │           │           ├── index: 1
+    │       │       │   │           │           └── value > member:
+    │       │       │   │           │               ├── type: {i64, i64}
+    │       │       │   │           │               ├── index: 0
+    │       │       │   │           │               └── value > deref:
+    │       │       │   │           │                   ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │                   └── ptr: local #82 : ptr
+    │       │       │   │           ├── cases[2] > case 2[3]: leave @77
+    │       │       │   │           ├── cases[3] > case 3[0] > assign:
+    │       │       │   │           │   ├── place: #78
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           └── cases[3] > case 3[1]: leave @77
+    │       │       │   └── body[2]: leave @75
+    │       │       └── right: 3 : i64
+    │       ├── body[15] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @85
+    │       │       │   ├── result: #86
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #84
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │       ├── index: 2
+    │       │       │   │       └── payload: local #55 : {{i64, i64}, f64, void}
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #86
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @87
+    │       │       │   │       ├── result: #88
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #89
+    │       │       │   │       │   └── value: address of #84 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │   └── ptr: local #89 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #90
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #89 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #88
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @87
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #91
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #89 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │   ├── place: #88
+    │       │       │   │           │   └── value: 3 : i64
+    │       │       │   │           ├── cases[1] > case 1[2]: leave @87
+    │       │       │   │           ├── cases[2] > case 2[0] > let:
+    │       │       │   │           │   ├── local: #92
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 2
+    │       │       │   │           │       └── base: local #89 : ptr
+    │       │       │   │           ├── cases[2] > case 2[1] > if:
+    │       │       │   │           │   ├── cond > binary:
+    │       │       │   │           │   │   ├── type: i1
+    │       │       │   │           │   │   ├── op: <
+    │       │       │   │           │   │   ├── left > member:
+    │       │       │   │           │   │   │   ├── type: f64
+    │       │       │   │           │   │   │   ├── index: 1
+    │       │       │   │           │   │   │   └── value > deref:
+    │       │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │   │   │       └── ptr: local #92 : ptr
+    │       │       │   │           │   │   └── right: 0x1p+0 : f64
+    │       │       │   │           │   ├── body[0] > assign:
+    │       │       │   │           │   │   ├── place: #88
+    │       │       │   │           │   │   └── value: 1 : i64
+    │       │       │   │           │   └── body[1]: leave @87
+    │       │       │   │           ├── cases[2] > case 2[2] > assign:
+    │       │       │   │           │   ├── place: #88
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: *
+    │       │       │   │           │       ├── left > member:
+    │       │       │   │           │       │   ├── type: i64
+    │       │       │   │           │       │   ├── index: 0
+    │       │       │   │           │       │   └── value > member:
+    │       │       │   │           │       │       ├── type: {i64, i64}
+    │       │       │   │           │       │       ├── index: 0
+    │       │       │   │           │       │       └── value > deref:
+    │       │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │       │           └── ptr: local #92 : ptr
+    │       │       │   │           │       └── right > member:
+    │       │       │   │           │           ├── type: i64
+    │       │       │   │           │           ├── index: 1
+    │       │       │   │           │           └── value > member:
+    │       │       │   │           │               ├── type: {i64, i64}
+    │       │       │   │           │               ├── index: 0
+    │       │       │   │           │               └── value > deref:
+    │       │       │   │           │                   ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │                   └── ptr: local #92 : ptr
+    │       │       │   │           ├── cases[2] > case 2[3]: leave @87
+    │       │       │   │           ├── cases[3] > case 3[0] > assign:
+    │       │       │   │           │   ├── place: #88
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           └── cases[3] > case 3[1]: leave @87
+    │       │       │   └── body[2]: leave @85
+    │       │       └── right: 45 : i64
+    │       ├── body[16] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @98
+    │       │       │   ├── result: #99
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #97
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │       ├── index: 2
+    │       │       │   │       └── payload > expand:
+    │       │       │   │           ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           ├── label: @95
+    │       │       │   │           ├── result: #96
+    │       │       │   │           ├── body[0] > let:
+    │       │       │   │           │   ├── local: #94
+    │       │       │   │           │   └── value: 0x1p-1 : f64
+    │       │       │   │           ├── body[1] > assign:
+    │       │       │   │           │   ├── place: #96
+    │       │       │   │           │   └── value > record:
+    │       │       │   │           │       ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │       ├── members[0] > member 0: local #10 : {i64, i64}
+    │       │       │   │           │       ├── members[1] > member 2: unit : void
+    │       │       │   │           │       └── members[2] > member 1: local #94 : f64
+    │       │       │   │           └── body[2]: leave @95
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #99
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @100
+    │       │       │   │       ├── result: #101
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #102
+    │       │       │   │       │   └── value: address of #97 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │   └── ptr: local #102 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #103
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #102 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #101
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @100
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #104
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #102 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │   ├── place: #101
+    │       │       │   │           │   └── value: 3 : i64
+    │       │       │   │           ├── cases[1] > case 1[2]: leave @100
+    │       │       │   │           ├── cases[2] > case 2[0] > let:
+    │       │       │   │           │   ├── local: #105
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 2
+    │       │       │   │           │       └── base: local #102 : ptr
+    │       │       │   │           ├── cases[2] > case 2[1] > if:
+    │       │       │   │           │   ├── cond > binary:
+    │       │       │   │           │   │   ├── type: i1
+    │       │       │   │           │   │   ├── op: <
+    │       │       │   │           │   │   ├── left > member:
+    │       │       │   │           │   │   │   ├── type: f64
+    │       │       │   │           │   │   │   ├── index: 1
+    │       │       │   │           │   │   │   └── value > deref:
+    │       │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │   │   │       └── ptr: local #105 : ptr
+    │       │       │   │           │   │   └── right: 0x1p+0 : f64
+    │       │       │   │           │   ├── body[0] > assign:
+    │       │       │   │           │   │   ├── place: #101
+    │       │       │   │           │   │   └── value: 1 : i64
+    │       │       │   │           │   └── body[1]: leave @100
+    │       │       │   │           ├── cases[2] > case 2[2] > assign:
+    │       │       │   │           │   ├── place: #101
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: *
+    │       │       │   │           │       ├── left > member:
+    │       │       │   │           │       │   ├── type: i64
+    │       │       │   │           │       │   ├── index: 0
+    │       │       │   │           │       │   └── value > member:
+    │       │       │   │           │       │       ├── type: {i64, i64}
+    │       │       │   │           │       │       ├── index: 0
+    │       │       │   │           │       │       └── value > deref:
+    │       │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │       │           └── ptr: local #105 : ptr
+    │       │       │   │           │       └── right > member:
+    │       │       │   │           │           ├── type: i64
+    │       │       │   │           │           ├── index: 1
+    │       │       │   │           │           └── value > member:
+    │       │       │   │           │               ├── type: {i64, i64}
+    │       │       │   │           │               ├── index: 0
+    │       │       │   │           │               └── value > deref:
+    │       │       │   │           │                   ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │                   └── ptr: local #105 : ptr
+    │       │       │   │           ├── cases[2] > case 2[3]: leave @100
+    │       │       │   │           ├── cases[3] > case 3[0] > assign:
+    │       │       │   │           │   ├── place: #101
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           └── cases[3] > case 3[1]: leave @100
+    │       │       │   └── body[2]: leave @98
+    │       │       └── right: 1 : i64
+    │       ├── body[17] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > expand:
+    │       │       │   ├── type: i64
+    │       │       │   ├── label: @108
+    │       │       │   ├── result: #109
+    │       │       │   ├── body[0] > let:
+    │       │       │   │   ├── local: #107
+    │       │       │   │   └── value > case:
+    │       │       │   │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │       ├── index: 3
+    │       │       │   │       └── payload: unit : void
+    │       │       │   ├── body[1] > assign:
+    │       │       │   │   ├── place: #109
+    │       │       │   │   └── value > expand:
+    │       │       │   │       ├── type: i64
+    │       │       │   │       ├── label: @110
+    │       │       │   │       ├── result: #111
+    │       │       │   │       ├── body[0] > let:
+    │       │       │   │       │   ├── local: #112
+    │       │       │   │       │   └── value: address of #107 : ptr
+    │       │       │   │       └── body[1] > switch:
+    │       │       │   │           ├── value > deref:
+    │       │       │   │           │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │   └── ptr: local #112 : ptr
+    │       │       │   │           ├── cases[0] > case 0[0] > let:
+    │       │       │   │           │   ├── local: #113
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 0
+    │       │       │   │           │       └── base: local #112 : ptr
+    │       │       │   │           ├── cases[0] > case 0[1] > assign:
+    │       │       │   │           │   ├── place: #111
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @110
+    │       │       │   │           ├── cases[1] > case 1[0] > let:
+    │       │       │   │           │   ├── local: #114
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 1
+    │       │       │   │           │       └── base: local #112 : ptr
+    │       │       │   │           ├── cases[1] > case 1[1] > assign:
+    │       │       │   │           │   ├── place: #111
+    │       │       │   │           │   └── value: 3 : i64
+    │       │       │   │           ├── cases[1] > case 1[2]: leave @110
+    │       │       │   │           ├── cases[2] > case 2[0] > let:
+    │       │       │   │           │   ├── local: #115
+    │       │       │   │           │   └── value > offset:
+    │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       │   │           │       ├── path: 2
+    │       │       │   │           │       └── base: local #112 : ptr
+    │       │       │   │           ├── cases[2] > case 2[1] > if:
+    │       │       │   │           │   ├── cond > binary:
+    │       │       │   │           │   │   ├── type: i1
+    │       │       │   │           │   │   ├── op: <
+    │       │       │   │           │   │   ├── left > member:
+    │       │       │   │           │   │   │   ├── type: f64
+    │       │       │   │           │   │   │   ├── index: 1
+    │       │       │   │           │   │   │   └── value > deref:
+    │       │       │   │           │   │   │       ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │   │   │       └── ptr: local #115 : ptr
+    │       │       │   │           │   │   └── right: 0x1p+0 : f64
+    │       │       │   │           │   ├── body[0] > assign:
+    │       │       │   │           │   │   ├── place: #111
+    │       │       │   │           │   │   └── value: 1 : i64
+    │       │       │   │           │   └── body[1]: leave @110
+    │       │       │   │           ├── cases[2] > case 2[2] > assign:
+    │       │       │   │           │   ├── place: #111
+    │       │       │   │           │   └── value > binary:
+    │       │       │   │           │       ├── type: i64
+    │       │       │   │           │       ├── op: *
+    │       │       │   │           │       ├── left > member:
+    │       │       │   │           │       │   ├── type: i64
+    │       │       │   │           │       │   ├── index: 0
+    │       │       │   │           │       │   └── value > member:
+    │       │       │   │           │       │       ├── type: {i64, i64}
+    │       │       │   │           │       │       ├── index: 0
+    │       │       │   │           │       │       └── value > deref:
+    │       │       │   │           │       │           ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │       │           └── ptr: local #115 : ptr
+    │       │       │   │           │       └── right > member:
+    │       │       │   │           │           ├── type: i64
+    │       │       │   │           │           ├── index: 1
+    │       │       │   │           │           └── value > member:
+    │       │       │   │           │               ├── type: {i64, i64}
+    │       │       │   │           │               ├── index: 0
+    │       │       │   │           │               └── value > deref:
+    │       │       │   │           │                   ├── type: {{i64, i64}, f64, void}
+    │       │       │   │           │                   └── ptr: local #115 : ptr
+    │       │       │   │           ├── cases[2] > case 2[3]: leave @110
+    │       │       │   │           ├── cases[3] > case 3[0] > assign:
+    │       │       │   │           │   ├── place: #111
+    │       │       │   │           │   └── value: 0 : i64
+    │       │       │   │           └── cases[3] > case 3[1]: leave @110
+    │       │       │   └── body[2]: leave @108
+    │       │       └── right: 0 : i64
+    │       ├── body[18] > let:
+    │       │   ├── local: #117
+    │       │   └── value > case:
+    │       │       ├── type: packed <void | void | void>
+    │       │       ├── index: 1
+    │       │       └── payload: unit : void
+    │       ├── body[19] > let:
+    │       │   ├── local: #118
+    │       │   └── value > case:
+    │       │       ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │       ├── index: 1
+    │       │       └── payload: 0x1p+0 : f64
+    │       ├── body[20] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @119
+    │       │       ├── result: #120
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #121
+    │       │       │   └── value: address of #117 : ptr
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #122
+    │       │       │   └── value: address of #118 : ptr
+    │       │       └── body[2] > switch:
+    │       │           ├── value > deref:
+    │       │           │   ├── type: packed <void | void | void>
+    │       │           │   └── ptr: local #121 : ptr
+    │       │           ├── cases[0] > case 0[0] > switch:
+    │       │           │   ├── value > deref:
+    │       │           │   │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │           │   │   └── ptr: local #122 : ptr
+    │       │           │   ├── cases[0] > case 0[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: false : i1
+    │       │           │   ├── cases[0] > case 0[1]: leave @119
+    │       │           │   ├── cases[1] > case 1[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: false : i1
+    │       │           │   ├── cases[1] > case 1[1]: leave @119
+    │       │           │   ├── cases[2] > case 2[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: false : i1
+    │       │           │   ├── cases[2] > case 2[1]: leave @119
+    │       │           │   ├── cases[3] > case 3[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: false : i1
+    │       │           │   └── cases[3] > case 3[1]: leave @119
+    │       │           ├── cases[1] > case 1[0] > switch:
+    │       │           │   ├── value > deref:
+    │       │           │   │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │           │   │   └── ptr: local #122 : ptr
+    │       │           │   ├── cases[0] > case 0[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: false : i1
+    │       │           │   ├── cases[0] > case 0[1]: leave @119
+    │       │           │   ├── cases[1] > case 1[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: true : i1
+    │       │           │   ├── cases[1] > case 1[1]: leave @119
+    │       │           │   ├── cases[2] > case 2[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: false : i1
+    │       │           │   ├── cases[2] > case 2[1]: leave @119
+    │       │           │   ├── cases[3] > case 3[0] > assign:
+    │       │           │   │   ├── place: #120
+    │       │           │   │   └── value: false : i1
+    │       │           │   └── cases[3] > case 3[1]: leave @119
+    │       │           └── cases[2] > case 2[0] > switch:
+    │       │               ├── value > deref:
+    │       │               │   ├── type: packed <{i64, i64} | f64 | {{i64, i64}, f64, void} | void>
+    │       │               │   └── ptr: local #122 : ptr
+    │       │               ├── cases[0] > case 0[0] > assign:
+    │       │               │   ├── place: #120
+    │       │               │   └── value: false : i1
+    │       │               ├── cases[0] > case 0[1]: leave @119
+    │       │               ├── cases[1] > case 1[0] > assign:
+    │       │               │   ├── place: #120
+    │       │               │   └── value: false : i1
+    │       │               ├── cases[1] > case 1[1]: leave @119
+    │       │               ├── cases[2] > case 2[0] > assign:
+    │       │               │   ├── place: #120
+    │       │               │   └── value: false : i1
+    │       │               ├── cases[2] > case 2[1]: leave @119
+    │       │               ├── cases[3] > case 3[0] > assign:
+    │       │               │   ├── place: #120
+    │       │               │   └── value: false : i1
+    │       │               └── cases[3] > case 3[1]: leave @119
+    │       ├── body[21] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @123
+    │       │       ├── result: #124
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #125
+    │       │       │   └── value > case:
+    │       │       │       ├── type: packed <void | void | void>
+    │       │       │       ├── index: 0
+    │       │       │       └── payload: unit : void
+    │       │       └── body[1] > switch:
+    │       │           ├── value: local #125 : packed <void | void | void>
+    │       │           ├── cases[0] > case 0[0] > assign:
+    │       │           │   ├── place: #124
+    │       │           │   └── value: true : i1
+    │       │           ├── cases[0] > case 0[1]: leave @123
+    │       │           ├── cases[1] > case 1[0] > assign:
+    │       │           │   ├── place: #124
+    │       │           │   └── value: false : i1
+    │       │           ├── cases[1] > case 1[1]: leave @123
+    │       │           ├── cases[2] > case 2[0] > assign:
+    │       │           │   ├── place: #124
+    │       │           │   └── value: false : i1
+    │       │           └── cases[2] > case 2[1]: leave @123
+    │       ├── body[22] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: shapes$check(this shapes$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > flip:
+    │       │       ├── type: i1
+    │       │       └── value > expand:
+    │       │           ├── type: i1
+    │       │           ├── label: @126
+    │       │           ├── result: #127
+    │       │           ├── body[0] > let:
+    │       │           │   ├── local: #128
+    │       │           │   └── value: local #117 : packed <void | void | void>
+    │       │           └── body[1] > switch:
+    │       │               ├── value: local #128 : packed <void | void | void>
+    │       │               ├── cases[0] > case 0[0] > assign:
+    │       │               │   ├── place: #127
+    │       │               │   └── value: true : i1
+    │       │               ├── cases[0] > case 0[1]: leave @126
+    │       │               ├── cases[1] > case 1[0] > assign:
+    │       │               │   ├── place: #127
+    │       │               │   └── value: false : i1
+    │       │               ├── cases[1] > case 1[1]: leave @126
+    │       │               ├── cases[2] > case 2[0] > assign:
+    │       │               │   ├── place: #127
+    │       │               │   └── value: false : i1
+    │       │               └── cases[2] > case 2[1]: leave @126
+    │       └── body[23] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: shapes$scale(this shapes$Vec, %primitives$I64)
     │   ├── params[0]: local #1 : ptr
@@ -1099,35 +1141,36 @@
     │   │       └── right: local #2 : i64
     │   └── body[2] > return: unit : void
     ├── funcs[3] > func:
-    │   ├── symbol: shapes$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: shapes$check(this shapes$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     └── funcs[4] > func:
         ├── symbol: shapes$square(this shapes$Vec)

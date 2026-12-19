@@ -25,16 +25,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 
 /// The size the program was started with: its first argument, or
 /// `fallback` when it has none or the first spells no integer.
-Int size(fallback Int) {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int size(runtime @runtime$Runtime, fallback Int) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
 	});
 	return args[Int(1)]:parseI64() ?? fallback;
 }
 
-Unit say(text String) {
-	@program$console!print(@operators$concat(text, String.escaped("\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\n")));
 	return Unit();
 }
 
@@ -92,14 +98,14 @@ Int execute(ops ListRef[Int], rounds Int) {
 	return plus(total, tape:size());
 }
 
-Unit main() {
-	rounds Int = size(Int(10));
+Unit main(out Out, runtime @runtime$Runtime) {
+	rounds Int = size(runtime, Int(10));
 	ops ListRef[Int] = @primitives$ListRef(Int);
 	rng Rng(Int(41));
 	n Int(1);
 	n!to(Int(4000)) {
 		ops!push(rng!pick(Int(4)));
 	}
-	say(String(execute(ops, rounds)));
+	out!say(String(execute(ops, rounds)));
 	return Unit();
 }

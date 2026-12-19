@@ -71,55 +71,61 @@ Int area(shape Shape) => match (shape) {
 	none => Int(0);
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// A copy is its own value.
 	a Vec(Int(1), Int(2));
 	b Vec = a;
 	b!scale(Int(3));
-	check(a == Vec(Int(1), Int(2)));
-	check(b == Vec(Int(3), Int(6)));
-	check(a + b == Vec(Int(4), Int(8)));
+	out!check(a == Vec(Int(1), Int(2)));
+	out!check(b == Vec(Int(3), Int(6)));
+	out!check(a + b == Vec(Int(4), Int(8)));
 
 	// A subject passed on by a `mut` method.
 	b!square();
-	check(b == Vec(Int(12), Int(24)));
+	out!check(b == Vec(Int(12), Int(24)));
 
 	// A store through members.
 	heavy Body(Vec(Int(5), Int(7)), Float(2.5));
 	heavy.at.y = Int(9);
-	check(heavy.at == Vec(Int(5), Int(9)));
-	check(@operators$equal(heavy.mass, Float(2.5)));
+	out!check(heavy.at == Vec(Int(5), Int(9)));
+	out!check(@operators$equal(heavy.mass, Float(2.5)));
 
 	// Each case carries its own payload.
-	check(@operators$equal(area(Shape.dot(a)), Int(0)));
-	check(@operators$equal(area(Shape.circle(Float(2.0))), Int(3)));
-	check(@operators$equal(area(Shape.body(heavy)), Int(45)));
-	check(@operators$equal(area(Shape.body(Body(a, Float(0.5)))), Int(1)));
-	check(@operators$equal(area(Shape.none(Unit())), Int(0)));
+	out!check(@operators$equal(area(Shape.dot(a)), Int(0)));
+	out!check(@operators$equal(area(Shape.circle(Float(2.0))), Int(3)));
+	out!check(@operators$equal(area(Shape.body(heavy)), Int(45)));
+	out!check(@operators$equal(area(Shape.body(Body(a, Float(0.5)))), Int(1)));
+	out!check(@operators$equal(area(Shape.none(Unit())), Int(0)));
 
 	// Two scrutinees, matched jointly.
 	k Color = Color.green;
 	s Shape = Shape.circle(Float(1.0));
-	check(match (k, s) {
+	out!check(match (k, s) {
 		[red, blue], [dot, circle, body, none] => false;
 		green, [dot, body, none] => false;
 		green, circle => true;
 	});
 
 	// An enum map.
-	check(Color.red.warm);
-	check(@operators$not(k.warm));
+	out!check(Color.red.warm);
+	out!check(@operators$not(k.warm));
 	return Unit();
 }

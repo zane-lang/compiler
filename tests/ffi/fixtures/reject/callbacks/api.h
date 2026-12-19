@@ -3,6 +3,8 @@
 typedef struct obj_t obj_t;
 typedef struct cap_t cap_t;
 
+extern cap_t cap_global;
+
 void obj_free(obj_t *o);
 obj_t *obj_new(void);
 int64_t named(int64_t (*f)(const char *name));

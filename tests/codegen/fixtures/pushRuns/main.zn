@@ -24,14 +24,20 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -134,14 +140,14 @@ Int rounds(n Int) {
 	return total;
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(out Out, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	x Float = @primitives$F64.round(n);
-	check(@operators$equal(floats(x), Float(52.0)));
-	check(@operators$equal(words(n), String("3b4d5f")));
-	check(@operators$equal(integers(n), Int(5300120)));
-	check(@operators$equal(broken(n), Int(405)));
-	check(@operators$equal(rounds(n), Int(15)));
+	out!check(@operators$equal(floats(x), Float(52.0)));
+	out!check(@operators$equal(words(n), String("3b4d5f")));
+	out!check(@operators$equal(integers(n), Int(5300120)));
+	out!check(@operators$equal(broken(n), Int(405)));
+	out!check(@operators$equal(rounds(n), Int(15)));
 	return Unit();
 }

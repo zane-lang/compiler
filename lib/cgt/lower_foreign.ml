@@ -150,7 +150,12 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
   | Tty.Verb fv when Option.is_some (c_signature st span fv) -> Foreign.Function
   | Tty.Verb _ -> Diagnostic.bug ~span ("lowering: C cannot call `" ^ Tty.to_string t ^ "`, which semantics let cross")
   | Tty.Named _ -> (
-      match Types.definition st.types t with Some (Types.Handle _) -> Foreign.Handle | _ -> Foreign.Value)
+      match Types.definition st.types t with
+      (* A foreign capability's place is its C global (Lower), so C is
+         passed the place's address (spec ffi.md §5.1). *)
+      | Some (Types.Handle { Tst.Handle.extern = Some _; _ }) -> Foreign.Address
+      | Some (Types.Handle _) -> Foreign.Handle
+      | _ -> Foreign.Value)
   (* Default: a type that crosses into C as nothing it lays out is a compiler bug, and stops the
      build. *)
   | _ -> Diagnostic.bug ~span ("lowering: `" ^ Tty.to_string t ^ "` crosses into C as nothing it lays out")

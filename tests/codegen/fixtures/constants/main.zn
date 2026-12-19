@@ -10,24 +10,26 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
-Unit check(ok Bool) {
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { say(yes); });
-	@controlflow$branch(@operators$not(ok), { say(no); });
+	@controlflow$branch(ok, { this!say(yes); });
+	@controlflow$branch(@operators$not(ok), { this!say(no); });
 	return Unit();
 }
 
-Int loud(n Int) {
-	made String.escaped("made\n");
-	say(made);
-	return n;
-}
+Int loud(n Int) => n;
 
 type Person = #struct {
 	name String;
@@ -55,19 +57,19 @@ Int peek() => @operators$add(doubled, early);
 
 Int ageOf(p &Person) => p.age;
 
-Unit main() {
+Unit main(out Out) {
 	start String.escaped("main\n");
-	say(start);
-	check(@operators$equal(@operators$add(limit, Int(1)), Int(43)));
-	check(@operators$equal(peek(), Int(94)));
-	say(greeting);
-	check(@operators$equal(greeting, String.escaped("hello\n")));
+	out!say(start);
+	out!check(@operators$equal(@operators$add(limit, Int(1)), Int(43)));
+	out!check(@operators$equal(peek(), Int(94)));
+	out!say(greeting);
+	out!check(@operators$equal(greeting, String.escaped("hello\n")));
 	g &Person = ada;
-	check(@operators$equal(g.age, Int(36)));
-	check(@operators$equal(ageOf(ada), Int(36)));
-	check(@operators$equal(ada.name, String("ada")));
-	check(@operators$equal(@operators$add(origin.x, origin.y), Int(0)));
+	out!check(@operators$equal(g.age, Int(36)));
+	out!check(@operators$equal(ageOf(ada), Int(36)));
+	out!check(@operators$equal(ada.name, String("ada")));
+	out!check(@operators$equal(@operators$add(origin.x, origin.y), Int(0)));
 	n Int = spawn peek();
-	check(@operators$equal(n, Int(94)));
+	out!check(@operators$equal(n, Int(94)));
 	return Unit();
 }

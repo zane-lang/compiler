@@ -84,7 +84,7 @@ and body_ends_in_brace (value : Nodes.Body.t) =
    the fact that a value is moulded. *)
 let moulded_ends_in_brace (moulded : Nodes.Moulded.t) =
   match moulded.Nodes.Moulded.mould.Nodes.Mould.node with
-  | Nodes.Mould.Struct _ | Nodes.Mould.Variant _ | Nodes.Mould.Handle _ -> true
+  | Nodes.Mould.Struct _ | Nodes.Mould.Variant _ | Nodes.Mould.Handle _ | Nodes.Mould.Extern _ -> true
   | Nodes.Mould.Enum _ -> false
 
 let verb_decl_ends_in_brace (value : Nodes.Verb_decl.t) =
@@ -99,7 +99,7 @@ let verb_decl_ends_in_brace (value : Nodes.Verb_decl.t) =
 
 let decl_ends_in_brace (value : Nodes.Decl.t) =
   match value.Nodes.Decl.node with
-  | Nodes.Decl.Package _ | Nodes.Decl.Import _ | Nodes.Decl.ForeignVar _
+  | Nodes.Decl.Package _ | Nodes.Decl.Import _
   | Nodes.Decl.ExportLine _ ->
       false
   (* It ends in its C symbol, a string. *)
@@ -283,7 +283,7 @@ let decl_continues_past_trailing (value : Nodes.Decl.t) =
       List.exists (fun (_, value) -> continues_past_trailing value) entries
   | Nodes.Decl.Verb verb -> verb_decl_continues_past_trailing verb
   | Nodes.Decl.Package _ | Nodes.Decl.Import _ | Nodes.Decl.Type _
-  | Nodes.Decl.Alias _ | Nodes.Decl.Kind _ | Nodes.Decl.ForeignVar _ | Nodes.Decl.ExportLine _ ->
+  | Nodes.Decl.Alias _ | Nodes.Decl.Kind _ | Nodes.Decl.ExportLine _ ->
       false
 
 (* The defect, if any, in how a construct that the grammar closed ends: a

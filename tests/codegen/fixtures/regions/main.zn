@@ -37,24 +37,30 @@ type Choice = variant {
 	right Unit;
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
 /// A roaming owner made here, written, and returned: its blocks leave with
 /// it before this call's scope drains.
-^Person made() {
+^Person made(this Out) mut {
 	p ^Person = Person(@operators$concat(String("ada"), String(" lovelace")));
 	p.friends!push(@operators$concat(String("charles"), String(" babbage")));
-	check(@operators$equal(p.name, String("ada lovelace")));
+	this!check(@operators$equal(p.name, String("ada lovelace")));
 	return p;
 }
 
@@ -93,21 +99,21 @@ String?String refused() {
 	abort kept;
 }
 
-Unit main() {
+Unit main(out Out) {
 	// A returned owner keeps its blocks, settles here, and a reference made
 	// to it reaches them.
-	p Person = made();
+	p Person = out!made();
 	h &Person = p;
-	check(@operators$equal(h.name, String("ada lovelace")));
-	check(@operators$equal(p.friends[Int(1)], String("charles babbage")));
+	out!check(@operators$equal(h.name, String("ada lovelace")));
+	out!check(@operators$equal(p.friends[Int(1)], String("charles babbage")));
 
 	// A list returned from a loop's scopes, and a list of them.
 	words ListRef[String] = built(Int(100));
-	check(@operators$equal(words:size(), Int(100)));
-	check(@operators$equal(words[Int(100)], String("w!")));
+	out!check(@operators$equal(words:size(), Int(100)));
+	out!check(@operators$equal(words[Int(100)], String("w!")));
 	rows ListRef[^Words] = nested();
-	check(@operators$equal(rows[Int(3)]:size(), Int(3)));
-	check(@operators$equal(rows[Int(2)][Int(2)], String("w!")));
+	out!check(@operators$equal(rows[Int(3)]:size(), Int(3)));
+	out!check(@operators$equal(rows[Int(2)][Int(2)], String("w!")));
 
 	// Stored and pushed from an inner block, into an outer one's.
 	s String("");
@@ -118,12 +124,12 @@ Unit main() {
 		s = @operators$concat(inner, String("!"));
 		late!push(@operators$concat(inner, String("?")));
 	}
-	check(@operators$equal(s, String("inner!")));
-	check(@operators$equal(late[Int(50)], String("inner?")));
+	out!check(@operators$equal(s, String("inner!")));
+	out!check(@operators$equal(late[Int(50)], String("inner?")));
 
 	// Left from an arm, and aborted with.
-	check(@operators$equal(chosen(Choice.left(Unit())), String("left!")));
-	check(@operators$equal(refused() ? e { resolve e; }, String("nope")));
+	out!check(@operators$equal(chosen(Choice.left(Unit())), String("left!")));
+	out!check(@operators$equal(refused() ? e { resolve e; }, String("nope")));
 
 	// A long list grows where it is while no block follows it, and moves
 	// past a block that does.
@@ -132,7 +138,7 @@ Unit main() {
 	j!to(Int(100000)) {
 		long!push(j);
 	}
-	check(@operators$equal(long[Int(100000)], Int(100000)));
-	check(@operators$equal(long[Int(1)], Int(1)));
+	out!check(@operators$equal(long[Int(100000)], Int(100000)));
+	out!check(@operators$equal(long[Int(1)], Int(1)));
 	return Unit();
 }

@@ -13,11 +13,17 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -77,11 +83,11 @@ Int makeSecond() {
 first Int = gather();
 second Int = makeSecond();
 
-Unit main() {
+Unit main(out Out, runtime @runtime$Runtime) {
 	// Every reader saw `second` made once: 8 * 60, and fib(15) is 610.
-	check(@operators$equal(first, Int(1090)));
+	out!check(@operators$equal(first, Int(1090)));
 
-	@program$runtime!setThreads(Int(1)) ? u {
+	runtime!setThreads(Int(1)) ? u {
 		resolve Unit();
 	}
 
@@ -97,8 +103,8 @@ Unit main() {
 		n7 Int = spawn nap(Int(7));
 		n8 Int = spawn nap(Int(8));
 		f Int = spawn fib(Int(20));
-		check(@operators$equal(f, Int(6765)));
-		check(@operators$equal(@operators$add(@operators$add(@operators$add(n1, n2), @operators$add(n3, n4)), @operators$add(@operators$add(n5, n6), @operators$add(n7, n8))), Int(36)));
+		out!check(@operators$equal(f, Int(6765)));
+		out!check(@operators$equal(@operators$add(@operators$add(@operators$add(n1, n2), @operators$add(n3, n4)), @operators$add(@operators$add(n5, n6), @operators$add(n7, n8))), Int(36)));
 	});
 
 	// Eight joins of calls that may run elsewhere, more than the pool has
@@ -113,9 +119,9 @@ Unit main() {
 		j7 Int = spawn relay(Int(7));
 		j8 Int = spawn relay(Int(8));
 		f Int = spawn fib(Int(18));
-		check(@operators$equal(f, Int(2584)));
-		check(@operators$equal(@operators$add(@operators$add(@operators$add(j1, j2), @operators$add(j3, j4)), @operators$add(@operators$add(j5, j6), @operators$add(j7, j8))), Int(80)));
+		out!check(@operators$equal(f, Int(2584)));
+		out!check(@operators$equal(@operators$add(@operators$add(@operators$add(j1, j2), @operators$add(j3, j4)), @operators$add(@operators$add(j5, j6), @operators$add(j7, j8))), Int(80)));
 	});
-	@program$runtime!setThreadsAuto();
+	runtime!setThreadsAuto();
 	return Unit();
 }

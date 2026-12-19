@@ -37,9 +37,15 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
 /// Prints a string the caller hands over.
-Unit say(text String) {
-	@program$console!print(text);
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
@@ -139,8 +145,8 @@ String describe(corner Corner) => match (corner) {
 
 /// `main` may declare `@primitives$String` as its abort type, the message
 /// the program reports (packages.md §6.2).
-Unit?String main() {
-	say(String("hello"));
+Unit?String main(out Out) {
+	out!say(String("hello"));
 
 	origin Vec2.zero();
 	moved Vec2 = origin + 3.0;
@@ -153,7 +159,7 @@ Unit?String main() {
 	radius Float = shape.circle ?? Float(0.0);
 
 	half Float = safeDivide(covered, Float(2.0)) ? reason {
-		say(reason);
+		out!say(reason);
 		resolve Float(0.0);
 	}
 
@@ -193,24 +199,24 @@ Unit?String main() {
 		abort named;
 	}
 	side String = describe(Corner.bottomRight);
-	say(side);
+	out!say(side);
 
 	i Int = Int(1);
 	i!to(Int(3)) {
-		say(describe(Corner.topLeft));
+		out!say(describe(Corner.topLeft));
 	}
 
 	double Float(value Float) => @operators$multiply(value, Float(2.0));
 	doubled Float = double(half);
 
 	chain Bool = if(@operators$lessThan(total, Int(5))) {
-		say(String("small"));
+		out!say(String("small"));
 	}
 	chain!elif(@operators$equal(total, Int(7))) {
-		say(String("seven"));
+		out!say(String("seven"));
 	}
 	chain:else() {
-		say(String("large"));
+		out!say(String("large"));
 	}
 
 	// The instantiation shorthand with `^` declares a roaming owner.
@@ -225,7 +231,7 @@ Unit?String main() {
 	nothing Grain = zeroed(Grain(7));
 
 	who String("world");
-	say(String.escaped("hello \%who\n"));
+	out!say(String.escaped("hello \%who\n"));
 	return Unit();
 }
 

@@ -48,14 +48,14 @@ let fits (f : Func.t) =
    [memoizable]). *)
 let computes (fn : Runtime.fn) = (Runtime.facts fn).Runtime.memoizable
 
-(* The program's own values, `@program$console` and `@program$runtime`, which
-   only the root package reaches, and without an argument (lower.ml). *)
+(* The one instances of the console, the runtime and the filesystem, which
+   only an entry point's capability parameters name (lower.ml). *)
 let program_value symbol = String.starts_with ~prefix:"zane.value." symbol
 
 (* Whether [f]'s own body reaches nothing but its parameters, its own
    locals, package constants and the functions it calls, which [calls]
    lists. A package constant is the same on every call; a global in
-   [outside], a foreign variable's C global, is state outside the program
+   [outside], a foreign capability's C global, is state outside the program
    (lower.ml), and a C function can read and change state of its own, so
    neither such a global nor a call to a C function counts. *)
 let alone ~outside (f : Func.t) =

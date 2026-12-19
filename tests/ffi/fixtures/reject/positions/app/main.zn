@@ -1,5 +1,5 @@
 /// Where a handle may stand in a foreign verb, and the pointer C receives
-/// there (ffi.md §4.2, §4.4, §5.3).
+/// there (ffi.md §4.2, §4.4, §5.1, §5.3).
 package app;
 
 alias Unit = @primitives$Unit;
@@ -21,6 +21,91 @@ I64 dataParam(d Data) foreign "data_param_writable";
 ^Data dataResult() foreign "data_const_result";
 ^io$Io capabilityResult() foreign "capability_result";
 
-Unit main() {
+/// Writing an outside handle a verb owns needs the capability it belongs to
+/// writable (effects.md §3): in a `mut` method whose `this` reaches it, or
+/// in an entry point's body holding it, and nowhere else.
+type Keeper = #struct { io &io$Io; }
+Keeper(io &io$Io) => init{ io; }
+
+Unit relay(this Keeper, port ^io$Port) mut {
+	mine ^io$Port = port;
+	s ^io$Sub = mine!io$sub();
+	return Unit();
+}
+
+Unit peek(this Keeper, port ^io$Port) {
+	mine ^io$Port = port;
+	s ^io$Sub = mine!io$sub();
+	return Unit();
+}
+
+Unit lone(port ^io$Port) {
+	mine ^io$Port = port;
+	s ^io$Sub = mine!io$sub();
+	return Unit();
+}
+
+type Box = #struct { port io$Port; }
+Box(port ^io$Port) => init{ port; }
+Unit poke(this Box) mut {
+	s ^io$Sub = this.port!io$sub();
+	return Unit();
+}
+
+Unit boxed(port ^io$Port) {
+	box Box(port);
+	box!poke();
+	return Unit();
+}
+
+/// A `mut` method on the capability itself may write it, and so may one
+/// whose `this` reaches it through a chain of references.
+Unit helper(this io$Io) mut {
+	port ^io$Port = this!io$made();
+	s ^io$Sub = port!io$sub();
+	return Unit();
+}
+
+type Inner = #struct { io &io$Io; }
+Inner(io &io$Io) => init{ io; }
+type Outer = #struct { inner &Inner; }
+Outer(inner &Inner) => init{ inner; }
+
+Unit nested(this Outer) mut {
+	port ^io$Port = this.inner.io!io$made();
+	s ^io$Sub = port!io$sub();
+	return Unit();
+}
+
+/// A `!` call through a reference writes the outside handle it names, so a
+/// verb that settles a handle and calls a method through an `&` to it still
+/// needs the capability writable.
+Unit viewed(port ^io$Port) {
+	settled io$Port = port;
+	view &io$Port = settled;
+	s ^io$Sub = view!io$sub();
+	return Unit();
+}
+
+/// A temporary a call made is the verb's own, as a local is, so the same
+/// holds for the outside handles it holds.
+^io$Port pass(port ^io$Port) {
+	return port;
+}
+
+Unit passed(port ^io$Port) {
+	s ^io$Sub = pass(port)!io$sub();
+	return Unit();
+}
+
+Unit boxedTemporary(port ^io$Port) {
+	Box(port)!poke();
+	return Unit();
+}
+
+Unit main(io io$Io) {
+	port ^io$Port = io!io$made();
+	s ^io$Sub = port!io$sub();
+	t ^io$Sub = pass(io!io$made())!io$sub();
 	return Unit();
 }

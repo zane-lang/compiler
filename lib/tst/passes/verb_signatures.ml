@@ -163,6 +163,14 @@ let declare_params env (scope : unit Scope.t) (intro : Introductions.bound) (nam
       Scope.declare env scope ~introduces ~what:"parameter" n ())
     names
 
+(* Where each parameter of `main`, a function, was written, by name. *)
+let main_param_spans (d : decl) =
+  match d.kind with
+  | Verb { N.Verb_decl.node = N.Verb_decl.Func { params; _ }; _ } ->
+      List.map (fun (p : N.Param.t) -> (p.N.Param.name.N.Name.text, p.N.Param.span)) params
+  (* Default: `main` is a function, so no other declaration has its parameters. *)
+  | _ -> []
+
 let param_names (params : N.Param.t list) = List.map (fun (p : N.Param.t) -> p.N.Param.name) params
 
 let type_key (t : Ty.t) =
@@ -1150,9 +1158,11 @@ let run (env : reads Env.t) (tables : verbs) =
       check_modes env d s)
     built;
   check_constant_names env tables built;
-  (* `main` takes no parameters, may return any type, and declares no abort
-     type or `@primitives$String`, which the program reports when `main`
-     aborts (packages.md §6.2, §6.3). *)
+  (* Every parameter of `main` is a capability parameter (packages.md §6.2,
+     effects.md §6.1), which the start-up code fills, so its signature
+     leaves them out and [entry_params] keeps them for its body. It may
+     return any type, and declares no abort type or `@primitives$String`,
+     which the program reports when `main` aborts (§6.3). *)
   List.iter
     (fun pkg_name ->
       let pkg = package env pkg_name in
@@ -1160,12 +1170,30 @@ let run (env : reads Env.t) (tables : verbs) =
         List.iter
           (fun (d : decl) ->
             match Verbs.signature (Env.verbs env) d.id with
-            | Some ({ kind = S.Function; name = "main"; params = _ :: _; _ }) ->
-                error env d.span "`main` takes no parameters: the root package reaches the console and runtime through `@program$`"
-            | Some ({ kind = S.Function; name = "main"; abort = Some a; _ })
-              when not (Ty.agrees (Ty.strip_mode a) Ty.string_primitive) ->
-                error env d.span
-                  "`main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts"
+            | Some ({ kind = S.Function; name = "main"; _ } as s) ->
+                (match s.abort with
+                | Some a when not (Ty.agrees (Ty.strip_mode a) Ty.string_primitive) ->
+                    error env d.span
+                      "`main`'s one abort type is `@primitives$String`, the message the program reports when `main` aborts"
+                | _ -> ());
+                let at = main_param_spans d in
+                let span_of name = Option.value ~default:d.span (List.assoc_opt name at) in
+                let classified =
+                  Entry_points.classify env ~what:"`main`"
+                    (List.map (fun (p : S.param) -> (p.S.name, p.S.ty, span_of p.S.name)) s.params)
+                in
+                List.iter
+                  (fun (_, name, t, r) ->
+                    match r with
+                    | Entry_points.Not_capability when not (Ty.unknown t) ->
+                        error env (span_of name)
+                          (Cite.specs [ ("packages.md", [ "6.2" ]); ("effects.md", [ "6.1" ]) ] @@ Printf.sprintf
+                             "every parameter of `main` is a capability parameter, and %s is of type %s, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type"
+                             (quote name) (quote (Ty.to_string t)))
+                    | _ -> ())
+                  classified;
+                Hashtbl.replace tables.entry_params d.id s.params;
+                Hashtbl.replace tables.signatures d.id { s with params = [] }
             | _ -> ())
           (package_values env pkg_name "main"))
     (Names.package_order (Env.names env));

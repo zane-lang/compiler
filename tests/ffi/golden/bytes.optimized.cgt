@@ -1,15 +1,19 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: %primitives$U8
+    │   ├── type: bytes$Out
     │   └── positions:
     ├── layouts[1] > layout:
+    │   ├── type: %primitives$U8
+    │   └── positions:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$List[%primitives$U8]
     │   └── positions[0]: list @0 of %primitives$U8 (1 bytes apart)
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── globals[0]: zane_self : i64, imported
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: zane_self : i64, imported
     ├── thunks[0] > thunk:
     │   ├── symbol: bytes$next(%primitives$U8).ffi
     │   ├── package: bytes
@@ -90,167 +94,156 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
-    │       ├── body[0] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "42" : handle
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > record:
+    │       │   │   ├── type: {ref}
+    │       │   │   └── members[0] > member 0 > convert:
+    │       │   │       ├── type: ref
+    │       │   │       └── value: global zane.value.@instance$console
+    │       │   └── layout: bytes$Out
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
+    │       │   └── args[0]: "42" : handle
     │       ├── body[2] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "0" : handle
+    │       │   └── args[0]: "\n" : handle
     │       ├── body[3] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
+    │       │   └── args[0]: "0" : handle
     │       ├── body[4] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "240" : handle
+    │       │   └── args[0]: "\n" : handle
     │       ├── body[5] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
+    │       │   └── args[0]: "240" : handle
     │       ├── body[6] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "255" : handle
+    │       │   └── args[0]: "\n" : handle
     │       ├── body[7] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
+    │       │   └── args[0]: "255" : handle
     │       ├── body[8] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "65" : handle
+    │       │   └── args[0]: "\n" : handle
     │       ├── body[9] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
+    │       │   └── args[0]: "65" : handle
     │       ├── body[10] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: "200" : handle
+    │       │   └── args[0]: "\n" : handle
     │       ├── body[11] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
+    │       │   └── args[0]: "200" : handle
+    │       ├── body[12] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
     │       │   └── args[0]: "\n" : handle
-    │       ├── body[12] > let:
-    │       │   ├── local: #1
+    │       ├── body[13] > let:
+    │       │   ├── local: #6
     │       │   └── value > record:
     │       │       ├── type: [4 x i8]
     │       │       ├── members[0] > member 0: 1 : i8
     │       │       ├── members[1] > member 1: 2 : i8
     │       │       ├── members[2] > member 2: 3 : i8
     │       │       └── members[3] > member 3: 250 : i8
-    │       ├── body[13] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       ├── body[14] > hold:
+    │       │   ├── local: #7
+    │       │   ├── scope: %5
     │       │   ├── value > make list:
     │       │   │   ├── type: handle16
-    │       │   │   ├── list: #25
+    │       │   │   ├── list: #29
     │       │   │   └── body:
     │       │   └── layout: %primitives$List[%primitives$U8]
-    │       ├── body[14] > eval > push:
-    │       │   ├── list: address of #2 : ptr
+    │       ├── body[15] > eval > push:
+    │       │   ├── list: address of #7 : ptr
     │       │   ├── value: 255 : i8
     │       │   ├── stride: 1
     │       │   └── layout: %primitives$U8
-    │       ├── body[15] > eval > push:
-    │       │   ├── list: address of #2 : ptr
+    │       ├── body[16] > eval > push:
+    │       │   ├── list: address of #7 : ptr
     │       │   ├── value: 128 : i8
     │       │   ├── stride: 1
     │       │   └── layout: %primitives$U8
-    │       ├── body[16] > eval > call:
+    │       ├── body[17] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: bytes$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #4
-    │       │       ├── scope: %3
+    │       │   ├── fn: bytes$show(this bytes$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #8
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: bytes$sum(%primitives$Array[%primitives$U8, 4], %primitives$List[%primitives$U8])
-    │       │       │       ├── args[0]: address of #1 : ptr
-    │       │       │       └── args[1]: local #2 : handle16
+    │       │       │       ├── args[0]: address of #6 : ptr
+    │       │       │       └── args[1]: local #7 : handle16
     │       │       └── layout: %primitives$String
-    │       ├── body[17] > let:
-    │       │   ├── local: #10
+    │       ├── body[18] > let:
+    │       │   ├── local: #14
     │       │   └── value > record:
     │       │       ├── type: packed {i32, i8, i8}
     │       │       ├── members[0] > member 0: 42 : i32
     │       │       ├── members[1] > member 1: 200 : i8
     │       │       └── members[2] > member 2: 7 : i8
-    │       ├── body[18] > eval > runtime:
+    │       ├── body[19] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "200" : handle
-    │       ├── body[19] > eval > runtime:
+    │       │   ├── fn: bytes$byte(this bytes$Out, %primitives$U8)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 200 : i8
+    │       ├── body[20] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       ├── body[20] > eval > runtime:
+    │       │   ├── fn: bytes$show(this bytes$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: "42" : handle
+    │       ├── body[21] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "42" : handle
-    │       ├── body[21] > eval > runtime:
+    │       │   ├── fn: bytes$byte(this bytes$Out, %primitives$U8)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 7 : i8
+    │       ├── body[22] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       ├── body[22] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "7" : handle
-    │       ├── body[23] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       ├── body[24] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "4" : handle
-    │       ├── body[25] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       ├── body[26] > let:
-    │       │   ├── local: #17
+    │       │   ├── fn: bytes$byte(this bytes$Out, %primitives$U8)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 4 : i8
+    │       ├── body[23] > let:
+    │       │   ├── local: #21
     │       │   └── value > record:
     │       │       ├── type: packed {i32, i8, i8}
     │       │       ├── members[0] > member 0: 5 : i32
     │       │       ├── members[1] > member 1: 254 : i8
     │       │       └── members[2] > member 2: 9 : i8
-    │       ├── body[27] > eval > runtime:
+    │       ├── body[24] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "254" : handle
-    │       ├── body[28] > eval > runtime:
+    │       │   ├── fn: bytes$byte(this bytes$Out, %primitives$U8)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 254 : i8
+    │       ├── body[25] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       ├── body[29] > eval > runtime:
+    │       │   ├── fn: bytes$show(this bytes$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: "5" : handle
+    │       ├── body[26] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "5" : handle
-    │       ├── body[30] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       ├── body[31] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "9" : handle
-    │       ├── body[32] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       └── body[33] > return: unit : void
+    │       │   ├── fn: bytes$byte(this bytes$Out, %primitives$U8)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: 9 : i8
+    │       └── body[27] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: bytes$next(%primitives$U8)
     │   ├── params[0]: local #1 : i8
@@ -260,23 +253,25 @@
     │       ├── fn: bytes$next(%primitives$U8).ffi
     │       └── args[0]: local #1 : i8
     ├── funcs[3] > func:
-    │   ├── symbol: bytes$byte(%primitives$U8)
-    │   ├── params[0]: local #1 : i8
+    │   ├── symbol: bytes$byte(this bytes$Out, %primitives$U8)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i8
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: bytes$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #2
-    │       │       ├── scope: %3
+    │       │   ├── fn: bytes$show(this bytes$Out, %primitives$String)
+    │       │   ├── args[0]: local #1 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #3
+    │       │       ├── scope: %4
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > convert:
     │       │       │       ├── type: i64
-    │       │       │       └── value: local #1 : i8
+    │       │       │       └── value: local #2 : i8
     │       │       └── layout: %primitives$String
     │       └── body[1] > return: unit : void
     ├── funcs[4] > func:
@@ -322,15 +317,16 @@
     │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : handle16
     ├── funcs[9] > func:
-    │   ├── symbol: bytes$show(%primitives$String)
-    │   ├── params[0]: local #1 : handle
+    │   ├── symbol: bytes$show(this bytes$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: local #1 : handle
+    │       │   └── args[0]: local #2 : handle
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print

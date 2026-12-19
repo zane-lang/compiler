@@ -135,11 +135,6 @@ module rec Expr : sig
     | VerbCall of Verb_call.t
     | FuncLambda of Func_lambda.t
     | MethLambda of Meth_lambda.t
-    (* A foreign variable's value (ffi.md §5.1): the C global that [symbol]
-       names. A foreign variable `name T foreign "sym"` is the declaration
-       `name T = ...` with this node as its value, and this node is never
-       the value of anything else. Its type is the declaration's type. *)
-    | Foreign_global of Name.t
 end = Expr
 
 (* One shape, not two.
@@ -263,6 +258,8 @@ and Mould : sig
     (* A foreign handle's entries, each a name and the string written for
        it. *)
     | Handle of (Name.t * Name.t) list
+    (* A foreign capability's entries, written as a handle's are. *)
+    | Extern of (Name.t * Name.t) list
 end = Mould
 
 and Moulded : sig

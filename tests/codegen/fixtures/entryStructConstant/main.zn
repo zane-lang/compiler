@@ -18,9 +18,9 @@ type Bag = #struct {
 
 Bag(items ^ListRef[Int], name String) => init{ items; name; }
 
-^Bag main() {
+^Bag main(console @runtime$Console) {
 	done String.escaped("main returns a struct\n");
-	@program$console!print(done);
+	console!print(done);
 	items ^ListRef[Int] = @primitives$ListRef(Int);
 	items!push(Int(1));
 	items!push(Int(2));

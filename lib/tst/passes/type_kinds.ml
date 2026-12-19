@@ -192,7 +192,7 @@ let rec check_function_types env span (t : Ty.t) =
    themselves, which were checked where they were written. The walk returns
    the slot that rejects the type, as the path that reaches the slot, and
    the rejected type. *)
-type slot = Value_slot | Under_reference | Bare_result | Pool_value
+type slot = Value_slot | Under_reference | Bare_result | Pool_value | Pool_state_field | Pool_capability
 
 type wrong_kind = { path : string list; bad : Ty.t; slot : slot }
 
@@ -310,6 +310,24 @@ let stray_reference env (t : Ty.t) =
       | Ty.Named _ | Ty.Intrinsic _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None)
     t
 
+(* The first `&` to a capability a value of [t] reaches, through the fields
+   and elements it owns at any depth; [t] itself when it is one. A worker
+   pool's element holds none (concurrency.md §6.4). *)
+let capability_reference env (t : Ty.t) =
+  let follow _ (m : Types.member) =
+    match m.held with
+    | Types.Referent | Types.Type_argument -> false
+    | Types.Field _ | Types.Case _ | Types.Wrapped | Types.Element _ | Types.Pool_element | Types.Pool_state
+    | Types.Pool_events | Types.Argument | Types.Owned | Types.Entry | Types.Block_value ->
+        true
+  in
+  Types.find_map (types env) ~follow
+    (fun ~path:_ (t : Ty.t) ->
+      match t with
+      | Ty.Reference target -> if is_capability env target then Some t else None
+      | Ty.Named _ | Ty.Intrinsic _ | Ty.Roaming _ | Ty.Concept _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> None)
+    t
+
 (* The first misplaced type argument a value of [t] holds, through the
    members [Types.members] lists: each field and payload, the type a
    distinct type wraps, a worker pool's three types, a container's elements
@@ -337,19 +355,37 @@ let wrong_kind env (t : Ty.t) : wrong_kind option =
         true
     | Types.Argument | Types.Type_argument | Types.Entry -> false
   in
-  (* A worker pool's state and events are values (concurrency.md §6.1),
-     checked before anything inside the pool. The places its element's `&`s
-     name are a property of each element, not of its type
+  (* A worker pool's events are values, its state a value or a reference
+     type whose every field is a value or an `&`, and its element holds no
+     `&` to a capability (concurrency.md §6.1, §6.4), checked before
+     anything inside the pool. The places the other `&`s of its element and
+     state name are a property of each value, not of its type
      (Pool_elements). *)
   let pool path (t : Ty.t) =
     match Types.pool_args t with
-    | Some (_, st, ev) ->
-        List.find_map
-          (fun (held, x) ->
-            if holds_reference env x then
-              Some { path = steps ((t, { Types.held; ty = x; written = x }) :: path); bad = x; slot = Pool_value }
-            else None)
-          [ (Types.Pool_state, st); (Types.Pool_events, ev) ]
+    | Some (el, st, ev) ->
+        let at held x = steps ((t, { Types.held; ty = x; written = x }) :: path) in
+        let events () =
+          if holds_reference env ev then Some { path = at Types.Pool_events ev; bad = ev; slot = Pool_value } else None
+        in
+        let state () =
+          if not (holds_reference env st) then None
+          else
+            List.find_map
+              (fun (m : Types.member) ->
+                match m.Types.ty with
+                | Ty.Reference _ -> None
+                | x when holds_reference env x -> Some { path = at Types.Pool_state st; bad = x; slot = Pool_state_field }
+                (* Default: a field of any other type, a new one included, holds no reference. *)
+                | _ -> None)
+              (Types.members (types env) st)
+        in
+        let element () =
+          Option.map
+            (fun bad -> { path = at Types.Pool_element el; bad; slot = Pool_capability })
+            (capability_reference env el)
+        in
+        List.find_map (fun check -> check ()) [ events; state; element ]
     | None -> None
   in
   (* What arriving at [x] by [m] from [parent] rejects. *)
@@ -401,9 +437,20 @@ let describe_wrong_kind { path; bad; slot } =
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
   | Pool_value ->
       Diagnostic.Cite.spec "concurrency.md" [ "6.1" ] @@ Printf.sprintf
-        "%s is %s, and it fills %s; a worker pool's state and events are values, since its workers \
-         read the state by snapshot and an event waits in the funnel's queue"
+        "%s is %s, and it fills %s; a worker pool's events are values, since an event waits in the \
+         funnel's queue"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
+  | Pool_state_field ->
+      Diagnostic.Cite.spec "concurrency.md" [ "6.1" ] @@ Printf.sprintf
+        "%s is %s, and it is a field of %s; a worker pool's state is a value type, or a reference \
+         type whose every field is a value or an `&`, since its workers read it by snapshot"
+        (quote (Ty.to_string bad)) what (String.concat ", then " path)
+  | Pool_capability ->
+      Diagnostic.Cite.spec "concurrency.md" [ "6.4" ] @@ Printf.sprintf
+        "%s is an `&` to a capability, and it is reached by %s; a worker pool's element holds an \
+         `&` only to a package constant, since a step writes its element and nothing else, and \
+         reaches a capability only through the shared state"
+        (quote (Ty.to_string bad)) (String.concat ", then " path)
   | Value_slot ->
       Printf.sprintf
         "%s is %s, and it reaches %s, a value type's slot; a value type holds only values, \

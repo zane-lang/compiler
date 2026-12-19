@@ -21,16 +21,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Sink = #struct {
+	console &@runtime$Console;
+}
+
+Sink(console &@runtime$Console) => init{ console; }
+
+Unit say(this Sink, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Sink, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -42,30 +48,30 @@ Int depth(c Count) => match (c) {
 	m more => @operators$add(depth(m), Int(1));
 }
 
-Unit main() {
+Unit main(sink Sink) {
 	pairs ListRef[Pair] = @primitives$ListRef(Pair);
 	pairs!push(Pair(String("a1"), String("b1")));
 	pairs!push(Pair(String("a2"), String("b2")));
 	out Pair = pairs[Int(1)];
 	pairs[Int(1)].a = String("changed");
-	check(String("element copied out is independent"), @operators$equal(out.a, String("a1")));
+	sink!check(String("element copied out is independent"), @operators$equal(out.a, String("a1")));
 	pairs[Int(1)] = pairs[Int(2)];
 	pairs[Int(2)].b = String("changed");
-	check(String("element copied over another is independent"), @operators$equal(pairs[Int(1)].b, String("b2")));
+	sink!check(String("element copied over another is independent"), @operators$equal(pairs[Int(1)].b, String("b2")));
 	pairs[Int(1)].a = @operators$concat(pairs[Int(1)].a, pairs[Int(1)].a);
-	check(String("element field overwritten from itself"), @operators$equal(pairs[Int(1)].a, String("a2a2")));
+	sink!check(String("element field overwritten from itself"), @operators$equal(pairs[Int(1)].a, String("a2a2")));
 	pairs[Int(2)] = Pair(pairs[Int(2)].b, pairs[Int(2)].a);
-	check(String("element overwritten from its own fields"), @operators$conjoin(@operators$equal(pairs[Int(2)].a, String("changed")), @operators$equal(pairs[Int(2)].b, String("a2"))));
+	sink!check(String("element overwritten from its own fields"), @operators$conjoin(@operators$equal(pairs[Int(2)].a, String("changed")), @operators$equal(pairs[Int(2)].b, String("a2"))));
 
 	counts ListRef[Count] = @primitives$ListRef(Count);
 	counts!push(Count.more(Count.more(Count.done(String("x")))));
 	counts!push(counts[Int(1)]);  // ILLEGAL (memory.md §2.9.1)
 	counts[Int(2)] = Count.more(counts[Int(2)]);
-	check(String("recursive element copied and grown"), @operators$conjoin(@operators$equal(depth(counts[Int(1)]), Int(2)), @operators$equal(depth(counts[Int(2)]), Int(3))));
+	sink!check(String("recursive element copied and grown"), @operators$conjoin(@operators$equal(depth(counts[Int(1)]), Int(2)), @operators$equal(depth(counts[Int(2)]), Int(3))));
 	i Int(1);
 	i!to(Int(2000)) {
 		counts!push(counts[i]);  // ILLEGAL (memory.md §2.9.1)
 	}
-	check(String("list grown from its own elements"), @operators$equal(depth(counts[Int(2001)]), Int(2)));
+	sink!check(String("list grown from its own elements"), @operators$equal(depth(counts[Int(2001)]), Int(2)));
 	return Unit();
 }

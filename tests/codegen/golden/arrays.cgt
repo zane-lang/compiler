@@ -1,17 +1,21 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: arrays$Box
+    │   ├── type: arrays$Out
     │   └── positions:
     ├── layouts[1] > layout:
+    │   ├── type: arrays$Box
+    │   └── positions:
+    ├── layouts[2] > layout:
     │   ├── type: arrays$Tree
     │   └── positions[0]: box @1 of %primitives$Array[arrays$Tree, 2] (18 bytes) when [0]=1 (a byte)
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$Array[arrays$Tree, 2]
     │   └── positions[0]: array @0 of 2 arrays$Tree (9 bytes apart)
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -25,18 +29,41 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %27
-    │       ├── body[0] > let:
-    │       │   ├── local: #1
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: arrays$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: arrays$Out
+    │       ├── body[1] > let:
+    │       │   ├── local: #6
     │       │   └── value > record:
     │       │       ├── type: [3 x i64]
     │       │       ├── members[0] > member 0: 1 : i64
     │       │       ├── members[1] > member 1: 2 : i64
     │       │       └── members[2] > member 2: 3 : i64
-    │       ├── body[1] > eval > call:
+    │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -44,30 +71,31 @@
     │       │       │   └── ptr > runtime:
     │       │       │       ├── type: ptr
     │       │       │       ├── fn: zane_array_at
-    │       │       │       ├── args[0]: address of #1 : ptr
+    │       │       │       ├── args[0]: address of #6 : ptr
     │       │       │       ├── args[1]: 1 : i64
     │       │       │       ├── args[2]: 3 : i64
     │       │       │       └── args[3]: 8 : i64
     │       │       └── right: 1 : i64
-    │       ├── body[2] > let:
-    │       │   ├── local: #2
-    │       │   └── value: 2 : i64
     │       ├── body[3] > let:
-    │       │   ├── local: #3
+    │       │   ├── local: #7
+    │       │   └── value: 2 : i64
+    │       ├── body[4] > let:
+    │       │   ├── local: #8
     │       │   └── value: 5 : i64
-    │       ├── body[4] > store:
+    │       ├── body[5] > store:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_array_at
-    │       │   │   ├── args[0]: address of #1 : ptr
-    │       │   │   ├── args[1]: local #2 : i64
+    │       │   │   ├── args[0]: address of #6 : ptr
+    │       │   │   ├── args[1]: local #7 : i64
     │       │   │   ├── args[2]: 3 : i64
     │       │   │   └── args[3]: 8 : i64
-    │       │   └── value: local #3 : i64
-    │       ├── body[5] > eval > call:
+    │       │   └── value: local #8 : i64
+    │       ├── body[6] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -75,49 +103,52 @@
     │       │       │   └── ptr > runtime:
     │       │       │       ├── type: ptr
     │       │       │       ├── fn: zane_array_at
-    │       │       │       ├── args[0]: address of #1 : ptr
+    │       │       │       ├── args[0]: address of #6 : ptr
     │       │       │       ├── args[1]: 2 : i64
     │       │       │       ├── args[2]: 3 : i64
     │       │       │       └── args[3]: 8 : i64
     │       │       └── right: 5 : i64
-    │       ├── body[6] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left: 3 : i64
-    │       │       └── right: 3 : i64
     │       ├── body[7] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left: 3 : i64
     │       │       └── right: 3 : i64
-    │       ├── body[8] > let:
-    │       │   ├── local: #8
-    │       │   └── value: local #1 : [3 x i64]
+    │       ├── body[8] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: 3 : i64
+    │       │       └── right: 3 : i64
     │       ├── body[9] > let:
-    │       │   ├── local: #9
-    │       │   └── value: 3 : i64
+    │       │   ├── local: #13
+    │       │   └── value: local #6 : [3 x i64]
     │       ├── body[10] > let:
-    │       │   ├── local: #10
+    │       │   ├── local: #14
+    │       │   └── value: 3 : i64
+    │       ├── body[11] > let:
+    │       │   ├── local: #15
     │       │   └── value: 0 : i64
-    │       ├── body[11] > store:
+    │       ├── body[12] > store:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_array_at
-    │       │   │   ├── args[0]: address of #8 : ptr
-    │       │   │   ├── args[1]: local #9 : i64
+    │       │   │   ├── args[0]: address of #13 : ptr
+    │       │   │   ├── args[1]: local #14 : i64
     │       │   │   ├── args[2]: 3 : i64
     │       │   │   └── args[3]: 8 : i64
-    │       │   └── value: local #10 : i64
-    │       ├── body[12] > eval > call:
+    │       │   └── value: local #15 : i64
+    │       ├── body[13] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -125,15 +156,16 @@
     │       │       │   └── ptr > runtime:
     │       │       │       ├── type: ptr
     │       │       │       ├── fn: zane_array_at
-    │       │       │       ├── args[0]: address of #1 : ptr
+    │       │       │       ├── args[0]: address of #6 : ptr
     │       │       │       ├── args[1]: 3 : i64
     │       │       │       ├── args[2]: 3 : i64
     │       │       │       └── args[3]: 8 : i64
     │       │       └── right: 3 : i64
-    │       ├── body[13] > eval > call:
+    │       ├── body[14] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > deref:
@@ -143,30 +175,30 @@
     │       │       │       ├── fn: zane_array_at
     │       │       │       ├── args[0] > expand:
     │       │       │       │   ├── type: ptr
-    │       │       │       │   ├── label: @14
-    │       │       │       │   ├── result: #15
+    │       │       │       │   ├── label: @19
+    │       │       │       │   ├── result: #20
     │       │       │       │   ├── body[0] > let:
-    │       │       │       │   │   ├── local: #13
+    │       │       │       │   │   ├── local: #18
     │       │       │       │   │   └── value > record:
     │       │       │       │   │       ├── type: [3 x i64]
     │       │       │       │   │       ├── members[0] > member 0: 7 : i64
     │       │       │       │   │       ├── members[1] > member 1: 8 : i64
     │       │       │       │   │       └── members[2] > member 2: 9 : i64
     │       │       │       │   └── body[1] > assign:
-    │       │       │       │       ├── place: #15
-    │       │       │       │       └── value: address of #13 : ptr
+    │       │       │       │       ├── place: #20
+    │       │       │       │       └── value: address of #18 : ptr
     │       │       │       ├── args[1]: 2 : i64
     │       │       │       ├── args[2]: 3 : i64
     │       │       │       └── args[3]: 8 : i64
     │       │       └── right: 8 : i64
-    │       ├── body[14] > let:
-    │       │   ├── local: #20
+    │       ├── body[15] > let:
+    │       │   ├── local: #25
     │       │   └── value > expand:
     │       │       ├── type: {[4 x i64], i64}
-    │       │       ├── label: @18
-    │       │       ├── result: #19
+    │       │       ├── label: @23
+    │       │       ├── result: #24
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #16
+    │       │       │   ├── local: #21
     │       │       │   └── value > record:
     │       │       │       ├── type: [4 x i64]
     │       │       │       ├── members[0] > member 0: 1 : i64
@@ -174,36 +206,37 @@
     │       │       │       ├── members[2] > member 2: 3 : i64
     │       │       │       └── members[3] > member 3: 4 : i64
     │       │       ├── body[1] > let:
-    │       │       │   ├── local: #17
+    │       │       │   ├── local: #22
     │       │       │   └── value: 2 : i64
     │       │       ├── body[2] > assign:
-    │       │       │   ├── place: #19
+    │       │       │   ├── place: #24
     │       │       │   └── value > record:
     │       │       │       ├── type: {[4 x i64], i64}
-    │       │       │       ├── members[0] > member 0: local #16 : [4 x i64]
-    │       │       │       └── members[1] > member 1: local #17 : i64
-    │       │       └── body[3]: leave @18
-    │       ├── body[15] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: arrays$set(this arrays$Grid, %primitives$I64, %primitives$I64)
-    │       │   ├── args[0]: address of #20 : ptr
-    │       │   ├── args[1]: 4 : i64
-    │       │   └── args[2]: 40 : i64
+    │       │       │       ├── members[0] > member 0: local #21 : [4 x i64]
+    │       │       │       └── members[1] > member 1: local #22 : i64
+    │       │       └── body[3]: leave @23
     │       ├── body[16] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$set(this arrays$Grid, %primitives$I64, %primitives$I64)
+    │       │   ├── args[0]: address of #25 : ptr
+    │       │   ├── args[1]: 4 : i64
+    │       │   └── args[2]: 40 : i64
+    │       ├── body[17] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @22
-    │       │       │   ├── result: #23
+    │       │       │   ├── label: @27
+    │       │       │   ├── result: #28
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #21
+    │       │       │   │   ├── local: #26
     │       │       │   │   └── value: 4 : i64
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #23
+    │       │       │   │   ├── place: #28
     │       │       │   │   └── value > deref:
     │       │       │   │       ├── type: i64
     │       │       │   │       └── ptr > runtime:
@@ -212,36 +245,36 @@
     │       │       │   │           ├── args[0] > offset:
     │       │       │   │           │   ├── within: {[4 x i64], i64}
     │       │       │   │           │   ├── path: 0
-    │       │       │   │           │   └── base: address of #20 : ptr
-    │       │       │   │           ├── args[1]: local #21 : i64
+    │       │       │   │           │   └── base: address of #25 : ptr
+    │       │       │   │           ├── args[1]: local #26 : i64
     │       │       │   │           ├── args[2]: 4 : i64
     │       │       │   │           └── args[3]: 8 : i64
-    │       │       │   └── body[2]: leave @22
+    │       │       │   └── body[2]: leave @27
     │       │       └── right: 40 : i64
-    │       ├── body[17] > hold:
-    │       │   ├── local: #26
-    │       │   ├── scope: %27
+    │       ├── body[18] > hold:
+    │       │   ├── local: #31
+    │       │   ├── scope: %5
     │       │   ├── value > expand:
     │       │   │   ├── type: {{[4 x i64], i64}}
-    │       │   │   ├── label: @24
-    │       │   │   ├── result: #25
+    │       │   │   ├── label: @29
+    │       │   │   ├── result: #30
     │       │   │   ├── body[0] > assign:
-    │       │   │   │   ├── place: #25
+    │       │   │   │   ├── place: #30
     │       │   │   │   └── value > escape:
-    │       │   │   │       ├── exit: @24
+    │       │   │   │       ├── exit: @29
     │       │   │   │       ├── value > record:
     │       │   │   │       │   ├── type: {{[4 x i64], i64}}
-    │       │   │   │       │   └── members[0] > member 0: local #20 : {[4 x i64], i64}
+    │       │   │   │       │   └── members[0] > member 0: local #25 : {[4 x i64], i64}
     │       │   │   │       └── layout: arrays$Box
-    │       │   │   └── body[1]: leave @24
+    │       │   │   └── body[1]: leave @29
     │       │   └── layout: arrays$Box
-    │       ├── body[18] > let:
-    │       │   ├── local: #28
-    │       │   └── value: 1 : i64
     │       ├── body[19] > let:
-    │       │   ├── local: #29
+    │       │   ├── local: #32
+    │       │   └── value: 1 : i64
+    │       ├── body[20] > let:
+    │       │   ├── local: #33
     │       │   └── value: 10 : i64
-    │       ├── body[20] > store:
+    │       ├── body[21] > store:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_array_at
@@ -251,15 +284,16 @@
     │       │   │   │   └── base > offset:
     │       │   │   │       ├── within: {{[4 x i64], i64}}
     │       │   │   │       ├── path: 0
-    │       │   │   │       └── base: address of #26 : ptr
-    │       │   │   ├── args[1]: local #28 : i64
+    │       │   │   │       └── base: address of #31 : ptr
+    │       │   │   ├── args[1]: local #32 : i64
     │       │   │   ├── args[2]: 4 : i64
     │       │   │   └── args[3]: 8 : i64
-    │       │   └── value: local #29 : i64
-    │       ├── body[21] > eval > call:
+    │       │   └── value: local #33 : i64
+    │       ├── body[22] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -276,25 +310,25 @@
     │       │       │   │       │   └── base > offset:
     │       │       │   │       │       ├── within: {{[4 x i64], i64}}
     │       │       │   │       │       ├── path: 0
-    │       │       │   │       │       └── base: address of #26 : ptr
+    │       │       │   │       │       └── base: address of #31 : ptr
     │       │       │   │       ├── args[1]: 1 : i64
     │       │       │   │       ├── args[2]: 4 : i64
     │       │       │   │       └── args[3]: 8 : i64
     │       │       │   └── right > expand:
     │       │       │       ├── type: i64
-    │       │       │       ├── label: @32
-    │       │       │       ├── result: #33
+    │       │       │       ├── label: @36
+    │       │       │       ├── result: #37
     │       │       │       ├── body[0] > let:
-    │       │       │       │   ├── local: #30
+    │       │       │       │   ├── local: #34
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: {{[4 x i64], i64}}
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: address of #26 : ptr
+    │       │       │       │       └── base: address of #31 : ptr
     │       │       │       ├── body[1] > let:
-    │       │       │       │   ├── local: #31
+    │       │       │       │   ├── local: #35
     │       │       │       │   └── value: 4 : i64
     │       │       │       ├── body[2] > assign:
-    │       │       │       │   ├── place: #33
+    │       │       │       │   ├── place: #37
     │       │       │       │   └── value > deref:
     │       │       │       │       ├── type: i64
     │       │       │       │       └── ptr > runtime:
@@ -303,15 +337,15 @@
     │       │       │       │           ├── args[0] > offset:
     │       │       │       │           │   ├── within: {[4 x i64], i64}
     │       │       │       │           │   ├── path: 0
-    │       │       │       │           │   └── base: local #30 : ptr
-    │       │       │       │           ├── args[1]: local #31 : i64
+    │       │       │       │           │   └── base: local #34 : ptr
+    │       │       │       │           ├── args[1]: local #35 : i64
     │       │       │       │           ├── args[2]: 4 : i64
     │       │       │       │           └── args[3]: 8 : i64
-    │       │       │       └── body[3]: leave @32
+    │       │       │       └── body[3]: leave @36
     │       │       └── right: 50 : i64
-    │       ├── body[22] > hold:
-    │       │   ├── local: #34
-    │       │   ├── scope: %27
+    │       ├── body[23] > hold:
+    │       │   ├── local: #38
+    │       │   ├── scope: %5
     │       │   ├── value > case:
     │       │   │   ├── type: packed <i64 | box32>
     │       │   │   ├── index: 1
@@ -343,37 +377,38 @@
     │       │   │           │               └── layout: %primitives$Array[arrays$Tree, 2]
     │       │   │           └── layout: %primitives$Array[arrays$Tree, 2]
     │       │   └── layout: arrays$Tree
-    │       ├── body[23] > eval > call:
+    │       ├── body[24] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @37
-    │       │       │   ├── result: #38
+    │       │       │   ├── label: @41
+    │       │       │   ├── result: #42
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #39
-    │       │       │   │   └── value: address of #34 : ptr
+    │       │       │   │   ├── local: #43
+    │       │       │   │   └── value: address of #38 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: packed <i64 | box32>
-    │       │       │       │   └── ptr: local #39 : ptr
+    │       │       │       │   └── ptr: local #43 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #40
+    │       │       │       │   ├── local: #44
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: packed <i64 | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #39 : ptr
+    │       │       │       │       └── base: local #43 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #38
+    │       │       │       │   ├── place: #42
     │       │       │       │   └── value > deref:
     │       │       │       │       ├── type: i64
-    │       │       │       │       └── ptr: local #40 : ptr
-    │       │       │       ├── cases[0] > case 0[2]: leave @37
+    │       │       │       │       └── ptr: local #44 : ptr
+    │       │       │       ├── cases[0] > case 0[2]: leave @41
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #41
+    │       │       │       │   ├── local: #45
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -381,9 +416,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: packed <i64 | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #39 : ptr
+    │       │       │       │               └── base: local #43 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #38
+    │       │       │       │   ├── place: #42
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -395,7 +430,7 @@
     │       │       │       │       │       └── ptr > runtime:
     │       │       │       │       │           ├── type: ptr
     │       │       │       │       │           ├── fn: zane_array_at
-    │       │       │       │       │           ├── args[0]: local #41 : ptr
+    │       │       │       │       │           ├── args[0]: local #45 : ptr
     │       │       │       │       │           ├── args[1]: 1 : i64
     │       │       │       │       │           ├── args[2]: 2 : i64
     │       │       │       │       │           └── args[3]: 9 : i64
@@ -407,51 +442,52 @@
     │       │       │       │               └── ptr > runtime:
     │       │       │       │                   ├── type: ptr
     │       │       │       │                   ├── fn: zane_array_at
-    │       │       │       │                   ├── args[0]: local #41 : ptr
+    │       │       │       │                   ├── args[0]: local #45 : ptr
     │       │       │       │                   ├── args[1]: 2 : i64
     │       │       │       │                   ├── args[2]: 2 : i64
     │       │       │       │                   └── args[3]: 9 : i64
-    │       │       │       └── cases[1] > case 1[2]: leave @37
+    │       │       │       └── cases[1] > case 1[2]: leave @41
     │       │       └── right: 6 : i64
-    │       ├── body[24] > hold:
-    │       │   ├── local: #42
-    │       │   ├── scope: %27
+    │       ├── body[25] > hold:
+    │       │   ├── local: #46
+    │       │   ├── scope: %5
     │       │   ├── value > copy:
     │       │   │   ├── type: packed <i64 | box32>
-    │       │   │   ├── value: local #34 : packed <i64 | box32>
+    │       │   │   ├── value: local #38 : packed <i64 | box32>
     │       │   │   └── layout: arrays$Tree
     │       │   └── layout: arrays$Tree
-    │       ├── body[25] > eval > call:
+    │       ├── body[26] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @45
-    │       │       │   ├── result: #46
+    │       │       │   ├── label: @49
+    │       │       │   ├── result: #50
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #47
-    │       │       │   │   └── value: address of #42 : ptr
+    │       │       │   │   ├── local: #51
+    │       │       │   │   └── value: address of #46 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: packed <i64 | box32>
-    │       │       │       │   └── ptr: local #47 : ptr
+    │       │       │       │   └── ptr: local #51 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #48
+    │       │       │       │   ├── local: #52
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: packed <i64 | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #47 : ptr
+    │       │       │       │       └── base: local #51 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #46
+    │       │       │       │   ├── place: #50
     │       │       │       │   └── value > deref:
     │       │       │       │       ├── type: i64
-    │       │       │       │       └── ptr: local #48 : ptr
-    │       │       │       ├── cases[0] > case 0[2]: leave @45
+    │       │       │       │       └── ptr: local #52 : ptr
+    │       │       │       ├── cases[0] > case 0[2]: leave @49
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #49
+    │       │       │       │   ├── local: #53
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -459,9 +495,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: packed <i64 | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #47 : ptr
+    │       │       │       │               └── base: local #51 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #46
+    │       │       │       │   ├── place: #50
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -473,7 +509,7 @@
     │       │       │       │       │       └── ptr > runtime:
     │       │       │       │       │           ├── type: ptr
     │       │       │       │       │           ├── fn: zane_array_at
-    │       │       │       │       │           ├── args[0]: local #49 : ptr
+    │       │       │       │       │           ├── args[0]: local #53 : ptr
     │       │       │       │       │           ├── args[1]: 1 : i64
     │       │       │       │       │           ├── args[2]: 2 : i64
     │       │       │       │       │           └── args[3]: 9 : i64
@@ -485,60 +521,64 @@
     │       │       │       │               └── ptr > runtime:
     │       │       │       │                   ├── type: ptr
     │       │       │       │                   ├── fn: zane_array_at
-    │       │       │       │                   ├── args[0]: local #49 : ptr
+    │       │       │       │                   ├── args[0]: local #53 : ptr
     │       │       │       │                   ├── args[1]: 2 : i64
     │       │       │       │                   ├── args[2]: 2 : i64
     │       │       │       │                   └── args[3]: 9 : i64
-    │       │       │       └── cases[1] > case 1[2]: leave @45
+    │       │       │       └── cases[1] > case 1[2]: leave @49
     │       │       └── right: 6 : i64
-    │       ├── body[26] > let:
-    │       │   ├── local: #50
-    │       │   └── value: 3 : i32
     │       ├── body[27] > let:
-    │       │   ├── local: #51
+    │       │   ├── local: #54
+    │       │   └── value: 3 : i32
+    │       ├── body[28] > let:
+    │       │   ├── local: #55
     │       │   └── value > binary:
     │       │       ├── type: i32
     │       │       ├── op: +
-    │       │       ├── left: local #50 : i32
+    │       │       ├── left: local #54 : i32
     │       │       └── right > binary:
     │       │           ├── type: i32
     │       │           ├── op: *
     │       │           ├── left: 4 : i32
     │       │           └── right: 2 : i32
-    │       ├── body[28] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
-    │       │       ├── type: i1
-    │       │       ├── op: ==
-    │       │       ├── left: local #51 : i32
-    │       │       └── right: 11 : i32
     │       ├── body[29] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left: local #55 : i32
+    │       │       └── right: 11 : i32
+    │       ├── body[30] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
     │       │       │   ├── type: i32
     │       │       │   ├── op: /
-    │       │       │   ├── left: local #51 : i32
+    │       │       │   ├── left: local #55 : i32
     │       │       │   └── right: 2 : i32
     │       │       └── right: 5 : i32
-    │       ├── body[30] > eval > call:
+    │       ├── body[31] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left > flip:
     │       │       │   ├── type: i32
-    │       │       │   └── value: local #51 : i32
+    │       │       │   └── value: local #55 : i32
     │       │       └── right: 0 : i32
-    │       ├── body[31] > eval > call:
+    │       ├── body[32] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: arrays$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: arrays$check(this arrays$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left > binary:
@@ -547,37 +587,38 @@
     │       │       │   ├── left: 2147483647 : i32
     │       │       │   └── right: 1 : i32
     │       │       └── right: 0 : i32
-    │       └── body[32] > return: unit : void
+    │       └── body[33] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: arrays$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: arrays$check(this arrays$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: arrays$set(this arrays$Grid, %primitives$I64, %primitives$I64)

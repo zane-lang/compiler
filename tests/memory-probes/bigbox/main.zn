@@ -23,16 +23,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -103,28 +109,28 @@ Int count(this Bool) {
 	return n;
 }
 
-Unit main() {
+Unit main(out Out) {
 	seed ListRef[Plane] = @primitives$ListRef(Plane);
 	seed!push(sixteen(sixteen(sixteen(Int(7)))));
 	a Tower = build(Int(5), seed);
-	check(String("five floors of 1.1 MB"), @operators$equal(height(a), Int(5)));
+	out!check(String("five floors of 1.1 MB"), @operators$equal(height(a), Int(5)));
 	b Tower = a;
-	check(String("their copy"), @operators$equal(height(b), Int(5)));
+	out!check(String("their copy"), @operators$equal(height(b), Int(5)));
 	far Tower = Tower.top(Int(0));
 	inner({
 		local Tower = build(Int(3), seed);
 		far = local;
 	});
-	check(String("three floors moved out of an inner block"), @operators$equal(height(far), Int(3)));
+	out!check(String("three floors moved out of an inner block"), @operators$equal(height(far), Int(3)));
 	k Int(1);
 	k!to(Int(10)) {
 		a = build(Int(4), seed);
 	}
-	check(String("overwritten in place ten times"), @operators$equal(height(a), Int(4)));
+	out!check(String("overwritten in place ten times"), @operators$equal(height(a), Int(4)));
 	items ListRef[Int] = @primitives$ListRef(Int);
 	i Int(1);
 	i!to(Int(400000)) { items!push(i); }
 	b = build(Int(2), seed);
-	check(String("a big list beside them"), @operators$conjoin(@operators$equal(items[Int(400000)], Int(400000)), @operators$equal(height(b), Int(2))));
+	out!check(String("a big list beside them"), @operators$conjoin(@operators$equal(items[Int(400000)], Int(400000)), @operators$equal(height(b), Int(2))));
 	return Unit();
 }

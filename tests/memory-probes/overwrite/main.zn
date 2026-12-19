@@ -22,16 +22,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -51,38 +57,38 @@ Holder(link ^Link) => init{ link; }
 
 Int powerOf(e &Engine) => e.power;
 
-Unit main() {
+Unit main(out Out) {
 	car Car(Engine(Int(1)), String("a"));
 	whole &Car = car;
 	part &Engine = car.engine;
 	car.engine = Engine(Int(2));
-	check(String("field overwrite seen through field ref"), @operators$equal(part.power, Int(2)));
+	out!check(String("field overwrite seen through field ref"), @operators$equal(part.power, Int(2)));
 	car = Car(Engine(Int(3)), String("b"));
-	check(String("whole overwrite seen through field ref"), @operators$equal(part.power, Int(3)));
-	check(String("whole overwrite seen through whole ref"), @operators$equal(whole.engine.power, Int(3)));
-	check(String("string field replaced"), @operators$equal(whole.name, String("b")));
+	out!check(String("whole overwrite seen through field ref"), @operators$equal(part.power, Int(3)));
+	out!check(String("whole overwrite seen through whole ref"), @operators$equal(whole.engine.power, Int(3)));
+	out!check(String("string field replaced"), @operators$equal(whole.name, String("b")));
 
 	// A moved-in replacement, not a fresh one.
 	incoming ^Car = Car(Engine(Int(4)), String("c"));
 	car = incoming;
-	check(String("moved-in replacement seen"), @operators$equal(part.power, Int(4)));
+	out!check(String("moved-in replacement seen"), @operators$equal(part.power, Int(4)));
 	incoming = Car(Engine(Int(5)), String("d"));
-	check(String("refilled source is independent"), @operators$equal(part.power, Int(4)));
+	out!check(String("refilled source is independent"), @operators$equal(part.power, Int(4)));
 
 	// A boxed member under a settled root keeps its block.
 	holder Holder(Link(Engine(Int(10)), Chain.link(Link(Engine(Int(11)), Chain.end(Engine(Int(12)))))));
 	h &Engine = holder.link.head;
-	check(String("ref into settled struct field"), @operators$equal(h.power, Int(10)));
+	out!check(String("ref into settled struct field"), @operators$equal(h.power, Int(10)));
 	holder.link = Link(Engine(Int(20)), Chain.end(Engine(Int(21))));
-	check(String("ref observes overwrite of enclosing field"), @operators$equal(h.power, Int(20)));
+	out!check(String("ref observes overwrite of enclosing field"), @operators$equal(h.power, Int(20)));
 	holder = Holder(Link(Engine(Int(30)), Chain.end(Engine(Int(31)))));
-	check(String("ref observes overwrite of root"), @operators$equal(powerOf(h), Int(30)));
+	out!check(String("ref observes overwrite of root"), @operators$equal(powerOf(h), Int(30)));
 
 	// Overwrite in a loop: each old occupant is destroyed, the slot stays.
 	i Int(1);
 	i!to(Int(100000)) {
 		car = Car(Engine(i), String("loop"));
 	}
-	check(String("loop overwrite ends at last"), @operators$equal(part.power, Int(100000)));
+	out!check(String("loop overwrite ends at last"), @operators$equal(part.power, Int(100000)));
 	return Unit();
 }

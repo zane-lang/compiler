@@ -118,8 +118,8 @@ let number = function
 
 let integer = function Text t -> Printf.sprintf "integer(String(%S))" t | _ -> assert false
 
-let shown e = Printf.sprintf "show(String(%s));" e
-let byte e = Printf.sprintf "show(String(I64(%s)));" e
+let shown e = Printf.sprintf "this!show(String(%s));" e
+let byte e = Printf.sprintf "this!show(String(I64(%s)));" e
 
 let integer_ops =
   ( List.map (fun f -> shown (Printf.sprintf "@%s(a, b)" f))
@@ -206,14 +206,20 @@ let source s =
   List.iter (fun t -> add "alias %s = @primitives$%s;" t t) [ "I32"; "I64"; "F32"; "F64"; "U8"; "Bool"; "Unit"; "String" ];
   add "alias Values = @primitives$ListRef[%s];" s.name;
   add "";
-  add "Unit show(value String) {";
-  add "\t@program$console!print(@operators$concat(value, String.escaped(\"\\n\")));";
+  add "type Out = #struct {";
+  add "\tconsole &@runtime$Console;";
+  add "}";
+  add "";
+  add "Out(console &@runtime$Console) => init{ console; }";
+  add "";
+  add "Unit show(this Out, value String) mut {";
+  add "\tthis.console!print(@operators$concat(value, String.escaped(\"\\n\")));";
   add "\treturn Unit();";
   add "}";
   add "";
-  add "Unit flag(value Bool) {";
-  add "\t@controlflow$branch(value, { show(String(\"true\")); });";
-  add "\t@controlflow$branch(@operators$not(value), { show(String(\"false\")); });";
+  add "Unit flag(this Out, value Bool) mut {";
+  add "\t@controlflow$branch(value, { this!show(String(\"true\")); });";
+  add "\t@controlflow$branch(@operators$not(value), { this!show(String(\"false\")); });";
   add "\treturn Unit();";
   add "}";
   add "";
@@ -243,21 +249,21 @@ let source s =
     go 0 "\t"
   in
   let func name depth count body =
-    add "Unit %s(vs &Values) {" name;
+    add "Unit %s(this Out, vs &Values) mut {" name;
     loop depth count body;
     add "\treturn Unit();";
     add "}";
     add ""
   in
   func "unary" 1 "vs:size()" s.unary;
-  func "binary" 2 "vs:size()" (s.binary @ List.map (fun t -> Printf.sprintf "flag(%s);" t) s.truths);
+  func "binary" 2 "vs:size()" (s.binary @ List.map (fun t -> Printf.sprintf "this!flag(%s);" t) s.truths);
   if s.ternary <> [] then func "ternary" 3 "I64(12)" s.ternary;
-  add "Unit main() {";
+  add "Unit main(out Out) {";
   add "\tvs Values = @primitives$ListRef(%s);" s.name;
   List.iter (fun o -> add "\tvs!push(%s);" (s.value o)) s.operands;
-  add "\tunary(vs);";
-  add "\tbinary(vs);";
-  if s.ternary <> [] then add "\tternary(vs);";
+  add "\tout!unary(vs);";
+  add "\tout!binary(vs);";
+  if s.ternary <> [] then add "\tout!ternary(vs);";
   add "\treturn Unit();";
   add "}";
   Buffer.contents b

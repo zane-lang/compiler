@@ -10,7 +10,7 @@ alias Unit = @primitives$Unit;
 alias I64 = @primitives$I64;
 alias String = @primitives$String;
 
-type Texts = #handle{ cType = "texts_t"; }
+type Texts = #extern{ cType = "texts_t"; global = "zane_texts"; }
 
 String upper(this Texts, s String) mut foreign "texts_upper";
 String prefix(this Texts, s String, n I64) mut foreign "texts_prefix";
@@ -21,30 +21,35 @@ String pure(s String) foreign "texts_pure";
 String inside(this Texts, s String) mut foreign "texts_inside";
 String twice(this Texts, s String) mut foreign "texts_twice";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit main() {
-	texts Texts foreign "zane_texts";
+Unit main(out Out, texts Texts) {
 	loud String = texts!upper(String("hello"));
-	show(loud);
-	show(String(texts!kept(loud)));
+	out!show(loud);
+	out!show(String(texts!kept(loud)));
 	short String = texts!prefix(String("abcdef"), I64(3));
-	show(short);
-	show(String(texts!kept(short)));
+	out!show(short);
+	out!show(String(texts!kept(short)));
 	mine String = texts!fixed();
-	show(mine);
-	show(String(texts!kept(mine)));
-	show(@operators$concat(@operators$concat(String("["), texts!empty()), String("]")));
-	show(pure(String("zane")));
+	out!show(mine);
+	out!show(String(texts!kept(mine)));
+	out!show(@operators$concat(@operators$concat(String("["), texts!empty()), String("]")));
+	out!show(pure(String("zane")));
 	within String = texts!inside(String("inner"));
-	show(within);
-	show(String(texts!kept(within)));
+	out!show(within);
+	out!show(String(texts!kept(within)));
 	backwards String = texts!twice(String("abc"));
-	show(backwards);
-	show(String(texts!kept(backwards)));
+	out!show(backwards);
+	out!show(String(texts!kept(backwards)));
 	return Unit();
 }

@@ -46,8 +46,8 @@ Int deaths(this ListRef[Health]) {
 	return count;
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	healths ListRef[Health] = @primitives$ListRef(Health);
 	state Int(7);
@@ -61,7 +61,7 @@ Unit main() {
 			healths!push(Health.some(@operators$add(@math$bitAnd(state, Int(7)), @operators$negate(Int(3)))));
 		});
 	}
-	@program$console!print(@operators$concat(String(healths:deaths()), String.escaped("\n")));
-	@program$console!print(@operators$concat(String(healths:deaths()), String.escaped("\n")));
+	console!print(@operators$concat(String(healths:deaths()), String.escaped("\n")));
+	console!print(@operators$concat(String(healths:deaths()), String.escaped("\n")));
 	return Unit();
 }

@@ -25,7 +25,7 @@ date, or when a file cites a label no note defines.
 - **ffi-F4** Archives and system libraries go to the link.
 - **ffi-F5** `zanec` reads a package's `c.coda` itself.
 - **ffi-F6** Interface declarations are read from clang's AST, not parsed by the compiler.
-- **ffi-F7** The TST knows foreign verbs, handles and foreign variables.
+- **ffi-F7** The TST knows foreign verbs, handles and foreign capabilities.
 - **ffi-F8** Generated C does every call, so the compiler implements no C ABI.
 - **ffi-F9** A package's C globals are renamed before its module is linked.
 - **ffi-F10** A foreign call is one CGT node, with its arguments laid out for C.

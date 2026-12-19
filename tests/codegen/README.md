@@ -49,8 +49,8 @@ then run it again, read the golden diff and promote that.
   the branch around the `sdiv` (`Emit.divide`). Both builds run with the `arguments` file's lines.
   `arguments.optimized.cgt` shows what folds before the read and that the
   read itself stays. Every check prints `yes` when it holds.
-- `capabilityBorrows` is `@program$runtime` and `@program$console` passed to
-  parameters declared without `&` (effects.md §6.6). The runtime types are
+- `capabilityBorrows` is `main`'s runtime and console capability parameters
+  passed to parameters declared without `&` (effects.md §6.1, §6.6). The runtime types are
   reference types, so each such parameter is a borrow, and the call passes
   the address of the program's instance (docs/design/lowering.md low-L6). The
   fixture covers a call written out where it is, a call to a function, a
@@ -73,7 +73,7 @@ then run it again, read the golden diff and promote that.
   brace (syntax.md §4.9): a field constructor call followed by a `.` field, a
   `:` method and a `!` method, an `init{ }` by a `:` method, and a `match` by
   a `.` field.
-- `hello` prints a string literal through `@program$console`: the first program
+- `hello` prints a string literal through `main`'s console: the first program
   that ran (docs/design/lowering.md §8 step 2).
 - `interpolation` is string literals end to end (lexical.md §7.1, types.md
   §2.7, §2.8): the escaped quote and backslash, a backslash sequence kept
@@ -117,6 +117,9 @@ then run it again, read the golden diff and promote that.
 - `shapes` is step 3: value structs of several members, variants and enums,
   copies, member reads and stores, `mut` subjects, `match` and enum maps. Every
   check it makes prints `yes` when it holds and `no` when it does not.
+- `resolvedReferences` resolves a local into a handler whose call returns an
+  `&`, which gives a reference to the local, so a write through the result
+  writes the local itself.
 - `outcomes` is step 4: aborts, `?` and `??` handlers, `resolve`, `match`
   handlers, case reads and `guard`. Every check prints `yes` when it holds and
   `no` when it does not; the check after a `guard` in the same block is never
@@ -324,7 +327,7 @@ then run it again, read the golden diff and promote that.
   case once stopped. Every check prints `yes` when it holds and `no` when it
   does not.
 - `references` is step 10's `&` written before a place, minting and copying
-  guests, and `@program$console` passed where a guest is wanted.
+  guests, and `main`'s console passed where a guest is wanted.
 - `probed` keeps running what the memory-semantics probes
   (`tests/memory-probes/`) found broken: an `&` element read from an
   `ArrayRef`, and a recursive value 30,000 boxes deep built, copied,
@@ -487,19 +490,21 @@ makes of them.
   thread (`runtime/spawn.c`, `zane_block_begin`), so the program finishes
   however the pool schedules the calls.
 - `workerPools` runs worker pools (concurrency.md §6). Ten counters
-  publish 55 events to a funnel, which sums them into a state that owns a
-  list and checks each counter's events arrive in order, with four threads
-  and with one; the state is read while they run. Elements that own a list
-  and hold the console, a capability, each check their list in their last
-  step. One worker waits on a timer and one on an always-ready source. A
-  worker started with no source wakes only when the funnel changes the
-  state, which a second worker changes by publishing from calls it spawns.
-  The elements are read while their steps run. Two elements hold an `&`
-  to a package constant and sum its list, one started directly and one
-  through a verb whose `&` parameter its caller fills with the constant.
-  Each pool's scope prints
-  `drained` after it ends, so the golden file shows that the scope waits
-  for every line its workers print.
+  publish 55 events to a funnel, which sums them into a reference-typed
+  state that owns a list and holds the console, and checks each counter's
+  events arrive in order, with four threads and with one. A step writes
+  only its element, so every other check a worker makes is an event its
+  pool's funnel prints through a state holding the console (§6.4, §6.5).
+  Elements that own a list each check it in their last step. One worker
+  waits on a timer and one on an always-ready source. A worker started
+  with no source wakes only when the funnel changes the state, which a
+  second worker changes by publishing from calls it spawns. The elements
+  and a value-typed state are read while the steps run. Two elements hold
+  an `&` to a package constant and sum its list, one started directly and
+  one through a verb whose `&` parameter its caller fills with the
+  constant. Each pool's scope prints `drained` after it ends, so the
+  golden file shows that the scope waits for every line its workers
+  print.
 
 ## Rejects
 

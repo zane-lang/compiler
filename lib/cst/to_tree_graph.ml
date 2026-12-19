@@ -90,6 +90,9 @@ and mould_to_node (x: Nodes.Mould.t) = match x.Nodes.Mould.node with
   | Handle x ->
       group "handle"
         (map_seq (fun (key, value) -> fields [ ("entry", Leaf (text key)); ("value", Leaf (text value)) ]) x)
+  | Extern x ->
+      group "extern"
+        (map_seq (fun (key, value) -> fields [ ("entry", Leaf (text key)); ("value", Leaf (text value)) ]) x)
 
 and generic_arg_to_node (x: Nodes.Generic_arg.t) = match x.Nodes.Generic_arg.node with
   | Type x -> type_to_node x
@@ -462,12 +465,6 @@ and decl_to_node (x: Nodes.Decl.t) = match x.Nodes.Decl.node with
         ("entries", map_seq enum_map_entry_to_node x.entries);
       ])
   | Verb x -> verb_decl_to_node x
-  | ForeignVar x ->
-      group "foreign_var_decl" (fields [
-        ("name", Leaf (text x.name));
-        ("type", type_to_node x.type_);
-        ("symbol", Leaf (text x.symbol));
-      ])
   | ExportedVar x ->
       group "exported_var_decl" (fields [
         ("name", Leaf (text x.name));

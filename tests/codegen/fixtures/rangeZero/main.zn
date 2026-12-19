@@ -5,13 +5,13 @@ package rangeZero;
 alias Int = @primitives$I64;
 alias String = @primitives$String;
 
-@primitives$Unit main() {
+@primitives$Unit main(console @runtime$Console) {
 	before String.escaped("before\n");
 	after String.escaped("after\n");
 	numbers @primitives$ListRef[Int] = @primitives$ListRef(Int);
 	numbers!push(Int(1));
-	@program$console!print(before);
+	console!print(before);
 	missing Int = numbers[Int(0)];
-	@program$console!print(after);
+	console!print(after);
 	return @primitives$Unit();
 }

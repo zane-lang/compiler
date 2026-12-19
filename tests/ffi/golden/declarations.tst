@@ -296,64 +296,67 @@
     │       ├── signature: @primitives$Unit main() #68
     │       ├── params:
     │       ├── body[0] > let:
-    │       │   ├── local: files #3 : fs$Fs
-    │       │   └── value > foreign_global:
-    │       │       ├── type: fs$Fs
-    │       │       ├── package: fs
-    │       │       └── symbol: zane_fs
-    │       ├── body[1] > let:
-    │       │   ├── local: log #4 : fs$File
+    │       │   ├── local: log #6 : fs$File
     │       │   └── value > call:
     │       │       ├── type: fs$File
-    │       │       ├── callee: open #78
-    │       │       ├── args[0]: files #3 : fs$Fs
+    │       │       ├── callee: open #82
+    │       │       ├── args[0] > foreign_global:
+    │       │       │   ├── type: fs$Fs
+    │       │       │   ├── package: fs
+    │       │       │   └── symbol: zane_fs
     │       │       └── args[1] > construct:
     │       │           ├── type: @primitives$String
     │       │           ├── ctor: @primitives$String
     │       │           └── args[0]: "app.log" : @concepts$String
-    │       ├── body[2] > do > call:
+    │       ├── body[1] > do > call:
     │       │   ├── type: @primitives$Unit
-    │       │   ├── callee: write #79
-    │       │   ├── args[0]: files #3 : fs$Fs
-    │       │   ├── args[1]: log #4 : fs$File
+    │       │   ├── callee: write #83
+    │       │   ├── args[0] > foreign_global:
+    │       │   │   ├── type: fs$Fs
+    │       │   │   ├── package: fs
+    │       │   │   └── symbol: zane_fs
+    │       │   ├── args[1]: log #6 : fs$File
     │       │   └── args[2] > construct:
     │       │       ├── type: @primitives$String
     │       │       ├── ctor: @primitives$String
     │       │       └── args[0]: "started\\n" : @concepts$String
+    │       ├── body[2] > let:
+    │       │   ├── local: size #7 : @primitives$I64
+    │       │   └── value > call:
+    │       │       ├── type: @primitives$I64
+    │       │       ├── callee: size #84
+    │       │       ├── args[0] > foreign_global:
+    │       │       │   ├── type: fs$Fs
+    │       │       │   ├── package: fs
+    │       │       │   └── symbol: zane_fs
+    │       │       └── args[1]: log #6 : fs$File
     │       ├── body[3] > let:
-    │       │   ├── local: size #5 : @primitives$I64
+    │       │   ├── local: spared #8 : fs$SpareFile
     │       │   └── value > call:
-    │       │       ├── type: @primitives$I64
-    │       │       ├── callee: size #80
-    │       │       ├── args[0]: files #3 : fs$Fs
-    │       │       └── args[1]: log #4 : fs$File
+    │       │       ├── type: fs$SpareFile
+    │       │       ├── callee: spareOpen #85
+    │       │       ├── args[0] > foreign_global:
+    │       │       │   ├── type: fs$Spare
+    │       │       │   ├── package: fs
+    │       │       │   └── symbol: zane_spare
+    │       │       └── args[1] > construct:
+    │       │           ├── type: @primitives$String
+    │       │           ├── ctor: @primitives$String
+    │       │           └── args[0]: "spare.log" : @concepts$String
     │       ├── body[4] > let:
-    │       │   ├── local: spare #6 : fs$Fs
-    │       │   └── value > foreign_global:
-    │       │       ├── type: fs$Fs
-    │       │       ├── package: fs
-    │       │       └── symbol: zane_spare
+    │       │   ├── local: othered #9 : fs$OtherFile
+    │       │   └── value > call:
+    │       │       ├── type: fs$OtherFile
+    │       │       ├── callee: otherOpen #86
+    │       │       ├── args[0] > foreign_global:
+    │       │       │   ├── type: fs$Other
+    │       │       │   ├── package: fs
+    │       │       │   └── symbol: zane_other
+    │       │       └── args[1] > construct:
+    │       │           ├── type: @primitives$String
+    │       │           ├── ctor: @primitives$String
+    │       │           └── args[0]: "other.log" : @concepts$String
     │       ├── body[5] > let:
-    │       │   ├── local: spared #7 : @primitives$I64
-    │       │   └── value > call:
-    │       │       ├── type: @primitives$I64
-    │       │       ├── callee: size #80
-    │       │       ├── args[0]: spare #6 : fs$Fs
-    │       │       └── args[1]: log #4 : fs$File
-    │       ├── body[6] > let:
-    │       │   ├── local: other #8 : fs$Fs
-    │       │   └── value > foreign_global:
-    │       │       ├── type: fs$Fs
-    │       │       ├── package: fs
-    │       │       └── symbol: zane_other
-    │       ├── body[7] > let:
-    │       │   ├── local: otherSize #9 : @primitives$I64
-    │       │   └── value > call:
-    │       │       ├── type: @primitives$I64
-    │       │       ├── callee: size #80
-    │       │       ├── args[0]: other #8 : fs$Fs
-    │       │       └── args[1]: log #4 : fs$File
-    │       ├── body[8] > let:
     │       │   ├── local: d #11 : app$Deflater
     │       │   └── value > call:
     │       │       ├── type: app$Deflater
@@ -368,7 +371,7 @@
     │       │               ├── type: @primitives$Unit
     │       │               ├── ctor: @primitives$Unit
     │       │               └── args:
-    │       ├── body[9] > assign:
+    │       ├── body[6] > assign:
     │       │   ├── target: d #11 : app$Deflater
     │       │   └── value > call:
     │       │       ├── type: app$Deflater
@@ -383,27 +386,33 @@
     │       │               ├── type: @primitives$Unit
     │       │               ├── ctor: @primitives$Unit
     │       │               └── args:
-    │       ├── body[10] > let:
+    │       ├── body[7] > let:
     │       │   ├── local: r #13 : ^fs$File
     │       │   └── value > call:
     │       │       ├── type: fs$File
-    │       │       ├── callee: open #78
-    │       │       ├── args[0]: files #3 : fs$Fs
+    │       │       ├── callee: open #82
+    │       │       ├── args[0] > foreign_global:
+    │       │       │   ├── type: fs$Fs
+    │       │       │   ├── package: fs
+    │       │       │   └── symbol: zane_fs
     │       │       └── args[1] > construct:
     │       │           ├── type: @primitives$String
     │       │           ├── ctor: @primitives$String
     │       │           └── args[0]: "b.log" : @concepts$String
-    │       ├── body[11] > assign:
+    │       ├── body[8] > assign:
     │       │   ├── target: r #13 : fs$File
     │       │   └── value > call:
     │       │       ├── type: fs$File
-    │       │       ├── callee: open #78
-    │       │       ├── args[0]: files #3 : fs$Fs
+    │       │       ├── callee: open #82
+    │       │       ├── args[0] > foreign_global:
+    │       │       │   ├── type: fs$Fs
+    │       │       │   ├── package: fs
+    │       │       │   └── symbol: zane_fs
     │       │       └── args[1] > construct:
     │       │           ├── type: @primitives$String
     │       │           ├── ctor: @primitives$String
     │       │           └── args[0]: "c.log" : @concepts$String
-    │       └── body[12] > return > construct:
+    │       └── body[9] > return > construct:
     │           ├── type: @primitives$Unit
     │           ├── ctor: @primitives$Unit
     │           └── args:
@@ -435,21 +444,56 @@
     │   │   ├── kind: reference
     │   │   └── handle:
     │   │       ├── kind: capability
-    │   │       └── cType: zane_fs_t
+    │   │       ├── cType: zane_fs_t
+    │   │       └── global: zane_fs
     │   ├── decls[8] > type:
-    │   │   ├── name: File #77
+    │   │   ├── name: Spare #77
+    │   │   ├── kind: reference
+    │   │   └── handle:
+    │   │       ├── kind: capability
+    │   │       ├── cType: zane_fs_t
+    │   │       └── global: zane_spare
+    │   ├── decls[9] > type:
+    │   │   ├── name: Other #78
+    │   │   ├── kind: reference
+    │   │   └── handle:
+    │   │       ├── kind: capability
+    │   │       ├── cType: zane_fs_t
+    │   │       └── global: zane_other
+    │   ├── decls[10] > type:
+    │   │   ├── name: File #79
     │   │   ├── kind: reference
     │   │   └── handle:
     │   │       ├── kind: outside
     │   │       ├── cType: zane_file_t
     │   │       └── free: zane_fclose
-    │   ├── decls[9] > verb:
-    │   │   ├── signature: ^fs$File open(this fs$Fs, @primitives$String) mut #78
+    │   ├── decls[11] > type:
+    │   │   ├── name: SpareFile #80
+    │   │   ├── kind: reference
+    │   │   └── handle:
+    │   │       ├── kind: outside
+    │   │       ├── cType: zane_file_t
+    │   │       └── free: zane_fclose
+    │   ├── decls[12] > type:
+    │   │   ├── name: OtherFile #81
+    │   │   ├── kind: reference
+    │   │   └── handle:
+    │   │       ├── kind: outside
+    │   │       ├── cType: zane_file_t
+    │   │       └── free: zane_fclose
+    │   ├── decls[13] > verb:
+    │   │   ├── signature: ^fs$File open(this fs$Fs, @primitives$String) mut #82
     │   │   └── foreign: zane_fopen (writes, struct zane_file_t * (struct zane_fs_t *, struct zane_bytes))
-    │   ├── decls[10] > verb:
-    │   │   ├── signature: @primitives$Unit write(this fs$Fs, fs$File, @primitives$String) mut #79
+    │   ├── decls[14] > verb:
+    │   │   ├── signature: @primitives$Unit write(this fs$Fs, fs$File, @primitives$String) mut #83
     │   │   └── foreign: zane_fwrite (writes, void (struct zane_fs_t *, struct zane_file_t *, struct zane_bytes))
-    │   └── decls[11] > verb:
-    │       ├── signature: @primitives$I64 size(this fs$Fs, fs$File) #80
-    │       └── foreign: zane_fsize (reads, int64_t (const struct zane_fs_t *, const struct zane_file_t *))
+    │   ├── decls[15] > verb:
+    │   │   ├── signature: @primitives$I64 size(this fs$Fs, fs$File) #84
+    │   │   └── foreign: zane_fsize (reads, int64_t (const struct zane_fs_t *, const struct zane_file_t *))
+    │   ├── decls[16] > verb:
+    │   │   ├── signature: ^fs$SpareFile spareOpen(this fs$Spare, @primitives$String) mut #85
+    │   │   └── foreign: zane_fopen (writes, struct zane_file_t * (struct zane_fs_t *, struct zane_bytes))
+    │   └── decls[17] > verb:
+    │       ├── signature: ^fs$OtherFile otherOpen(this fs$Other, @primitives$String) mut #86
+    │       └── foreign: zane_fopen (writes, struct zane_file_t * (struct zane_fs_t *, struct zane_bytes))
     └── instances:

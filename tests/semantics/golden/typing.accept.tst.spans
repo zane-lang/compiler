@@ -709,12 +709,22 @@ package app
                   expr Integer_lit | 1
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
-  decl Verb say | Unit say(text String) { @p … nt(text); return Unit(); }
+  decl Type Out | type Out = #struct { console &@runtime$Console; }
+  decl Verb Out | Out(console &@runtime$Console) => init{ console; }
+    param console | console &@runtime$Console
+    block | => init{ console; }
+      stat Return | => init{ console; }
+        expr Init | init{ console; }
+          field console | console
+            expr Var console | console
+  decl Verb say | Unit say(this Out, text St … nt(text); return Unit(); }
+    param this | Out
     param text | text String
-    block | { @program$console!print(text); return Unit(); }
-      stat Expr | @program$console!print(text);
-        expr Call print | @program$console!print(text)
-          expr Var @program$console | @program$console
+    block | { this.console!print(text); return Unit(); }
+      stat Expr | this.console!print(text);
+        expr Call print | this.console!print(text)
+          expr Field console | this.console
+            expr Var this | this
           expr Var text | text
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
@@ -834,10 +844,15 @@ package app
               stat Return | => String("bottom")
                 expr Construct @primitives$String | String("bottom")
                   expr Text_lit | "bottom"
-  decl Verb main | Unit?String main() { say(S … who\n")); return Unit(); }
-    block | { say(String("hello")); or … who\n")); return Unit(); }
-      stat Expr | say(String("hello"));
-        expr Call say | say(String("hello"))
+  decl Verb main | Unit?String main(out Out)  … who\n")); return Unit(); }
+    block | { out!say(String("hello")) … who\n")); return Unit(); }
+      stat Let | out Out
+        local out | out
+        expr Construct Out | out Out
+          expr Var @instance$console | out Out
+      stat Expr | out!say(String("hello"));
+        expr Call say | out!say(String("hello"))
+          expr Var out | out
           expr Construct @primitives$String | String("hello")
             expr Text_lit | "hello"
       stat Let | origin Vec2.zero();
@@ -887,11 +902,12 @@ package app
           expr Var covered | covered
           expr Construct @primitives$F64 | Float(2.0)
             expr Decimal_lit | 2.0
-          handler | ? reason { say(reason); resolve Float(0.0); }
+          handler | ? reason { out!say(reason); resolve Float(0.0); }
             binder reason | reason
-            block | { say(reason); resolve Float(0.0); }
-              stat Expr | say(reason);
-                expr Call say | say(reason)
+            block | { out!say(reason); resolve Float(0.0); }
+              stat Expr | out!say(reason);
+                expr Call say | out!say(reason)
+                  expr Var out | out
                   expr Var reason | reason
               stat Resolve | resolve Float(0.0);
                 expr Construct @primitives$F64 | Float(0.0)
@@ -1073,21 +1089,23 @@ package app
         local side | side
         expr Call describe | describe(Corner.bottomRight)
           expr Enum_member bottomRight | Corner.bottomRight
-      stat Expr | say(side);
-        expr Call say | say(side)
+      stat Expr | out!say(side);
+        expr Call say | out!say(side)
+          expr Var out | out
           expr Var side | side
       stat Let | i Int = Int(1);
         local i | i
         expr Construct @primitives$I64 | Int(1)
           expr Integer_lit | 1
-      stat Expr | i!to(Int(3)) { say(describe(Corner.topLeft)); }
-        expr Call to | i!to(Int(3)) { say(describe(Corner.topLeft)); }
+      stat Expr | i!to(Int(3)) { out!say(describe(Corner.topLeft)); }
+        expr Call to | i!to(Int(3)) { out!say(describe(Corner.topLeft)); }
           expr Var i | i
           expr Construct @primitives$I64 | Int(3)
             expr Integer_lit | 3
-          block | { say(describe(Corner.topLeft)); }
-            stat Expr | say(describe(Corner.topLeft));
-              expr Call say | say(describe(Corner.topLeft))
+          block | { out!say(describe(Corner.topLeft)); }
+            stat Expr | out!say(describe(Corner.topLeft));
+              expr Call say | out!say(describe(Corner.topLeft))
+                expr Var out | out
                 expr Call describe | describe(Corner.topLeft)
                   expr Enum_member topLeft | Corner.topLeft
       stat Let | double Float(value Float)  … ltiply(value, Float(2.0));
@@ -1105,36 +1123,39 @@ package app
         expr Call_value | double(half)
           expr Var double | double
           expr Var half | half
-      stat Let | chain Bool = if(@operators …  { say(String("small")); }
+      stat Let | chain Bool = if(@operators … ut!say(String("small")); }
         local chain | chain
-        expr Call if | if(@operators$lessThan(tot …  { say(String("small")); }
+        expr Call if | if(@operators$lessThan(tot … ut!say(String("small")); }
           expr Call @operators$lessThan | @operators$lessThan(total, Int(5))
             expr Var total | total
             expr Construct @primitives$I64 | Int(5)
               expr Integer_lit | 5
-          block | { say(String("small")); }
-            stat Expr | say(String("small"));
-              expr Call say | say(String("small"))
+          block | { out!say(String("small")); }
+            stat Expr | out!say(String("small"));
+              expr Call say | out!say(String("small"))
+                expr Var out | out
                 expr Construct @primitives$String | String("small")
                   expr Text_lit | "small"
-      stat Expr | chain!elif(@operators$equa …  { say(String("seven")); }
-        expr Call elif | chain!elif(@operators$equa …  { say(String("seven")); }
+      stat Expr | chain!elif(@operators$equa … ut!say(String("seven")); }
+        expr Call elif | chain!elif(@operators$equa … ut!say(String("seven")); }
           expr Var chain | chain
           expr Call @operators$equal | @operators$equal(total, Int(7))
             expr Var total | total
             expr Construct @primitives$I64 | Int(7)
               expr Integer_lit | 7
-          block | { say(String("seven")); }
-            stat Expr | say(String("seven"));
-              expr Call say | say(String("seven"))
+          block | { out!say(String("seven")); }
+            stat Expr | out!say(String("seven"));
+              expr Call say | out!say(String("seven"))
+                expr Var out | out
                 expr Construct @primitives$String | String("seven")
                   expr Text_lit | "seven"
-      stat Expr | chain:else() { say(String("large")); }
-        expr Call else | chain:else() { say(String("large")); }
+      stat Expr | chain:else() { out!say(String("large")); }
+        expr Call else | chain:else() { out!say(String("large")); }
           expr Var chain | chain
-          block | { say(String("large")); }
-            stat Expr | say(String("large"));
-              expr Call say | say(String("large"))
+          block | { out!say(String("large")); }
+            stat Expr | out!say(String("large"));
+              expr Call say | out!say(String("large"))
+                expr Var out | out
                 expr Construct @primitives$String | String("large")
                   expr Text_lit | "large"
       stat Let | drawn ^Shape.circle(Float(5.0));
@@ -1183,8 +1204,9 @@ package app
         local who | who
         expr Construct @primitives$String | String("world")
           expr Text_lit | "world"
-      stat Expr | say(String.escaped("hello \%who\n"));
-        expr Call say | say(String.escaped("hello \%who\n"))
+      stat Expr | out!say(String.escaped("hello \%who\n"));
+        expr Call say | out!say(String.escaped("hello \%who\n"))
+          expr Var out | out
           expr Construct @primitives$String.escaped | String.escaped("hello \%who\n")
             expr Text_lit | "hello \%who\n"
               expr Var who | who

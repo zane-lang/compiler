@@ -88,9 +88,9 @@ Int bits(t Three) {
 	return n;
 }
 
-Unit main() {
-	console Console(@program$console);
-	runtime Runtime(@program$runtime);
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	console Console(console);
+	runtime Runtime(runtime);
 	n Int = size(runtime, Int(1000));
 	steps List[Steps] = List(Steps);
 	steps!push(Steps(stepTwo, stepThree, stepText, stepWide));

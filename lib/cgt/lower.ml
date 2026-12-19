@@ -200,19 +200,9 @@ let rec expr st ctx (e : T.Expr.t) : Expr.t =
       | None -> Diagnostic.bug ~span "lowering found no package constant here")
   | T.Expr.Call_value { callee; args; handler } ->
       Lower_calls.call_value walk st ctx span callee args handler
-  (* A foreign variable's capability is the address of its C global, under
-     the name its package's renaming gives it (docs/design/ffi.md ffi-F9,
-     ffi-F12), and a stamp that no drain reads, since nothing ends a
-     capability. *)
-  | T.Expr.Foreign_global { symbol; package } ->
-      let global = st.stamp package ^ package ^ "$%c$" ^ symbol in
-      if not (List.exists (fun (g : Global.t) -> g.Global.symbol = global) st.globals) then
-        st.globals <-
-          { Global.symbol = global; linkage = Linkage.Imported; ty = Nodes.Ty.I64; per_thread = false }
-          :: st.globals;
-      let address = { Expr.node = Expr.Global global; ty = Nodes.Ty.Ptr } in
-      let stamp = { Expr.node = Expr.Int 0L; ty = Nodes.Ty.I64 } in
-      { Expr.node = Expr.Record [ (0, address); (1, stamp) ]; ty = ty st span e.T.Expr.ty }
+  (* A foreign capability's one instance is reached only through its place,
+     its C global ([place]). *)
+  | T.Expr.Foreign_global _ -> Diagnostic.bug ~span "lowering: a foreign capability read as a value"
   (* Default: the checker gives lowering no other expression, so any other node, a new one included,
      is a compiler bug and stops the build. *)
   | _ -> no_case span
@@ -314,14 +304,20 @@ and storage st ctx span (e : T.Expr.t) : Expr.t option =
       | Some { value = { T.Expr.node = T.Expr.Lambda _; _ }; _ } | None -> None
       (* Default: a constant other than a lambda is stored in its global. *)
       | Some _ -> Some (constant st decl))
-  (* A capability the program has, such as `@program$console`, holds nothing a
-     program reads (effects.md §6.6), so its place is a variable of the
-     program's that holds nothing, whose address a reference to it holds. *)
+  (* A capability the compiler supplies, such as the console, holds nothing a
+     program reads (effects.md §6.6), so its one instance's place is a
+     variable of the program's that holds nothing, whose address a reference
+     to it holds. *)
   | T.Expr.Var (T.Name_ref.Intrinsic name) ->
       let symbol = "zane.value." ^ name in
       if not (List.exists (fun (g : Global.t) -> g.Global.symbol = symbol) st.globals) then
         st.globals <- { Global.symbol; linkage = Linkage.Local; ty = Nodes.Ty.I64; per_thread = false } :: st.globals;
       Some (ptr (Expr.Global symbol))
+  (* A foreign capability's one instance is its C global, under the name its
+     package's renaming gives it (docs/design/ffi.md ffi-F9), so its place is
+     the global itself, whose address C is passed (spec ffi.md §5.1) and a
+     reference to it holds. *)
+  | T.Expr.Foreign_global { symbol; package } -> Some (ptr (Expr.Global (capability_global st ~package symbol)))
   | T.Expr.Subscript { target; impl; args } ->
       Some (Lower_calls.subscript walk st ctx span target impl args)
   | T.Expr.Case_read { target; case; handler } when held st span e.T.Expr.ty ->
@@ -950,9 +946,12 @@ and stat st ctx (s : T.Stat.t) : Stat.t list =
      value to the caller, at the declared abort type: an `&T` abort type
      takes a reference, whatever the expression's own type. *)
   | T.Stat.Abort e -> ctx.abort span (escape st span st.aborts None (moved st ctx span st.aborts e))
+  (* A `resolve` gives the handled expression its value as a return gives
+     the caller its, at the handled expression's type: an `&T` there takes a
+     reference, whatever the resolved expression's own type. *)
   | T.Stat.Resolve e -> (
       match ctx.resolve with
-      | Some resolve -> resolve e.T.Expr.ty (moved st ctx span e.T.Expr.ty e)
+      | Some (into, resolve) -> resolve into (moved st ctx span into e)
       | None -> Diagnostic.bug ~span "lowering: a `resolve` outside a handler")
 
 (* A worker's subject, settled once before the first step, so every step

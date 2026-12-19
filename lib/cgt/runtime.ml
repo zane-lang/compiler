@@ -401,3 +401,9 @@ let workers_free = "zane_workers_free"
    program for the runtime to read. *)
 let default_fixed_region = 256 lsl 20
 let default_spawned_fixed_region = 8 lsl 20
+
+(* The function a plugin's dynamic library defines and its runtime calls
+   as the library is loaded (runtime/main.c), which calls the start-up
+   functions of the foreign capabilities its exported lambdas receive
+   (spec ffi.md §5.1). Codegen keeps its name whatever the build packs. *)
+let capabilities_start = "zane_capabilities_start"

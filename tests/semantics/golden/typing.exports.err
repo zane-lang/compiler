@@ -73,8 +73,8 @@ Error: `not a C name` is not a C identifier, and an exported lambda becomes the 
 File "fixtures/typing/exports/lib/lib.zn", line 58, characters 16-21:
 58 | calls I64() => twice(I64(1));
    |                ^^^^^
-Error: `twice` is an exported lambda, an entry point a host calls, and only the root package's code calls one; `lib` is a library package (packages.md §8.4)
+Error: `twice` is an exported lambda, an entry point a host calls, and only the root package's entry points call one; `lib` is a library package (packages.md §8.4)
 File "fixtures/typing/exports/lib/lib.zn", line 60, characters 18-23:
 60 | held [I64|I64] = twice;
    |                  ^^^^^
-Error: `twice` is an exported lambda, an entry point a host calls, and only the root package's code calls one; `lib` is a library package (packages.md §8.4)
+Error: `twice` is an exported lambda, an entry point a host calls, and only the root package's entry points call one; `lib` is a library package (packages.md §8.4)

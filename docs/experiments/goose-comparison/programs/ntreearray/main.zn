@@ -28,9 +28,9 @@ Int count(node Node) => match (node) {
 	c inner => Int(1) + count(c[Int(1)]) + count(c[Int(2)]) + count(c[Int(3)]) + count(c[Int(4)]);
 }
 
-Unit main() {
-	console Console(@program$console);
-	runtime Runtime(@program$runtime);
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	console Console(console);
+	runtime Runtime(runtime);
 	depth Int = size(runtime, Int(6));
 	total Int = Int(0);
 	round Int = Int(1);

@@ -127,6 +127,18 @@ let pool_method env span (o : outcome) =
          be copied. *)
       | _ -> ());
       o
+  | None, S.Intrinsic { Intrinsic.lowering = Intrinsic.Pool Intrinsic.State; _ } ->
+      (match Ty.subst o.subst (List.hd o.sig_.S.params).S.ty with
+      | Ty.Intrinsic { args = [ _; Ty.Type s; _ ]; _ } when Type_decls.is_reference env s ->
+          error env span
+            (Cite.spec "concurrency.md" [ "6.6" ] @@ Printf.sprintf
+               "`state` copies the shared state, and %s is a reference type, which its pool alone owns \
+                and which is never copied"
+               (quote (Ty.to_string s)))
+      (* Default: only a reference state type is refused; any other type, a new one included, may
+         be copied. *)
+      | _ -> ());
+      o
   | None, _ -> o
 
 (* The `index` of `ArrayRef.fill`: `I(position @primitives$I64) { return

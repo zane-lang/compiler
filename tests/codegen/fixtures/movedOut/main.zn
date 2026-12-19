@@ -22,14 +22,20 @@ type Text = struct {
 
 Text(v String) => init{ value = v; }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
@@ -51,11 +57,11 @@ Text?Text bounded(n Int) {
 
 /// The same with an arena nested in the body, which keeps the function's
 /// own arena, so the abort moves out of a held slot.
-Text?Text checked(n Int) {
+Text?Text checked(this Out, n Int) mut {
 	t Text = Text(String(n));
 	@controlflow$branch(@operators$lessThan(n, Int(5)), {
 		u Text = Text(@operators$concat(String.escaped("u"), String(n)));
-		check(@operators$equal(u.value, @operators$concat(String.escaped("u"), String(n))));
+		this!check(@operators$equal(u.value, @operators$concat(String.escaped("u"), String(n))));
 		abort t;
 	});
 	return t;
@@ -107,44 +113,44 @@ String greet(who String) => @operators$concat(String.escaped("hi "), who);
 
 /// A local lent to a spawned call and then returned: copied, since the
 /// call may still be reading it.
-String greeted(n Int) {
+String greeted(this Out, n Int) mut {
 	who String = String(n);
 	s String = spawn greet(who);
-	@program$console!print(String.escaped(""));
+	this.console!print(String.escaped(""));
 	return who;
 }
 
-Unit main() {
+Unit main(out Out) {
 	a Text = named(Int(7));
-	check(@operators$equal(a.value, String.escaped("n7")));
+	out!check(@operators$equal(a.value, String.escaped("n7")));
 
 	b Text = bounded(Int(3)) ? e {
 		resolve e;
 	}
-	check(@operators$equal(b.value, String.escaped("3")));
+	out!check(@operators$equal(b.value, String.escaped("3")));
 	c Text = bounded(Int(9)) ? e {
 		resolve Text(String.escaped("no"));
 	}
-	check(@operators$equal(c.value, String.escaped("9")));
+	out!check(@operators$equal(c.value, String.escaped("9")));
 
-	e2 Text = checked(Int(2)) ? e {
+	e2 Text = out!checked(Int(2)) ? e {
 		resolve e;
 	}
-	check(@operators$equal(e2.value, String.escaped("2")));
+	out!check(@operators$equal(e2.value, String.escaped("2")));
 
 	d Text = pick(Int(4), {});
-	check(@operators$equal(d.value, String.escaped("p4")));
+	out!check(@operators$equal(d.value, String.escaped("p4")));
 
-	check(@operators$equal(greeted(Int(5)), String.escaped("5")));
+	out!check(@operators$equal(out!greeted(Int(5)), String.escaped("5")));
 
 	box ^Box = boxed(@operators$concat(String.escaped("b"), String(Int(3))));
-	check(@operators$equal(box.r.s, String.escaped("b3")));
+	out!check(@operators$equal(box.r.s, String.escaped("b3")));
 
 	w Text = wrapped(@operators$concat(String.escaped("w"), String(Int(1))));
-	check(@operators$equal(w.value, String.escaped("w1")));
+	out!check(@operators$equal(w.value, String.escaped("w1")));
 	f [Text|String] = wrapper();
 	kept String = String(Int(2));
 	x Text = f(kept);
-	check(@operators$equal(x.value, kept));
+	out!check(@operators$equal(x.value, kept));
 	return Unit();
 }

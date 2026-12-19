@@ -1,17 +1,18 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
-    │   ├── type: allocated$Texts
+    │   ├── type: allocated$Out
     │   └── positions:
     ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── globals[0]: allocated$%c$zane_texts : i64, imported
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: allocated$%c$zane_texts : i64, imported
     ├── thunks[0] > thunk:
     │   ├── symbol: allocated$upper(this allocated$Texts, %primitives$String).ffi
     │   ├── package: allocated
     │   ├── calls: texts_upper
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── params[1]: view
     │   ├── result: view
     │   └── reaches: a capability
@@ -19,7 +20,7 @@
     │   ├── symbol: allocated$kept(this allocated$Texts, %primitives$String).ffi
     │   ├── package: allocated
     │   ├── calls: texts_kept
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── params[1]: view
     │   ├── result: i64
     │   └── reaches: a capability
@@ -27,7 +28,7 @@
     │   ├── symbol: allocated$prefix(this allocated$Texts, %primitives$String, %primitives$I64).ffi
     │   ├── package: allocated
     │   ├── calls: texts_prefix
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── params[1]: view
     │   ├── params[2]: i64
     │   ├── result: view
@@ -36,14 +37,14 @@
     │   ├── symbol: allocated$fixed(this allocated$Texts).ffi
     │   ├── package: allocated
     │   ├── calls: texts_fixed
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── result: view
     │   └── reaches: a capability
     ├── thunks[4] > thunk:
     │   ├── symbol: allocated$empty(this allocated$Texts).ffi
     │   ├── package: allocated
     │   ├── calls: texts_empty
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── result: view
     │   └── reaches: a capability
     ├── thunks[5] > thunk:
@@ -56,7 +57,7 @@
     │   ├── symbol: allocated$inside(this allocated$Texts, %primitives$String).ffi
     │   ├── package: allocated
     │   ├── calls: texts_inside
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── params[1]: view
     │   ├── result: view
     │   └── reaches: a capability
@@ -64,7 +65,7 @@
     │   ├── symbol: allocated$twice(this allocated$Texts, %primitives$String).ffi
     │   ├── package: allocated
     │   ├── calls: texts_twice
-    │   ├── params[0]: handle
+    │   ├── params[0]: address
     │   ├── params[1]: view
     │   ├── result: view
     │   └── reaches: a capability
@@ -81,191 +82,200 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %2
+    │       ├── id: %5
     │       ├── body[0] > hold:
-    │       │   ├── local: #1
-    │       │   ├── scope: %2
-    │       │   ├── value > record:
-    │       │   │   ├── type: {ptr, i64}
-    │       │   │   ├── members[0] > member 0: global allocated$%c$zane_texts
-    │       │   │   └── members[1] > member 1: 0 : i64
-    │       │   └── layout: allocated$Texts
-    │       ├── body[1] > hold:
     │       │   ├── local: #4
-    │       │   ├── scope: %2
+    │       │   ├── scope: %5
+    │       │   ├── value > record:
+    │       │   │   ├── type: {ref}
+    │       │   │   └── members[0] > member 0 > convert:
+    │       │   │       ├── type: ref
+    │       │   │       └── value: global zane.value.@instance$console
+    │       │   └── layout: allocated$Out
+    │       ├── body[1] > hold:
+    │       │   ├── local: #7
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: allocated$upper(this allocated$Texts, %primitives$String)
-    │       │   │   ├── args[0]: address of #1 : ptr
+    │       │   │   ├── args[0]: global allocated$%c$zane_texts
     │       │   │   └── args[1]: "hello" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0]: local #4 : handle
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: local #7 : handle
     │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #5
-    │       │       ├── scope: %2
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #8
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: allocated$kept(this allocated$Texts, %primitives$String)
-    │       │       │       ├── args[0]: address of #1 : ptr
-    │       │       │       └── args[1]: local #4 : handle
+    │       │       │       ├── args[0]: global allocated$%c$zane_texts
+    │       │       │       └── args[1]: local #7 : handle
     │       │       └── layout: %primitives$String
     │       ├── body[4] > hold:
-    │       │   ├── local: #7
-    │       │   ├── scope: %2
+    │       │   ├── local: #10
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: allocated$prefix(this allocated$Texts, %primitives$String, %primitives$I64)
-    │       │   │   ├── args[0]: address of #1 : ptr
+    │       │   │   ├── args[0]: global allocated$%c$zane_texts
     │       │   │   ├── args[1]: "abcdef" : handle
     │       │   │   └── args[2]: 3 : i64
     │       │   └── layout: %primitives$String
     │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0]: local #7 : handle
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: local #10 : handle
     │       ├── body[6] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #8
-    │       │       ├── scope: %2
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #11
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: allocated$kept(this allocated$Texts, %primitives$String)
-    │       │       │       ├── args[0]: address of #1 : ptr
-    │       │       │       └── args[1]: local #7 : handle
+    │       │       │       ├── args[0]: global allocated$%c$zane_texts
+    │       │       │       └── args[1]: local #10 : handle
     │       │       └── layout: %primitives$String
     │       ├── body[7] > hold:
-    │       │   ├── local: #9
-    │       │   ├── scope: %2
+    │       │   ├── local: #12
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: allocated$fixed(this allocated$Texts)
-    │       │   │   └── args[0]: address of #1 : ptr
+    │       │   │   └── args[0]: global allocated$%c$zane_texts
     │       │   └── layout: %primitives$String
     │       ├── body[8] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0]: local #9 : handle
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: local #12 : handle
     │       ├── body[9] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #10
-    │       │       ├── scope: %2
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #13
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: allocated$kept(this allocated$Texts, %primitives$String)
-    │       │       │       ├── args[0]: address of #1 : ptr
-    │       │       │       └── args[1]: local #9 : handle
+    │       │       │       ├── args[0]: global allocated$%c$zane_texts
+    │       │       │       └── args[1]: local #12 : handle
     │       │       └── layout: %primitives$String
     │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #15
-    │       │       ├── scope: %2
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #18
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_join
     │       │       │   ├── args[0] > held:
-    │       │       │   │   ├── local: #13
-    │       │       │   │   ├── scope: %2
+    │       │       │   │   ├── local: #16
+    │       │       │   │   ├── scope: %5
     │       │       │   │   ├── value > runtime:
     │       │       │   │   │   ├── type: handle
     │       │       │   │   │   ├── fn: zane_text_join
     │       │       │   │   │   ├── args[0]: "[" : handle
     │       │       │   │   │   └── args[1] > held:
-    │       │       │   │   │       ├── local: #12
-    │       │       │   │   │       ├── scope: %2
+    │       │       │   │   │       ├── local: #15
+    │       │       │   │   │       ├── scope: %5
     │       │       │   │   │       ├── value > call:
     │       │       │   │   │       │   ├── type: handle
     │       │       │   │   │       │   ├── fn: allocated$empty(this allocated$Texts)
-    │       │       │   │   │       │   └── args[0]: address of #1 : ptr
+    │       │       │   │   │       │   └── args[0]: global allocated$%c$zane_texts
     │       │       │   │   │       └── layout: %primitives$String
     │       │       │   │   └── layout: %primitives$String
     │       │       │   └── args[1]: "]" : handle
     │       │       └── layout: %primitives$String
-    │       ├── body[11] > eval > runtime:
+    │       ├── body[11] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "ZANE!" : handle
-    │       ├── body[12] > eval > runtime:
-    │       │   ├── type: void
-    │       │   ├── fn: zane_print
-    │       │   └── args[0]: "\n" : handle
-    │       ├── body[13] > hold:
-    │       │   ├── local: #19
-    │       │   ├── scope: %2
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: "ZANE!" : handle
+    │       ├── body[12] > hold:
+    │       │   ├── local: #22
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: allocated$inside(this allocated$Texts, %primitives$String)
-    │       │   │   ├── args[0]: address of #1 : ptr
+    │       │   │   ├── args[0]: global allocated$%c$zane_texts
     │       │   │   └── args[1]: "inner" : handle
     │       │   └── layout: %primitives$String
+    │       ├── body[13] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: local #22 : handle
     │       ├── body[14] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0]: local #19 : handle
-    │       ├── body[15] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #20
-    │       │       ├── scope: %2
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #23
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: allocated$kept(this allocated$Texts, %primitives$String)
-    │       │       │       ├── args[0]: address of #1 : ptr
-    │       │       │       └── args[1]: local #19 : handle
+    │       │       │       ├── args[0]: global allocated$%c$zane_texts
+    │       │       │       └── args[1]: local #22 : handle
     │       │       └── layout: %primitives$String
-    │       ├── body[16] > hold:
-    │       │   ├── local: #22
-    │       │   ├── scope: %2
+    │       ├── body[15] > hold:
+    │       │   ├── local: #25
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle
     │       │   │   ├── fn: allocated$twice(this allocated$Texts, %primitives$String)
-    │       │   │   ├── args[0]: address of #1 : ptr
+    │       │   │   ├── args[0]: global allocated$%c$zane_texts
     │       │   │   └── args[1]: "abc" : handle
     │       │   └── layout: %primitives$String
+    │       ├── body[16] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: local #25 : handle
     │       ├── body[17] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0]: local #22 : handle
-    │       ├── body[18] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: allocated$show(%primitives$String)
-    │       │   └── args[0] > held:
-    │       │       ├── local: #23
-    │       │       ├── scope: %2
+    │       │   ├── fn: allocated$show(this allocated$Out, %primitives$String)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > held:
+    │       │       ├── local: #26
+    │       │       ├── scope: %5
     │       │       ├── value > runtime:
     │       │       │   ├── type: handle
     │       │       │   ├── fn: zane_text_i64
     │       │       │   └── args[0] > call:
     │       │       │       ├── type: i64
     │       │       │       ├── fn: allocated$kept(this allocated$Texts, %primitives$String)
-    │       │       │       ├── args[0]: address of #1 : ptr
-    │       │       │       └── args[1]: local #22 : handle
+    │       │       │       ├── args[0]: global allocated$%c$zane_texts
+    │       │       │       └── args[1]: local #25 : handle
     │       │       └── layout: %primitives$String
-    │       └── body[19] > return: unit : void
+    │       └── body[18] > return: unit : void
     ├── funcs[2] > func:
     │   ├── symbol: allocated$upper(this allocated$Texts, %primitives$String)
     │   ├── params[0]: local #1 : ptr
@@ -283,21 +293,20 @@
     │       ├── args[0] > foreign call:
     │       │   ├── type: handle
     │       │   ├── fn: allocated$upper(this allocated$Texts, %primitives$String).ffi
-    │       │   ├── args[0] > deref:
-    │       │   │   ├── type: {ptr, i64}
-    │       │   │   └── ptr: local #1 : ptr
+    │       │   ├── args[0]: local #1 : ptr
     │       │   └── args[1]: local #2 : handle
     │       └── args[1]: local #3 : i64
     ├── funcs[3] > func:
-    │   ├── symbol: allocated$show(%primitives$String)
-    │   ├── params[0]: local #1 : handle
+    │   ├── symbol: allocated$show(this allocated$Out, %primitives$String)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : handle
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
-    │       │   └── args[0]: local #1 : handle
+    │       │   └── args[0]: local #2 : handle
     │       ├── body[1] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
@@ -311,9 +320,7 @@
     │   └── body[0] > return > foreign call:
     │       ├── type: i64
     │       ├── fn: allocated$kept(this allocated$Texts, %primitives$String).ffi
-    │       ├── args[0] > deref:
-    │       │   ├── type: {ptr, i64}
-    │       │   └── ptr: local #1 : ptr
+    │       ├── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : handle
     ├── funcs[5] > func:
     │   ├── symbol: allocated$prefix(this allocated$Texts, %primitives$String, %primitives$I64)
@@ -333,9 +340,7 @@
     │       ├── args[0] > foreign call:
     │       │   ├── type: handle
     │       │   ├── fn: allocated$prefix(this allocated$Texts, %primitives$String, %primitives$I64).ffi
-    │       │   ├── args[0] > deref:
-    │       │   │   ├── type: {ptr, i64}
-    │       │   │   └── ptr: local #1 : ptr
+    │       │   ├── args[0]: local #1 : ptr
     │       │   ├── args[1]: local #2 : handle
     │       │   └── args[2]: local #3 : i64
     │       └── args[1]: local #4 : i64
@@ -355,9 +360,7 @@
     │       ├── args[0] > foreign call:
     │       │   ├── type: handle
     │       │   ├── fn: allocated$fixed(this allocated$Texts).ffi
-    │       │   └── args[0] > deref:
-    │       │       ├── type: {ptr, i64}
-    │       │       └── ptr: local #1 : ptr
+    │       │   └── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : i64
     ├── funcs[7] > func:
     │   ├── symbol: allocated$empty(this allocated$Texts)
@@ -375,9 +378,7 @@
     │       ├── args[0] > foreign call:
     │       │   ├── type: handle
     │       │   ├── fn: allocated$empty(this allocated$Texts).ffi
-    │       │   └── args[0] > deref:
-    │       │       ├── type: {ptr, i64}
-    │       │       └── ptr: local #1 : ptr
+    │       │   └── args[0]: local #1 : ptr
     │       └── args[1]: local #2 : i64
     ├── funcs[8] > func:
     │   ├── symbol: allocated$pure(%primitives$String)
@@ -414,9 +415,7 @@
     │       ├── args[0] > foreign call:
     │       │   ├── type: handle
     │       │   ├── fn: allocated$inside(this allocated$Texts, %primitives$String).ffi
-    │       │   ├── args[0] > deref:
-    │       │   │   ├── type: {ptr, i64}
-    │       │   │   └── ptr: local #1 : ptr
+    │       │   ├── args[0]: local #1 : ptr
     │       │   └── args[1]: local #2 : handle
     │       └── args[1]: local #3 : i64
     └── funcs[10] > func:
@@ -436,8 +435,6 @@
             ├── args[0] > foreign call:
             │   ├── type: handle
             │   ├── fn: allocated$twice(this allocated$Texts, %primitives$String).ffi
-            │   ├── args[0] > deref:
-            │   │   ├── type: {ptr, i64}
-            │   │   └── ptr: local #1 : ptr
+            │   ├── args[0]: local #1 : ptr
             │   └── args[1]: local #2 : handle
             └── args[1]: local #3 : i64

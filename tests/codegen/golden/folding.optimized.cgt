@@ -1,27 +1,31 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: folding$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: %primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
-    ├── layouts[4] > layout:
+    ├── layouts[5] > layout:
     │   ├── type: folding$Countdown
     │   └── positions[0]: box @0 of folding$Countdown (4 bytes) when [0]=-2
-    ├── layouts[5] > layout:
+    ├── layouts[6] > layout:
     │   ├── type: ^%primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
-    ├── layouts[6] > layout:
+    ├── layouts[7] > layout:
     │   ├── type: ^%primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
-    ├── globals[0]: zane_self : i64, imported
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: zane_self : i64, imported
     ├── callbacks[0] > callback:
     │   ├── symbol: folding$main()$lambda1
     │   ├── entry: folding$entry folding$main()$lambda1
@@ -168,7 +172,7 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %10
+    │       ├── id: %5
     │       ├── body[0] > eval > runtime:
     │       │   ├── type: void
     │       │   ├── fn: zane_print
@@ -303,19 +307,20 @@
     │       │   └── args[0]: "yes\n" : handle
     │       └── body[33] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: folding$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: folding$check(this folding$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > let:
-    │       │   ├── local: #2
+    │       │   ├── local: #3
     │       │   └── value: "yes\n" : handle
     │       ├── body[1] > let:
-    │       │   ├── local: #4
+    │       │   ├── local: #5
     │       │   └── value: "no\n" : handle
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
@@ -323,7 +328,7 @@
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print

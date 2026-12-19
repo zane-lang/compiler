@@ -50,8 +50,8 @@ Int scan(recs ListRef[Rec], idx ListRef[Int], reach Int) {
 	return sum;
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = argument(args, Int(1));
 	m Int = argument(args, Int(2));
 	recs ListRef[Rec] = @primitives$ListRef(Rec);
@@ -68,6 +68,6 @@ Unit main() {
 	f!to(Int(40)) {
 		idx!push(Int(1000000000000));
 	}
-	@program$console!print(@operators$concat(String(scan(recs, idx, m)), String.escaped("\n")));
+	console!print(@operators$concat(String(scan(recs, idx, m)), String.escaped("\n")));
 	return Unit();
 }

@@ -1,0 +1,51 @@
+/// A `resolve` gives the handled expression its value at that expression's
+/// type (error-handling.md §3.2), as a `return` gives the caller its value
+/// at the declared type: resolving a local into a handler whose call
+/// returns an `&` gives a reference to the local, so a write through the
+/// result writes the local itself.
+package resolvedReferences;
+
+alias Unit = @primitives$Unit;
+alias Bool = @primitives$Bool;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+
+type Box = #struct { n I64; }
+Box(n I64) => init{ n; }
+
+Unit bump(this Box) mut {
+	this.n = @operators$add(this.n, I64(10));
+	return Unit();
+}
+
+&Box?Unit pick(b &Box, fail Bool) {
+	@controlflow$branch(fail, { abort Unit(); });
+	return b;
+}
+
+type Out = #struct { console &@runtime$Console; }
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, n I64) mut {
+	this.console!print(String(n));
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+Unit main(out Out) {
+	first Box(I64(1));
+	other Box(I64(7));
+	view &Box = pick(first, true) ? ignored {
+		resolve other;
+	}
+	out!show(view.n);
+	view!bump();
+	out!show(other.n);
+	out!show(first.n);
+	kept &Box = pick(first, false) ? ignored {
+		resolve other;
+	}
+	kept!bump();
+	out!show(first.n);
+	return Unit();
+}

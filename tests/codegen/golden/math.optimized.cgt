@@ -1,8 +1,12 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: math$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -15,907 +19,943 @@
     │   ├── symbol: math$main()
     │   ├── params:
     │   ├── ret: void
-    │   ├── body[0] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[1] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[2] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[3] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[4] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[5] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[6] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[7] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[8] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[9] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[10] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[11] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[12] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[13] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[14] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[15] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[16] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[17] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[18] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[19] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[20] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[21] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[22] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[23] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[24] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[25] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[26] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[27] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[28] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[29] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[30] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[31] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[32] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[33] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[34] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[35] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[36] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[37] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[38] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[39] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[40] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[41] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[42] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[43] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[44] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[45] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[46] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[47] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[48] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[49] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[50] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[51] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[52] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[53] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[54] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[55] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[56] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[57] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[58] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[59] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[60] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[61] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[62] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[63] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[64] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[65] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[66] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[67] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[68] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[69] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[70] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[71] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[72] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[73] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > math:
-    │   │       │   ├── type: f32
-    │   │       │   ├── fn: fma
-    │   │       │   ├── args[0]: 0x1p+1 : f32
-    │   │       │   ├── args[1]: 0x1.8p+1 : f32
-    │   │       │   └── args[2]: 0x1p+0 : f32
-    │   │       └── right: 0x1.cp+2 : f32
-    │   ├── body[74] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[75] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[76] > eval > runtime:
-    │   │   ├── type: void
-    │   │   ├── fn: zane_print
-    │   │   └── args[0]: "yes\n" : handle
-    │   ├── body[77] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @736
-    │   │       ├── result: #737
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #732
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: sin
-    │   │       │       └── args[0]: 0x1p-1 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #735
-    │   │       │   └── value: 0x1.eaee8744b05fp-2 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #737
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #732 : f64
-    │   │       │       │       └── right: -0x1.eaee8744b05fp-2 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @736
-    │   ├── body[78] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @746
-    │   │       ├── result: #747
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #742
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: cos
-    │   │       │       └── args[0]: 0x1p-1 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #745
-    │   │       │   └── value: 0x1.c1528065b7d5p-1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #747
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #742 : f64
-    │   │       │       │       └── right: -0x1.c1528065b7d5p-1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @746
-    │   ├── body[79] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @756
-    │   │       ├── result: #757
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #752
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: tan
-    │   │       │       └── args[0]: 0x1p-1 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #755
-    │   │       │   └── value: 0x1.17b4f5bf3474ap-1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #757
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #752 : f64
-    │   │       │       │       └── right: -0x1.17b4f5bf3474ap-1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @756
-    │   ├── body[80] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @766
-    │   │       ├── result: #767
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #762
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: asin
-    │   │       │       └── args[0]: 0x1p-1 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #765
-    │   │       │   └── value: 0x1.0c152382d7366p-1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #767
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #762 : f64
-    │   │       │       │       └── right: -0x1.0c152382d7366p-1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @766
-    │   ├── body[81] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @776
-    │   │       ├── result: #777
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #772
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: acos
-    │   │       │       └── args[0]: 0x1p-1 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #775
-    │   │       │   └── value: 0x1.0c152382d7366p+0 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #777
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #772 : f64
-    │   │       │       │       └── right: -0x1.0c152382d7366p+0 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @776
-    │   ├── body[82] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @786
-    │   │       ├── result: #787
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #782
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: atan
-    │   │       │       └── args[0]: 0x1p+0 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #785
-    │   │       │   └── value: 0x1.921fb54442d18p-1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #787
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #782 : f64
-    │   │       │       │       └── right: -0x1.921fb54442d18p-1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @786
-    │   ├── body[83] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @798
-    │   │       ├── result: #799
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #794
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: atan2
-    │   │       │       ├── args[0]: 0x1p+0 : f64
-    │   │       │       └── args[1]: -0x1p+0 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #797
-    │   │       │   └── value: 0x1.2d97c7f3321d2p+1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #799
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #794 : f64
-    │   │       │       │       └── right: -0x1.2d97c7f3321d2p+1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @798
-    │   ├── body[84] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @808
-    │   │       ├── result: #809
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #804
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: exp
-    │   │       │       └── args[0]: 0x1p+0 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #807
-    │   │       │   └── value: 0x1.5bf0a8b145769p+1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #809
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #804 : f64
-    │   │       │       │       └── right: -0x1.5bf0a8b145769p+1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @808
-    │   ├── body[85] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @818
-    │   │       ├── result: #819
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #814
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: log
-    │   │       │       └── args[0]: 0x1.4p+3 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #817
-    │   │       │   └── value: 0x1.26bb1bbb55516p+1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #819
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #814 : f64
-    │   │       │       │       └── right: -0x1.26bb1bbb55516p+1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @818
-    │   ├── body[86] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @830
-    │   │       ├── result: #831
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #826
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: pow
-    │   │       │       ├── args[0]: 0x1p+1 : f64
-    │   │       │       └── args[1]: 0x1.4p+3 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #829
-    │   │       │   └── value: 0x1p+10 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #831
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #826 : f64
-    │   │       │       │       └── right: -0x1p+10 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @830
-    │   ├── body[87] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @840
-    │   │       ├── result: #841
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #836
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: cbrt
-    │   │       │       └── args[0]: -0x1.bp+4 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #839
-    │   │       │   └── value: -0x1.8p+1 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #841
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #836 : f64
-    │   │       │       │       └── right: 0x1.8p+1 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @840
-    │   ├── body[88] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @852
-    │   │       ├── result: #853
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #848
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: hypot
-    │   │       │       ├── args[0]: 0x1.8p+1 : f64
-    │   │       │       └── args[1]: 0x1p+2 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #851
-    │   │       │   └── value: 0x1.4p+2 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #853
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f64
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f64
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #848 : f64
-    │   │       │       │       └── right: -0x1.4p+2 : f64
-    │   │       │       └── right: 0x1.19799812dea11p-40 : f64
-    │   │       └── body[3]: leave @852
-    │   ├── body[89] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @862
-    │   │       ├── result: #863
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #858
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f32
-    │   │       │       ├── fn: sin
-    │   │       │       └── args[0]: 0x1p-1 : f32
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #861
-    │   │       │   └── value: 0x1.eaee88p-2 : f32
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #863
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f32
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f32
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #858 : f32
-    │   │       │       │       └── right: -0x1.eaee88p-2 : f32
-    │   │       │       └── right: 0x1.4f8b58p-17 : f32
-    │   │       └── body[3]: leave @862
-    │   ├── body[90] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @874
-    │   │       ├── result: #875
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #870
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f32
-    │   │       │       ├── fn: pow
-    │   │       │       ├── args[0]: 0x1p+1 : f32
-    │   │       │       └── args[1]: 0x1p-1 : f32
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #873
-    │   │       │   └── value: 0x1.6a09e6p+0 : f32
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #875
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: <
-    │   │       │       ├── left > math:
-    │   │       │       │   ├── type: f32
-    │   │       │       │   ├── fn: abs
-    │   │       │       │   └── args[0] > binary:
-    │   │       │       │       ├── type: f32
-    │   │       │       │       ├── op: +
-    │   │       │       │       ├── left: local #870 : f32
-    │   │       │       │       └── right: -0x1.6a09e6p+0 : f32
-    │   │       │       └── right: 0x1.4f8b58p-17 : f32
-    │   │       └── body[3]: leave @874
-    │   ├── body[91] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: <
-    │   │       ├── left > math:
-    │   │       │   ├── type: f64
-    │   │       │   ├── fn: hypot
-    │   │       │   ├── args[0]: 0x1.4e718d7d7625ap+664 : f64
-    │   │       │   └── args[1]: 0x1.4e718d7d7625ap+664 : f64
-    │   │       └── right: infinity : f64
-    │   ├── body[92] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @891
-    │   │       ├── result: #892
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #890
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: log
-    │   │       │       └── args[0]: -0x1p+0 : f64
-    │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #892
-    │   │       │   └── value > flip:
-    │   │       │       ├── type: i1
-    │   │       │       └── value > binary:
-    │   │       │           ├── type: i1
-    │   │       │           ├── op: ==
-    │   │       │           ├── left: local #890 : f64
-    │   │       │           └── right: local #890 : f64
-    │   │       └── body[2]: leave @891
-    │   ├── body[93] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @896
-    │   │       ├── result: #897
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #895
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: asin
-    │   │       │       └── args[0]: 0x1p+1 : f64
-    │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #897
-    │   │       │   └── value > flip:
-    │   │       │       ├── type: i1
-    │   │       │       └── value > binary:
-    │   │       │           ├── type: i1
-    │   │       │           ├── op: ==
-    │   │       │           ├── left: local #895 : f64
-    │   │       │           └── right: local #895 : f64
-    │   │       └── body[2]: leave @896
-    │   ├── body[94] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @908
-    │   │       ├── result: #909
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #900
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: log
-    │   │       │       └── args[0]: 0x0p+0 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #907
-    │   │       │   └── value: -infinity : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #909
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: ==
-    │   │       │       ├── left: local #900 : f64
-    │   │       │       └── right: -infinity : f64
-    │   │       └── body[3]: leave @908
-    │   ├── body[95] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @922
-    │   │       ├── result: #923
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #918
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: pow
-    │   │       │       ├── args[0]: nan : f64
-    │   │       │       └── args[1]: 0x0p+0 : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #921
-    │   │       │   └── value: 0x1p+0 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #923
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: ==
-    │   │       │       ├── left: local #918 : f64
-    │   │       │       └── right: 0x1p+0 : f64
-    │   │       └── body[3]: leave @922
-    │   ├── body[96] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: math$check(%primitives$Bool)
-    │   │   └── args[0] > expand:
-    │   │       ├── type: i1
-    │   │       ├── label: @934
-    │   │       ├── result: #935
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #930
-    │   │       │   └── value > math:
-    │   │       │       ├── type: f64
-    │   │       │       ├── fn: exp
-    │   │       │       └── args[0]: -infinity : f64
-    │   │       ├── body[1] > let:
-    │   │       │   ├── local: #933
-    │   │       │   └── value: 0x0p+0 : f64
-    │   │       ├── body[2] > assign:
-    │   │       │   ├── place: #935
-    │   │       │   └── value > binary:
-    │   │       │       ├── type: i1
-    │   │       │       ├── op: ==
-    │   │       │       ├── left: local #930 : f64
-    │   │       │       └── right: 0x0p+0 : f64
-    │   │       └── body[3]: leave @934
-    │   └── body[97] > return: unit : void
+    │   └── body[0] > scope:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > record:
+    │       │   │   ├── type: {ref}
+    │       │   │   └── members[0] > member 0 > convert:
+    │       │   │       ├── type: ref
+    │       │   │       └── value: global zane.value.@instance$console
+    │       │   └── layout: math$Out
+    │       ├── body[1] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[2] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[3] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[4] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[5] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[6] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[7] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[8] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[9] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[10] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[11] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[12] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[13] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[14] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[15] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[16] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[17] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[18] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[19] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[20] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[21] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[22] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[23] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[24] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[25] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[26] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[27] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[28] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[29] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[30] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[31] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[32] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[33] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[34] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[35] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[36] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[37] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[38] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[39] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[40] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[41] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[42] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[43] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[44] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[45] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[46] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[47] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[48] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[49] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[50] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[51] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[52] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[53] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[54] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[55] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[56] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[57] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[58] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[59] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[60] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[61] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[62] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[63] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[64] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[65] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[66] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[67] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[68] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[69] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[70] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[71] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[72] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[73] > eval > runtime:
+    │       │   ├── type: void
+    │       │   ├── fn: zane_print
+    │       │   └── args[0]: "yes\n" : handle
+    │       ├── body[74] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > math:
+    │       │       │   ├── type: f32
+    │       │       │   ├── fn: fma
+    │       │       │   ├── args[0]: 0x1p+1 : f32
+    │       │       │   ├── args[1]: 0x1.8p+1 : f32
+    │       │       │   └── args[2]: 0x1p+0 : f32
+    │       │       └── right: 0x1.cp+2 : f32
+    │       ├── body[75] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       ├── body[76] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       ├── body[77] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1]: true : i1
+    │       ├── body[78] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @741
+    │       │       ├── result: #742
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #737
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: sin
+    │       │       │       └── args[0]: 0x1p-1 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #740
+    │       │       │   └── value: 0x1.eaee8744b05fp-2 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #742
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #737 : f64
+    │       │       │       │       └── right: -0x1.eaee8744b05fp-2 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @741
+    │       ├── body[79] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @751
+    │       │       ├── result: #752
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #747
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: cos
+    │       │       │       └── args[0]: 0x1p-1 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #750
+    │       │       │   └── value: 0x1.c1528065b7d5p-1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #752
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #747 : f64
+    │       │       │       │       └── right: -0x1.c1528065b7d5p-1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @751
+    │       ├── body[80] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @761
+    │       │       ├── result: #762
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #757
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: tan
+    │       │       │       └── args[0]: 0x1p-1 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #760
+    │       │       │   └── value: 0x1.17b4f5bf3474ap-1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #762
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #757 : f64
+    │       │       │       │       └── right: -0x1.17b4f5bf3474ap-1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @761
+    │       ├── body[81] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @771
+    │       │       ├── result: #772
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #767
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: asin
+    │       │       │       └── args[0]: 0x1p-1 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #770
+    │       │       │   └── value: 0x1.0c152382d7366p-1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #772
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #767 : f64
+    │       │       │       │       └── right: -0x1.0c152382d7366p-1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @771
+    │       ├── body[82] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @781
+    │       │       ├── result: #782
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #777
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: acos
+    │       │       │       └── args[0]: 0x1p-1 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #780
+    │       │       │   └── value: 0x1.0c152382d7366p+0 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #782
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #777 : f64
+    │       │       │       │       └── right: -0x1.0c152382d7366p+0 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @781
+    │       ├── body[83] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @791
+    │       │       ├── result: #792
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #787
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: atan
+    │       │       │       └── args[0]: 0x1p+0 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #790
+    │       │       │   └── value: 0x1.921fb54442d18p-1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #792
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #787 : f64
+    │       │       │       │       └── right: -0x1.921fb54442d18p-1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @791
+    │       ├── body[84] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @803
+    │       │       ├── result: #804
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #799
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: atan2
+    │       │       │       ├── args[0]: 0x1p+0 : f64
+    │       │       │       └── args[1]: -0x1p+0 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #802
+    │       │       │   └── value: 0x1.2d97c7f3321d2p+1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #804
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #799 : f64
+    │       │       │       │       └── right: -0x1.2d97c7f3321d2p+1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @803
+    │       ├── body[85] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @813
+    │       │       ├── result: #814
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #809
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: exp
+    │       │       │       └── args[0]: 0x1p+0 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #812
+    │       │       │   └── value: 0x1.5bf0a8b145769p+1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #814
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #809 : f64
+    │       │       │       │       └── right: -0x1.5bf0a8b145769p+1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @813
+    │       ├── body[86] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @823
+    │       │       ├── result: #824
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #819
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: log
+    │       │       │       └── args[0]: 0x1.4p+3 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #822
+    │       │       │   └── value: 0x1.26bb1bbb55516p+1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #824
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #819 : f64
+    │       │       │       │       └── right: -0x1.26bb1bbb55516p+1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @823
+    │       ├── body[87] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @835
+    │       │       ├── result: #836
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #831
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: pow
+    │       │       │       ├── args[0]: 0x1p+1 : f64
+    │       │       │       └── args[1]: 0x1.4p+3 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #834
+    │       │       │   └── value: 0x1p+10 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #836
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #831 : f64
+    │       │       │       │       └── right: -0x1p+10 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @835
+    │       ├── body[88] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @845
+    │       │       ├── result: #846
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #841
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: cbrt
+    │       │       │       └── args[0]: -0x1.bp+4 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #844
+    │       │       │   └── value: -0x1.8p+1 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #846
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #841 : f64
+    │       │       │       │       └── right: 0x1.8p+1 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @845
+    │       ├── body[89] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @857
+    │       │       ├── result: #858
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #853
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: hypot
+    │       │       │       ├── args[0]: 0x1.8p+1 : f64
+    │       │       │       └── args[1]: 0x1p+2 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #856
+    │       │       │   └── value: 0x1.4p+2 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #858
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f64
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f64
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #853 : f64
+    │       │       │       │       └── right: -0x1.4p+2 : f64
+    │       │       │       └── right: 0x1.19799812dea11p-40 : f64
+    │       │       └── body[3]: leave @857
+    │       ├── body[90] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @867
+    │       │       ├── result: #868
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #863
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f32
+    │       │       │       ├── fn: sin
+    │       │       │       └── args[0]: 0x1p-1 : f32
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #866
+    │       │       │   └── value: 0x1.eaee88p-2 : f32
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #868
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f32
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f32
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #863 : f32
+    │       │       │       │       └── right: -0x1.eaee88p-2 : f32
+    │       │       │       └── right: 0x1.4f8b58p-17 : f32
+    │       │       └── body[3]: leave @867
+    │       ├── body[91] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @879
+    │       │       ├── result: #880
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #875
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f32
+    │       │       │       ├── fn: pow
+    │       │       │       ├── args[0]: 0x1p+1 : f32
+    │       │       │       └── args[1]: 0x1p-1 : f32
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #878
+    │       │       │   └── value: 0x1.6a09e6p+0 : f32
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #880
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: <
+    │       │       │       ├── left > math:
+    │       │       │       │   ├── type: f32
+    │       │       │       │   ├── fn: abs
+    │       │       │       │   └── args[0] > binary:
+    │       │       │       │       ├── type: f32
+    │       │       │       │       ├── op: +
+    │       │       │       │       ├── left: local #875 : f32
+    │       │       │       │       └── right: -0x1.6a09e6p+0 : f32
+    │       │       │       └── right: 0x1.4f8b58p-17 : f32
+    │       │       └── body[3]: leave @879
+    │       ├── body[92] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: <
+    │       │       ├── left > math:
+    │       │       │   ├── type: f64
+    │       │       │   ├── fn: hypot
+    │       │       │   ├── args[0]: 0x1.4e718d7d7625ap+664 : f64
+    │       │       │   └── args[1]: 0x1.4e718d7d7625ap+664 : f64
+    │       │       └── right: infinity : f64
+    │       ├── body[93] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @896
+    │       │       ├── result: #897
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #895
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: log
+    │       │       │       └── args[0]: -0x1p+0 : f64
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #897
+    │       │       │   └── value > flip:
+    │       │       │       ├── type: i1
+    │       │       │       └── value > binary:
+    │       │       │           ├── type: i1
+    │       │       │           ├── op: ==
+    │       │       │           ├── left: local #895 : f64
+    │       │       │           └── right: local #895 : f64
+    │       │       └── body[2]: leave @896
+    │       ├── body[94] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @901
+    │       │       ├── result: #902
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #900
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: asin
+    │       │       │       └── args[0]: 0x1p+1 : f64
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #902
+    │       │       │   └── value > flip:
+    │       │       │       ├── type: i1
+    │       │       │       └── value > binary:
+    │       │       │           ├── type: i1
+    │       │       │           ├── op: ==
+    │       │       │           ├── left: local #900 : f64
+    │       │       │           └── right: local #900 : f64
+    │       │       └── body[2]: leave @901
+    │       ├── body[95] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @913
+    │       │       ├── result: #914
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #905
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: log
+    │       │       │       └── args[0]: 0x0p+0 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #912
+    │       │       │   └── value: -infinity : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #914
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: ==
+    │       │       │       ├── left: local #905 : f64
+    │       │       │       └── right: -infinity : f64
+    │       │       └── body[3]: leave @913
+    │       ├── body[96] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @927
+    │       │       ├── result: #928
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #923
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: pow
+    │       │       │       ├── args[0]: nan : f64
+    │       │       │       └── args[1]: 0x0p+0 : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #926
+    │       │       │   └── value: 0x1p+0 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #928
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: ==
+    │       │       │       ├── left: local #923 : f64
+    │       │       │       └── right: 0x1p+0 : f64
+    │       │       └── body[3]: leave @927
+    │       ├── body[97] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: math$check(this math$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > expand:
+    │       │       ├── type: i1
+    │       │       ├── label: @939
+    │       │       ├── result: #940
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #935
+    │       │       │   └── value > math:
+    │       │       │       ├── type: f64
+    │       │       │       ├── fn: exp
+    │       │       │       └── args[0]: -infinity : f64
+    │       │       ├── body[1] > let:
+    │       │       │   ├── local: #938
+    │       │       │   └── value: 0x0p+0 : f64
+    │       │       ├── body[2] > assign:
+    │       │       │   ├── place: #940
+    │       │       │   └── value > binary:
+    │       │       │       ├── type: i1
+    │       │       │       ├── op: ==
+    │       │       │       ├── left: local #935 : f64
+    │       │       │       └── right: 0x0p+0 : f64
+    │       │       └── body[3]: leave @939
+    │       └── body[98] > return: unit : void
     └── funcs[2] > func:
-        ├── symbol: math$check(%primitives$Bool)
-        ├── params[0]: local #1 : i1
+        ├── symbol: math$check(this math$Out, %primitives$Bool)
+        ├── params[0]: local #1 : ptr
+        ├── params[1]: local #2 : i1
         ├── ret: void
         └── body[0] > scope:
-            ├── id: %3
+            ├── id: %4
             ├── body[0] > let:
-            │   ├── local: #2
+            │   ├── local: #3
             │   └── value: "yes\n" : handle
             ├── body[1] > let:
-            │   ├── local: #4
+            │   ├── local: #5
             │   └── value: "no\n" : handle
             ├── body[2] > if:
-            │   ├── cond: local #1 : i1
+            │   ├── cond: local #2 : i1
             │   └── body[0] > eval > runtime:
             │       ├── type: void
             │       ├── fn: zane_print
@@ -923,7 +963,7 @@
             ├── body[3] > if:
             │   ├── cond > flip:
             │   │   ├── type: i1
-            │   │   └── value: local #1 : i1
+            │   │   └── value: local #2 : i1
             │   └── body[0] > eval > runtime:
             │       ├── type: void
             │       ├── fn: zane_print

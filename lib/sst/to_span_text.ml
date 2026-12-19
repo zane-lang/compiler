@@ -225,9 +225,6 @@ and expr d (x : Expr.t) =
   | Expr.IntLit _ -> line d "expr IntLit" at
   | Expr.DecimalLit _ -> line d "expr DecimalLit" at
   | Expr.StrLit _ -> line d "expr StrLit" at
-  | Expr.Foreign_global symbol ->
-      line d "expr Foreign_global" at;
-      name (deeper d) "symbol" symbol
   | Expr.BoolLit _ -> line d "expr BoolLit" at
   | Expr.CollectionLit items ->
       line d "expr CollectionLit" at;
@@ -419,8 +416,8 @@ and mould d (x : Mould.t) =
   | Mould.Enum members ->
       line d "mould Enum" x.Mould.span;
       each (deeper d) (fun d m -> name d "member" m) members
-  | Mould.Handle entries ->
-      line d "mould Handle" x.Mould.span;
+  | Mould.Handle entries | Mould.Extern entries ->
+      line d (match x.Mould.node with Mould.Extern _ -> "mould Extern" | _ -> "mould Handle") x.Mould.span;
       each (deeper d)
         (fun d (k, v) ->
           name d "entry" k;

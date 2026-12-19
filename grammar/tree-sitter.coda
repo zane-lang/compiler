@@ -58,7 +58,7 @@ binders [
 # before `(`: anchors skip anonymous tokens, so without the `(` an operator's or
 # a lambda's first parameter would be taken for the name.
 #
-# An intrinsic (`@primitives$Unit`, `@program$console`) is the qualified name
+# An intrinsic (`@primitives$Unit`, `@math$sqrt`) is the qualified name
 # whose text starts with `@`. Anchors skip the anonymous `@` too, so the
 # patterns for ordinary namespaces and calls capture the whole name as
 # `@_name` and refuse one that starts with `@` with #not-match?. The pattern

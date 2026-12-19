@@ -14,16 +14,22 @@ Unit when(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	return Unit();
 }
 
-Unit shown(items @primitives$List[T Type]) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit shown(this Out, items @primitives$List[T Type]) mut {
 	when(true) {
-		@program$console!print(items:text());
+		this.console!print(items:text());
 	}
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	numbers @primitives$List[I64] = @primitives$List(I64);
 	numbers!push(I64(65));
-	shown(numbers);
+	out!shown(numbers);
 	return Unit();
 }

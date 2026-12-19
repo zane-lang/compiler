@@ -167,7 +167,7 @@ has no operators (`operators.md` §2.2), so a fixture computes on one with the
 written over them.
 
 The intrinsic namespaces (`@primitives$`, `@concepts$`, `@operators$`,
-`@controlflow$`, `@runtime$`, `@filesystem$`, `@program$`) are not
+`@controlflow$`, `@runtime$`, `@filesystem$`) are not
 packages. They are an OCaml table in `lib/tst/model/intrinsics.ml`. Most intrinsic operations have one
 signature, and the overloads `syntax.md` §2.7 states are sets in the table,
 resolved like any other overload set (`functions.md` §5): an `@operators$`
@@ -226,8 +226,6 @@ The tags name the parts of the environment:
 - `` `Decl_ids``, `` `Param_ids``, `` `Local_ids``, `` `Block_ids``: number a
   new declaration, type or number parameter, local or deferred block.
 - `` `Interfaces``: read each package's C interface (`ffi.md`).
-- `` `Foreign_locals``, `` `Set_foreign_locals``: read and write which locals
-  are foreign variables.
 - `` `Constant_values``: read and write each package constant's typed value.
 - `` `Set_constant_types``: record a constant's type in pass 4's table,
   which the `Env.Verbs` view only reads. `with_verbs` adds this tag together
@@ -243,16 +241,16 @@ tags:
 | 3, Types | `Type_decls.reads` | `Diagnostics`, `Names`, `Param_ids`, `Types`, `Uses` |
 | 4, Signatures | `Verb_signatures.reads` | `Diagnostics`, `Interfaces`, `Names`, `Param_ids`, `Types`, `Uses`, `Verbs` |
 | 4, the C interface's declarations | `Foreign_decls.reads` | `Diagnostics`, `Interfaces`, `Names`, `Types`, `Verbs` |
-| 5, Bodies | `Context.reads` | `Block_ids`, `Constant_values`, `Diagnostics`, `Instances`, `Interfaces`, `Local_ids`, `Names`, `Param_ids`, `Pending_blocks`, `Provenance`, `Set_constant_types`, `Set_foreign_locals`, `Types`, `Uses`, `Verbs` |
+| 5, Bodies | `Context.reads` | `Block_ids`, `Constant_values`, `Diagnostics`, `Instances`, `Interfaces`, `Local_ids`, `Names`, `Param_ids`, `Pending_blocks`, `Provenance`, `Set_constant_types`, `Types`, `Uses`, `Verbs` |
 | The analyses that follow places through types | `Read_only.reads`, `References.reads`, `Moves.reads`, `Scopes.reads`, `Spawns.reads`, `Pool_elements.reads`, `Borrows.reads` | `Diagnostics`, `Provenance`, `Types` |
 | Literal ranges | `Literal_ranges.reads` | `Diagnostics`, `Provenance` |
 | Exits and expansions | `Exits.reads`, `Expansions.reads` | `Diagnostics` |
-| Compile-time locals | `Comptime_locals.reads` | `Diagnostics`, `Foreign_locals`, `Types` |
+| Compile-time locals | `Comptime_locals.reads` | `Diagnostics`, `Types` |
 | The index, after the check | `Index.reads` | `Names`, `Types`, `Verbs` |
 
 Pass 4 and pass 5 read the packages' C interfaces: pass 4 checks each
-foreign verb against its C function, and pass 5 checks a foreign variable's
-declaration. The analyses read pass 3's types, to follow a place through its
+foreign verb against its C function and each `#extern` type's global and
+start-up function. The analyses read pass 3's types, to follow a place through its
 type, and nothing of passes 1, 2 and 4. An analysis that checks an instance's
 body walks it in an environment at the instance's provenance (`Bodies.env`),
 so its errors name the instance. `tests/read_sets` holds this table to the types: it requires a
@@ -1412,10 +1410,10 @@ only through the binder.
 **Locals of a `comptime` call** (`lib/tst/analyses/comptime_locals.ml`,
 [`effects.md`](https://github.com/zane-lang/spec/blob/7f5d48f/spec/effects.md) §5.3, §5.6). A call marked `comptime` may name a
 local of its body when the statements before the call fix the local's
-value from literals, constants, foreign variables and other marked calls. For each marked call, the
+value from literals, constants, capability parameters and other marked calls. For each marked call, the
 analysis walks the path from the body to the call and, in each block on it,
 takes every statement before the call that writes a local the call depends
-on, whole, except a `!` call on a foreign variable, which writes state
+on, whole, except a `!` call on a capability, which writes state
 outside the program; each local a statement taken names joins those the
 call depends on, to a fixed point, except a local only a marked call in it
 names, which that call computes itself. It reports a local that is a parameter or a binder

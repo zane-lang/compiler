@@ -66,7 +66,7 @@ let rec state ?(inside = []) s (e : T.Expr.t) =
   match e.T.Expr.node with
   | T.Expr.Var (T.Name_ref.Local l) -> (
       match List.assoc_opt l.T.Local.id inside with Some st -> st | None -> local_state s l)
-  | T.Expr.Var (T.Name_ref.Global _ | T.Name_ref.Intrinsic _) -> Settled
+  | T.Expr.Var (T.Name_ref.Global _ | T.Name_ref.Intrinsic _) | T.Expr.Foreign_global _ -> Settled
   | T.Expr.Var _ -> Fresh
   | T.Expr.Field { target; _ } ->
       if Ty.is_ref target.T.Expr.ty then Settled else fixed (state ~inside s target)

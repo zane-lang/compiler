@@ -33,32 +33,38 @@ Int?Int Synth.voiceAt(slot Int) {
 type Wave = enum [ sine, square ];
 Int Wave.harmonics() => Int(9);
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
-	check(@operators$equal(Synth.maxVoices(), Int(16)));
-	check(@operators$equal(Synth.clamped(Int(40)), Int(16)));
-	check(@operators$equal(Synth.clamped(Int(3)), Int(3)));
+Unit main(out Out) {
+	out!check(@operators$equal(Synth.maxVoices(), Int(16)));
+	out!check(@operators$equal(Synth.clamped(Int(40)), Int(16)));
+	out!check(@operators$equal(Synth.clamped(Int(3)), Int(3)));
 	s ^Synth = Synth.full();
-	check(@operators$equal(s.voices, Int(16)));
-	check(@operators$equal(Wave.harmonics(), Int(9)));
+	out!check(@operators$equal(s.voices, Int(16)));
+	out!check(@operators$equal(Wave.harmonics(), Int(9)));
 	kept Int = Synth.voiceAt(Int(4)) ? lost {
 		resolve Int(0);
 	}
-	check(@operators$equal(kept, Int(4)));
+	out!check(@operators$equal(kept, Int(4)));
 	dropped Int = Synth.voiceAt(Int(20)) ? lost {
 		resolve @operators$negate(lost);
 	}
-	check(@operators$equal(dropped, @operators$negate(Int(20))));
+	out!check(@operators$equal(dropped, @operators$negate(Int(20))));
 	return Unit();
 }

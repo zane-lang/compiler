@@ -17,12 +17,18 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(holds Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, holds Bool) mut {
 	@controlflow$branch(holds, {
-		@program$console!print(String.escaped("yes\n"));
+		this.console!print(String.escaped("yes\n"));
 	});
 	@controlflow$branch(@operators$not(holds), {
-		@program$console!print(String.escaped("no\n"));
+		this.console!print(String.escaped("no\n"));
 	});
 	return Unit();
 }
@@ -110,36 +116,36 @@ Int turns(r Ring) => match (r) {
 	g go => @operators$add(Int(1), loops(g));
 }
 
-Unit main() {
+Unit main(out Out) {
 	w W(Int(4));
-	check(@operators$equal(w:got(), Int(4)));
+	out!check(@operators$equal(w:got(), Int(4)));
 	w.n = Int(9);
-	check(@operators$equal(w.n, Int(9)));
+	out!check(@operators$equal(w.n, Int(9)));
 	p P(Int(2), Int(5));
 	q P = p;
 	p.a = Int(7);
-	check(@operators$equal(@operators$add(p.a, q.a), Int(9)));
-	check(@operators$equal(q.b, Int(5)));
+	out!check(@operators$equal(@operators$add(p.a, q.a), Int(9)));
+	out!check(@operators$equal(q.b, Int(5)));
 	m R(true, Int(40), @primitives$I32(2));
 	m.n = @operators$add(m.n, Int(1));
-	check(@operators$equal(m.n, Int(41)));
-	check(m.flag);
-	check(@operators$equal(m.low, @primitives$I32(2)));
+	out!check(@operators$equal(m.n, Int(41)));
+	out!check(m.flag);
+	out!check(@operators$equal(m.low, @primitives$I32(2)));
 	r Wrapped(Int(3), Int(8));
-	check(@operators$equal(r:sum(), Int(11)));
+	out!check(@operators$equal(r:sum(), Int(11)));
 	c Count = Count.more(Countdown.more(Countdown.more(Countdown.done(Unit()))));
 	d Count = c;
-	check(@operators$equal(steps(c), Int(3)));
+	out!check(@operators$equal(steps(c), Int(3)));
 	c = Count.done(Unit());
-	check(@operators$equal(steps(c), Int(0)));
-	check(@operators$equal(steps(d), Int(3)));
+	out!check(@operators$equal(steps(c), Int(0)));
+	out!check(@operators$equal(steps(d), Int(3)));
 	last Chain = Chain.none(Unit());
 	two Chain = Chain.some(Chain.some(last));
 	kept Chain = two;
 	two = Chain.none(Unit());
-	check(@operators$equal(links(kept), Int(2)));
-	check(@operators$equal(links(two), Int(0)));
+	out!check(@operators$equal(links(kept), Int(2)));
+	out!check(@operators$equal(links(two), Int(0)));
 	ring Ring = Ring.go(Loop.go(Loop.stop(Unit())));
-	check(@operators$equal(turns(ring), Int(2)));
+	out!check(@operators$equal(turns(ring), Int(2)));
 	return Unit();
 }

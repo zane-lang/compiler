@@ -319,6 +319,7 @@ literal_tokens [
   VARIANT        variant       keyword                 keyword.control
   ENUM           enum          keyword                 keyword.control
   HANDLE         handle        keyword                 keyword.control
+  EXTERN         extern        keyword                 keyword.control
   FOREIGN        foreign       keyword                 keyword.control
   EXPORT         export        keyword                 keyword.control
   PACKAGE        package       keyword                 keyword.control

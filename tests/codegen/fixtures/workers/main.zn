@@ -25,11 +25,17 @@ type Bool = struct {
 implicit Bool(v @primitives$Bool) => init{ _value = v; }
 implicit @primitives$Bool(v Bool) => v._value;
 
-Unit check(ok @primitives$Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok @primitives$Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -89,58 +95,58 @@ Unit work(this Own, step [Bool|this Own] mut) mut {
 	return Unit();
 }
 
-Unit main() {
-	limit I64 = @program$runtime:arguments()[I64(1)]:parseI64() ?? I64(0);
+Unit main(out Out, runtime @runtime$Runtime) {
+	limit I64 = runtime:arguments()[I64(1)]:parseI64() ?? I64(0);
 
 	c Counter = Counter(limit);
 	c!work(Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(@operators$lessThan(this.steps, this.limit));
 	});
-	check(@operators$equal(c.steps, limit));
+	out!check(@operators$equal(c.steps, limit));
 
 	once Counter = Counter(I64(0));
 	once!work(Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(false);
 	});
-	check(@operators$equal(once.steps, I64(1)));
+	out!check(@operators$equal(once.steps, I64(1)));
 
 	plain Counter = Counter(I64(3));
 	plain!workPlain(@primitives$Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return @operators$lessThan(this.steps, this.limit);
 	});
-	check(@operators$equal(plain.steps, I64(3)));
+	out!check(@operators$equal(plain.steps, I64(3)));
 
 	log Log = Log(I64(4));
 	log!work(Bool(this Log) mut {
 		this.lines!push(@operators$multiply(this.lines:size(), I64(10)));
 		return Bool(@operators$lessThan(this.lines:size(), this.limit));
 	});
-	check(@operators$equal(log.lines:size(), I64(4)));
-	check(@operators$equal(log.lines[I64(4)], I64(30)));
+	out!check(@operators$equal(log.lines:size(), I64(4)));
+	out!check(@operators$equal(log.lines[I64(4)], I64(30)));
 
 	ticks Counter = Counter(I64(3));
 	ticks!setInterval(I64(1000000), Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(@operators$lessThan(this.steps, this.limit));
 	});
-	check(@operators$equal(ticks.steps, I64(3)));
+	out!check(@operators$equal(ticks.steps, I64(3)));
 
 	quick Counter = Counter(I64(5));
 	quick!setInterval(@operators$negate(I64(1)), Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(@operators$lessThan(this.steps, this.limit));
 	});
-	check(@operators$equal(quick.steps, I64(5)));
+	out!check(@operators$equal(quick.steps, I64(5)));
 
 	own Own = Own();
 	own!work(Bool(this Own) mut {
 		this.ran = I64(1);
 		return Bool(false);
 	});
-	check(@operators$equal(own.ran, @operators$negate(I64(1))));
+	out!check(@operators$equal(own.ran, @operators$negate(I64(1))));
 
 	done I64 = I64(0);
 	@controlflow$branch(true, {
@@ -153,7 +159,7 @@ Unit main() {
 		});
 		done = spawned.steps;
 	});
-	check(@operators$equal(done, limit));
+	out!check(@operators$equal(done, limit));
 
 	direct I64 = I64(0);
 	@controlflow$branch(true, {
@@ -166,14 +172,14 @@ Unit main() {
 		});
 		direct = spawned.steps;
 	});
-	check(@operators$equal(direct, I64(6)));
+	out!check(@operators$equal(direct, I64(6)));
 
 	valued Counter = Counter(I64(2));
 	finished Unit = valued!@controlflow$work(Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(@operators$lessThan(this.steps, this.limit));
 	});
-	check(@operators$equal(valued.steps, I64(2)));
+	out!check(@operators$equal(valued.steps, I64(2)));
 
 	// The subject is settled once, before the first step: an element's
 	// index is read once, and a temporary is made once.
@@ -185,20 +191,20 @@ Unit main() {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(@operators$lessThan(this.steps, this.limit));
 	});
-	check(@operators$equal(counters[I64(1)].steps, I64(3)));
-	check(@operators$equal(picker.at, I64(1)));
-	check(@operators$equal(counters[I64(2)].steps, I64(0)));
+	out!check(@operators$equal(counters[I64(1)].steps, I64(3)));
+	out!check(@operators$equal(picker.at, I64(1)));
+	out!check(@operators$equal(counters[I64(2)].steps, I64(0)));
 	Counter(I64(3))!@controlflow$work(Bool(this Counter) mut {
 		this.steps = @operators$add(this.steps, I64(1));
 		return Bool(@operators$lessThan(this.steps, this.limit));
 	});
-	check(true);
+	out!check(true);
 
 	// A step made by a call is made once.
 	maker Picker = Picker();
 	made Counter = Counter(I64(4));
 	made!@controlflow$work(counting(maker!next()));
-	check(@operators$equal(made.steps, I64(4)));
-	check(@operators$equal(maker.at, I64(1)));
+	out!check(@operators$equal(made.steps, I64(4)));
+	out!check(@operators$equal(maker.at, I64(1)));
 	return Unit();
 }

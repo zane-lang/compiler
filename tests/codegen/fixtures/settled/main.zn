@@ -63,82 +63,88 @@ type Holder = #variant {
 	none Unit;
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// A reference reads and writes the settled owner it names, and the
 	// owner's own writes show through it.
 	a Node(Int(1));
 	g &Node = a;
 	a!bump();
-	check(@operators$equal(g.value, Int(2)));
+	out!check(@operators$equal(g.value, Int(2)));
 	g!bump();
-	check(@operators$equal(a.value, Int(3)));
-	check(@operators$conjoin(@operators$equal(peek(g), Int(3)), @operators$equal(peek(a), Int(3))));
-	check(@operators$equal(g:twice(), Int(6)));
+	out!check(@operators$equal(a.value, Int(3)));
+	out!check(@operators$conjoin(@operators$equal(peek(g), Int(3)), @operators$equal(peek(a), Int(3))));
+	out!check(@operators$equal(g:twice(), Int(6)));
 
 	// An overwrite of a settled owner is made in place, and the reference
 	// observes the replacement.
 	a = Node(Int(7));
-	check(@operators$equal(g.value, Int(7)));
+	out!check(@operators$equal(g.value, Int(7)));
 
 	// A roaming owner settles where it lands, and is referenced from there.
 	spare ^Node = Node(Int(20));
 	spare!bump();
 	b Node = spare;
 	h &Node = b;
-	check(@operators$equal(h.value, Int(21)));
+	out!check(@operators$equal(h.value, Int(21)));
 	b = Node(Int(100));
-	check(@operators$equal(h.value, Int(100)));
+	out!check(@operators$equal(h.value, Int(100)));
 
 	// A reference passed and returned, and one repointed.
-	check(@operators$equal(larger(a, b).value, Int(100)));
+	out!check(@operators$equal(larger(a, b).value, Int(100)));
 	g = b;
-	check(@operators$equal(g.value, Int(100)));
+	out!check(@operators$equal(g.value, Int(100)));
 
 	// A reference field, and a reference minted from an owning field of a
 	// settled owner.
 	car Car(a, Node(Int(5)));
 	car.engine!bump();
-	check(@operators$equal(a.value, Int(8)));
+	out!check(@operators$equal(a.value, Int(8)));
 	s &Node = car.spare;
 	s!bump();
-	check(@operators$equal(car.spare.value, Int(6)));
+	out!check(@operators$equal(car.spare.value, Int(6)));
 	car.spare = Node(Int(50));
-	check(@operators$equal(s.value, Int(50)));
+	out!check(@operators$equal(s.value, Int(50)));
 
 	// The whole owner overwritten in place: a reference into its field
 	// observes the replacement's field.
 	car = Car(b, Node(Int(60)));
-	check(@operators$equal(s.value, Int(60)));
-	check(@operators$equal(car.engine.value, Int(100)));
+	out!check(@operators$equal(s.value, Int(60)));
+	out!check(@operators$equal(car.engine.value, Int(100)));
 
 	// A binder is its payload's place: a write through it stays.
 	kept Holder = Holder.some(Node(Int(30)));
-	check(match (kept) {
+	out!check(match (kept) {
 		k some {
 			k!bump();
 			return @operators$equal(k.value, Int(31));
 		}
 		z none => false;
 	});
-	check(match (kept) {
+	out!check(match (kept) {
 		k some => @operators$equal(k.value, Int(31));
 		z none => false;
 	});
 
 	// A fresh scrutinee is held where it is matched.
-	check(match (Holder.some(Node(Int(40)))) {
+	out!check(match (Holder.some(Node(Int(40)))) {
 		k some {
 			k!bump();
 			return @operators$equal(k.value, Int(41));
@@ -155,6 +161,6 @@ Unit main() {
 		y &Node = x;
 		total = @operators$add(total, peek(y));
 	}
-	check(@operators$equal(total, Int(5000050000)));
+	out!check(@operators$equal(total, Int(5000050000)));
 	return Unit();
 }

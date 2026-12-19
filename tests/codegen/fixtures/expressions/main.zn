@@ -16,11 +16,17 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias ListRef[T Either] = @primitives$ListRef[T];
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -30,8 +36,8 @@ Int plus(a Int, b Int) => @operators$add(a, b);
 
 Int twice(x Int) => plus(same(x), same(x));
 
-Int noted(n Int, label String) {
-	@program$console!print(label);
+Int noted(this Out, n Int, label String) mut {
+	this.console!print(label);
 	return n;
 }
 
@@ -54,12 +60,13 @@ Int stepped(x Int, k @concepts$Int) {
 
 Int tripled(x Int) => stepped(x, 3);
 
-Unit started(n @concepts$Int) {
-	spawn noted(Int(n), String.escaped("spawned\n"));
+Unit started(this Out, n @concepts$Int) mut {
+	m Int = spawn plus(Int(n), Int(0));
+	this!noted(m, String.escaped("spawned\n"));
 	return Unit();
 }
 
-Unit starts() => started(1);
+Unit starts(this Out) mut => this!started(1);
 
 type Row = #struct {
 	items ListRef[Int];
@@ -73,16 +80,16 @@ Row() => init{
 
 Int first(row Row) => row[Int(1)];
 
-Unit main() {
-	check(@operators$equal(twice(Int(21)), Int(42)));
-	check(@operators$equal(twice(noted(Int(21), String.escaped("once\n"))), Int(42)));
-	check(@operators$equal(plus(noted(Int(1), String.escaped("first\n")), noted(Int(2), String.escaped("second\n"))), Int(3)));
-	check(@operators$equal(tripled(Int(6)), Int(42)));
-	starts();
+Unit main(out Out) {
+	out!check(@operators$equal(twice(Int(21)), Int(42)));
+	out!check(@operators$equal(twice(out!noted(Int(21), String.escaped("once\n"))), Int(42)));
+	out!check(@operators$equal(plus(out!noted(Int(1), String.escaped("first\n")), out!noted(Int(2), String.escaped("second\n"))), Int(3)));
+	out!check(@operators$equal(tripled(Int(6)), Int(42)));
+	out!starts();
 	row Row();
 	row.items!push(Int(7));
-	check(@operators$equal(first(row), Int(7)));
+	out!check(@operators$equal(first(row), Int(7)));
 	later Int = spawn plus(Int(4), Int(5));
-	check(@operators$equal(later, Int(9)));
+	out!check(@operators$equal(later, Int(9)));
 	return Unit();
 }

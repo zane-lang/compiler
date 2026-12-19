@@ -22,16 +22,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 type Engine = #struct { power Int; label String; }
@@ -53,7 +59,7 @@ Unit churn() {
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	slot Slot = Slot.full(Engine(Int(42), @operators$concat(String("orig"), String("inal"))));
 	n Int = match (slot) {
 		e full {
@@ -63,7 +69,7 @@ Unit main() {
 		}
 		u empty => Int(0);
 	}
-	check(String("binder after its scrutinee is overwritten (reference)"), @operators$equal(n, Int(42)));
+	out!check(String("binder after its scrutinee is overwritten (reference)"), @operators$equal(n, Int(42)));
 
 	v VSlot = VSlot.full(@operators$concat(String("orig"), String("inal")));
 	m String = match (v) {
@@ -74,7 +80,7 @@ Unit main() {
 		}
 		u empty => String("");
 	}
-	check(String("binder after its scrutinee is overwritten (value)"), @operators$equal(m, String("original")));
+	out!check(String("binder after its scrutinee is overwritten (value)"), @operators$equal(m, String("original")));
 
 	slot2 Slot = Slot.full(Engine(Int(42), @operators$concat(String("orig"), String("inal"))));
 	k Int = match (slot2) {
@@ -85,6 +91,6 @@ Unit main() {
 		}
 		u empty => Int(0);
 	}
-	check(String("binder after a mut call on its scrutinee"), @operators$equal(k, Int(42)));
+	out!check(String("binder after a mut call on its scrutinee"), @operators$equal(k, Int(42)));
 	return Unit();
 }

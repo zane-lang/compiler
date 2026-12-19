@@ -10,11 +10,17 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -43,15 +49,15 @@ Int pick(mode Mode) => match (mode) {
 	slow => Rect{w = Int(3); h = Int(4);};
 }.h;
 
-Unit main() {
-	check(@operators$equal(Rect{w = Int(2); h = Int(3);}.w, Int(2)));
-	check(@operators$equal(Rect{w = Int(2); h = Int(3);}:area(), Int(6)));
-	check(@operators$equal(Rect(Int(4)).w, Int(5)));
-	check(@operators$equal(pick(Mode.fast), Int(2)));
-	check(@operators$equal(pick(Mode.slow), Int(4)));
+Unit main(out Out) {
+	out!check(@operators$equal(Rect{w = Int(2); h = Int(3);}.w, Int(2)));
+	out!check(@operators$equal(Rect{w = Int(2); h = Int(3);}:area(), Int(6)));
+	out!check(@operators$equal(Rect(Int(4)).w, Int(5)));
+	out!check(@operators$equal(pick(Mode.fast), Int(2)));
+	out!check(@operators$equal(pick(Mode.slow), Int(4)));
 	r Rect = Rect{w = Int(1); h = Int(1);}
 	r!widen(Int(2));
-	check(@operators$equal(r.w, Int(3)));
+	out!check(@operators$equal(r.w, Int(3)));
 	Rect{w = Int(1); h = Int(1);}!widen(Int(2));
 	return Unit();
 }

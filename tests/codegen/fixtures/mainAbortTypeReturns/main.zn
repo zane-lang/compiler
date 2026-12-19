@@ -5,7 +5,7 @@ package mainAbortTypeReturns;
 
 alias String = @primitives$String;
 
-String?String main() {
-	@program$console!print(String.escaped("returned\n"));
+String?String main(console @runtime$Console) {
+	console!print(String.escaped("returned\n"));
 	return String("kept until the program ends");
 }

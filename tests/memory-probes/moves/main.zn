@@ -23,16 +23,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Sink = #struct {
+	console &@runtime$Console;
+}
+
+Sink(console &@runtime$Console) => init{ console; }
+
+Unit say(this Sink, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Sink, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -70,27 +76,27 @@ Unit park(this Garage, car ^Car) mut {
 	return Unit();
 }
 
-Unit main() {
+Unit main(sink Sink) {
 	a ^Engine = Engine(Int(1), String("a"));
 	b ^Engine = a;
 	c ^Engine = b;
-	check(String("moved twice"), @operators$equal(c.power, Int(1)));
+	sink!check(String("moved twice"), @operators$equal(c.power, Int(1)));
 	a = Engine(Int(2), String("a2"));
-	check(String("refilled after move"), @operators$equal(a.power, Int(2)));
+	sink!check(String("refilled after move"), @operators$equal(a.power, Int(2)));
 
 	d ^Engine = relay(c);
-	check(String("relayed back"), @operators$equal(d.power, Int(1)));
+	sink!check(String("relayed back"), @operators$equal(d.power, Int(1)));
 	c = boost(d);
-	check(String("relayed and written"), @operators$equal(c.power, Int(101)));
-	check(String("label travelled"), @operators$equal(c.label, String("a")));
+	sink!check(String("relayed and written"), @operators$equal(c.power, Int(101)));
+	sink!check(String("label travelled"), @operators$equal(c.label, String("a")));
 
 	// A field moved out of a roaming root, and refilled.
 	car ^Car = Car(make(Int(7)));
 	out Engine = car.engine;
-	check(String("field moved out"), @operators$equal(out.power, Int(7)));
+	sink!check(String("field moved out"), @operators$equal(out.power, Int(7)));
 	car.engine = Engine(Int(8), String("refill"));
 	whole Car = car;
-	check(String("refilled root moves whole"), @operators$equal(whole.engine.power, Int(8)));
+	sink!check(String("refilled root moves whole"), @operators$equal(whole.engine.power, Int(8)));
 
 	// Ignored `^T` results are destroyed at the statement (§1.9).
 	i Int(1);
@@ -99,7 +105,7 @@ Unit main() {
 		relay(make(i));
 	}
 	consume(make(Int(3)));
-	check(String("ignored results"), true);
+	sink!check(String("ignored results"), true);
 
 	// Owners into a list, overwritten there, and the list growing.
 	garage Garage();
@@ -108,12 +114,12 @@ Unit main() {
 		incoming ^Car = Car(make(j));
 		garage!park(incoming);
 	}
-	check(String("list holds 1000"), @operators$equal(garage.cars:size(), Int(1000)));
-	check(String("element 500"), @operators$equal(garage.cars[Int(500)].engine.power, Int(500)));
+	sink!check(String("list holds 1000"), @operators$equal(garage.cars:size(), Int(1000)));
+	sink!check(String("element 500"), @operators$equal(garage.cars[Int(500)].engine.power, Int(500)));
 	garage.cars[Int(500)] = Car(make(Int(0)));
-	check(String("element overwritten"), @operators$equal(garage.cars[Int(500)].engine.power, Int(0)));
-	check(String("neighbour intact"), @operators$equal(powerOf(garage.cars[Int(501)].engine), Int(501)));
+	sink!check(String("element overwritten"), @operators$equal(garage.cars[Int(500)].engine.power, Int(0)));
+	sink!check(String("neighbour intact"), @operators$equal(powerOf(garage.cars[Int(501)].engine), Int(501)));
 	r &Garage = garage;
-	check(String("ref to the list's owner sees size"), @operators$equal(r.cars:size(), Int(1000)));
+	sink!check(String("ref to the list's owner sees size"), @operators$equal(r.cars:size(), Int(1000)));
 	return Unit();
 }

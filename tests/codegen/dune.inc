@@ -1919,7 +1919,7 @@
  (action
   (with-stdout-to
    comptimeCalls.cgt.actual
-   (run %{exe:../../bin/zanec/zanec.exe} --cgt --package fixtures/comptimeCalls))))
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt "--build-argument" "alpha" "--build-argument" "beta gamma" --package fixtures/comptimeCalls))))
 
 (rule
  (alias runtest)
@@ -11217,6 +11217,128 @@
   (diff golden/replayed.out replayed.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build resolvedReferences.exe --package fixtures/resolvedReferences)))
+
+(rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build resolvedReferences.optimized.exe --optimize --package fixtures/resolvedReferences)))
+
+(rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build resolvedReferences.tiered.exe --tiered --package fixtures/resolvedReferences)))
+
+(rule
+ (deps (source_tree fixtures/resolvedReferences))
+ (targets resolvedReferences.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up resolvedReferences.tier1 --package fixtures/resolvedReferences)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    resolvedReferences.checked.out.actual
+    (run ./resolvedReferences.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    resolvedReferences.unchecked.out.actual
+    (run ./resolvedReferences.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    resolvedReferences.optimized.checked.out.actual
+    (run ./resolvedReferences.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    resolvedReferences.optimized.unchecked.out.actual
+    (run ./resolvedReferences.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.optimized.unchecked.out.actual)))
+
+(rule
+ (deps resolvedReferences.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./resolvedReferences.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    resolvedReferences.tiered.checked.out.actual
+    (run ./resolvedReferences.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.tiered.checked.out.actual)))
+
+(rule
+ (deps resolvedReferences.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./resolvedReferences.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    resolvedReferences.tiered.unchecked.out.actual
+    (run ./resolvedReferences.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/resolvedReferences.out resolvedReferences.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/runs))
  (action
   (with-stdout-to
@@ -14055,6 +14177,128 @@
  (alias runtest)
  (action
   (diff golden/workers.out workers.tiered.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/wrapperForms))
+ (targets wrapperForms.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build wrapperForms.exe --package fixtures/wrapperForms)))
+
+(rule
+ (deps (source_tree fixtures/wrapperForms))
+ (targets wrapperForms.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build wrapperForms.optimized.exe --optimize --package fixtures/wrapperForms)))
+
+(rule
+ (deps (source_tree fixtures/wrapperForms))
+ (targets wrapperForms.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build wrapperForms.tiered.exe --tiered --package fixtures/wrapperForms)))
+
+(rule
+ (deps (source_tree fixtures/wrapperForms))
+ (targets wrapperForms.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up wrapperForms.tier1 --package fixtures/wrapperForms)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    wrapperForms.checked.out.actual
+    (run ./wrapperForms.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/wrapperForms.out wrapperForms.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    wrapperForms.unchecked.out.actual
+    (run ./wrapperForms.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/wrapperForms.out wrapperForms.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    wrapperForms.optimized.checked.out.actual
+    (run ./wrapperForms.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/wrapperForms.out wrapperForms.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    wrapperForms.optimized.unchecked.out.actual
+    (run ./wrapperForms.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/wrapperForms.out wrapperForms.optimized.unchecked.out.actual)))
+
+(rule
+ (deps wrapperForms.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./wrapperForms.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    wrapperForms.tiered.checked.out.actual
+    (run ./wrapperForms.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/wrapperForms.out wrapperForms.tiered.checked.out.actual)))
+
+(rule
+ (deps wrapperForms.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./wrapperForms.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    wrapperForms.tiered.unchecked.out.actual
+    (run ./wrapperForms.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/wrapperForms.out wrapperForms.tiered.unchecked.out.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/appendOwners))

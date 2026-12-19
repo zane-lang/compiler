@@ -33,16 +33,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Int size(fallback Int) {
-	args List[String] = @program$runtime:arguments();
+Int size(runtime &@runtime$Runtime, fallback Int) {
+	args List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
 	});
 	return args[Int(1)]:parseI64() ?? fallback;
 }
 
-Unit say(text String) {
-	@program$console!print(@operators$concat(text, String.escaped("\\n")));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(@operators$concat(text, String.escaped("\\n")));
 	return Unit();
 }
 
@@ -229,12 +235,12 @@ top = funcs[0][0]
 depth = R.randint(6, 14)
 env = {"Int": ["i"]}
 args = ", ".join([f"Int({depth})"] + [narrow(t, env) for _, t in top["params"]])
-src.append(f"""Unit main() {{
-	n Int = size(Int({R.randint(3, 40)}));
+src.append(f"""Unit main(out Out, runtime @runtime$Runtime) {{
+	n Int = size(runtime, Int({R.randint(3, 40)}));
 	i Int(1);
 	i!to(n) {{
 		r {top['ret']} = {top['name']}({args});
-		say({SHOW[top['ret']].format('r')});
+		out!say({SHOW[top['ret']].format('r')});
 	}}
 	return Unit();
 }}

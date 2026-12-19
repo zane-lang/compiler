@@ -24,11 +24,17 @@ type Pair[T Type] = struct {
 
 Pair[T](a T Type, b T) => init{ a; b; }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -46,10 +52,10 @@ early Pair(later.a, Int(3));
 later Pair(Int(4), Int(5));
 direct @primitives$Array([Int(1), Int(2)]);
 
-Unit main() {
-	check(@operators$equal(first(), Int(185)));
-	check(@operators$equal(numbers._value[Int(4)], Int(134)));
-	check(@operators$equal(sum(early), Int(7)));
-	check(@operators$equal(direct[Int(2)], Int(2)));
+Unit main(out Out) {
+	out!check(@operators$equal(first(), Int(185)));
+	out!check(@operators$equal(numbers._value[Int(4)], Int(134)));
+	out!check(@operators$equal(sum(early), Int(7)));
+	out!check(@operators$equal(direct[Int(2)], Int(2)));
 	return Unit();
 }

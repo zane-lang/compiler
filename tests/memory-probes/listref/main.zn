@@ -19,40 +19,46 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit check(label String, ok Bool) {
-	@program$console!print(label);
-	@controlflow$branch(ok, { @program$console!print(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(String.escaped(" NO\n")); });
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, label String, ok Bool) mut {
+	this.console!print(label);
+	@controlflow$branch(ok, { this.console!print(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(String.escaped(" NO\n")); });
 	return Unit();
 }
 
 type Bag = #struct { items ListRef[Int]; tag Int; }
 Bag(tag Int) => init{ items = @primitives$ListRef(Int); tag; }
 
-Unit main() {
+Unit main(out Out) {
 	numbers ListRef[Int] = @primitives$ListRef(Int);
 	numbers!push(Int(7));
 	r &ListRef[Int] = numbers;
 	i Int(1);
 	i!to(Int(300000)) { numbers!push(i); }
-	check(String("ref to settled list sees growth past 1 MiB"), @operators$equal(r:size(), Int(300001)));
-	check(String("ref reads first element"), @operators$equal(r[Int(1)], Int(7)));
-	check(String("ref reads last element"), @operators$equal(r[Int(300001)], Int(300000)));
+	out!check(String("ref to settled list sees growth past 1 MiB"), @operators$equal(r:size(), Int(300001)));
+	out!check(String("ref reads first element"), @operators$equal(r[Int(1)], Int(7)));
+	out!check(String("ref reads last element"), @operators$equal(r[Int(300001)], Int(300000)));
 
 	r!push(Int(42));
-	check(String("push through ref seen by owner"), @operators$equal(numbers[Int(300002)], Int(42)));
+	out!check(String("push through ref seen by owner"), @operators$equal(numbers[Int(300002)], Int(42)));
 
 	bag Bag(Int(1));
 	f &ListRef[Int] = bag.items;
 	j Int(1);
 	j!to(Int(200000)) { f!push(j); }
-	check(String("field-list ref grown through ref"), @operators$equal(bag.items:size(), Int(200000)));
+	out!check(String("field-list ref grown through ref"), @operators$equal(bag.items:size(), Int(200000)));
 	bag.items!push(Int(5));
-	check(String("field-list ref sees owner push"), @operators$equal(f[Int(200001)], Int(5)));
+	out!check(String("field-list ref sees owner push"), @operators$equal(f[Int(200001)], Int(5)));
 	bag = Bag(Int(2));
-	check(String("field-list ref sees whole overwrite"), @operators$equal(f:size(), Int(0)));
+	out!check(String("field-list ref sees whole overwrite"), @operators$equal(f:size(), Int(0)));
 	k Int(1);
 	k!to(Int(1000)) { f!push(k); }
-	check(String("refilled field list grows through ref"), @operators$equal(bag.items[Int(1000)], Int(1000)));
+	out!check(String("refilled field list grows through ref"), @operators$equal(bag.items[Int(1000)], Int(1000)));
 	return Unit();
 }

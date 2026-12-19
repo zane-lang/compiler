@@ -284,6 +284,7 @@ __attribute__((constructor)) static void zane_library_start(void) {
 	zane_self = zane_context_new();
 	zane_program = zane_scope_enter(0);
 	zane_constants_start();
+	zane_capabilities_start();
 	zane_self = NULL;
 	zane_reopen();
 }

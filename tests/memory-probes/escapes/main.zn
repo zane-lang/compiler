@@ -23,16 +23,22 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
 /// Prints the label and `yes` when the condition holds, `no` when not.
-Unit check(label String, ok Bool) {
-	say(label);
-	@controlflow$branch(ok, { say(String.escaped(" yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped(" NO\n")); });
+Unit check(this Out, label String, ok Bool) mut {
+	this!say(label);
+	@controlflow$branch(ok, { this!say(String.escaped(" yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped(" NO\n")); });
 	return Unit();
 }
 
@@ -107,14 +113,14 @@ String?String failing(n Int) {
 type Box = #struct { chain Chain; name String; }
 Box(chain ^Chain, name String) => init{ chain; name; }
 
-Unit main() {
+Unit main(out Out) {
 	// A value built in an inner block and assigned to an outer slot.
 	outer String("");
 	inner({
 		local String = @operators$concat(String("built "), String("inside"));
 		outer = local;
 	});
-	check(String("value stored outward"), @operators$equal(outer, String("built inside")));
+	out!check(String("value stored outward"), @operators$equal(outer, String("built inside")));
 
 	// A value built in an inner block, copied out of a deeper one.
 	deep Count = Count.done(String("x"));
@@ -124,8 +130,8 @@ Unit main() {
 			deep = c;
 		});
 	});
-	check(String("recursive value stored outward"), @operators$equal(depth(deep), Int(2)));
-	check(String("its innermost string intact"), @operators$equal(tail(deep), String("innermost")));
+	out!check(String("recursive value stored outward"), @operators$equal(depth(deep), Int(2)));
+	out!check(String("its innermost string intact"), @operators$equal(tail(deep), String("innermost")));
 
 	// A settled owner's field overwritten from an inner block with a fresh
 	// reference-type value that owns blocks.
@@ -135,25 +141,25 @@ Unit main() {
 		local ^Chain = grow(Int(50));
 		box.chain = local;
 	});
-	check(String("roaming chain stored into an outer settled field"), @operators$equal(chainLength(view.chain), Int(50)));
+	out!check(String("roaming chain stored into an outer settled field"), @operators$equal(chainLength(view.chain), Int(50)));
 	inner({
 		box = Box(grow(Int(20)), @operators$concat(String("re"), String("placed")));
 	});
-	check(String("whole settled owner overwritten from inside"), @operators$equal(view.name, String("replaced")));
-	check(String("its chain intact"), @operators$equal(chainLength(box.chain), Int(20)));
+	out!check(String("whole settled owner overwritten from inside"), @operators$equal(view.name, String("replaced")));
+	out!check(String("its chain intact"), @operators$equal(chainLength(box.chain), Int(20)));
 
 	// Returned through many scopes.
 	n Count = nest(Int(30));
-	check(String("returned through 30 scopes"), @operators$equal(depth(n), Int(30)));
-	check(String("deepest string intact"), @operators$equal(tail(n), String("deepest")));
+	out!check(String("returned through 30 scopes"), @operators$equal(depth(n), Int(30)));
+	out!check(String("deepest string intact"), @operators$equal(tail(n), String("deepest")));
 
 	// Aborted values carry their blocks out.
 	a String = failing(Int(1)) ? why {
 		resolve why;
 	}
-	check(String("abort value intact"), @operators$equal(a, String("aborted-value")));
+	out!check(String("abort value intact"), @operators$equal(a, String("aborted-value")));
 	b String = failing(Int(2)) ?? String("none");
-	check(String("normal result intact"), @operators$equal(b, String("aborted-value-ok")));
+	out!check(String("normal result intact"), @operators$equal(b, String("aborted-value-ok")));
 
 	// A match arm's value leaves the arm's scope.
 	m String = match (deep) {
@@ -163,10 +169,10 @@ Unit main() {
 			return made;
 		}
 	}
-	check(String("arm result intact"), @operators$equal(m, String("from arm")));
+	out!check(String("arm result intact"), @operators$equal(m, String("from arm")));
 
 	// A roaming owner built in the callee, settled here.
 	built Chain = grow(Int(3));
-	check(String("built chain settled"), @operators$equal(chainLength(built), Int(3)));
+	out!check(String("built chain settled"), @operators$equal(chainLength(built), Int(3)));
 	return Unit();
 }

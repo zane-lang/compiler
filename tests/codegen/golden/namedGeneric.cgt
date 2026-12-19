@@ -1,8 +1,12 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: namedGeneric$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
+    ├── globals[0]: zane.value.@instance$console : i64
     ├── funcs[0] > func:
     │   ├── symbol: zane.start
     │   ├── params:
@@ -15,187 +19,219 @@
     │   ├── symbol: namedGeneric$main()
     │   ├── params:
     │   ├── ret: void
-    │   ├── body[0] > let:
-    │   │   ├── local: #7
-    │   │   └── value > record:
-    │   │       ├── type: {i64, i64}
-    │   │       ├── members[0] > member 0: 0 : i64
-    │   │       └── members[1] > member 1: 0 : i64
-    │   ├── body[1] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: namedGeneric$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > binary:
-    │   │       │   ├── type: i64
-    │   │       │   ├── op: +
-    │   │       │   ├── left > member:
-    │   │       │   │   ├── type: i64
-    │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #7 : {i64, i64}
-    │   │       │   └── right: 7 : i64
-    │   │       └── right: 7 : i64
-    │   ├── body[2] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: namedGeneric$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > member:
-    │   │       │   ├── type: i64
-    │   │       │   ├── index: 1
-    │   │       │   └── value: local #7 : {i64, i64}
-    │   │       └── right: 0 : i64
-    │   ├── body[3] > let:
-    │   │   ├── local: #14
-    │   │   └── value > record:
-    │   │       ├── type: {i32, i32}
-    │   │       ├── members[0] > member 0: 0 : i32
-    │   │       └── members[1] > member 1: 0 : i32
-    │   ├── body[4] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: namedGeneric$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > binary:
-    │   │       │   ├── type: i32
-    │   │       │   ├── op: +
-    │   │       │   ├── left > member:
-    │   │       │   │   ├── type: i32
-    │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #14 : {i32, i32}
-    │   │       │   └── right: 3 : i32
-    │   │       └── right: 3 : i32
-    │   ├── body[5] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: namedGeneric$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > member:
-    │   │       │   ├── type: i32
-    │   │       │   ├── index: 1
-    │   │       │   └── value: local #14 : {i32, i32}
-    │   │       └── right: 0 : i32
-    │   ├── body[6] > let:
-    │   │   ├── local: #21
-    │   │   └── value > record:
-    │   │       ├── type: {i64, i64}
-    │   │       ├── members[0] > member 0: 0 : i64
-    │   │       └── members[1] > member 1: 0 : i64
-    │   ├── body[7] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: namedGeneric$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > member:
-    │   │       │   ├── type: i64
-    │   │       │   ├── index: 0
-    │   │       │   └── value: local #21 : {i64, i64}
-    │   │       └── right > member:
-    │   │           ├── type: i64
-    │   │           ├── index: 0
-    │   │           └── value: local #7 : {i64, i64}
-    │   ├── body[8] > let:
-    │   │   ├── local: #25
-    │   │   └── value > expand:
-    │   │       ├── type: {i64, i64}
-    │   │       ├── label: @23
-    │   │       ├── result: #24
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #22
-    │   │       │   └── value: 2 : i64
-    │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #24
-    │   │       │   └── value > record:
-    │   │       │       ├── type: {i64, i64}
-    │   │       │       ├── members[0] > member 0: local #22 : i64
-    │   │       │       └── members[1] > member 1: local #22 : i64
-    │   │       └── body[2]: leave @23
-    │   ├── body[9] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: namedGeneric$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > binary:
-    │   │       │   ├── type: i64
-    │   │       │   ├── op: +
-    │   │       │   ├── left > member:
-    │   │       │   │   ├── type: i64
-    │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #25 : {i64, i64}
-    │   │       │   └── right > member:
-    │   │       │       ├── type: i64
-    │   │       │       ├── index: 1
-    │   │       │       └── value: local #25 : {i64, i64}
-    │   │       └── right: 4 : i64
-    │   ├── body[10] > let:
-    │   │   ├── local: #29
-    │   │   └── value > expand:
-    │   │       ├── type: {f64, f64}
-    │   │       ├── label: @27
-    │   │       ├── result: #28
-    │   │       ├── body[0] > let:
-    │   │       │   ├── local: #26
-    │   │       │   └── value: 0x1p-1 : f64
-    │   │       ├── body[1] > assign:
-    │   │       │   ├── place: #28
-    │   │       │   └── value > record:
-    │   │       │       ├── type: {f64, f64}
-    │   │       │       ├── members[0] > member 0: local #26 : f64
-    │   │       │       └── members[1] > member 1: local #26 : f64
-    │   │       └── body[2]: leave @27
-    │   ├── body[11] > eval > call:
-    │   │   ├── type: void
-    │   │   ├── fn: namedGeneric$check(%primitives$Bool)
-    │   │   └── args[0] > binary:
-    │   │       ├── type: i1
-    │   │       ├── op: ==
-    │   │       ├── left > binary:
-    │   │       │   ├── type: f64
-    │   │       │   ├── op: +
-    │   │       │   ├── left > member:
-    │   │       │   │   ├── type: f64
-    │   │       │   │   ├── index: 0
-    │   │       │   │   └── value: local #29 : {f64, f64}
-    │   │       │   └── right > member:
-    │   │       │       ├── type: f64
-    │   │       │       ├── index: 1
-    │   │       │       └── value: local #29 : {f64, f64}
-    │   │       └── right: 0x1p+0 : f64
-    │   └── body[12] > return: unit : void
+    │   └── body[0] > scope:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: namedGeneric$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: namedGeneric$Out
+    │       ├── body[1] > let:
+    │       │   ├── local: #12
+    │       │   └── value > record:
+    │       │       ├── type: {i64, i64}
+    │       │       ├── members[0] > member 0: 0 : i64
+    │       │       └── members[1] > member 1: 0 : i64
+    │       ├── body[2] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > binary:
+    │       │       │   ├── type: i64
+    │       │       │   ├── op: +
+    │       │       │   ├── left > member:
+    │       │       │   │   ├── type: i64
+    │       │       │   │   ├── index: 0
+    │       │       │   │   └── value: local #12 : {i64, i64}
+    │       │       │   └── right: 7 : i64
+    │       │       └── right: 7 : i64
+    │       ├── body[3] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 1
+    │       │       │   └── value: local #12 : {i64, i64}
+    │       │       └── right: 0 : i64
+    │       ├── body[4] > let:
+    │       │   ├── local: #19
+    │       │   └── value > record:
+    │       │       ├── type: {i32, i32}
+    │       │       ├── members[0] > member 0: 0 : i32
+    │       │       └── members[1] > member 1: 0 : i32
+    │       ├── body[5] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > binary:
+    │       │       │   ├── type: i32
+    │       │       │   ├── op: +
+    │       │       │   ├── left > member:
+    │       │       │   │   ├── type: i32
+    │       │       │   │   ├── index: 0
+    │       │       │   │   └── value: local #19 : {i32, i32}
+    │       │       │   └── right: 3 : i32
+    │       │       └── right: 3 : i32
+    │       ├── body[6] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i32
+    │       │       │   ├── index: 1
+    │       │       │   └── value: local #19 : {i32, i32}
+    │       │       └── right: 0 : i32
+    │       ├── body[7] > let:
+    │       │   ├── local: #26
+    │       │   └── value > record:
+    │       │       ├── type: {i64, i64}
+    │       │       ├── members[0] > member 0: 0 : i64
+    │       │       └── members[1] > member 1: 0 : i64
+    │       ├── body[8] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > member:
+    │       │       │   ├── type: i64
+    │       │       │   ├── index: 0
+    │       │       │   └── value: local #26 : {i64, i64}
+    │       │       └── right > member:
+    │       │           ├── type: i64
+    │       │           ├── index: 0
+    │       │           └── value: local #12 : {i64, i64}
+    │       ├── body[9] > let:
+    │       │   ├── local: #30
+    │       │   └── value > expand:
+    │       │       ├── type: {i64, i64}
+    │       │       ├── label: @28
+    │       │       ├── result: #29
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #27
+    │       │       │   └── value: 2 : i64
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #29
+    │       │       │   └── value > record:
+    │       │       │       ├── type: {i64, i64}
+    │       │       │       ├── members[0] > member 0: local #27 : i64
+    │       │       │       └── members[1] > member 1: local #27 : i64
+    │       │       └── body[2]: leave @28
+    │       ├── body[10] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > binary:
+    │       │       │   ├── type: i64
+    │       │       │   ├── op: +
+    │       │       │   ├── left > member:
+    │       │       │   │   ├── type: i64
+    │       │       │   │   ├── index: 0
+    │       │       │   │   └── value: local #30 : {i64, i64}
+    │       │       │   └── right > member:
+    │       │       │       ├── type: i64
+    │       │       │       ├── index: 1
+    │       │       │       └── value: local #30 : {i64, i64}
+    │       │       └── right: 4 : i64
+    │       ├── body[11] > let:
+    │       │   ├── local: #34
+    │       │   └── value > expand:
+    │       │       ├── type: {f64, f64}
+    │       │       ├── label: @32
+    │       │       ├── result: #33
+    │       │       ├── body[0] > let:
+    │       │       │   ├── local: #31
+    │       │       │   └── value: 0x1p-1 : f64
+    │       │       ├── body[1] > assign:
+    │       │       │   ├── place: #33
+    │       │       │   └── value > record:
+    │       │       │       ├── type: {f64, f64}
+    │       │       │       ├── members[0] > member 0: local #31 : f64
+    │       │       │       └── members[1] > member 1: local #31 : f64
+    │       │       └── body[2]: leave @32
+    │       ├── body[12] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
+    │       │       ├── type: i1
+    │       │       ├── op: ==
+    │       │       ├── left > binary:
+    │       │       │   ├── type: f64
+    │       │       │   ├── op: +
+    │       │       │   ├── left > member:
+    │       │       │   │   ├── type: f64
+    │       │       │   │   ├── index: 0
+    │       │       │   │   └── value: local #34 : {f64, f64}
+    │       │       │   └── right > member:
+    │       │       │       ├── type: f64
+    │       │       │       ├── index: 1
+    │       │       │       └── value: local #34 : {f64, f64}
+    │       │       └── right: 0x1p+0 : f64
+    │       └── body[13] > return: unit : void
     └── funcs[2] > func:
-        ├── symbol: namedGeneric$check(%primitives$Bool)
-        ├── params[0]: local #1 : i1
+        ├── symbol: namedGeneric$check(this namedGeneric$Out, %primitives$Bool)
+        ├── params[0]: local #1 : ptr
+        ├── params[1]: local #2 : i1
         ├── ret: void
         └── body[0] > scope:
-            ├── id: %3
+            ├── id: %4
             ├── body[0] > hold:
-            │   ├── local: #2
-            │   ├── scope: %3
+            │   ├── local: #3
+            │   ├── scope: %4
             │   ├── value: "yes\n" : handle
             │   └── layout: %primitives$String
             ├── body[1] > hold:
-            │   ├── local: #4
-            │   ├── scope: %3
+            │   ├── local: #5
+            │   ├── scope: %4
             │   ├── value: "no\n" : handle
             │   └── layout: %primitives$String
             ├── body[2] > if:
-            │   ├── cond: local #1 : i1
+            │   ├── cond: local #2 : i1
             │   └── body[0] > eval > runtime:
             │       ├── type: void
             │       ├── fn: zane_print
-            │       └── args[0]: local #2 : handle
+            │       └── args[0]: local #3 : handle
             ├── body[3] > if:
             │   ├── cond > flip:
             │   │   ├── type: i1
-            │   │   └── value: local #1 : i1
+            │   │   └── value: local #2 : i1
             │   └── body[0] > eval > runtime:
             │       ├── type: void
             │       ├── fn: zane_print
-            │       └── args[0]: local #4 : handle
+            │       └── args[0]: local #5 : handle
             └── body[4] > return: unit : void

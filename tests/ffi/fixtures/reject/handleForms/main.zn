@@ -1,5 +1,6 @@
-/// A foreign handle declared where one may not be, or with entries it does
-/// not take (syntax.md §2.16).
+/// A foreign handle or a foreign capability declared where one may not be,
+/// without the entries it needs, or with entries it does not take
+/// (syntax.md §2.16).
 package handleForms;
 
 alias Unit = @primitives$Unit;
@@ -11,13 +12,17 @@ alias F64 = @primitives$F64;
 alias String = @primitives$String;
 
 alias Aliased = #handle{ cType = "a_t"; free = "a_free"; }
-type Unmarked = handle{ cType = "a_t"; }
-type Generic[T Type] = #handle{ cType = "a_t"; }
-type Unknown = #handle{ cType = "a_t"; owner = "x"; }
-type Twice = #handle{ cType = "a_t"; cType = "a_t"; }
+type Unmarked = handle{ cType = "a_t"; free = "a_free"; }
+type Generic[T Type] = #handle{ cType = "a_t"; free = "a_free"; }
+type Unknown = #handle{ cType = "a_t"; free = "a_free"; owner = "x"; }
+type Twice = #handle{ cType = "a_t"; cType = "a_t"; free = "a_free"; }
 type Nameless = #handle{ free = "a_free"; }
 type SetOnly = #handle{ cType = "a_t"; set = "a_set"; }
-type NotC = #handle{ cType = "struct a"; }
+type NotC = #handle{ cType = "struct a"; free = "a_free"; }
+type UnmarkedExtern = extern{ cType = "a_t"; global = "a"; }
+type Unplaced = #extern{ cType = "a_t"; }
+type Freed = #extern{ cType = "a_t"; global = "b"; free = "a_free"; }
+type NotCGlobal = #extern{ cType = "a_t"; global = "a b"; }
 
 Unit main() {
 	return Unit();

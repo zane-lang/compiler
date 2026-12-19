@@ -33,16 +33,22 @@ Bool below(a Int, b Int) => @operators$lessThan(a, b);
 Float real(v Int) => @primitives$F64.round(v);
 
 /// The scale the program was started with: its first argument, or 1.
-Int scale() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int scale(runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(below(args:size(), Int(1)), {
 		return Int(1);
 	});
 	return args[Int(1)]:parseI64() ?? Int(1);
 }
 
-Unit report(name String, value Int) {
-	@program$console!print(@operators$concat(@operators$concat(name, String(" ")), @operators$concat(String(value), String.escaped("\n"))));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit report(this Out, name String, value Int) mut {
+	this.console!print(@operators$concat(@operators$concat(name, String(" ")), @operators$concat(String(value), String.escaped("\n"))));
 	return Unit();
 }
 
@@ -786,8 +792,8 @@ Int fibonacci(n Int, round Int) {
 /// rather than finding its result in a table (docs/design/memoization.md).
 /// The seeds are fixed, each a constant plus the round, so every run with
 /// the same argument does the same work and prints the same output.
-Unit main() {
-	rounds Int = scale();
+Unit main(out Out, runtime @runtime$Runtime) {
+	rounds Int = scale(runtime);
 	names ListRef[String] = @primitives$ListRef(String);
 	sums ListRef[Int] = @primitives$ListRef(Int);
 	names!push(String("fannkuch"));
@@ -831,7 +837,7 @@ Unit main() {
 	}
 	k Int(1);
 	k!to(names:size()) {
-		report(names[k], sums[k]);
+		out!report(names[k], sums[k]);
 	}
 	return Unit();
 }

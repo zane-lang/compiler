@@ -52,33 +52,39 @@ Int growAndGive(this ListRef[^Row], n Int) mut {
 	return Int(1);
 }
 
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
 /// A list made by a call, which prints `list ` when it runs.
-^Row made() {
-	@program$console!print(String("list "));
+^Row made(this Out) mut {
+	this.console!print(String("list "));
 	row ^Row = @primitives$ListRef(Int);
 	row!push(Int(5));
 	return row;
 }
 
 /// An index given by a call, which prints `index` when it runs.
-Int firstIndex() {
-	@program$console!print(String.escaped("index\n"));
+Int firstIndex(this Out) mut {
+	this.console!print(String.escaped("index\n"));
 	return Int(1);
 }
 
-Unit check(ok Bool) {
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	// Scalars: the order kept by `remove`, the last moved in by `swapRemove`.
 	numbers ListRef[Int] = @primitives$ListRef(Int);
 	i Int(1);
@@ -86,31 +92,31 @@ Unit main() {
 		numbers!push(i);
 	}
 	third Int = numbers!remove(Int(3));
-	check(@operators$equal(third, Int(3)));
-	check(@operators$equal(numbers:size(), Int(9)));
-	check(@operators$equal(numbers[Int(3)], Int(4)));
-	check(@operators$equal(numbers[Int(9)], Int(10)));
-	check(@operators$equal(sum(numbers), Int(52)));
+	out!check(@operators$equal(third, Int(3)));
+	out!check(@operators$equal(numbers:size(), Int(9)));
+	out!check(@operators$equal(numbers[Int(3)], Int(4)));
+	out!check(@operators$equal(numbers[Int(9)], Int(10)));
+	out!check(@operators$equal(sum(numbers), Int(52)));
 	second Int = numbers!swapRemove(Int(2));
-	check(@operators$equal(second, Int(2)));
-	check(@operators$equal(numbers:size(), Int(8)));
-	check(@operators$equal(numbers[Int(2)], Int(10)));
-	check(@operators$equal(numbers[Int(8)], Int(9)));
+	out!check(@operators$equal(second, Int(2)));
+	out!check(@operators$equal(numbers:size(), Int(8)));
+	out!check(@operators$equal(numbers[Int(2)], Int(10)));
+	out!check(@operators$equal(numbers[Int(8)], Int(9)));
 	// The first and the last, by each.
-	check(@operators$equal(numbers!remove(Int(1)), Int(1)));
-	check(@operators$equal(numbers!swapRemove(numbers:size()), Int(9)));
-	check(@operators$equal(numbers!remove(numbers:size()), Int(8)));
-	check(@operators$equal(numbers:size(), Int(5)));
-	check(@operators$equal(numbers[Int(1)], Int(10)));
+	out!check(@operators$equal(numbers!remove(Int(1)), Int(1)));
+	out!check(@operators$equal(numbers!swapRemove(numbers:size()), Int(9)));
+	out!check(@operators$equal(numbers!remove(numbers:size()), Int(8)));
+	out!check(@operators$equal(numbers:size(), Int(5)));
+	out!check(@operators$equal(numbers[Int(1)], Int(10)));
 
 	// Emptied, and grown again from the block it kept.
 	j Int(1);
 	j!to(Int(5)) {
 		numbers!swapRemove(Int(1));
 	}
-	check(@operators$equal(numbers:size(), Int(0)));
+	out!check(@operators$equal(numbers:size(), Int(0)));
 	numbers!push(Int(7));
-	check(@operators$equal(numbers[Int(1)], Int(7)));
+	out!check(@operators$equal(numbers[Int(1)], Int(7)));
 
 	// Strings: a removed one owns its bytes, and one nothing keeps dies.
 	words ListRef[String] = @primitives$ListRef(String);
@@ -119,12 +125,12 @@ Unit main() {
 	words!push(String("or"));
 	words!push(String("not"));
 	kept String = words!remove(Int(2));
-	check(@operators$equal(kept, String("be")));
+	out!check(@operators$equal(kept, String("be")));
 	words!remove(Int(1));
-	check(@operators$equal(@operators$concat(words[Int(1)], words[Int(2)]), String("ornot")));
+	out!check(@operators$equal(@operators$concat(words[Int(1)], words[Int(2)]), String("ornot")));
 	words!swapRemove(Int(1));
-	check(@operators$equal(words[Int(1)], String("not")));
-	check(@operators$equal(words:size(), Int(1)));
+	out!check(@operators$equal(words[Int(1)], String("not")));
+	out!check(@operators$equal(words:size(), Int(1)));
 
 	// Owners: one moved out settles, one is pushed back, and one dies.
 	people ListRef[^Person] = @primitives$ListRef(^Person);
@@ -133,15 +139,15 @@ Unit main() {
 		people!push(Person(String("x"), k));
 	}
 	settled Person = people!remove(Int(50));
-	check(@operators$equal(settled.age, Int(50)));
-	check(@operators$equal(people[Int(50)].age, Int(51)));
+	out!check(@operators$equal(settled.age, Int(50)));
+	out!check(@operators$equal(people[Int(50)].age, Int(51)));
 	moving ^Person = people!swapRemove(Int(1));
-	check(@operators$equal(people[Int(1)].age, Int(100)));
+	out!check(@operators$equal(people[Int(1)].age, Int(100)));
 	people!push(moving);
-	check(@operators$equal(people[people:size()].age, Int(1)));
+	out!check(@operators$equal(people[people:size()].age, Int(1)));
 	people!remove(Int(2));
-	check(@operators$equal(people[Int(2)].age, Int(3)));
-	check(@operators$equal(people:size(), Int(98)));
+	out!check(@operators$equal(people[Int(2)].age, Int(3)));
+	out!check(@operators$equal(people:size(), Int(98)));
 
 	// A list of lists: the inner list moves out whole.
 	rows ListRef[^Row] = @primitives$ListRef(^Row);
@@ -153,22 +159,22 @@ Unit main() {
 		rows!push(row);
 	}
 	first Row = rows!remove(Int(1));
-	check(@operators$equal(first[Int(2)], Int(10)));
-	check(@operators$equal(rows[Int(1)][Int(2)], Int(20)));
+	out!check(@operators$equal(first[Int(2)], Int(10)));
+	out!check(@operators$equal(rows[Int(1)][Int(2)], Int(20)));
 	rows!swapRemove(Int(1));
-	check(@operators$equal(rows[Int(1)][Int(1)], Int(3)));
+	out!check(@operators$equal(rows[Int(1)][Int(1)], Int(3)));
 
 	// A subject that is an element, whose index grows the list holding it:
 	// the element is found after the index runs, in the block it moved to.
 	grown Int = rows[Int(1)]!remove(rows!growAndGive(Int(1000)));
-	check(@operators$equal(grown, Int(3)));
-	check(@operators$equal(rows[Int(1)]:size(), Int(1)));
-	check(@operators$equal(rows[Int(1)][Int(1)], Int(30)));
-	check(@operators$equal(rows:size(), Int(1001)));
+	out!check(@operators$equal(grown, Int(3)));
+	out!check(@operators$equal(rows[Int(1)]:size(), Int(1)));
+	out!check(@operators$equal(rows[Int(1)][Int(1)], Int(30)));
+	out!check(@operators$equal(rows:size(), Int(1001)));
 
 	// A subject made by a call runs before the index, as any subject runs
 	// before its arguments: this prints `list index`.
-	check(@operators$equal(made()!remove(firstIndex()), Int(5)));
+	out!check(@operators$equal(out!made()!remove(out!firstIndex()), Int(5)));
 
 	// Elements with no storage: only the count changes.
 	units ListRef[Unit] = @primitives$ListRef(Unit);
@@ -177,6 +183,6 @@ Unit main() {
 	units!push(Unit());
 	units!remove(Int(1));
 	units!swapRemove(Int(2));
-	check(@operators$equal(units:size(), Int(1)));
+	out!check(@operators$equal(units:size(), Int(1)));
 	return Unit();
 }

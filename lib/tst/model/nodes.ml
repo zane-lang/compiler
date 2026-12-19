@@ -51,7 +51,8 @@ module Name_ref = struct
     (* A number parameter read in a body position (generics.md §3.5). Its
        value is known, because a body is checked per instantiation (sem-D12). *)
     | Number_param of { name : string; value : Ty.number }
-    (* `@program$console` and every other intrinsic value. *)
+    (* The one instance of an intrinsic capability type, which a capability
+       parameter of an entry point names (effects.md §6.1). *)
     | Intrinsic of string
 end
 
@@ -158,9 +159,10 @@ module rec Expr : sig
        to (generics.md §8.7, [grouping]), when that type satisfies `Equal`. *)
     | Coerce_elements of { ctor : Verb_ref.t; path : Part.t list; value : t; regroup : t option }
     | Lambda of Lambda.t
-    (* A foreign variable's value (ffi.md §5.1): a handle to the C global
-       [symbol] of [package], the package that declares the capability's
-       type. Its [ty] is that type. *)
+    (* A foreign capability's one instance (ffi.md §5.1), which a capability
+       parameter of an entry point names: the C global [symbol] of
+       [package], the package that declares the capability's type. Its [ty]
+       is that type. *)
     | Foreign_global of { symbol : string; package : string }
     (* What an expression that failed to type becomes. Its [ty] is
        [Ty.Error], and the diagnostic has already been reported (sem-D4). *)
@@ -201,7 +203,10 @@ end =
   Field_value
 
 and Handler : sig
-  type t = { binder : Local.t option; body : Block.t; span : Span.t }
+  (* [ok] is the type of the handled expression, which a `resolve` in
+     [body] gives its value at (error-handling.md §3.2): an `&T` there takes
+     a reference, whatever the resolved expression's own type. *)
+  type t = { binder : Local.t option; body : Block.t; ok : Ty.t; span : Span.t }
 end =
   Handler
 
@@ -342,6 +347,14 @@ module Export = struct
   type t = { decl : int; package : string; symbol : string }
 end
 
+(* The start-up function of a foreign capability that an entry point of
+   the build receives (ffi.md §5.1): the C function [init] of [package],
+   called once with the address of its global [symbol] before the first
+   entry point runs. *)
+module Startup = struct
+  type t = { symbol : string; package : string; init : string }
+end
+
 module Program = struct
   type t = {
     packages : Package.t list;
@@ -353,6 +366,9 @@ module Program = struct
     exports : Export.t list;
     (* The packages the root's export lines name, in order. *)
     export_lines : string list;
+    (* The start-up functions of the foreign capabilities that `main` and
+       [exports] receive, each once, in the order first received. *)
+    startups : Startup.t list;
     (* For each call marked `comptime` that names a local of the body it is
        in, by the marked expression (the [Comptime] node's call): the
        statements of that body, in order, that compute the locals the call

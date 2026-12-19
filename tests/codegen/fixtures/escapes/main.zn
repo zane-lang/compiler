@@ -6,8 +6,8 @@ package escapes;
 alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
-Unit main() {
-	@program$console!print(String.escaped("n[\n] t[\t] r[\r] zero[\0] backslash[\\\\] kept[\q]"));
-	@program$console!print(String("n[\n] t[\t] r[\r] zero[\0] backslash[\\\\] kept[\q]"));
+Unit main(console @runtime$Console) {
+	console!print(String.escaped("n[\n] t[\t] r[\r] zero[\0] backslash[\\\\] kept[\q]"));
+	console!print(String("n[\n] t[\t] r[\r] zero[\0] backslash[\\\\] kept[\q]"));
 	return Unit();
 }

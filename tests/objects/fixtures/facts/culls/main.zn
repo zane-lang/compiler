@@ -27,8 +27,8 @@ type Foe = struct {
 
 Foe(id Int, hp Int) => init{ id; hp; }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	mob ListRef[Foe] = @primitives$ListRef(Foe);
 	roll ListRef[String] = @primitives$ListRef(String);
@@ -58,7 +58,7 @@ Unit main() {
 	d!to(Int(2)) {
 		roll!remove(Int(1));
 	}
-	@program$console!print(@operators$concat(String(total), String(" ")));
-	@program$console!print(@operators$concat(String(roll:size()), String.escaped("\n")));
+	console!print(@operators$concat(String(total), String(" ")));
+	console!print(@operators$concat(String(roll:size()), String.escaped("\n")));
 	return Unit();
 }

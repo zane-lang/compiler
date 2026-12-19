@@ -1311,6 +1311,18 @@
   (diff golden/comptimeC.out comptimeC.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/comptimeLibrary))
+ (action
+  (with-stdout-to
+   comptimeLibrary.cgt.actual
+   (run %{exe:../../bin/zanec/zanec.exe} --cgt "--no-root" --package fixtures/comptimeLibrary))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/comptimeLibrary.cgt comptimeLibrary.cgt.actual)))
+
+(rule
  (deps (source_tree fixtures/crowded))
  (targets crowded.exe)
  (action

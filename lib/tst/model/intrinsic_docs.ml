@@ -28,10 +28,6 @@ let namespaces =
        (control-flow.md §4)." );
     ("@runtime$", "The types of the program's console and runtime, and their methods (effects.md §6.6).");
     ("@filesystem$", "The type of the program's filesystem, and its methods (effects.md §6.7).");
-    ( "@program$",
-      "The console, the runtime and the filesystem of the running program. Only the root package and \
-       exported lambdas reach this namespace; they pass them to other packages as arguments (effects.md \
-       §6.6, §6.7, packages.md §8.4)." );
   ]
 
 let types =
@@ -83,12 +79,12 @@ let types =
       "A worker's event source: a timer that is ready each time its interval has passed. Build one with \
        `@primitives$EventSource.every` (concurrency.md §6.3)." );
     ( "@runtime$Console",
-      "The program's console, reached as `@program$console`. Its method `print` writes text (effects.md §6.6)." );
+      "The program's console, which an entry point receives as a capability parameter. Its method `print` writes text (effects.md §6.6)." );
     ( "@runtime$Runtime",
-      "The program's runtime, reached as `@program$runtime`: the size of its thread pool, the program's \
+      "The program's runtime, which an entry point receives as a capability parameter: the size of its thread pool, the program's \
        arguments and the monotonic clock (effects.md §6.6, concurrency.md §2.2)." );
     ( "@filesystem$Filesystem",
-      "The program's filesystem, reached as `@program$filesystem`: files read, written and removed, and directories made, \
+      "The program's filesystem, which an entry point receives as a capability parameter: files read, written and removed, and directories made, \
        listed and removed (effects.md §6.7)." );
     ( "@concepts$Int",
       "The type of an integer literal, a single value known at compile time. As a parameter's type it also \
@@ -107,13 +103,6 @@ let types =
        each run receiving one value of type `T`, which the block names with a binder `(name);` as its first \
        statement. A block is never a value, and a verb that takes one is expanded at its call site \
        (control-flow.md §2)." );
-  ]
-
-let values =
-  [
-    ("@program$console", "The running program's console, a `@runtime$Console` (effects.md §6.6).");
-    ("@program$runtime", "The running program's runtime, a `@runtime$Runtime` (effects.md §6.6).");
-    ("@program$filesystem", "The running program's filesystem, a `@filesystem$Filesystem` (effects.md §6.7).");
   ]
 
 let control_flow =
@@ -373,6 +362,6 @@ let hidden =
        function it receives (concurrency.md §6.5)." );
   ]
 
-let all = namespaces @ types @ values @ control_flow @ operators @ math @ methods @ constructors @ hidden
+let all = namespaces @ types @ control_flow @ operators @ math @ methods @ constructors @ hidden
 
 let find spelling = List.assoc_opt spelling all

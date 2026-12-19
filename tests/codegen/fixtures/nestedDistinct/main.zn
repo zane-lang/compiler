@@ -11,12 +11,18 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(holds Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, holds Bool) mut {
 	@controlflow$branch(holds, {
-		@program$console!print(String.escaped("yes\n"));
+		this.console!print(String.escaped("yes\n"));
 	});
 	@controlflow$branch(@operators$not(holds), {
-		@program$console!print(String.escaped("no\n"));
+		this.console!print(String.escaped("no\n"));
 	});
 	return Unit();
 }
@@ -46,12 +52,12 @@ Int got(this Owned) => this.n;
 
 Int peek(r &Owned) => r.n;
 
-Unit main() {
+Unit main(out Out) {
 	t Twice(Int(3), Int(8));
-	check(@operators$equal(t:sum(), Int(11)));
-	check(@operators$equal(t.a, Int(3)));
+	out!check(@operators$equal(t:sum(), Int(11)));
+	out!check(@operators$equal(t.a, Int(3)));
 	o Owned(Int(5));
-	check(@operators$equal(o:got(), Int(5)));
-	check(@operators$equal(peek(o), Int(5)));
+	out!check(@operators$equal(o:got(), Int(5)));
+	out!check(@operators$equal(peek(o), Int(5)));
 	return Unit();
 }

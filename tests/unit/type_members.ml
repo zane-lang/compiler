@@ -125,7 +125,12 @@ let definitions check =
         ("D", [ p ], Types.Distinct (Ty.Param p), None);
         ("E", [], Types.Enum [ "a"; "b" ], Some false);
         ("R", [], Types.Struct [], Some true);
-        ("H", [], Types.Handle { Tst.Handle.c_type = "FILE"; set = None; free = None }, Some true);
+        ("H", [], Types.Handle { Tst.Handle.c_type = "FILE"; set = None; free = Some "fclose"; extern = None }, Some true);
+        ( "C",
+          [],
+          Types.Handle
+            { Tst.Handle.c_type = "log_t"; set = None; free = None; extern = Some { Tst.Handle.global = "log"; init = None } },
+          Some true );
       ]
   in
   let s = Ty.Named (id "S", [ Ty.Type i64 ]) in
@@ -152,7 +157,8 @@ let definitions check =
     && not (Types.is_reference types (Ty.Named (id "D", [ Ty.Type i64 ]))));
   check "an `&` is a reference, and a value type is a value"
     (Types.is_reference types (Ty.Reference i64) && Types.is_value types i64 && not (Types.is_value types (Ty.Reference i64)));
-  check "a handle with no free function is a capability" (Types.is_capability types (Ty.Named (id "H", [])));
+  check "an `#extern` type is a capability, and a handle is not"
+    (Types.is_capability types (Ty.Named (id "C", [])) && not (Types.is_capability types (Ty.Named (id "H", []))));
   check "a distinct type's underlying type"
     (Ty.same (Types.underlying types (Ty.Named (id "D", [ Ty.Type s ]))) s);
   (* One declaration may appear on a chain of distinct types more than once,

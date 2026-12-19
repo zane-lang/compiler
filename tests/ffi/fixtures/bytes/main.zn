@@ -31,37 +31,43 @@ Packet swap(p Packet) foreign "swap";
 U8 apply(f [U8|U8], b U8) foreign "apply";
 Packet remake(f [Packet|Packet], p Packet) foreign "remake";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
-Unit byte(b U8) {
-	show(String(I64(b)));
+Unit byte(this Out, b U8) mut {
+	this!show(String(I64(b)));
 	return Unit();
 }
 
-Unit main() {
-	byte(next(U8(41)));
-	byte(next(U8(255)));
-	byte(flip(U8(15)));
-	byte(negate(U8(1)));
-	byte(upper(U8(97)));
-	byte(echo(U8(200)));
+Unit main(out Out) {
+	out!byte(next(U8(41)));
+	out!byte(next(U8(255)));
+	out!byte(flip(U8(15)));
+	out!byte(negate(U8(1)));
+	out!byte(upper(U8(97)));
+	out!byte(echo(U8(200)));
 	xs @primitives$Array[U8, 4] = @primitives$Array([U8(1), U8(2), U8(3), U8(250)]);
 	ys @primitives$List[U8] = @primitives$List(U8);
 	ys!push(U8(255));
 	ys!push(U8(128));
-	show(String(sum(xs, ys)));
+	out!show(String(sum(xs, ys)));
 	p Packet = swap(Packet(U8(7), I32(21), U8(200)));
-	byte(p.tag);
-	show(String(p.n));
-	byte(p.low);
-	byte(apply(U8(b U8) { return U8.wrap(@operators$add(I64(b), I64(100))); }, U8(60)));
+	out!byte(p.tag);
+	out!show(String(p.n));
+	out!byte(p.low);
+	out!byte(apply(U8(b U8) { return U8.wrap(@operators$add(I64(b), I64(100))); }, U8(60)));
 	q Packet = remake(Packet(p Packet) { return Packet(p.low, @operators$add(p.n, I32(1)), p.tag); }, Packet(U8(9), I32(4), U8(254)));
-	byte(q.tag);
-	show(String(q.n));
-	byte(q.low);
+	out!byte(q.tag);
+	out!show(String(q.n));
+	out!byte(q.low);
 	return Unit();
 }

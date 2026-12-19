@@ -11,11 +11,17 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -114,28 +120,28 @@ Bool isGreen(l Light) => match (l) {
 	green => true;
 }
 
-Unit main() {
+Unit main(out Out) {
 	s ^Solo = solo(Int(41));
 	t ^Solo = bumped(s);
-	check(@operators$equal(t.x, Int(42)));
+	out!check(@operators$equal(t.x, Int(42)));
 
 	p Pair = swapped(Pair(Int(1), Int(2)));
-	check(@operators$equal(p.x, Int(2)));
-	check(@operators$equal(pairSum(p, swapped(p)), Int(6)));
+	out!check(@operators$equal(p.x, Int(2)));
+	out!check(@operators$equal(pairSum(p, swapped(p)), Int(6)));
 
 	r Triple = rotated(Triple(Int(1), Int(2), Int(3)));
-	check(@operators$equal(r.x, Int(2)));
-	check(@operators$equal(r.z, Int(1)));
-	check(@operators$equal(tripleSum(r, rotated(r)), Int(12)));
+	out!check(@operators$equal(r.x, Int(2)));
+	out!check(@operators$equal(r.z, Int(1)));
+	out!check(@operators$equal(tripleSum(r, rotated(r)), Int(12)));
 
 	m Small = reversed(Small(I32(1), I32(2), I32(3)));
-	check(@operators$equal(m.a, I32(3)));
-	check(@operators$equal(m.c, I32(1)));
+	out!check(@operators$equal(m.a, I32(3)));
+	out!check(@operators$equal(m.c, I32(1)));
 
-	check(isGreen(flipped(Light.red)));
-	check(@operators$equal(some(doubled(Maybe.some(Int(21)))), Int(42)));
-	check(@operators$equal(some(doubled(Maybe.none(Unit()))), Int(0)));
-	check(@operators$equal(first(turned(Both.pair(Pair(Int(5), Int(6))))), Int(6)));
-	check(@operators$equal(first(turned(Both.nothing(Unit()))), Int(0)));
+	out!check(isGreen(flipped(Light.red)));
+	out!check(@operators$equal(some(doubled(Maybe.some(Int(21)))), Int(42)));
+	out!check(@operators$equal(some(doubled(Maybe.none(Unit()))), Int(0)));
+	out!check(@operators$equal(first(turned(Both.pair(Pair(Int(5), Int(6))))), Int(6)));
+	out!check(@operators$equal(first(turned(Both.nothing(Unit()))), Int(0)));
 	return Unit();
 }

@@ -11,21 +11,27 @@ alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
-Unit check(ok Bool) {
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { say(yes); });
-	@controlflow$branch(@operators$not(ok), { say(no); });
+	@controlflow$branch(ok, { this!say(yes); });
+	@controlflow$branch(@operators$not(ok), { this!say(no); });
 	return Unit();
 }
 
-Int noisy(text String, value Int) {
-	say(text);
+Int noisy(this Out, text String, value Int) mut {
+	this!say(text);
 	return value;
 }
 
@@ -39,15 +45,15 @@ Weapon{ rate Int(1); damage Int(10); } => init{ rate; damage; }
 type Person = #struct {
 	name String;
 	age Int;
+	note String;
 }
 
+/// The note records the constructor's body running.
 Person{ name String("nobody"); age Int(0); } {
 	made String("made ");
-	say(made);
-	say(name);
 	end String.escaped("\n");
-	say(end);
-	return init{ name; age; }
+	note String = @operators$concat(@operators$concat(made, name), end);
+	return init{ name; age; note; }
 }
 
 type Tagged[T Type] = struct {
@@ -65,19 +71,21 @@ type Scaled = struct {
 
 Scaled{ a Int(1); b Int; by @concepts$Int; } => init{ a = @operators$multiply(a, Int(by)); b = @operators$multiply(b, Int(by)); }
 
-Unit main() {
+Unit main(out Out) {
 	w Weapon{ rate = Int(2); }
-	check(@operators$equal(w.damage, @operators$add(@operators$multiply(Int(10), w.rate), @operators$negate(Int(10)))));
-	v Weapon{ damage = noisy(String("d "), Int(3)); rate = noisy(String.escaped("r\n"), Int(4)); }
-	check(@operators$equal(@operators$add(v.damage, v.rate), Int(7)));
+	out!check(@operators$equal(w.damage, @operators$add(@operators$multiply(Int(10), w.rate), @operators$negate(Int(10)))));
+	v Weapon{ damage = out!noisy(String("d "), Int(3)); rate = out!noisy(String.escaped("r\n"), Int(4)); }
+	out!check(@operators$equal(@operators$add(v.damage, v.rate), Int(7)));
 	p Person{ age = Int(36); }
 	q Person{ name = String("ada"); }
-	check(@operators$equal(@operators$add(p.age, q.age), Int(36)));
+	out!say(p.note);
+	out!say(q.note);
+	out!check(@operators$equal(@operators$add(p.age, q.age), Int(36)));
 	g Tagged[Bool] = Tagged{ value = true; }
-	check(@operators$conjoin(g.value, @operators$equal(g.count, Int(5))));
+	out!check(@operators$conjoin(g.value, @operators$equal(g.count, Int(5))));
 	h Tagged[Int] = Tagged{ count = Int(2); value = Int(9); }
-	check(@operators$equal(@operators$add(h.value, h.count), Int(11)));
-	s Scaled{ by = 3; b = noisy(String.escaped("b\n"), Int(2)); }
-	check(@operators$equal(@operators$add(s.a, s.b), Int(9)));
+	out!check(@operators$equal(@operators$add(h.value, h.count), Int(11)));
+	s Scaled{ by = 3; b = out!noisy(String.escaped("b\n"), Int(2)); }
+	out!check(@operators$equal(@operators$add(s.a, s.b), Int(9)));
 	return Unit();
 }

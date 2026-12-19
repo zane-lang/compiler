@@ -29,20 +29,26 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit say(text String) {
-	@program$console!print(text);
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit say(this Out, text String) mut {
+	this.console!print(text);
 	return Unit();
 }
 
-Unit check(ok Bool) {
-	@controlflow$branch(ok, { say(String.escaped("yes\n")); });
-	@controlflow$branch(@operators$not(ok), { say(String.escaped("no\n")); });
+Unit check(this Out, ok Bool) mut {
+	@controlflow$branch(ok, { this!say(String.escaped("yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this!say(String.escaped("no\n")); });
 	return Unit();
 }
 
 /// Writes while it computes.
-Int loud(n Int) {
-	say(String.escaped("computing\n"));
+Int loud(this Out, n Int) mut {
+	this!say(String.escaped("computing\n"));
 	return @operators$multiply(n, Int(2));
 }
 
@@ -141,30 +147,30 @@ String repeated(word String, times Int) {
 	return out;
 }
 
-Unit main() {
-	say(String.escaped("first\n"));
-	check(@operators$equal(loud(Int(21)), Int(42)));
-	say(String.escaped("between\n"));
-	check(@operators$equal(spin(Int(3000000)), Int(3000000)));
-	check(@operators$equal(down(Int(5000)), Int(5000)));
-	say(String.escaped("after\n"));
+Unit main(out Out, runtime @runtime$Runtime) {
+	out!say(String.escaped("first\n"));
+	out!check(@operators$equal(out!loud(Int(21)), Int(42)));
+	out!say(String.escaped("between\n"));
+	out!check(@operators$equal(spin(Int(3000000)), Int(3000000)));
+	out!check(@operators$equal(down(Int(5000)), Int(5000)));
+	out!say(String.escaped("after\n"));
 
 	// A store made inside an expression that folds is still made, for the
 	// read that happens when the program runs.
 	x Int(5);
-	check(@operators$equal(double(x!bumped(Int(1))), Int(12)));
-	check(@operators$equal(x!slowly(), Int(6)));
+	out!check(@operators$equal(double(x!bumped(Int(1))), Int(12)));
+	out!check(@operators$equal(x!slowly(), Int(6)));
 
 	// A value only the running program has, and code left to run that
 	// changes a local: what it wrote is not known after it, neither to the
 	// rest of the expression nor to the code after a condition.
 	one Int = @operators$add(spin(Int(3000000)), @operators$negate(Int(2999999)));
 	y Int(5);
-	check(@operators$equal(@operators$add(y!bumped(one), y), Int(12)));
+	out!check(@operators$equal(@operators$add(y!bumped(one), y), Int(12)));
 	z Int(5);
 	if(@operators$equal(z!bumped(one), Int(0))) {
 	}
-	check(@operators$equal(z, Int(6)));
+	out!check(@operators$equal(z, Int(6)));
 
 	// Code left to run given one value's address changes that value and no
 	// other: `q` stays known past it, though the call after the check takes
@@ -172,10 +178,10 @@ Unit main() {
 	p Int(5);
 	q Int(7);
 	p!bumped(one);
-	check(@operators$equal(q, Int(7)));
+	out!check(@operators$equal(q, Int(7)));
 	q!bumped(Int(1));
-	check(@operators$equal(q, Int(8)));
-	check(@operators$equal(p, Int(6)));
+	out!check(@operators$equal(q, Int(8)));
+	out!check(@operators$equal(p, Int(6)));
 
 	// A string a `mut` call changes is stored back, and is known past code
 	// left to run that is given no address of it. So is a struct holding
@@ -184,43 +190,43 @@ Unit main() {
 	word String("hi");
 	word!shout();
 	p!bumped(one);
-	check(@operators$equal(word, String("hi!")));
+	out!check(@operators$equal(word, String("hi!")));
 	named Named(String("x"), Int(1));
 	named!rename();
 	p!bumped(one);
-	check(@operators$equal(named.name, String("x!")));
+	out!check(@operators$equal(named.name, String("x!")));
 	count Countdown = Countdown.more(Countdown.done(Unit()));
 	count!deepen();
 	p!bumped(one);
-	check(@operators$equal(depth(count), Int(2)));
+	out!check(@operators$equal(depth(count), Int(2)));
 
 	// An owner reached through a reference stored in another: code left to
 	// run that is given the other can write it.
 	counter Counter(Int(1));
 	holder Holder(counter);
 	holder!poke(one);
-	check(@operators$equal(counter.n, Int(2)));
+	out!check(@operators$equal(counter.n, Int(2)));
 
 	// A count that folds stores what it wrote, for the slot the running
 	// program reads.
 	w Int(5);
 	@controlflow$repeat(w!bumped(Int(1)), {
 	});
-	check(@operators$equal(w!bumped(one), Int(7)));
+	out!check(@operators$equal(w!bumped(one), Int(7)));
 
 	// Seventy thousand bytes: past the size cap.
 	long String = repeated(String("0123456789"), Int(7000));
-	check(@operators$equal(long, repeated(String("0123456789"), Int(7000))));
+	out!check(@operators$equal(long, repeated(String("0123456789"), Int(7000))));
 
 	// The pool resized, and a thread count out of range, both replayed in order.
-	@program$runtime!setThreads(Int(2)) ? u {
+	runtime!setThreads(Int(2)) ? u {
 		resolve Unit();
 	}
 	refused Int(0);
-	@program$runtime!setThreads(Int(0)) ? u {
+	runtime!setThreads(Int(0)) ? u {
 		refused = Int(1);
 		resolve Unit();
 	}
-	check(@operators$equal(refused, Int(1)));
+	out!check(@operators$equal(refused, Int(1)));
 	return Unit();
 }

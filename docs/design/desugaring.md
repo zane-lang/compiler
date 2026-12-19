@@ -266,18 +266,6 @@ resolution is needed — but note what the rewrite does *not* settle: whether
 decided by what `Expr` turns out to be, and the SST does not know. It does not
 have to. Both yield the base type, which is all this rewrite claims.
 
-A foreign variable is the same rewrite with nothing to construct
-([`syntax.md`](https://github.com/zane-lang/spec/blob/8ee0f38/spec/syntax.md)
-§1.1):
-
-```
-files Fs foreign "zane_fs"   ->   files Fs = <the global zane_fs>
-```
-
-`Decl.ForeignVar` becomes a `Var` whose value is the expression
-`Foreign_global`, which nothing else makes. Semantics types it as the
-declared type, since only the declaration states what type of handle the global is, and the symbol is then a local or a package constant like any other.
-
 Every form in this section lowers to the same `Var` whether it is written in
 a body or at package scope, and the checker declares a local and a package
 constant by one rule (`lib/tst/check/declarations.ml`). The placements still

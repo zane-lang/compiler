@@ -9,7 +9,7 @@ alias String = @primitives$String;
 alias Unit = @primitives$Unit;
 
 type Obj = #handle{ cType = "obj_t"; free = "obj_free"; }
-type Cap = #handle{ cType = "cap_t"; }
+type Cap = #extern{ cType = "cap_t"; global = "cap_global"; }
 
 ^Obj make() foreign "obj_new";
 I64 named(f [I64|String]) foreign "named";

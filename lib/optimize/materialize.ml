@@ -39,6 +39,9 @@ let rec expr ?fresh (t : Ty.t) (c : V.const) : Expr.t option =
   | Ty.Void, V.Unit -> made Expr.Unit
   | Ty.Handle, V.Text s -> made (Expr.Text s)
   | Ty.Ptr, V.Func s -> made (Expr.Function s)
+  | Ty.Ptr, V.Instance g -> made (Expr.Global g)
+  (* A reference to it, converted as lowering converts one. *)
+  | Ty.Ref, V.Instance _ -> Option.bind (expr ?fresh Ty.Ptr c) (fun p -> made (Expr.Convert p))
   | (Ty.Struct ts | Ty.Packed (Ty.Struct ts)), V.Record a when List.length ts = Array.length a -> members ?fresh t ts a
   | Ty.Array (e, n), V.Record a when n = Array.length a -> members ?fresh t (List.init n (fun _ -> e)) a
   | (Ty.Sum ts | Ty.Packed (Ty.Sum ts)), V.Case (i, p) when i < List.length ts ->
@@ -98,6 +101,8 @@ let rec const (e : Expr.t) : V.const option =
   | Expr.Unit -> Some V.Unit
   | Expr.Text s -> Some (V.Text s)
   | Expr.Function s -> Some (V.Func s)
+  | Expr.Global g when V.instance_symbol g -> Some (V.Instance g)
+  | Expr.Convert ({ Expr.node = Expr.Global g; _ }) when e.Expr.ty = Ty.Ref && V.instance_symbol g -> Some (V.Instance g)
   | Expr.Case { index; payload } -> Option.map (fun p -> V.Case (index, p)) (const payload)
   | Expr.Record ms -> (
       let n =

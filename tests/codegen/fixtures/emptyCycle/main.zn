@@ -10,11 +10,17 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias Bool = @primitives$Bool;
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
-	@controlflow$branch(ok, { @program$console!print(yes); });
-	@controlflow$branch(@operators$not(ok), { @program$console!print(no); });
+	@controlflow$branch(ok, { this.console!print(yes); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(no); });
 	return Unit();
 }
 
@@ -45,10 +51,10 @@ Int read(b &B) {
 	return pin.at.value;
 }
 
-Unit main() {
+Unit main(out Out) {
 	a A(B(Int(41)));
-	check(@operators$equal(read(a.b), Int(41)));
+	out!check(@operators$equal(read(a.b), Int(41)));
 	a.b.value = Int(7);
-	check(@operators$equal(read(a.b), Int(7)));
+	out!check(@operators$equal(read(a.b), Int(7)));
 	return Unit();
 }

@@ -1,27 +1,31 @@
 └── program:
     ├── entry: zane.start
     ├── layouts[0] > layout:
+    │   ├── type: folding$Out
+    │   └── positions:
+    ├── layouts[1] > layout:
     │   ├── type: %primitives$String
     │   └── positions[0]: text @0
-    ├── layouts[1] > layout:
+    ├── layouts[2] > layout:
     │   ├── type: %primitives$I64
     │   └── positions:
-    ├── layouts[2] > layout:
+    ├── layouts[3] > layout:
     │   ├── type: %primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
-    ├── layouts[3] > layout:
+    ├── layouts[4] > layout:
     │   ├── type: %primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
-    ├── layouts[4] > layout:
+    ├── layouts[5] > layout:
     │   ├── type: folding$Countdown
     │   └── positions[0]: box @0 of folding$Countdown (4 bytes) when [0]=-2
-    ├── layouts[5] > layout:
+    ├── layouts[6] > layout:
     │   ├── type: ^%primitives$ListRef[%primitives$I64]
     │   └── positions[0]: list @0 of %primitives$I64 (8 bytes apart)
-    ├── layouts[6] > layout:
+    ├── layouts[7] > layout:
     │   ├── type: ^%primitives$ListRef[%primitives$String]
     │   └── positions[0]: list @0 of %primitives$String (24 bytes apart)
-    ├── globals[0]: zane_self : i64, imported
+    ├── globals[0]: zane.value.@instance$console : i64
+    ├── globals[1]: zane_self : i64, imported
     ├── callbacks[0] > callback:
     │   ├── symbol: folding$main()$lambda1
     │   ├── entry: folding$entry folding$main()$lambda1
@@ -40,11 +44,34 @@
     │   ├── params:
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %10
-    │       ├── body[0] > eval > call:
+    │       ├── id: %5
+    │       ├── body[0] > hold:
+    │       │   ├── local: #4
+    │       │   ├── scope: %5
+    │       │   ├── value > expand:
+    │       │   │   ├── type: {ref}
+    │       │   │   ├── label: @2
+    │       │   │   ├── result: #3
+    │       │   │   ├── body[0] > let:
+    │       │   │   │   ├── local: #1
+    │       │   │   │   └── value: global zane.value.@instance$console
+    │       │   │   ├── body[1] > assign:
+    │       │   │   │   ├── place: #3
+    │       │   │   │   └── value > escape:
+    │       │   │   │       ├── exit: @2
+    │       │   │   │       ├── value > record:
+    │       │   │   │       │   ├── type: {ref}
+    │       │   │   │       │   └── members[0] > member 0 > convert:
+    │       │   │   │       │       ├── type: ref
+    │       │   │   │       │       └── value: local #1 : ptr
+    │       │   │   │       └── layout: folding$Out
+    │       │   │   └── body[2]: leave @2
+    │       │   └── layout: folding$Out
+    │       ├── body[1] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left > binary:
@@ -53,10 +80,11 @@
     │       │       │   ├── left: 9223372036854775807 : i64
     │       │       │   └── right: 1 : i64
     │       │       └── right: 0 : i64
-    │       ├── body[1] > eval > call:
+    │       ├── body[2] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left > binary:
@@ -75,10 +103,11 @@
     │       │       │           ├── type: i64
     │       │       │           └── value: 1 : i64
     │       │       └── right: 0 : i64
-    │       ├── body[2] > eval > call:
+    │       ├── body[3] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -95,10 +124,11 @@
     │       │           └── right > flip:
     │       │               ├── type: i32
     │       │               └── value: 1 : i32
-    │       ├── body[3] > eval > call:
+    │       ├── body[4] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -107,10 +137,11 @@
     │       │       │   ├── left: 65536 : i32
     │       │       │   └── right: 65536 : i32
     │       │       └── right: 0 : i32
-    │       ├── body[4] > eval > call:
+    │       ├── body[5] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -123,27 +154,29 @@
     │       │       └── right > flip:
     │       │           ├── type: i32
     │       │           └── value: 3 : i32
-    │       ├── body[5] > let:
-    │       │   ├── local: #1
+    │       ├── body[6] > let:
+    │       │   ├── local: #6
     │       │   └── value > binary:
     │       │       ├── type: f64
     │       │       ├── op: /
     │       │       ├── left: 0x0p+0 : f64
     │       │       └── right: 0x0p+0 : f64
-    │       ├── body[6] > eval > call:
+    │       ├── body[7] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > flip:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > flip:
     │       │       ├── type: i1
     │       │       └── value > binary:
     │       │           ├── type: i1
     │       │           ├── op: ==
-    │       │           ├── left: local #1 : f64
-    │       │           └── right: local #1 : f64
-    │       ├── body[7] > eval > call:
+    │       │           ├── left: local #6 : f64
+    │       │           └── right: local #6 : f64
+    │       ├── body[8] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: *
     │       │       ├── left > flip:
@@ -151,7 +184,7 @@
     │       │       │   └── value > binary:
     │       │       │       ├── type: i1
     │       │       │       ├── op: <
-    │       │       │       ├── left: local #1 : f64
+    │       │       │       ├── left: local #6 : f64
     │       │       │       └── right: 0x1p+0 : f64
     │       │       └── right > flip:
     │       │           ├── type: i1
@@ -159,21 +192,23 @@
     │       │               ├── type: i1
     │       │               ├── op: <
     │       │               ├── left: 0x1p+0 : f64
-    │       │               └── right: local #1 : f64
-    │       ├── body[8] > eval > call:
+    │       │               └── right: local #6 : f64
+    │       ├── body[9] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > flip:
     │       │       │   ├── type: f64
     │       │       │   └── value: 0x0p+0 : f64
     │       │       └── right: 0x0p+0 : f64
-    │       ├── body[9] > eval > call:
+    │       ├── body[10] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left > binary:
@@ -184,75 +219,79 @@
     │       │       │       ├── type: f64
     │       │       │       └── value: 0x0p+0 : f64
     │       │       └── right: 0x0p+0 : f64
-    │       ├── body[10] > eval > call:
+    │       ├── body[11] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left: 0x0p+0 : f64
     │       │       └── right > expand:
     │       │           ├── type: f64
-    │       │           ├── label: @3
-    │       │           ├── result: #4
+    │       │           ├── label: @8
+    │       │           ├── result: #9
     │       │           ├── body[0] > let:
-    │       │           │   ├── local: #2
+    │       │           │   ├── local: #7
     │       │           │   └── value: 0x0p+0 : f64
     │       │           ├── body[1] > assign:
-    │       │           │   ├── place: #4
+    │       │           │   ├── place: #9
     │       │           │   └── value > binary:
     │       │           │       ├── type: f64
     │       │           │       ├── op: /
     │       │           │       ├── left: 0x1p+0 : f64
-    │       │           │       └── right: local #2 : f64
-    │       │           └── body[2]: leave @3
-    │       ├── body[11] > eval > call:
+    │       │           │       └── right: local #7 : f64
+    │       │           └── body[2]: leave @8
+    │       ├── body[12] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left > expand:
     │       │       │   ├── type: f64
-    │       │       │   ├── label: @6
-    │       │       │   ├── result: #7
+    │       │       │   ├── label: @11
+    │       │       │   ├── result: #12
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #5
+    │       │       │   │   ├── local: #10
     │       │       │   │   └── value > flip:
     │       │       │   │       ├── type: f64
     │       │       │   │       └── value: 0x0p+0 : f64
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #7
+    │       │       │   │   ├── place: #12
     │       │       │   │   └── value > binary:
     │       │       │   │       ├── type: f64
     │       │       │   │       ├── op: /
     │       │       │   │       ├── left: 0x1p+0 : f64
-    │       │       │   │       └── right: local #5 : f64
-    │       │       │   └── body[2]: leave @6
+    │       │       │   │       └── right: local #10 : f64
+    │       │       │   └── body[2]: leave @11
     │       │       └── right: 0x0p+0 : f64
-    │       ├── body[12] > let:
-    │       │   ├── local: #8
+    │       ├── body[13] > let:
+    │       │   ├── local: #13
     │       │   └── value: 0x0p+0 : f64
-    │       ├── body[13] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: folding$negate(this %primitives$F64)
-    │       │   └── args[0]: address of #8 : ptr
     │       ├── body[14] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$negate(this %primitives$F64)
+    │       │   └── args[0]: address of #13 : ptr
+    │       ├── body[15] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: <
     │       │       ├── left > binary:
     │       │       │   ├── type: f64
     │       │       │   ├── op: /
     │       │       │   ├── left: 0x1p+0 : f64
-    │       │       │   └── right: local #8 : f64
+    │       │       │   └── right: local #13 : f64
     │       │       └── right: 0x0p+0 : f64
-    │       ├── body[15] > eval > call:
+    │       ├── body[16] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: *
     │       │       ├── left > binary:
@@ -267,38 +306,40 @@
     │       │               ├── op: *
     │       │               ├── left: true : i1
     │       │               └── right: false : i1
-    │       ├── body[16] > eval > call:
+    │       ├── body[17] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
     │       │       │   ├── args[0] > held:
-    │       │       │   │   ├── local: #11
-    │       │       │   │   ├── scope: %10
+    │       │       │   │   ├── local: #15
+    │       │       │   │   ├── scope: %5
     │       │       │   │   ├── value > call:
     │       │       │   │   │   ├── type: handle
     │       │       │   │   │   ├── fn: folding$repeated(%primitives$String, %primitives$I64)
     │       │       │   │   │   ├── args[0] > held:
-    │       │       │   │   │   │   ├── local: #9
-    │       │       │   │   │   │   ├── scope: %10
+    │       │       │   │   │   │   ├── local: #14
+    │       │       │   │   │   │   ├── scope: %5
     │       │       │   │   │   │   ├── value: "ab" : handle
     │       │       │   │   │   │   └── layout: %primitives$String
     │       │       │   │   │   └── args[1]: 3 : i64
     │       │       │   │   └── layout: %primitives$String
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #12
-    │       │       │       ├── scope: %10
+    │       │       │       ├── local: #16
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "ababab" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[17] > eval > call:
+    │       ├── body[18] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > flip:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > flip:
     │       │       ├── type: i1
     │       │       └── value > binary:
     │       │           ├── type: i1
@@ -307,56 +348,57 @@
     │       │           │   ├── type: i64
     │       │           │   ├── fn: zane_text_equal
     │       │           │   ├── args[0] > held:
-    │       │           │   │   ├── local: #15
-    │       │           │   │   ├── scope: %10
+    │       │           │   │   ├── local: #19
+    │       │           │   │   ├── scope: %5
     │       │           │   │   ├── value > runtime:
     │       │           │   │   │   ├── type: handle
     │       │           │   │   │   ├── fn: zane_text_join
     │       │           │   │   │   ├── args[0] > held:
-    │       │           │   │   │   │   ├── local: #13
-    │       │           │   │   │   │   ├── scope: %10
+    │       │           │   │   │   │   ├── local: #17
+    │       │           │   │   │   │   ├── scope: %5
     │       │           │   │   │   │   ├── value: "a" : handle
     │       │           │   │   │   │   └── layout: %primitives$String
     │       │           │   │   │   └── args[1] > held:
-    │       │           │   │   │       ├── local: #14
-    │       │           │   │   │       ├── scope: %10
+    │       │           │   │   │       ├── local: #18
+    │       │           │   │   │       ├── scope: %5
     │       │           │   │   │       ├── value: "b" : handle
     │       │           │   │   │       └── layout: %primitives$String
     │       │           │   │   └── layout: %primitives$String
     │       │           │   └── args[1] > held:
-    │       │           │       ├── local: #16
-    │       │           │       ├── scope: %10
+    │       │           │       ├── local: #20
+    │       │           │       ├── scope: %5
     │       │           │       ├── value: "ba" : handle
     │       │           │       └── layout: %primitives$String
     │       │           └── right: 1 : i64
-    │       ├── body[18] > let:
-    │       │   ├── local: #21
+    │       ├── body[19] > let:
+    │       │   ├── local: #25
     │       │   └── value > expand:
     │       │       ├── type: {i64, i64}
-    │       │       ├── label: @19
-    │       │       ├── result: #20
+    │       │       ├── label: @23
+    │       │       ├── result: #24
     │       │       ├── body[0] > let:
-    │       │       │   ├── local: #17
+    │       │       │   ├── local: #21
     │       │       │   └── value: 2 : i64
     │       │       ├── body[1] > let:
-    │       │       │   ├── local: #18
+    │       │       │   ├── local: #22
     │       │       │   └── value: 3 : i64
     │       │       ├── body[2] > assign:
-    │       │       │   ├── place: #20
+    │       │       │   ├── place: #24
     │       │       │   └── value > record:
     │       │       │       ├── type: {i64, i64}
-    │       │       │       ├── members[0] > member 0: local #17 : i64
-    │       │       │       └── members[1] > member 1: local #18 : i64
-    │       │       └── body[3]: leave @19
-    │       ├── body[19] > eval > call:
-    │       │   ├── type: void
-    │       │   ├── fn: folding$scale(this folding$Vec, %primitives$I64)
-    │       │   ├── args[0]: address of #21 : ptr
-    │       │   └── args[1]: 10 : i64
+    │       │       │       ├── members[0] > member 0: local #21 : i64
+    │       │       │       └── members[1] > member 1: local #22 : i64
+    │       │       └── body[3]: leave @23
     │       ├── body[20] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$scale(this folding$Vec, %primitives$I64)
+    │       │   ├── args[0]: address of #25 : ptr
+    │       │   └── args[1]: 10 : i64
+    │       ├── body[21] > eval > call:
+    │       │   ├── type: void
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > binary:
@@ -365,65 +407,66 @@
     │       │       │   ├── left > member:
     │       │       │   │   ├── type: i64
     │       │       │   │   ├── index: 0
-    │       │       │   │   └── value: local #21 : {i64, i64}
+    │       │       │   │   └── value: local #25 : {i64, i64}
     │       │       │   └── right > member:
     │       │       │       ├── type: i64
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #21 : {i64, i64}
+    │       │       │       └── value: local #25 : {i64, i64}
     │       │       └── right: 50 : i64
-    │       ├── body[21] > eval > call:
+    │       ├── body[22] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @27
-    │       │       │   ├── result: #28
+    │       │       │   ├── label: @31
+    │       │       │   ├── result: #32
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #26
+    │       │       │   │   ├── local: #30
     │       │       │   │   └── value > case:
     │       │       │   │       ├── type: packed <{i64, i64} | f64 | void>
     │       │       │   │       ├── index: 0
     │       │       │   │       └── payload > expand:
     │       │       │   │           ├── type: {i64, i64}
-    │       │       │   │           ├── label: @24
-    │       │       │   │           ├── result: #25
+    │       │       │   │           ├── label: @28
+    │       │       │   │           ├── result: #29
     │       │       │   │           ├── body[0] > let:
-    │       │       │   │           │   ├── local: #22
+    │       │       │   │           │   ├── local: #26
     │       │       │   │           │   └── value: 4 : i64
     │       │       │   │           ├── body[1] > let:
-    │       │       │   │           │   ├── local: #23
+    │       │       │   │           │   ├── local: #27
     │       │       │   │           │   └── value: 5 : i64
     │       │       │   │           ├── body[2] > assign:
-    │       │       │   │           │   ├── place: #25
+    │       │       │   │           │   ├── place: #29
     │       │       │   │           │   └── value > record:
     │       │       │   │           │       ├── type: {i64, i64}
-    │       │       │   │           │       ├── members[0] > member 0: local #22 : i64
-    │       │       │   │           │       └── members[1] > member 1: local #23 : i64
-    │       │       │   │           └── body[3]: leave @24
+    │       │       │   │           │       ├── members[0] > member 0: local #26 : i64
+    │       │       │   │           │       └── members[1] > member 1: local #27 : i64
+    │       │       │   │           └── body[3]: leave @28
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #28
+    │       │       │   │   ├── place: #32
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @29
-    │       │       │   │       ├── result: #30
+    │       │       │   │       ├── label: @33
+    │       │       │   │       ├── result: #34
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #31
-    │       │       │   │       │   └── value: address of #26 : ptr
+    │       │       │   │       │   ├── local: #35
+    │       │       │   │       │   └── value: address of #30 : ptr
     │       │       │   │       └── body[1] > switch:
     │       │       │   │           ├── value > deref:
     │       │       │   │           │   ├── type: packed <{i64, i64} | f64 | void>
-    │       │       │   │           │   └── ptr: local #31 : ptr
+    │       │       │   │           │   └── ptr: local #35 : ptr
     │       │       │   │           ├── cases[0] > case 0[0] > let:
-    │       │       │   │           │   ├── local: #32
+    │       │       │   │           │   ├── local: #36
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | void>
     │       │       │   │           │       ├── path: 0
-    │       │       │   │           │       └── base: local #31 : ptr
+    │       │       │   │           │       └── base: local #35 : ptr
     │       │       │   │           ├── cases[0] > case 0[1] > assign:
-    │       │       │   │           │   ├── place: #30
+    │       │       │   │           │   ├── place: #34
     │       │       │   │           │   └── value > binary:
     │       │       │   │           │       ├── type: i64
     │       │       │   │           │       ├── op: +
@@ -432,75 +475,76 @@
     │       │       │   │           │       │   ├── index: 0
     │       │       │   │           │       │   └── value > deref:
     │       │       │   │           │       │       ├── type: {i64, i64}
-    │       │       │   │           │       │       └── ptr: local #32 : ptr
+    │       │       │   │           │       │       └── ptr: local #36 : ptr
     │       │       │   │           │       └── right > member:
     │       │       │   │           │           ├── type: i64
     │       │       │   │           │           ├── index: 1
     │       │       │   │           │           └── value > deref:
     │       │       │   │           │               ├── type: {i64, i64}
-    │       │       │   │           │               └── ptr: local #32 : ptr
-    │       │       │   │           ├── cases[0] > case 0[2]: leave @29
+    │       │       │   │           │               └── ptr: local #36 : ptr
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @33
     │       │       │   │           ├── cases[1] > case 1[0] > let:
-    │       │       │   │           │   ├── local: #33
+    │       │       │   │           │   ├── local: #37
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | void>
     │       │       │   │           │       ├── path: 1
-    │       │       │   │           │       └── base: local #31 : ptr
+    │       │       │   │           │       └── base: local #35 : ptr
     │       │       │   │           ├── cases[1] > case 1[1] > assign:
-    │       │       │   │           │   ├── place: #30
+    │       │       │   │           │   ├── place: #34
     │       │       │   │           │   └── value: 0 : i64
-    │       │       │   │           ├── cases[1] > case 1[2]: leave @29
+    │       │       │   │           ├── cases[1] > case 1[2]: leave @33
     │       │       │   │           ├── cases[2] > case 2[0] > let:
-    │       │       │   │           │   ├── local: #34
+    │       │       │   │           │   ├── local: #38
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | void>
     │       │       │   │           │       ├── path: 2
-    │       │       │   │           │       └── base: local #31 : ptr
+    │       │       │   │           │       └── base: local #35 : ptr
     │       │       │   │           ├── cases[2] > case 2[1] > assign:
-    │       │       │   │           │   ├── place: #30
+    │       │       │   │           │   ├── place: #34
     │       │       │   │           │   └── value > flip:
     │       │       │   │           │       ├── type: i64
     │       │       │   │           │       └── value: 1 : i64
-    │       │       │   │           └── cases[2] > case 2[2]: leave @29
-    │       │       │   └── body[2]: leave @27
+    │       │       │   │           └── cases[2] > case 2[2]: leave @33
+    │       │       │   └── body[2]: leave @31
     │       │       └── right: 9 : i64
-    │       ├── body[22] > eval > call:
+    │       ├── body[23] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @36
-    │       │       │   ├── result: #37
+    │       │       │   ├── label: @40
+    │       │       │   ├── result: #41
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #35
+    │       │       │   │   ├── local: #39
     │       │       │   │   └── value > case:
     │       │       │   │       ├── type: packed <{i64, i64} | f64 | void>
     │       │       │   │       ├── index: 2
     │       │       │   │       └── payload: unit : void
     │       │       │   ├── body[1] > assign:
-    │       │       │   │   ├── place: #37
+    │       │       │   │   ├── place: #41
     │       │       │   │   └── value > expand:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── label: @38
-    │       │       │   │       ├── result: #39
+    │       │       │   │       ├── label: @42
+    │       │       │   │       ├── result: #43
     │       │       │   │       ├── body[0] > let:
-    │       │       │   │       │   ├── local: #40
-    │       │       │   │       │   └── value: address of #35 : ptr
+    │       │       │   │       │   ├── local: #44
+    │       │       │   │       │   └── value: address of #39 : ptr
     │       │       │   │       └── body[1] > switch:
     │       │       │   │           ├── value > deref:
     │       │       │   │           │   ├── type: packed <{i64, i64} | f64 | void>
-    │       │       │   │           │   └── ptr: local #40 : ptr
+    │       │       │   │           │   └── ptr: local #44 : ptr
     │       │       │   │           ├── cases[0] > case 0[0] > let:
-    │       │       │   │           │   ├── local: #41
+    │       │       │   │           │   ├── local: #45
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | void>
     │       │       │   │           │       ├── path: 0
-    │       │       │   │           │       └── base: local #40 : ptr
+    │       │       │   │           │       └── base: local #44 : ptr
     │       │       │   │           ├── cases[0] > case 0[1] > assign:
-    │       │       │   │           │   ├── place: #39
+    │       │       │   │           │   ├── place: #43
     │       │       │   │           │   └── value > binary:
     │       │       │   │           │       ├── type: i64
     │       │       │   │           │       ├── op: +
@@ -509,44 +553,45 @@
     │       │       │   │           │       │   ├── index: 0
     │       │       │   │           │       │   └── value > deref:
     │       │       │   │           │       │       ├── type: {i64, i64}
-    │       │       │   │           │       │       └── ptr: local #41 : ptr
+    │       │       │   │           │       │       └── ptr: local #45 : ptr
     │       │       │   │           │       └── right > member:
     │       │       │   │           │           ├── type: i64
     │       │       │   │           │           ├── index: 1
     │       │       │   │           │           └── value > deref:
     │       │       │   │           │               ├── type: {i64, i64}
-    │       │       │   │           │               └── ptr: local #41 : ptr
-    │       │       │   │           ├── cases[0] > case 0[2]: leave @38
+    │       │       │   │           │               └── ptr: local #45 : ptr
+    │       │       │   │           ├── cases[0] > case 0[2]: leave @42
     │       │       │   │           ├── cases[1] > case 1[0] > let:
-    │       │       │   │           │   ├── local: #42
+    │       │       │   │           │   ├── local: #46
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | void>
     │       │       │   │           │       ├── path: 1
-    │       │       │   │           │       └── base: local #40 : ptr
+    │       │       │   │           │       └── base: local #44 : ptr
     │       │       │   │           ├── cases[1] > case 1[1] > assign:
-    │       │       │   │           │   ├── place: #39
+    │       │       │   │           │   ├── place: #43
     │       │       │   │           │   └── value: 0 : i64
-    │       │       │   │           ├── cases[1] > case 1[2]: leave @38
+    │       │       │   │           ├── cases[1] > case 1[2]: leave @42
     │       │       │   │           ├── cases[2] > case 2[0] > let:
-    │       │       │   │           │   ├── local: #43
+    │       │       │   │           │   ├── local: #47
     │       │       │   │           │   └── value > offset:
     │       │       │   │           │       ├── within: packed <{i64, i64} | f64 | void>
     │       │       │   │           │       ├── path: 2
-    │       │       │   │           │       └── base: local #40 : ptr
+    │       │       │   │           │       └── base: local #44 : ptr
     │       │       │   │           ├── cases[2] > case 2[1] > assign:
-    │       │       │   │           │   ├── place: #39
+    │       │       │   │           │   ├── place: #43
     │       │       │   │           │   └── value > flip:
     │       │       │   │           │       ├── type: i64
     │       │       │   │           │       └── value: 1 : i64
-    │       │       │   │           └── cases[2] > case 2[2]: leave @38
-    │       │       │   └── body[2]: leave @36
+    │       │       │   │           └── cases[2] > case 2[2]: leave @42
+    │       │       │   └── body[2]: leave @40
     │       │       └── right > flip:
     │       │           ├── type: i64
     │       │           └── value: 1 : i64
-    │       ├── body[23] > eval > call:
+    │       ├── body[24] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -554,10 +599,11 @@
     │       │       │   ├── fn: folding$copied()
     │       │       │   └── args:
     │       │       └── right: 1 : i64
-    │       ├── body[24] > eval > call:
+    │       ├── body[25] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -565,26 +611,27 @@
     │       │       │   ├── fn: folding$unchanged(folding$Vec)
     │       │       │   └── args[0] > expand:
     │       │       │       ├── type: {i64, i64}
-    │       │       │       ├── label: @46
-    │       │       │       ├── result: #47
+    │       │       │       ├── label: @50
+    │       │       │       ├── result: #51
     │       │       │       ├── body[0] > let:
-    │       │       │       │   ├── local: #44
+    │       │       │       │   ├── local: #48
     │       │       │       │   └── value: 1 : i64
     │       │       │       ├── body[1] > let:
-    │       │       │       │   ├── local: #45
+    │       │       │       │   ├── local: #49
     │       │       │       │   └── value: 2 : i64
     │       │       │       ├── body[2] > assign:
-    │       │       │       │   ├── place: #47
+    │       │       │       │   ├── place: #51
     │       │       │       │   └── value > record:
     │       │       │       │       ├── type: {i64, i64}
-    │       │       │       │       ├── members[0] > member 0: local #44 : i64
-    │       │       │       │       └── members[1] > member 1: local #45 : i64
-    │       │       │       └── body[3]: leave @46
+    │       │       │       │       ├── members[0] > member 0: local #48 : i64
+    │       │       │       │       └── members[1] > member 1: local #49 : i64
+    │       │       │       └── body[3]: leave @50
     │       │       └── right: 1 : i64
-    │       ├── body[25] > eval > call:
+    │       ├── body[26] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -593,10 +640,11 @@
     │       │       │   ├── args[0]: 7 : i64
     │       │       │   └── args[1]: 0 : i64
     │       │       └── right: 107 : i64
-    │       ├── body[26] > eval > call:
+    │       ├── body[27] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -605,10 +653,11 @@
     │       │       │   ├── args[0]: 8 : i64
     │       │       │   └── args[1]: 2 : i64
     │       │       └── right: 4 : i64
-    │       ├── body[27] > eval > call:
+    │       ├── body[28] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -616,10 +665,11 @@
     │       │       │   ├── fn: folding$fib(%primitives$I64)
     │       │       │   └── args[0]: 20 : i64
     │       │       └── right: 6765 : i64
-    │       ├── body[28] > eval > call:
+    │       ├── body[29] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -627,10 +677,11 @@
     │       │       │   ├── fn: folding$squares(%primitives$I64)
     │       │       │   └── args[0]: 10 : i64
     │       │       └── right: 385 : i64
-    │       ├── body[29] > eval > call:
+    │       ├── body[30] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -638,75 +689,78 @@
     │       │       │   ├── fn: folding$boxed(%primitives$I64)
     │       │       │   └── args[0]: 5 : i64
     │       │       └── right: 5 : i64
-    │       ├── body[30] > hold:
-    │       │   ├── local: #48
-    │       │   ├── scope: %10
+    │       ├── body[31] > hold:
+    │       │   ├── local: #52
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: folding$upTo(%primitives$I64)
     │       │   │   └── args[0]: 4 : i64
     │       │   └── layout: %primitives$ListRef[%primitives$I64]
-    │       ├── body[31] > eval > call:
+    │       ├── body[32] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: folding$sum(&%primitives$ListRef[%primitives$I64])
-    │       │       │   └── args[0]: address of #48 : ptr
+    │       │       │   └── args[0]: address of #52 : ptr
     │       │       └── right: 10 : i64
-    │       ├── body[32] > eval > push:
-    │       │   ├── list: address of #48 : ptr
+    │       ├── body[33] > eval > push:
+    │       │   ├── list: address of #52 : ptr
     │       │   ├── value: 10 : i64
     │       │   ├── stride: 8
     │       │   └── layout: %primitives$I64
-    │       ├── body[33] > let:
-    │       │   ├── local: #49
-    │       │   └── value: 1 : i64
     │       ├── body[34] > let:
-    │       │   ├── local: #50
+    │       │   ├── local: #53
+    │       │   └── value: 1 : i64
+    │       ├── body[35] > let:
+    │       │   ├── local: #54
     │       │   └── value: 7 : i64
-    │       ├── body[35] > store:
+    │       ├── body[36] > store:
     │       │   ├── address > runtime:
     │       │   │   ├── type: ptr
     │       │   │   ├── fn: zane_list_at
-    │       │   │   ├── args[0]: address of #48 : ptr
-    │       │   │   ├── args[1]: local #49 : i64
+    │       │   │   ├── args[0]: address of #52 : ptr
+    │       │   │   ├── args[1]: local #53 : i64
     │       │   │   └── args[2]: 8 : i64
-    │       │   └── value: local #50 : i64
-    │       ├── body[36] > eval > call:
+    │       │   └── value: local #54 : i64
+    │       ├── body[37] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: folding$sum(&%primitives$ListRef[%primitives$I64])
-    │       │       │   └── args[0]: address of #48 : ptr
+    │       │       │   └── args[0]: address of #52 : ptr
     │       │       └── right: 26 : i64
-    │       ├── body[37] > hold:
-    │       │   ├── local: #51
-    │       │   ├── scope: %10
+    │       ├── body[38] > hold:
+    │       │   ├── local: #55
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: handle16
     │       │   │   ├── fn: folding$words()
     │       │   │   └── args:
     │       │   └── layout: %primitives$ListRef[%primitives$String]
-    │       ├── body[38] > eval > call:
+    │       ├── body[39] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > runtime:
     │       │       │   ├── type: i64
     │       │       │   ├── fn: zane_text_equal
     │       │       │   ├── args[0] > held:
-    │       │       │   │   ├── local: #52
-    │       │       │   │   ├── scope: %10
+    │       │       │   │   ├── local: #56
+    │       │       │   │   ├── scope: %5
     │       │       │   │   ├── value > runtime:
     │       │       │   │   │   ├── type: handle
     │       │       │   │   │   ├── fn: zane_text_join
@@ -715,7 +769,7 @@
     │       │       │   │   │   │   └── ptr > runtime:
     │       │       │   │   │   │       ├── type: ptr
     │       │       │   │   │   │       ├── fn: zane_list_at
-    │       │       │   │   │   │       ├── args[0]: address of #51 : ptr
+    │       │       │   │   │   │       ├── args[0]: address of #55 : ptr
     │       │       │   │   │   │       ├── args[1]: 1 : i64
     │       │       │   │   │   │       └── args[2]: 24 : i64
     │       │       │   │   │   └── args[1] > deref:
@@ -723,25 +777,26 @@
     │       │       │   │   │       └── ptr > runtime:
     │       │       │   │   │           ├── type: ptr
     │       │       │   │   │           ├── fn: zane_list_at
-    │       │       │   │   │           ├── args[0]: address of #51 : ptr
+    │       │       │   │   │           ├── args[0]: address of #55 : ptr
     │       │       │   │   │           ├── args[1]: 2 : i64
     │       │       │   │   │           └── args[2]: 24 : i64
     │       │       │   │   └── layout: %primitives$String
     │       │       │   └── args[1] > held:
-    │       │       │       ├── local: #53
-    │       │       │       ├── scope: %10
+    │       │       │       ├── local: #57
+    │       │       │       ├── scope: %5
     │       │       │       ├── value: "folded" : handle
     │       │       │       └── layout: %primitives$String
     │       │       └── right: 1 : i64
-    │       ├── body[39] > eval > push:
-    │       │   ├── list: address of #51 : ptr
+    │       ├── body[40] > eval > push:
+    │       │   ├── list: address of #55 : ptr
     │       │   ├── value: "!" : handle
     │       │   ├── stride: 24
     │       │   └── layout: %primitives$String
-    │       ├── body[40] > eval > call:
+    │       ├── body[41] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > convert:
@@ -749,45 +804,46 @@
     │       │       │   └── value > member:
     │       │       │       ├── type: i32
     │       │       │       ├── index: 1
-    │       │       │       └── value: local #51 : handle16
+    │       │       │       └── value: local #55 : handle16
     │       │       └── right: 3 : i64
-    │       ├── body[41] > hold:
-    │       │   ├── local: #54
-    │       │   ├── scope: %10
+    │       ├── body[42] > hold:
+    │       │   ├── local: #58
+    │       │   ├── scope: %5
     │       │   ├── value > call:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── fn: folding$countdown(%primitives$I64)
     │       │   │   └── args[0]: 3 : i64
     │       │   └── layout: folding$Countdown
-    │       ├── body[42] > eval > call:
+    │       ├── body[43] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @57
-    │       │       │   ├── result: #58
+    │       │       │   ├── label: @61
+    │       │       │   ├── result: #62
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #59
-    │       │       │   │   └── value: address of #54 : ptr
+    │       │       │   │   ├── local: #63
+    │       │       │   │   └── value: address of #58 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: <void | box32>
-    │       │       │       │   └── ptr: local #59 : ptr
+    │       │       │       │   └── ptr: local #63 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #60
+    │       │       │       │   ├── local: #64
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: <void | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #59 : ptr
+    │       │       │       │       └── base: local #63 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #58
+    │       │       │       │   ├── place: #62
     │       │       │       │   └── value: 0 : i64
-    │       │       │       ├── cases[0] > case 0[2]: leave @57
+    │       │       │       ├── cases[0] > case 0[2]: leave @61
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #61
+    │       │       │       │   ├── local: #65
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -795,9 +851,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: <void | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #59 : ptr
+    │       │       │       │               └── base: local #63 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #58
+    │       │       │       │   ├── place: #62
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -807,11 +863,11 @@
     │       │       │       │           ├── fn: folding$depth(folding$Countdown)
     │       │       │       │           └── args[0] > deref:
     │       │       │       │               ├── type: <void | box32>
-    │       │       │       │               └── ptr: local #61 : ptr
-    │       │       │       └── cases[1] > case 1[2]: leave @57
+    │       │       │       │               └── ptr: local #65 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @61
     │       │       └── right: 3 : i64
-    │       ├── body[43] > overwrite:
-    │       │   ├── address: address of #54 : ptr
+    │       ├── body[44] > overwrite:
+    │       │   ├── address: address of #58 : ptr
     │       │   ├── value > case:
     │       │   │   ├── type: <void | box32>
     │       │   │   ├── index: 1
@@ -820,39 +876,40 @@
     │       │   │       └── value > box:
     │       │   │           ├── value > copy:
     │       │   │           │   ├── type: <void | box32>
-    │       │   │           │   ├── value: local #54 : <void | box32>
+    │       │   │           │   ├── value: local #58 : <void | box32>
     │       │   │           │   └── layout: folding$Countdown
     │       │   │           └── layout: folding$Countdown
     │       │   └── layout: folding$Countdown
-    │       ├── body[44] > eval > call:
+    │       ├── body[45] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @64
-    │       │       │   ├── result: #65
+    │       │       │   ├── label: @68
+    │       │       │   ├── result: #69
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #66
-    │       │       │   │   └── value: address of #54 : ptr
+    │       │       │   │   ├── local: #70
+    │       │       │   │   └── value: address of #58 : ptr
     │       │       │   └── body[1] > switch:
     │       │       │       ├── value > deref:
     │       │       │       │   ├── type: <void | box32>
-    │       │       │       │   └── ptr: local #66 : ptr
+    │       │       │       │   └── ptr: local #70 : ptr
     │       │       │       ├── cases[0] > case 0[0] > let:
-    │       │       │       │   ├── local: #67
+    │       │       │       │   ├── local: #71
     │       │       │       │   └── value > offset:
     │       │       │       │       ├── within: <void | box32>
     │       │       │       │       ├── path: 0
-    │       │       │       │       └── base: local #66 : ptr
+    │       │       │       │       └── base: local #70 : ptr
     │       │       │       ├── cases[0] > case 0[1] > assign:
-    │       │       │       │   ├── place: #65
+    │       │       │       │   ├── place: #69
     │       │       │       │   └── value: 0 : i64
-    │       │       │       ├── cases[0] > case 0[2]: leave @64
+    │       │       │       ├── cases[0] > case 0[2]: leave @68
     │       │       │       ├── cases[1] > case 1[0] > let:
-    │       │       │       │   ├── local: #68
+    │       │       │       │   ├── local: #72
     │       │       │       │   └── value > convert:
     │       │       │       │       ├── type: ptr
     │       │       │       │       └── value > deref:
@@ -860,9 +917,9 @@
     │       │       │       │           └── ptr > offset:
     │       │       │       │               ├── within: <void | box32>
     │       │       │       │               ├── path: 1
-    │       │       │       │               └── base: local #66 : ptr
+    │       │       │       │               └── base: local #70 : ptr
     │       │       │       ├── cases[1] > case 1[1] > assign:
-    │       │       │       │   ├── place: #65
+    │       │       │       │   ├── place: #69
     │       │       │       │   └── value > binary:
     │       │       │       │       ├── type: i64
     │       │       │       │       ├── op: +
@@ -872,40 +929,42 @@
     │       │       │       │           ├── fn: folding$depth(folding$Countdown)
     │       │       │       │           └── args[0] > deref:
     │       │       │       │               ├── type: <void | box32>
-    │       │       │       │               └── ptr: local #68 : ptr
-    │       │       │       └── cases[1] > case 1[2]: leave @64
+    │       │       │       │               └── ptr: local #72 : ptr
+    │       │       │       └── cases[1] > case 1[2]: leave @68
     │       │       └── right: 4 : i64
-    │       ├── body[45] > eval > call:
+    │       ├── body[46] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > expand:
     │       │       │   ├── type: i64
-    │       │       │   ├── label: @71
-    │       │       │   ├── result: #72
+    │       │       │   ├── label: @75
+    │       │       │   ├── result: #76
     │       │       │   ├── body[0] > let:
-    │       │       │   │   ├── local: #69
+    │       │       │   │   ├── local: #73
     │       │       │   │   └── value: function folding$main()$lambda1
     │       │       │   ├── body[1] > let:
-    │       │       │   │   ├── local: #70
+    │       │       │   │   ├── local: #74
     │       │       │   │   └── value: 2 : i64
     │       │       │   ├── body[2] > assign:
-    │       │       │   │   ├── place: #72
+    │       │       │   │   ├── place: #76
     │       │       │   │   └── value > call value:
     │       │       │   │       ├── type: i64
-    │       │       │   │       ├── fn: local #69 : ptr
+    │       │       │   │       ├── fn: local #73 : ptr
     │       │       │   │       └── args[0] > call value:
     │       │       │   │           ├── type: i64
-    │       │       │   │           ├── fn: local #69 : ptr
-    │       │       │   │           └── args[0]: local #70 : i64
-    │       │       │   └── body[3]: leave @71
+    │       │       │   │           ├── fn: local #73 : ptr
+    │       │       │   │           └── args[0]: local #74 : i64
+    │       │       │   └── body[3]: leave @75
     │       │       └── right: 18 : i64
-    │       ├── body[46] > eval > call:
+    │       ├── body[47] > eval > call:
     │       │   ├── type: void
-    │       │   ├── fn: folding$check(%primitives$Bool)
-    │       │   └── args[0] > binary:
+    │       │   ├── fn: folding$check(this folding$Out, %primitives$Bool)
+    │       │   ├── args[0]: address of #4 : ptr
+    │       │   └── args[1] > binary:
     │       │       ├── type: i1
     │       │       ├── op: ==
     │       │       ├── left > call:
@@ -913,37 +972,38 @@
     │       │       │   ├── fn: folding$pair(%primitives$I64)
     │       │       │   └── args[0]: 10 : i64
     │       │       └── right: 89 : i64
-    │       └── body[47] > return: unit : void
+    │       └── body[48] > return: unit : void
     ├── funcs[2] > func:
-    │   ├── symbol: folding$check(%primitives$Bool)
-    │   ├── params[0]: local #1 : i1
+    │   ├── symbol: folding$check(this folding$Out, %primitives$Bool)
+    │   ├── params[0]: local #1 : ptr
+    │   ├── params[1]: local #2 : i1
     │   ├── ret: void
     │   └── body[0] > scope:
-    │       ├── id: %3
+    │       ├── id: %4
     │       ├── body[0] > hold:
-    │       │   ├── local: #2
-    │       │   ├── scope: %3
+    │       │   ├── local: #3
+    │       │   ├── scope: %4
     │       │   ├── value: "yes\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[1] > hold:
-    │       │   ├── local: #4
-    │       │   ├── scope: %3
+    │       │   ├── local: #5
+    │       │   ├── scope: %4
     │       │   ├── value: "no\n" : handle
     │       │   └── layout: %primitives$String
     │       ├── body[2] > if:
-    │       │   ├── cond: local #1 : i1
+    │       │   ├── cond: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #2 : handle
+    │       │       └── args[0]: local #3 : handle
     │       ├── body[3] > if:
     │       │   ├── cond > flip:
     │       │   │   ├── type: i1
-    │       │   │   └── value: local #1 : i1
+    │       │   │   └── value: local #2 : i1
     │       │   └── body[0] > eval > runtime:
     │       │       ├── type: void
     │       │       ├── fn: zane_print
-    │       │       └── args[0]: local #4 : handle
+    │       │       └── args[0]: local #5 : handle
     │       └── body[4] > return: unit : void
     ├── funcs[3] > func:
     │   ├── symbol: folding$negate(this %primitives$F64)

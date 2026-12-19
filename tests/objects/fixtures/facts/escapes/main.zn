@@ -23,8 +23,8 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 
 /// The `n`th argument, or `fallback` when there is none or it spells no
 /// integer.
-Int argument(n Int, fallback Int) {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int argument(runtime @runtime$Runtime, n Int, fallback Int) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), n), {
 		return fallback;
 	});
@@ -67,8 +67,8 @@ Int first(from Int, until Int) {
 	return Int(0);
 }
 
-Unit main() {
-	n Int = argument(Int(1), Int(40));
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	n Int = argument(runtime, Int(1), Int(40));
 	escaped Int(0);
 	x Int(0);
 	x!to(@operators$add(n, @operators$negate(Int(1)))) {
@@ -77,6 +77,6 @@ Unit main() {
 			escaped = @operators$add(escaped, Int(1));
 		});
 	}
-	@program$console!print(@operators$concat(@operators$concat(String(escaped), String(" ")), @operators$concat(String(first(Int(8), argument(Int(2), Int(20)))), String.escaped("\n"))));
+	console!print(@operators$concat(@operators$concat(String(escaped), String(" ")), @operators$concat(String(first(Int(8), argument(runtime, Int(2), Int(20)))), String.escaped("\n"))));
 	return Unit();
 }

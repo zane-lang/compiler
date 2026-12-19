@@ -1,40 +1,60 @@
-File "fixtures/reject/variables/app/main.zn", line 20, characters 8-15:
-20 | rooted ^lib$Io foreign "io_global";
-   |        ^^^^^^^
-Error: `^lib$Io` is a roaming owner, and `^` is written only on a local, a parameter or a return type, so it cannot be a constant
-File "fixtures/reject/variables/app/main.zn", line 21, characters 9-13:
-21 | unknown Nope foreign "io_global";
-   |         ^^^^
-Error: no type named `Nope` is in scope
-File "fixtures/reject/variables/app/main.zn", line 24, characters 32-45:
-24 |     notCapability Data foreign "data_global";
-   |                                ^^^^^^^^^^^^^
-Error: a foreign variable's type is a foreign capability, and `app$Data` has a free function, so it owns what it refers to (ffi.md §5.1)
-File "fixtures/reject/variables/app/main.zn", line 25, characters 27-40:
-25 |     notHandle I64 foreign "data_global";
-   |                           ^^^^^^^^^^^^^
-Error: a foreign variable's type is a foreign capability, a `#handle` without a free function, and `@primitives$I64` is not one (ffi.md §5.1)
-File "fixtures/reject/variables/app/main.zn", line 26, characters 28-37:
-26 |     missing lib$Io foreign "nowhere";
-   |                            ^^^^^^^^^
+File "fixtures/reject/variables/app/main.zn", line 38, characters 22-34:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+   |                      ^^^^^^^^^^^^
+Error: the parameters `io` and `again` of `main` both resolve to the capability type `lib$Io`, which has one instance (effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 38, characters 45-69:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the parameters `out` and `console` of `main` both resolve to the capability type `@runtime$Console`, which has one instance (effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 38, characters 71-78:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+   |                                                                       ^^^^^^^
+Error: the parameter `two` of `main` has a type with constructors from `&`s to two capability types, `@runtime$Console` and `@runtime$Runtime`, so it resolves to neither (effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 38, characters 80-89:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+   |                                                                                ^^^^^^^^^
+Error: every parameter of `main` is a capability parameter, and `data` is of type `app$Data`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
+File "fixtures/reject/variables/app/main.zn", line 38, characters 91-96:
+38 | Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
+   |                                                                                           ^^^^^
+Error: every parameter of `main` is a capability parameter, and `n` is of type `@primitives$I64`, which is neither a capability type nor a wrapper of one: a type with one constructor, from an `&` to a capability type (packages.md §6.2, effects.md §6.1)
+File "fixtures/reject/variables/lib/lib.zn", line 17, characters 1-62:
+17 | type Missing = #extern{ cType = "io_t"; global = "nowhere"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: no interface header of `lib` declares a global `nowhere` with external linkage (ffi.md §5.1)
-File "fixtures/reject/variables/app/main.zn", line 27, characters 30-43:
-27 |     undefined lib$Io foreign "io_declared";
-   |                              ^^^^^^^^^^^^^
-Error: no C source of `lib` defines `io_declared`, which its interface header declares: a foreign variable names a global the package's C code defines (ffi.md §5.1)
-File "fixtures/reject/variables/app/main.zn", line 28, characters 26-37:
-28 |     local lib$Io foreign "io_thread";
-   |                          ^^^^^^^^^^^
+File "fixtures/reject/variables/lib/lib.zn", line 18, characters 1-68:
+18 | type Undefined = #extern{ cType = "io_t"; global = "io_declared"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no C source of `lib` defines `io_declared`, which its interface header declares: a foreign capability names a global the package's C code defines (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 19, characters 1-62:
+19 | type Local = #extern{ cType = "io_t"; global = "io_thread"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: `io_thread` is thread-local, a separate object on each thread, and a call that reaches it may run on any thread (ffi.md §5.1)
-File "fixtures/reject/variables/app/main.zn", line 29, characters 30-40:
-29 |     wrongType lib$Io foreign "io_other";
-   |                              ^^^^^^^^^^
-Error: `io_other` is a `struct other_t`, and `Io`'s objects are `io_t` (ffi.md §5.1)
-File "fixtures/reject/variables/app/main.zn", line 30, characters 29-42:
-30 |     constant lib$Io foreign "io_constant";
-   |                             ^^^^^^^^^^^^^
-Error: `io_constant` is a `const` `struct io_t`, and `Io`'s objects are `io_t`, which a `mut` method writes (ffi.md §5.1)
-File "fixtures/reject/variables/lib/lib.zn", line 16, characters 19-30:
-16 |     io Io foreign "io_global";
-   |                   ^^^^^^^^^^^
-Error: only the root package and the body of an exported lambda declare a foreign variable; every other package reaches a foreign capability through one passed to it (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 20, characters 1-65:
+20 | type WrongType = #extern{ cType = "io_t"; global = "io_other"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `io_other` is a `struct other_t`, and `WrongType`'s global is a `io_t` (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 21, characters 1-67:
+21 | type Constant = #extern{ cType = "io_t"; global = "io_constant"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `io_constant` is a `const` `struct io_t`, and `Constant`'s global is a `io_t`, which a `mut` method writes (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 22, characters 1-62:
+22 | type Again = #extern{ cType = "io_t"; global = "io_global"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `Again` names the global `io_global`, which the foreign capability `Io` already names: two capability types would reach one C object (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 23, characters 1-77:
+23 | type NoStart = #extern{ cType = "io_t"; global = "io_a"; init = "nowhere"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: no interface header of `lib` declares the start-up function `nowhere` as a function (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 24, characters 1-86:
+24 | type Counted = #extern{ cType = "io_t"; global = "io_b"; init = "io_start_counted"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the start-up function `io_start_counted` is `int (struct io_t *)`; it takes one non-`const` pointer to the capability's C type and returns `void`, since it reports no failure (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 25, characters 1-87:
+25 | type ConstStart = #extern{ cType = "io_t"; global = "io_c"; init = "io_start_const"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the start-up function `io_start_const` is `void (const struct io_t *)`; it takes one non-`const` pointer to the capability's C type and returns `void`, since it reports no failure (ffi.md §5.1)
+File "fixtures/reject/variables/lib/lib.zn", line 26, characters 1-80:
+26 | type Bare = #extern{ cType = "io_t"; global = "io_d"; init = "io_start_bare"; }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: the start-up function `io_start_bare` is `void (void)`; it takes one non-`const` pointer to the capability's C type and returns `void`, since it reports no failure (ffi.md §5.1)

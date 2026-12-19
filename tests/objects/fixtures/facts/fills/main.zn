@@ -35,12 +35,12 @@ List[Int] until(n Int, stop Int) {
 	return out;
 }
 
-Unit main() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	n Int = args[Int(1)]:parseI64() ?? Int(0);
 	all List[Int] = sevens(n);
 	some List[Int] = until(n, Int(2));
-	@program$console!print(String(@operators$add(all:size(), some:size())));
-	@program$console!print(String.escaped("\n"));
+	console!print(String(@operators$add(all:size(), some:size())));
+	console!print(String.escaped("\n"));
 	return Unit();
 }

@@ -47,15 +47,35 @@ type reads =
   | `Pending_blocks
   | `Provenance
   | `Set_constant_types
-  | `Set_foreign_locals
   | `Types
   | `Uses
   | `Verbs ]
 
+(* What an identifier an entry point's body binds to a capability type's
+   one instance reads as: [value], the instance, and [parameter], the
+   parameter as the language server shows it, which no checked code reads.
+   A wrapper's hidden identifier, which no program writes, has none. *)
+type instance = { value : Nodes.Expr.t; parameter : Nodes.Local.t option }
+
 type ctx = {
   file : Env.file;
   package : string;
-  is_root : bool;
+  (* The names this body binds to a capability type's one instance: an
+     entry point's capability parameters (effects.md §6.1), and the hidden
+     name a wrapper parameter's constructor is called with. *)
+  instances : (string * instance) list;
+  (* Whether this body may write the capabilities [instances] names: an
+     entry point's own body may (effects.md §3), and a lambda written in it,
+     which reads them as it reads a package constant, may not. *)
+  writes_instances : bool;
+  (* In the body of an entry point of the root package, `main` or an
+     exported lambda, the capability types its capability parameters
+     resolve to; such a body alone calls an exported lambda (packages.md
+     §8.4). *)
+  holds : Ty.t list option;
+  (* Whether the lambda this context types next is an exported lambda's
+     own, whose capability parameters the start-up code fills. *)
+  exported : bool;
   (* Generic parameters in scope and the types or numbers they stand for; in
      an instance, the arguments it was instantiated at. *)
   params : (string * Ty.arg) list;

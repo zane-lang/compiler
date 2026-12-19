@@ -62,26 +62,32 @@ Bool isEmpty(s Slot) => match (s) {
 	held => false;
 }
 
-Unit check(ok Bool) {
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit check(this Out, ok Bool) mut {
 	yes String.escaped("yes\n");
 	no String.escaped("no\n");
 	@controlflow$branch(ok, {
-		@program$console!print(yes);
+		this.console!print(yes);
 	});
 	@controlflow$branch(@operators$not(ok), {
-		@program$console!print(no);
+		this.console!print(no);
 	});
 	return Unit();
 }
 
-Unit main() {
+Unit main(out Out) {
 	base Color();
 	shade Color.background();
-	check(match (base) {
+	out!check(match (base) {
 		green => true;
 		[red, blue] => false;
 	});
-	check(match (shade) {
+	out!check(match (shade) {
 		blue => true;
 		[red, green] => false;
 	});
@@ -89,18 +95,18 @@ Unit main() {
 	// The implicit constructor is inserted at a callable argument.
 	warm Bool = true;
 	cold Bool = false;
-	check(isRed(warm));
-	check(@operators$not(isRed(cold)));
+	out!check(isRed(warm));
+	out!check(@operators$not(isRed(cold)));
 
 	// A case form still names a case beside the named constructor.
-	check(@operators$equal(left(Countdown()), Int(0)));
-	check(@operators$equal(left(Countdown.from(Int(3))), Int(3)));
-	check(@operators$equal(left(Countdown.more(Int(4))), Int(4)));
+	out!check(@operators$equal(left(Countdown()), Int(0)));
+	out!check(@operators$equal(left(Countdown.from(Int(3))), Int(3)));
+	out!check(@operators$equal(left(Countdown.more(Int(4))), Int(4)));
 
 	// Reference moulds declare constructors too.
 	sw Switch();
-	check(isOff(sw));
+	out!check(isOff(sw));
 	slot Slot();
-	check(isEmpty(slot));
+	out!check(isEmpty(slot));
 	return Unit();
 }

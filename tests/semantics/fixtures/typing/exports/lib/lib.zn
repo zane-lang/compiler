@@ -59,7 +59,7 @@ calls I64() => twice(I64(1));
 
 held [I64|I64] = twice;
 
-rights Unit() {
-	@program$console!print(String.escaped("allowed\n"));
+rights Unit(console @runtime$Console) {
+	console!print(String.escaped("allowed\n"));
 	return Unit();
 } export "lib_rights";

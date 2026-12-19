@@ -11,8 +11,8 @@ alias Bool = @primitives$Bool;
 alias String = @primitives$String;
 alias List[T Type] = @primitives$List[T];
 
-Int size(fallback Int) {
-	args List[String] = @program$runtime:arguments();
+Int size(runtime @runtime$Runtime, fallback Int) {
+	args List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return fallback;
 	});
@@ -44,10 +44,10 @@ Int run(ops List[Int], steps Int) {
 	return plus(plus(m.total, m.pc), m.seen:size());
 }
 
-Unit main() {
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
 	ops List[Int] = @primitives$List(Int);
 	ops!push(Int(1)); ops!push(Int(2)); ops!push(Int(0)); ops!push(Int(3));
 	ops!push(Int(1)); ops!push(Int(4)); ops!push(Int(2)); ops!push(Int(5));
-	@program$console!print(@operators$concat(String(run(ops, size(Int(100)))), String.escaped("\n")));
+	console!print(@operators$concat(String(run(ops, size(runtime, Int(100)))), String.escaped("\n")));
 	return Unit();
 }

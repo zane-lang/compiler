@@ -7,9 +7,10 @@
    Pass 4 runs this last, since a handle's [handle_kind] is read from the
    foreign verbs that return it, and a verb's handles are checked against
    their [handle_kind]s. The results go into pass 4's tables: each handle
-   type's [handle_kind], and each foreign verb's C function and the state outside the program it reads
-   and writes (§5.2). A foreign variable, which is a value, is checked in
-   pass 5 through [global]. *)
+   type's [handle_kind] and, for an outside handle, the foreign capability
+   it belongs to, and each foreign verb's C function and the state outside
+   the program it reads and writes (§5.2). A foreign capability's global
+   and start-up function are checked with its declaration ([check_handle]). *)
 
 module Cite = Diagnostic.Cite
 
@@ -37,7 +38,7 @@ let handle_of env (t : Ty.t) =
      one, and the crossing check rejects it. *)
   | _ -> None
 
-let is_capability (h : Nodes.Handle.t) = h.Nodes.Handle.free = None
+let is_capability = Nodes.Handle.is_capability
 
 (* Whether [t], its mode looked through, is a type whose objects C may hold
    (packages.md §8.5): a reference struct or variant, or a distinct type of
@@ -130,42 +131,93 @@ let subject_handle env (v : verb) =
 let on_capability env v =
   match subject_handle env v with Some (_, h) -> is_capability h | None -> false
 
+(* The foreign capability whose outside state the verb's subject reaches:
+   the capability itself, or the capability an outside handle belongs to (§4.1).
+   [owners] gives each outside handle type's capability. *)
+let reached_capability env owners v =
+  match subject_handle env v with
+  | Some (tid, h) when is_capability h -> Some tid
+  | Some (tid, _) -> owners tid
+  | None -> None
+
+let on_outside env owners v = reached_capability env owners v <> None
+
 (* ---------------------------------------------------------------------- *)
 (* Kinds                                                                  *)
 (* ---------------------------------------------------------------------- *)
 
-(* Each handle type's [handle_kind] (§4.1, §4.2): a capability when it has no free
-   function; otherwise outside state when the foreign verbs that make it
-   are methods on a foreign capability, and program state when none of them
-   are. A type made both by methods on a foreign capability and by other
-   foreign verbs would be both, and is rejected. *)
+(* Each handle type's [handle_kind] (§4.1, §4.2): a capability when it is
+   declared with `#extern`; otherwise outside state when the foreign verbs
+   that make it are methods on a foreign capability or on an outside
+   handle, and program state when none of them are. Outside handles are
+   found to a fixed point, since one is made from another. An outside
+   handle belongs to the capability whose method makes it, or to the
+   capability the handle it is made from belongs to; a type that would belong to two,
+   or that one foreign verb makes as outside state and another as program
+   state, is rejected. *)
 let kinds env (tables : verbs) verbs =
-  Type_table.fold_type_infos
-    (fun _ (info : type_info) () ->
-      match info.definition with
-      | Some (Handle h) when is_capability h -> Hashtbl.replace tables.handle_kinds info.tid Nodes.Decl.Capability
-      | Some (Handle _) ->
-          let makers =
-            List.filter
-              (fun v -> match handle_of env v.signature.S.ret with Some (tid, _) -> tid = info.tid | None -> false)
-              verbs
-          in
-          let outside, data = List.partition (on_capability env) makers in
-          let kind =
-            match (outside, data) with
-            | _ :: _, [] -> Nodes.Decl.Outside
-            | [], _ -> Nodes.Decl.Data
-            | o :: _, d :: _ ->
-                error env info.decl.span
-                  (Cite.spec "ffi.md" [ "4.2" ] @@ Printf.sprintf
-                     "%s is made by %s, a method on a foreign capability, and by %s, which is not one: \
-                      the handle would be outside state and program state at once"
-                     (quote info.tid.Ty.name) (quote o.signature.S.name) (quote d.signature.S.name));
-                Nodes.Decl.Data
-          in
-          Hashtbl.replace tables.handle_kinds info.tid kind
-      | _ -> ())
-    (Env.types env) ()
+  let owners = tables.handle_owners in
+  let handles =
+    Type_table.fold_type_infos
+      (fun _ (info : type_info) acc ->
+        match info.definition with
+        | Some (Handle h) when is_capability h ->
+            Hashtbl.replace tables.handle_kinds info.tid Nodes.Decl.Capability;
+            acc
+        | Some (Handle _) -> info :: acc
+        | _ -> acc)
+      (Env.types env) []
+    |> List.sort (fun (a : type_info) b -> compare a.decl.id b.decl.id)
+  in
+  let makers (info : type_info) =
+    List.filter (fun v -> match handle_of env v.signature.S.ret with Some (tid, _) -> tid = info.tid | None -> false) verbs
+  in
+  let rec settle () =
+    let changed =
+      List.fold_left
+        (fun changed (info : type_info) ->
+          if Hashtbl.mem owners info.tid then changed
+          else
+            match List.find_map (reached_capability env (Hashtbl.find_opt owners)) (makers info) with
+            | Some cap ->
+                Hashtbl.replace owners info.tid cap;
+                true
+            | None -> changed)
+        false handles
+    in
+    if changed then settle ()
+  in
+  settle ();
+  List.iter
+    (fun (info : type_info) ->
+      let outside, data = List.partition (on_outside env (Hashtbl.find_opt owners)) (makers info) in
+      let kind =
+        match (outside, data) with
+        | _ :: _, [] -> Nodes.Decl.Outside
+        | [], _ -> Nodes.Decl.Data
+        | o :: _, d :: _ ->
+            error env info.decl.span
+              (Cite.spec "ffi.md" [ "4.2" ] @@ Printf.sprintf
+                 "%s is made by %s, a method on a foreign capability or an outside handle, and by %s, which is not one: \
+                  the handle would be outside state and program state at once"
+                 (quote info.tid.Ty.name) (quote o.signature.S.name) (quote d.signature.S.name));
+            Nodes.Decl.Data
+      in
+      if kind = Nodes.Decl.Outside then begin
+        let caps =
+          List.sort_uniq compare (List.filter_map (reached_capability env (Hashtbl.find_opt owners)) outside)
+        in
+        match caps with
+        | a :: b :: _ ->
+            error env info.decl.span
+              (Cite.spec "ffi.md" [ "4.2" ] @@ Printf.sprintf
+                 "%s would belong to two foreign capabilities, %s and %s: an outside handle's state is part of one capability's"
+                 (quote info.tid.Ty.name) (quote a.Ty.name) (quote b.Ty.name))
+        | _ -> ()
+      end
+      else Hashtbl.remove owners info.tid;
+      Hashtbl.replace tables.handle_kinds info.tid kind)
+    handles
 
 (* ---------------------------------------------------------------------- *)
 (* A handle's C type and C functions                                      *)
@@ -174,18 +226,20 @@ let kinds env (tables : verbs) verbs =
 (* `cType` names a struct that an interface header declares, and `free` and
    `set` name C functions of the interface headers that take non-`const`
    pointers to that struct and return nothing (§4.1). *)
-let check_handle env (info : type_info) (h : Nodes.Handle.t) =
+let rec check_handle env (info : type_info) (h : Nodes.Handle.t) =
   let iface = interface env info.decl.package in
   let at = info.decl.span in
   match record_of iface h.Nodes.Handle.c_type with
+  | Some record when is_capability h -> check_extern env info h record
   | None ->
       (* A `cType` that is not a C identifier is reported where it is written. *)
       if Type_decls.is_c_identifier h.Nodes.Handle.c_type then
         error env at
-          (Cite.spec "ffi.md" [ "4.1" ] @@ Printf.sprintf
-             "no interface header of %s, nor a header one includes, declares %s as a struct, or as a typedef of one, which a handle's \
+          (Cite.spec "ffi.md" (if is_capability h then [ "5.1" ] else [ "4.1" ]) @@ Printf.sprintf
+             "no interface header of %s, nor a header one includes, declares %s as a struct, or as a typedef of one, which a %s's \
               `cType` names"
-             (quote info.decl.package) (quote h.Nodes.Handle.c_type))
+             (quote info.decl.package) (quote h.Nodes.Handle.c_type)
+             (if is_capability h then "capability" else "handle"))
   | Some record ->
       (* The result is `void` or an integer, such as a status, which Zane
          ignores. *)
@@ -211,6 +265,77 @@ let check_handle env (info : type_info) (h : Nodes.Handle.t) =
       in
       Option.iter (fun f -> check "free function" f 1) h.Nodes.Handle.free;
       Option.iter (fun s -> check "setter" s 2) h.Nodes.Handle.set
+
+(* A foreign capability's global and start-up function (§5.1): the global
+   is defined by the package's C code with external linkage, declared by
+   an interface header with the type's C type, and is neither thread-local
+   nor `const`; the start-up function takes one non-`const` pointer to the
+   C type and returns `void`, since it reports no failure. *)
+and check_extern env (info : type_info) (h : Nodes.Handle.t) record =
+  let iface = interface env info.decl.package in
+  let at = info.decl.span in
+  let owner = info.decl.package in
+  let fail message = error env at (Cite.spec "ffi.md" [ "5.1" ] message) in
+  Option.iter
+    (fun { Nodes.Handle.global = name; init } ->
+      (match List.assoc_opt name iface.C.variables with
+      | (None | Some { C.external_ = false; _ }) when Type_decls.is_c_identifier name ->
+          fail (Printf.sprintf "no interface header of %s declares a global %s with external linkage" (quote owner) (quote name))
+      | None | Some { C.external_ = false; _ } -> ()
+      | Some _ when not (List.mem name iface.C.defined) ->
+          fail
+            (Printf.sprintf
+               "no C source of %s defines %s, which its interface header declares: a foreign capability names a global the package's C code defines"
+               (quote owner) (quote name))
+      | Some { C.thread_local = true; _ } ->
+          fail
+            (Printf.sprintf "%s is thread-local, a separate object on each thread, and a call that reaches it may run on any thread"
+               (quote name))
+      | Some { C.constant = true; C.ty; _ } ->
+          fail
+            (Printf.sprintf "%s is a `const` %s, and %s's global is a %s, which a `mut` method writes" (quote name)
+               (quote (C.to_string ty)) (quote info.tid.Ty.name) (quote h.Nodes.Handle.c_type))
+      | Some { C.ty = C.Record { union = false; name = r }; _ } when r = record -> ()
+      | Some { C.ty; _ } ->
+          fail
+            (Printf.sprintf "%s is a %s, and %s's global is a %s" (quote name) (quote (C.to_string ty)) (quote info.tid.Ty.name)
+               (quote h.Nodes.Handle.c_type)));
+      Option.iter
+        (fun init ->
+          let writable = pointer_to ~const:false record in
+          match List.assoc_opt init iface.C.functions with
+          | None when Type_decls.is_c_identifier init ->
+              fail (Printf.sprintf "no interface header of %s declares the start-up function %s as a function" (quote owner) (quote init))
+          | None -> ()
+          | Some { C.ty = C.Function { params = [ p ]; result = C.Void; variadic = false }; _ } when p = writable -> ()
+          | Some f ->
+              fail
+                (Printf.sprintf
+                   "the start-up function %s is %s; it takes one non-`const` pointer to the capability's C type and returns `void`, since it reports no failure"
+                   (quote init) (quote (C.to_string f.C.ty))))
+        init)
+    h.Nodes.Handle.extern
+
+(* Two foreign capability types whose globals are one C object (§5.1): the
+   same symbol in one package. A package's C symbols belong to it (§2.5), so
+   another package's global of that name is another object. *)
+let check_globals env =
+  let seen = Hashtbl.create 8 in
+  List.iter
+    (fun (info : type_info) ->
+      match info.definition with
+      | Some (Handle { Nodes.Handle.extern = Some { global; _ }; _ }) -> (
+          let key = (info.tid.Ty.package, global) in
+          match Hashtbl.find_opt seen key with
+          | Some (earlier : type_info) ->
+              error env info.decl.span
+                (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf
+                   "%s names the global %s, which the foreign capability %s already names: two capability types would reach one C object"
+                   (quote info.tid.Ty.name) (quote global) (quote earlier.tid.Ty.name))
+          | None -> Hashtbl.replace seen key info)
+      | _ -> ())
+    (Type_table.fold_type_infos (fun _ info acc -> info :: acc) (Env.types env) []
+    |> List.sort (fun (a : type_info) b -> compare a.decl.id b.decl.id))
 
 (* ---------------------------------------------------------------------- *)
 (* Types at the boundary                                                  *)
@@ -421,19 +546,24 @@ let unsupported_hint (c : C.ctype) =
 (* What C receives for a handle at [position] (§4.2, §4.4): a writable
    pointer or a `const` one, or [Error] when the handle may not stand
    there. *)
-let handle_pointer env (v : verb) kind position =
+let handle_pointer env (v : verb) tid kind position =
   let mut = v.signature.S.is_mut in
   match (kind, position) with
   | Nodes.Decl.Capability, Subject -> Ok (not mut)
   (* Returning a capability is refused separately ([check_maker]). *)
   | Nodes.Decl.Capability, Result -> Ok false
   | Nodes.Decl.Capability, Param ->
-      Error (Cite.spec "ffi.md" [ "4.4" ] "a foreign capability stands in a foreign verb only as the subject of a method")
-  | Nodes.Decl.Outside, Subject ->
-      Error (Cite.spec "ffi.md" [ "4.4" ] "an outside handle is no subject of a foreign verb; it is passed to a method on the foreign capability that reaches its state")
-  | Nodes.Decl.Outside, Param when not (on_capability env v) ->
-      Error (Cite.spec "ffi.md" [ "4.4" ] "an outside handle is passed only to a method on a foreign capability, which reaches its state")
-  | Nodes.Decl.Outside, Param -> Ok (not mut)
+      Error (Cite.spec "ffi.md" [ "3.7"; "5.1" ] "a foreign capability stands in a foreign verb only as the subject of a method")
+  | Nodes.Decl.Outside, Subject -> Ok (not mut)
+  | Nodes.Decl.Outside, Param -> (
+      let owner = Verbs.handle_owner (Env.verbs env) tid in
+      match subject_handle env v with
+      | Some (cap, h) when is_capability h && Some cap = owner -> Ok (not mut)
+      | _ ->
+          Error
+            (Cite.spec "ffi.md" [ "4.4" ] @@ Printf.sprintf
+               "an outside handle is passed only to a method on the foreign capability it belongs to%s, which reaches its state; a method on the handle itself takes it as its subject"
+               (match owner with Some c -> ", " ^ quote c.Ty.name | None -> "")))
   | (Nodes.Decl.Outside | Nodes.Decl.Data), Result -> Ok false
   | Nodes.Decl.Data, Subject -> Ok (not mut)
   | Nodes.Decl.Data, Param -> Ok true
@@ -515,7 +645,7 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
 
 and handle_corresponds env iface v position tid (h : Nodes.Handle.t) c =
   let kind = Option.value ~default:Nodes.Decl.Data (Verbs.handle_kind (Env.verbs env) tid) in
-  match handle_pointer env v kind position with
+  match handle_pointer env v tid kind position with
   | Error why -> Error why
   | Ok const -> (
       let record = record_of (interface env tid.Ty.package) h.Nodes.Handle.c_type in
@@ -641,18 +771,20 @@ let check_form env (v : verb) =
       error env (ret_span v)
         (Cite.spec "ffi.md" [ "3.5" ] "only a foreign verb that returns a handle declares an abort type: a C function signals failure through its result, and the package's Zane code turns that into an abort")
 
-(* §4.2, §5.3: no foreign verb returns a foreign capability, and a foreign
-   verb that returns an outside handle is a `mut` method on a foreign
-   capability. *)
+(* §5.1, §5.3: no foreign verb returns a foreign capability, and a foreign
+   verb that returns an outside handle is a `mut` method on the foreign
+   capability it belongs to, or on an outside handle that belongs to it. *)
 let check_maker env (v : verb) =
   match handle_of env v.signature.S.ret with
   | Some (_, h) when is_capability h ->
-      error env (ret_span v) (Cite.spec "ffi.md" [ "4.2" ] "no foreign verb returns a foreign capability: one is made only by a foreign variable")
+      error env (ret_span v)
+        (Cite.spec "ffi.md" [ "5.1" ] "no foreign verb returns a foreign capability: its one instance is its C global, which an entry point receives")
   | Some (tid, _) -> (
       match Verbs.handle_kind (Env.verbs env) tid with
-      | Some Nodes.Decl.Outside when not (on_capability env v && v.signature.S.is_mut) ->
+      | Some Nodes.Decl.Outside when not (v.signature.S.is_mut && on_outside env (Verbs.handle_owner (Env.verbs env)) v) ->
           error env v.decl.span
-            (Cite.spec "ffi.md" [ "5.3" ] @@ Printf.sprintf "%s is an outside handle, which only a `mut` method on a foreign capability makes: opening one is a write to outside state"
+            (Cite.spec "ffi.md" [ "5.3" ] @@ Printf.sprintf
+               "%s is an outside handle, which only a `mut` method on the foreign capability it belongs to, or on an outside handle that belongs to it, makes: opening one is a write to outside state"
                (quote tid.Ty.name))
       | _ -> ())
   | None -> ()
@@ -710,19 +842,21 @@ let check_against_c env (v : verb) =
 
 (* The state outside the program that the verb reads and writes (§5.2). *)
 let access env v =
-  if not (on_capability env v) then F.Pure else if v.signature.S.is_mut then F.Writes else F.Reads
+  if not (on_outside env (Verbs.handle_owner (Env.verbs env)) v) then F.Pure
+  else if v.signature.S.is_mut then F.Writes
+  else F.Reads
 
-(* A handle is made only by a foreign verb that returns it, and a capability
-   only by a foreign variable (§4.1, §4.2), so no constructor builds a
-   handle. *)
+(* A handle is made only by a foreign verb that returns it, and a
+   capability's one instance is its C global (§4.2, §5.1), so no
+   constructor builds either. *)
 let check_constructors env =
   Names.fold_decls
     (fun _ (d : decl) () ->
       match (d.kind, Verbs.signature (Env.verbs env) d.id) with
       | Verb { N.Verb_decl.node = N.Verb_decl.Constructor _; _ }, Some s when Option.is_some (handle_of env s.S.ret) ->
           error env d.span
-            (Cite.spec "ffi.md" [ "4.1"; "4.2" ] "a foreign handle has no constructor: one is made only by a foreign verb that returns it, and a \
-             capability by a foreign variable")
+            (Cite.spec "ffi.md" [ "4.2"; "5.1" ] "a foreign handle has no constructor: one is made only by a foreign verb that returns it, and a \
+             foreign capability's one instance is its C global")
       | _ -> ())
     (Env.names env) ()
 
@@ -742,6 +876,7 @@ let run (env : reads Env.t) (tables : verbs) =
   Type_table.fold_type_infos
     (fun _ (info : type_info) () -> match info.definition with Some (Handle h) -> check_handle env info h | _ -> ())
     (Env.types env) ();
+  check_globals env;
   List.iter
     (fun v ->
       check_form env v;
@@ -754,69 +889,14 @@ let run (env : reads Env.t) (tables : verbs) =
     verbs
 
 (* ---------------------------------------------------------------------- *)
-(* Foreign variables                                                      *)
+(* A foreign capability's one instance                                    *)
 (* ---------------------------------------------------------------------- *)
 
-(* A foreign variable's value (§5.1). The variable is declared only in the
-   root package or in the body of an exported lambda, which [root] marks
-   (packages.md §8.4), and has a foreign capability's type. It names a global that
-   is not thread-local, which the package declaring the type defines with
-   external linkage and declares in an interface header with the type's C
-   type. *)
-let global env ~root ~span ~declared (symbol : N.Name.t) : Nodes.Expr.t =
-  let name = symbol.N.Name.text in
-  let fail message =
-    error env span message;
-    { Nodes.Expr.node = Nodes.Expr.Invalid; ty = Ty.Error; span }
-  in
-  if not root then
-    fail
-      (Cite.spec "ffi.md" [ "5.1" ] "only the root package and the body of an exported lambda declare a foreign variable; every other package reaches a foreign capability through one passed to it")
-  (* A declared type already reported, as one that failed to resolve or a
-     misplaced `^` ([Type_decls.storage]), draws no second
-     diagnostic (sem-D4). *)
-  else if Ty.unknown declared then { Nodes.Expr.node = Nodes.Expr.Invalid; ty = Ty.Error; span }
-  else
-    match handle_of env declared with
-    | None ->
-        fail
-          (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "a foreign variable's type is a foreign capability, a `#handle` without a free function, and %s is not one"
-             (quote (Ty.to_string declared)))
-    | Some (_, h) when not (is_capability h) ->
-        fail
-          (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "a foreign variable's type is a foreign capability, and %s has a free function, so it owns what it refers to"
-             (quote (Ty.to_string declared)))
-    | Some (tid, h) -> (
-        let owner = tid.Ty.package in
-        let iface = interface env owner in
-        let record = record_of iface h.Nodes.Handle.c_type in
-        let missing () =
-          fail
-            (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "no interface header of %s declares a global %s with external linkage"
-               (quote owner) (quote name))
-        in
-        match List.assoc_opt name iface.C.variables with
-        | None -> missing ()
-        | Some { C.external_ = false; _ } -> missing ()
-        | Some _ when not (List.mem name iface.C.defined) ->
-            fail
-              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "no C source of %s defines %s, which its interface header declares: a foreign variable names a global the package's C code defines"
-                 (quote owner) (quote name))
-        | Some { C.thread_local = true; _ } ->
-            fail
-              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "%s is thread-local, a separate object on each thread, and a call that reaches it may run on any thread"
-                 (quote name))
-        | Some { C.constant = true; C.ty; _ } ->
-            fail
-              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "%s is a `const` %s, and %s's objects are %s, which a `mut` method writes"
-                 (quote name) (quote (C.to_string ty)) (quote tid.Ty.name) (quote h.Nodes.Handle.c_type))
-        (* A `cType` no interface header declares is reported once, at the
-           handle's declaration, and not again at each variable of it. *)
-        | Some _ when record = None ->
-            { Nodes.Expr.node = Nodes.Expr.Foreign_global { symbol = name; package = owner }; ty = declared; span }
-        | Some { C.ty = C.Record { union = false; name = r }; _ } when Some r = record ->
-            { Nodes.Expr.node = Nodes.Expr.Foreign_global { symbol = name; package = owner }; ty = declared; span }
-        | Some { C.ty; _ } ->
-            fail
-              (Cite.spec "ffi.md" [ "5.1" ] @@ Printf.sprintf "%s is a %s, and %s's objects are %s" (quote name) (quote (C.to_string ty))
-                 (quote tid.Ty.name) (quote h.Nodes.Handle.c_type)))
+(* The one instance of the foreign capability type [tid] (§5.1): its C
+   global, of the package that declares the type. An entry point's
+   capability parameter names it (effects.md §6.1). *)
+let instance (tid : Ty.type_id) (h : Nodes.Handle.t) ~ty ~span : Nodes.Expr.t =
+  match h.Nodes.Handle.extern with
+  | Some { Nodes.Handle.global; _ } ->
+      { Nodes.Expr.node = Nodes.Expr.Foreign_global { symbol = global; package = tid.Ty.package }; ty; span }
+  | None -> Diagnostic.bug ~span "semantics: a foreign handle has no one instance"

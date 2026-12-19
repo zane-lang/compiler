@@ -4,9 +4,15 @@
     │   ├── name: Fs
     │   ├── params:
     │   └── value:
-    │       ├── mould > handle[0]:
+    │       ├── mould > extern[0]:
     │       │   ├── entry: cType
     │       │   └── value: zane_fs_t
+    │       ├── mould > extern[1]:
+    │       │   ├── entry: global
+    │       │   └── value: zane_fs
+    │       ├── mould > extern[2]:
+    │       │   ├── entry: init
+    │       │   └── value: zane_fs_start
     │       └── type_axis: reference
     ├── declarations[2] > type_decl:
     │   ├── name: File
@@ -90,26 +96,18 @@
     │   │   └── args:
     │   ├── body > foreign: zane_deflater_total_in
     │   └── is_mut: false
-    ├── declarations[8] > foreign_var_decl:
-    │   ├── name: files
-    │   ├── type:
-    │   │   ├── qualifier: Fs
-    │   │   └── args:
-    │   └── symbol: zane_fs
-    └── declarations[9] > func_decl:
+    └── declarations[8] > func_decl:
         ├── name: main
-        ├── param:
+        ├── param[0]:
+        │   ├── name: files
+        │   └── type:
+        │       ├── qualifier: Fs
+        │       └── args:
         ├── ret_type:
         │   ├── qualifier: @primitives$Unit
         │   └── args:
         └── body > scope:
-            ├── stat[0] > foreign_var_decl:
-            │   ├── name: local
-            │   ├── type:
-            │   │   ├── qualifier: Fs
-            │   │   └── args:
-            │   └── symbol: zane_fs
-            └── stat[1] > ret_stat > ctor_call:
+            └── stat[0] > ret_stat > ctor_call:
                 ├── type: @primitives$Unit
                 ├── args:
                 ├── trailing: false

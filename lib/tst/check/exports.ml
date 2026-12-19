@@ -12,18 +12,33 @@ open Env
 module N = Sst.Nodes
 module T = Nodes
 
-(* Only root-package code names an exported lambda, and so calls one; a
-   library's code names none, its own package's included (packages.md
-   §8.4). An exported lambda's body has root rights, but is code of the
-   package that declares it. [package] is the package whose code names
-   the declaration [d] at [span]. *)
-let check_name env ~package:name (d : decl) span =
-  match d.kind with
-  | Constant { export = Some _; name = constant; _ } when not (package env name).is_root ->
+(* Only the body of an entry point of the root package names an exported
+   lambda, and so calls one, and only when it holds every capability the
+   call fills; a library's code names none, its own package's included
+   (packages.md §8.4). [package] is the package whose code names the
+   declaration [d] at [span], [holds] the capability types that code holds
+   when it is the body of a root entry point, and [fills] the capability
+   types the exported lambda's capability parameters resolve to. *)
+let check_name env ~package:name ~holds ~fills (d : decl) span =
+  match (d.kind, holds) with
+  | Constant { export = Some _; name = constant; _ }, _ when not (package env name).is_root ->
       error env span
         (Cite.spec "packages.md" [ "8.4" ] @@ Printf.sprintf
-           "%s is an exported lambda, an entry point a host calls, and only the root package's code calls one; %s is a library package"
+           "%s is an exported lambda, an entry point a host calls, and only the root package's entry points call one; %s is a library package"
            (quote constant.N.Name.text) (quote name))
+  | Constant { export = Some _; name = constant; _ }, None ->
+      error env span
+        (Cite.spec "packages.md" [ "8.4" ] @@ Printf.sprintf
+           "%s is an exported lambda, an entry point a host calls, and only the body of an entry point of the root package, `main` or an exported lambda, calls one"
+           (quote constant.N.Name.text))
+  | Constant { export = Some _; name = constant; _ }, Some held -> (
+      match List.find_opt (fun c -> not (List.exists (Ty.same c) held)) (fills ()) with
+      | Some missing ->
+          error env span
+            (Cite.spec "packages.md" [ "8.4" ] @@ Printf.sprintf
+               "%s fills a capability parameter of type %s, and this entry point has no capability parameter that resolves to it, so the call would give it a capability it lacks"
+               (quote constant.N.Name.text) (quote (Ty.to_string missing)))
+      | None -> ())
   | _ -> ()
 
 (* An exported lambda, or an export line, that a body declares at [span]:

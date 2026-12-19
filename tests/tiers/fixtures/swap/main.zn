@@ -15,8 +15,8 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Int rounds() {
-	args @primitives$List[String] = @program$runtime:arguments();
+Int rounds(runtime @runtime$Runtime) {
+	args @primitives$List[String] = runtime:arguments();
 	@controlflow$branch(@operators$lessThan(args:size(), Int(1)), {
 		return Int(10);
 	});
@@ -35,13 +35,13 @@ Int walk(start Int) {
 	return sum;
 }
 
-Unit main() {
-	@program$console!print(String.escaped("swap: started\n"));
+Unit main(console @runtime$Console, runtime @runtime$Runtime) {
+	console!print(String.escaped("swap: started\n"));
 	total Int(0);
 	i Int(1);
-	i!to(rounds()) {
+	i!to(rounds(runtime)) {
 		total = @math$bitAnd(@operators$add(total, walk(i)), Int(1048575));
 	}
-	@program$console!print(@operators$concat(String(total), String.escaped("\n")));
+	console!print(@operators$concat(String(total), String.escaped("\n")));
 	return Unit();
 }

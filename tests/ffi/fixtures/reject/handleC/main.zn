@@ -1,5 +1,6 @@
-/// A handle's C type and C functions checked against the interface headers
-/// (ffi.md §4.1), each refused C type reported once, at its declaration.
+/// A handle's and a capability's C type and C functions checked against the
+/// interface headers (ffi.md §4.1, §5.1), each refused C type reported once,
+/// at its declaration.
 package handleC;
 
 alias Unit = @primitives$Unit;
@@ -10,8 +11,8 @@ alias F32 = @primitives$F32;
 alias F64 = @primitives$F64;
 alias String = @primitives$String;
 
-type Missing = #handle{ cType = "missing_t"; }
-type Union = #handle{ cType = "u_t"; }
+type Missing = #handle{ cType = "missing_t"; free = "a_free"; }
+type Union = #handle{ cType = "u_t"; free = "a_free"; }
 type NoFree = #handle{ cType = "a_t"; free = "nowhere"; }
 type ConstFree = #handle{ cType = "a_t"; free = "a_release"; }
 /// Its free function returns a status, which is ignored.
@@ -19,17 +20,18 @@ type StatusFree = #handle{ cType = "a_t"; free = "a_close"; }
 type FloatFree = #handle{ cType = "a_t"; free = "a_measure"; }
 type BadSet = #handle{ cType = "a_t"; set = "a_swap"; free = "a_free"; }
 /// Its C type only a header the interface header includes declares,
-/// which a handle may name.
-type Included = #handle{ cType = "inner_t"; }
+/// which a capability may name.
+type Included = #extern{ cType = "inner_t"; global = "inner_global"; }
+/// A capability whose C type no header declares.
+type MissingCap = #extern{ cType = "missing_t"; global = "missing_global"; }
 
 I32 innerSize(this Included) foreign "inner_size";
 
 /// Passes a handle whose C type was refused above, which is reported
-/// there alone, as is the foreign variable `main` declares of it.
+/// there alone, as is the capability parameter `main` declares of a
+/// capability whose C type was refused.
 I32 missingSize(this Missing) foreign "missing_size";
 
-Unit main() {
-	inner Included foreign "inner_global";
-	missing Missing foreign "missing_global";
+Unit main(inner Included, missing MissingCap) {
 	return Unit();
 }

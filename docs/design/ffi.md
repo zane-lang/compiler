@@ -3,12 +3,13 @@
 > **Status: built**, in the order of §8: compiling a
 > package's C (ffi-F1, ffi-F2, ffi-F3, ffi-F5) and reading its interface headers (ffi-F6), in
 > `lib/foreign/` and `lib/c_interface/`; foreign verbs, handles and
-> foreign variables in the grammar and semantics (ffi-F7); and calls of
+> foreign capabilities in the grammar and semantics (ffi-F7); and calls of
 > foreign verbs whose types are scalars, `Bool`, `Unit`, strings, arrays,
 > lists, C-compatible value types and handles, through the glue (ffi-F8), with
 > each package's C renamed (ffi-F9), linked into an optimized build (ffi-F13, the
 > program's own packages) and compiled apart in an unoptimized or tiered
-> one (ffi-F14); handles and foreign variables at run time (ffi-F12); function
+> one (ffi-F14); handles, foreign capabilities and their start-up functions
+> at run time (ffi-F12); function
 > values as C functions (ffi-F11); and `c.coda`'s `archive` and `system`
 > rows, with an archive's members and each source holding assembly
 > renamed as objects (ffi-F4, ffi-F9), both reaching a program built against a
@@ -326,7 +327,7 @@ nothing itself, so a header may declare a struct of the tag of its own,
 and one laid out otherwise is refused. The check runs in
 every build, so `zane check` reports what a build would.
 
-**ffi-F7. The TST knows foreign verbs, handles and foreign variables.** The
+**ffi-F7. The TST knows foreign verbs, handles and foreign capabilities.** The
 grammar adds two keywords, `foreign` and `handle`. A foreign verb is a
 function or method whose SST declaration carries its C symbol in a
 `foreign` field, with an empty body over the `foreign` clause, so every
@@ -338,9 +339,11 @@ signature, as `ffi.md` §5.2's table states, in `access` (`Pure`, `Reads`
 or `Writes`), which later stages read as they read a verb's derived ones.
 
 A foreign handle is a type declaration whose definition is
-`Handle { c_type; set; free }`, a reference type with no fields: it is
+`Handle { c_type; set; free; extern }`, a reference type with no fields: it is
 settled or roaming, moved and referenced, and destroyed, exactly like a
-`#struct`. Its `handle_kind` is `Capability` when it has no `free`. Otherwise it
+`#struct`. A `#handle` names its `free` (`ffi.md` §4.1). Its `handle_kind`
+is `Capability` when it is declared with `#extern`, whose `extern` carries
+the C global and the start-up function (`Handle.extern`). Otherwise it
 waits until every package's signatures are known, then is read from the
 foreign verbs that return the type, by `ffi.md` §4.2. Each check of §4.4
 and §5.3 is then a test of the `handle_kind` against the verb's signature, so none
@@ -352,17 +355,37 @@ set holds `` `Interfaces`` may call (`semantics.md` §3), and writes the
 state, that a settled handle without a setter is never overwritten
 (`ffi.md` §4.3), is in `references.ml` beside the other store rules.
 
-A foreign variable desugars to a symbol declaration whose value is an SST
-`Foreign_global` (desugaring.md §2.7), so a local or a package constant
-carries it unchanged; pass 5 types that value as the declared type, a TST
-`Foreign_global { symbol; package }` naming the package that declares the
-capability's type, whose table gives the variable's linkage, thread-local
-storage, `const` qualification and C type for the checks of `ffi.md` §5.1:
-a `const` global is another C type than the capability's, whose `mut`
-methods C receives a writable pointer for. Whether the package's
-C code defines it is read from its compiled sources: ffi-F3's modules list the
-variables they define with external linkage, which the table carries as
-`defined`.
+A foreign capability's one instance is its C global (`ffi.md` §5.1), and
+only an entry point receives it, as a capability parameter or inside a
+wrapper (`effects.md` §6.1, `Entry_points`). `Foreign_decls.check_extern`
+reads the global from the declaring package's table: its linkage,
+thread-local storage, `const` qualification and C type, since a `const`
+global is another C type than the capability's, whose `mut` methods C
+receives a writable pointer for. Whether the package's C code defines it is
+read from its compiled sources: ffi-F3's modules list the variables they
+define with external linkage, which the table carries as `defined`. The
+start-up function must be declared in an interface header as a function
+taking one non-`const` pointer to the C type and returning `void`. Unlike
+the global, its definition is not checked at the declaration: it links as
+a foreign verb's C function does, so it may come from the package's C, an
+archive or a `system` library, and a missing one is a link error. The
+global differs because §5.1 makes it the package's own object, which the
+one-object rule and the package's C renaming (ffi-F9) rely on.
+`check_globals` refuses two capability types naming one global, but follows
+no alias (`docs/spec-divergences.md` §24). Pass 5
+types the instance an entry point's body receives as a TST
+`Foreign_global { symbol; package }`, naming the package that declares the
+capability's type.
+
+An outside handle belongs to the capability whose method makes it
+(`handle_owners`). A `!` call on a local or a temporary that reaches one,
+through what it owns or through an `&`, writes that capability
+(`Places.written_handles`), so `Places.check_handles` allows it only where
+the capability may be written: in an entry point's body holding it, or in
+a `mut` method whose `this` reaches it, being the capability or holding
+an `&` to it through fields and the references they hold
+(`Places.reaches_capability`, `effects.md` §3). Both walks follow
+references only to ask what a call writes; ownership is unchanged.
 
 ---
 
@@ -838,9 +861,26 @@ once; a vacated place holds a null pointer, so a handle moved on is ended
 only where it lands. Its copy and move do nothing: a handle is a
 reference type and is never copied, and a C object never moves, so its
 two words move with the value that holds them. A capability is no
-position, since nothing frees a C global, and a foreign variable lowers
-to the address of its global under the name ffi-F9 gives it, with a stamp of
-0 that nothing reads.
+position, since nothing frees a C global, and the instance an entry point
+receives lowers to the address of its global under the name ffi-F9 gives
+it, with a stamp of 0 that nothing reads.
+
+A foreign capability's start-up function (`ffi.md` §5.1) is called once,
+before the first entry point runs, for each capability `main` or an
+exported lambda receives (`Program.startups`, each once). The spec leaves
+the order of the calls open, and a start-up function depends on no other;
+the compiler makes them in declaration order, which is not promised. Each
+call goes through a thunk of its own, named after the global with
+`.init`, passing the global's address. A program's `zane.start` makes the
+calls first, then makes every package constant (low-L16), then calls
+`main`. A plugin's library defines `zane_capabilities_start` with them,
+which the library runtime calls as each loaded file starts, once
+`zane_constants_start` has made the constants' region and before any
+exported lambda can run (`runtime/main.c`); a plugin makes each constant
+at its first read, not there. Nothing releases the global. A `comptime` call that
+reads through the capability calls the build's counterpart before its
+first read (`Eval.start_capability`), once in each run's C memory, which
+starts from C's initial state as each run of the program does.
 
 An assignment to a settled or lent place whose value holds a handle that
 is no variant's payload and no list's element is an `Overwrite` marked
@@ -1221,10 +1261,9 @@ dependency's object, whose adapter the root's glue calls, so the export
 works whether the library was compiled from source or linked as a
 release.
 
-An exported lambda has root-package rights in every build (`packages.md`
-§8.4): pass 5 checks its body with the context of root code, so it may
-reach `@program$` and declare foreign variables
-(`Foreign_decls.global ~root`). A name that resolves to an exported
+An exported lambda has entry-point rights in every build (`packages.md`
+§8.4): pass 5 checks its body as it checks `main`'s, with its capability
+parameters writable (`Entry_points`, `Entry_bodies`). A name that resolves to an exported
 lambda in a package that is not the root is an error where it is
 resolved (`Name_values.constant_ref`), so a library calls none, its own
 included, and passes none on as a function value.
@@ -1451,9 +1490,10 @@ running program makes.
   parameter or a result, a
   `struct` laid out differently, a fixed flag a `define` tries to change, an
   overwrite of a settled handle without a setter, an outside handle passed
-  to a verb that is no method on a capability, a foreign variable
-  outside the root package, naming a missing global, or naming a
-  `_Thread_local` one, a package whose C places a global in a section
+  to a verb that is no method on a capability, a `!` call on an outside
+  handle where its capability may not be written, a `#handle` without
+  `free`, an `#extern` naming a missing global, a `_Thread_local` one, or a
+  start-up function no header declares with the right type, a package whose C places a global in a section
   named `plugins`, one whose archive member or file-scope assembly places
   data in a linker set, an archive member exporting a function it defines
   through a linker directive, one naming in a directive a function another

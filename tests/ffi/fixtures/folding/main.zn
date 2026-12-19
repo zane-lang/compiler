@@ -28,7 +28,7 @@ type Trio = struct {
 Trio(tag I32, n I64, k I32) => init{ tag; n; k; }
 
 type Buffer = #handle{ cType = "buffer_t"; set = "buffer_set"; free = "buffer_free"; }
-type Ticker = #handle{ cType = "ticker_t"; }
+type Ticker = #extern{ cType = "ticker_t"; global = "zane_ticker"; }
 
 I64 checksum(text String) foreign "fold_checksum";
 ^Buffer buffer(first I64) foreign "buffer_new";
@@ -43,9 +43,15 @@ Trio trio(t Trio) foreign "fold_trio";
 I64 pick(f [I64|Trio], t Trio) foreign "fold_pick";
 Trio remap(f [Trio|Trio], t Trio) foreign "fold_remap";
 
-Unit show(text String) {
-	@program$console!print(text);
-	@program$console!print(String.escaped("\n"));
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
 	return Unit();
 }
 
@@ -60,29 +66,28 @@ I64 buffered() {
 	return b:sum();
 }
 
-Unit main() {
-	ticker Ticker foreign "zane_ticker";
-	show(String(checksum(String("zane"))));
-	show(String(checksum(String(ticker!next()))));
-	show(String(buffered()));
-	show(String(ticker!next()));
-	show(String(sine(F64(0.0))));
+Unit main(out Out, ticker Ticker) {
+	out!show(String(checksum(String("zane"))));
+	out!show(String(checksum(String(ticker!next()))));
+	out!show(String(buffered()));
+	out!show(String(ticker!next()));
+	out!show(String(sine(F64(0.0))));
 	digits @primitives$List[I64] = @primitives$List(I64);
 	digits!push(I64(3));
 	digits!push(I64(1));
 	digits!push(I64(4));
 	digits!push(I64(2));
-	show(String(sorted(Bool(a I64, b I64) { return @operators$lessThan(b, a); }, digits)));
-	show(shout(String("folded")));
-	show(version());
+	out!show(String(sorted(Bool(a I64, b I64) { return @operators$lessThan(b, a); }, digits)));
+	out!show(shout(String("folded")));
+	out!show(version());
 	t Trio = trio(Trio(I32(1), I64(20), I32(3)));
-	show(String(t.tag));
-	show(String(t.n));
-	show(String(t.k));
-	show(String(pick(I64(t Trio) { return @operators$add(I64(t.tag), @operators$multiply(t.n, I64(10))); }, Trio(I32(7), I64(5), I32(9)))));
+	out!show(String(t.tag));
+	out!show(String(t.n));
+	out!show(String(t.k));
+	out!show(String(pick(I64(t Trio) { return @operators$add(I64(t.tag), @operators$multiply(t.n, I64(10))); }, Trio(I32(7), I64(5), I32(9)))));
 	r Trio = remap(Trio(t Trio) { return Trio(t.k, t.n, t.tag); }, Trio(I32(2), I64(6), I32(4)));
-	show(String(r.tag));
-	show(String(r.n));
-	show(String(r.k));
+	out!show(String(r.tag));
+	out!show(String(r.n));
+	out!show(String(r.k));
 	return Unit();
 }

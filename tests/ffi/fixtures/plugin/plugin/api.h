@@ -5,6 +5,8 @@ typedef struct counter_t counter_t;
 extern counter_t plugin_counter;
 
 int64_t counter_next(counter_t *counter);
+/* The counter's start-up function, which adds 40. */
+void counter_start(counter_t *counter);
 
 /* The plugin's own C, which the host looks up by its name: it calls the
    exported lambda `tally_add` by its C name. */

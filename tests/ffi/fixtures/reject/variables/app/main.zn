@@ -1,6 +1,6 @@
-/// Foreign variables (ffi.md §5.1): of a capability's type, naming a global
-/// its package defines with external linkage and declares with the type's C
-/// type, not `const` and not thread-local, and only in the root package.
+/// Capability parameters of `main` (effects.md §6.1, packages.md §6.2): two
+/// resolving to one capability type, a type with constructors from `&`s to
+/// two capability types, and a parameter that is no capability parameter.
 package app;
 
 alias Unit = @primitives$Unit;
@@ -15,19 +15,26 @@ import lib;
 
 type Data = #handle{ cType = "data_t"; free = "data_free"; }
 
-/// A declared type already reported, as a misplaced `^` or a name that does
-/// not resolve, is reported once: the foreign variable adds nothing.
-rooted ^lib$Io foreign "io_global";
-unknown Nope foreign "io_global";
+/// A global of the same name as `lib`'s `io_global`, which is another C
+/// object: a package's C symbols belong to it (ffi.md §2.5).
+type AppIo = #extern{ cType = "app_io_t"; global = "io_global"; }
 
-Unit main() {
-	notCapability Data foreign "data_global";
-	notHandle I64 foreign "data_global";
-	missing lib$Io foreign "nowhere";
-	undefined lib$Io foreign "io_declared";
-	local lib$Io foreign "io_thread";
-	wrongType lib$Io foreign "io_other";
-	constant lib$Io foreign "io_constant";
-	good lib$Io foreign "io_global";
+/// A wrapper of the console.
+type Out = #struct {
+	console &@runtime$Console;
+}
+
+Out(console &@runtime$Console) => init{ console; }
+
+/// A type made from either the console or the runtime, which resolves to
+/// neither.
+type Two = #struct {
+	n I64;
+}
+
+Two(console &@runtime$Console) => init{ n = I64(1); }
+Two(runtime &@runtime$Runtime) => init{ n = I64(2); }
+
+Unit main(io lib$Io, again lib$Io, out Out, console @runtime$Console, two Two, data Data, n I64) {
 	return Unit();
 }
