@@ -1,0 +1,3 @@
+/// A second file of the program package, which writes no parameter list;
+/// the compiler reports the root's parameters, not the two lists.
+package app;

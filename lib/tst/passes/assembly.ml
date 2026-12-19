@@ -248,18 +248,21 @@ let package_params ~is_root files =
                   [ (f.path, f.source) ] ))
           rest
       in
-      match (differing, params) with
-      | [], p :: _ when is_root ->
+      (* A root takes no parameters at all, so that error stands for every
+         file's list, even where two files write different lists. *)
+      let parameterized = List.find_opt (fun f -> params_of f <> []) files in
+      match (parameterized, differing) with
+      | Some f, _ when is_root ->
           Error
             [
-              ( Diagnostic.error p.Sst.Nodes.Generic_param.span
+              ( Diagnostic.error (List.hd (params_of f)).Sst.Nodes.Generic_param.span
                   (Diagnostic.Cite.spec "packages.md" [ "2.6" ]
                      "a program, plugin or test package takes no parameters; only a library package is \
                       parameterized"),
-                [ (first.path, first.source) ] );
+                [ (f.path, f.source) ] );
             ]
-      | [], _ -> Ok params
-      | problems, _ -> Error problems)
+      | _, [] -> Ok params
+      | _, problems -> Error problems)
 
 let load_file ?(buffers = []) ~name ~given path =
   match match List.assoc_opt path buffers with Some text -> text | None -> read_file path with
