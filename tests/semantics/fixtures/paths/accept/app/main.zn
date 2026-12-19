@@ -8,9 +8,11 @@ import impostor.math as fakeMath;
 // `limit` and `max` are left out, so this package may declare its own
 // (§3.3); a constant could not share its name with an imported one.
 import std.core$ hide [limit, max];
+// A hidden name has no spelling, so a narrower import may give it one.
+import std.core$max as biggest;
 
 limit Int = Int(1);
 
 Int max(value Int) => value;
 
-Int both(value Int) => math$twice(fakeMath$twice(max(min(value, limit))));
+Int both(value Int) => math$twice(fakeMath$twice(max(min(value, biggest(limit, value)))));

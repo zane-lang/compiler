@@ -25,4 +25,4 @@ Error: this package reaches no library keyed `audio`, so it cannot import `audio
 File "fixtures/paths/reject/app/main.zn", line 19, characters 18-21:
 19 | Int largest() => max(Int(1), Int(2));
    |                  ^^^
-Error: no function named `max` is in scope; the package `core` declares one, and like every package it needs an import
+Error: no function named `max` is in scope; this file's import of `core` hides it

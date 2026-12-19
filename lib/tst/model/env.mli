@@ -46,6 +46,7 @@ type file = {
   package : string;
   qualifiers : (string, string * Span.t) Hashtbl.t;
   bare : (string, bare) Hashtbl.t;
+  hidden : (string, string) Hashtbl.t;
 }
 
 and bare = { from : string; member : string; at : Span.t }
@@ -482,4 +483,4 @@ val qualified :
   (string * decl list * decl list, string) result
 
 val missing_import_hint :
-  [> `Names ] t -> file -> 'a -> members:(String.t -> 'a -> decl list) -> string
+  [> `Names ] t -> file -> string -> members:(String.t -> string -> decl list) -> string

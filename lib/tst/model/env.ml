@@ -84,6 +84,9 @@ type file = {
      import brings is either a legal overload set of functions or an error at
      the import (§3.8). *)
   bare : (string, bare) Hashtbl.t;
+  (* The members an `import pkg$ hide [...]` leaves out, each with the
+     package it leaves it out of (packages.md §3.3). *)
+  hidden : (string, string) Hashtbl.t;
 }
 
 and bare = { from : string; member : string; at : Span.t }
@@ -1021,8 +1024,10 @@ let declared_elsewhere env (file : file) name ~members =
       && List.exists (fun d -> not (is_private (decl_name d))) (members pkg name))
     (Names.package_order (names env))
 
-let missing_import_hint env file name ~members =
+let missing_import_hint env (file : file) name ~members =
   match declared_elsewhere env file name ~members with
+  | Some pkg when Hashtbl.find_all file.hidden name |> List.mem pkg ->
+      Printf.sprintf "; this file's import of %s hides it" (quote pkg)
   | Some pkg ->
       Printf.sprintf "; the package %s declares one, and like every package it needs an import"
         (quote pkg)

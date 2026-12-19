@@ -144,7 +144,7 @@ let file_under_names env (pkg : package) (decl : decl) =
   | Verb _ | Enum_map _ | Constant_requirement _ | Alias_requirement _ -> ()
 
 let new_file ~package path =
-  { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16 }
+  { path; package; qualifiers = Hashtbl.create 4; bare = Hashtbl.create 16; hidden = Hashtbl.create 4 }
 
 (* ---------------------------------------------------------------------- *)
 (* Pass 2                                                                 *)
@@ -152,18 +152,21 @@ let new_file ~package path =
 
 (* The spellings a file has already used for a package, so that a second
    spelling of the same package is caught at the import that adds it
-   (packages.md §3.4). *)
-type form = Whole of string | All_members | One_member of string
+   (packages.md §3.4). [All_members] carries the names its `hide` list
+   leaves out, which it gives no spelling, so another import may (§3.3). *)
+type form = Whole of string | All_members of string list | One_member of string
 
 let form_to_string pkg = function
   | Whole spelling -> "import " ^ spelling
-  | All_members -> "import " ^ pkg ^ "$"
+  | All_members [] -> "import " ^ pkg ^ "$"
+  | All_members hidden -> "import " ^ pkg ^ "$ hide [" ^ String.concat ", " hidden ^ "]"
   | One_member m -> "import " ^ pkg ^ "$" ^ m
 
 let conflicts a b =
   match (a, b) with
   | Whole _, _ | _, Whole _ -> true
-  | All_members, _ | _, All_members -> true
+  | All_members _, All_members _ -> true
+  | All_members hidden, One_member m | One_member m, All_members hidden -> not (List.mem m hidden)
   | One_member x, One_member y -> String.equal x y
 
 let members_of env pkg name = package_types env pkg name @ package_values env pkg name
@@ -329,26 +332,28 @@ let import_file env (file : file) (decls : N.Decl.t list) =
   in
   (* `import p$`: every public member of the package, bare, but those its
      `hide` list leaves out (packages.md §3.3). Each hidden name must be one
-     the import would bring, and leaves out every declaration of it. *)
+     the import would bring, and leaves out every declaration of it; the
+     file may still import a hidden name by a narrower form. *)
   let bring_all library (p : N.Name.t) (hidden : N.Import_member.t list) span =
     match imported library p with
-    | Some id when record id All_members span ->
-        let target = package env id in
-        let kept = List.filter (importable id) hidden in
-        List.iter (fun (m : N.Import_member.t) -> mark_uses id m.N.Import_member.name [ m.N.Import_member.span ]) kept;
-        let hides n = List.exists (fun (m : N.Import_member.t) -> String.equal m.N.Import_member.name n) kept in
-        let names =
+    | None -> ()
+    | Some id ->
+        let hidden = List.filter (importable id) hidden in
+        let names = List.map (fun (m : N.Import_member.t) -> m.N.Import_member.name) hidden in
+        if record id (All_members names) span then begin
+          List.iter (fun (m : N.Import_member.t) -> mark_uses id m.N.Import_member.name [ m.N.Import_member.span ]) hidden;
+          List.iter (fun n -> Hashtbl.add file.hidden n id) names;
+          let target = package env id in
           Hashtbl.fold (fun n _ acc -> n :: acc) target.types []
           @ Hashtbl.fold (fun n _ acc -> n :: acc) target.values []
           (* A method is found through its subject's type, except a method
              whose subject is a type parameter, which is found by its name
              (functions.md §6.1). *)
           @ Hashtbl.fold (fun n _ acc -> n :: acc) target.any_methods []
-          |> List.filter (fun n -> not (is_private n || hides n))
+          |> List.filter (fun n -> not (is_private n || List.mem n names))
           |> List.sort_uniq String.compare
-        in
-        List.iter (fun n -> Hashtbl.add file.bare n { from = id; member = n; at = span }) names
-    | _ -> ()
+          |> List.iter (fun n -> Hashtbl.add file.bare n { from = id; member = n; at = span })
+        end
   in
   List.iter
     (fun (d : N.Decl.t) ->
