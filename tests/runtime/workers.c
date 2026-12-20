@@ -560,6 +560,38 @@ static void elements_read_during_step(void) {
 	zane_scope_drain(outer);
 }
 
+/* `finish` (§6.8) waits for every worker and the funnel, then moves the
+   state out and ends the pool: the state it returns holds every event,
+   and a boxed state's list arrives whole in the caller's scope. */
+static void finished(void) {
+	char handle[16];
+	tally start = { 0, 0 };
+	memset(last_seen, 0, sizeof last_seen);
+	out_of_order = 0;
+	make_pool(handle, 1, (char *)&start, sizeof start, add_event, 2 * sizeof(int64_t));
+	for (int64_t i = 0; i < PUBLISHERS; i++) {
+		publisher p = { i, 0 };
+		zane_workers_start(handle, (char *)&p, sizeof p, NULL, publish_step, NULL, NULL, NULL, 0, NULL, 1);
+	}
+	tally done = *(tally *)zane_workers_finish(handle);
+	check(done.applied == (int64_t)PUBLISHERS * EVENTS && done.sum == (int64_t)PUBLISHERS * EVENTS * (EVENTS + 1) / 2
+	      && out_of_order == 0);
+
+	zane_mark *scope = zane_scope_enter(0);
+	zane_list list;
+	zane_list_new(&list);
+	make_typed_pool(handle, (char *)&list, sizeof list, &ints_type, push_event);
+	publisher p = { 0, 0 };
+	zane_workers_start(handle, (char *)&p, sizeof p, NULL, race_step, NULL, NULL, NULL, 0, NULL, 1);
+	zane_list *l = (zane_list *)zane_workers_finish(handle);
+	int64_t count = ZL_COUNT(l), wrong = 0;
+	for (int64_t i = 0; i < count; i++)
+		if (((int64_t *)ZL_ITEMS(l))[i] != i + 1) wrong++;
+	zane_end((char *)l, &ints_type);
+	zane_scope_drain(scope);
+	check(count == RACE_EVENTS && wrong == 0);
+}
+
 void zane_main(void) {
 	zane_checking = 1;
 	stateless();
@@ -570,6 +602,7 @@ void zane_main(void) {
 	state_wakes();
 	stateless_publishes();
 	unit_state_ticks();
+	finished();
 	/* The reads that race a writer need a thread besides this one. */
 	zane_set_threads(4);
 	flat_state_races();
@@ -581,5 +614,6 @@ void zane_main(void) {
 	check(zane_set_threads(1) == 1);
 	stateless();
 	stateful();
+	finished();
 	zane_set_threads_auto();
 }

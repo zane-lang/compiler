@@ -311,6 +311,10 @@ let methods =
     ( "@primitives$elements",
       "A list holding a snapshot of each element of the pool. Each element is coherent on its own; the list as a \
        whole is not one snapshot (concurrency.md §6.6)." );
+    ( "@primitives$finish",
+      "Takes the pool, waits until every element's step has returned false and the funnel has applied every \
+       event, then ends the pool and returns its shared state, of either kind, moved out of it. The caller's \
+       symbol is spent (concurrency.md §6.8)." );
   ]
 
 let constructors =

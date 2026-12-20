@@ -505,6 +505,15 @@ makes of them.
   constant. Each pool's scope prints `drained` after it ends, so the
   golden file shows that the scope waits for every line its workers
   print.
+- `finishedPools` is `finish` (concurrency.md §6.8). Two workers each
+  publish 3, 2 and 1 to a funnel that sums them into a reference-typed
+  state holding the console, which prints the sum, 12, through the state
+  `finish` returns. A value-typed state is returned from a verb that takes
+  the pool, its events counted whole; a scope finishes a fresh pool on
+  each of twenty passes; and a pool without state finishes to a `Unit`.
+  Each scope prints `drained` after it ends: a finished pool has left it,
+  so it neither waits for the pool again nor ends it twice, which a
+  checked run would catch.
 
 ## Rejects
 

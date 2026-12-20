@@ -259,10 +259,11 @@ type runtime =
   | Remove
   | Swap_remove
 
-(* A worker pool's methods (concurrency.md §6.2, §6.5, §6.6). `start`'s four
-   overloads differ in two flags: whether the step takes the pool's state and
-   a publish function, and whether the call names event sources. *)
-type pool = Start of { stateful : bool; sources : bool } | State | Elements | Publish
+(* A worker pool's operations (concurrency.md §6.2, §6.5, §6.6, §6.8).
+   `start`'s four overloads differ in two flags: whether the step takes the
+   pool's state and a publish function, and whether the call names event
+   sources. `finish` is a function, which takes the pool. *)
+type pool = Start of { stateful : bool; sources : bool } | State | Elements | Publish | Finish
 
 (* A storage primitive's constructors (types.md §2.7, generics.md §8). *)
 type construct =

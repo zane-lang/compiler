@@ -950,6 +950,14 @@ File "fixtures/typing/reject/bad/expansions.zn", line 58, characters 27-36:
 58 | Kettle{ tag Int; n Unit = boil({ }); } => init{ tag; n; }
    |                           ^^^^^^^^^
 Error: `boil` expands into itself: it takes a block or a literal, so each call to it is written out in place of the call, and this call is reached again
+File "fixtures/typing/reject/bad/finish.zn", line 11, characters 5-14:
+11 |     endedPool!start(Int(1), Bool(this Int, shared Int, publish [Unit|Int]) mut => false);
+   |     ^^^^^^^^^
+Error: `endedPool` was moved on line 10, and is spent until a store refills it
+File "fixtures/typing/reject/bad/finish.zn", line 14, characters 24-31:
+14 |     @primitives$finish(settled);
+   |                        ^^^^^^^
+Error: `settled` is a settled owner, which may be referenced and so never moves; an owner that is to move is declared `^T`
 File "fixtures/typing/reject/bad/growing.zn", line 5, characters 47-64:
 5 | type Grow[T Type] = variant { done Unit; more Grow[Array[T, 2]]; }
   |                                               ^^^^^^^^^^^^^^^^^

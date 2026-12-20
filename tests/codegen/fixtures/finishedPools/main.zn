@@ -1,0 +1,153 @@
+/// `finish` (concurrency.md §6.8): a pool taken from a roaming owner,
+/// waited for until every step has returned false and the funnel has
+/// applied every event, and its state returned, of either kind. A
+/// reference-typed state holding the console prints the sum its funnel
+/// made once `finish` returns it; a value-typed state is checked whole; a
+/// pool with no state finishes to a `Unit`. A pool passed to `finish` has
+/// left its scope, which neither waits for it nor ends it again (§6.7):
+/// every `drained` line comes after the lines of the pool before it, and
+/// a scope that finishes a fresh pool on each of its passes ends each
+/// one once. Each check prints `yes` when it holds and `no` when it does
+/// not.
+package finishedPools;
+
+alias I64 = @primitives$I64;
+alias Unit = @primitives$Unit;
+alias String = @primitives$String;
+alias Console = @capabilities$Console;
+alias Pool[T Either, S Either, E Type] = @primitives$WorkerPool[T, S, E];
+
+type Bool = struct {
+	_value @primitives$Bool;
+}
+implicit Bool(v @primitives$Bool) => init{ _value = v; }
+implicit @primitives$Bool(v Bool) => v._value;
+
+/// The §6.8 example's state: the console and the sum of what arrived.
+type Total = #struct {
+	console &Console;
+	sum I64;
+}
+Total(console &Console) => init{ console; sum = I64(0); }
+
+/// A worker that publishes 3, 2 and 1.
+type Counter = struct {
+	left I64;
+}
+Counter() => init{ left = I64(3); }
+
+Bool count(this Counter, shared Total, publish [Unit|I64]) mut {
+	publish(this.left);
+	this.left = @operators$add(this.left, @operators$negate(I64(1)));
+	return Bool(@operators$lessThan(I64(0), this.left));
+}
+
+/// A value-typed state: how many events arrived, and their sum.
+type Count = struct {
+	events I64;
+	sum I64;
+}
+Count() => init{ events = I64(0); sum = I64(0); }
+
+/// A worker that publishes 1 to its limit.
+type Upto = struct {
+	n I64;
+	limit I64;
+}
+Upto(limit I64) => init{ n = I64(0); limit; }
+
+/// What `main` gives the rest of the program: the console, which only
+/// its `mut` methods write.
+type Host = #struct {
+	console &Console;
+}
+Host(console &Console) => init{ console; }
+
+Unit check(this Host, ok @primitives$Bool) mut {
+	@controlflow$branch(ok, { this.console!print(String.escaped("yes\n")); });
+	@controlflow$branch(@operators$not(ok), { this.console!print(String.escaped("no\n")); });
+	return Unit();
+}
+
+/// Marks a scope ended: every line before it was printed while the scope
+/// ran.
+Unit drained(this Host) mut {
+	this.console!print(String.escaped("drained\n"));
+	return Unit();
+}
+
+/// Builds a pool of `workers` counters up to `limit` and finishes it in a
+/// verb that takes it, as `finish` takes it from here.
+Count counted(workers I64, limit I64) {
+	pool ^Pool[Upto, Count, I64] = @primitives$WorkerPool(Upto, Count(), Unit(this Count, n I64) mut {
+		this.events = @operators$add(this.events, I64(1));
+		this.sum = @operators$add(this.sum, n);
+		return Unit();
+	});
+	@controlflow$repeat(workers, {
+		pool!start(Upto(limit), Bool(this Upto, shared Count, publish [Unit|I64]) mut {
+			this.n = @operators$add(this.n, I64(1));
+			publish(this.n);
+			return Bool(@operators$lessThan(this.n, this.limit));
+		});
+	});
+	return finished(pool);
+}
+
+Count finished(pool ^Pool[Upto, Count, I64]) {
+	return @primitives$finish(pool);
+}
+
+Unit main(console Console) {
+	host Host(console);
+	// The §6.8 example: two workers each publish 3, 2 and 1, and the sum
+	// is printed through the console the returned state holds.
+	@controlflow$branch(true, {
+		pool ^Pool[Counter, Total, I64] = @primitives$WorkerPool(Counter, Total(console), Unit(this Total, n I64) mut {
+			this.sum = @operators$add(this.sum, n);
+			return Unit();
+		});
+		step [Bool|this Counter, Total, [Unit|I64]] mut = Bool(this Counter, shared Total, publish [Unit|I64]) mut {
+			return this!count(shared, publish);
+		}
+		pool!start(Counter(), step);
+		pool!start(Counter(), step);
+		total Total = @primitives$finish(pool);
+		total.console!print(String(total.sum));
+		total.console!print(String.escaped("\n"));
+	});
+	host!drained();
+
+	// A value-typed state, finished in a verb the pool is passed to: four
+	// workers each publish 1 to 100.
+	@controlflow$branch(true, {
+		got Count = counted(I64(4), I64(100));
+		host!check(@operators$conjoin(@operators$equal(got.events, I64(400)), @operators$equal(got.sum, I64(20200))));
+	});
+	host!drained();
+
+	// A fresh pool finished on each pass: its scope ends each pool once.
+	@controlflow$branch(true, {
+		ok @primitives$Bool = true;
+		@controlflow$repeat(I64(20), {
+			got Count = counted(I64(2), I64(10));
+			ok = @operators$conjoin(ok, @operators$equal(got.sum, I64(110)));
+		});
+		host!check(ok);
+	});
+	host!drained();
+
+	// A pool with no state finishes to a `Unit` once every step has
+	// returned false; its elements are gone by then.
+	@controlflow$branch(true, {
+		alone ^Pool[Upto, Unit, Unit] = @primitives$WorkerPool(Upto);
+		alone!start(Upto(I64(1000)), Bool(this Upto) mut {
+			this.n = @operators$add(this.n, I64(1));
+			return Bool(@operators$lessThan(this.n, this.limit));
+		});
+		@primitives$finish(alone);
+		host!check(true);
+	});
+	host!drained();
+	return Unit();
+}

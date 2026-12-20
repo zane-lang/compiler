@@ -1,4 +1,4 @@
-# The numbered headings of zane-lang/spec at ea425608ea844e125e1bee25f3ae67cb9acee5e6; written by `just spec-sections`.
+# The numbered headings of zane-lang/spec at 04907f8b7c4b0f975e3af69bb21839022488da0b; written by `just spec-sections`.
 adt.md §1
 adt.md §2
 adt.md §2.1
@@ -53,6 +53,7 @@ concurrency.md §6.4
 concurrency.md §6.5
 concurrency.md §6.6
 concurrency.md §6.7
+concurrency.md §6.8
 concurrency.md §7
 control-flow.md §1
 control-flow.md §2
