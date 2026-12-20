@@ -9,6 +9,7 @@ alias I64 = @primitives$I64;
 alias Three = @primitives$ArrayRef[I64, 3];
 
 I64 sleep(ms I64) foreign "stop_sleep";
+I64 started() foreign "stop_started";
 
 pair I64(ms I64) {
 	a I64 = spawn sleep(ms);
@@ -20,3 +21,8 @@ at I64(n I64) {
 	a Three = @primitives$ArrayRef.fill(3, I64(i I64) => i);
 	return a[n];
 } export "stop_at";
+
+/// How many of `pair`'s spawned calls have started sleeping.
+begun I64() {
+	return started();
+} export "stop_begun";

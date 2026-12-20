@@ -1557,8 +1557,8 @@ running program makes.
   snapshot of the list's handle. `fixtures/pluginDepth`'s host nests one call's frames past
   `spawned-fixed-region` and then past `fixed-region`, which stops the
   host (ffi-F21). `fixtures/pluginStop`'s host keeps the library's pool
-  busy with two spawned calls that sleep in C while another host thread
-  indexes past an array's end: the process ends at once with the stop's
+  busy with two spawned calls that sleep in C and, once an export reports
+  that both have started, indexes past an array's end on another thread: the process ends at once with the stop's
   message, before either spawned call returns and without running the
   host's `atexit` handler, which would print a line (ffi-F21). `fixtures/testHost` is a test package whose C
   calls the exports of a library its export line names and its own.

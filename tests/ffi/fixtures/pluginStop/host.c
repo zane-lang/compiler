@@ -89,7 +89,8 @@ int main(int argc, char **argv) {
 	}
 	pair = (int64_t (*)(int64_t))find(library, "stop_pair");
 	int64_t (*at)(int64_t) = (int64_t (*)(int64_t))find(library, "stop_at");
-	if (!pair || !at) return 2;
+	int64_t (*begun)(void) = (int64_t (*)(void))find(library, "stop_begun");
+	if (!pair || !at || !begun) return 2;
 	if (atexit(ran_atexit)) return 2;
 	printf("in range: %lld\n", (long long)at(3));
 	fflush(stdout);
@@ -99,8 +100,13 @@ int main(int argc, char **argv) {
 	pthread_t thread;
 	if (pthread_create(&thread, NULL, busy, NULL)) return 2;
 #endif
-	/* The spawned calls start within microseconds of the host's call. */
-	nap(300);
+	/* Wait until both spawned calls sleep in C, for at most 10 seconds. */
+	int waited = 0;
+	while (begun() < 2) {
+		if (waited >= 10000) return 2;
+		nap(1);
+		waited++;
+	}
 	printf("stopping\n");
 	fflush(stdout);
 	printf("out of range: %lld\n", (long long)at(4));
