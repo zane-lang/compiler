@@ -12,5 +12,8 @@ Unit finishing() {
 	// A settled pool is not taken.
 	settled FinishPool[Int, Int, Int] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event Int) mut => Unit());
 	@primitives$finish(settled);
+	// A handle has no fields to snapshot, so it is never a pool's state
+	// (§6.1): `finish` would return an object the pool's end released.
+	nested ^FinishPool[Int, FinishPool[Int, Unit, Unit], Int] = @primitives$WorkerPool(Int, @primitives$WorkerPool(Int), Unit(this FinishPool[Int, Unit, Unit], event Int) mut => Unit());
 	return Unit();
 }

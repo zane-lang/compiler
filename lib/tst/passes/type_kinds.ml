@@ -192,7 +192,7 @@ let rec check_function_types env span (t : Ty.t) =
    themselves, which were checked where they were written. The walk returns
    the slot that rejects the type, as the path that reaches the slot, and
    the rejected type. *)
-type slot = Value_slot | Under_reference | Bare_result | Pool_value | Pool_state_field | Pool_capability
+type slot = Value_slot | Under_reference | Bare_result | Pool_value | Pool_state_field | Pool_state_handle | Pool_capability
 
 type wrong_kind = { path : string list; bad : Ty.t; slot : slot }
 
@@ -368,8 +368,16 @@ let wrong_kind env (t : Ty.t) : wrong_kind option =
         let events () =
           if holds_reference env ev then Some { path = at Types.Pool_events ev; bad = ev; slot = Pool_value } else None
         in
+        (* A handle, a pool's or a foreign one, has no fields to copy: a
+           snapshot of it would be a second owner of its object, and
+           `finish` would return an object the pool's end released. *)
+        let handle =
+          Types.is_pool st
+          || match Types.definition (types env) st with Some (Types.Handle _) -> true | _ -> false
+        in
         let state () =
           if not (holds_reference env st) then None
+          else if handle then Some { path = at Types.Pool_state st; bad = st; slot = Pool_state_handle }
           else
             List.find_map
               (fun (m : Types.member) ->
@@ -445,6 +453,12 @@ let describe_wrong_kind { path; bad; slot } =
         "%s is %s, and it is a field of %s; a worker pool's state is a value type, or a reference \
          type whose every field is a value or an `&`, since its workers read it by snapshot"
         (quote (Ty.to_string bad)) what (String.concat ", then " path)
+  | Pool_state_handle ->
+      Diagnostic.Cite.spec "concurrency.md" [ "6.1" ] @@ Printf.sprintf
+        "%s is a handle, and it is %s; a worker pool's state is a value type, or a reference type \
+         whose every field is a value or an `&`, since its workers read it by snapshot, and a \
+         snapshot of a handle would be a second owner of its object"
+        (quote (Ty.to_string bad)) (String.concat ", then " path)
   | Pool_capability ->
       Diagnostic.Cite.spec "concurrency.md" [ "6.4" ] @@ Printf.sprintf
         "%s is an `&` to a capability, and it is reached by %s; a worker pool's element holds an \

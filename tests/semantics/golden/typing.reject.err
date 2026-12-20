@@ -958,6 +958,14 @@ File "fixtures/typing/reject/bad/finish.zn", line 14, characters 24-31:
 14 |     @primitives$finish(settled);
    |                        ^^^^^^^
 Error: `settled` is a settled owner, which may be referenced and so never moves; an owner that is to move is declared `^T`
+File "fixtures/typing/reject/bad/finish.zn", line 17, characters 29-56:
+17 |     nested ^FinishPool[Int, FinishPool[Int, Unit, Unit], Int] = @primitives$WorkerPool(Int, @primitives$WorkerPool(Int), Unit(this FinishPool[Int, Unit, Unit], event Int) mut => Unit());
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$WorkerPool[@primitives$I64, @primitives$Unit, @primitives$Unit]` is a handle, and it is the state of `@primitives$WorkerPool[@primitives$I64, @primitives$WorkerPool[@primitives$I64, @primitives$Unit, @primitives$Unit], @primitives$I64]`; a worker pool's state is a value type, or a reference type whose every field is a value or an `&`, since its workers read it by snapshot, and a snapshot of a handle would be a second owner of its object (concurrency.md §6.1)
+File "fixtures/typing/reject/bad/finish.zn", line 17, characters 93-120:
+17 |     nested ^FinishPool[Int, FinishPool[Int, Unit, Unit], Int] = @primitives$WorkerPool(Int, @primitives$WorkerPool(Int), Unit(this FinishPool[Int, Unit, Unit], event Int) mut => Unit());
+   |                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$WorkerPool[@primitives$I64, @primitives$Unit, @primitives$Unit]` is a handle, and it is the state of `@primitives$WorkerPool[@primitives$I64, @primitives$WorkerPool[@primitives$I64, @primitives$Unit, @primitives$Unit], @primitives$I64]`; a worker pool's state is a value type, or a reference type whose every field is a value or an `&`, since its workers read it by snapshot, and a snapshot of a handle would be a second owner of its object (concurrency.md §6.1)
 File "fixtures/typing/reject/bad/growing.zn", line 5, characters 47-64:
 5 | type Grow[T Type] = variant { done Unit; more Grow[Array[T, 2]]; }
   |                                               ^^^^^^^^^^^^^^^^^
