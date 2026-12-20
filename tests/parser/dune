@@ -54,7 +54,9 @@
 ; byte that is not UTF-8; `rejected.zn` a grammar action; `statement.zn`
 ; the statement check that walks the finished tree, whose span is empty; and
 ; `recovery.zn` several syntax errors in one file, each reported because the
-; parse restarts at the next declaration after a failure (lib/cst/parse.ml).
+; parse restarts at the next declaration after a failure (lib/cst/parse.ml);
+; and `kindName.zn` a declared name the parser names the rule of, a `#` or
+; the reserved `Type`.
 
 ; The rules themselves are written from the golden files by
 ; tests/gen/gen_rules.ml, into dune.inc. A fixture added without its rules

@@ -308,8 +308,8 @@ package app
   decl Verb anywhere | Int anywhere(at &T Owned) => counted(at)
   decl Verb counted | Int counted(x T Anything) => Int(1)
   decl Verb weighed | Int weighed(this S Either) => Int(1)
-  decl Verb kinds | Unit kinds() { gauge Gauge … eighed(); return Unit(); }
-    block | { gauge Gauge(Int(3)); a ^ … eighed(); return Unit(); }
+  decl Verb kinds | Unit kinds() { gauge Gauge … auge; }); return Unit(); }
+    block | { gauge Gauge(Int(3)); a ^ … auge; }); return Unit(); }
       stat Let | gauge Gauge(Int(3));
         local gauge | gauge
         expr Construct Gauge | Gauge(Int(3))
@@ -361,6 +361,12 @@ package app
         expr Call weighed | Int(5):weighed()
           expr Construct @primitives$I64 | Int(5)
             expr Integer_lit | 5
+      stat Let | k Int = refKeyed({ 1, gauge; });
+        local k | k
+        expr Call refKeyed | refKeyed({ 1, gauge; })
+          expr Map_lit | { 1, gauge; }
+            expr Integer_lit | 1
+            expr Var gauge | gauge
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Type Verdict | type Verdict = struct { held Bool; }
@@ -427,6 +433,13 @@ package app
   decl Verb matched | Bool matched(a T Equal, b T) => a == b
   decl Verb unmatched | Bool unmatched(a T Equal, b T) => a ~= b
   decl Verb reversed | Bool reversed(a T Equal, b T) => ~(a == b)
+  decl Verb spanned | Int spanned(x T @kinds$Either) => Int(1)
+  decl Verb spannedAgain | Int spannedAgain(x T Either) => spanned(x)
+  decl Verb spannedBack | Int spannedBack(x T @kinds$Either) => spannedAgain(x)
+  decl Verb equated | Bool equated(a T @kinds$Equal, b T) => matched(a, b)
+  decl Verb equatedAgain | Bool equatedAgain(a T Equal, b T) => equated(a, b)
+  decl Verb keyed | Int keyed(values @concepts … qual, V Either]) => Int(1)
+  decl Verb refKeyed | Int refKeyed(values @conce … V #Type]) => keyed(values)
   decl Verb alike | Bool alike(a T Hashed, b T) => matched(a, b)
   decl Verb compared | Unit compared() { coins Bo … (Int(2)); return Unit(); }
     block | { coins Bool = alike(Coin( … (Int(2)); return Unit(); }
@@ -478,6 +491,25 @@ package app
         expr Call matched | matched(1, 2)
           expr Integer_lit | 1
           expr Integer_lit | 2
+      stat Let | intrinsic Bool = equated(1, 2);
+        local intrinsic | intrinsic
+        expr Call equated | equated(1, 2)
+          expr Integer_lit | 1
+          expr Integer_lit | 2
+      stat Let | declared Bool = equatedAga … in(Int(1)), Coin(Int(2)));
+        local declared | declared
+        expr Call equatedAgain | equatedAgain(Coin(Int(1)), Coin(Int(2)))
+          expr Construct Coin | Coin(Int(1))
+            expr Construct @primitives$I64 | Int(1)
+              expr Integer_lit | 1
+          expr Construct Coin | Coin(Int(2))
+            expr Construct @primitives$I64 | Int(2)
+              expr Integer_lit | 2
+      stat Let | spans Int = spannedBack(Int(1));
+        local spans | spans
+        expr Call spannedBack | spannedBack(Int(1))
+          expr Construct @primitives$I64 | Int(1)
+            expr Integer_lit | 1
       stat Let | strings Bool = unmatched("a", "b");
         local strings | strings
         expr Call unmatched | unmatched("a", "b")
@@ -634,6 +666,16 @@ package app
           expr Construct Coin | Coin(Int(2))
             expr Construct @primitives$I64 | Int(2)
               expr Integer_lit | 2
+      stat Return | return Unit();
+        expr Construct @primitives$Unit | Unit()
+  decl Type Vector | type Vector[T Type] = struct { size Int; }
+  decl Verb Vector | Vector[T](T Type) => init{ size = Int(0); }
+  decl Verb vectors | Unit vectors() { built Vec … tor(Int); return Unit(); }
+    block | { built Vector[Int] = Vector(Int); return Unit(); }
+      stat Let | built Vector[Int] = Vector(Int);
+        local built | built
+        expr Construct Vector | Vector(Int)
+          expr Type_arg @primitives$I64 | Int
       stat Return | return Unit();
         expr Construct @primitives$Unit | Unit()
   decl Alias Int | alias Int = @primitives$I64
@@ -2730,6 +2772,60 @@ instances
             expr Op == | a == b
               expr Var a | a
               expr Var b | b
+  instance spanned with T = @primitives$I64 | Int spanned(x T @kinds$Either) => Int(1)
+    param x | x T @kinds$Either
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance spannedAgain with T = @primitives$I64 | Int spannedAgain(x T Either) => spanned(x)
+    param x | x T Either
+    block | => spanned(x)
+      stat Return | => spanned(x)
+        expr Call spanned | spanned(x)
+          expr Var x | x
+  instance spannedBack with T = @primitives$I64 | Int spannedBack(x T @kinds$Either) => spannedAgain(x)
+    param x | x T @kinds$Either
+    block | => spannedAgain(x)
+      stat Return | => spannedAgain(x)
+        expr Call spannedAgain | spannedAgain(x)
+          expr Var x | x
+  instance equated with T = @concepts$Int | Bool equated(a T @kinds$Equal, b T) => matched(a, b)
+    param a | a T @kinds$Equal
+    param b | b T
+    block | => matched(a, b)
+      stat Return | => matched(a, b)
+        expr Call matched | matched(a, b)
+          expr Var a | a
+          expr Var b | b
+  instance equated with T = app$Coin | Bool equated(a T @kinds$Equal, b T) => matched(a, b)
+    param a | a T @kinds$Equal
+    param b | b T
+    block | => matched(a, b)
+      stat Return | => matched(a, b)
+        expr Call matched | matched(a, b)
+          expr Var a | a
+          expr Var b | b
+  instance equatedAgain with T = app$Coin | Bool equatedAgain(a T Equal, b T) => equated(a, b)
+    param a | a T Equal
+    param b | b T
+    block | => equated(a, b)
+      stat Return | => equated(a, b)
+        expr Call equated | equated(a, b)
+          expr Var a | a
+          expr Var b | b
+  instance keyed with K = @concepts$Int, V = app$Gauge | Int keyed(values @concepts … qual, V Either]) => Int(1)
+    param values | values @concepts$Map[K Equal, V Either]
+    block | => Int(1)
+      stat Return | => Int(1)
+        expr Construct @primitives$I64 | Int(1)
+          expr Integer_lit | 1
+  instance refKeyed with K = @concepts$Int, V = app$Gauge | Int refKeyed(values @conce … V #Type]) => keyed(values)
+    param values | values @concepts$Map[K Equal, &V #Type]
+    block | => keyed(values)
+      stat Return | => keyed(values)
+        expr Call keyed | keyed(values)
+          expr Var values | values
   instance alike with T = app$Coin | Bool alike(a T Hashed, b T) => matched(a, b)
     param a | a T Hashed
     param b | b T
@@ -2806,6 +2902,13 @@ instances
             expr Op == | a ~= b
               expr Var a | a
               expr Var b | b
+  instance Vector with T = @primitives$I64 | Vector[T](T Type) => init{ size = Int(0); }
+    block | => init{ size = Int(0); }
+      stat Return | => init{ size = Int(0); }
+        expr Init | init{ size = Int(0); }
+          field size | size = Int(0)
+            expr Construct @primitives$I64 | Int(0)
+              expr Integer_lit | 0
   instance pick with T = @primitives$F64 | T pick(first T Type, secon …  first; } return chosen; }
     param first | first T Type
     param second | second T

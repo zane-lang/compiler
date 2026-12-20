@@ -29,10 +29,20 @@ let namespaces =
     ( "@capabilities$",
       "The capability types the compiler supplies, the console, the arguments, the clock, the threads and the filesystem, and their \
        methods (effects.md §6.6, §6.7)." );
+    ( "@kinds$",
+      "The kinds the compiler provides beside `Type` and `#Type`: `Either`, which every type satisfies, and `Equal`, \
+       which requires `==`. `core` declares `Either` and `Equal` for them (syntax.md §2.7, generics.md §3.3)." );
   ]
 
 let types =
   [
+    ( "@kinds$Either",
+      "The kind every type satisfies, value and reference alike, `Type or #Type`; it requires nothing more. `core`'s \
+       `Either` is interchangeable with it (generics.md §3.3)." );
+    ( "@kinds$Equal",
+      "The kind of a value type whose home package provides `==` over two of its values, giving `@primitives$Bool` or \
+       a type that converts to it. `@concepts$Int`, `@concepts$Float` and `@concepts$String` satisfy it through the \
+       compiler's `==`, and `core`'s `Equal` is interchangeable with it (generics.md §3.3, §3.12)." );
     ( "@primitives$U8",
       "The byte primitive: an unsigned byte from 0 to 255. It converts to and from the integer scalars and \
        compares, and has no arithmetic (syntax.md §2.7, types.md §2.9)." );

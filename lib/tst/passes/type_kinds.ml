@@ -565,6 +565,10 @@ let rec satisfies env (t : Ty.t) k =
   | Ty.Error -> true
   | Ty.Param p | Ty.Veiled p -> entails env p.Ty.of_kind k
   | Ty.Reference x | Ty.Roaming x -> satisfies env x k
+  (* A type written where a value goes has a kind for its type, and a kind
+     is not a concept type: it satisfies no kind (generics.md §3.3), so a
+     type reaches a verb only through an explicit kind parameter. *)
+  | Ty.Concept Ty.Type_value -> Ty.has_error_kind k
   | Ty.Named _ | Ty.Intrinsic _ | Ty.Concept _ | Ty.Verb _ -> satisfies_kind env t ~reference:(is_reference env t) k
 
 (* The first requirement of a declared kind in [k] that the concrete type
@@ -607,7 +611,7 @@ let unsatisfied_because env (t : Ty.t) k =
       | true, Some (tid, _) when Ty.is_bare_literal o ->
           Printf.sprintf
             "a bare literal fixes the parameter to its concept type, which has no home package \
-             to declare what %s requires, and the compiler answers only `Equal` for a literal; \
+             to declare what %s requires, and the compiler answers only `@kinds$Equal` for a literal; \
              wrap the literal in a type that satisfies it, as `Int(0)` wraps `0`"
             (quote tid.Ty.name)
       | true, Some (tid, _) when not (declared o) ->

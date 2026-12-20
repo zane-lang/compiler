@@ -1,0 +1,8 @@
+package main;
+
+/// No declared name carries `#`: whether a kind is within `#Type` follows
+/// from its right-hand side alone (types.md §2.1, generics.md §3.3).
+kind #Shield = #Type;
+
+/// `Type` is a reserved word (lexical.md §4.4).
+kind Type = #Type;

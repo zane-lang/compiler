@@ -526,7 +526,7 @@ class CompletionTest(ServerTest):
 
     def test_the_intrinsic_namespaces_after_an_at(self):
         found = self.items(self.main, self.text.replace("return Unit();", "@|\n\treturn Unit();"))
-        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "capabilities"})
+        self.assertEqual(set(found), {"primitives", "concepts", "operators", "math", "controlflow", "capabilities", "kinds"})
         self.assertEqual(found["math"]["insertText"], "math$")
         self.assertIn("math functions", found["math"]["documentation"]["value"])
 
@@ -547,6 +547,14 @@ class CompletionTest(ServerTest):
         # An expression with no name typed yet offers the functions.
         found = self.complete(self.main, self.text.replace("return Unit();", "x = @math$|\n\treturn Unit();"))
         self.assertIn("sqrt", found)
+
+    def test_the_kinds_of_the_kinds_namespace(self):
+        # syntax.md §2.7: `@kinds$` holds `Either` and `Equal`, which the compiler
+        # provides beside `Type` and `#Type`, offered where a type is.
+        found = self.items(self.main, self.text.replace("c Color", "c @kinds$|"))
+        self.assertEqual(set(found), {"Either", "Equal"})
+        self.assertIn("kind @kinds$Equal", found["Equal"]["detail"])
+        self.assertIn("requires `==`", self.items(self.main, self.text.replace("return Unit();", "@|\n\treturn Unit();"))["kinds"]["documentation"]["value"])
 
     def test_the_methods_of_a_namespace_after_a_colon(self):
         found = self.complete(self.main, self.text.replace("return Unit();", "k = label:@primitives$byte|\n\treturn Unit();"))

@@ -1,6 +1,8 @@
 (* The intrinsic namespaces (syntax.md §2.7): what `@primitives$`,
    `@concepts$`, `@operators$`, `@math$`, `@controlflow$` and `@capabilities$`
-   hold, and the one instance of each capability type.
+   hold, and the one instance of each capability type. `@kinds$` holds two
+   kinds, which [Ty] defines beside `Type` and `#Type`; this module lists the
+   namespace and its members for the language server.
 
    They are not packages, so they are not read from source. Most intrinsic
    operations have exactly one signature. The overloads the spec states are
@@ -991,7 +993,7 @@ let functions = control_functions @ operator_functions @ math_functions @ [ fini
 let find_functions namespace name =
   List.filter_map (fun (key, s) -> if key = (namespace, name) then Some s else None) functions
 
-let namespaces = [ "primitives"; "concepts"; "operators"; "math"; "controlflow"; "capabilities" ]
+let namespaces = [ "primitives"; "concepts"; "operators"; "math"; "controlflow"; "capabilities"; Ty.kinds_namespace ]
 
 (* The concepts `@concepts$` names as types (types.md §2.7). *)
 let concept_names = List.map I.concept_name I.concepts
@@ -1087,6 +1089,9 @@ let entries =
   in
   List.map (fun (t : type_info) -> type_entry t.namespace t.name) types
   @ List.map (fun name -> { namespace = "concepts"; name; kind = Type_entry; signatures = [] }) concept_names
+  (* A kind is written where a type parameter's concept goes, so it is
+     offered where a type is. *)
+  @ List.map (fun (name, _) -> { namespace = Ty.kinds_namespace; name; kind = Type_entry; signatures = [] }) Ty.intrinsic_kinds
   @ named Function_entry
       (List.filter (fun (s : S.t) -> s.S.kind <> S.Method) (List.map snd functions))
       after_dollar

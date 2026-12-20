@@ -7,3 +7,8 @@ limit Int = Int(9);
 Int max(a Int, b Int) => a;
 Int min(a Int, b Int) => b;
 Int _secret() => Int(0);
+
+// `Either` and `Equal`, which `core` names over `@kinds$Either` and
+// `@kinds$Equal` (generics.md §3.3).
+kind Either = @kinds$Either;
+kind Equal = @kinds$Equal;

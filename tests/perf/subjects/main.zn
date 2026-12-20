@@ -24,7 +24,7 @@ Unit to(this Int, end Int, body @concepts$Block[@primitives$Unit]) mut {
 	return Unit();
 }
 
-Unit work(this S Either, step [Bool|this S] mut) mut {
+Unit work(this S @kinds$Either, step [Bool|this S] mut) mut {
 	this!@controlflow$work(step);
 	return Unit();
 }

@@ -9,6 +9,14 @@ alias Unit = @primitives$Unit;
 alias String = @primitives$String;
 alias Array[T Type, n @concepts$Int] = @primitives$Array[T, n];
 
+/// `core`'s `Either` and `Equal`, declared over `@kinds$Either` and
+/// `@kinds$Equal` (generics.md §3.3).
+/// This package does not import `core`, so it may declare its own `Either`
+/// and `Equal` (lexical.md §4.5). Neither adds a requirement, so each is
+/// interchangeable with its intrinsic.
+kind Either = @kinds$Either;
+kind Equal = @kinds$Equal;
+
 /// Runs the block when the condition holds, and reports whether it did.
 Bool if(condition Bool, body @concepts$Block[@primitives$Unit]) {
 	@controlflow$branch(condition, body);

@@ -20,7 +20,7 @@ Unit wipe(this Hook) mut {
 	this.mug!rinse();
 	return Unit();
 }
-Unit hang(this Hook, T Either, mug &Mug) mut {
+Unit hang(this Hook, T @kinds$Either, mug &Mug) mut {
 	this.mug = mug;
 	return Unit();
 }
@@ -28,10 +28,10 @@ Unit hangAt(this Hook, n @concepts$Int, mug &Mug) mut {
 	this.mug = mug;
 	return Unit();
 }
-Unit melt(T Either, mug ^Mug) => Unit();
+Unit melt(T @kinds$Either, mug ^Mug) => Unit();
 Unit meltAt(n @concepts$Int, mug ^Mug) => Unit();
 Unit look(mug Mug) => Unit();
-Int weighWith(T Either, mug Mug, body @concepts$Block[@primitives$Unit]) => mug.size;
+Int weighWith(T @kinds$Either, mug Mug, body @concepts$Block[@primitives$Unit]) => mug.size;
 
 /// A method: `hang` stores its third argument in `this`, so the read-only
 /// `mug` reaches `peg`, and writing `peg` writes through it (effects.md

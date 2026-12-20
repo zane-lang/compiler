@@ -156,7 +156,7 @@ module rec Expr : sig
        concept parameter, which gets a [Coerce_elements] of its own. Where
        [path] ends at a map literal's keys, [regroup] is the comparison that
        groups the literal's kept entries again by the type its keys convert
-       to (generics.md §8.7, [grouping]), when that type satisfies `Equal`. *)
+       to (generics.md §8.7, [grouping]), when that type satisfies `@kinds$Equal`. *)
     | Coerce_elements of { ctor : Verb_ref.t; path : Part.t list; value : t; regroup : t option }
     | Lambda of Lambda.t
     (* A foreign capability's one instance (ffi.md §5.1), which a capability
@@ -177,12 +177,12 @@ module rec Expr : sig
      read: one entry per key, the first written kept in place and its value
      replaced by each later entry whose key equals it. [By] holds the
      checker's `(left K, right K) => @primitives$Bool`, applying `K`'s `==`,
-     on a literal whose `K` satisfies `Equal`; lowering groups the entries
+     on a literal whose `K` satisfies `@kinds$Equal`; lowering groups the entries
      once, where the literal's entries are held, and leaves [Grouped] with
      two locals per entry: [kept], a `@primitives$Bool` true for each entry
      kept, and [source], the position, from 0, of the entry whose value a
      kept entry reads, its own unless a later entry replaced it. A literal
-     whose `K` does not satisfy `Equal` is [Ungrouped]: no reader takes it.
+     whose `K` does not satisfy `@kinds$Equal` is [Ungrouped]: no reader takes it.
      [Again] is a literal whose keys a parameter converted, grouped [first]
      and then, among the entries kept, by [by], the comparison of the type
      its keys convert to; lowering reads it from a [Coerce_elements]. *)

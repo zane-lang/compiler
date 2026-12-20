@@ -95,27 +95,11 @@ let declaration env (tables : names) ~kinds pkg file (d : N.Decl.t) =
    identifier would leave a plain identifier naming two declarations with no
    call site to choose between them. Functions overload, and pass 4 decides
    whether two functions may overload each other. *)
-(* A declaration named `Either` or `Equal`, which names a kind the
-   compiler provides beside `Type` and `#Type` (generics.md §3.3). It
-   reuses an identifier in scope (lexical.md §4.5), so it is reported and
-   never filed. *)
-let provided_kind env span ~name ~what =
-  error env span
-    (Cite.spec "lexical.md" [ "4.5" ] @@ Printf.sprintf
-       "`%s` names a kind the compiler provides beside `Type` and `#Type`, and %s may not \
-        reuse an identifier in scope"
-       name what)
-
-let provided name = List.mem_assoc (name_of name) Ty.provided_kinds
-
 let file_under_names env (pkg : package) (decl : decl) =
   let report_twice (first : decl) at what =
     Scope.report_duplicate env at ~what (decl_name decl) ~first:first.span
   in
   match decl.kind with
-  | Type_decl { name; alias; _ } when provided name ->
-      provided_kind env name.N.Name.span ~name:(name_of name) ~what:(if alias then "an alias" else "a type")
-  | Kind_decl { name; _ } when provided name -> provided_kind env name.N.Name.span ~name:(name_of name) ~what:"a kind"
   | Type_decl { name; alias; _ } -> (
       match Hashtbl.find_opt pkg.types (name_of name) with
       | Some first ->
@@ -399,10 +383,6 @@ let bring_import env (forms : (string, form * Span.t) Hashtbl.t) (file : file) ~
   in
   match node with
   | N.Import.Package { library; package = p; alias } -> bring_package library p alias span
-  (* An alias that names a kind the compiler provides would hide it
-     from the file, so it is reported and brings nothing. *)
-  | N.Import.Member { alias = Some a; _ } when List.mem_assoc a.N.Import_member.name Ty.provided_kinds ->
-      provided_kind env a.N.Import_member.span ~name:a.N.Import_member.name ~what:"an import's alias"
   | N.Import.Member { member; alias; _ } -> bring id member (Option.value ~default:member alias) span
   | N.Import.Members { members; _ } -> List.iter (fun m -> bring id m m span) members
   | N.Import.All { hidden; _ } -> bring_all hidden span

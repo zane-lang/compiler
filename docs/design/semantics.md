@@ -170,8 +170,9 @@ has no operators (`operators.md` §2.2), so a fixture computes on one with the
 written over them.
 
 The intrinsic namespaces (`@primitives$`, `@concepts$`, `@operators$`,
-`@controlflow$`, `@capabilities$`) are not
-packages. They are an OCaml table in `lib/tst/model/intrinsics.ml`. Most intrinsic operations have one
+`@controlflow$`, `@capabilities$`, `@kinds$`) are not
+packages. They are an OCaml table in `lib/tst/model/intrinsics.ml`, and the
+two kinds of `@kinds$` live beside `Type` and `#Type` in `lib/tst/model/ty.ml`. Most intrinsic operations have one
 signature, and the overloads `syntax.md` §2.7 states are sets in the table,
 resolved like any other overload set (`functions.md` §5): an `@operators$`
 function has one per operand type, a scalar's constructors take its concept
@@ -1078,7 +1079,7 @@ elements, keys or values, so `[Elements; Elements]` converts each element
 of each element of `[[1, 2], [3, 4]]`; a map literal whose keys and values
 both convert is two of them. An entry that is itself a literal converts
 entry by entry, at every level of a nested literal. A map literal given to a parameter
-whose key type `K` satisfies `Equal` also carries the comparison it is
+whose key type `K` satisfies `@kinds$Equal` also carries the comparison it is
 grouped by (`T.Expr.grouping`, `Overloads.grouping`, `generics.md` §8.7): a
 lambda over two `K`s that calls the `==` an ordinary comparison of two
 `K`s selects, a direct one before a generic one, and gives `@primitives$Bool`,
@@ -1646,13 +1647,22 @@ supplied a type, for a wrong-kind type and a concept type alike
 a type that holds it.
 
 **Kinds** (`generics.md` §3.3, §3.6, §3.12). A type parameter carries a
-kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `Either`,
-`Equal` or a declared kind. `Either` and `Equal` are the compiler's
-(`Ty.provided_kinds`), declared kinds of no package: `Either`'s expression
-is `Type or #Type`, and `Equal` is a value kind that carries one
-requirement, `@primitives$Bool ==(left Equal, right Equal)`, which pass 4
-files with no declaration behind it (`Verb_signatures.equal_requirement`).
-A type satisfies `Equal` when the `==` an ordinary comparison of two of
+kind, as introduced (`Ty.param.of_kind`): `Type`, `#Type`, `@kinds$Either`,
+`@kinds$Equal` or a declared kind. The two members of `@kinds$` are the
+compiler's (`Ty.intrinsic_kinds`), declared kinds of no package, reached
+with no import as every intrinsic namespace is (`syntax.md` §2.7):
+`@kinds$Either`'s expression is `Type or #Type`, and `@kinds$Equal` is a
+value kind that carries one requirement, `@primitives$Bool ==(left
+@kinds$Equal, right @kinds$Equal)`, which pass 4 files with no declaration
+behind it (`Verb_signatures.equal_requirement`). A bare `Either` or
+`Equal` is no compiler-provided name: `core` declares `kind Either =
+@kinds$Either;` and `kind Equal = @kinds$Equal;`, which add no requirement,
+so a type satisfies each exactly when it satisfies the intrinsic it names
+(`Type_kinds.satisfies_kind` checks the own requirements of `core`'s
+`Equal`, none, and then those of `@kinds$Equal`), and a package that does not import `core`
+may declare its own. A bare `Either` or `Equal` that nothing in scope
+declares is reported with the intrinsic's spelling (`Type_decls.kind_sized`).
+A type satisfies `@kinds$Equal` when the `==` an ordinary comparison of two of
 its values selects among those its home package declares, a direct one
 before a generic one (`Requirements.equal_operator`, which map grouping
 uses too), returns `@primitives$Bool` or a type with exactly one
@@ -1663,7 +1673,8 @@ result at the operand types (`Requirements.converts_to_bool`,
 stand in for a selected direct one that does not, and a type with two
 `==` in one phase is ambiguous and satisfies nothing; a compiler-provided
 type has no home and never does. The concept types of integer, decimal and
-string literals satisfy it by the compiler's own `==` (`operators.md`
+string literals satisfy it, and so any declared kind over it alone such as
+`core`'s `Equal` (`generics.md` §3.12), by the compiler's own `==` (`operators.md`
 §2.7, `Intrinsics.equal_signatures`), which `Operator_calls.operator` offers
 for two operands of one of those concept types and records as a call to
 `@concepts$equal`: lowering compares numbers by value and strings by their
@@ -1674,24 +1685,30 @@ constructor (`Operator_calls.operator`). The compiler provides `~` over
 candidate of every `~` on one and recorded as a call to `@operators$not`
 (`Operator_calls.flip_call`). A `~` the author writes and the `~` that
 `a ~= b`, `a <= b` and `a >= b` apply (§2.3) both find it, so `~(a == b)`
-over an `Equal` parameter is legal as `a ~= b` is. No other operator over a
+over an `@kinds$Equal` parameter is legal as `a ~= b` is. No other operator over a
 storage primitive is provided: `==` over two `@primitives$Bool` finds
 none. A quiet veiled check of each generic body with a type parameter of a
-declared kind (`Equal`, a kind naming it, or a kind with an associated
+declared kind (`@kinds$Equal`, a kind naming it, or a kind with an associated
 alias that reaches it), before its first instance, marks which `==`
 calls the requirement gave (`Program.equal_operators`); a subscript's
 instance is typed where its call is, and the check runs there first
 (`Subscripts.subscript_result`). That check keeps none of the subscript
 results it types (`Subscripts.preread_equal`): typed without requests,
 they hold no instance, so the call site that types one for the program
-types it again and records its body. No declaration reuses
-`Either`, `Equal` or `Type` (`lexical.md` §4.5): a type, alias or kind named
-`Either` or `Equal` is reported and never filed (`Collect.provided_kind`), as is an
-import alias of either name, and one
-named `Type` is a parse error, since `Type` is a keyword token. Only a `kind`
+types it again and records its body. `Type` is a reserved word
+(`lexical.md` §4.4), a keyword token, so a declaration named `Type` is a
+parse error, and so is one whose name carries `#`, which marks only a form
+on a right-hand side and the kind `#Type` (`types.md` §2.1, `generics.md`
+§3.3): the parse driver names the rule each breaks (`Parse.failure_message`).
+A kind is not a concept type (`syntax.md` §2.8, §2.11): the type of a type
+written where a value goes (`Ty.Type_value`) satisfies no kind
+(`Type_kinds.satisfies`), so it is an argument only to an explicit kind
+parameter, which takes it as its type, and at an inferred parameter it is a
+wrong-kind argument (`Overloads.report_resolution`). Only a `kind`
 declaration's right-hand side combines kinds with `and` and `or`: the
 grammar reads an expression after a parameter's name only to reject it
-(`Parser_nodes.kind_concept`), with a message naming `kind` and `Either`. A `kind` declaration is filed among the
+(`Parser_nodes.kind_concept`), with a message naming `kind` and
+`@kinds$Either`. A `kind` declaration is filed among the
 types of its package and expanded where it is written, as an alias is
 (`Type_decls.kind_expr`), keeping its name for messages; pass 3 reports a
 kind defined in terms of itself and one no type satisfies once, at its
@@ -1742,7 +1759,7 @@ target, and its owner is a type, not an alias, of the same package
 Shooter.Rifle = Weapon;` is an alias requirement, built in pass 3 before
 any type is defined so a type definition may write `T.Rifle` as a body
 does (`Type_decls.build_alias_requirements`): a right-hand side that names a
-kind, `Type`, `#Type` and `Either` included, requires a type that satisfies
+kind, `Type`, `#Type` and `@kinds$Either` included, requires a type that satisfies
 it, and any other is exactly the type it names. Through a parameter `T`
 of kind `Shooter`, `T.Rifle` is a type parameter of kind `Weapon`, one
 per parameter and member, and `T.Ammo` is the exact

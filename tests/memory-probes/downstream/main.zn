@@ -6,7 +6,7 @@ package downstream;
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias List[T Type] = @primitives$List[T];
-alias ListRef[T Either] = @primitives$ListRef[T];
+alias ListRef[T @kinds$Either] = @primitives$ListRef[T];
 
 type Engine = #struct { power Int; }
 Engine(power Int) => init{ power; }

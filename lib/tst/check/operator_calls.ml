@@ -75,15 +75,15 @@ let operator env ~flow ctx span (op : N.Operator.t) left right ~swapped handle =
         [ cands ])
       op_node
   in
-  (* `a == b` over a type parameter of a kind that carries `Equal` gives
-     `@primitives$Bool` (generics.md §3.3). A generic body applies `Equal`'s
+  (* `a == b` over a type parameter of a kind that carries `@kinds$Equal` gives
+     `@primitives$Bool` (generics.md §3.3). A generic body applies `@kinds$Equal`'s
      requirement and files the operator; each instance applies the
      argument's own `==`, whose result, when it is another type, is
      converted through its implicit constructor. *)
   let equals = (Env.instances env).equal_operators in
   match e.T.Expr.node with
   (* The compiler's `==` over two literals is a call lowering folds, and
-     `~` negates it as it does `Equal`'s. *)
+     `~` negates it as it does `@kinds$Equal`'s. *)
   | T.Expr.Op { impl; left; right; handler; _ } when List.exists (fun s -> s == impl.T.Verb_ref.signature) literal_equal ->
       Hashtbl.replace equals span ();
       { e with T.Expr.node = T.Expr.Call { callee = impl; args = [ T.Arg.Value left; T.Arg.Value right ]; handler } }

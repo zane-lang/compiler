@@ -53,7 +53,7 @@ Int?&Parcel wander() {
 
 /// A bare type parameter as a result hands back a borrow once it is filled
 /// with a reference type, which a written signature may not do.
-T same(p ^T Either) => p;
+T same(p ^T @kinds$Either) => p;
 
 Unit results() {
 	p Parcel = same(Parcel(String("same")));

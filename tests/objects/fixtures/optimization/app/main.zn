@@ -3,7 +3,7 @@ import math;
 alias Int = @primitives$I64;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Either] = @primitives$ListRef[T];
+alias ListRef[T @kinds$Either] = @primitives$ListRef[T];
 
 type Out = #struct {
 	console &@capabilities$Console;

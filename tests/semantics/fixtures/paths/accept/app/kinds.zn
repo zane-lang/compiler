@@ -1,0 +1,17 @@
+package app;
+
+// `core`'s `Either` and `Equal`, which the import brings, are declared
+// over `@kinds$Either` and `@kinds$Equal`, which need no import, and add
+// nothing to them: a parameter of either spelling fills one of the other,
+// and a literal satisfies `core`'s `Equal` through the compiler's `==`
+// (generics.md §3.3, §3.12).
+import std.core$[Int, Either, Equal];
+
+Int held(x T Either) => Int(1);
+Int heldBack(x T @kinds$Either) => held(x);
+Int heldInt() => heldBack(Int(1));
+
+@primitives$Bool same(a T Equal, b T) => a == b;
+@primitives$Bool sameBack(a T @kinds$Equal, b T) => same(a, b);
+@primitives$Bool literal() => same(1, 2);
+@primitives$Bool literalBack() => sameBack("a", "b");

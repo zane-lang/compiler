@@ -14,6 +14,24 @@ module Span = Source.Span
    classes), so non-ASCII input is ordinary rather than exotic. *)
 let byte_positions lexbuf = Sedlexing.lexing_bytes_positions lexbuf
 
+(* The message of a parse that failed at the token [current], read right
+   after [previous]. A declaration's name that is `Type` or carries `#`
+   names what it breaks: `Type` is reserved (lexical.md §4.4), and no
+   declared name carries `#`, which marks a form on the right-hand side
+   (types.md §2.1, generics.md §3.3). Any other failure is a parse error. *)
+let failure_message ~previous ~current =
+  let declares = function Some (Parser.LKIND | Parser.LTYPE | Parser.ALIAS) -> true | _ -> false in
+  match current with
+  | Some Parser.UTYPE when declares previous ->
+      Diagnostic.Cite.spec "lexical.md" [ "4.4" ]
+        "`Type` is a reserved word, the base kind of the value types, and names no declaration"
+  | Some Parser.HASH when declares previous ->
+      Diagnostic.Cite.specs [ ("types.md", [ "2.1" ]); ("generics.md", [ "3.3" ]) ]
+        "no declared name carries `#`: `#` marks a reference mould, a foreign handle or \
+         capability, or the kind `#Type` on the right-hand side, as in `kind Shield = #Type;` \
+         or `type Shield = #struct { ... }`"
+  | _ -> "Parse error"
+
 (* The package, or the single diagnostic the parser reported: the parse stops at
    the first failure. [package_recovering], below, goes on past it. The caller
    decides how to show the diagnostic; [Diagnostic.render] gives the text for a
@@ -41,8 +59,11 @@ let package filename input =
          the spans built from them are what the tree keeps. Same reason
          [byte_positions] exists for the error path, applied one layer earlier
          so the tree is right rather than only the message. *)
+      let previous = ref None and current = ref None in
       let tokenizer () =
         let token = Lexer.token lexbuf in
+        previous := !current;
+        current := Some token;
         let pos_start, pos_end = byte_positions lexbuf in
         (token, pos_start, pos_end)
       in
@@ -61,8 +82,8 @@ let package filename input =
         Result.map (fun () -> package) (Statement_check.check package)
       with
       | Parse_error.Rejected message -> located message
-      | Parser.Error _ | Lexer.Lexing_error | Sedlexing.MalFormed ->
-          located "Parse error")
+      | Parser.Error _ -> located (failure_message ~previous:!previous ~current:!current)
+      | Lexer.Lexing_error | Sedlexing.MalFormed -> located "Parse error")
 
 (* Recovery from syntax errors, by restarting the parse.
 
@@ -183,7 +204,10 @@ let parse_range tokens start stop =
   match MenhirLib.Convert.Simplified.traditional2revised Parser.package tokenizer with
   | package -> Parsed package
   | exception Parse_error.Rejected message -> located message
-  | exception (Parser.Error _ | Unlexable) -> located "Parse error"
+  | exception Parser.Error _ ->
+      let token i = if i >= start && i < stop then match tokens.(i).lexed with Token t -> Some t | Bad -> None else None in
+      located (failure_message ~previous:(token (!last - 1)) ~current:(token !last))
+  | exception Unlexable -> located "Parse error"
 
 let package_recovering filename input =
   match Sedlexing.Utf8.from_string input with

@@ -296,12 +296,19 @@ class DeclarationTests(ParserSyntaxTestCase):
         self.assert_rejects("Unit use() { alias Int(1); }")
         self.assert_rejects("Unit use() { x Int = p$kind; }")
         self.assert_rejects("kind Bare;")
-        # lexical.md §4.5: `Type` names a kind the compiler provides, and
-        # no declaration reuses it; it is a keyword token, so each of these
-        # is a parse error.
+        # lexical.md §4.4: `Type` is a reserved word, a keyword token, so
+        # each of these is a parse error.
         self.assert_rejects("kind Type = #Type;")
         self.assert_rejects("type Type = struct { n Int; }")
         self.assert_rejects("alias Type = Int;")
+        # types.md §2.1, generics.md §3.3: no declared name carries `#`;
+        # a kind's side follows from its right-hand side alone.
+        self.assert_rejects("kind #Shield = #Type;")
+        self.assert_parses("kind Shield = #Type;")
+        # syntax.md §2.7: `@kinds$Either` and `@kinds$Equal` are written
+        # where a kind is.
+        self.assert_parses("kind Either = @kinds$Either;")
+        self.assert_parses("Unit same(a T @kinds$Equal, b T) => Unit();")
 
     def test_an_explicit_type_parameter_may_write_a_mark(self) -> None:
         # generics.md §3.10: an explicit type parameter is written `T Kind`,

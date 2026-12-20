@@ -1,0 +1,8 @@
+File "fixtures/reject/kindName.zn", line 5, characters 6-7:
+5 | kind #Shield = #Type;
+  |      ^
+Error: no declared name carries `#`: `#` marks a reference mould, a foreign handle or capability, or the kind `#Type` on the right-hand side, as in `kind Shield = #Type;` or `type Shield = #struct { ... }` (types.md §2.1, generics.md §3.3)
+File "fixtures/reject/kindName.zn", line 8, characters 6-10:
+8 | kind Type = #Type;
+  |      ^^^^
+Error: `Type` is a reserved word, the base kind of the value types, and names no declaration (lexical.md §4.4)
