@@ -1316,14 +1316,18 @@ outside its pool call, writes out what the library printed and its
 message, then ends the process with status 1 by `_exit`, or by
 `TerminateProcess` on Windows, as the fault path's stop does
 (`runtime/region.c`). A program's stop ends it by `exit`, which runs the
-`atexit` handlers and library destructors; in a library that would run
-the library's own destructor, whose join of the pool's threads waits for
-calls still running there, each another library's destructor
-too, and on Windows a destructor whose flush waits for a mutex a thread
+`atexit` handlers and library destructors; a fault, a full region or
+stack, ends even a program by `_exit` or `TerminateProcess` and runs
+neither. In a library `exit` would run the library's own destructor, whose
+join of the pool's threads waits for calls still running there, and each
+other library's destructor too, and on Windows a destructor whose flush waits for a mutex a thread
 `ExitProcess` ended may hold. So a stop writes out the stopping library's
 output and nothing else: what the host's C library buffers and what
 another Zane library buffers are lost
-([`../spec-divergences.md`](../spec-divergences.md) §25). Everything a call
+([`../spec-divergences.md`](../spec-divergences.md) §25). A fault's stop
+writes the library's output only where `zane_flush_output_in_fault` can
+without blocking: a pipe's output is dropped on Windows and on systems
+other than Linux. Everything a call
 printed has reached the library's output when the host gets the call's
 result. That flush covers only this library's buffer: the order against
 the host's own buffered output, or another library's, is the host's to
@@ -1555,7 +1559,8 @@ running program makes.
   host (ffi-F21). `fixtures/pluginStop`'s host keeps the library's pool
   busy with two spawned calls that sleep in C while another host thread
   indexes past an array's end: the process ends at once with the stop's
-  message, before either spawned call returns (ffi-F21). `fixtures/testHost` is a test package whose C
+  message, before either spawned call returns and without running the
+  host's `atexit` handler, which would print a line (ffi-F21). `fixtures/testHost` is a test package whose C
   calls the exports of a library its export line names and its own.
   `tests/semantics/` holds the rules (`typing.exports.err`,
   `project.plugin*`, `project.program-library.err`).

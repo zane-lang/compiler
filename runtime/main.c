@@ -214,8 +214,14 @@ _Noreturn void zane_stops(const char *message) {
 	/* TerminateProcess on the calling process does not return. */
 	for (;;) Sleep(INFINITE);
 #else
-	ssize_t written = write(2, message, strlen(message));
-	(void)written;
+	size_t left = strlen(message);
+	while (left > 0) {
+		ssize_t written = write(2, message, left);
+		if (written < 0 && errno == EINTR) continue;
+		if (written <= 0) break;
+		message += written;
+		left -= (size_t)written;
+	}
 	_exit(1);
 #endif
 #else

@@ -4,11 +4,14 @@
    calls `stop_at` with an index past the end of an array. The stop ends the
    whole process at once, so neither call's return is ever printed. A
    runtime that ran the library's destructor on the way out would join the
-   pool's threads first, and the first thread would print its result. A
-   library named without a directory is the file of that name beside the
+   pool's threads first, and the first thread would print its result; a
+   runtime that ended the process by `exit` would also run `ran_atexit`,
+   which prints a line whatever the pool's threads are doing. A library
+   named without a directory is the file of that name beside the
    host. */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #include <fcntl.h>
@@ -57,6 +60,12 @@ static void *busy(void *unused) {
 	return 0;
 }
 
+/* Never runs: a stop ends the process without `atexit` handlers. */
+static void ran_atexit(void) {
+	printf("the atexit handler ran\n");
+	fflush(stdout);
+}
+
 static void nap(int ms) {
 #ifdef _WIN32
 	Sleep((DWORD)ms);
@@ -81,6 +90,7 @@ int main(int argc, char **argv) {
 	pair = (int64_t (*)(int64_t))find(library, "stop_pair");
 	int64_t (*at)(int64_t) = (int64_t (*)(int64_t))find(library, "stop_at");
 	if (!pair || !at) return 2;
+	if (atexit(ran_atexit)) return 2;
 	printf("in range: %lld\n", (long long)at(3));
 	fflush(stdout);
 #ifdef _WIN32

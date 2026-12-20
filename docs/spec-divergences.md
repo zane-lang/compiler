@@ -223,7 +223,10 @@ the same host has printed and not yet written.
 stop's message, then ends the process with status 1 by `_exit`, or
 `TerminateProcess` on Windows, without running any `atexit` handler or
 library destructor. The host's buffered `stdio` output and another
-library's buffered output are lost. Running the destructors instead could
+library's buffered output are lost. A fault's stop (a full region or
+stack, `runtime/region.c`) writes the stopping library's output only where
+it can without blocking, so on Windows, and on systems other than Linux,
+output bound for a pipe is lost too. Running the destructors instead could
 keep the process alive indefinitely, since a library's destructor joins its
 pool's threads. `zane_stops` in `runtime/main.c` is the decision,
 [`design/ffi.md`](design/ffi.md) ffi-F21 states why, and
