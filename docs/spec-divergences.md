@@ -211,6 +211,32 @@ section, or the spec limits the rule to aliases it can see.
 
 ---
 
+## 25. A stop inside a dynamic library writes out only that library's output
+
+**Spec** — [`packages.md`](https://github.com/zane-lang/spec/blob/7cfe2f9/spec/packages.md#63-a-program-ends-with-an-exit-status)
+§6.3: "A stop inside a dynamic library ends the host's whole process, as a
+stop ends a program." It leaves open whether the process writes out the output
+the host's C library has buffered, and the output another Zane library in
+the same host has printed and not yet written.
+
+**Compiler** — the stopping library writes out what it printed and the
+stop's message, then ends the process with status 1 by `_exit`, or
+`TerminateProcess` on Windows, without running any `atexit` handler or
+library destructor. The host's buffered `stdio` output and another
+library's buffered output are lost. Running the destructors instead could
+keep the process alive indefinitely, since a library's destructor joins its
+pool's threads. `zane_stops` in `runtime/main.c` is the decision,
+[`design/ffi.md`](design/ffi.md) ffi-F21 states why, and
+`tests/ffi/fixtures/pluginStop` holds it.
+
+A host observes the difference only when it, or another Zane library it
+loaded, has output buffered when the stop comes.
+
+To reconcile the two, the spec states which output a stop writes out in a
+host's process.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on

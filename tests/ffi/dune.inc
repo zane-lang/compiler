@@ -3335,6 +3335,58 @@
   (diff golden/pluginLocked.plugin.out pluginLocked.plugin.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/pluginStop))
+ (targets pluginStop.plugin.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginStop.plugin.library --package fixtures/pluginStop/stop)))
+
+(rule
+ (deps (source_tree fixtures/pluginStop))
+ (targets pluginStop.plugin.optimized.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginStop.plugin.optimized.library --optimize --package fixtures/pluginStop/stop)))
+
+(rule
+ (deps fixtures/pluginStop/host.c)
+ (targets pluginStop.host.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o pluginStop.host.exe fixtures/pluginStop/host.c)))
+
+(rule
+ (deps pluginStop.plugin.library pluginStop.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-outputs-to
+    pluginStop.plugin.checked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./pluginStop.host.exe pluginStop.plugin.library pluginStop.plugin.optimized.library))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginStop.plugin.out pluginStop.plugin.checked.out.actual)))
+
+(rule
+ (deps pluginStop.plugin.library pluginStop.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-outputs-to
+    pluginStop.plugin.unchecked.out.actual
+    (with-accepted-exit-codes
+     1
+     (run ./pluginStop.host.exe pluginStop.plugin.optimized.library pluginStop.plugin.library))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginStop.plugin.out pluginStop.plugin.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/pluginWrapped))
  (targets pluginWrapped.plugin.library)
  (action

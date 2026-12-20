@@ -24,9 +24,7 @@ int64_t zane_handle_made(void *object) {
 /* A foreign verb that gives a handle and declares no abort found C
    returning no object (spec ffi.md §3.5). */
 void zane_no_object(void) {
-	zane_flush_output();
-	fputs("a foreign function returned no object\n", stderr);
-	exit(1);
+	zane_stops("a foreign function returned no object\n");
 }
 
 static void zane_handle_run(const zane_handle_job *r) {

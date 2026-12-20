@@ -427,6 +427,7 @@ enum { ZANE_DEQUE_BLOCK = 1 << 12, ZANE_DEQUE_BLOCKS = 1 << 12 };
 
 /* main.c */
 void zane_broken(const char *what);
+_Noreturn void zane_stops(const char *message);
 char *zane_pool_frontier(zane_mark *m, int64_t size);
 void zane_output(const char *bytes, size_t n);
 int zane_flush_output(void);

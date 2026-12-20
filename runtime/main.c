@@ -190,6 +190,40 @@ void zane_broken(const char *what) {
 	abort();
 }
 
+/* The program stops (packages.md §6.3), as an index out of range stops it:
+   what it printed is written, then `message` goes to stderr, and the
+   process ends with status 1. A program ends through `exit`, so a tier 1
+   still loading is waited for (docs/design/tiers.md). A dynamic library's
+   program is its host's process (§8.1), and a stop there ends the process
+   at once, as a fault does (region.c), without running any library's
+   destructor or the host's `atexit` handlers: the library's destructor
+   joins the pool's threads, which may be running calls of any length, and
+   another library's destructor would join its own. On
+   Windows `TerminateProcess` ends it, since `ExitProcess` runs each
+   library's destructor after it has ended every other thread, one of which
+   may hold the output's mutex the destructor's flush takes. The message
+   goes to the stderr descriptor or handle unconverted, since a library's
+   stderr stays in text mode (region.c). */
+_Noreturn void zane_stops(const char *message) {
+	zane_flush_output();
+#ifdef ZANE_LIBRARY
+#ifdef _WIN32
+	DWORD written;
+	WriteFile(GetStdHandle(STD_ERROR_HANDLE), message, (DWORD)strlen(message), &written, NULL);
+	TerminateProcess(GetCurrentProcess(), 1);
+	/* TerminateProcess on the calling process does not return. */
+	for (;;) Sleep(INFINITE);
+#else
+	ssize_t written = write(2, message, strlen(message));
+	(void)written;
+	_exit(1);
+#endif
+#else
+	fputs(message, stderr);
+	exit(1);
+#endif
+}
+
 /* `main` aborted (packages.md §6.3): what the program printed is written
    first, then the abort's message and a line feed go to stderr, and the
    program ends with status 1. `exit`, as an index out of range does, so a
