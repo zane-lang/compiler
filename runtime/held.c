@@ -94,9 +94,10 @@ void zane_c_held_lend(char *object, char *value, int64_t size, const zane_type *
 
 /* The blocks `kept`, chained through their first words, in which the glue
    converted a value the object at `object` lent C into C's layout
-   (spec ffi.md §3.4): they last as the value's views do. */
-void zane_c_held_keep(char *object, void *kept) {
-	zane_c_held *h = zane_c_held_of(object);
+   (spec ffi.md §3.4): they last as the value's views do. Only the glue
+   calls it, and the glue declares it, so zane.h does not. */
+void zane_c_held_keep(const void *object, void *kept) {
+	zane_c_held *h = zane_c_held_of((const char *)object);
 	void **last = kept;
 	while (*last) last = *last;
 	*last = h->kept;
