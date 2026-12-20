@@ -99,7 +99,7 @@ let kind_concept (k : Nodes.Kind.t) =
         (Parse_error.Rejected
            (Diagnostic.Cite.spec "generics.md" [ "3.3" ]
               "a parameter names one kind, and `and` and `or` combine kinds only in a `kind` \
-               declaration: declare `kind Name = ...;` and name it here, or write `Either` for \
+               declaration: declare `kind Name = ...;` and name it here, or write `@kinds$Either` for \
                any type"))
   | Nodes.Kind.Value | Nodes.Kind.Reference | Nodes.Kind.Named _ -> ());
   ({ Nodes.Concept.node = Nodes.Concept.Kind k; span = k.Nodes.Kind.span } : Nodes.Concept.t)

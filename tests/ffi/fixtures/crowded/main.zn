@@ -8,7 +8,7 @@ package crowded;
 alias Unit = @primitives$Unit;
 alias I64 = @primitives$I64;
 alias String = @primitives$String;
-alias ListRef[T Either] = @primitives$ListRef[T];
+alias ListRef[T @kinds$Either] = @primitives$ListRef[T];
 
 type Crowd = #extern{ cType = "crowd_t"; global = "zane_crowd"; }
 

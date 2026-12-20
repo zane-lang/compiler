@@ -24,7 +24,7 @@ alias I32 = @primitives$I32;
 alias Bool = @primitives$Bool;
 alias Unit = @primitives$Unit;
 alias String = @primitives$String;
-alias ListRef[T Either] = @primitives$ListRef[T];
+alias ListRef[T @kinds$Either] = @primitives$ListRef[T];
 
 Unit to(this Int, end Int, body @concepts$Block) mut {
 	@controlflow$repeat(@operators$add(@operators$add(end, @operators$negate(this)), Int(1)), {

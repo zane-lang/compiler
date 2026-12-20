@@ -115,23 +115,31 @@ and verb = {
    own after [Intrinsics.last_param], through [Env.fresh_param]. *)
 let fresh_param counter ~name ~kind ~of_kind = { id = Fresh.next counter; name; kind; of_kind }
 
-(* `Either`, which the compiler provides beside `Type` and `#Type`
-   (generics.md §3.3): every type, `Type or #Type`, and no requirement.
-   It belongs to no package, so its id's package is empty. *)
-let either_id = { package = ""; name = "Either" }
+(* The namespace of `@kinds$Either` and `@kinds$Equal`, which the
+   compiler provides beside `Type` and `#Type` (syntax.md §2.7, generics.md §3.3). *)
+let kinds_namespace = "kinds"
+
+(* `@kinds$Either` (generics.md §3.3): every type, `Type or #Type`, and no
+   requirement. It belongs to no package, so its id's package is empty,
+   and its name is its spelling, which messages print. `core` declares
+   `kind Either = @kinds$Either;`, which adds nothing to it. *)
+let either_id = { package = ""; name = "@kinds$Either" }
 let either_kind = Declared_kind (either_id, Or_kind (Value_kind, Reference_kind))
 
-(* `Equal`, which the compiler provides too (generics.md §3.3): a value
-   type whose home package declares `==` over two values of it, returning
-   `@primitives$Bool` or a type with an implicit constructor to it. Unlike
-   `Either`, `Type` and `#Type`, `Equal` carries a requirement, which
-   [Verb_signatures] files under [equal_id]. *)
-let equal_id = { package = ""; name = "Equal" }
+(* `@kinds$Equal` (generics.md §3.3): a value type whose home package
+   declares `==` over two values of it, returning `@primitives$Bool` or a
+   type with an implicit constructor to it. Unlike `@kinds$Either`, `Type`
+   and `#Type`, it carries a requirement, which [Verb_signatures] files
+   under [equal_id]. `core`'s `kind Equal = @kinds$Equal;` adds none, so a
+   type satisfies `core`'s `Equal` exactly when it satisfies `@kinds$Equal`. *)
+let equal_id = { package = ""; name = "@kinds$Equal" }
 let equal_kind = Declared_kind (equal_id, Value_kind)
 
-(* `Either` and `Equal` by name, each with its [Declared_kind]: the
-   compiler provides both besides `Type` and `#Type`. *)
-let provided_kinds = [ ("Either", either_kind); ("Equal", equal_kind) ]
+(* The members of `@kinds$`, each with its [Declared_kind]. *)
+let intrinsic_kinds = [ ("Either", either_kind); ("Equal", equal_kind) ]
+
+(* The kind `@kinds$name` spells, if `@kinds$` has a member [name]. *)
+let intrinsic_kind ~namespace name = if namespace = kinds_namespace then List.assoc_opt name intrinsic_kinds else None
 
 (* Whether a value type, and whether a reference type, can satisfy [k]:
    `and` keeps what both sides can, `or` what either can (§3.3). *)
@@ -738,6 +746,10 @@ let rec mentions x t =
    held by a `mut` function type (functions.md §7.2), and is then held as a
    `mut` function. An argument is held the same way (§4.1 keeps such an
    argument from matching two overloads). *)
+(* Whether [k] is `@kinds$Either`, or a declared kind over it alone, as
+   `core`'s `kind Either = @kinds$Either;` is (generics.md §3.3). *)
+let rec spans_either k = k = either_kind || match k with Declared_kind (_, inner) -> spans_either inner | _ -> false
+
 let held_as ~dst ~src =
   match (strip_mode dst, strip_mode src) with
   | Verb d, Verb s when d.is_mut && not s.is_mut -> Verb { s with is_mut = true }
@@ -755,10 +767,10 @@ let held_as ~dst ~src =
      `List.keys` writes it, with the reference type `X`, since a verb's `V`
      is never an `&` type (generics.md §3.10, §8.7). Such a verb can only
      read the keys or pass the map on to another verb of either kind. *)
-  | Concept (Map_lit (_, Param p)), Concept (Map_lit (k, Reference x)) when p.of_kind = either_kind ->
+  | Concept (Map_lit (_, Param p)), Concept (Map_lit (k, Reference x)) when spans_either p.of_kind ->
       Concept (Map_lit (k, x))
   (* Default: only an `&T` array literal, an `&V` map literal, and a map of `&` values against an
-     `Either` value change how the source is held; any other pair, a new type included, keeps the
+     `@kinds$Either` value change how the source is held; any other pair, a new type included, keeps the
      source type, which [agrees] then compares exactly. *)
   | _, s -> s
 

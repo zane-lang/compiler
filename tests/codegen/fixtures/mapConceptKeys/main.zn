@@ -66,9 +66,9 @@ Unit check(this Sink, ok Bool) mut {
 }
 
 Bool same(a I64, b I64) => @operators$equal(a, b);
-Bool alike(a T Equal, b T) => a == b;
-Bool apart(a T Equal, b T) => a ~= b;
-Bool unlike(a T Equal, b T) => ~(a == b);
+Bool alike(a T @kinds$Equal, b T) => a == b;
+Bool apart(a T @kinds$Equal, b T) => a ~= b;
+Bool unlike(a T @kinds$Equal, b T) => ~(a == b);
 Bool literal(a @concepts$Int, b @concepts$Int) => a == b;
 
 /// The number of keys times 1000, plus the values as digits, in order.
@@ -149,14 +149,14 @@ Bool ==(left Crate[T.Item], right Crate[T Holder]) => @operators$equal(I64(1), I
 type Coin = struct { face I64; }
 Coin(face I64) => init{ face; }
 Bool ==(left Coin, right Coin) => @operators$equal(left.face, right.face);
-type Pocket[T Equal] = struct { slots @primitives$Array[I64, 2]; probe T; }
-Pocket[T](probe T Equal) => init{ slots = @primitives$Array([I64(1), I64(2)]); probe; }
+type Pocket[T @kinds$Equal] = struct { slots @primitives$Array[I64, 2]; probe T; }
+Pocket[T](probe T @kinds$Equal) => init{ slots = @primitives$Array([I64(1), I64(2)]); probe; }
 I64 pick(moved Bool) {
 	@controlflow$branch(moved, { return I64(2); });
 	return I64(1);
 }
-(this Pocket[T Equal])[a T, b T] => this.slots[pick(a ~= b)];
-I64 readPocket(p Pocket[Coin], witness U Equal) => p[Coin(I64(1)), Coin(I64(2))];
+(this Pocket[T @kinds$Equal])[a T, b T] => this.slots[pick(a ~= b)];
+I64 readPocket(p Pocket[Coin], witness U @kinds$Equal) => p[Coin(I64(1)), Coin(I64(2))];
 
 Unit main(sink Sink) {
 	sink!check(1 == 1);

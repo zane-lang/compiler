@@ -12,29 +12,30 @@ kind Ping = Pong;
 kind Pong = Ping;
 kind Lamp = Lantern;
 
-/// `Either` names a kind the compiler provides beside `Type` and `#Type`,
-/// and no declaration reuses it (lexical.md §4.5).
-kind Either = #Type;
-alias Either = Lantern;
+/// `@kinds$` holds `Either` and `Equal` alone, and a bare `Either` or
+/// `Equal` names only what a package declares or imports: this package
+/// neither declares nor imports one (generics.md §3.3).
+Unit unprovided(x T @kinds$Same) => Unit();
+Unit undeclared(x T Either) => Unit();
 
 /// No type satisfies a kind that needs both sides of the axis.
 Unit nothingNamed(x T Never) => Unit();
 
 /// A kind is never storage, and a type is no kind.
-Unit stored(x Either) => Unit();
+Unit stored(x @kinds$Either) => Unit();
 Unit typed(x T Lantern) => Unit();
 
 /// A value mould's field takes only `Type`, and `&` only `#Type`.
-type Slack[T Either] = struct { first T; }
-type Maybe[T Either] = variant { some T; none Unit; }
-Unit aimAt(at &T Either) => Unit();
+type Slack[T @kinds$Either] = struct { first T; }
+type Maybe[T @kinds$Either] = variant { some T; none Unit; }
+Unit aimAt(at &T @kinds$Either) => Unit();
 type Aimed[T Type] = #struct { at &T; }
 
 /// A parameter passed on satisfies the kind of the parameter it fills.
 type Brace[T Type] = struct { first T; }
 Brace[T](first T Type) => init{ first; }
-type Passed[T Either] = #struct { pair Brace[T]; }
-Brace[T] bracedUp(x T Either) => Brace(x);
+type Passed[T @kinds$Either] = #struct { pair Brace[T]; }
+Brace[T] bracedUp(x T @kinds$Either) => Brace(x);
 
 /// An explicit wrong-kind argument is reported where it is written. An
 /// inferred one leaves the call no viable candidate, so the call is a
@@ -88,22 +89,27 @@ Unit smudged(x T Smudged) {
 type Blotted[T Smudged] = struct { first T; }
 Unit lamped(x T Lamp) => stamp(x);
 Unit pinged(x T Ping) => stamp(x);
+/// A kind is not a concept type and satisfies no kind, so a type passed
+/// at an inferred parameter is a wrong-kind argument (generics.md §3.3).
+Unit shown(x T Type) => Unit();
+Unit typeShown() {
+    shown(Lantern);
+    shown(Int);
+    return Unit();
+}
 Unit inkless() {
     smudged(Int(1));
     return Unit();
 }
 
-/// `Equal` is the compiler's as `Either` is: no declaration reuses it, and
-/// it is never storage. A type satisfies it only when its home package
+/// `@kinds$Equal` is never storage, as `@kinds$Either` is not. A type satisfies it only when its home package
 /// declares `==` over two of its values returning `@primitives$Bool`, or
 /// a type with an implicit constructor to it; a compiler-provided type
 /// declares nothing (generics.md §3.3, §3.12). The compiler's `==` over
 /// literals compares two of one concept type only, and no other operator.
 /// The compiler provides `~` on `@primitives$Bool` and no other operator
 /// on it, so `==` over two finds none (operators.md §2.2).
-kind Equal = Type;
-type Equal = struct { first Int; }
-Unit compared(x Equal) => Unit();
+Unit compared(x @kinds$Equal) => Unit();
 type Pebble = struct { grain Int; }
 Pebble(grain Int) => init{ grain; }
 type Shell = struct { ridge Int; }
@@ -125,7 +131,7 @@ implicit @primitives$Bool(v Twofold[Int]) => v.held;
 type Seed = struct { pip Int; }
 Seed(pip Int) => init{ pip; }
 Twofold[Int] ==(left Seed, right Seed) => Twofold(1 == 2, Int(0));
-@primitives$Bool equated(a T Equal, b T) => a == b;
+@primitives$Bool equated(a T @kinds$Equal, b T) => a == b;
 Unit unmatched() {
     equated(Pebble(Int(1)), Pebble(Int(2)));
     equated(Shell(Int(1)), Shell(Int(2)));

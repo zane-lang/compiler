@@ -231,7 +231,7 @@ type instances = {
     Hashtbl.t;
   defaults : Nodes.Defaults.t list ref;
   (* The spans of the `==` operators a generic body applies through
-     `Equal`'s requirement, and the generic declarations whose body was
+     `@kinds$Equal`'s requirement, and the generic declarations whose body was
      read for them ([Program.equal_operators]). *)
   equal_operators : (Span.t, unit) Hashtbl.t;
   equal_read : (int, unit) Hashtbl.t;

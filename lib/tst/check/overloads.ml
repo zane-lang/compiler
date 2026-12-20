@@ -80,9 +80,9 @@ let coerce_value (e : T.Expr.t) (s, subst) =
 
 (* How a map literal whose keys are of type [k] is grouped (generics.md
    §8.7): by `K`'s own `==`, when [k] is a declared type that satisfies
-   `Equal`, through `(left K, right K) => @primitives$Bool`, whose body
+   `@kinds$Equal`, through `(left K, right K) => @primitives$Bool`, whose body
    applies that operator and converts its result as an instance of a body
-   over `Equal` does (generics.md §3.3). Any other key type groups nothing:
+   over `@kinds$Equal` does (generics.md §3.3). Any other key type groups nothing:
    no reader takes a literal of it. *)
 let grouping env span (k : Ty.t) =
   let k = Ty.strip_mode k in
@@ -101,7 +101,7 @@ let grouping env span (k : Ty.t) =
         (mk (T.Expr.Call { callee = verb_ref s []; args = [ read left; read right ]; handler = None }) Ty.bool_primitive span)
   | Ty.Named _ when Type_decls.satisfies env k Ty.equal_kind -> (
       (* The `==` an ordinary `a == b` over two keys selects, which is the
-         operator that satisfies `Equal` (Requirements.equal_operator). *)
+         operator that satisfies `@kinds$Equal` (Requirements.equal_operator). *)
       let satisfies t kind = Type_decls.satisfies env t kind in
       match Requirements.equal_operator ~verbs:(Env.verbs env) ~satisfies k with
       | Some (s, subst) ->
@@ -121,14 +121,14 @@ let grouping env span (k : Ty.t) =
               | [ ((c, csubst) as found) ] ->
                   ignore (request env c csubst span);
                   coerce_value op found
-              (* Default: `Equal`'s requirement holds a result that converts by exactly one
+              (* Default: `@kinds$Equal`'s requirement holds a result that converts by exactly one
                  constructor (Requirements). *)
               | _ -> op
           in
           lambda left right equal
-      (* A type that satisfies `Equal` has the `==` a comparison selects. *)
+      (* A type that satisfies `@kinds$Equal` has the `==` a comparison selects. *)
       | None -> T.Expr.Ungrouped)
-  (* Default: a compiler-provided, other concept or veiled key satisfies no `Equal` a literal groups by. *)
+  (* Default: a compiler-provided, other concept or veiled key satisfies no `@kinds$Equal` a literal groups by. *)
   | _ -> T.Expr.Ungrouped
 
 (* A map literal's node, grouped by the type of its keys. *)
@@ -339,7 +339,7 @@ let rec convert_expr env site_errors (a : actual) ~what ~src ~dst (e : T.Expr.t)
                   let map = List.fold_left reach (Some ty) (List.rev outer) in
                   match Option.map (grouping env span) (Option.bind map (Entries.ty T.Part.Keys)) with
                   | Some (T.Expr.By by) -> Some by
-                  (* Default: a key type that satisfies no `Equal` groups nothing again. No key converts to a
+                  (* Default: a key type that satisfies no `@kinds$Equal` groups nothing again. No key converts to a
                      type parameter: a kind requires no `implicit` constructor (generics.md §3.8). *)
                   | Some (T.Expr.Ungrouped | T.Expr.Grouped _ | T.Expr.Again _) | None -> None)
               (* Default: a path to elements or values converts no keys. *)
@@ -805,6 +805,19 @@ let report_resolution env ?veiled ~slots_for ~span ~what ~args result cands =
               (quote q.Ty.name) (quote (Ty.to_string t)) (quote (Ty.to_string u)) literal
         | None -> (
             match kind_missed env cands slots_for with
+            (* A type written where a value goes has a kind for its type,
+               and a kind satisfies no kind (generics.md §3.3). *)
+            | Some (s, q, Ty.Concept Ty.Type_value) ->
+                "; "
+                ^ Cite.specs [ ("generics.md", [ "3.3"; "5.3" ]) ]
+                    (Printf.sprintf
+                       "a type would fill %s of %s, and a type written where a value goes \
+                        satisfies no kind, %s included: a kind is not a concept type, so a \
+                        type passed to a verb is an argument only to an explicit kind \
+                        parameter, as `T` is in `Vector[T](T Type)`"
+                       (quote q.Ty.name) (quote s.S.name) (quote (Ty.kind_to_string q.Ty.of_kind)))
+            (* Default: any other type, a new one included, is named and told why it misses
+               the kind of [q]. *)
             | Some (s, q, t) ->
                 "; "
                 ^ Cite.spec "functions.md" [ "5" ]

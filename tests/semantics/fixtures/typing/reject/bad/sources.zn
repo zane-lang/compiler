@@ -145,8 +145,8 @@ Unit mapped() {
 /// `ArrayRef.roaming` and `ArrayRef.refs`. Elsewhere in a signature a marked
 /// introduction inside type arguments marks the objects a type holds, as
 /// `ListRef[&T #Type]` does, so the kind of its parameter is within `#Type`.
-type Peal[T Either, n @concepts$Int] = #struct { bells @primitives$ArrayRef[T, n]; }
-Peal[T, n](xs @concepts$Array[^T Either, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.roaming(xs); }
+type Peal[T @kinds$Either, n @concepts$Int] = #struct { bells @primitives$ArrayRef[T, n]; }
+Peal[T, n](xs @concepts$Array[^T @kinds$Either, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.roaming(xs); }
 
 type Chime[T #Type, n @concepts$Int] = #struct { bells @primitives$ArrayRef[&T, n]; }
 Chime[T, n](xs @concepts$Array[&T #Type, n @concepts$Int]) => init{ bells = @primitives$ArrayRef.refs(xs); }

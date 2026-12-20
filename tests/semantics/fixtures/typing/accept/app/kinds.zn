@@ -52,6 +52,7 @@ Unit kinds() {
 	h Int = anywhere(gauge);
 	i Int = gauge:weighed();
 	j Int = Int(5):weighed();
+	k Int = refKeyed({ 1, gauge; });
 	return Unit();
 }
 
@@ -80,6 +81,19 @@ Bool unmatched(a T Equal, b T) => a ~= b;
 /// The same `~`, written.
 Bool reversed(a T Equal, b T) => ~(a == b);
 kind Hashed = Equal;
+/// `Either` and `Equal` add nothing to `@kinds$Either` and `@kinds$Equal`,
+/// so a parameter of either spelling fills one of the other, and a literal
+/// satisfies both spellings of `Equal` through the compiler's `==`
+/// (generics.md §3.3, §3.12).
+Int spanned(x T @kinds$Either) => Int(1);
+Int spannedAgain(x T Either) => spanned(x);
+Int spannedBack(x T @kinds$Either) => spannedAgain(x);
+Bool equated(a T @kinds$Equal, b T) => matched(a, b);
+Bool equatedAgain(a T Equal, b T) => equated(a, b);
+/// A map of `&` values fills a `V` of the declared `Either` as it fills one
+/// of `@kinds$Either` (docs/spec-divergences.md §23).
+Int keyed(values @concepts$Map[K Equal, V Either]) => Int(1);
+Int refKeyed(values @concepts$Map[K Equal, &V #Type]) => keyed(values);
 Bool alike(a T Hashed, b T) => matched(a, b);
 Unit compared() {
 	coins Bool = alike(Coin(Int(1)), Coin(Int(1)));
@@ -89,6 +103,9 @@ Unit compared() {
 	halves Bool = 0.5 ~= 0.50;
 	texts Bool = "a" == "b";
 	literals Bool = matched(1, 2);
+	intrinsic Bool = equated(1, 2);
+	declared Bool = equatedAgain(Coin(Int(1)), Coin(Int(2)));
+	spans Int = spannedBack(Int(1));
 	strings Bool = unmatched("a", "b");
 	flipped Bool = reversed(Coin(Int(1)), Coin(Int(2)));
 	// A `~` written on a `@primitives$Bool` is the compiler's
@@ -139,5 +156,14 @@ Unit scored() {
 	tills Bool = differ(Till(Coin(Int(1))), Coin(Int(1)), Coin(Int(2)));
 	pocket Pocket[Coin] = Pocket(Coin(Int(1)));
 	picked Int = pocket[Coin(Int(1)), Coin(Int(2))];
+	return Unit();
+}
+
+/// A type reaches a verb only through an explicit kind parameter, and a
+/// type argument in `[ ]` fills a header parameter (generics.md §3.3, §5.3).
+type Vector[T Type] = struct { size Int; }
+Vector[T](T Type) => init{ size = Int(0); }
+Unit vectors() {
+	built Vector[Int] = Vector(Int);
 	return Unit();
 }

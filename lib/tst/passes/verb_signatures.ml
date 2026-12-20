@@ -1048,12 +1048,12 @@ type reads =
 
 (* Fills [tables], which [Semantics.check] has already installed as the
    environment's view of this pass's group. *)
-(* The requirement of `Equal`, a kind the compiler provides (generics.md
-   §3.3): `@primitives$Bool ==(left Equal, right Equal);`. No declaration
+(* The requirement of `@kinds$Equal`, a kind the compiler provides (generics.md
+   §3.3): `@primitives$Bool ==(left @kinds$Equal, right @kinds$Equal);`. No declaration
    writes it, so it names none, and [Requirements] lets a match return a
    type that converts to `@primitives$Bool` too. *)
 let equal_requirement env (tables : verbs) =
-  let self = Env.fresh_param env ~name:"Equal" ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind in
+  let self = Env.fresh_param env ~name:Ty.equal_id.Ty.name ~kind:Ty.Type_kind ~of_kind:Ty.equal_kind in
   let operand name = S.param name (Ty.Param self) in
   let signature =
     {

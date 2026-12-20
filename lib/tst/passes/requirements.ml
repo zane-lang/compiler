@@ -192,7 +192,7 @@ let settled_constant ~verbs (c : S.t) =
 
 (* Whether [r] reaches `@primitives$Bool` through exactly one implicit
    constructor that the home package of [r] declares, as core's `Bool`
-   does: the result `Equal`'s requirement also accepts (generics.md §3.3).
+   does: the result `@kinds$Equal`'s requirement also accepts (generics.md §3.3).
    A generic constructor binds its parameters from [r], as a conversion
    does (Overloads.implicit_constructors), and two constructors make the
    conversion ambiguous, so neither converts. *)
@@ -229,7 +229,7 @@ let result_at (wanted : S.t) (c : S.t) =
     | None -> c.S.ret
 
 (* Whether [c] answers [wanted], a requirement of [tid]: by [matches], or,
-   for `Equal`'s `==`, with a result that converts to `@primitives$Bool`. *)
+   for `@kinds$Equal`'s `==`, with a result that converts to `@primitives$Bool`. *)
 let answers_requirement ~verbs ~satisfies (tid : Ty.type_id) (wanted : S.t) (c : S.t) =
   matches ~verbs ~satisfies wanted c
   || tid = Ty.equal_id
@@ -242,7 +242,7 @@ let answers_requirement ~verbs ~satisfies (tid : Ty.type_id) (wanted : S.t) (c :
    package of [t] declares over two of its values, a direct one before a
    generic one, whose inferred types satisfy the kinds of its parameters,
    with the bindings that fill it. [None] when no `==` takes two [t]s or
-   two in one phase do, which makes such a comparison ambiguous. `Equal` is
+   two in one phase do, which makes such a comparison ambiguous. `@kinds$Equal` is
    satisfied by that operator alone, and a map literal is grouped by it
    (Overloads.grouping), so the two agree. *)
 let equal_operator ~verbs ~satisfies (t : Ty.t) =
@@ -279,7 +279,7 @@ let equal_operator ~verbs ~satisfies (t : Ty.t) =
   (* Default: no `==` in the phase, or two, select nothing. *)
   | _ -> None
 
-(* Whether [s] is `Equal`'s requirement, as a generic body applies it. *)
+(* Whether [s] is `@kinds$Equal`'s requirement, as a generic body applies it. *)
 let is_equal_requirement (s : S.t) = s.S.kind = S.Operator && s.S.name = "==" && s.S.home = S.Package ""
 
 let missing env =
@@ -293,7 +293,7 @@ let missing env =
     let key = (t, tid) in
     match Hashtbl.find_opt answers key with
     | Some answer -> answer
-    (* A concept type `==` compares answers `Equal` with the compiler's own
+    (* A concept type `==` compares answers `@kinds$Equal` with the compiler's own
        `==` (generics.md §3.3, §3.12, Intrinsics.equal_signatures). *)
     | None when tid = Ty.equal_id && List.exists (fun c -> Ty.same t (Ty.Concept c)) Intrinsics.compared_concepts -> None
     | None when Hashtbl.mem asking key -> None
@@ -322,7 +322,7 @@ let missing env =
                   match satisfying with
                   | Some k -> satisfies target k
                   | None -> Ty.contains_failure wanted.S.ret || Ty.same target wanted.S.ret))
-          (* `Equal`'s `==` is answered by the operator a comparison of two
+          (* `@kinds$Equal`'s `==` is answered by the operator a comparison of two
              values of [t] selects, and by no other. *)
           | S.Operator, _ when tid = Ty.equal_id -> (
               match equal_operator ~verbs ~satisfies t with

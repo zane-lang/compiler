@@ -68,17 +68,17 @@ let veiled_subst (s : S.t) =
     s.S.generics
 
 (* Whether [d]'s body, of signature [s], is to be read for the `==`
-   operators it applies through `Equal`'s requirement before its first
+   operators it applies through `@kinds$Equal`'s requirement before its first
    instance is typed, and is not read yet ([Program.equal_operators]). A
    body applies that requirement only through a type parameter of a
-   declared kind: `Equal` itself, a kind that names it, or a kind with an
+   declared kind: `@kinds$Equal` itself, a kind that names it, or a kind with an
    associated alias that reaches it. *)
 let equal_unread env (d : decl) (s : S.t) =
   let carries (p : Ty.param) = p.Ty.kind = Ty.Type_kind && Requirements.carried p.Ty.of_kind <> [] in
   List.exists carries s.S.generics && not (Hashtbl.mem (Env.instances env).equal_read d.id)
 
 (* Reads [d]'s body by [read], quietly and without requests, for the
-   `==` operators it applies through `Equal` ([equal_unread]). The subscript
+   `==` operators it applies through `@kinds$Equal` ([equal_unread]). The subscript
    results that read types are dropped after it: typed without requests,
    they hold no instance, and the call site that types one for the program
    must type it again to record its body. *)
@@ -102,7 +102,7 @@ let subscript_result ~walk env ?args (d : decl) (s : S.t) subst at =
   | None -> (
       Hashtbl.replace (Env.instances env).subscript_results key None;
       (* An instance is typed here, as its call site is, so the `==`
-         operators the body applies through `Equal` are read first, as
+         operators the body applies through `@kinds$Equal` are read first, as
          for a verb's instance ([Program.equal_operators]). *)
       if subst <> [] && equal_unread env d s then
         preread_equal env d (fun quiet -> ignore (subscript_body ~walk quiet d s (veiled_subst s)));

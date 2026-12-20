@@ -268,7 +268,7 @@ let declaration env (d : decl) : T.Decl.t option =
    typed at its arguments, into the instances the program carries. *)
 let veiled_subst = Subscripts.veiled_subst
 
-(* The `==` operators [d]'s body applies through `Equal`'s requirement,
+(* The `==` operators [d]'s body applies through `@kinds$Equal`'s requirement,
    which give `@primitives$Bool` in each instance too (generics.md §3.3):
    the body is checked veiled, quietly and without requests, before its
    first instance, and [Operator_calls] files each such operator

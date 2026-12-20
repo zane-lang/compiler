@@ -22,7 +22,7 @@ alias Doubled = Tack[&Bolt];
 alias Owned = Tack[^Bolt];
 
 /// A verb's `T` may be a reference type, so a list over it is a bare owner.
-Int heaped(values &@primitives$ListRef[T Either]) => Int(1);
+Int heaped(values &@primitives$ListRef[T @kinds$Either]) => Int(1);
 
 Unit boltLists() {
 	bare @primitives$ListRef[Bolt] = @primitives$ListRef(Bolt);

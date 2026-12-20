@@ -283,13 +283,6 @@ let resolve_head env scope (name : N.Name_type.t) : head =
           | d :: _ ->
               Uses.add (Env.uses env) id.N.Name.span (Uses.Decl d.id);
               Declared d
-          (* `Either` and `Equal` are kinds the compiler provides (generics.md §3.3), never types. *)
-          | [] when List.mem_assoc text Ty.provided_kinds ->
-              error env span
-                (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
-                   "`%s` is a kind, a concept type whose values are types, and a kind is never \
-                    storage; a verb introduces a parameter of it, as in `x T %s`" text text);
-              Unknown
           | [] ->
               let hint = missing_import_hint env scope.file text ~members:(package_types env) in
               error env span (Printf.sprintf "no type named %s is in scope%s" (quote text) hint);
@@ -320,6 +313,16 @@ let resolve_head env scope (name : N.Name_type.t) : head =
         Uses.probe (Env.uses env) ident.N.Name.span
           (Uses.Type_in { params = List.map fst scope.params; package = scope.file.package; path = scope.file.path });
       match (Intrinsic.concept_of ns text, Intrinsics.find_type ns text) with
+      (* `@kinds$Either` and `@kinds$Equal` are kinds (generics.md §3.3),
+         never types. *)
+      | None, None when Option.is_some (Ty.intrinsic_kind ~namespace:ns text) ->
+          let spelling = "@" ^ ns ^ "$" ^ text in
+          Uses.add (Env.uses env) span (Uses.Intrinsic spelling);
+          error env span
+            (Cite.specs [ ("generics.md", [ "3.3" ]); ("syntax.md", [ "2.11" ]) ] @@ Printf.sprintf
+               "`%s` is a kind, the type of a type, and a kind is never storage; a verb introduces \
+                a parameter of it, as in `x T %s`" spelling spelling);
+          Unknown
       | Some c, _ ->
           Uses.add (Env.uses env) span (Uses.Intrinsic ("@" ^ ns ^ "$" ^ text));
           Concept_type c
@@ -368,10 +371,32 @@ and kind_sized ~visiting ~on_cycle env scope (k : N.Kind.t) : Ty.kind_expr * int
   | N.Kind.Reference -> (Ty.Reference_kind, 1, false)
   | N.Kind.And (a, b) -> join (fun a b -> Ty.And_kind (a, b)) a b
   | N.Kind.Or (a, b) -> join (fun a b -> Ty.Or_kind (a, b)) a b
-  (* `Either` and `Equal` are the compiler's, as `Type` and `#Type` are; no
-     package declares a type, alias or kind of either name ([Collect]). *)
-  | N.Kind.Named { N.Name_type.node = N.Name_type.Ident { N.Name.text; _ }; _ } when List.mem_assoc text Ty.provided_kinds ->
-      (List.assoc text Ty.provided_kinds, 1, false)
+  (* `@kinds$Either` and `@kinds$Equal`, the compiler's as `Type` and
+     `#Type` are (syntax.md §2.7). *)
+  | N.Kind.Named { N.Name_type.node = N.Name_type.Intrinsic { package = ns; ident }; span } -> (
+      let spelling = "@" ^ ns.N.Name.text ^ "$" ^ ident.N.Name.text in
+      match Ty.intrinsic_kind ~namespace:ns.N.Name.text ident.N.Name.text with
+      | Some k ->
+          Uses.add (Env.uses env) span (Uses.Intrinsic spelling);
+          (k, 1, false)
+      | None ->
+          error env span
+            (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
+               "%s is not a kind: a type parameter's concept is `Type`, `#Type`, `@kinds$Either`, \
+                `@kinds$Equal` or a declared kind"
+               (quote spelling));
+          (Ty.Error_kind, 1, false))
+  (* A bare `Either` or `Equal` that nothing in scope declares: the
+     compiler's own are `@kinds$Either` and `@kinds$Equal`, and `core`
+     declares the bare names for them. *)
+  | N.Kind.Named { N.Name_type.node = N.Name_type.Ident { N.Name.text; _ }; span }
+    when List.mem_assoc text Ty.intrinsic_kinds && (not (List.mem_assoc text scope.params)) && lookup_types env scope.file text = [] ->
+      error env span
+        (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
+           "no kind named `%s` is in scope: the compiler provides `@kinds$%s`, and `core` declares \
+            `kind %s = @kinds$%s;`"
+           text text text text);
+      (Ty.Error_kind, 1, false)
   | N.Kind.Named n -> (
       match resolve_head env scope n with
       | Declared ({ kind = Kind_decl _; _ } as d) -> kind_decl ~visiting ~on_cycle env d
@@ -381,8 +406,8 @@ and kind_sized ~visiting ~on_cycle env scope (k : N.Kind.t) : Ty.kind_expr * int
       | _ ->
           error env n.N.Name_type.span
             (Cite.spec "generics.md" [ "3.3" ] @@ Printf.sprintf
-               "%s is not a kind: a type parameter's concept is `Type`, `#Type`, `Either`, `Equal` \
-                or a declared kind"
+               "%s is not a kind: a type parameter's concept is `Type`, `#Type`, `@kinds$Either`, \
+                `@kinds$Equal` or a declared kind"
                (quote (name_type_text n)));
           (Ty.Error_kind, 1, false))
 
@@ -1504,7 +1529,7 @@ let rec carried_aliases env (k : Ty.kind_expr) =
 (* `alias Shooter.Rifle = Weapon;` and `alias Shooter.Ammo = Int;`, built
    before any type is defined, so that a definition may name `T.Rifle`
    (generics.md §3.11). A right-hand side that names a kind, `Type`,
-   `#Type` or `Either` included, requires a type that satisfies it; any
+   `#Type` or `@kinds$Either` included, requires a type that satisfies it; any
    other is exactly the type it names. *)
 let build_alias_requirements env () =
   List.iter
@@ -1521,7 +1546,7 @@ let build_alias_requirements env () =
               let alias_self = Env.fresh_param env ~name:owner.N.Name.text ~kind:Ty.Type_kind ~of_kind in
               let names_kind (n : N.Name_type.t) =
                 match n.N.Name_type.node with
-                | N.Name_type.Ident { N.Name.text; _ } when List.mem_assoc text Ty.provided_kinds -> true
+                | N.Name_type.Intrinsic { package; ident } when Option.is_some (Ty.intrinsic_kind ~namespace:package.N.Name.text ident.N.Name.text) -> true
                 (* Default: a declared kind, found as any type name is. *)
                 | _ -> (
                     match Env.quietly env (fun quiet -> resolve_head quiet sc n) with

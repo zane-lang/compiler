@@ -171,7 +171,11 @@ let is_intrinsic_type ns name =
    type and its constructors, or each overload a call to it may resolve to. *)
 let intrinsic_lines spelling =
   let ns, name = split_spelling spelling in
-  let head = if is_intrinsic_type ns name then [ "type " ^ spelling ] else [] in
+  let head =
+    if is_intrinsic_type ns name then [ "type " ^ spelling ]
+    else if Option.is_some (Ty.intrinsic_kind ~namespace:ns name) then [ "kind " ^ spelling ]
+    else []
+  in
   head @ List.sort_uniq compare (List.map I.signature_text (I.signatures spelling))
 
 let intrinsic_hover spelling =

@@ -326,6 +326,18 @@
 
 (rule
  (with-stderr-to
+  reject.kindName.err.actual
+  (with-accepted-exit-codes
+   1
+   (run %{exe:../../bin/zanec/zanec.exe} %{dep:fixtures/reject/kindName.zn}))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.kindName.err reject.kindName.err.actual)))
+
+(rule
+ (with-stderr-to
   reject.lexing.err.actual
   (with-accepted-exit-codes
    1
