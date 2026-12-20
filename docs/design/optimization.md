@@ -138,7 +138,7 @@ the class of the machine operation it is (`Cgt.Machine.folds` of what
 | `Array`, `ArrayRef`, `fill`, `[]` | `Record`, a counted loop, `Array_at` | computed |
 | `@controlflow$branch`, `repeat` | `If`, `Repeat` | computed |
 | `@controlflow$work`, `register` | `While`, and `Tick_start` and `Tick` around `register`'s steps | computed; `Tick_start` and `Tick` input |
-| `@primitives$WorkerPool`, `start`, `state`, `elements`, a publish | `Workers_new`, `Workers_start`, `Workers_state`, `Workers_elements`, `Workers_publish` | input |
+| `@primitives$WorkerPool`, `start`, `state`, `elements`, `finish`, a publish | `Workers_new`, `Workers_start`, `Workers_state`, `Workers_elements`, `Workers_finish`, `Workers_publish` | input |
 | storage: slots, boxes, copies, moves, overwrites, scopes | the nodes and the runtime calls codegen makes for them | computed (opt-O5) |
 | `spawn` | `Spawn`, `Join`, `Snapshot`, `Writeback` | computed (opt-O8) |
 | package constants | `Constant_begin`, `Constant_end` | computed (opt-O9) |

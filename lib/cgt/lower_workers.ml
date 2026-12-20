@@ -266,5 +266,21 @@ let call w st ctx span spelling (p : Ti.pool) args (ret : Tty.t) : Expr.t =
       in
       ignore ret;
       void (fresh st) [ held; Stat.Eval { Expr.node = published; ty = Nodes.Ty.Void } ]
-  | (Ti.Start _ | Ti.State | Ti.Elements | Ti.Publish), _ ->
+  (* §6.8: the pool's handle taken from its place, so the scope that held
+     it no longer ends it, and the state the runtime moves out once the
+     workers and the funnel are done, read from its buffer at once. The
+     runtime has ended the pool by then. *)
+  | Ti.Finish, [ pool ] ->
+      let _, s, _ = parts span pool.T.Expr.ty in
+      let held, at = addressed st (w.moved st ctx span (Tty.strip_mode pool.T.Expr.ty) pool) in
+      let finished = ptr (Expr.Runtime { fn = Runtime.Workers_finish; args = [ at ] }) in
+      let lowered = ty st span s in
+      if lowered = Nodes.Ty.Void then void (fresh st) [ held; Stat.Eval finished ]
+      else
+        let label = fresh st and result = fresh st in
+        {
+          Expr.node = Expr.Expand { label; body = [ held; Stat.assign result (read_at st span s finished) ]; result = Some result };
+          ty = lowered;
+        }
+  | (Ti.Start _ | Ti.State | Ti.Elements | Ti.Publish | Ti.Finish), _ ->
       wrong_arguments span spelling

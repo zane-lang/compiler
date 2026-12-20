@@ -4963,6 +4963,128 @@
   (diff golden/fillIndex.out fillIndex.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/finishedPools))
+ (targets finishedPools.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build finishedPools.exe --package fixtures/finishedPools)))
+
+(rule
+ (deps (source_tree fixtures/finishedPools))
+ (targets finishedPools.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build finishedPools.optimized.exe --optimize --package fixtures/finishedPools)))
+
+(rule
+ (deps (source_tree fixtures/finishedPools))
+ (targets finishedPools.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build finishedPools.tiered.exe --tiered --package fixtures/finishedPools)))
+
+(rule
+ (deps (source_tree fixtures/finishedPools))
+ (targets finishedPools.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up finishedPools.tier1 --package fixtures/finishedPools)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    finishedPools.checked.out.actual
+    (run ./finishedPools.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/finishedPools.out finishedPools.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    finishedPools.unchecked.out.actual
+    (run ./finishedPools.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/finishedPools.out finishedPools.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    finishedPools.optimized.checked.out.actual
+    (run ./finishedPools.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/finishedPools.out finishedPools.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    finishedPools.optimized.unchecked.out.actual
+    (run ./finishedPools.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/finishedPools.out finishedPools.optimized.unchecked.out.actual)))
+
+(rule
+ (deps finishedPools.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./finishedPools.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    finishedPools.tiered.checked.out.actual
+    (run ./finishedPools.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/finishedPools.out finishedPools.tiered.checked.out.actual)))
+
+(rule
+ (deps finishedPools.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./finishedPools.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    finishedPools.tiered.unchecked.out.actual
+    (run ./finishedPools.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/finishedPools.out finishedPools.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/folding))
  (action
   (with-stdout-to

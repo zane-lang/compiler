@@ -1,0 +1,19 @@
+package bad;
+
+/// `finish` (concurrency.md §6.8) takes its pool, so the pool is a
+/// roaming owner, endedPool by the call.
+alias FinishPool[T Either, S Either, E Type] = @primitives$WorkerPool[T, S, E];
+
+Unit finishing() {
+	// No `start` reaches a finished pool.
+	endedPool ^FinishPool[Int, Int, Int] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event Int) mut => Unit());
+	@primitives$finish(endedPool);
+	endedPool!start(Int(1), Bool(this Int, shared Int, publish [Unit|Int]) mut => false);
+	// A settled pool is not taken.
+	settled FinishPool[Int, Int, Int] = @primitives$WorkerPool(Int, Int(0), Unit(this Int, event Int) mut => Unit());
+	@primitives$finish(settled);
+	// A handle has no fields to snapshot, so it is never a pool's state
+	// (§6.1): `finish` would return an object the pool's end released.
+	nested ^FinishPool[Int, FinishPool[Int, Unit, Unit], Int] = @primitives$WorkerPool(Int, @primitives$WorkerPool(Int), Unit(this FinishPool[Int, Unit, Unit], event Int) mut => Unit());
+	return Unit();
+}

@@ -1186,7 +1186,7 @@ and runtime run (fn : Cgt.Runtime.fn) args =
       stop "a worker's timer, which only the running program keeps"
   | ( Intrinsics.Input,
       ( Cgt.Runtime.Workers_new | Cgt.Runtime.Workers_start | Cgt.Runtime.Workers_publish
-      | Cgt.Runtime.Workers_state | Cgt.Runtime.Workers_elements ),
+      | Cgt.Runtime.Workers_state | Cgt.Runtime.Workers_elements | Cgt.Runtime.Workers_finish ),
       _ )
     when Option.is_some run.explicit ->
       stop "a worker pool, which this compiler does not run at compile time"

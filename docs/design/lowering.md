@@ -1035,7 +1035,11 @@ test passing.
     the state into the pool, `start` moves or copies the element into a
     region of its own, `state` reads a snapshot from a buffer of the
     runtime's thread, `elements` makes a list, and the checker's publish
-    lambda copies the event into the funnel's queue. The runtime calls a
+    lambda copies the event into the funnel's queue. `finish` (§6.8)
+    moves the pool's handle out of its place, as any taken owner moves,
+    so the scope that held it no longer lists it; the runtime waits as a
+    drain would, copies the state out to the caller's scope as `state`
+    does, and ends the pool (`zane_workers_finish`). The runtime calls a
     step and a funnel through a thunk, `zane.step.N` for each `start` and
     `zane.funnel.N` for each constructor with state, which reads a frame
     the runtime fills and calls the function value, as `zane.spawn.N`

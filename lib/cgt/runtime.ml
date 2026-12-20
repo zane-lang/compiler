@@ -152,12 +152,13 @@ type fn =
   | Island
   (* A worker pool's runtime (concurrency.md §6, runtime/workers.c): a new
      pool, a worker started, an event published, and the reads of the state
-     and of the elements. *)
+     and of the elements, and a pool finished. *)
   | Workers_new
   | Workers_start
   | Workers_publish
   | Workers_state
   | Workers_elements
+  | Workers_finish
 
 (* A value as the C ABI passes it: [I32] a `uint32_t`, [I64] an `int64_t`,
    and [Ptr] any pointer, a function's included. *)
@@ -381,6 +382,7 @@ let facts = function
   | Workers_publish -> { (fn "zane_workers_publish" (Void, [ Ptr; I64; I64 ])) with fold = Input; memoizable = false }
   | Workers_state -> { (fn "zane_workers_state" (Ptr, [ Ptr ])) with fold = Input; memoizable = false }
   | Workers_elements -> { (fn "zane_workers_elements" (Void, [ Ptr; Ptr; I64; Ptr ])) with fold = Input; memoizable = false }
+  | Workers_finish -> { (fn "zane_workers_finish" (Ptr, [ Ptr ])) with fold = Input; memoizable = false }
 
 let name f = (facts f).name
 let signature f = (facts f).signature
@@ -388,7 +390,7 @@ let signature f = (facts f).signature
 (* Every function, each payload in one form: [facts] above is the place
    that names every constructor, and a unit test checks this list against
    [type fn]. *)
-let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Main_aborted; Prefetch; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; File_read; File_write; File_kind; File_remove; Dir_make; Dir_list; File_rename; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements ]
+let all = [ Print; Text_join; Text_expect; Text_taken; Text_equal; Text_i32; Text_i64; Text_f32; Text_f64; Text_bytes; List_append; List_copy; List_same; List_hash; List_sort; List_sort_by; Byte_set; Text_find_pair; Text_find_any; Text_hash; Scope_enter; Hold; Too_deep; Promote; Arrive; Copy; Overwrite; Box; List_new; List_push; List_reserve; List_room; List_at; List_remove { scalars = false }; List_swap_remove { scalars = false }; Array_at; Out_of_range; Main_aborted; Prefetch; Scope_drain; Spawn; Join; Set_threads; Set_threads_auto; Tick_start; Tick; Snapshot; Constant_begin; Constant_end; Writeback; Arguments; Monotonic_ns; File_read; File_write; File_kind; File_remove; Dir_make; Dir_list; File_rename; Parse_i64; Parse_f64; Parse_f64_at; Region_at; Alloc; Alloc_held; Relocate; Box_held; Box_in; Free; Leaves; Defer; Defer_return; Pool_new; Pool_push; Pool_append; Pool_root; Pool_copy; Link; Pool_reserve; Pool_new_unbounded; Overwrite_handles; Overwrite_settled; Handle_made; No_object; Handle_end; Handle_set; Callback_attach; Callback_detach; C_held_new; C_held_settle; C_held_lend; C_held_renew; C_held_enter; C_held_leave; C_held_write; C_held_lock; C_held_unlock; C_held_end; Island; Workers_new; Workers_start; Workers_publish; Workers_state; Workers_elements; Workers_finish ]
 
 (* A worker pool's free thunk (runtime/workers.c), which a pool's handle is
    ended through as a foreign handle is through its glue's. *)

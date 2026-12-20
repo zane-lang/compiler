@@ -879,6 +879,19 @@ let publish_function =
   verb ~generics:[ e ] ~namespace:"primitives" ~kind:S.Function ~name:"@primitives$publish"
     ~row:(I.make "@primitives$publish" (I.Pool I.Publish)) [ param "event" (Ty.Param e) ] (prim I.Unit)
 
+(* `finish` (concurrency.md §6.8): a function, since a subject is always a
+   borrow, which takes the pool, waits for its workers and its funnel, and
+   returns the shared state, of either kind, moved out of it. *)
+let finish_function =
+  let t = Ty.fresh_param params ~name:"T" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+  and st = Ty.fresh_param params ~name:"S" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind
+  and e = Ty.fresh_param params ~name:"E" ~kind:Ty.Type_kind ~of_kind:Ty.either_kind in
+  ( ("primitives", "finish"),
+    verb ~generics:[ t; st; e ] ~namespace:"primitives" ~kind:S.Function ~name:"@primitives$finish"
+      ~row:(I.make "@primitives$finish" (I.Pool I.Finish))
+      [ param "pool" (Ty.Roaming (pool (Ty.Param t) (Ty.Param st) (Ty.Param e))) ]
+      (Ty.Roaming (Ty.Param st)) )
+
 (* `@math$` (math.md §2): the math functions on scalar primitives, one
    overload per scalar each function takes, with every operand of that one
    type. The integer functions take `I32` and `I64`, and the float functions
@@ -973,7 +986,7 @@ let is_worker (s : S.t) = match row s with Some r -> I.is_worker r | None -> fal
 
 (* Every intrinsic function, keyed by namespace and name. A key that several
    operator overloads share holds one entry per overload. *)
-let functions = control_functions @ operator_functions @ math_functions
+let functions = control_functions @ operator_functions @ math_functions @ [ finish_function ]
 
 let find_functions namespace name =
   List.filter_map (fun (key, s) -> if key = (namespace, name) then Some s else None) functions

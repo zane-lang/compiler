@@ -240,6 +240,7 @@ void zane_workers_start(char *handle, char *element, int64_t size, const zane_ty
                         int64_t readable);
 void zane_workers_publish(char *event, int64_t size, int64_t id);
 char *zane_workers_state(char *handle);
+char *zane_workers_finish(char *handle);
 void zane_workers_elements(zane_list *out, char *handle, int64_t stride, const zane_type *type);
 void zane_workers_free(void *const *args, void *result);
 

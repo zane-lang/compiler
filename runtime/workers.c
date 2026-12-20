@@ -782,8 +782,7 @@ void zane_workers_thread_stop(void) {
 	zane_state_room = 0;
 }
 
-char *zane_workers_state(char *handle) {
-	zane_workers *p = zane_workers_at(handle);
+static char *zane_state_snapshot(zane_workers *p) {
 	int64_t size = p->state_size < 16 ? 16 : p->state_size;
 	if (zane_state_room < size) {
 		free(zane_state_buffer);
@@ -795,6 +794,8 @@ char *zane_workers_state(char *handle) {
 	zane_read_value(&p->state_grace, zane_state_buffer, p->state, p->state_size, p->state_type);
 	return zane_state_buffer;
 }
+
+char *zane_workers_state(char *handle) { return zane_state_snapshot(zane_workers_at(handle)); }
 
 /* A list of a snapshot of each element (§6.6), in the order they started,
    each as its step last published it, and taken without waiting for a
@@ -813,17 +814,14 @@ void zane_workers_elements(zane_list *out, char *handle, int64_t stride, const z
 	pthread_mutex_unlock(&p->lock);
 }
 
-/* A pool's end, the free thunk of its handle (§6.7): it waits until every
-   element's step has returned false and the funnel has applied every
-   event, running the pool's queued jobs itself meanwhile, so it never
-   waits for work only its own thread could run. A pool thread that finds
-   the pool unfinished has a stand-in until it is, since a step that never
-   returns false keeps it busy, and a step may wait for queued work in
-   turn, either of which would otherwise hold that work back (§3.4). Then
-   its state and its regions go. */
-void zane_workers_free(void *const *args, void *result) {
-	(void)result;
-	zane_workers *p = *(zane_workers *const *)args[0];
+/* Waits until every element's step has returned false and the funnel has
+   applied every event (§6.7, §6.8), running the pool's queued jobs itself
+   meanwhile, so it never waits for work only its own thread could run. A
+   pool thread that finds the pool unfinished has a stand-in until it is,
+   since a step that never returns false keeps it busy, and a step may wait
+   for queued work in turn, either of which would otherwise hold that work
+   back (§3.4). */
+static void zane_workers_wait(zane_workers *p) {
 	pthread_mutex_lock(&p->lock);
 	int began = 0;
 	if (!zane_pool_finished(p)) {
@@ -845,6 +843,10 @@ void zane_workers_free(void *const *args, void *result) {
 	}
 	pthread_mutex_unlock(&p->lock);
 	zane_block_end(began);
+}
+
+/* A finished pool's state and regions ended, and its record freed. */
+static void zane_workers_destroy(zane_workers *p) {
 	zane_claim(&p->state_mark);
 	zane_epoch_end(&p->state_grace);
 	zane_region_end(&p->state_mark, p->state, p->state_type);
@@ -853,4 +855,31 @@ void zane_workers_free(void *const *args, void *result) {
 	pthread_mutex_destroy(&p->queue_lock);
 	pthread_cond_destroy(&p->done);
 	free(p);
+}
+
+/* A pool's end, the free thunk of its handle (§6.7): it waits for the
+   pool's workers and its funnel, then the pool goes. A pool passed to
+   `finish` has already waited and gone, and its handle, moved out of the
+   scope, is never ended here. */
+void zane_workers_free(void *const *args, void *result) {
+	(void)result;
+	zane_workers *p = *(zane_workers *const *)args[0];
+	zane_workers_wait(p);
+	zane_workers_destroy(p);
+}
+
+/* `finish` (§6.8): the pool's handle, which the call has taken from its
+   caller, waits for the pool's workers and its funnel as the scope that
+   owned it would, then the state moves out: its bytes into this thread's
+   snapshot buffer, which the caller reads before it calls here or
+   `zane_workers_state` again, and its blocks into the innermost scope, as
+   a fresh value's are made. No step or funnel runs any more, so the state
+   has no other reader. Then the pool goes, its own copy of the state with
+   it. */
+char *zane_workers_finish(char *handle) {
+	zane_workers *p = zane_workers_at(handle);
+	zane_workers_wait(p);
+	char *out = zane_state_snapshot(p);
+	zane_workers_destroy(p);
+	return out;
 }
