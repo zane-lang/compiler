@@ -10,7 +10,7 @@
 > program's own packages) and compiled apart in an unoptimized or tiered
 > one (ffi-F14); handles, foreign capabilities and their start-up functions
 > at run time (ffi-F12); function
-> values as C functions (ffi-F11); and `c.coda`'s `archive` and `system`
+> values as C functions, with a foreign method's subject as their context (ffi-F11); and `c.coda`'s `archive` and `system`
 > rows, with an archive's members and each source holding assembly
 > renamed as objects (ffi-F4, ffi-F9), both reaching a program built against a
 > release (ffi-F15); release archives' hashes of their C modules, with
@@ -726,6 +726,7 @@ its C layout, and the node passes the slots' addresses:
 | `@primitives$List[T]` | a `zane_span`: the list's block address and count |
 | C-compatible value type | the value in C's layout, its fields in declaration order, with its padding bytes zeroed |
 | a handle | its pointer |
+| a foreign method's subject of a reference type that is no handle, a context (`ffi.md` §3.8) | the address of the subject's place |
 
 A string, array or list is passed where it is, never copied going in:
 `ffi.md` §3.4 and `memory.md` §2.9.1 together guarantee that nothing writes it during
@@ -781,9 +782,10 @@ null (`ffi.md` §3.5): the abort lowers as any `Unit` abort does
 returned no object".
 
 **ffi-F11. A function value of a C-compatible type is the address of a C
-function.** C can call a function pointer and nothing else, and a C function
-pointer carries no context, so a value that only Zane can call cannot be
-handed to C. So every lambda whose type is C-compatible (`ffi.md` §3.6) is
+function.** C can call a function pointer and nothing else, so a value that
+only Zane can call cannot be handed to C. The one state a function value
+reaches besides its arguments is the context C hands back (`ffi.md` §3.8),
+below. So every lambda whose type is C-compatible (`ffi.md` §3.6) is
 lifted with three functions: its Zane function (low-L14); an **adapter**, a
 Zane function of a thunk's pointer ABI that reads the arguments from their
 slots, calls the Zane function and stores its result, a struct rebuilt
@@ -816,6 +818,23 @@ out of C memory as it reads a result (ffi-F18), and stops at a list or a C
 object C passes, which the running program alone makes values of. Every
 lambda of such a type gets the three functions, so one taking a string
 does whether or not C is ever handed it.
+
+A foreign method whose subject is a reference type that is no handle
+passes C the address of the subject's place as a `void *`, the context,
+in the slot ffi-F10 gives an address (`Lower_foreign.crossing`), and
+passes nothing else for it: C reads no byte of the object. A lambda
+whose subject is such a type, `this T` or `this T mut`, has a C-compatible
+type when its other parameters and its result do
+(`Lower_foreign.c_signature`), and its C entry takes the context first, as
+a `void *`, which the adapter passes on as the lambda's subject
+(`Callback.Context`): a reference-typed subject is passed as the address
+of its place, `mut` or not ([`lowering.md`](lowering.md) low-L6), so the
+lambda reads and writes the foreign method's own subject in place. Pass 5
+checks that the subject is the context's type, and `this T mut` only for a
+`mut` method (`Foreign_decls.function_corresponds`). A C-compatible value
+subject crosses as the copy ffi-F10 makes of any value argument. A fold
+stops at an adapter that takes a context (`C_cross.shape_ty`), whose
+place the running program alone holds.
 
 The object that defines the lambda defines all three, after
 lowering (`lib/cgt/callbacks.ml`), and the object's C entries
@@ -1561,6 +1580,11 @@ running program makes.
   message, before either spawned call returns and without running the
   host's `atexit` handler, which would print a line (ffi-F21). `fixtures/testHost` is a test package whose C
   calls the exports of a library its export line names and its own.
+  `fixtures/contexts` passes a generic reference struct holding a value
+  type of a string and a list as the context of a `mut` method, whose
+  function values write it through `this T mut`, and of a read-only one,
+  and a C-compatible value as a method's copied subject;
+  `fixtures/reject/contexts` holds §3.8's refusals.
   `tests/semantics/` holds the rules (`typing.exports.err`,
   `project.plugin*`, `project.program-library.err`).
 

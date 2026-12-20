@@ -63,21 +63,33 @@ let c_param st span (t : Tty.t) : Callback.shape option =
           | Some (e, n) when Types.scalar e && not (Types.is_array_ref t) -> Some (Callback.Elements (Callback.Scalar (ty st span e), n))
           | _ -> if handle t then Some (Callback.Object { owned = false }) else None))
 
+(* Whether [t], its mode looked through, is a reference type that is no
+   foreign handle: the type of a subject that crosses as a context (spec
+   ffi.md §3.8). *)
+let context st (t : Tty.t) =
+  let t = Tty.strip_mode t in
+  Types.is_reference st.types t && match Types.definition st.types t with Some (Types.Handle _) -> false | _ -> true
+
 (* The C signature of the function type [fv], when C can call a value of
-   that type: no subject, no abort, and C types for its parameters and
+   that type: no abort, no subject but a context, which C passes first as
+   a `void *` (spec ffi.md §3.8), and C types for its parameters and
    result, where a `Unit` result returns nothing. *)
 let c_signature st span (fv : Tty.verb) =
-  if Option.is_some fv.Tty.this_ || Option.is_some fv.Tty.abort then None
-  else
-    let takes = List.map (c_param st span) fv.Tty.params in
-    let gives =
-      match Tty.strip_mode fv.Tty.ret with
-      | r when Tty.prim r = Some (Tst.Intrinsic.Unit, []) -> Some Callback.Nothing
-      | r -> c_shape st span r
-    in
-    match gives with
-    | Some gives when List.for_all Option.is_some takes -> Some (List.filter_map Fun.id takes, gives)
-    | _ -> None
+  let subject =
+    match fv.Tty.this_ with None -> Some [] | Some t when context st t -> Some [ Some Callback.Context ] | Some _ -> None
+  in
+  match subject with
+  | Some subject when Option.is_none fv.Tty.abort -> (
+      let takes = subject @ List.map (c_param st span) fv.Tty.params in
+      let gives =
+        match Tty.strip_mode fv.Tty.ret with
+        | r when Tty.prim r = Some (Tst.Intrinsic.Unit, []) -> Some Callback.Nothing
+        | r -> c_shape st span r
+      in
+      match gives with
+      | Some gives when List.for_all Option.is_some takes -> Some (List.filter_map Fun.id takes, gives)
+      | _ -> None)
+  | _ -> None
 
 (* Whether objects of the Zane type [t], its mode looked through, may be
    C-held (packages.md §8.5): a reference struct or variant, or a distinct
@@ -155,6 +167,8 @@ let crossing st span (t : Tty.t) : Foreign.crossing =
          passed the place's address (spec ffi.md §5.1). *)
       | Some (Types.Handle { Tst.Handle.extern = Some _; _ }) -> Foreign.Address
       | Some (Types.Handle _) -> Foreign.Handle
+      (* A context is the address of the subject's place (§3.8). *)
+      | _ when context st t -> Foreign.Address
       | _ -> Foreign.Value)
   (* Default: a type that crosses into C as nothing it lays out is a compiler bug, and stops the
      build. *)

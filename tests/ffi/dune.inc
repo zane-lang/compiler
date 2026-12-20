@@ -1323,6 +1323,128 @@
   (diff golden/comptimeLibrary.cgt comptimeLibrary.cgt.actual)))
 
 (rule
+ (deps (source_tree fixtures/contexts))
+ (targets contexts.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build contexts.exe --package fixtures/contexts)))
+
+(rule
+ (deps (source_tree fixtures/contexts))
+ (targets contexts.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build contexts.optimized.exe --optimize --package fixtures/contexts)))
+
+(rule
+ (deps (source_tree fixtures/contexts))
+ (targets contexts.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build contexts.tiered.exe --tiered --package fixtures/contexts)))
+
+(rule
+ (deps (source_tree fixtures/contexts))
+ (targets contexts.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up contexts.tier1 --package fixtures/contexts)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    contexts.checked.out.actual
+    (run ./contexts.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contexts.out contexts.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    contexts.unchecked.out.actual
+    (run ./contexts.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contexts.out contexts.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    contexts.optimized.checked.out.actual
+    (run ./contexts.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contexts.out contexts.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    contexts.optimized.unchecked.out.actual
+    (run ./contexts.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contexts.out contexts.optimized.unchecked.out.actual)))
+
+(rule
+ (deps contexts.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./contexts.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    contexts.tiered.checked.out.actual
+    (run ./contexts.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contexts.out contexts.tiered.checked.out.actual)))
+
+(rule
+ (deps contexts.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./contexts.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    contexts.tiered.unchecked.out.actual
+    (run ./contexts.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/contexts.out contexts.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/crowded))
  (targets crowded.exe)
  (action
@@ -3755,6 +3877,20 @@
  (alias runtest)
  (action
   (diff golden/reject.comptimeWrites.err reject.comptimeWrites.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/contexts))
+ (action
+  (with-stderr-to
+   reject.contexts.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/contexts)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.contexts.err reject.contexts.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/escapes))

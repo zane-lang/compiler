@@ -933,6 +933,13 @@ module Callback = struct
        which stays valid until the next call that borrows the subject
        mutably or ends it. *)
     | Lent of { layout : Layout.t }
+    (* The context of the foreign method the function value is passed to
+       (spec ffi.md §3.8): the subject, a reference type, which C hands back
+       as the `void *` it was given, the address of the subject's place.
+       The adapter passes that address on as the lambda's subject, as a
+       borrowed or `mut` subject of a reference type is passed
+       (docs/design/lowering.md low-L6). *)
+    | Context
 
   (* How an exported lambda uses a C-held object: a `^T` result makes one,
      a `T` parameter or a `this T` subject borrows one, a `this T mut`
@@ -958,6 +965,7 @@ module Callback = struct
     | Held { role; _ } -> (
         match role with Made -> "^held result" | Borrowed -> "held" | Written -> "held mut" | Ended -> "^held")
     | Lent _ -> "lent view"
+    | Context -> "context"
 
   (* A value of a C-compatible type is passed to C, and back, in C's layout:
      its fields in declaration order (docs/design/ffi.md ffi-F10). In Zane the
@@ -977,7 +985,7 @@ module Callback = struct
         | ts -> if c then Ty.Struct ts else Ty.tight (Ty.Struct (Ty.placed ts ts)))
     (* A view, an array's pointer and a C object hold no struct that either
        language reorders, so the Zane and C layouts match. *)
-    | View _ | Object _ | Held _ -> Ty.Ptr
+    | View _ | Object _ | Held _ | Context -> Ty.Ptr
     (* A lent list's handle, which C reads the first two words of. *)
     | Lent _ -> Ty.list_handle ()
     | Elements (s, n) -> Ty.Array (layout ~c s, n)

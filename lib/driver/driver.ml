@@ -628,6 +628,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
             if Cgt.Ref32.frames () then Foreign.Glue.View { unit = 1; narrow = true }
             else Foreign.Glue.View { unit = stride; narrow = false }
         | C.Elements _ | C.Object _ | C.Held _ -> Foreign.Glue.Pointer
+        | C.Context -> Foreign.Glue.Context
         (* A lent list's handle, which the glue gives C as its view. *)
         | C.Lent _ -> Foreign.Glue.View { unit = 1; narrow = Cgt.Ref32.frames () }
         (* Default: a scalar here is never passed to a function value C calls; any scalar, a new

@@ -1,0 +1,76 @@
+/// A foreign method's subject as the context of its callbacks (ffi.md
+/// §3.8, docs/design/ffi.md ffi-F11): a reference type that is no handle
+/// crosses as a `void *`, which C hands back to each function value the call
+/// is passed as its first argument, and a C-compatible value type crosses as a
+/// copy of its struct. `Running[App]` holds an `App`, a value type of a
+/// string and a list that is no C-compatible value type, as tessera's
+/// desktop runner does: `runLoop`, a `mut` method, has C call back a
+/// lambda that writes the app through `this Running[App] mut` once per
+/// frame, and a lambda declared at package scope that writes the frame
+/// count; `peek`, a read-only method, has C call a lambda that reads the
+/// app through `this Running[App]`. `total` passes C a copy of a `Pair`.
+package contexts;
+
+alias Unit = @primitives$Unit;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+type App = struct {
+	title String;
+	sizes @primitives$List[I64];
+}
+
+App(title String) => init{ title; sizes = @primitives$List(I64); }
+
+type Running[A @kinds$Either] = #struct {
+	app A;
+	frames I64;
+}
+
+Running[A](app A Type) => init{ app; frames = I64(0); }
+
+type Pair = struct {
+	a I64;
+	b I32;
+}
+
+Pair(a I64, b I32) => init{ a; b; }
+
+Unit runLoop(this Running[App], onResize [Unit|this Running[App], I32, I32] mut,
+		onFrame [I64|this Running[App], I64] mut, frames I32) mut foreign "app_run_loop";
+I64 peek(this Running[App], size [I64|this Running[App], I64]) foreign "app_peek";
+I64 total(this Pair) foreign "pair_total";
+
+/// A lambda declared at package scope with a context subject.
+counted I64(this Running[App], n I64) mut {
+	this.frames = @operators$add(this.frames, n);
+	return this.frames;
+}
+
+Unit main(out Out) {
+	running Running[App] = Running(App(String("demo")));
+	running!runLoop(Unit(this Running[App], w I32, h I32) mut {
+		this.app.sizes!push(@operators$multiply(I64(w), I64(h)));
+		return Unit();
+	}, counted, I32(3));
+	out!show(@operators$concat(running.app.title, String(" frames")));
+	out!show(String(running.frames));
+	out!show(String(running.app.sizes:size()));
+	out!show(String(running.app.sizes[I64(3)]));
+	out!show(String(running:peek(I64(this Running[App], at I64) => this.app.sizes[at])));
+	out!show(String(Pair(I64(40), I32(2)):total()));
+	return Unit();
+}

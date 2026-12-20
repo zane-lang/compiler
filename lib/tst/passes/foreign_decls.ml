@@ -77,6 +77,14 @@ let record_of iface c_type =
           | None -> List.assoc_opt tagged iface.C.reached))
 
 (* A pointer to [record], `const` or not. *)
+(* Whether [t], its mode looked through, is a reference type that is
+   neither a foreign handle nor a foreign capability: the type of a foreign
+   method's subject that crosses as a context (ffi.md §3.8). *)
+let is_context env (t : Ty.t) = handle_of env t = None && Type_decls.is_reference env (Ty.strip_mode t)
+
+(* The C type a context crosses as (§3.3): `void *`. *)
+let void_pointer = function C.Pointer { const = false; pointee = C.Void } -> true | _ -> false
+
 let pointer_to ~const record = C.Pointer { const; pointee = C.Record { union = false; name = record } }
 
 (* ---------------------------------------------------------------------- *)
@@ -602,6 +610,18 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
          tag fields)
   in
   match crossing env t with
+  | _ when position = Subject && is_context env t ->
+      if void_pointer c then Ok ()
+      else
+        differ
+          (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf
+             "the subject %s, a reference type that is no handle, crosses as a context, a `void *` C hands back to the call's function values"
+             (quote (Ty.to_string t)))
+  | _ when position = Subject && t <> Ty.Error && handle_of env t = None && value_struct env (Ty.strip_mode t) = None ->
+      Error
+        (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf
+           "a foreign method's subject is a handle, a foreign capability, a reference type, which crosses as a context, or a C-compatible value type, which crosses as a copy; %s is none of them, and state of such a type travels to C in a reference type that holds it"
+           (quote (Ty.to_string t)))
   | None ->
       Error
         (Printf.sprintf "%s crosses into C as no C type: the types a foreign verb takes and gives are listed in ffi.md §3.3"
@@ -699,19 +719,46 @@ and function_result env (t : Ty.t) =
   match crossing env t with Some (Scalar _ | Bool | Value _ | Unit) -> true | _ -> false
 
 (* A function value crosses as a C function pointer (§3.6) when it has no
-   subject and no abort type, and C may pass each of its parameters and
-   take its result. *)
+   abort type and no subject other than the context of the foreign method
+   it is passed to (§3.8), and C may pass each of its parameters and take
+   its result. A context subject is the C function's first parameter, a
+   `void *`. *)
 and function_corresponds env iface v (f : Ty.verb) c =
-  if
-    f.Ty.this_ <> None || f.Ty.abort <> None
-    || not (List.for_all (function_param env) f.Ty.params && function_result env f.Ty.ret)
-  then
+  let context =
+    match (v.signature.S.kind, v.signature.S.params) with
+    | S.Method, this_ :: _ when is_context env this_.S.ty -> Some (Ty.strip_mode this_.S.ty)
+    | _ -> None
+  in
+  let subject =
+    match (f.Ty.this_, context) with
+    | None, _ -> Ok ()
+    | Some _, None ->
+        Error
+          (Cite.spec "ffi.md" [ "3.8" ] "a function value C calls declares a subject only when it is passed to a foreign method whose subject is a context, a reference type that is no handle, which C hands back to it")
+    | Some t, Some context when not (Ty.same (Ty.strip_mode t) context) ->
+        Error
+          (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf "a function value's subject has the type of the context it is handed back, %s, and this one's is %s"
+             (quote (Ty.to_string context)) (quote (Ty.to_string t)))
+    | Some _, Some _ when f.Ty.is_mut && not v.signature.S.is_mut ->
+        Error
+          (Cite.spec "ffi.md" [ "3.8" ] "a function value's subject is `this T mut` only when the foreign method it is passed to is `mut`: a method that is not `mut` passes a context its function values only read")
+    | Some _, Some _ -> Ok ()
+  in
+  if f.Ty.abort <> None || not (List.for_all (function_param env) f.Ty.params && function_result env f.Ty.ret) then
     Error
-      (Cite.spec "ffi.md" [ "3.6" ] "a function value crosses into C when it has no subject and no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists and arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type or `@primitives$Unit`")
+      (Cite.spec "ffi.md" [ "3.6" ] "a function value crosses into C when it has no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists and arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type or `@primitives$Unit`")
+  else if Result.is_error subject then subject
   else
+    let contexts = if f.Ty.this_ = None then 0 else 1 in
     match c with
+    | C.Pointer { pointee = C.Function { params = first :: _; _ }; _ } when contexts = 1 && not (void_pointer first) ->
+        Error
+          (Cite.spec "ffi.md" [ "3.6"; "3.8" ] @@ Printf.sprintf
+             "a function value's context subject is its C function's first parameter, a `void *`, and C declares %s"
+             (quote (C.to_string first)))
     | C.Pointer { pointee = C.Function { params; result = r; variadic = false }; _ }
-      when List.length params = List.length f.Ty.params -> (
+      when List.length params = contexts + List.length f.Ty.params -> (
+        let params = List.filteri (fun i _ -> i >= contexts) params in
         (* C calls the function with these types, so a narrow C integer
            type would pass the Zane function bits that C never set. *)
         let check position t p =
@@ -763,6 +810,15 @@ let check_form env (v : verb) =
       | Ty.Named _ | Ty.Intrinsic _ | Ty.Verb _ | Ty.Param _ | Ty.Veiled _ | Ty.Error -> ())
     (match s.S.kind with S.Method -> List.tl s.S.params | _ -> s.S.params)
     v.param_spans;
+  (* §3.8: a C-compatible value subject crosses as a copy, which C cannot
+     write back. *)
+  (match (s.S.kind, s.S.params) with
+  | S.Method, this_ :: _ when s.S.is_mut && Option.is_some (value_struct env (Ty.strip_mode this_.S.ty)) ->
+      error env (Option.value v.this_span ~default:at)
+        (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf
+           "a foreign method on %s, a C-compatible value type, is never `mut`: C receives a copy of the subject, and a change to the copy would never reach the caller's value"
+           (quote (Ty.to_string this_.S.ty)))
+  | _ -> ());
   let handle_result = Option.is_some (handle_of env s.S.ret) in
   (match (s.S.ret, handle_result) with
   | Ty.Reference _, _ -> error env (ret_span v) (Cite.spec "ffi.md" [ "3.5" ] "a foreign verb returns a handle as a new roaming owner, written `^`")
