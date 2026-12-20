@@ -849,6 +849,37 @@ end
    `mut` method on a capability and an outside handle's thunks do: a call
    marked `comptime` may make a call that only reads it
    (docs/design/comptime.md). *)
+(* How a value whose lists C reads as views moves between the layout Zane
+   gives it and the one C gives it (spec ffi.md §3.3, §3.4;
+   docs/design/ffi.md ffi-F10): Zane places a struct's fields by alignment
+   and a list as its handle, C places the fields in declaration order and a
+   list as a `zane_span`. The glue converts a value by its plan, in memory
+   of its own, element by element. *)
+module Plan = struct
+  type piece =
+    (* [size] bytes at [zane] in the Zane layout and at [c] in C's: a
+       scalar or an array of scalars. *)
+    | Bytes of { zane : int; c : int; size : int }
+    (* A list: a handle at [zane], its count and room 32 bits wide when
+       [narrow], and a `zane_span` at [c]. *)
+    | Span of { zane : int; c : int; narrow : bool; element : element }
+
+  and element =
+    (* Elements C lays out as Zane does, [stride] bytes apart, with no
+       padding: the view points into the list's own block. *)
+    | In_place of { stride : int }
+    (* Elements of the [n]th of the plan's [structs], each converted. *)
+    | Struct of int
+
+  (* One struct's conversion: its size in each layout, the stride of its
+     elements in a list, and its pieces. *)
+  type layout = { zane_size : int; c_size : int; pieces : piece list }
+
+  (* [top] converts the value itself, [structs] the elements of its lists,
+     a [Struct n] naming the [n]th. *)
+  type t = { top : layout; structs : layout list }
+end
+
 module Foreign = struct
   type crossing =
     (* A scalar of the Zane type, which C converts to its own. *)
@@ -870,6 +901,12 @@ module Foreign = struct
     (* A function value: C takes its lambda's C entry, whose offset the
        word before the lambda's code holds (Callback). *)
     | Function
+    (* A list of C-compatible structs that C lays out otherwise than Zane,
+       or a C-compatible value type that holds a list (spec ffi.md §3.3):
+       the slot holds the Zane value, a list as its `zane_span`, and the
+       thunk converts it by the plan into memory of its own, which it frees
+       once the call returns. *)
+    | Converted of Plan.t
 
   type t = {
     thunk : string;
@@ -931,12 +968,24 @@ module Callback = struct
        handle's state are serialized (§4.5), and the writer writes in
        place. *)
     | Held of { role : held; ty : Ty.t; layout : Layout.t; shared : bool; serialized : bool }
-    (* A list of scalars an exported lambda whose subject is `this T mut`
-       returns, of the walks [layout]: the adapter keeps it in the
-       subject's scope and gives C its `zane_span` view (packages.md §8.2),
-       which stays valid until the next call that borrows the subject
-       mutably or ends it. *)
-    | Lent of { layout : Layout.t }
+    (* A value whose lists C reads as views, which an exported lambda whose
+       subject is `this T mut` returns, of the Zane layout [ty] and the
+       walks [layout]: the adapter keeps it in the subject's scope, and C
+       gets a list as its `zane_span` view (packages.md §8.2), which stays
+       valid until the next call that borrows the subject mutably or ends
+       it. A value that [convert] names is converted by the plan into C's
+       type, in memory the subject's scope frees at that point. *)
+    | Lent of { layout : Layout.t; ty : Ty.t; convert : (shape * Plan.t) option }
+    (* A `zane_span` field of a [Record] that [Converted] gives C's type
+       of. *)
+    | Span
+    (* A list of C-compatible structs that C lays out otherwise than Zane,
+       or a C-compatible value type that holds a list (spec ffi.md §3.6), of
+       the C type [c] and the Zane layout [ty] with the walks [layout]: C
+       passes it in its own layout, the C entry converts it by [plan] into
+       Zane's, in memory it frees once the adapter returns, and the adapter
+       copies it, as it copies a [View]. *)
+    | Converted of { c : shape; plan : Plan.t; ty : Ty.t; layout : Layout.t }
     (* The context of the foreign method the function value is passed to
        (spec ffi.md §3.8): the subject, a reference type, which C hands back
        as the `void *` it was given, the address of the subject's place.
@@ -973,6 +1022,8 @@ module Callback = struct
     | Held { role; _ } -> (
         match role with Made -> "^held result" | Borrowed -> "held" | Written -> "held mut" | Ended -> "^held")
     | Lent _ -> "lent view"
+    | Span -> "span"
+    | Converted { c; _ } -> "converted " ^ spell c
     | Context -> "context"
 
   (* A value of a C-compatible type is passed to C, and back, in C's layout:
@@ -994,8 +1045,10 @@ module Callback = struct
     (* A view, an array's pointer and a C object hold no struct that either
        language reorders, so the Zane and C layouts match. *)
     | View _ | Object _ | Held _ | Context -> Ty.Ptr
-    (* A lent list's handle, which C reads the first two words of. *)
-    | Lent _ -> Ty.list_handle ()
+    | Span -> if c then Ty.Struct [ Ty.Ptr; Ty.I64 ] else Ty.list_handle ()
+    | Converted { c = shape; ty; _ } -> if c then layout ~c shape else ty
+    (* A lent value, a list's handle of which C reads the first two words. *)
+    | Lent { ty; _ } -> ty
     | Elements (s, n) -> Ty.Array (layout ~c s, n)
 
   (* Zane lays out an array of no elements as holding nothing

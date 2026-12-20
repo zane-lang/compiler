@@ -63,3 +63,16 @@ rights Unit(console @capabilities$Console) {
 	console!print(String.escaped("allowed\n"));
 	return Unit();
 } export "lib_rights";
+
+type Samples = struct {
+	rate I64;
+	values @primitives$List[I64];
+}
+
+Samples(rate I64) => init{ rate; values = @primitives$List(I64); }
+
+/// A value that holds a list, returned without a `this T mut` subject.
+sampled Samples(this Box) => Samples(I64(1)) export "lib_sampled";
+
+/// The same value, returned from a `this T mut` subject.
+viewed Samples(this Box) mut => Samples(I64(1)) export "lib_samples";

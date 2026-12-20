@@ -1,0 +1,39 @@
+#include <zane_ffi.h>
+
+/* An event as tessera's plugin API lays it out: its fields in declaration
+   order, with padding after `code`, which Zane moves to the end. */
+typedef struct {
+	int64_t time;
+	uint8_t code;
+	float value;
+} event_t;
+
+/* Laid out alike in Zane and C, so lent in place. */
+typedef struct {
+	float x, y;
+} vec2_t;
+
+typedef struct {
+	int32_t channel;
+	zane_span samples; /* float */
+} block_t;
+
+typedef struct {
+	zane_span name;   /* uint8_t */
+	zane_span blocks; /* block_t */
+	zane_span events; /* event_t */
+} bus_t;
+
+typedef struct {
+	int32_t value;
+	zane_span kids; /* node_t */
+} node_t;
+
+int64_t sum_events(zane_span events);
+double sum_vecs(zane_span vecs);
+double block_total(block_t block);
+int64_t bus_digest(bus_t bus);
+int64_t tree_sum(node_t node);
+int64_t with_events(int64_t (*f)(zane_span events));
+int64_t with_bus(int64_t (*f)(bus_t bus));
+int64_t with_tree(int64_t (*f)(node_t node));

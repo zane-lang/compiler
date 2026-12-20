@@ -41,23 +41,23 @@ Error: C declares `struct zane_bytes` here, and a `@primitives$List` crosses as 
 File "fixtures/reject/interface/main.zn", line 42, characters 1-7:
 42 | Packed packed(p Packed) foreign "packed_pass";
    | ^^^^^^
-Error: `interface$Packed` and the C type `packed` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment (ffi.md §3.3)
+Error: `interface$Packed` and the C type `packed` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, an array of one, or a `zane_span` for a list, at the same offsets, and the same size and alignment (ffi.md §3.3)
 File "fixtures/reject/interface/main.zn", line 42, characters 17-23:
 42 | Packed packed(p Packed) foreign "packed_pass";
    |                 ^^^^^^
-Error: `interface$Packed` and the C type `packed` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment (ffi.md §3.3)
+Error: `interface$Packed` and the C type `packed` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, an array of one, or a `zane_span` for a list, at the same offsets, and the same size and alignment (ffi.md §3.3)
 File "fixtures/reject/interface/main.zn", line 43, characters 1-5:
 43 | Bits bits(b Bits) foreign "bits_pass";
    | ^^^^
-Error: `interface$Bits` and the C type `bits` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment (ffi.md §3.3)
+Error: `interface$Bits` and the C type `bits` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, an array of one, or a `zane_span` for a list, at the same offsets, and the same size and alignment (ffi.md §3.3)
 File "fixtures/reject/interface/main.zn", line 43, characters 13-17:
 43 | Bits bits(b Bits) foreign "bits_pass";
    |             ^^^^
-Error: `interface$Bits` and the C type `bits` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment (ffi.md §3.3)
+Error: `interface$Bits` and the C type `bits` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, an array of one, or a `zane_span` for a list, at the same offsets, and the same size and alignment (ffi.md §3.3)
 File "fixtures/reject/interface/main.zn", line 44, characters 22-29:
 44 | I64 aligned(n I32, a Aligned) foreign "aligned_pass";
    |                      ^^^^^^^
-Error: `interface$Aligned` and the C type `aligned` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, at the same offsets, and the same size and alignment (ffi.md §3.3)
+Error: `interface$Aligned` and the C type `aligned` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, an array of one, or a `zane_span` for a list, at the same offsets, and the same size and alignment (ffi.md §3.3)
 File "fixtures/reject/interface/main.zn", line 45, characters 29-45:
 45 | I64 variable(n I64) foreign "not_a_function";
    |                             ^^^^^^^^^^^^^^^^

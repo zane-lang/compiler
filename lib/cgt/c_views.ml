@@ -1,0 +1,188 @@
+(* Values whose lists C reads as views (spec ffi.md §3.3, §3.4;
+   docs/design/ffi.md ffi-F10): a list of C-compatible structs, and a
+   C-compatible value type that holds a list. C lays such a value out with
+   each struct's fields in declaration order and each list as a
+   `zane_span`, so the glue converts it between that layout and Zane's by
+   the plan this module computes (Nodes.Plan). A list whose elements C lays
+   out as Zane does is lent in place and needs no plan. *)
+
+module Tty = Tst.Ty
+open Nodes
+open State
+open Type_layout
+
+(* A type that is no C-compatible element type, value type or list of one,
+   which a lambda's type may hold: C cannot call such a lambda
+   (Lower_foreign.c_signature), and semantics lets no such value cross. *)
+exception Not_c
+
+(* The members of [t] when it is a value type declared with `struct` that
+   none of the structs [path] it is reached through inline: a struct that
+   holds itself inline, which Zane boxes, is no C-compatible type. *)
+let members ?(path = []) st t =
+  match Types.definition st.types t with
+  | Some (Types.Struct ms) when (not (Types.is_reference st.types t)) && not (List.mem t path) -> ms
+  (* Default: any other type, a new one included, is no struct C lays out. *)
+  | _ -> raise Not_c
+
+(* A walk of a type spends [fuel] at each type it reaches, so that a type
+   whose members each hold two of the previous member's type, which no C
+   value could hold, ends the walk as one that is no C-compatible type. *)
+let spend fuel =
+  decr fuel;
+  if !fuel < 0 then raise Not_c
+
+let walk_fuel () = ref 100_000
+
+(* The size and alignment C gives a C-compatible element type, an array of
+   one, or a list, which is a `zane_span`: each struct's fields in
+   declaration order, each at the next offset its alignment allows, and
+   the struct rounded up to its largest alignment. *)
+let rec c_layout ?(path = []) ~fuel st span (t : Tty.t) =
+  let t = Tty.strip_mode t in
+  spend fuel;
+  if Types.scalar t then Ty.size_align (ty st span t)
+  else
+    match Types.array_of t with
+    | Some (e, n) ->
+        let size, align = c_layout ~path ~fuel st span e in
+        (size * n, align)
+    | None when Types.is_list t -> (16, 8)
+    | None ->
+        let _, size, align = c_offsets ~path:(t :: path) ~fuel st span (members ~path st t) in
+        (size, align)
+
+(* The offsets C gives the declared members [ms], the struct's size and
+   its alignment. *)
+and c_offsets ?(path = []) ~fuel st span ms =
+  let offsets, next, align =
+    List.fold_left
+      (fun (offsets, next, align) (_, m) ->
+        let size, a = c_layout ~path ~fuel st span m in
+        let at = Ty.round_up next a in
+        (at :: offsets, at + size, max align a))
+      ([], 0, 1) ms
+  in
+  (List.rev offsets, Ty.round_up next align, align)
+
+(* The offsets Zane gives the declared members [ms] of the struct [t]:
+   where Ty.order places each, and a struct of one member laid out as that
+   member. *)
+let zane_offsets st span t ms =
+  match ms with
+  | [] -> []
+  | [ _ ] when Types.collapsed st.types t -> [ 0 ]
+  | _ ->
+      let offsets = Array.of_list (Ty.member_offsets (ty st span t)) in
+      let order = member_order st t in
+      List.mapi (fun i _ -> offsets.(order.(i))) ms
+
+(* The structs a plan converts the elements of, as they are found: each
+   element type with its index, and each index's layout once known. *)
+type builder = {
+  mutable indexes : (Tty.t * int) list;
+  mutable layouts : (int * Plan.layout) list;
+  mutable next : int;
+  fuel : int ref;
+}
+
+(* Whether [pieces], a struct of [zane] bytes in Zane's layout and [c] in
+   C's, copy every byte to the same offset: C reads such elements where
+   they are. *)
+let identity pieces ~zane ~c =
+  let sorted = List.sort compare (List.map (function Plan.Bytes { zane; c; size } -> Some (zane, c, size) | Plan.Span _ -> None) pieces) in
+  let rec covers at = function
+    | [] -> at = c
+    | Some (z, c', size) :: rest -> z = at && c' = at && covers (at + size) rest
+    | None :: _ -> false
+  in
+  zane = c && covers 0 sorted
+
+(* The pieces of a value of [t] at [zane] in Zane's layout and [c] in C's.
+   A list's handle is 32 bits wide in its count and room when [narrow]:
+   a member's or an element's handle is whenever frame references are on
+   (Ref32.frames), and the value's own handle as its slot holds it. *)
+let rec pieces ?(path = []) b st span ~narrow (t : Tty.t) zane c : Plan.piece list =
+  let t = Tty.strip_mode t in
+  spend b.fuel;
+  if Types.scalar t then [ Plan.Bytes { zane; c; size = fst (Ty.size_align (ty st span t)) } ]
+  else
+    match Types.array_of t with
+    | Some (_, 0) -> []
+    | Some (e, n) -> [ Plan.Bytes { zane; c; size = n * fst (c_layout ~fuel:b.fuel st span e) } ]
+    | None when Types.is_list t -> (
+        match Types.element t with
+        | Some e -> [ Plan.Span { zane; c; narrow; element = element b st span e } ]
+        | None -> [])
+    | None ->
+        let ms = members ~path st t in
+        let path = t :: path in
+        (* A struct of one member is that member, its handle where the
+           struct's would be. *)
+        let narrow = if Types.collapsed st.types t then narrow else Ref32.frames () in
+        let cs, _, _ = c_offsets ~path ~fuel:b.fuel st span ms in
+        List.concat
+          (List.map2
+             (fun ((_, m), z) c' -> pieces ~path b st span ~narrow m (zane + z) (c + c'))
+             (List.combine ms (zane_offsets st span t ms))
+             cs)
+
+(* How a list's elements of type [e] reach C: in place, or converted as a
+   struct of the plan. A struct is given its index before its pieces are
+   found, since a list among its members may hold it again; a struct C
+   reads in place holds no list, so nothing found its index, and the index
+   is given back. *)
+and element b st span (e : Tty.t) : Plan.element =
+  let e = Tty.strip_mode e in
+  let stride = stride st span e in
+  if Types.scalar e then Plan.In_place { stride }
+  else
+    match List.assoc_opt e b.indexes with
+    | Some n -> Plan.Struct n
+    | None ->
+        let n = b.next in
+        b.next <- n + 1;
+        b.indexes <- (e, n) :: b.indexes;
+        let ps = pieces b st span ~narrow:(Ref32.frames ()) e 0 0 in
+        let c_size = max 1 (fst (c_layout ~fuel:b.fuel st span e)) in
+        if identity ps ~zane:stride ~c:c_size then begin
+          b.next <- n;
+          b.indexes <- List.remove_assoc e b.indexes;
+          Plan.In_place { stride }
+        end
+        else begin
+          b.layouts <- (n, { Plan.zane_size = stride; c_size; pieces = ps }) :: b.layouts;
+          Plan.Struct n
+        end
+
+(* The plan that converts a value of [t], or none when C reads it as it
+   is: a list whose elements C reads in place, or a value with no list.
+   [narrow] is whether the value's own handle, if it is a list, is 32 bits
+   wide in its count and room as its slot holds it. *)
+let plan st span ~narrow (t : Tty.t) : Plan.t option =
+  let t = Tty.strip_mode t in
+  let b = { indexes = []; layouts = []; next = 0; fuel = walk_fuel () } in
+  match pieces b st span ~narrow t 0 0 with
+  | exception Not_c -> None
+  | [ Plan.Span { element = Plan.In_place _; _ } ] when Types.is_list t -> None
+  | ps when not (List.exists (function Plan.Span _ -> true | Plan.Bytes _ -> false) ps) -> None
+  | ps ->
+      let top = { Plan.zane_size = fst (Ty.size_align (ty st span t)); c_size = fst (c_layout ~fuel:(walk_fuel ()) st span t); pieces = ps } in
+      Some { Plan.top; structs = List.init b.next (fun n -> List.assoc n b.layouts) }
+
+(* The C type of a value whose lists C reads as views, as a function
+   value's C entry declares it (Callback.Converted): a list as a
+   `zane_span`, a struct as a record of its members' C types, a scalar as
+   itself and an array of scalars with its length. *)
+let rec c_type st span (t : Tty.t) : Callback.shape =
+  let t = Tty.strip_mode t in
+  if Types.scalar t then Callback.Scalar (ty st span t)
+  else if Types.is_list t then Callback.Span
+  else
+    Callback.Record
+      (List.map
+         (fun (_, m) ->
+           match Types.array_of m with
+           | Some (e, n) -> (c_type st span e, Some n)
+           | None -> (c_type st span m, None))
+         (members st t))

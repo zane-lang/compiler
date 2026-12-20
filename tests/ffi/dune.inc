@@ -3225,6 +3225,128 @@
   (diff golden/selfInclude.out selfInclude.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/structSpans))
+ (targets structSpans.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build structSpans.exe --package fixtures/structSpans)))
+
+(rule
+ (deps (source_tree fixtures/structSpans))
+ (targets structSpans.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build structSpans.optimized.exe --optimize --package fixtures/structSpans)))
+
+(rule
+ (deps (source_tree fixtures/structSpans))
+ (targets structSpans.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build structSpans.tiered.exe --tiered --package fixtures/structSpans)))
+
+(rule
+ (deps (source_tree fixtures/structSpans))
+ (targets structSpans.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up structSpans.tier1 --package fixtures/structSpans)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    structSpans.checked.out.actual
+    (run ./structSpans.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/structSpans.out structSpans.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    structSpans.unchecked.out.actual
+    (run ./structSpans.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/structSpans.out structSpans.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    structSpans.optimized.checked.out.actual
+    (run ./structSpans.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/structSpans.out structSpans.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    structSpans.optimized.unchecked.out.actual
+    (run ./structSpans.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/structSpans.out structSpans.optimized.unchecked.out.actual)))
+
+(rule
+ (deps structSpans.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./structSpans.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    structSpans.tiered.checked.out.actual
+    (run ./structSpans.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/structSpans.out structSpans.tiered.checked.out.actual)))
+
+(rule
+ (deps structSpans.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./structSpans.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    structSpans.tiered.unchecked.out.actual
+    (run ./structSpans.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/structSpans.out structSpans.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/testHost))
  (targets testHost.exe)
  (action
@@ -3625,6 +3747,54 @@
  (alias runtest)
  (action
   (diff golden/pluginLocked.plugin.out pluginLocked.plugin.unchecked.out.actual)))
+
+(rule
+ (deps (source_tree fixtures/pluginSpans))
+ (targets pluginSpans.plugin.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginSpans.plugin.library --package fixtures/pluginSpans/spans)))
+
+(rule
+ (deps (source_tree fixtures/pluginSpans))
+ (targets pluginSpans.plugin.optimized.library)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --library pluginSpans.plugin.optimized.library --optimize --package fixtures/pluginSpans/spans)))
+
+(rule
+ (deps fixtures/pluginSpans/host.c)
+ (targets pluginSpans.host.exe)
+ (action
+  (run %{exe:../gen/host_cc.exe} --loads-libraries -std=c11 -O1 -pthread -o pluginSpans.host.exe fixtures/pluginSpans/host.c)))
+
+(rule
+ (deps pluginSpans.plugin.library pluginSpans.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    pluginSpans.plugin.checked.out.actual
+    (run ./pluginSpans.host.exe pluginSpans.plugin.library pluginSpans.plugin.optimized.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginSpans.plugin.out pluginSpans.plugin.checked.out.actual)))
+
+(rule
+ (deps pluginSpans.plugin.library pluginSpans.plugin.optimized.library)
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    pluginSpans.plugin.unchecked.out.actual
+    (run ./pluginSpans.host.exe pluginSpans.plugin.optimized.library pluginSpans.plugin.library)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/pluginSpans.plugin.out pluginSpans.plugin.unchecked.out.actual)))
 
 (rule
  (deps (source_tree fixtures/pluginStop))
@@ -4271,6 +4441,20 @@
  (alias runtest)
  (action
   (diff golden/reject.sharedState.ll.err reject.sharedState.ll.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/structSpans))
+ (action
+  (with-stderr-to
+   reject.structSpans.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/structSpans)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.structSpans.err reject.structSpans.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/systemMissing))

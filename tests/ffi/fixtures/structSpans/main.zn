@@ -1,0 +1,144 @@
+/// Lists of C-compatible structs and structs that hold lists, lent to C as
+/// `zane_span` views (ffi.md §3.3, §3.4, §3.6; docs/design/ffi.md ffi-F10):
+/// a list of `Event`s, whose fields Zane places otherwise than C, so the
+/// glue converts each element into C's layout with its padding zero; a list
+/// of `Vec2`s, which C lays out as Zane does, lent in place; a `Block` that
+/// holds a list of samples; a `Bus` of its name's bytes, a list of blocks and
+/// a list of events; and a `Node` that holds a list of nodes. C passes
+/// function values a list of events, a bus and a tree in its own layout,
+/// and each lambda reads a copy of its own.
+package structSpans;
+
+alias Unit = @primitives$Unit;
+alias U8 = @primitives$U8;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias F32 = @primitives$F32;
+alias F64 = @primitives$F64;
+alias String = @primitives$String;
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+type Event = struct {
+	time I64;
+	code U8;
+	value F32;
+}
+
+Event(time I64, code U8, value F32) => init{ time; code; value; }
+
+type Vec2 = struct {
+	x F32;
+	y F32;
+}
+
+Vec2(x F32, y F32) => init{ x; y; }
+
+type Block = struct {
+	channel I32;
+	samples @primitives$List[F32];
+}
+
+Block(channel I32) => init{ channel; samples = @primitives$List(F32); }
+
+type Bus = struct {
+	name @primitives$List[U8];
+	blocks @primitives$List[Block];
+	events @primitives$List[Event];
+}
+
+Bus() => init{ name = @primitives$List(U8); blocks = @primitives$List(Block); events = @primitives$List(Event); }
+
+type Node = struct {
+	value I32;
+	kids @primitives$List[Node];
+}
+
+Node(value I32) => init{ value; kids = @primitives$List(Node); }
+
+I64 sumEvents(events @primitives$List[Event]) foreign "sum_events";
+F64 sumVecs(vecs @primitives$List[Vec2]) foreign "sum_vecs";
+F64 blockTotal(block Block) foreign "block_total";
+I64 busDigest(bus Bus) foreign "bus_digest";
+I64 treeSum(node Node) foreign "tree_sum";
+I64 withEvents(f [I64|@primitives$List[Event]]) foreign "with_events";
+I64 withBus(f [I64|Bus]) foreign "with_bus";
+I64 withTree(f [I64|Node]) foreign "with_tree";
+
+/// The sum of each event's time and code, read by index.
+I64 weigh(events @primitives$List[Event]) {
+	total I64 = I64(0);
+	i I64 = I64(1);
+	@controlflow$repeat(events:size(), {
+		e Event = events[i];
+		total = @operators$add(total, @operators$multiply(e.time, I64(e.code)));
+		i = @operators$add(i, I64(1));
+	});
+	return total;
+}
+
+Unit main(out Out) {
+	events @primitives$List[Event] = @primitives$List(Event);
+	events!push(Event(I64(10), U8(1), F32(0.5)));
+	events!push(Event(I64(20), U8(2), F32(1.5)));
+	events!push(Event(I64(30), U8(3), F32(2.5)));
+	out!show(String(sumEvents(events)));
+
+	vecs @primitives$List[Vec2] = @primitives$List(Vec2);
+	vecs!push(Vec2(F32(2.0), F32(3.0)));
+	vecs!push(Vec2(F32(4.0), F32(5.0)));
+	out!show(String(sumVecs(vecs)));
+
+	left Block = Block(I32(1));
+	left.samples!push(F32(0.25));
+	left.samples!push(F32(0.5));
+	out!show(String(blockTotal(left)));
+
+	right Block = Block(I32(2));
+	right.samples!push(F32(8.0));
+	bus Bus = Bus();
+	bus.name!push(U8(109));
+	bus.name!push(U8(105));
+	bus.name!push(U8(120));
+	bus.blocks!push(left);
+	bus.blocks!push(right);
+	bus.events!push(Event(I64(7), U8(2), F32(0.0)));
+	out!show(String(busDigest(bus)));
+
+	root Node = Node(I32(1));
+	mid Node = Node(I32(2));
+	mid.kids!push(Node(I32(3)));
+	mid.kids!push(Node(I32(4)));
+	root.kids!push(mid);
+	root.kids!push(Node(I32(5)));
+	out!show(String(treeSum(root)));
+
+	out!show(String(withEvents(I64(given @primitives$List[Event]) {
+		return weigh(given);
+	})));
+	out!show(String(withBus(I64(given Bus) {
+		total I64 = weigh(given.events);
+		i I64 = I64(1);
+		@controlflow$repeat(given.blocks:size(), {
+			b Block = given.blocks[i];
+			total = @operators$add(total, @operators$multiply(I64(b.channel), I64(1000)));
+			total = @operators$add(total, @operators$multiply(b.samples:size(), I64(100)));
+			i = @operators$add(i, I64(1));
+		});
+		return @operators$add(total, @operators$multiply(given.name:size(), I64(10000)));
+	})));
+	out!show(String(withTree(I64(given Node) {
+		return treeSum(given);
+	})));
+	return Unit();
+}

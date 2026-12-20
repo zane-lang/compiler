@@ -211,6 +211,30 @@ section, or the spec limits the rule to aliases it can see.
 
 ---
 
+## 26. An array of C-compatible value types does not cross into C
+
+**Spec** — [`ffi.md`](https://github.com/zane-lang/spec/blob/7cfe2f9/spec/ffi.md#33-types-at-the-boundary)
+§3.3: "A **C-compatible element type** is a scalar primitive,
+`@primitives$U8`, or a C-compatible value type", and
+`@primitives$Array[T, n]` of one crosses as "`const E *`, `E` the C type of
+`T`". A C-compatible value type's field may be such an array too.
+
+**Compiler** — an array crosses into C, as a parameter, a function value's
+parameter or a struct's field, only when its elements are scalars. Pass 5
+refuses an array of structs (`Foreign_decls.corresponds`), and a struct
+with such a field is no C-compatible value type, so it crosses nowhere.
+Lists of structs do cross ([`design/ffi.md`](design/ffi.md) ffi-F10).
+`tests/ffi/fixtures/reject/structSpans` holds the refusal.
+
+A program observes the difference only when it passes C an array of
+structs, or a struct that holds one.
+
+To reconcile the two, the compiler lends such an array as it lends a list
+of structs: in place when C lays the elements out as Zane does, and
+otherwise converted by a plan into a block of C's layout.
+
+---
+
 ## Closed
 
 Kept briefly so a reader who remembers them can see they were closed on

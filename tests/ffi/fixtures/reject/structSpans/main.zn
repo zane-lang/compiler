@@ -1,0 +1,27 @@
+/// A C-compatible value type that holds a list crosses into C only where a
+/// list does, as a parameter (ffi.md §3.5, §3.6), and its C struct holds a
+/// `zane_span` for each list (§3.3).
+package structSpans;
+
+alias Unit = @primitives$Unit;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias F32 = @primitives$F32;
+
+type Block = struct {
+	channel I32;
+	samples @primitives$List[F32];
+}
+
+/// A foreign result that holds a list.
+Block makeBlock() foreign "make_block";
+/// A list field whose C field is a pointer.
+I64 rawTotal(raw Block) foreign "raw_total";
+/// A function value whose result holds a list.
+I64 withMade(f [Block|I32]) foreign "with_made";
+/// An array of structs, which crosses as no C type here.
+I64 passBlocks(blocks @primitives$Array[Block, 2]) foreign "pass_blocks";
+
+Unit main() {
+	return Unit();
+}

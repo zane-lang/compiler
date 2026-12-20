@@ -17,8 +17,9 @@ let context = { Global.symbol = "zane_self"; linkage = Linkage.Imported; ty = Ty
    and stores [f]'s result in that slot, each struct in C's layout
    (Callback.of_c, Callback.to_c). On a thread without a context, the adapter
    has the runtime make a context for the call, and give it back afterwards,
-   before the adapter makes any argument: a string or a list that C lent is
-   copied into a value of the program's own, an array is read through its
+   before the adapter makes any argument: a string or a list that C lent,
+   or a value whose lists the C entry converted from C's views, is copied
+   into a value of the program's own, an array is read through its
    pointer, and a handle's C object is stamped as a handle
    (docs/design/ffi.md ffi-F12); a null C object stops the program, as it does
    for a foreign verb. C's entry calls the adapter, so the adapter is
@@ -52,7 +53,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
     match shape with
     (* A copy of the view, held in the call's arena, which ends the copy
        once the lambda has run. *)
-    | Callback.View { layout; _ } ->
+    | Callback.View { layout; _ } | Callback.Converted { layout; _ } ->
         let id = fresh () in
         let value = { Expr.node = Expr.Copy { value = { Expr.node = Expr.Deref (slot i); ty = t }; layout }; ty = t } in
         made := !made @ [ Stat.Hold { id; scope; value; layout } ];
@@ -129,6 +130,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
     (* The address of the subject's place, which C hands back. *)
     | Callback.Context -> ptr (Expr.Deref (slot i))
     | s when Callback.moved s -> Callback.of_c s { Expr.node = Expr.Deref (slot i); ty = Callback.c s }
+    | Callback.Span -> Diagnostic.bug "lowering: a function value C calls takes a bare span"
     | Callback.Scalar _ | Callback.Truth | Callback.Nothing | Callback.Record _ -> { Expr.node = Expr.Deref (slot i); ty = t }
   in
   let args = List.mapi (fun i (p, s) -> arg i p s) (List.combine f.Func.params c.Callback.takes) in
@@ -165,7 +167,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
         @ [ Stat.Let { id = held; value = runtime Runtime.C_held_new [ int size; int align ] Ty.Ptr } ]
         @ (if f.Func.ret = Ty.Void then [] else [ Stat.Store { address = at; value = returned } ])
         @ [ Stat.Eval (runtime Runtime.C_held_settle [ at; layout_of layout ] Ty.Void); into_c at ]
-    | Callback.Lent { layout } ->
+    | Callback.Lent { layout; _ } ->
         let at =
           match !subject with
           | Some at -> at

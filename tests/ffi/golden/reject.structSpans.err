@@ -1,0 +1,16 @@
+File "fixtures/reject/structSpans/main.zn", line 17, characters 1-6:
+17 | Block makeBlock() foreign "make_block";
+   | ^^^^^
+Error: `structSpans$Block` holds a list, and a C-compatible value type that holds a list crosses into C only where a list does, as a parameter (ffi.md §3.5)
+File "fixtures/reject/structSpans/main.zn", line 19, characters 18-23:
+19 | I64 rawTotal(raw Block) foreign "raw_total";
+   |                  ^^^^^
+Error: `structSpans$Block` and the C type `raw_t` are laid out differently: a C-compatible value type's C struct has the same fields, in order, each of a full-width C type of the Zane field's, an array of one, or a `zane_span` for a list, at the same offsets, and the same size and alignment (ffi.md §3.3)
+File "fixtures/reject/structSpans/main.zn", line 21, characters 16-27:
+21 | I64 withMade(f [Block|I32]) foreign "with_made";
+   |                ^^^^^^^^^^^
+Error: a function value crosses into C when it has no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists of C-compatible elements, arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type that holds no list, or `@primitives$Unit` (ffi.md §3.6)
+File "fixtures/reject/structSpans/main.zn", line 23, characters 23-50:
+23 | I64 passBlocks(blocks @primitives$Array[Block, 2]) foreign "pass_blocks";
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `@primitives$Array[structSpans$Block, 2]` is an array of a C-compatible value type, which ffi.md §3.3 lets cross as a `const` pointer to its C structs, and this compiler lends C arrays of scalars only (docs/spec-divergences.md §26)

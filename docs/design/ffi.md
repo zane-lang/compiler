@@ -10,7 +10,9 @@
 > program's own packages) and compiled apart in an unoptimized or tiered
 > one (ffi-F14); handles, foreign capabilities and their start-up functions
 > at run time (ffi-F12); function
-> values as C functions, with a foreign method's subject as their context (ffi-F11); and `c.coda`'s `archive` and `system`
+> values as C functions, with a foreign method's subject as their context (ffi-F11); lists of
+> C-compatible structs and structs that hold lists, converted for C by a
+> plan (ffi-F10); and `c.coda`'s `archive` and `system`
 > rows, with an archive's members and each source holding assembly
 > renamed as objects (ffi-F4, ffi-F9), both reaching a program built against a
 > release (ffi-F15); release archives' hashes of their C modules, with
@@ -712,7 +714,7 @@ exported in its place.
 Lowering gives each foreign verb a Zane function whose body is one
 `Foreign_call { thunk; args }`, and the program's list of thunks records
 how each argument and the result cross: as a scalar, a `Bool`, a view, a
-terminated string, an address, or a value. Which a string is follows from
+terminated string, an address, a value, or a value converted by a plan. Which a string is follows from
 its C parameter's type in the interface header. A call of the verb is a call of that function, which
 an optimized build inlines. Codegen lowers each argument to a slot holding
 its C layout, and the node passes the slots' addresses:
@@ -723,8 +725,9 @@ its C layout, and the node passes the slots' addresses:
 | `@primitives$Bool` | an `i8`, 0 or 1 |
 | `@primitives$String` | a `zane_bytes`: the string's byte address and length, from its handle; for a `const char *` parameter the same, which the thunk terminates (ffi-F8) |
 | `@primitives$Array[T, n]` | the address of the array, which already lays out as `T[n]` |
-| `@primitives$List[T]` | a `zane_span`: the list's block address and count |
+| `@primitives$List[T]` | a `zane_span`: the list's block address and count, which the thunk converts when C lays out `T` otherwise than Zane (below) |
 | C-compatible value type | the value in C's layout, its fields in declaration order, with its padding bytes zeroed |
+| C-compatible value type that holds a list | the value in Zane's layout, which the thunk converts (below) |
 | a handle | its pointer |
 | a foreign method's subject of a reference type that is no handle, a context (`ffi.md` §3.8) | the address of the subject's place |
 
@@ -753,9 +756,30 @@ recursively for a struct field, before the call, and the result from C's
 order after it (`Callback.to_c`, `Callback.of_c` in `lib/cgt/nodes.ml`).
 An array of none is made afresh on the other side, since Zane lays it out
 as holding nothing and C as holding its element type. A struct whose two
-layouts are alike, however deep, crosses as it is. Only arrays and lists of scalars are lent, whose elements lie alike in
-both, so no struct lies in memory that Zane and C both read, and nothing
-else needs C's order.
+layouts are alike, however deep, crosses as it is.
+
+A list's elements and a list a struct holds cannot be rebuilt as a CGT
+value, since their count is known only at run time, so the glue converts
+them (`ffi.md` §3.3, §3.4). Lowering gives such a value a plan
+(`C_views.plan`, `Plan` in `lib/cgt/nodes.ml`): for each struct it meets,
+which bytes go from which offset in Zane's layout to which in C's, and
+where each list's handle and `zane_span` are, with the handle's count 32
+bits wide where frame references make it so. A list of scalars, and a
+list of structs that C lays out as Zane does, every byte at the same
+offset and no padding, needs no plan and is lent in place: C reads the
+list's own block. Any other list of structs, and any struct that holds a
+list, crosses as `Foreign.Converted`: its slot holds the Zane value, a
+list as its `zane_span`, and the thunk's static converters, which the glue
+writes from the plan (`Glue.converters`), copy it into a local of the C
+parameter's type, each list's elements into a block of their own. Every
+block is zeroed, so C reads zero padding, and chained through its first
+word, and the thunk frees the chain once the C function returns. A struct
+that holds a list of itself gets one converter that calls itself. An
+array lent in place is one of scalars, since pass 5 refuses an array of
+structs ([`../spec-divergences.md`](../spec-divergences.md) §26). So no
+struct lies in memory that Zane and C both read unless its two layouts
+are alike byte for byte. A fold stops at a converted argument
+(`C_cross.call`).
 
 The result arrives in a slot of its C layout, and lowering makes the Zane
 value from it. A `zane_bytes` result is taken by the runtime before any
@@ -818,6 +842,16 @@ out of C memory as it reads a result (ffi-F18), and stops at a list or a C
 object C passes, which the running program alone makes values of. Every
 lambda of such a type gets the three functions, so one taking a string
 does whether or not C is ever handed it.
+
+A list of structs that C lays out otherwise than Zane, or a struct that
+holds a list, arrives in C's layout, a list as its `zane_span`
+(`Callback.Converted`). The C entry declares the parameter as the C
+struct, each list a `struct __zane_view`, so C passes it as its own
+struct, converts it by the plan into a buffer in Zane's layout, each
+list's elements into a block of their own whose handle has room for them,
+and the adapter copies the value from there as it copies a lent list. The
+entry frees the blocks once the adapter returns. A fold stops at such an
+adapter.
 
 A foreign method whose subject is a reference type that is no handle, a
 reference struct or an intrinsic reference type such as a `ListRef`,
@@ -1428,8 +1462,8 @@ an object, a `T` parameter or a `this T` subject borrows one, a
 `this T mut` subject borrows one mutably, and a `^T` parameter ends one.
 A lambda whose subject is `this T mut` takes no other parameter through
 which a `T` is reachable (`concurrency.md` §4.7), since C may pass one
-pointer twice, and only such a lambda returns a list, which C reads as a
-`zane_span` view. The moves analysis keeps a body from moving a `^T`
+pointer twice, and only such a lambda returns a value whose lists C reads
+as `zane_span` views: a list, or a C-compatible value type that holds one. The moves analysis keeps a body from moving a `^T`
 parameter that ends an object (`Moves.move_roaming`), so the object always
 dies with the lambda's scope.
 
@@ -1459,13 +1493,18 @@ scope:
   drained, `zane_c_held_end` drains the object's scope and gives its
   memory back whole. With checked drains, a block the object's value did
   not give back stops the program.
-- A list that a `this T mut` subject's lambda returns moves into the
-  subject's scope (`zane_c_held_lend`), which keeps the list's handle,
-  and C gets the handle's first two words as its view: the glue reads the
-  handle the adapter writes and returns a `struct __zane_view`. The next
-  call that borrows that object mutably as its subject, or that ends it,
-  first ends every list the calls before it lent (`zane_c_held_renew`),
-  so a view stays valid until then.
+- A value whose lists C reads as views, a list or a struct that holds
+  one, that a `this T mut` subject's lambda returns moves into the
+  subject's scope (`zane_c_held_lend`), which keeps the value. C gets a
+  list of scalars, or of structs laid out alike, as the handle's first two
+  words: the glue reads the handle the adapter writes and returns a
+  `struct __zane_view`. Any other such value the C entry converts by its
+  plan into the C type it returns, as a thunk converts an argument
+  (ffi-F10), and hands the chain of blocks it took to
+  `zane_c_held_keep`, which keeps them with the subject. The next call
+  that borrows that object mutably as its subject, or that ends it, first
+  ends every value the calls before it lent and frees the blocks kept for
+  them (`zane_c_held_renew`), so a view stays valid until then.
 
 The host rule (`concurrency.md` §4.7) lets a host run one call that
 borrows an object mutably beside any number that borrow it read-only. A
@@ -1639,6 +1678,17 @@ running program makes.
   parameter as a parameter's type, as a result and as a function value's
   parameter, and a package parameter passed to C by value, bare and
   through an alias.
+  `fixtures/structSpans` passes C a list of structs Zane lays out
+  otherwise than C, which C finds with zero padding, a list of structs
+  laid out alike, lent in place, a struct holding a list, a struct
+  holding lists of bytes, of such structs and of events, and a struct
+  holding a list of itself; C passes function values the same in its own
+  layout. `fixtures/pluginSpans`'s host passes exports a struct holding a
+  list and a list of structs, and reads back a list of structs and a
+  struct holding a list that a `this T mut` export lends, across a later
+  write. `fixtures/reject/structSpans` holds the refusals: a struct
+  holding a list as a result, of a foreign verb or of a function value, a
+  list field C declares as no `zane_span`, and an array of structs.
   `tests/semantics/` holds the rules (`typing.exports.err`,
   `project.plugin*`, `project.program-library.err`).
 

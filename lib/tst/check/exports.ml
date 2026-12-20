@@ -110,12 +110,12 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
           | Refused ->
               error env at
                 (Cite.specs [ ("packages.md", [ "8.2"; "8.5" ]); ("ffi.md", [ "3.6" ]) ] @@ Printf.sprintf
-                   "an exported lambda takes what C passes a function value or a C-held object, and C passes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, a string, a list or array of scalars, a data handle, borrowed or as a roaming owner `^`, or a C-held object, borrowed as `T` or ended as `^T`"
+                   "an exported lambda takes what C passes a function value or a C-held object, and C passes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, a string, a list of C-compatible elements, an array of scalars, a data handle, borrowed or as a roaming owner `^`, or a C-held object, borrowed as `T` or ended as `^T`"
                    (quote (Ty.to_string p)))
           | Crossing | Borrowed | Ended -> ())
         f.Ty.params;
       let mut_subject = match f.Ty.this_ with Some t when f.Ty.is_mut -> Some (Ty.strip_mode t) | _ -> None in
-      let viewed = Foreign_decls.list_of f.Ty.ret <> None in
+      let viewed = Foreign_decls.holds_list env (Ty.strip_mode f.Ty.ret) in
       (* Default: only a roaming return type hands an owner to C; any other type, a new one
          included, does not. *)
       let owner = (match f.Ty.ret with Ty.Roaming _ -> true | _ -> false) && Foreign_decls.c_held env f.Ty.ret in
@@ -125,7 +125,7 @@ let check_lambda env (ty : Ty.t) (symbol : N.Name.t) =
       else if not (owner || viewed || Foreign_decls.function_result env f.Ty.ret) then
         error env at
           (Cite.specs [ ("packages.md", [ "8.2"; "8.5" ]); ("ffi.md", [ "3.6" ]) ] @@ Printf.sprintf
-             "an exported lambda gives what a function value gives C, an owner `^T` of a new C-held object, or, with a subject `this T mut`, a list C reads as a view, and C takes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, `@primitives$Unit`, `^T`, or a list"
+             "an exported lambda gives what a function value gives C, an owner `^T` of a new C-held object, or, with a subject `this T mut`, a value whose lists C reads as views, and C takes no %s: a scalar, `@primitives$Bool`, a C-compatible value type, `@primitives$Unit`, `^T`, a list, or a C-compatible value type that holds one"
              (quote (Ty.to_string f.Ty.ret)));
       Option.iter
         (fun subject ->
