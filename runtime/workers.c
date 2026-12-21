@@ -733,9 +733,7 @@ void zane_workers_start(char *handle, char *element, int64_t size, const zane_ty
 void zane_workers_publish(char *event, int64_t size, int64_t id) {
 	zane_workers *p = zane_self ? zane_self->workers : NULL;
 	if (!p || p->event_size != size || p->event_id != id) {
-		zane_flush_output();
-		fputs("a worker pool's publish function was called outside the work of its pool\n", stderr);
-		exit(1);
+		zane_stops("a worker pool's publish function was called outside the work of its pool\n");
 	}
 	/* A pool built without state has no funnel: a stateful step on it can
 	   only publish `Unit`s, which change nothing. */

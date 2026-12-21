@@ -154,9 +154,7 @@ static pthread_mutex_t zane_waits = PTHREAD_MUTEX_INITIALIZER;
    program reaches it when making a constant spawns a call that reads,
    through any chain, the constant being made. */
 _Noreturn static void zane_constant_cycle(void) {
-	zane_flush_output();
-	fputs("package constants read each other while they are made\n", stderr);
-	exit(1);
+	zane_stops("package constants read each other while they are made\n");
 }
 
 static zane_context *zane_waited_on(zane_context *c) {

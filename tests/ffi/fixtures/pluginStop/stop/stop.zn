@@ -1,0 +1,28 @@
+/// A stop inside a dynamic library ends the host's whole process, as a stop
+/// ends a program (packages.md §6.3, §8.1). `pair` keeps the library's pool
+/// busy with two spawned calls that each sleep in C, and `at` indexes past the end of an array,
+/// which stops the program (control-flow.md §5.2) while the pool's threads
+/// still run: the process ends at once, without waiting for them.
+package stop;
+
+alias I64 = @primitives$I64;
+alias Three = @primitives$ArrayRef[I64, 3];
+
+I64 sleep(ms I64) foreign "stop_sleep";
+I64 started() foreign "stop_started";
+
+pair I64(ms I64) {
+	a I64 = spawn sleep(ms);
+	b I64 = spawn sleep(@operators$add(ms, I64(1)));
+	return @operators$add(a, b);
+} export "stop_pair";
+
+at I64(n I64) {
+	a Three = @primitives$ArrayRef.fill(3, I64(i I64) => i);
+	return a[n];
+} export "stop_at";
+
+/// How many of `pair`'s spawned calls have started sleeping.
+begun I64() {
+	return started();
+} export "stop_begun";
