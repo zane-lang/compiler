@@ -177,14 +177,44 @@ and element b st span (e : Tty.t) : Plan.element =
           Plan.Struct n
         end
 
+(* Whether a value of [t] holds a list inline: [t] is one, or a struct
+   with one among its members at any depth. [seen] keeps each type's
+   answer, so a struct held many times is examined once, and a struct that
+   holds itself inline, which is examined when reached again, holds none
+   by that path. *)
+let holds_list st (t : Tty.t) =
+  let seen = Hashtbl.create 16 in
+  let rec holds t =
+    let t = Tty.strip_mode t in
+    match Hashtbl.find_opt seen t with
+    | Some r -> r
+    | None ->
+        Hashtbl.replace seen t false;
+        let r =
+          Types.is_list t
+          ||
+          match (Types.array_of t, Types.definition st.types t) with
+          | Some (e, _), _ -> holds e
+          | None, Some (Types.Struct ms) when not (Types.is_reference st.types t) -> List.exists (fun (_, m) -> holds m) ms
+          (* Default: any other type, a new one included, holds no list C reads as a view. *)
+          | _ -> false
+        in
+        Hashtbl.replace seen t r;
+        r
+  in
+  holds t
+
 (* The plan that converts a value of [t], or none when C reads it as it
    is: a list whose elements C reads in place, or a value with no list. It
    raises Exhausted when the walk runs out of fuel, which is no answer:
-   a value whose layout is unknown is never lent as it is.
+   a value whose layout is unknown is never lent as it is. A value that
+   holds no list needs no plan, so it is not walked.
    [narrow] is whether the value's own handle, if it is a list, is 32 bits
    wide in its count and room as its slot holds it. *)
 let plan st span ~narrow (t : Tty.t) : Plan.t option =
   let t = Tty.strip_mode t in
+  if not (holds_list st t) then None
+  else
   let b = { in_place = Hashtbl.create 4; indexes = []; layouts = []; next = 0; walk = walk () } in
   match pieces b st span ~narrow t 0 0 with
   | exception Not_c -> None

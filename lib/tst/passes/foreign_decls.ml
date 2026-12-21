@@ -417,9 +417,11 @@ let scalar_name s =
 
    [expansion] holds, for each struct found C-compatible, how many structs
    and fields its value holds inline once each struct field is replaced by
-   its own: the glue converts such a value piece by piece
-   (lib/cgt/c_views.ml), so a struct whose expansion exceeds
-   [limit] is refused (docs/spec-divergences.md §27). *)
+   its own, and whether it holds a list: the glue converts a value that
+   holds a list piece by piece (lib/cgt/c_views.ml), so such a struct whose
+   expansion exceeds [limit] is refused (docs/design/ffi.md ffi-F10). A
+   struct that holds no list crosses as it is, whatever its size, unless
+   it is a list's element type. *)
 let expansion_limit = 65_536
 
 let rec value_struct env ?(limit = expansion_limit) ?(path = []) ?(examining = []) ?(budget = ref 100_000)
@@ -435,13 +437,22 @@ let rec value_struct env ?(limit = expansion_limit) ?(path = []) ?(examining = [
           let found =
             if List.for_all (fun (_, f) -> field_compatible env ~limit ~path ~examining ~budget ~checked ~expansion ~assumed f) fields
             then
-              let size =
+              let size, lists =
                 List.fold_left
-                  (fun n (_, f) -> n + Option.value ~default:1 (Hashtbl.find_opt expansion (Ty.strip_mode f)))
-                  1 fields
+                  (fun (n, l) (_, f) ->
+                    let f = Ty.strip_mode f in
+                    let fn, fl =
+                      match Hashtbl.find_opt expansion f with
+                      | Some e -> e
+                      (* A field that is no struct this walk found: a list holds a list, and a struct
+                         reached past one, being examined, is taken to hold one. *)
+                      | None -> (1, Option.is_none (scalar_of f) && Option.is_none (array_of f))
+                    in
+                    (n + fn, l || fl))
+                  (1, false) fields
               in
-              if size <= limit then begin
-                Hashtbl.replace expansion t size;
+              if size <= limit || not lists then begin
+                Hashtbl.replace expansion t (size, lists);
                 Some (tid, fields)
               end
               else None
@@ -462,9 +473,15 @@ and field_compatible env ~limit ~path ~examining ~budget ~checked ~expansion ~as
   ||
   match Ty.prim_args Intrinsic.List t with
   | Some [ Ty.Type e ] when List.mem e examining -> assume assumed
-  | Some [ Ty.Type e ] ->
-      Option.is_some (scalar_of e) || Option.is_some (value_struct env ~limit ~examining ~budget ~checked ~expansion ~assumed e)
+  | Some [ Ty.Type e ] -> Option.is_some (scalar_of e) || element env ~limit ~examining ~budget ~checked ~expansion ~assumed e
   | _ -> false
+
+(* Whether [e], a list's element type, is a C-compatible value type that
+   a plan can walk: one within [limit] whether or not it holds a list,
+   since the glue converts or lends a list's elements by its plan. *)
+and element env ~limit ~examining ~budget ~checked ~expansion ~assumed e =
+  Option.is_some (value_struct env ~limit ~examining ~budget ~checked ~expansion ~assumed e)
+  && match Hashtbl.find_opt expansion e with Some (size, _) -> size <= limit | None -> true
 
 and assume assumed =
   incr assumed;
@@ -475,17 +492,27 @@ and array_of t =
   | Some [ Ty.Type e; Ty.Number (Ty.Known n) ] -> Option.map (fun s -> (s, n)) (scalar_of e)
   | _ -> None
 
+(* Whether [e] is a C-compatible element type within [limit]. *)
+let element_of env ?(limit = expansion_limit) e =
+  Option.is_some (scalar_of e)
+  || element env ~limit ~examining:[] ~budget:(ref 100_000) ~checked:(Hashtbl.create 16) ~expansion:(Hashtbl.create 16)
+       ~assumed:(ref 0) e
+
 (* Whether [t], or the element type of the list [t], is a struct that
    would be C-compatible but for [expansion_limit]. *)
 let too_large env t =
   let large t = value_struct env t = None && value_struct env ~limit:max_int t <> None in
-  large t || match Ty.prim_args Intrinsic.List t with Some [ Ty.Type e ] -> large e | _ -> false
+  large t
+  ||
+  match Ty.prim_args Intrinsic.List t with
+  | Some [ Ty.Type e ] -> large e || ((not (element_of env e)) && element_of env ~limit:max_int e)
+  | _ -> false
 
 (* The element type of a list of C-compatible elements (§3.3): a scalar or
    a C-compatible value type. *)
 let list_of env t =
   match Ty.prim_args Intrinsic.List t with
-  | Some [ Ty.Type e ] when Option.is_some (scalar_of e) || Option.is_some (value_struct env e) -> Some e
+  | Some [ Ty.Type e ] when element_of env e -> Some e
   | _ -> None
 
 (* Whether a value of [t] holds a list C reads as a view (§3.3, §3.5): a
@@ -708,7 +735,7 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
   | None when too_large env t ->
       Error
         (Printf.sprintf
-           "%s holds a struct that holds more than %d structs and fields inline, counting each struct field's own; ffi.md §3.3 lets it cross, and this compiler does not convert one so large (docs/spec-divergences.md §27)"
+           "%s holds a struct, a list's element type or one that holds a list, with more than %d structs and fields inline, counting each struct field's own; ffi.md §3.3 lets it cross, and this compiler does not convert one so large (docs/design/ffi.md ffi-F10)"
            (quote (Ty.to_string t)) expansion_limit)
   | None ->
       Error

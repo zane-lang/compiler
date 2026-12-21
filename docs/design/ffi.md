@@ -781,9 +781,21 @@ of itself gets one converter that calls itself. A plan's walk spends fuel
 at each type it reaches, and one that runs out raises
 `C_views.Exhausted`, never an answer that the value needs no plan: a
 crossing then stops the build as a compiler bug, and a lambda's type that
-holds the value gives the lambda no C entry. Pass 5 refuses a struct too
-large for the walk ([`../spec-divergences.md`](../spec-divergences.md)
-§27), so a crossing it accepts never runs out. An
+holds the value gives the lambda no C entry. A value that holds no list
+is not walked, since it needs no plan.
+
+The walk is why zanec limits the size of a struct a plan walks: one that
+holds a list, or a list's element type. Pass 5 refuses one that holds
+more than 65,536 structs and fields inline,
+counting each struct field's own (`Foreign_decls.expansion_limit`), so a
+crossing it accepts never runs out of fuel. The limit is the compiler's
+own, which `ffi.md` §3.3 does not set: a chain of 15 structs, each holding
+two of the struct before it, passes it, though its source is short. A
+struct that holds no list and is passed on its own crosses as it is,
+whatever its size.
+`tests/ffi/fixtures/reject/structSpans` holds the refusal.
+
+An
 array lent in place is one of scalars, since pass 5 refuses an array of
 structs ([`../spec-divergences.md`](../spec-divergences.md) §26). So no
 struct lies in memory that Zane and C both read unless its two layouts

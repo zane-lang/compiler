@@ -1,8 +1,9 @@
 /// A C-compatible value type that holds a list crosses into C only where a
 /// list does, as a parameter (ffi.md §3.5, §3.6), and its C struct holds a
-/// `zane_span` for each list (§3.3). A struct whose value holds more than
-/// 65,536 structs and fields once each struct field is replaced by its own
-/// is too large for the glue to convert (docs/spec-divergences.md).
+/// `zane_span` for each list (§3.3). A list's element type, or a struct
+/// that holds a list, with more than 65,536 structs and fields inline,
+/// counting each struct field's own, is too large for the glue to convert
+/// (docs/design/ffi.md ffi-F10).
 package structSpans;
 
 alias Unit = @primitives$Unit;
@@ -99,8 +100,15 @@ type W16 = struct {
 	right W15;
 }
 
+type Tagged = struct {
+	tags @primitives$List[I32];
+	body W16;
+}
+
 /// A list of a struct whose expansion is too large.
 I64 passWide(wide @primitives$List[W16]) foreign "pass_wide";
+/// A struct that holds a list and a struct whose expansion is too large.
+I64 passTagged(tagged Tagged) foreign "pass_tagged";
 
 /// A foreign result that holds a list.
 Block makeBlock() foreign "make_block";
