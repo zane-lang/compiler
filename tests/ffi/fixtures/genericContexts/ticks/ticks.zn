@@ -1,0 +1,22 @@
+/// A parameterized package whose foreign method's context holds the
+/// package's parameter: C sees only the pointer, so the package's C is
+/// compiled once and every instance calls `ticker_run` (ffi.md §3.1,
+/// packages.md §2.6).
+package ticks[F Type];
+
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+
+type Ticker[T Type] = #struct {
+	state T;
+}
+
+Ticker[T](state T Type) => init{ state; }
+
+I64 run(this Ticker[F], step [I64|this Ticker[F], I64], times I32) foreign "ticker_run";
+
+/// The sum of what `weigh` gives for each of `times` steps over `state`.
+I64 sum(state F, weigh [I64|this Ticker[F], I64], times I32) {
+	ticker Ticker[F] = Ticker(state);
+	return ticker:run(weigh, times);
+}

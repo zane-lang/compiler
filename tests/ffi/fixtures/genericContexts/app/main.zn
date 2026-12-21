@@ -1,0 +1,56 @@
+/// A foreign method generic over its context (ffi.md §3.1, §3.8): `runLoop`
+/// takes `this Running[A Type]`, and C receives the context as a `void *`
+/// whatever fills `A`, so the compiler makes one copy of `runLoop` for
+/// `Running[I64]` and one for `Running[String]`, and both call
+/// `loop_run`. The package `ticks` takes a type parameter that its
+/// foreign method's context holds, and two instances call its one C
+/// function.
+package app;
+
+import ticks[@primitives$I64] as numbers;
+import ticks[@primitives$String] as words;
+
+alias Unit = @primitives$Unit;
+alias I32 = @primitives$I32;
+alias I64 = @primitives$I64;
+alias String = @primitives$String;
+
+type Out = #struct {
+	console &@capabilities$Console;
+}
+
+Out(console &@capabilities$Console) => init{ console; }
+
+Unit show(this Out, text String) mut {
+	this.console!print(text);
+	this.console!print(String.escaped("\n"));
+	return Unit();
+}
+
+type Running[A @kinds$Either] = #struct {
+	app A;
+	frames I64;
+}
+
+Running[A](app A Type) => init{ app; frames = I64(0); }
+
+I64 runLoop(this Running[A Type], onFrame [I64|this Running[A], I64] mut, frames I32) mut foreign "loop_run";
+
+Unit main(out Out) {
+	counts Running[I64] = Running(I64(5));
+	title Running[String] = Running(String("x"));
+	last I64 = counts!runLoop(I64(this Running[I64], n I64) mut {
+		this.frames = @operators$add(this.frames, @operators$multiply(n, this.app));
+		return this.frames;
+	}, I32(3));
+	frames I64 = title!runLoop(I64(this Running[String], n I64) mut {
+		this.app = @operators$concat(this.app, String("y"));
+		return n;
+	}, I32(2));
+	out!show(String(last));
+	out!show(title.app);
+	out!show(String(frames));
+	out!show(String(numbers$sum(I64(7), I64(this numbers$Ticker[I64], i I64) => @operators$add(this.state, i), I32(3))));
+	out!show(String(words$sum(String("ab"), I64(this words$Ticker[String], i I64) => @operators$add(i, I64(10)), I32(4))));
+	return Unit();
+}

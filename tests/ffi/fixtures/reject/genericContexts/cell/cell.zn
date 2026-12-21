@@ -1,0 +1,13 @@
+/// A package parameter passed to C by value, bare and through the
+/// package's alias: the package's C is compiled once, so neither declares
+/// one C function for every instance.
+package cell[P Type];
+
+alias Item = P;
+
+type Cell = #struct {
+	count @primitives$I64;
+}
+
+@primitives$Unit put(this Cell, value P) mut foreign "cell_put";
+Item get(this Cell) foreign "cell_get";

@@ -844,6 +844,26 @@ ffi-F10 makes of any value argument. A fold
 stops at an adapter that takes a context (`C_cross.shape_ty`), whose
 place the running program alone holds.
 
+A foreign method may be generic over its context (`ffi.md` §3.1): a type
+or number parameter, the verb's own or its package's, may appear in the
+subject's type and in the subject of a function value parameter's type,
+and nowhere else in the signature (`Foreign_decls.check_parameters`). The
+verb's own parameters are found in its resolved types. An instance of a
+parameterized package already holds its arguments in its types, so its
+parameters are found in the types as written, through the package's own
+aliases (`Foreign_decls.package_params_in`); a struct of the package that
+holds a parameter is left to the layout check, which each instance
+meets. A verb that places a parameter elsewhere is not checked against
+its header, which would report the same mistake as a type that does not
+cross. Pass 5 checks the generic verb against its header once, with the
+parameters in the context's type, since C sees the context only as a
+`void *`. Pass 5 makes an instance for each call's arguments, as for
+any generic verb, and records it with its parameters at the arguments and
+no body (`Program.check_instance`); lowering gives each instance the verb's
+C function (`Cgt.Program.prepare`), and every instance's function calls
+one thunk, made once (`Lower_foreign`), so every copy calls the C
+function the symbol names (`tests/ffi/fixtures/genericContexts`).
+
 An exported lambda whose subject is a reference type is both: its value's
 C entry takes a context, and its export takes a C-held object
 (ffi-F22), which C passes as a pointer to the object's bytes rather than
@@ -1607,6 +1627,13 @@ running program makes.
   `fixtures/pluginContexts` exports a lambda with a `this T mut` subject
   and passes the same lambda to a foreign method as a context's callback;
   `fixtures/reject/contexts` holds §3.8's refusals.
+  `fixtures/genericContexts` passes `Running[I64]` and `Running[String]`
+  to one foreign method generic over its context, and uses two instances
+  of a parameterized package whose foreign method's context holds the
+  package's parameter; `fixtures/reject/genericContexts` refuses a type
+  parameter as a parameter's type, as a result and as a function value's
+  parameter, and a package parameter passed to C by value, bare and
+  through an alias.
   `tests/semantics/` holds the rules (`typing.exports.err`,
   `project.plugin*`, `project.program-library.err`).
 

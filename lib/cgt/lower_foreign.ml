@@ -254,7 +254,10 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
     { Expr.node = Expr.Foreign_call { thunk = thunk symbol; args = List.map snd args }; ty = call_ty }
   in
   let package = match v.signature.S.home with S.Package p -> p | S.Namespace n -> n in
-  st.thunks <-
+  (* Every instance of a generic foreign verb calls one C function through
+     one thunk, the same for each, since only its context differs
+     (ffi.md §3.1): an instance adds no second copy. *)
+  let entry =
     {
       Foreign.thunk = thunk symbol;
       package;
@@ -264,7 +267,8 @@ let body st ctx env span (v : verb) (f : T.Foreign.t) : Stat.t list =
       capability = f.T.Foreign.access <> T.Foreign.Pure;
       writes = f.T.Foreign.access = T.Foreign.Writes;
     }
-    :: st.thunks;
+  in
+  if not (List.mem entry st.thunks) then st.thunks <- entry :: st.thunks;
   match result with
   | Foreign.Unit -> [ Stat.Eval call ]
   (* A string C returns is taken before anything else runs (ffi-F10): a block

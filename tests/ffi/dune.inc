@@ -1835,6 +1835,128 @@
   (diff golden/functions.out functions.tiered.unchecked.out.actual)))
 
 (rule
+ (deps (source_tree fixtures/genericContexts))
+ (targets genericContexts.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build genericContexts.exe --package fixtures/genericContexts/app --package fixtures/genericContexts/ticks)))
+
+(rule
+ (deps (source_tree fixtures/genericContexts))
+ (targets genericContexts.optimized.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build genericContexts.optimized.exe --optimize --package fixtures/genericContexts/app --package fixtures/genericContexts/ticks)))
+
+(rule
+ (deps (source_tree fixtures/genericContexts))
+ (targets genericContexts.tiered.exe)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --build genericContexts.tiered.exe --tiered --package fixtures/genericContexts/app --package fixtures/genericContexts/ticks)))
+
+(rule
+ (deps (source_tree fixtures/genericContexts))
+ (targets genericContexts.tier1)
+ (action
+  (run %{exe:../../bin/zanec/zanec.exe} --tier-up genericContexts.tier1 --package fixtures/genericContexts/app --package fixtures/genericContexts/ticks)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    genericContexts.checked.out.actual
+    (run ./genericContexts.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/genericContexts.out genericContexts.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    genericContexts.unchecked.out.actual
+    (run ./genericContexts.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/genericContexts.out genericContexts.unchecked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    genericContexts.optimized.checked.out.actual
+    (run ./genericContexts.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/genericContexts.out genericContexts.optimized.checked.out.actual)))
+
+(rule
+ (action
+  (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    genericContexts.optimized.unchecked.out.actual
+    (run ./genericContexts.optimized.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/genericContexts.out genericContexts.optimized.unchecked.out.actual)))
+
+(rule
+ (deps genericContexts.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./genericContexts.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   1
+   (with-stdout-to
+    genericContexts.tiered.checked.out.actual
+    (run ./genericContexts.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/genericContexts.out genericContexts.tiered.checked.out.actual)))
+
+(rule
+ (deps genericContexts.tier1)
+ (action
+  (setenv
+   ZANE_TIER_UP
+   ./genericContexts.tier1
+   (setenv
+    ZANE_TIER_WAIT
+    1
+    (setenv
+   ZANE_CHECK
+   0
+   (with-stdout-to
+    genericContexts.tiered.unchecked.out.actual
+    (run ./genericContexts.tiered.exe)))))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/genericContexts.out genericContexts.tiered.unchecked.out.actual)))
+
+(rule
  (deps (source_tree fixtures/handles))
  (action
   (with-stdout-to
@@ -3967,6 +4089,20 @@
  (alias runtest)
  (action
   (diff golden/reject.fixedMacro.err reject.fixedMacro.err.actual)))
+
+(rule
+ (deps (source_tree fixtures/reject/genericContexts))
+ (action
+  (with-stderr-to
+   reject.genericContexts.err.actual
+   (with-accepted-exit-codes
+    1
+    (run %{exe:../../bin/zanec/zanec.exe} --check --package fixtures/reject/genericContexts/app --package fixtures/reject/genericContexts/cell)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff golden/reject.genericContexts.err reject.genericContexts.err.actual)))
 
 (rule
  (deps (source_tree fixtures/reject/handleC))
