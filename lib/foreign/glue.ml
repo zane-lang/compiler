@@ -172,8 +172,8 @@ let files tables entries =
    struct of scalars, arrays of them and such structs, laid out as the
    Zane value type is, a `zane_bytes` or `zane_span` C lends, which the
    slot holds as a handle whose room is [unit] per element, its count and
-   room 32 bits wide when [narrow], or a pointer, an array's or a C
-   object's. *)
+   room 32 bits wide when [narrow], a pointer, an array's or a C
+   object's, or a context, the `void *` C hands back (spec ffi.md §3.8). *)
 type shape =
   | Value of string
   | Truth
@@ -181,6 +181,7 @@ type shape =
   | Record of (shape * int option) list
   | View of { unit : int; narrow : bool }
   | Pointer
+  | Context
 
 (* A lambda's C entry, under [label], calling its adapter [adapter]. An
    [export] is an exported lambda's C function (packages.md §8.2), which a
@@ -207,6 +208,7 @@ let callbacks_file (callbacks : callback list) =
         end;
         "struct __zane_view"
     | Pointer -> "const void *"
+    | Context -> "void *"
     | Record members as r -> (
         match Hashtbl.find_opt named r with
         | Some n -> n

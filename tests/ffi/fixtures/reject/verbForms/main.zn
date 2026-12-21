@@ -1,4 +1,4 @@
-/// A foreign verb's forms (ffi.md §3.1, §3.5): no type or number parameter, no
+/// A foreign verb's forms (ffi.md §3.1, §3.5): no type parameter outside a context,
 /// concept-typed parameter or block, a bare parameter, a `^` handle result,
 /// and an abort type only on a handle result, `@primitives$Unit`.
 package verbForms;

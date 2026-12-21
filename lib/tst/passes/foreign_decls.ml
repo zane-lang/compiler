@@ -77,6 +77,17 @@ let record_of iface c_type =
           | None -> List.assoc_opt tagged iface.C.reached))
 
 (* A pointer to [record], `const` or not. *)
+(* Whether [t], its mode looked through, is a reference type that is
+   neither a foreign handle nor a foreign capability: the type of a foreign
+   method's subject that crosses as a context (ffi.md §3.8). *)
+let is_context env (t : Ty.t) = handle_of env t = None && Type_decls.is_reference env (Ty.strip_mode t)
+
+(* The C type a context crosses as (§3.3): `void *` or `const void *`. C
+   never reads or writes through a context, so the qualifier changes
+   nothing on Zane's side, and the glue hands the callback the pointer
+   C passed whichever way C declares it. *)
+let void_pointer = function C.Pointer { pointee = C.Void; _ } -> true | _ -> false
+
 let pointer_to ~const record = C.Pointer { const; pointee = C.Record { union = false; name = record } }
 
 (* ---------------------------------------------------------------------- *)
@@ -89,6 +100,8 @@ type verb = {
   decl : decl;
   symbol : N.Name.t;
   this_span : Span.t option;
+  (* The parameters after the subject, as written. *)
+  written : N.Param.t list;
   param_spans : Span.t list;
   ret : N.Ret_type.t;
   signature : S.t;
@@ -106,6 +119,7 @@ let foreign_verbs env =
                   decl = d;
                   symbol;
                   this_span;
+                  written = params;
                   param_spans = List.map (fun (p : N.Param.t) -> p.N.Param.type_.N.Param_type.span) params;
                   ret;
                   signature;
@@ -602,6 +616,18 @@ let rec corresponds env iface (v : verb) position (t : Ty.t) (c : C.ctype) =
          tag fields)
   in
   match crossing env t with
+  | _ when position = Subject && is_context env t ->
+      if void_pointer c then Ok ()
+      else
+        differ
+          (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf
+             "the subject %s, a reference type that is no handle, crosses as a context, a `void *` or `const void *` C hands back to the call's function values"
+             (quote (Ty.to_string t)))
+  | _ when position = Subject && t <> Ty.Error && handle_of env t = None ->
+      Error
+        (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf
+           "a foreign method's subject is a reference type: a handle, a foreign capability, or a context; %s is a value type, which goes to C only as an ordinary parameter, a copy"
+           (quote (Ty.to_string t)))
   | None ->
       Error
         (Printf.sprintf "%s crosses into C as no C type: the types a foreign verb takes and gives are listed in ffi.md §3.3"
@@ -699,19 +725,46 @@ and function_result env (t : Ty.t) =
   match crossing env t with Some (Scalar _ | Bool | Value _ | Unit) -> true | _ -> false
 
 (* A function value crosses as a C function pointer (§3.6) when it has no
-   subject and no abort type, and C may pass each of its parameters and
-   take its result. *)
+   abort type and no subject other than the context of the foreign method
+   it is passed to (§3.8), and C may pass each of its parameters and take
+   its result. A context subject is the C function's first parameter, a
+   `void *` or `const void *`. *)
 and function_corresponds env iface v (f : Ty.verb) c =
-  if
-    f.Ty.this_ <> None || f.Ty.abort <> None
-    || not (List.for_all (function_param env) f.Ty.params && function_result env f.Ty.ret)
-  then
+  let context =
+    match (v.signature.S.kind, v.signature.S.params) with
+    | S.Method, this_ :: _ when is_context env this_.S.ty -> Some (Ty.strip_mode this_.S.ty)
+    | _ -> None
+  in
+  let subject =
+    match (f.Ty.this_, context) with
+    | None, _ -> Ok ()
+    | Some _, None ->
+        Error
+          (Cite.spec "ffi.md" [ "3.8" ] "a function value C calls declares a subject only when it is passed to a foreign method whose subject is a context, a reference type that is no handle, which C hands back to it")
+    | Some t, Some context when not (Ty.same (Ty.strip_mode t) context) ->
+        Error
+          (Cite.spec "ffi.md" [ "3.8" ] @@ Printf.sprintf "a function value's subject has the type of the context it is handed back, %s, and this one's is %s"
+             (quote (Ty.to_string context)) (quote (Ty.to_string t)))
+    | Some _, Some _ when f.Ty.is_mut && not v.signature.S.is_mut ->
+        Error
+          (Cite.spec "ffi.md" [ "3.8" ] "a function value's subject is `this T mut` only when the foreign method it is passed to is `mut`: a method that is not `mut` passes a context its function values only read")
+    | Some _, Some _ -> Ok ()
+  in
+  if f.Ty.abort <> None || not (List.for_all (function_param env) f.Ty.params && function_result env f.Ty.ret) then
     Error
-      (Cite.spec "ffi.md" [ "3.6" ] "a function value crosses into C when it has no subject and no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists and arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type or `@primitives$Unit`")
+      (Cite.spec "ffi.md" [ "3.6" ] "a function value crosses into C when it has no abort type, takes scalars, `@primitives$Bool`, C-compatible value types, strings, lists and arrays of scalars, and data handles, borrowed or as a roaming owner `^`, and gives a scalar, `@primitives$Bool`, a C-compatible value type or `@primitives$Unit`")
+  else if Result.is_error subject then subject
   else
+    let contexts = if f.Ty.this_ = None then 0 else 1 in
     match c with
+    | C.Pointer { pointee = C.Function { params = first :: _; _ }; _ } when contexts = 1 && not (void_pointer first) ->
+        Error
+          (Cite.spec "ffi.md" [ "3.6"; "3.8" ] @@ Printf.sprintf
+             "a function value's context subject is its C function's first parameter, a `void *` or `const void *`, and C declares %s"
+             (quote (C.to_string first)))
     | C.Pointer { pointee = C.Function { params; result = r; variadic = false }; _ }
-      when List.length params = List.length f.Ty.params -> (
+      when List.length params = contexts + List.length f.Ty.params -> (
+        let params = List.filteri (fun i _ -> i >= contexts) params in
         (* C calls the function with these types, so a narrow C integer
            type would pass the Zane function bits that C never set. *)
         let check position t p =
@@ -746,14 +799,12 @@ let ret_span (v : verb) =
   | N.Ret_type.Safe t | N.Ret_type.Abort { ok = t; _ } -> t.N.Type_expr.span
   | N.Ret_type.Introduced _ -> v.ret.N.Ret_type.span
 
-(* §3.1, §3.5: a foreign verb takes no type or number parameter, no
-   concept-typed parameter and no block; a reference type may be a result
-   only as a `^` result, and only a handle result declares an abort type,
-   `@primitives$Unit`. *)
+(* §3.1, §3.5: a foreign verb takes no concept-typed parameter and no block
+   ([check_parameters] places its type and number parameters); a reference
+   type may be a result only as a `^` result, and only a handle result
+   declares an abort type, `@primitives$Unit`. *)
 let check_form env (v : verb) =
   let s = v.signature in
-  let at = v.decl.span in
-  if s.S.generics <> [] then error env at (Cite.spec "ffi.md" [ "3.1" ] "a foreign verb takes no type or number parameter");
   List.iter2
     (fun (p : S.param) span ->
       match p.S.ty with
@@ -777,6 +828,131 @@ let check_form env (v : verb) =
   | Some _ ->
       error env (ret_span v)
         (Cite.spec "ffi.md" [ "3.5" ] "only a foreign verb that returns a handle declares an abort type: a C function signals failure through its result, and the package's Zane code turns that into an abort")
+
+(* The parameters of [pkg], or of its home when [pkg] is an instance, that
+   the type [t] names as written, through the package's own aliases: an
+   instance's types already hold its arguments, so only what the source
+   writes tells a package parameter apart (packages.md §2.6). *)
+let package_params_in env pkg (t : N.Type_expr.t) =
+  let rec type_expr seen (t : N.Type_expr.t) =
+    match t.N.Type_expr.node with
+    | N.Type_expr.Path { name; generics } -> name_type seen name @ List.concat_map (generic_arg seen) generics
+    | N.Type_expr.Reference t | N.Type_expr.Roaming t -> type_expr seen t
+    | N.Type_expr.Verb v -> verb_type seen v
+  and name_type seen (n : N.Name_type.t) =
+    match n.N.Name_type.node with
+    | N.Name_type.Ident name -> ident seen name
+    | N.Name_type.Qualified { args; _ } -> List.concat_map (instance_arg seen) args
+    | N.Name_type.Intrinsic _ -> []
+    | N.Name_type.Member { owner; _ } -> name_type seen owner
+  and instance_arg seen (a : N.Name_type.instance_arg) =
+    match a.N.Name_type.arg with
+    | N.Name_type.Arg_type (n, args) -> name_type seen n @ List.concat_map (instance_arg seen) args
+    | N.Name_type.Arg_number _ -> []
+    | N.Name_type.Arg_number_ref name -> ident seen name
+  and ident seen (name : N.Name.t) =
+    let text = name.N.Name.text in
+    if Option.is_some (Env.package_param env pkg text) then [ text ]
+    else if List.mem text seen then []
+    else
+      match Hashtbl.find_opt (package env pkg).types text with
+      | Some { kind = Type_decl { alias = true; params; value = { N.Type_or_moulded.node = N.Type_or_moulded.Raw t; _ }; _ }; _ } ->
+          let own x = List.exists (fun (g : N.Generic_param.t) -> g.N.Generic_param.name.N.Name.text = x) params in
+          List.filter (fun x -> not (own x)) (type_expr (text :: seen) t)
+      (* Default: a name that is no alias of the package names no parameter
+         through it. *)
+      | _ -> []
+  and generic_arg seen (g : N.Generic_arg.t) =
+    match g.N.Generic_arg.node with
+    | N.Generic_arg.Type t -> type_expr seen t
+    | N.Generic_arg.Number _ -> []
+    | N.Generic_arg.NumberRef name -> ident seen name
+    | N.Generic_arg.Inferred p -> param_type seen p.N.Param.type_
+    | N.Generic_arg.Moded p -> param_type seen p
+  and param_type seen (p : N.Param_type.t) =
+    match p.N.Param_type.node with
+    | N.Param_type.Concrete t -> type_expr seen t
+    | N.Param_type.Concept _ | N.Param_type.InferredType _ -> []
+  and verb_type seen (v : N.Verb_type.t) =
+    match v.N.Verb_type.node with
+    | N.Verb_type.Func { params; ret_type } -> List.concat_map (param_type seen) params @ ret_type_ seen ret_type
+    | N.Verb_type.Meth { this_type; params; ret_type; _ } ->
+        type_expr seen this_type @ List.concat_map (param_type seen) params @ ret_type_ seen ret_type
+  and ret_type_ seen (r : N.Ret_type.t) =
+    match r.N.Ret_type.node with
+    | N.Ret_type.Safe t -> type_expr seen t
+    | N.Ret_type.Abort { ok; abort } -> type_expr seen ok @ type_expr seen abort
+    | N.Ret_type.Introduced _ -> []
+  in
+  type_expr [] t
+
+let written_param env pkg (p : N.Param_type.t) =
+  match p.N.Param_type.node with
+  | N.Param_type.Concrete t -> package_params_in env pkg t
+  | N.Param_type.Concept _ | N.Param_type.InferredType _ -> []
+
+let written_ret env pkg (r : N.Ret_type.t) =
+  match r.N.Ret_type.node with
+  | N.Ret_type.Safe t -> package_params_in env pkg t
+  | N.Ret_type.Abort { ok; abort } -> package_params_in env pkg ok @ package_params_in env pkg abort
+  | N.Ret_type.Introduced _ -> []
+
+(* §3.1, packages.md §2.6: a type or number parameter, the verb's own or
+   its package's, appears in a foreign verb's signature only inside the
+   type of the context: the subject's type, and the subject of a function
+   value parameter's type. C receives a context as a `void *` whatever
+   fills it, so every instance calls the one C function the symbol names;
+   anywhere else, the parameter would need a C type for each argument.
+   Whether the verb keeps its parameters there: a verb that does not is
+   not checked against C, which would report the same mistake again. *)
+let check_parameters env (v : verb) =
+  let s = v.signature in
+  let pkg = v.decl.package in
+  let clean = ref true in
+  let names ts = List.concat_map (fun t -> List.map (fun (p : Ty.param) -> p.Ty.name) (Ty.free_params t)) ts in
+  let report span where ~own ~written =
+    List.iter
+      (fun name ->
+        clean := false;
+        error env span
+          (Cite.spec "ffi.md" [ "3.1" ] @@ Printf.sprintf
+             "%s, a parameter of the foreign verb %s, appears in %s; a type or number parameter appears in a \
+              foreign verb's signature only inside the type of the context, the subject's type and the subject \
+              of a function value's type, since every instance calls the one C function %s"
+             (quote name) (quote s.S.name) where (quote v.symbol.N.Name.text)))
+      (List.sort_uniq compare (names own));
+    List.iter
+      (fun name ->
+        clean := false;
+        error env span
+          (Cite.spec "packages.md" [ "2.6" ] @@ Printf.sprintf
+             "%s, a parameter of the package %s, appears in %s; the package's C is compiled once, so a package \
+              parameter appears in a foreign verb's signature only inside the type of its context"
+             (quote name) (quote (Assembly.home_of pkg)) where))
+      (List.sort_uniq compare written)
+  in
+  let params = match s.S.kind with S.Method -> List.tl s.S.params | _ -> s.S.params in
+  List.iter2
+    (fun ((p : S.param), (np : N.Param.t)) span ->
+      match (p.S.ty, np.N.Param.type_.N.Param_type.node) with
+      | Ty.Verb fv, N.Param_type.Concrete { N.Type_expr.node = N.Type_expr.Verb vt; _ } ->
+          let ps, ret =
+            match vt.N.Verb_type.node with
+            | N.Verb_type.Func { params; ret_type } | N.Verb_type.Meth { params; ret_type; _ } -> (params, ret_type)
+          in
+          let fn = quote p.S.name in
+          report span ("a parameter of the function value " ^ fn) ~own:fv.Ty.params
+            ~written:(List.concat_map (written_param env pkg) ps);
+          report span ("the result of the function value " ^ fn)
+            ~own:(fv.Ty.ret :: Option.to_list fv.Ty.abort)
+            ~written:(written_ret env pkg ret)
+      (* Default: any other parameter's whole type is outside the context. *)
+      | _ ->
+          report span ("the type of the parameter " ^ quote p.S.name) ~own:[ p.S.ty ]
+            ~written:(written_param env pkg np.N.Param.type_))
+    (List.combine params v.written) v.param_spans;
+  report (ret_span v) "the result" ~own:(s.S.ret :: Option.to_list s.S.abort) ~written:(written_ret env pkg v.ret);
+  !clean
 
 (* §5.1, §5.3: no foreign verb returns a foreign capability, and a foreign
    verb that returns an outside handle is a `mut` method on the foreign
@@ -887,8 +1063,9 @@ let run (env : reads Env.t) (tables : verbs) =
   List.iter
     (fun v ->
       check_form env v;
+      let placed = check_parameters env v in
       check_maker env v;
-      match check_against_c env v with
+      match if placed then check_against_c env v else None with
       | Some c_function ->
           Hashtbl.replace tables.foreign_verbs v.decl.id
             { F.symbol = v.symbol.N.Name.text; package = v.decl.package; access = access env v; c_function }

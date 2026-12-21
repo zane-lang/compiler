@@ -551,10 +551,16 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
   in
   (* An instance's signature still names its type parameters; its body
      already has its type arguments. *)
+  (* A generic foreign verb's C function, by its declaration: each of its
+     instances calls it (ffi.md §3.1). *)
+  let generic_foreign = Hashtbl.create 8 in
   let instance (i : T.Instance.t) body =
     let sub = Tty.subst (List.map (fun ((p : Tty.param), a) -> (p.id, a)) i.T.Instance.args) in
     let signature = i.T.Instance.signature in
     let signature = { signature with S.ret = sub signature.S.ret; abort = Option.map sub signature.S.abort } in
+    Option.iter
+      (fun f -> Hashtbl.replace st.foreign_verbs (key i.T.Instance.decl i.T.Instance.args) f)
+      (Hashtbl.find_opt generic_foreign i.T.Instance.decl);
     add ~provenance:i.T.Instance.provenance i.T.Instance.decl i.T.Instance.args signature i.T.Instance.params body
   in
   (* Each body of a declaration (Tst.Bodies), in the order declared. *)
@@ -596,6 +602,8 @@ let prepare ?(plugin = false) ~library ~import_bodies ~fixed_region ~program_wri
                   Hashtbl.replace st.handle_kinds { Tty.package = pkg.T.Package.name; name } kind
               (* A foreign verb's function takes the parameters its signature
                  names, and calls into C (Lower_foreign). *)
+              | T.Decl.Verb { signature; body = T.Decl.Foreign f } when signature.S.generics <> [] ->
+                  Hashtbl.replace generic_foreign d.T.Decl.id f
               | T.Decl.Verb { signature; body = T.Decl.Foreign f } ->
                   let span = d.T.Decl.span in
                   let params =

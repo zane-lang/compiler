@@ -1,0 +1,20 @@
+File "fixtures/reject/genericContexts/app/main.zn", line 18, characters 40-41:
+18 | Unit store(this Running[A Type], value A) mut foreign "loop_store";
+   |                                        ^
+Error: `A`, a parameter of the foreign verb `store`, appears in the type of the parameter `value`; a type or number parameter appears in a foreign verb's signature only inside the type of the context, the subject's type and the subject of a function value's type, since every instance calls the one C function `loop_store` (ffi.md §3.1)
+File "fixtures/reject/genericContexts/app/main.zn", line 19, characters 1-2:
+19 | A first(this Running[A Type]) foreign "loop_first";
+   | ^
+Error: `A`, a parameter of the foreign verb `first`, appears in the result; a type or number parameter appears in a foreign verb's signature only inside the type of the context, the subject's type and the subject of a function value's type, since every instance calls the one C function `loop_first` (ffi.md §3.1)
+File "fixtures/reject/genericContexts/app/main.zn", line 20, characters 35-64:
+20 | Unit each(this Running[A Type], f [Unit|this Running[A], A] mut) mut foreign "loop_each";
+   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: `A`, a parameter of the foreign verb `each`, appears in a parameter of the function value `f`; a type or number parameter appears in a foreign verb's signature only inside the type of the context, the subject's type and the subject of a function value's type, since every instance calls the one C function `loop_each` (ffi.md §3.1)
+File "fixtures/reject/genericContexts/cell/cell.zn", line 12, characters 39-40:
+12 | @primitives$Unit put(this Cell, value P) mut foreign "cell_put";
+   |                                       ^
+Error: `P`, a parameter of the package `cell`, appears in the type of the parameter `value`; the package's C is compiled once, so a package parameter appears in a foreign verb's signature only inside the type of its context (packages.md §2.6)
+File "fixtures/reject/genericContexts/cell/cell.zn", line 13, characters 1-5:
+13 | Item get(this Cell) foreign "cell_get";
+   | ^^^^
+Error: `P`, a parameter of the package `cell`, appears in the result; the package's C is compiled once, so a package parameter appears in a foreign verb's signature only inside the type of its context (packages.md §2.6)

@@ -628,6 +628,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
             if Cgt.Ref32.frames () then Foreign.Glue.View { unit = 1; narrow = true }
             else Foreign.Glue.View { unit = stride; narrow = false }
         | C.Elements _ | C.Object _ | C.Held _ -> Foreign.Glue.Pointer
+        | C.Context -> Foreign.Glue.Context
         (* A lent list's handle, which the glue gives C as its view. *)
         | C.Lent _ -> Foreign.Glue.View { unit = 1; narrow = Cgt.Ref32.frames () }
         (* Default: a scalar here is never passed to a function value C calls; any scalar, a new
@@ -635,16 +636,20 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
         | C.Scalar _ -> Diagnostic.bug "codegen: a function value C calls with a type it does not take"
       in
       let callbacks () =
-        let p = List.filter (fun (c : C.t) -> c.C.here) cgt.Cgt.Nodes.Program.callbacks in
+        let here = List.filter (fun (c : C.t) -> c.C.here) cgt.Cgt.Nodes.Program.callbacks in
+        (* An export record's C function has only its export's name. *)
+        let p = List.filter (fun (c : C.t) -> not c.C.export) here in
         (* An exported lambda's C function, under its C name, which calls
            the lambda's adapter, whichever object defines the lambda
            (packages.md §8.2). *)
         let exports =
           List.map
             (fun (symbol, name) ->
-              match List.find_opt (fun (c : C.t) -> c.C.symbol = symbol) cgt.Cgt.Nodes.Program.callbacks with
-              | Some c -> (c, name)
-              | None -> Diagnostic.bug ("codegen: the exported lambda `" ^ name ^ "` has no C entry"))
+              let callbacks = cgt.Cgt.Nodes.Program.callbacks in
+              let find export = List.find_opt (fun (c : C.t) -> c.C.symbol = symbol && c.C.export = export) callbacks in
+              match (find true, find false) with
+              | Some c, _ | None, Some c -> (c, name)
+              | None, None -> Diagnostic.bug ("codegen: the exported lambda `" ^ name ^ "` has no C entry"))
             cgt.Cgt.Nodes.Program.exports
         in
         if p = [] && exports = [] then Ok None
@@ -652,7 +657,7 @@ let c_modules ?target ?(link = []) ?(hashes = []) ?(plugin = false) ~root packag
           let entry ?export (c : C.t) =
             {
               Foreign.Glue.label = global_prefix ^ Option.value ~default:c.C.entry export;
-              adapter = global_prefix ^ C.adapter c.C.symbol;
+              adapter = global_prefix ^ C.adapter_of c;
               params = List.map shape c.C.takes;
               result = shape c.C.gives;
               export = export <> None;

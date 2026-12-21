@@ -126,6 +126,8 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
             at
         | Callback.Borrowed | Callback.Made -> at)
     | Callback.Lent _ -> Diagnostic.bug "lowering: a function value C calls takes a lent list"
+    (* The address of the subject's place, which C hands back. *)
+    | Callback.Context -> ptr (Expr.Deref (slot i))
     | s when Callback.moved s -> Callback.of_c s { Expr.node = Expr.Deref (slot i); ty = Callback.c s }
     | Callback.Scalar _ | Callback.Truth | Callback.Nothing | Callback.Record _ -> { Expr.node = Expr.Deref (slot i); ty = t }
   in
@@ -182,7 +184,7 @@ let adapter (c : Callback.t) (f : Func.t) : Func.t =
     | _ -> [ into_c call ]
   in
   {
-    Func.symbol = Callback.adapter f.Func.symbol;
+    Func.symbol = Callback.adapter_of c;
     linkage = (if f.Func.linkage = Linkage.Exported then Linkage.Exported else Linkage.Shared);
     params = [ (0, Ty.Ptr); (1, Ty.Ptr) ];
     places = [];

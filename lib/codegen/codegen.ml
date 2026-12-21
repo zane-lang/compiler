@@ -94,7 +94,7 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
      kept where nothing in this module calls it. *)
   let adapters =
     List.filter_map
-      (fun (c : Callback.t) -> if c.Callback.here then Some (Callback.adapter c.Callback.symbol) else None)
+      (fun (c : Callback.t) -> if c.Callback.here then Some (Callback.adapter_of c) else None)
       p.Program.callbacks
   in
   List.iter
@@ -134,7 +134,8 @@ let program ?(fixed_region = Cgt.Runtime.default_fixed_region)
      x86-64 Mach-O's included, where the entry is another object's. *)
   List.iter
     (fun (c : Callback.t) ->
-      if c.Callback.here then
+      (* An export record's entry is reached by its export's name only. *)
+      if c.Callback.here && not c.Callback.export then
         let fn, _ = Hashtbl.find env.funcs c.Callback.symbol in
         let held = Llvm.define_global (c.Callback.entry ^ ".address") (Walks.thunk ctx m c.Callback.entry) m in
         Llvm.set_linkage Llvm.Linkage.Internal held;

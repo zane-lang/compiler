@@ -26,7 +26,10 @@ type program = {
 let program ir (foreign : Foreign.t list) (callbacks : Callback.t list) =
   let thunks = Hashtbl.create 16 and by_symbol = Hashtbl.create 16 in
   List.iter (fun (f : Foreign.t) -> Hashtbl.replace thunks f.Foreign.thunk f) foreign;
-  List.iter (fun (c : Callback.t) -> if c.Callback.here then Hashtbl.replace by_symbol c.Callback.symbol c) callbacks;
+  (* A function value's entry, never an exported lambda's export record. *)
+  List.iter
+    (fun (c : Callback.t) -> if c.Callback.here && not c.Callback.export then Hashtbl.replace by_symbol c.Callback.symbol c)
+    callbacks;
   { ir; thunks; callbacks = by_symbol }
 
 (* ---------------------------------------------------------------------- *)
@@ -200,6 +203,9 @@ let rec shape_ty (s : Callback.shape) =
   (* A C-held object's scope lives across a host's calls, which the running
      program makes (packages.md §8.5). *)
   | Callback.Held _ | Callback.Lent _ -> stop "a C-held object an exported lambda passes"
+  (* A context is the address of a place of the program's, which C hands
+     back unread (spec ffi.md §3.8). *)
+  | Callback.Context -> stop "a context C hands back to a function value"
 
 (* A value of the shape [s], its members moved between C's order and the
    order Zane lays them out in (Callback.to_c, Callback.of_c): from C's

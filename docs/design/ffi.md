@@ -10,7 +10,7 @@
 > program's own packages) and compiled apart in an unoptimized or tiered
 > one (ffi-F14); handles, foreign capabilities and their start-up functions
 > at run time (ffi-F12); function
-> values as C functions (ffi-F11); and `c.coda`'s `archive` and `system`
+> values as C functions, with a foreign method's subject as their context (ffi-F11); and `c.coda`'s `archive` and `system`
 > rows, with an archive's members and each source holding assembly
 > renamed as objects (ffi-F4, ffi-F9), both reaching a program built against a
 > release (ffi-F15); release archives' hashes of their C modules, with
@@ -726,6 +726,7 @@ its C layout, and the node passes the slots' addresses:
 | `@primitives$List[T]` | a `zane_span`: the list's block address and count |
 | C-compatible value type | the value in C's layout, its fields in declaration order, with its padding bytes zeroed |
 | a handle | its pointer |
+| a foreign method's subject of a reference type that is no handle, a context (`ffi.md` §3.8) | the address of the subject's place |
 
 A string, array or list is passed where it is, never copied going in:
 `ffi.md` §3.4 and `memory.md` §2.9.1 together guarantee that nothing writes it during
@@ -781,9 +782,10 @@ null (`ffi.md` §3.5): the abort lowers as any `Unit` abort does
 returned no object".
 
 **ffi-F11. A function value of a C-compatible type is the address of a C
-function.** C can call a function pointer and nothing else, and a C function
-pointer carries no context, so a value that only Zane can call cannot be
-handed to C. So every lambda whose type is C-compatible (`ffi.md` §3.6) is
+function.** C can call a function pointer and nothing else, so a value that
+only Zane can call cannot be handed to C. The one state a function value
+reaches besides its arguments is the context C hands back (`ffi.md` §3.8),
+below. So every lambda whose type is C-compatible (`ffi.md` §3.6) is
 lifted with three functions: its Zane function (low-L14); an **adapter**, a
 Zane function of a thunk's pointer ABI that reads the arguments from their
 slots, calls the Zane function and stores its result, a struct rebuilt
@@ -816,6 +818,67 @@ out of C memory as it reads a result (ffi-F18), and stops at a list or a C
 object C passes, which the running program alone makes values of. Every
 lambda of such a type gets the three functions, so one taking a string
 does whether or not C is ever handed it.
+
+A foreign method whose subject is a reference type that is no handle, a
+reference struct or an intrinsic reference type such as a `ListRef`,
+passes C the address of the subject's place, the context, in the slot
+ffi-F10 gives an address (`Lower_foreign.crossing`, which tests for a
+context before any other crossing), and passes nothing
+else for it: C reads no byte of the object, so pass 5 accepts a `void *`
+or a `const void *` for it (`Foreign_decls.void_pointer`). A lambda
+whose subject is such a type, `this T` or `this T mut`, has a C-compatible
+type when its other parameters and its result do
+(`Lower_foreign.c_signature`), and its C entry takes the context first, as
+a `void *` whichever of the two C's function type declares, since the
+entries' file includes no interface header, which the adapter passes on
+as the lambda's subject
+(`Callback.Context`): a reference-typed subject is passed as the address
+of its place, `mut` or not ([`lowering.md`](lowering.md) low-L6), so the
+lambda reads and writes the foreign method's own subject in place. Pass 5
+checks that the subject is the context's type, and `this T mut` only for a
+`mut` method (`Foreign_decls.function_corresponds`). Since only such a
+method hands C a lambda with a subject, a lambda whose subject's type is
+no foreign method's context, matched by the type's name, gets no C entry
+(`Lower_foreign.context_reached`): the address an entry holds in prefix
+data would keep LLVM from inlining a lambda that C never calls, as a
+worker's step is (`tests/perf/subjects`). A foreign method's
+subject is a reference type, a handle, a foreign capability or a context;
+pass 5 refuses a value-typed one, C-compatible or not (`Foreign_decls.corresponds`),
+and a C-compatible value type goes to C as an ordinary parameter, the copy
+ffi-F10 makes of any value argument. A fold
+stops at an adapter that takes a context (`C_cross.shape_ty`), whose
+place the running program alone holds.
+
+A foreign method may be generic over its context (`ffi.md` §3.1): a type
+or number parameter, the verb's own or its package's, may appear in the
+subject's type and in the subject of a function value parameter's type,
+and nowhere else in the signature (`Foreign_decls.check_parameters`). The
+verb's own parameters are found in its resolved types. An instance of a
+parameterized package already holds its arguments in its types, so its
+parameters are found in the types as written, through the package's own
+aliases (`Foreign_decls.package_params_in`); a struct of the package that
+holds a parameter is left to the layout check, which each instance
+meets. A verb that places a parameter elsewhere is not checked against
+its header, which would report the same mistake as a type that does not
+cross. Pass 5 checks the generic verb against its header once, with the
+parameters in the context's type, since C sees the context only as a
+`void *`. Pass 5 makes an instance for each call's arguments, as for
+any generic verb, and records it with its parameters at the arguments and
+no body (`Program.check_instance`); lowering gives each instance the verb's
+C function (`Cgt.Program.prepare`), and every instance's function calls
+one thunk, made once (`Lower_foreign`), so every copy calls the C
+function the symbol names (`tests/ffi/fixtures/genericContexts`).
+
+An exported lambda whose subject is a reference type is both: its value's
+C entry takes a context, and its export takes a C-held object
+(ffi-F22), which C passes as a pointer to the object's bytes rather than
+to a place. The two cannot share an entry, so such an export is a
+callback record of its own (`Callback.export`), with an adapter named
+apart (`Callback.adapter_of`), which C reaches only by the export's name;
+the lambda's value keeps the context's entry, which a foreign method
+passing it a context reaches (`Lower_lambda.lambda`,
+`tests/ffi/fixtures/pluginContexts`). An export with the same shapes as
+its lambda's value, or whose lambda's value C cannot call, stays one record.
 
 The object that defines the lambda defines all three, after
 lowering (`lib/cgt/callbacks.ml`), and the object's C entries
@@ -1561,6 +1624,21 @@ running program makes.
   message, before either spawned call returns and without running the
   host's `atexit` handler, which would print a line (ffi-F21). `fixtures/testHost` is a test package whose C
   calls the exports of a library its export line names and its own.
+  `fixtures/contexts` passes a generic reference struct holding a value
+  type of a string and a list as the context of a `mut` method, whose
+  function values write it through `this T mut`, and of a read-only one
+  whose C declares the context `const void *`, a `ListRef` as a context,
+  and a C-compatible value as an ordinary parameter;
+  `fixtures/pluginContexts` exports a lambda with a `this T mut` subject
+  and passes the same lambda to a foreign method as a context's callback;
+  `fixtures/reject/contexts` holds §3.8's refusals.
+  `fixtures/genericContexts` passes `Running[I64]` and `Running[String]`
+  to one foreign method generic over its context, and uses two instances
+  of a parameterized package whose foreign method's context holds the
+  package's parameter; `fixtures/reject/genericContexts` refuses a type
+  parameter as a parameter's type, as a result and as a function value's
+  parameter, and a package parameter passed to C by value, bare and
+  through an alias.
   `tests/semantics/` holds the rules (`typing.exports.err`,
   `project.plugin*`, `project.program-library.err`).
 

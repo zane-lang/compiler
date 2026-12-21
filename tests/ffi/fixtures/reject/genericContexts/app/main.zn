@@ -1,0 +1,24 @@
+/// A type parameter of a foreign verb outside its context's type (ffi.md
+/// §3.1): `store` takes a value of type `A`, `first` gives one, and
+/// `each`'s function value takes one, and C would need a C type for each
+/// argument. Each is refused, naming the parameter and where it appears.
+/// The package `cell` takes a parameter that its foreign verbs pass by
+/// value, written bare and through an alias (packages.md §2.6).
+package app;
+
+import cell[@primitives$I64] as cells;
+
+alias Unit = @primitives$Unit;
+alias I64 = @primitives$I64;
+
+type Running[A @kinds$Either] = #struct {
+	app A;
+}
+
+Unit store(this Running[A Type], value A) mut foreign "loop_store";
+A first(this Running[A Type]) foreign "loop_first";
+Unit each(this Running[A Type], f [Unit|this Running[A], A] mut) mut foreign "loop_each";
+
+Unit main() {
+	return Unit();
+}

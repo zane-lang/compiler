@@ -1,11 +1,11 @@
-File "fixtures/reject/verbForms/main.zn", line 18, characters 1-44:
+File "fixtures/reject/verbForms/main.zn", line 18, characters 1-2:
 18 | T identity(value T Type) foreign "identity";
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: a foreign verb takes no type or number parameter (ffi.md §3.1)
-File "fixtures/reject/verbForms/main.zn", line 18, characters 34-44:
+   | ^
+Error: `T`, a parameter of the foreign verb `identity`, appears in the result; a type or number parameter appears in a foreign verb's signature only inside the type of the context, the subject's type and the subject of a function value's type, since every instance calls the one C function `identity` (ffi.md §3.1)
+File "fixtures/reject/verbForms/main.zn", line 18, characters 18-24:
 18 | T identity(value T Type) foreign "identity";
-   |                                  ^^^^^^^^^^
-Error: no interface header of `verbForms` declares `identity` as a function: a foreign verb names a C function its package's `.h` files declare (ffi.md §3.7)
+   |                  ^^^^^^
+Error: `T`, a parameter of the foreign verb `identity`, appears in the type of the parameter `value`; a type or number parameter appears in a foreign verb's signature only inside the type of the context, the subject's type and the subject of a function value's type, since every instance calls the one C function `identity` (ffi.md §3.1)
 File "fixtures/reject/verbForms/main.zn", line 19, characters 15-28:
 19 | I64 literal(n @concepts$Int) foreign "literal";
    |               ^^^^^^^^^^^^^
