@@ -836,7 +836,12 @@ as the lambda's subject
 of its place, `mut` or not ([`lowering.md`](lowering.md) low-L6), so the
 lambda reads and writes the foreign method's own subject in place. Pass 5
 checks that the subject is the context's type, and `this T mut` only for a
-`mut` method (`Foreign_decls.function_corresponds`). A foreign method's
+`mut` method (`Foreign_decls.function_corresponds`). Since only such a
+method hands C a lambda with a subject, a lambda whose subject's type is
+no foreign method's context, matched by the type's name, gets no C entry
+(`Lower_foreign.context_reached`): the address an entry holds in prefix
+data would keep LLVM from inlining a lambda that C never calls, as a
+worker's step is (`tests/perf/subjects`). A foreign method's
 subject is a reference type, a handle, a foreign capability or a context;
 pass 5 refuses a value-typed one, C-compatible or not (`Foreign_decls.corresponds`),
 and a C-compatible value type goes to C as an ordinary parameter, the copy

@@ -70,6 +70,36 @@ let context st (t : Tty.t) =
   let t = Tty.strip_mode t in
   Types.is_reference st.types t && match Types.definition st.types t with Some (Types.Handle _) -> false | _ -> true
 
+(* Whether C can be handed a value of the function type [fv]'s subject as
+   a context: only a foreign method whose subject is a context of the same
+   type passes one (spec ffi.md §3.8), so a lambda whose subject is no
+   foreign method's context needs no C entry, and the address its entry
+   would hold does not keep it from being inlined. A generic foreign
+   method's subject is matched by its type's name. *)
+let context_reached st (fv : Tty.verb) =
+  let head t =
+    match Tty.strip_mode t with
+    | Tty.Named (tid, _) -> Some (`Named tid)
+    | Tty.Intrinsic { namespace; name; _ } -> Some (`Intrinsic (namespace, name))
+    (* Default: no other type is a context's type. *)
+    | _ -> None
+  in
+  match fv.Tty.this_ with
+  | None -> true
+  | Some t ->
+      let wanted = head t in
+      Hashtbl.fold
+        (fun key _ found ->
+          found
+          ||
+          match Hashtbl.find_opt st.verbs key with
+          | Some v -> (
+              match (v.signature.S.kind, v.signature.S.params) with
+              | S.Method, (this_ : S.param) :: _ -> head this_.S.ty = wanted
+              | _ -> false)
+          | None -> false)
+        st.foreign_verbs false
+
 (* The C signature of the function type [fv], when C can call a value of
    that type: no abort, no subject but a context, which C passes first as
    a `void *` (spec ffi.md §3.8), and C types for its parameters and

@@ -36,8 +36,10 @@ let lambda ?(export = false) st span t (l : T.Lambda.t) =
       if not (Hashtbl.mem st.symbols key) then begin
         Hashtbl.replace st.symbols key s;
         (* A `comptime` call's lambda is called once, at compile time, and
-           C never calls it. *)
-        if not (Hashtbl.mem st.comptime s) then Option.iter entry (Lower_foreign.c_signature st span fv);
+           C never calls it, nor a lambda whose subject no foreign method
+           passes as a context. *)
+        if not (Hashtbl.mem st.comptime s) && Lower_foreign.context_reached st fv then
+          Option.iter entry (Lower_foreign.c_signature st span fv);
         Queue.add (value_verb ~provenance:st.provenance key fv l.T.Lambda.params l.T.Lambda.body) st.pending
       end;
       (* An exported lambda's C entry also passes C-held objects

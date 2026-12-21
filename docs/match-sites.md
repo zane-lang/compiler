@@ -190,7 +190,7 @@ file against the code.
 
 ## `Tst.Ty.t`
 
-### With a default arm (168)
+### With a default arm (169)
 
 - `stored_elements` in `lib/cgt/build.ml`
 - `classify` in `lib/cgt/capture.ml`
@@ -209,6 +209,7 @@ file against the code.
 - `c_held` in `lib/cgt/lower_foreign.ml`
 - `c_param` in `lib/cgt/lower_foreign.ml`
 - `c_shape` in `lib/cgt/lower_foreign.ml`
+- `context_reached` in `lib/cgt/lower_foreign.ml`
 - `crossing` in `lib/cgt/lower_foreign.ml`
 - `export_signature` in `lib/cgt/lower_foreign.ml`
 - `lambda` in `lib/cgt/lower_lambda.ml`
