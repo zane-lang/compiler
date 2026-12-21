@@ -45,11 +45,11 @@ let rec c_shape ?(seen = []) st span (t : Tty.t) : Callback.shape option =
    lambda returns, in C's layout, converted by a plan (C_views): a list of
    structs C lays out otherwise than Zane, or a C-compatible value type
    that holds a list. Its handles are as the program's own values hold
-   them. *)
+   them. A plan that runs out of fuel raises C_views.Exhausted, which
+   [c_signature] and [export_signature] turn into no C entry, never into a
+   view of the Zane layout. *)
 let converted st span (t : Tty.t) =
-  match C_views.plan st span ~narrow:(Ref32.frames ()) t with
-  | exception C_views.Exhausted -> None
-  | plan -> Option.map (fun plan -> (C_views.c_type st span t, plan)) plan
+  Option.map (fun plan -> (C_views.c_type st span t, plan)) (C_views.plan st span ~narrow:(Ref32.frames ()) t)
 
 (* The form in which C passes a function value a parameter of the Zane type
    [t] (spec ffi.md §3.6): the C type [c_shape] gives, a value whose lists
@@ -117,7 +117,10 @@ let context_reached st (fv : Tty.verb) =
    that type: no abort, no subject but a context, which C passes first as
    a `void *` (spec ffi.md §3.8), and C types for its parameters and
    result, where a `Unit` result returns nothing. *)
-let c_signature st span (fv : Tty.verb) =
+let rec c_signature st span (fv : Tty.verb) =
+  match signature st span fv with exception C_views.Exhausted -> None | s -> s
+
+and signature st span (fv : Tty.verb) =
   let subject =
     match fv.Tty.this_ with None -> Some [] | Some t when context st t -> Some [ Some Callback.Context ] | Some _ -> None
   in
@@ -154,7 +157,10 @@ let rec c_held st (t : Tty.t) =
    `this T mut` subject, a value whose lists C reads as views may also be
    the result, a list or a C-compatible value type that holds one, which
    lives in the subject's scope. *)
-let export_signature st span (fv : Tty.verb) =
+let rec export_signature st span (fv : Tty.verb) =
+  match exported st span fv with exception C_views.Exhausted -> None | s -> s
+
+and exported st span (fv : Tty.verb) =
   if Option.is_some fv.Tty.abort then None
   else
     let held role t =

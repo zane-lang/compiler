@@ -211,7 +211,7 @@ file against the code.
 - `c_shape` in `lib/cgt/lower_foreign.ml`
 - `context_reached` in `lib/cgt/lower_foreign.ml`
 - `crossing` in `lib/cgt/lower_foreign.ml`
-- `export_signature` in `lib/cgt/lower_foreign.ml`
+- `exported` in `lib/cgt/lower_foreign.ml`
 - `lambda` in `lib/cgt/lower_lambda.ml`
 - `spawn` in `lib/cgt/lower_spawn.ml`
 - `specialized` in `lib/cgt/lower_spawn.ml`
